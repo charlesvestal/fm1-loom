@@ -166,7 +166,7 @@ firmware, and the installer can always put M-VAVE's own firmware back. Install a
   <a href="samples/"><strong>Samples</strong><span>Load up to 32 of your own samples onto the FM-1, and rename, reorder or swap them any time.</span></a>
   <a href="presets/"><strong>Presets</strong><span>Send preset packs to the FM-1's 64 user presets.</span></a>
   <a href="backup/"><strong>Backup</strong><span>Save your projects, presets and samples to a file, and load them back later.</span></a>
-  <a href="export/"><strong>Export</strong><span>Make a WAV of a song or a scene from one of your projects, in your browser.</span></a>
+  <a href="export/"><strong>Export</strong><span>Make a WAV of a song or a scene from one of your projects, or its stems, in your browser.</span></a>
   <a href="firmware/__PKG__"><strong>Download __PKG__</strong><span>For the command-line installer: <code>python3 base/tools/fm1_install.py __PKG__</code></span></a>
   <a href="__REPO__"><strong>Source</strong><span>On GitHub under GPL-3.0 (most files are MPL-2.0). Built on fm1-base and felucca-bsp, which grew out of Felucca by Leo Kuroshita (Hügelton Instruments).</span></a>
 </nav>

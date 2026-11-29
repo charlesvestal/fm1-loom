@@ -122,29 +122,44 @@ export async function exportSamples() {
 /** after exportSetup: a slot's song slots (-1: empty) and scenes (bit s: scene s + 1) */
 export function exportOpen(slot) { const song = ex.loom_x_open(slot); return { song, scenes: ex.loom_x_scenes() >>> 0 }; }
 
-/** pick {slot, scene (-1: the song), loops}: the WAV's bytes; progress(0..1) as it goes */
+/** pick {slot, scene (-1: the song), loops, stems}: the WAV's bytes; progress(0..1) as it goes. With stems, a zip
+ *  (stored) of the master and tracks 1-8 on their own, mono: the USB audio input's taps (web.c loom_x_tap_block),
+ *  each track at its level before its pan, without the sends' effects and the master; all the master's length */
 export async function exportRender(pick, progress = () => {}) {
   exportOpen(pick.slot);
+  const stems = !!pick.stems, shape = stems ? ex.loom_x_tap_shape() >>> 0 : 0;
+  const B = stems ? shape & 0xFFFF : BLOCK, CH = shape >>> 16;   // (stems: a render block at a time, the taps beside it)
+  if (stems) ex.loom_x_taps(1);
   const bars = ex.loom_x_start(pick.scene, pick.loops || 1), tempo = (ex.loom_x_slot(pick.slot) & 0xFFFF) / 10;
   const expect = Math.max(1, bars * 4 * 60 / tempo * RATE);
-  const chunks = [];
+  const chunks = [], trk = stems ? Array.from({ length: 8 }, () => []) : null;
   let frames = 0, quiet = 0, tail = 0, ended = false;
   for (;;) {
-    ex.web_render(BLOCK);
-    const l = new Float32Array(mem.buffer, ex.web_out_l(), BLOCK), r = new Float32Array(mem.buffer, ex.web_out_r(), BLOCK);
-    const pcm = new Int16Array(BLOCK * 2);
+    ex.web_render(B);
+    const l = new Float32Array(mem.buffer, ex.web_out_l(), B), r = new Float32Array(mem.buffer, ex.web_out_r(), B);
+    const pcm = new Int16Array(B * 2);
     let loud = 0;
-    for (let i = 0; i < BLOCK; i++) {
+    for (let i = 0; i < B; i++) {
       const a = Math.max(-1, Math.min(1, l[i])), b = Math.max(-1, Math.min(1, r[i]));
       pcm[2 * i] = Math.round(a * 32767); pcm[2 * i + 1] = Math.round(b * 32767);
       loud = Math.max(loud, Math.abs(a), Math.abs(b));
     }
     chunks.push(pcm);
-    frames += BLOCK;
+    if (stems) {
+      const at = ex.loom_x_tap_block();
+      if (!at) throw new Error("The stems got out of step. Reload the page to try again.");
+      const tap = new Int16Array(mem.buffer, at, B * CH);
+      for (let t = 0; t < 8; t++) {
+        const m = new Int16Array(B);
+        for (let i = 0; i < B; i++) m[i] = tap[i * CH + 2 + t];
+        trk[t].push(m);
+      }
+    }
+    frames += B;
     if (!ended && !ex.loom_x_playing()) ended = true;
     if (ended) {                                   // the tail: until one second's blocks all peak under -80 dBFS
-      tail += BLOCK;
-      quiet = loud < QUIET ? quiet + BLOCK : 0;
+      tail += B;
+      quiet = loud < QUIET ? quiet + B : 0;
       if (quiet >= QUIET_S * RATE || tail >= TAIL_MAX * RATE) break;
     } else if (frames % (BLOCK * 32) === 0) {
       progress(Math.min(0.99, frames / expect));
@@ -152,7 +167,60 @@ export async function exportRender(pick, progress = () => {}) {
     }
   }
   progress(1);
-  return wavOf(chunks, frames);
+  if (!stems) return wavOf(chunks, frames);
+  const files = [{ name: "master.wav", chunks, ch: 2 }];
+  for (let t = 0; t < 8; t++) {
+    const nm = new TextDecoder().decode(new Uint8Array(mem.buffer, ex.loom_x_trk_name(t), 32)).split("\0")[0];
+    const tag = nm.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    files.push({ name: `T${t + 1}${tag ? "-" + tag : ""}.wav`, chunks: trk[t], ch: 1 });
+  }
+  return zipOf(files.map((f) => ({ name: f.name, parts: [wavHead(frames, f.ch), ...f.chunks.map((c) => new Uint8Array(c.buffer))] })));
+}
+
+// a zip of files {name, parts: [Uint8Array]} stored (no compression), as any unzip reads it
+function zipOf(files) {
+  const enc = new TextEncoder(), DOS_DATE = (2026 - 1980) << 9 | 1 << 5 | 1;
+  const ents = files.map((f) => {
+    const name = enc.encode(f.name);
+    let c = 0xFFFFFFFF, size = 0;
+    for (const p of f.parts) { for (let i = 0; i < p.length; i++) c = CRC_T[(c ^ p[i]) & 0xFF] ^ (c >>> 8); size += p.length; }
+    return { name, parts: f.parts, size, crc: (c ^ 0xFFFFFFFF) >>> 0 };
+  });
+  const total = ents.reduce((n, e) => n + 30 + e.name.length + e.size + 46 + e.name.length, 22);
+  const out = new Uint8Array(total), v = new DataView(out.buffer);
+  const head = (o, sig, e, central, at) => {
+    v.setUint32(o, sig, true); o += 4;
+    if (central) { v.setUint16(o, 20, true); o += 2; }
+    v.setUint16(o, 20, true); v.setUint16(o + 2, 0, true); v.setUint16(o + 4, 0, true);   // version, flags, stored
+    v.setUint16(o + 6, 0, true); v.setUint16(o + 8, DOS_DATE, true);
+    v.setUint32(o + 10, e.crc, true); v.setUint32(o + 14, e.size, true); v.setUint32(o + 18, e.size, true);
+    v.setUint16(o + 22, e.name.length, true); v.setUint16(o + 24, 0, true); o += 26;
+    if (central) { o += 10; v.setUint32(o, at, true); o += 4; }   // (comment, disk, attributes: 0)
+    out.set(e.name, o);
+    return o + e.name.length;
+  };
+  let o = 0;
+  for (const e of ents) {
+    e.at = o;
+    o = head(o, 0x04034B50, e, false);
+    for (const p of e.parts) { out.set(p, o); o += p.length; }
+  }
+  const cd = o;
+  for (const e of ents) o = head(o, 0x02014B50, e, true, e.at);
+  v.setUint32(o, 0x06054B50, true); v.setUint16(o + 8, ents.length, true); v.setUint16(o + 10, ents.length, true);
+  v.setUint32(o + 12, o - cd, true); v.setUint32(o + 16, cd, true);
+  return out;
+}
+
+// a 16-bit 44.1 kHz WAV's header, ch channels, frames long
+function wavHead(frames, ch) {
+  const data = frames * 2 * ch, out = new Uint8Array(44), v = new DataView(out.buffer);
+  const str = (o, s) => { for (let i = 0; i < 4; i++) out[o + i] = s.charCodeAt(i); };
+  str(0, "RIFF"); v.setUint32(4, 36 + data, true); str(8, "WAVE");
+  str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2 * ch, true); v.setUint16(32, 2 * ch, true); v.setUint16(34, 16, true);
+  str(36, "data"); v.setUint32(40, data, true);
+  return out;
 }
 
 function wavOf(chunks, frames) {

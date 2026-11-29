@@ -58,7 +58,7 @@
 <body>
 <main>
   <h1>Export</h1>
-  <p>Make a WAV file of a project's song, or of one of its scenes. Your browser plays it faster than real time, so you
+  <p>Make a WAV file of a project's song, or of one of its scenes, or its stems: each track in a file of its own. Your browser plays it faster than real time, so you
     don't need the FM-1 for it.</p>
 
   <ol class="steps">
@@ -84,6 +84,7 @@
     </div></li>
     <li><div class="row">
       <button id="go" aria-disabled="true">Export</button>
+      <button id="stems" class="quiet" type="button" aria-disabled="true">Export stems</button>
       <progress id="bar" max="1" value="0" hidden aria-label="Export progress"></progress>
     </div></li>
   </ol>
@@ -94,6 +95,12 @@
   <p class="small">The file is 16-bit, 44.1 kHz stereo, at the level LOOM-8 sends to USB audio. A song plays from its
     first scene to the end of its last, and a scene plays as many times as you pick. After the music ends, the file
     goes on until the reverb and the echoes fade out, for up to 20 seconds.</p>
+  <p class="small">Export stems makes a zip of the same render: the master as master.wav, and each of tracks 1 to 8 in
+    a mono WAV of its own, named for its track, engine and sound. All nine files are the same
+    length, so they line up from the start. Each track's file is the track at its level, before its pan, with its own
+    filter and inserts. Its sends to FX I and FX II, those effects, and the master's EQ, Master FX, filters, compressor
+    and pump are only in master.wav. A track that is muted is silent in its file. These are the same as the tracks
+    LOOM-8 sends over USB audio.</p>
   <p class="small">Every voice sounds in the file, so a busy song can sound fuller than it does on the FM-1. The
     samples in the backup play too.</p>
   <p class="small">Reading from the FM-1 changes nothing on it, and LOOM-8 can keep playing. If you have changes
@@ -127,6 +134,7 @@ function slotText(s, i) {
 }
 function setGo() {                                  // (aria-disabled: focus stays on it while it exports, or reads)
   $("go").setAttribute("aria-disabled", String(busy || !ready));
+  $("stems").setAttribute("aria-disabled", String(busy || !ready));
   $("read").setAttribute("aria-disabled", String(busy));
 }
 function lock(on) {
@@ -232,11 +240,13 @@ async function openProject(slot) {
   ready = !!h;
 }
 
-async function exportIt() {
+async function exportIt(stems = false) {
   if (busy || !ready) return;
   const slot = Number($("proj").value), what = $("what").value;
   const pick = what === "song" ? { slot, scene: -1 } : { slot, scene: Number(what), loops: Number($("loops").value) };
-  const name = `loom-8-proj-${slot + 1}-` + (what === "song" ? "song" : `scene-${Number(what) + 1}`) + ".wav";
+  if (stems) pick.stems = true;
+  const name = `loom-8-proj-${slot + 1}-` + (what === "song" ? "song" : `scene-${Number(what) + 1}`) +
+               (stems ? "-stems.zip" : ".wav");
   lock(true);
   const bar = $("bar");
   bar.value = 0; bar.hidden = false;
@@ -244,7 +254,7 @@ async function exportIt() {
   say("Exporting…");
   try {
     const m = await ask({ type: "render", pick }, [], (p) => { bar.value = p; sayPct(p); });
-    const url = URL.createObjectURL(new Blob([m.bytes], { type: "audio/wav" }));
+    const url = URL.createObjectURL(new Blob([m.bytes], { type: stems ? "application/zip" : "audio/wav" }));
     const a = document.createElement("a");
     a.href = url; a.download = name;
     document.body.append(a); a.click(); a.remove();
@@ -266,7 +276,8 @@ $("proj").onchange = async () => {
   finally { lock(false); }
 };
 $("what").onchange = () => lock(false);
-$("go").onclick = exportIt;
+$("go").onclick = () => exportIt(false);
+$("stems").onclick = () => exportIt(true);
 $("read").onclick = readFM1;
 lock(false);
 </script>

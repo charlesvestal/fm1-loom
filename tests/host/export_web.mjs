@@ -88,6 +88,37 @@ const ref = pcm(new Uint8Array(fs.readFileSync(`${dir}/export_ref.wav`)));
 const a = rms(s, first(s), 8 * 88200), b = rms(ref, first(ref), 8 * 88200), db = 20 * Math.log10(a / b);
 check("level: the host's render within 1 dB", Math.abs(db) <= 1, `${db.toFixed(2)} dB (${a.toFixed(4)} / ${b.toFixed(4)})`);
 
+// stems: the same song as a zip (stored) of master.wav and T1..T8's mono WAVs, all the master's length; the master as
+// the plain export's (its level, its length within a block of the tail); the tracks that play sound in their files
+// (T1 and T2 play in the fixture)
+{
+  const zip = await exportRender({ slot: 0, scene: -1, stems: true }, () => {});
+  const zv = new DataView(zip.buffer, zip.byteOffset), files = [];
+  const eocd = zip.length - 22;
+  check("stems: a zip", zv.getUint32(eocd, true) === 0x06054B50, `${zip.length} B`);
+  for (let o = zv.getUint32(eocd + 16, true), k = 0; k < zv.getUint16(eocd + 10, true); k++) {
+    const nl = zv.getUint16(o + 28, true), at = zv.getUint32(o + 42, true), size = zv.getUint32(o + 20, true);
+    const name = String.fromCharCode(...zip.subarray(o + 46, o + 46 + nl));
+    const lo = at + 30 + zv.getUint16(at + 26, true), data = zip.subarray(lo, lo + size);
+    files.push({ name, data, crcOk: zv.getUint32(o + 16, true) === crc32(data) && zv.getUint32(at, true) === 0x04034B50 });
+    o += 46 + nl + zv.getUint16(o + 30, true) + zv.getUint16(o + 32, true);
+  }
+  check("stems: nine files, master.wav then T1..T8, their CRCs right", files.length === 9 && files[0].name === "master.wav" &&
+        files.slice(1).every((f, i) => f.name.startsWith(`T${i + 1}`) && f.name.endsWith(".wav")) && files.every((f) => f.crcOk),
+        files.map((f) => f.name).join(" "));
+  const ch = (f) => new DataView(f.data.buffer, f.data.byteOffset).getUint16(22, true);
+  const frames = files.map((f) => pcm(f.data).length / ch(f));
+  check("stems: the master stereo, the tracks mono, 16-bit", ch(files[0]) === 2 && files.slice(1).every((f) => ch(f) === 1) &&
+        files.every((f) => new DataView(f.data.buffer, f.data.byteOffset).getUint16(34, true) === 16), "");
+  check("stems: all the same length", frames.every((n) => n === frames[0]), frames.join(" "));
+  check("stems: the master as the plain export's, within a block of the tail", Math.abs(frames[0] * 2 - s.length) <= 2 * 1024,
+        `${frames[0]} / ${s.length / 2}`);
+  const m = pcm(files[0].data), ma = rms(m, first(m), 8 * 88200);
+  check("stems: the master's level as the plain export's (within 0.1 dB)", Math.abs(20 * Math.log10(ma / a)) < 0.1, `${ma.toFixed(4)} / ${a.toFixed(4)}`);
+  const lv = files.slice(1).map((f) => { const x = pcm(f.data); return rms(x, 0, x.length); });
+  check("stems: tracks that play sound in their files", lv.filter((x) => x > 1e-4).length >= 2, lv.map((x) => x.toExponential(1)).join(" "));
+}
+
 // "Read from the FM-1": the page's LIB as tools/make_pages.py makes it
 const lib = execFileSync(PY, ["-c", "import sys; sys.path.insert(0, 'tools'); import make_pages; sys.stdout.write(make_pages.export_lib())"],
   { encoding: "utf8", maxBuffer: 1 << 26 });

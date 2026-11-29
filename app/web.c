@@ -45,6 +45,39 @@ WEB_EXPORT int loom_x_start(int scene, int loops)   /* scene < 0: the song; its 
 }
 WEB_EXPORT int loom_x_playing(void) { return loom_render_playing(); }
 
+/* stems: the USB audio input's track taps (engine.c TRK_TAP: tracks 1..8, each at its level, before its pan, without
+ * the sends' effects and the master), read a render block at a time beside the master. loom_x_taps(1) before
+ * loom_x_start: a project set to USB AUDIO stereo (no taps) goes to full, the same master level. loom_x_tap_block:
+ * the block web_render just handed out (its APP_BLOCK frames, FM1B_UAC_CH 16-bit channels each, tracks on 3..10),
+ * or 0 when the page's reads are out of step with the blocks (read APP_BLOCK frames at a time, from x_settle on) */
+WEB_EXPORT void loom_x_taps(int on)
+{
+    if (on && proj.usb_full == 2)
+        proj.usb_full = 1;
+}
+WEB_EXPORT int16_t *loom_x_tap_block(void) { return ring_w == ring_r ? &usb_ch[0][0] : 0; }
+WEB_EXPORT uint32_t loom_x_tap_shape(void) { return APP_BLOCK | (uint32_t)FM1B_UAC_CH << 16; }
+static char x_nm[2 * NAME_LEN + 8];
+WEB_EXPORT const char *loom_x_trk_name(int t)    /* track t's engine and sound, "knit round sub" ("" past the tracks) */
+{
+    int e, n = 0;
+    x_nm[0] = 0;
+    if (t < 0 || t >= NTRK)
+        return x_nm;
+    e = proj.trk[t].par[TP_ENGINE];
+    for (const char *q = e < NENGINE ? EG_NAME[e] : ""; *q && n < NAME_LEN; q++)
+        x_nm[n++] = *q;
+    x_nm[n] = 0;
+    if (strncmp(proj.trk[t].name, x_nm, NAME_LEN) == 0)   /* (a sound named for its engine: once) */
+        return x_nm;
+    if (proj.trk[t].name[0] && n)
+        x_nm[n++] = ' ';
+    for (int i = 0; i < NAME_LEN && proj.trk[t].name[i]; i++)
+        x_nm[n++] = proj.trk[t].name[i];
+    x_nm[n] = 0;
+    return x_nm;
+}
+
 /* the presets page's level fit (app/web/presets/convert.js fitVolume, as tools/loom_presets.py level_fit): a preset as
  * saved (presets format fmt) in loom_x_pbuf, on track 2 (ui.c preset_apply_u), a two-octave chord at full velocity
  * (C3 E3 G3 C4 E4 G4, 1.2 s, then 0.5 s let go): the output's peak, a millionth of full scale; -1 not a preset */

@@ -2013,6 +2013,12 @@ aren't saved yet, so they're in the export too. Then pick the project and what t
 16-bit, 44.1 kHz stereo, at the level LOOM-8 sends to USB audio, and it goes on after the music until the reverb
 and the echoes fade out. Every voice sounds in the file, so a busy song can sound fuller than it does on the FM-1.
 
+Press **Export stems** instead for a zip of the same render: the master as master.wav, and each of tracks 1 to 8 in a
+mono WAV of its own, named for its track, engine and sound. All nine files are the same length, so they line up from
+the start. Each track's file is the track dry, at its level and before its pan, with its own filter and inserts.
+Its sends to FX I and FX II, those effects, and the master's EQ, Master FX, filters, compressor and pump are only in
+master.wav. A muted track's file is silent. These are the tracks LOOM-8 sends over USB audio.
+
 ## Page by page
 
 | Button | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 | Keys |
