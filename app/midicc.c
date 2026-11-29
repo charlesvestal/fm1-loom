@@ -10,11 +10,14 @@
 #define CC_MUTE 0xFEu                         /* the track's mute, not a parameter */
 #define CC_KSEND1 0xFDu                       /* a kit: every sound's send I / II by an offset */
 #define CC_KSEND2 0xFCu
+#define CC_S2MIX 0xFBu                        /* insert 2's mix (TP_S2MIX: past a byte, and past TP_DRUM0) */
 /* tracks 1-8: the CC, what it sets on a synth, on a kit */
 static const struct { uint8_t cc, syn, kit; } CC_TRK[] = {
     {7, TP_LEVEL, TP_LEVEL}, {10, TP_PAN, TP_PAN},  {91, TP_SEND1, CC_KSEND1}, {93, TP_SEND2, CC_KSEND2},
     {9, CC_MUTE, CC_MUTE},   {74, TP_CUT, TP_KTRK}, {71, TP_RES, TP_CUT},      {73, TP_A, TP_D},
-    {72, TP_R, TP_R},        {75, TP_D, CC_NONE},   {5, TP_PORTA, CC_NONE},     {1, TP_LAMT, CC_NONE}};
+    {72, TP_R, TP_R},        {75, TP_D, CC_NONE},   {5, TP_PORTA, CC_NONE},     {1, TP_LAMT, CC_NONE},
+    {76, TP_LSPEED, CC_NONE}, {94, TP_S1MIX, TP_S1MIX}, {95, CC_S2MIX, CC_S2MIX}};   /* (#37: 76 the LFO's speed, as
+                                              * GM2's vibrato rate; 94 / 95 the inserts' mixes, effects depths 4 / 5) */
 /* a kit's sounds 1-11: CC first + sound */
 #define CC_KMUTE 16
 #define CC_KPAN 80
@@ -124,6 +127,8 @@ static void cc_track(int t, int cc, int v)
                 cc_mute(t, cc_on(v));
             else if (p == CC_KSEND1 || p == CC_KSEND2)
                 cc_kit_send(t, p == CC_KSEND2, v);
+            else if (p == CC_S2MIX)
+                cc_par(t, TP_S2MIX, v);
             else if (p < TP_DRUM0) {
                 cc_par(t, p, v);
                 if ((p == TP_SEND1 || p == TP_SEND2) && !cc_rel)   /* a synth's send: keep the kit's base current too
@@ -268,7 +273,9 @@ static int cc_of(int t, int p)                /* the CC a track's parameter has,
         int k = (p - TP_DRUM0) / DP_N, q = (p - TP_DRUM0) % DP_N;
         return q == DP_PAN ? CC_KPAN + k : q == DP_VOLUME ? CC_KLEVEL + k : -1;
     }
-    if (p >= TP_DRUM0)
+    if (p == TP_S2MIX)
+        p = CC_S2MIX;
+    else if (p >= TP_DRUM0)
         return -1;                       /* a kit key's on a synth: none (the map's 0xFC..0xFF marks sit past
                                           * TP_DRUM0 too, at real kit-key indices: never a synth's own parameter) */
     for (uint32_t i = 0; i < sizeof CC_TRK / sizeof CC_TRK[0]; i++)

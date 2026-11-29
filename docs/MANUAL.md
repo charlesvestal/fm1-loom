@@ -1905,6 +1905,8 @@ the selected instrument track.
 | 75 | decay | - |
 | 5 | glide | - |
 | 1 | LFO amount | - |
+| 76 | LFO speed (on a pump, its source) | - |
+| 94 / 95 | Insert 1 mix / Insert 2 mix | Insert 1 mix / Insert 2 mix |
 | 16-26 | - | mute sound 1-11 (64 and up: muted) |
 | 80-90 | - | pan of sound 1-11 |
 | 102-112 | - | level of sound 1-11 |

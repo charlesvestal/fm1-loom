@@ -110,6 +110,22 @@ expect par1.10 19
 expect par1.12 20
 # TP_A ("lag" on a kit): untouched by 75, still its default
 expect par1.9 0
+# #37: 76 the LFO's speed (a synth; the kit's untouched), 94 / 95 the two inserts' mixes (both)
+param 2 ltype 1
+param 1 lspeed 50
+midi B1 4C 21
+midi B1 5E 22
+midi B1 5F 23
+midi B0 4C 24
+midi B0 5E 25
+midi B0 5F 26
+wait 40
+expect par2.lspeed 33
+expect par2.cmix 34
+expect par2.s2mix 35
+expect par1.lspeed 50
+expect par1.cmix 37
+expect par1.s2mix 38
 # FX I on 9, FX II on 10: 7 and 19 the return (its slot's mix: the last, 35), 16 .. 18 its knobs, 74 / 75 its filter, 93 FX
 # I's feed; its old level (TP_LEVEL) untouched
 midi B8 07 21
@@ -288,6 +304,22 @@ turn K4 1
 wait 20
 expect ccouts 0
 param 2 51 1
+# #37: the inserts' mixes go out as 94 / 95 (FX's Insert 1 and Insert 2, KNOB 4)
+tap FX
+expect page Insert_1
+ccreset
+turn K4 -1
+wait 20
+expect ccst 177
+expect ccd1 94
+turn SELECT 1
+expect page Insert_2
+ccreset
+turn K4 -1
+wait 20
+expect ccst 177
+expect ccd1 95
+tap GLO
 # the master's pump amount (Master out: GLO's seventh page, KNOB 4; MS_LEVEL itself is the SEL list's LEVEL row,
 # not a knob there) on channel 11
 turn SELECT 6
