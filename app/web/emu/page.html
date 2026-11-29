@@ -7,17 +7,13 @@ LOOM-8
 Play LOOM-8, a pocket groovebox firmware for the M-VAVE FM-1, in your browser: the same code the FM-1 runs.
 <!-- emu-page: head -->
 <style>
-/* LOOM-8's gold: the lights (fm1panel.js draws them; tools/make_pages.py gives the mirror page the same), a held
-   control, the switch and the focus ring */
+/* LOOM-8's gold for the FM-1's lights (fm1panel.js draws them; tools/make_pages.py gives the mirror page the same);
+   the page itself, the switch and the focus ring in the site's black and white and magenta */
 :root { --panel-lit: #e6b432; --panel-lit-ink: #18120e; --panel-lit-white: #f0d58a; --panel-lit-black: #46aaa0;
         --panel-dim: #6b5a2e; --panel-dim-white: #e4d8b4; --panel-dim-black: #8fbdb7; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --accent: #e6b432; --teal: #46aaa0; }
-}
-:root[data-theme="dark"] { --accent: #e6b432; --teal: #46aaa0; }
 .held .btnface, .held .keyface { stroke: #e6b432; }
-.start button { background: #e6b432; color: #18120e; }
-.hit:focus-visible { outline-color: #e6b432; }
+.start button { background: var(--accent); color: var(--on-accent); }
+.hit:focus-visible { outline-color: var(--accent); }
 .help p, .help ul { color: var(--muted); }
 </style>
 <!-- emu-page: header -->

@@ -40,15 +40,15 @@ import make_site as base_site  # noqa: E402  (fm1-base's: the installer, the bac
 from make_site import product_of, strip_module  # noqa: E402
 
 REPO = "https://github.com/charlesvestal/fm1-loom"
-# the app's look (app/pages.c THEMES[0], "tape deck"): its eight track inks, and the site's palette from it: dark is the
-# FM-1's screen, light the same browns on cream paper. Every page of the site wears it (dress()), whatever names its own
-# stylesheet gives the colours, with a header to go between them.
+# the site's palette: black and white, as the pages' own stylesheets (the export page's), with LOOM-8's magenta for
+# links and buttons; the eight track inks (app/pages.c THEMES[0]) only in the header's threads. Every page of the site
+# wears it (dress()), whatever names its own stylesheet gives the colours, with a header to go between them.
 TRACKS = ["#e6b432", "#d66030", "#a0aa46", "#46aaa0", "#6e96c8", "#b46e96", "#d2aa78", "#96be96"]
 PALETTE = {
-    "light": {"bg": "#f4ecdc", "card": "#fffaf0", "now": "#e9dcc4", "rule": "#d8c6a8", "muted": "#6a5440", "ink": "#24180f",
-              "accent": "#8a5a00", "on": "#ffffff", "teal": "#2a7a72", "bad": "#b3261e", "focus": "#2f5f9a", "wave": "#a08a6e"},
-    "dark": {"bg": "#18120e", "card": "#2c221a", "now": "#46382a", "rule": "#4a3c2e", "muted": "#beaa8c", "ink": "#f4e6c8",
-             "accent": "#e6b432", "on": "#18120e", "teal": "#46aaa0", "bad": "#ff7a5c", "focus": "#8fb4e0", "wave": "#786450"},
+    "light": {"bg": "#f4f3f1", "card": "#ffffff", "now": "#e8e7e4", "rule": "#dcdbd8", "muted": "#5f5f67", "ink": "#1c1c20",
+              "accent": "#b0285f", "on": "#ffffff", "teal": "#2a7a72", "bad": "#b3261e", "focus": "#2f5f9a", "wave": "#9a9aa2"},
+    "dark": {"bg": "#000000", "card": "#141418", "now": "#26262c", "rule": "#2e2e34", "muted": "#a2a2aa", "ink": "#ebebee",
+             "accent": "#ff5caa", "on": "#1a0010", "teal": "#46aaa0", "bad": "#ff8a80", "focus": "#8fb4e0", "wave": "#5a5a62"},
 }
 
 
