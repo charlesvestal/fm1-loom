@@ -32,6 +32,8 @@ strong { font-weight: 600; }
 kbd, strong.key { display: inline-block; font: 600 12px/1 "Barlow Semi Condensed", Arial, sans-serif; letter-spacing: 0.04em;
        padding: 3px 6px 2px; border-radius: 4px; background: var(--key); color: var(--keytext); vertical-align: 1px; }
 code { font: 14px ui-monospace, Menlo, monospace; background: var(--panel); padding: 1px 5px; border-radius: 3px; }
+pre { background: var(--panel); padding: 10px 12px; border-radius: 6px; margin: 12px 0; }
+pre code { padding: 0; white-space: pre-wrap; overflow-wrap: anywhere; }   /* a long command wraps on a phone */
 table { border-collapse: collapse; width: 100%; font-size: 15px; margin: 12px 0; }
 .wrap { overflow-x: auto; }
 th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
@@ -249,6 +251,7 @@ def render(md):
 
     first_p = True
     section = ""
+    tables = {}
     while i < len(lines):
         ln = lines[i]
         if ln.startswith("#"):
@@ -258,6 +261,16 @@ def render(md):
             section = t
             out.append(f'<h{n} id="{slug(t)}">{inline(t)}</h{n}>')
             i += 1
+            continue
+        if ln.startswith("```"):                               # a fenced block: the lines as they are
+            flush()
+            i += 1
+            code = []
+            while i < len(lines) and not lines[i].startswith("```"):
+                code.append(lines[i])
+                i += 1
+            i += 1
+            out.append("<pre><code>" + html.escape("\n".join(code), quote=False) + "</code></pre>")
             continue
         if ln.startswith("|"):
             flush()
@@ -269,7 +282,9 @@ def render(md):
             hints = section in HINT_SECTIONS
             rolls = section in ROLL_SECTIONS
             t = [HINT_PANEL + HINT_LEGEND if section == HINT_SECTIONS[0] else ""]
-            t.append('<div class="wrap" tabindex="0" role="region" aria-label="table">')
+            tables[section] = tables.get(section, 0) + 1     # each table its own name (landmarks are told apart)
+            label = re.sub(r"[*`]", "", section) + (f", table {tables[section]}" if tables[section] > 1 else "") if section else "table"
+            t.append(f'<div class="wrap" tabindex="0" role="region" aria-label="{html.escape(label)}">')
             t[-1] += '<table class="hints">' if hints else '<table class="rolls">' if rolls else "<table>"
             for k, r in enumerate(rows):
                 tag = "th" if k == 0 else "td"

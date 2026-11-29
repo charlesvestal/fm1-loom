@@ -98,11 +98,11 @@
     <section class="pane" aria-labelledby="libh">
       <h2 id="libh">Library</h2>
       <input id="filter" class="filter" type="search" placeholder="Filter by name" aria-label="Filter the library by name">
-      <div id="lib" class="list" role="list"><p class="small">Open a pack or a backup to see what's in it.</p></div>
+      <div id="lib" class="list"><p class="small">Open a pack or a backup to see what's in it.</p></div>
     </section>
     <section class="pane" aria-labelledby="slotsh">
       <h2 id="slotsh">On the FM-1</h2>
-      <div id="slots" class="list" role="list"><p class="small">Connect to see the FM-1's user presets and kits.</p></div>
+      <div id="slots" class="list"><p class="small">Connect to see the FM-1's user presets and kits.</p></div>
     </section>
   </div>
 
@@ -163,7 +163,6 @@ function placeItems(kind, s, list) {
 function libItem(i) {
   const b = document.createElement("button");
   b.className = "item";
-  b.setAttribute("role", "listitem");
   b.setAttribute("aria-pressed", sel.includes(i) ? "true" : "false");
   b.draggable = true;
   b.innerHTML = `<span class="n"></span><span></span>`;
@@ -181,7 +180,6 @@ function libItem(i) {
 function slotRow(kind, s, now) {
   const b = document.createElement("button"), k = key(kind, s), p = placed.get(k), rc = done.get(k);
   b.className = "slot" + (p !== undefined ? " new" : "");
-  b.setAttribute("role", "listitem");
   b.innerHTML = `<span class="n">${k}</span><span class="now"></span>`;
   const el = b.querySelector(".now");
   if (p !== undefined) {
@@ -210,7 +208,7 @@ function slotRow(kind, s, now) {
   };
   return b;
 }
-function grp(t) { const h = document.createElement("p"); h.className = "grp"; h.textContent = t; return h; }
+function grp(t) { const h = document.createElement("h3"); h.className = "grp"; h.textContent = t; return h; }
 function render() {
   $("connect").disabled = busy;
   $("export").disabled = busy || !link;
