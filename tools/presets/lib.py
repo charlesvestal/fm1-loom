@@ -85,7 +85,7 @@ X_DEF = {"knit": (64, 0, 0, 0), "acid": (0, 1, 27, 0), "tulle": (80, 70, 0, 90),
 NOLFO = ("off", 3, 64, "filter", 0, 1)
 ME_TARGETS = ["pitch", "E1", "E2", "E3", "E4", "X1", "X2", "X3", "X4", "O2FINE", "O2SHAPE", "KSYNC", "KSWEEP", "KCROSS",
               "KSUB", "RDEPTH", "RFB", "CUT", "RES", "FENV", "KTRK", "PAN", "HPF"]   # synth.c ME_TARGET, in order
-NOMENV = (0, 0, 64, 0, 40, 64, 0)                    # synth.c ME_P's defaults: off
+NOMENV = (0, 0, 64, 0, 64, 64, 0)                    # synth.c ME_P's defaults: off
 NOFX1 = ("off", 64, 64, 0, 127, 0, 0, 0, 0)   # (a slot as sound_default leaves it: effect, k1 k2 k3, mix, x1 .. x4)
 NOFX2 = ("off", 0, 0, 0, 127, 0, 0, 0, 0)
 
