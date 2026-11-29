@@ -3,6 +3,7 @@ name = "loom"                  # the build's files: loom.fwsc, loom-X.Y.fwsc, lo
 id_prefix = "FM-1_10"          # package identity: dev FM-1_1000, releases FM-1_10XXYYZZ (every single digit was taken)
 usb_manufacturer = "LOOM-8"
 usb_product = "LOOM-8 FM-1"
+usb_serial = true              # a serial from the chip ID and the USB audio options: Windows sees LOOM-8 as its own device, not one it remembers
 ble = true                     # Bluetooth MIDI with a computer
 ble_stack = "own"              # Optimist's own stack (fm1-base bt/), no JieLi library
 ble_pairing = true
