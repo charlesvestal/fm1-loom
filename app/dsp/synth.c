@@ -32,7 +32,9 @@
 
 #define SUB 16                                /* filter coefficient refresh, steal fade steps */
 #define NCK 8                                 /* chunk slots a prepare may cover (n <= 512) */
-#define STEAL_RATE (1.0f / (0.015f * SY_SR))  /* the 15 ms steal fade, per sample */
+#define STEAL_RATE (1.0f / (0.006f * SY_SR))  /* a stolen voice's fade, per sample: 6 ms from full level, less from
+                                              * a quieter one (voice_subblock), at least STEAL_MIN */
+#define STEAL_MIN 0.25f                        /* (1.5 ms) */
 #define INV_SR (1.0f / SY_SR)
 #define CHUNK_S ((float)SY_CHUNK / SY_SR)     /* a chunk in seconds */
 #define BRIGHT_SLEW 0.13f                    /* a chunk's share of the way: about 10 ms to 1 / e */
@@ -170,7 +172,7 @@ typedef struct {
 } cfg_t;
 
 typedef struct {
-    uint8_t trk, held, engine, steal_phase;   /* held: the key is down; steal: 1 fading out, 2 in */
+    uint8_t trk, held, engine, steal_phase;   /* held: the key is down; steal: 1 fading out */
     uint8_t note, pend_note, pend_vel, pend_held;
     uint32_t tag, pend_tag, age;
     float vel, pitch, pitch_cur, glide_k;     /* semitones; glide_k: the chunk's approach fraction */
@@ -2696,7 +2698,7 @@ static float load_add(const synth_t *s, int trk)
 }
 
 /* a voice for a new note: a free one (inside the load check); else the track's oldest if it holds NVOICE_TRK
- * already; else the quietest releasing; else the oldest of all. A stolen voice fades 15 ms first. knit and cane
+ * already; else the quietest releasing; else the oldest of all. A stolen voice fades out first (up to 6 ms). knit and cane
  * first keep to their own caps (knit_find, cn_find). */
 #define CHOKE 0xFFu                              /* pend_note while no steal is pending: the voice choked (a cane string
                                                   * struck again at its pitch, synth_note_on): its release ~8 ms */
@@ -3829,7 +3831,10 @@ static void voice_steal(synth_t *s, voice_t *v)
     int held = v->pend_held;
     v->amp.stage = ENV_OFF;                      /* so voice_start sees a fresh voice */
     v->amp.level = v->flt.level = 0.0f;
-    v->steal_phase = 2;
+    v->steal_phase = 0;                          /* the new note at once at full gain: its own envelope rises from 0, as
+                                                  * a free voice's (a fade-in here softened every attack after a steal:
+                                                  * long releases on a busy track, 2026-11-29) */
+    v->steal_gain = 1.0f;
     v->amp_cur = 0.0f;
     voice_start(s, v, v->pend_note, v->pend_vel, v->pend_glide, v->pend_tag, held, 1);
     v->pitch_cur = v->pitch;                     /* a stolen voice does not glide from the old note */
@@ -3895,15 +3900,9 @@ static void voice_subblock(synth_t *s, voice_t *v, int aligned)
     v->fkres = c->kres;
     v->fty = c->ftype;
     v->amp_step = (v->amp.level - v->amp_cur) * (1.0f / (float)SUB);
-    if (v->steal_phase == 1) {
-        v->sg_step = v->steal_gain > STEAL_RATE * (float)SUB ? -STEAL_RATE : -v->steal_gain * (1.0f / (float)SUB);
-    } else if (v->steal_phase == 2) {
-        if (v->steal_gain + STEAL_RATE * (float)SUB >= 1.0f) {
-            v->sg_step = (1.0f - v->steal_gain) * (1.0f / (float)SUB);
-            v->steal_phase = 0;                  /* reaches 1 at the end of this block */
-        } else {
-            v->sg_step = STEAL_RATE;
-        }
+    if (v->steal_phase == 1) {                   /* the fade's slope as from full level: a quiet tail goes sooner */
+        float rate = STEAL_RATE / fm_maxf(v->amp_cur, STEAL_MIN);
+        v->sg_step = v->steal_gain > rate * (float)SUB ? -rate : -v->steal_gain * (1.0f / (float)SUB);
     } else {
         v->sg_step = 0.0f;
     }
