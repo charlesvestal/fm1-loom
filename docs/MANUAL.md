@@ -1259,14 +1259,16 @@ ENV's last two pages, **Mod env 1** and **Mod env 2**, are envelopes you point a
 runs its own, from the note's start, as the amp envelope does. Use them for a wavetable scan on every note, a pitch
 blip at the start of a pluck, an FM index that falls, or a filter that opens slowly on a pad.
 
-The knobs are attack, decay, sustain and amount. Amount is 0 at the middle: turn it right to push the target up, or
+The knobs are attack, decay, release and amount. Release sets how long it takes to fall back once you let go of the
+key; it starts at the same time as decay, so the envelope falls after the note as it does during it. Amount is 0 at the middle: turn it right to push the target up, or
 left to pull it down. At the ends it moves the target through its whole range, or 12 semitones for pitch. Press
 **SEL** for the rest:
 
 - **TARGET** picks the knob it moves: pitch, the engine's four knobs, the engine's second page, knit's osc 2 and Mod
   pages, rayon's Ops depth and feedback, cutoff, resonance, filter envelope, key tracking, pan or low cut. Turn
   **ALGORITHM** to step through the ones the track's engine has.
-- **RELEASE** sets how long it takes to fall back once you let go of the key.
+- **SUSTAIN** sets the level it holds at after the decay while you hold the key. It's 0 at first, so the envelope
+  rises, falls and is done: set it higher for a filter that opens and stays open while you hold a note.
 - **LOOP** runs the attack and decay again and again while you hold the key, for a rhythmic wobble on each note.
 
 The envelope adds to the knob, and to a lock on the step, the way the LFO does. The LFO and both envelopes can move the
@@ -2047,7 +2049,7 @@ master.wav. A muted track's file is silent. These are the tracks LOOM-8 sends ov
 | ENV | Envelope | attack | decay | sustain | release | play |
 | ENV, SELECT | Filter | cutoff | reso | env | keytrack | play; PRESETS: the type |
 | ENV, SELECT twice | Filter env (not on acid) | attack | decay | sustain | release | play |
-| ENV, SELECT 3 or 4 times | Mod env 1, Mod env 2 | attack | decay | sustain | amount | play; SEL: TARGET, RELEASE, LOOP |
+| ENV, SELECT 3 or 4 times | Mod env 1, Mod env 2 | attack | decay | release | amount | play; SEL: TARGET, SUSTAIN, LOOP |
 | ENV, drum track | Envelope | the key's attack | hold | decay | lag | black: the key |
 | ENV, drum track, SELECT | Filter | the key's cutoff | reso | env | drive | black: the key; PRESETS: the type |
 | ENV, drum track, SELECT twice | Kit env | lag | attack | random | length | play |

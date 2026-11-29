@@ -5259,7 +5259,7 @@ static const tp_info_t *dknob_of(int m, int k)   /* model m's knob k (0..7) */
 /* the mod envelopes' values (synth.h ME_*): the target (0 off, then 1 + ME_TARGET's), the amp envelope's times */
 static const tp_info_t ME_P[ME_N] = {{"target", 0, NME_TARGET, 0, PK_NUM, 0}, {"attack", 0, ENV_HI, 0, PK_MS, 0},
                                      {"decay", 0, ENV_HI, 64, PK_MS, 0}, {"sustain", 0, 127, 0, PK_PCT, 0},
-                                     {"release", 0, ENV_HI, 40, PK_MS, 0}, {"amount", 0, 127, 64, PK_BIP, 0},
+                                     {"release", 0, ENV_HI, 64, PK_MS, 0}, {"amount", 0, 127, 64, PK_BIP, 0},
                                      {"loop", 0, 1, 0, PK_SWITCH, 0}};
 const tp_info_t *tp_info(int p, int engine)
 {

@@ -326,7 +326,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
        A_SHIFT, A_LARGE_TYPE, A_CC_IN, A_MOD_VIEW, A_CPU, A_PROJ1, A_PROJ2, A_PROJ3,
        A_MOD_LANE, A_MOD_REMOVE, A_MOD_CLEAR, A_MOD_TRK, A_MOD_PG, A_MOD_KNOB, A_MOD_ADD, A_MOD_LEARN,
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
-       A_ME_TGT1, A_ME_REL1, A_ME_LOOP1, A_ME_TGT2, A_ME_REL2, A_ME_LOOP2, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
+       A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
                                                      * set as A_SLOT_X* are) */   /* (A_SLOT_X*: a slot page's
                                                      * extras; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
 static const char *const ACTION_NAME[NACTIONS] = {
@@ -902,9 +902,9 @@ static int tp_page_param(int p, int k, int trk)
     if (fx_page(p) || ((p == P_CHARACTER || p == P_INSERT) && !is_aux(trk)))   /* a slot's three knobs and its mix (the
                                                       * effect tracks' own whatever trk is) */
         return TP_SLOT[p == P_INSERT][k == 3 ? SL_MIX : SL_K1 + k];
-    if (p == P_MENV1 || p == P_MENV2) {              /* attack, decay, sustain, amount (TARGET, RELEASE, LOOP: the
-                                                      * SEL list's, list_menv) */
-        static const uint8_t MK[4] = {ME_A, ME_D, ME_S, ME_AMT};
+    if (p == P_MENV1 || p == P_MENV2) {              /* attack, decay, release, amount (TARGET, SUSTAIN, LOOP: the
+                                                      * SEL list's, list_menv): sustain 0 by default, so an ADR */
+        static const uint8_t MK[4] = {ME_A, ME_D, ME_R, ME_AMT};
         return is_aux(trk) || is_drum(trk) || is_midi(trk) ? -1 : TP_ME(p - P_MENV1, MK[k]);
     }
     if (p == P_SENDS)                                /* (a kit's: the key's own, below) */
@@ -3175,7 +3175,7 @@ static const struct { uint8_t btn; uint64_t pages; const char *title, *l1, *l2; 
     {B_EDIT, PG_ANY, "Engine", "Press PRESET for the next sound.",
      "Hold EDIT to play the keys or turn ALGORITHM for the engine."},
     {B_ENV, PG(P_MENV1) | PG(P_MENV2), "Mod env", "It moves one knob of the sound from each note's start.",
-     "Press SEL for its target, release and loop."},
+     "Press SEL for its target, sustain and loop."},
     {B_ENV, PG_ANY, "Envelope", "The amp's envelope, the filter, its envelope, two mod envelopes.",
      "Press PRESET on Filter for its type. A kit's key pages come first."},
     {B_FX, PG_ANY, "Effects", "Insert 1 and 2, Sends, Throws: keys throw.",
@@ -3468,8 +3468,8 @@ static void list_page_section(int p)              /* a page's knobs under its na
 }
 static int pick_amount(int v) { return v ? v : 1; }   /* SHIFT NOTES', ROTATE's amount (never 0) */
 static void list_slot_row(const uint8_t *par, int pr, char *nm, char *vt, int act);
-static const uint8_t ME_ROW[3] = {ME_TGT, ME_R, ME_LOOP};   /* a mod envelope's SEL rows (A_ME_TGT1 ..: three each) */
-static void list_menv(int e)                     /* mod envelope e's rows: TARGET, RELEASE, LOOP */
+static const uint8_t ME_ROW[3] = {ME_TGT, ME_S, ME_LOOP};   /* a mod envelope's SEL rows (A_ME_TGT1 ..: three each) */
+static void list_menv(int e)                     /* mod envelope e's rows: TARGET, SUSTAIN, LOOP */
 {
     static char nm[2][3][12], vt[2][3][16];
     for (int r = 0; r < 3; r++)
@@ -3879,7 +3879,7 @@ static void list_build(void)
                 const int pg = grp_page(g, gi);
                 list_page_section(pg);
                 kmod |= pg == P_KMOD;
-                if (b == B_ENV && (pg == P_MENV1 || pg == P_MENV2))   /* (its target, release, loop) */
+                if (b == B_ENV && (pg == P_MENV1 || pg == P_MENV2))   /* (its target, sustain, loop) */
                     list_menv(pg - P_MENV1);
             }
             if (kmod && is_knit(trk)) {          /* knit's extras (the Prophet's: a synced patch's master quiet, the
