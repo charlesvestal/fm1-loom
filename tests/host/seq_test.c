@@ -1133,6 +1133,10 @@ static void t_brain(void)
     CHECK(brain_shift(60, 0, BS_MAJOR, -1, 1) == 59 && brain_shift(60, 0, BS_MAJOR, 7, 1) == 72);
     CHECK(brain_shift(61, 0, BS_MAJOR, 1, 1) == 62);          /* C# snaps to C first */
     CHECK(brain_shift(60, 0, BS_MAJOR, 2, 0) == 60);
+    /* degree 0: diatonic still snaps to the scale, transpose leaves the note (issue #49) */
+    CHECK(brain_shift(61, 0, BS_MAJOR, 0, 1) == 60 && brain_shift(66, 9, BS_LYDIAN, 0, 1) == 66 &&
+          brain_shift(65, 9, BS_LYDIAN, 0, 1) == 64);
+    CHECK(brain_shift(61, 0, BS_MAJOR, 0, 2) == 61 && brain_shift(61, 0, BS_MAJOR, 0, 0) == 61);
     CHECK(scale_step(60, 0, BS_CHROMATIC, 3) == 63 && scale_step(60, 9, BS_MINOR, 1) == 62);
     /* the brain in the sequence: the BRAIN track's key sets the degree, routed tracks follow */
     reset();

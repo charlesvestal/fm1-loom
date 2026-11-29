@@ -206,10 +206,12 @@ int brain_shift(int note, int key, int scale, int degree, int mode)
 {
     uint16_t mask;
     int d0;
-    if (mode == 0 || degree == 0)
+    if (mode == 0)
         return note;
-    if (mode == 1)
+    if (mode == 1)                            /* diatonic: always in the scale, degree 0 too (issue #49) */
         return scale_step(note, key, scale, degree);
+    if (degree == 0)
+        return note;
     mask = scale_mask(scale);
     key = mod12(key);
     d0 = note_to_deg(60 + key, key, mask);    /* transpose only: the degree's distance from the tonic, in semitones */
