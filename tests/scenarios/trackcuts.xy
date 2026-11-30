@@ -415,3 +415,25 @@ expect cutlane 6 2
 expect cutlane 7 0
 expect cutlane 8 0
 expect lanes 2
+# ---- a sample number past the last one (49 here: 17 factory and 32 user): the last plays and is drawn, and its points
+# are the ones edited and cleared
+samples build/gen/cuts_full.bin
+expect user 32
+projnew
+spin ALGO 2
+param 3 0 7
+param 3 1 48
+param 3 2 4
+expect cuts 3 3
+param 3 1 120
+expect cuts 3 3
+expect cutsrc 3 sample
+cuts 3 even 4
+expect cutedit ok
+expect cutsrc 3 track
+param 3 1 48
+expect cutsrc 3 track
+param 3 1 120
+cuts 3 clear
+expect cutedit ok
+expect cutlane 3 0

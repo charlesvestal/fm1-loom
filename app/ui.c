@@ -567,7 +567,7 @@ static int undo_cuts_swap(void)                   /* the stage's points with the
  * own (sample.h CE_*: cuts_edit; CE_CLEAR its own gone): CE_OK, or why nothing changed */
 static const smp_t *cuts_smp(int trk)             /* that sample, 0: none, or too short for two slices */
 {
-    const smp_t *sm = trk >= 0 && trk < NTRK && proj.trk[trk].par[TP_ENGINE] == EG_SLICE ? smp_get(proj.trk[trk].par[TP_E1]) : 0;
+    const smp_t *sm = trk >= 0 && trk < NTRK && proj.trk[trk].par[TP_ENGINE] == EG_SLICE ? smp_get(smp_index(proj.trk[trk].par)) : 0;
     return sm && sm->n >= 2u * SMP_CUT_MIN ? sm : 0;
 }
 static int cuts_change(int trk, int what, int k, int d)   /* (the simulator's cuts command's until the page is there:

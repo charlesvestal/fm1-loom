@@ -398,6 +398,10 @@ static uint8_t snd_clip, key_clip, key_clip_k, scene_clip;   /* COPY SOUND (the 
                                                  * its key), COPY SCENE (the scene + 1): read at PASTE, as above */
 
 /* ---------------------------------------------------------- helpers --- */
+static int smp_index(const uint8_t *p)               /* its sample (TP_E1), past the last: the last, as the engine plays */
+{
+    return p[TP_E1] < smp_slots() ? p[TP_E1] : smp_slots() - 1;
+}
 static char *num_s(uint32_t v, char *b)
 {
     char t[12];
@@ -5032,7 +5036,7 @@ static __attribute__((noinline)) void smp_none(int32_t xm, int32_t cy, int idx) 
 }
 static void pic_sample(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p)
 {
-    int idx = p[TP_E1] < smp_slots() ? p[TP_E1] : smp_slots() - 1, mode = p[TP_E4] % NSM;
+    int idx = smp_index(p), mode = p[TP_E4] % NSM;
     const smp_t *sm = smp_get(idx);
     int32_t wy = y0 + 20 + LARGE, wh = h - 22, cy = wy + wh / 2;
     char t[40], *e;
@@ -5317,7 +5321,7 @@ static void pic_tartan(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8
 }
 static void pic_tulle(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p)
 {
-    int idx = p[TP_E1] < smp_slots() ? p[TP_E1] : smp_slots() - 1;
+    int idx = smp_index(p);
     const smp_t *sm = smp_get(idx);
     int32_t wy = y0 + 20 + LARGE, wh = h - 30, cy = wy + wh / 2;
     char t[40], *e;
@@ -5370,7 +5374,7 @@ static void pic_tulle(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
  * Above: the loop's name and bars (or its own speed), the count or the slice playing */
 static void pic_slice(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p, int trk)
 {
-    int idx = p[TP_E1] < smp_slots() ? p[TP_E1] : smp_slots() - 1, ns, sl = -1, on;
+    int idx = smp_index(p), ns, sl = -1, on;
     const smp_t *sm = smp_get(idx);
     smp_pts_t pt = {0, 0};
     uint8_t cx[SMP_NCUT + 1u];                       /* each cut's column, the end too (w, 200 at most) */
