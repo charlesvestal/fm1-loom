@@ -415,6 +415,7 @@ int cuts_edit(cuts_t *c, int what, int k, int d, uint32_t n)
             i = (int32_t)cut_f(c->v, k - 1) + gap;
             to = to < f ? f : to;                /* the most it can be, and the least */
             i = i > f ? f : i;
+            d = d > 65536 ? 65536 : d < -65536 ? -65536 : d;   /* (any int: no overflow) */
             to = f + d > to ? to : f + d < i ? i : f + d;
             if (to == f)
                 return CE_SAME;

@@ -2,6 +2,7 @@
 /* A track's slice points (dsp/sample.h cuts_t): each edit against the samples page's (cuts_vec.mjs's list, when node
  * made it), what is refused and why, the rules for valid points, the sample's check and which points play.
  *   cuts_test [VECTORS] */
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -183,6 +184,12 @@ int main(int argc, char **argv)
     put(&c, f, 2);
     ok = cuts_edit(&c, CE_MOVE, 1, 100000, 4096) == CE_OK && f_at(&c, 1) == 65536 - 1040;
     check("a move stops at its neighbor, and there it stays (the same)", ok && cuts_edit(&c, CE_MOVE, 1, 1, 4096) == CE_SAME);
+    put(&c, f, 2);                               /* (its point at 32768; the ends 1040 from each side) */
+    ok = cuts_edit(&c, CE_MOVE, 1, INT_MAX, 4096) == CE_OK && f_at(&c, 1) == 65536 - 1040;
+    ok &= cuts_edit(&c, CE_MOVE, 1, INT_MAX, 4096) == CE_SAME;
+    ok &= cuts_edit(&c, CE_MOVE, 1, INT_MIN, 4096) == CE_OK && f_at(&c, 1) == 1040;
+    check("a move by the largest and the smallest int stops at its neighbors", ok &&
+          cuts_edit(&c, CE_MOVE, 1, INT_MIN, 4096) == CE_SAME);
     {   /* where a point lands, without 64-bit multiplies */
         for (ok = 1, seed = 4, seen = 0; ok && seen < 200000; seen++) {
             uint32_t n = 128u + rnd(409473u);
