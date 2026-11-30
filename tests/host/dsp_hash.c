@@ -122,6 +122,25 @@ static void synth_cases(void)
                 synth_case(name);
             }
     }
+    for (k = 0; k < 4; k++)                       /* the slice engine's even choices: plain, an LFO shallow and deep on
+                                                   * slices (its depth follows the knob's range), both directions */
+        for (it = 0; it < 5; it++) {
+            static const uint8_t AMT[5] = {64, 80, 127, 48, 0};
+            for (int t = 0; t < NTRK; t++)
+                sound_default(par[t], EG_SLICE);
+            par[0][TP_E2] = (uint8_t)k;
+            par[0][TP_LTYPE] = LT_WAVE;
+            par[0][TP_LSPEED] = 60;
+            par[0][TP_LDEST] = LD_SYNTH;
+            par[0][TP_LX] = 1;                    /* KNOB 2: slices */
+            par[0][TP_LAMT] = AMT[it];
+            snprintf(name, sizeof name, "slice even %d lfo %d", k, it);
+            synth_case(name);
+        }
+    for (int t = 0; t < NTRK; t++)
+        sound_default(par[t], EG_SLICE);
+    par[0][TP_E2] = 127;                          /* a leftover value: 32 slices */
+    synth_case("slice leftover 127");
     for (it = 0; it < 9; it++)                    /* every insert (slot 2) on knit (its knobs at their defaults, then
                                                    * moved) */
         for (k = 0; k < 2; k++) {
