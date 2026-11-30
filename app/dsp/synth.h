@@ -96,9 +96,9 @@ enum { SM_ONESHOT, SM_LOOP, SM_REVERSE, SM_PINGPONG, NSM };   /* the sample engi
 #define SL_NONE 8
 static inline int sl_count(int v) { return 4 << (v < 0 ? 0 : v >= SL_CUSTOM ? SL_CUSTOM - 1 : v); }   /* the even ones
                                                       * (a leftover value above custom: 32) */
-static inline int sl_slices(const smp_t *s, int v)   /* how many slices s has at this choice */
+static inline int sl_slices(smp_pts_t pt, int v)   /* how many slices at this choice, pt its points at custom */
 {
-    return v != SL_CUSTOM ? sl_count(v) : s->ncut ? (int)s->ncut : SL_NONE;
+    return v != SL_CUSTOM ? sl_count(v) : pt.n ? (int)pt.n : SL_NONE;
 }
 extern const char *const EG_NAME[NENGINE];         /* "knit", "rayon", ... "slice", "kit" */
 extern const char *const EG_KNOB[NENGINE][4];      /* each engine's four knob names */

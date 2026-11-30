@@ -2161,12 +2161,12 @@ static void slc_prep(voice_t *v, const synth_t *s)
     float rate, semi;
     c->stereo = 0;
     c->ex[6] = (float)idx;
-    c->ex[4] = (float)own;
     if (!sm || sm->n < 64u) {
         c->ex[0] = 0.0f;
         return;
     }
-    c->ex[7] = (float)(own ? sl_slices(sm, SL_CUSTOM) : sl_count((int)(c->ek[1] + 0.5f)));
+    c->ex[4] = (float)(own ? smp_from(sm, 0) : CUTS_EVEN);
+    c->ex[7] = (float)(own ? sl_slices(smp_pts(sm, 0, (int)c->ex[4]), SL_CUSTOM) : sl_count((int)(c->ek[1] + 0.5f)));
     rate = sm->bars ? (float)sm->n * s->bpm * (1.0f / (240.0f * SY_SR)) / (float)sm->bars : (float)sm->rate / SY_SR;
     semi = fm_clampf(c->ek[2], 40.0f, 88.0f) - 64.0f + c->pitch_off * 0.01f;
     c->ex[0] = fm_clampf(rate * fm_exp2f(semi * (1.0f / 12.0f)), 0.01f, 8.0f);
@@ -2179,8 +2179,9 @@ static void slc_prep(voice_t *v, const synth_t *s)
 static __attribute__((noinline)) void slc_bounds(const cfg_t *c, const smp_t *sm, int k, float gate, int32_t *s0,
                                                  int32_t *e)
 {
-    const int ns = (int)c->ex[7], own = c->ex[4] > 0.5f;
-    int32_t a = (int32_t)smp_cut_at(sm, sm->n, own, ns, k), b = (int32_t)smp_cut_at(sm, sm->n, own, ns, k + 1);
+    const int ns = (int)c->ex[7];
+    const smp_pts_t pt = smp_pts(sm, 0, (int)c->ex[4]);
+    int32_t a = (int32_t)smp_cut_at(pt, sm->n, ns, k), b = (int32_t)smp_cut_at(pt, sm->n, ns, k + 1);
     int32_t g = (int32_t)(gate * (float)(b - a));
     *s0 = a;
     *e = a + (g < 32 ? 32 : g > b - a ? b - a : g);

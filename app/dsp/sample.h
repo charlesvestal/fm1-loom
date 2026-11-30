@@ -80,7 +80,7 @@ typedef struct {
     uint32_t n;                           /* samples */
     uint32_t split;                       /* where adp2 takes over (even; n: never) */
     uint32_t ls;                          /* its loop (le 0: none) */
-    uint32_t le : 26, ncut : 6;           /* ncut: its own slices (0 none, else 2..SMP_NCUT: smp_cut_at) */
+    uint32_t le : 26, ncut : 6;           /* ncut: its own slices (0 none, else 2..SMP_NCUT: smp_cuts) */
     uint16_t rate;                        /* Hz: its root plays it at this rate */
     uint8_t root;                         /* the MIDI note it plays at its own rate (the slice engine: slice 1's) */
     uint8_t bars;                         /* a loop of this many bars (the slice engine follows the tempo with
@@ -106,10 +106,51 @@ static inline const uint8_t *smp_cuts(const uint32_t *ck, uint32_t ncut)
 {
     return (const uint8_t *)ck - ((2u * ncut + 3u) & ~3u);
 }
-/* where slice k of ns starts (k = ns: the end) in a length n, the sample's (s->n) or its picture's width: its own
- * points (own, and it has them), else even cuts. Its own are read by its own count, whatever ns says: a voice's ns may
- * be another sample's for a moment (a bank just sent). In 32 bits: floor(f * n / 65536) in two parts */
-uint32_t smp_cut_at(const smp_t *s, uint32_t n, int own, int ns, int k);
+/* slice points as they play: slice k's start at p[2k], p[2k + 1] (slice 1's is 0, its two bytes not read), n of them;
+ * n 0: none, even cuts */
+typedef struct { const uint8_t *p; uint32_t n; } smp_pts_t;
+/* where slice k of ns starts (k = ns: the end) in a length n, the sample's (s->n) or its picture's width: at its point
+ * (read by the points' own count, whatever ns says), or even cuts. In 32 bits: floor(f * n / 65536) in two parts */
+uint32_t smp_cut_at(smp_pts_t pt, uint32_t n, int ns, int k);
+int cuts_valid(smp_pts_t pt, uint32_t n);        /* 2..SMP_NCUT of them, each slice SMP_CUT_MIN samples or more */
+
+/* a track's own slice points (2026-11-30), in the project: a lane's values (pattern.h LANE_CUTS). v[0] the count, v[1]
+ * the check of the sample they were made for (smp_check), then the starts as above, 0xFF past the last */
+typedef struct { uint8_t v[2 * SMP_NCUT]; } cuts_t;
+#define SMP_NMAX (2u * SMP_BANK_SIZE)            /* no sample is longer: points not valid for this are for none */
+uint8_t smp_check(const smp_t *s);               /* a hash of its name, length, rate, root and bars (projects hold it) */
+/* which points a track plays at custom: its own (trk: its lane's values, 0 none) when they are made for the sample and
+ * valid for it, else the sample's, else none (SL_NONE even slices). The one rule, for the voices and the pages */
+enum { CUTS_EVEN, CUTS_SMP, CUTS_TRK };
+int smp_from(const smp_t *s, const uint8_t *trk);
+static inline smp_pts_t smp_pts(const smp_t *s, const uint8_t *trk, int from)
+{
+    smp_pts_t p = {0, 0};
+    if (from == CUTS_TRK && trk) {
+        p.p = trk;
+        p.n = trk[0];
+    } else if (from == CUTS_SMP && s->ncut) {
+        p.p = smp_cuts(s->ck, s->ncut);
+        p.n = s->ncut;
+    }
+    return p;
+}
+/* bumped (never 0) when the bank or a track's points change: a voice then picks its points again before it plays on */
+extern volatile uint16_t smp_gen;
+static inline void smp_changed(void)
+{
+    uint16_t g = (uint16_t)(smp_gen + 1u);
+    __asm__ volatile("" ::: "memory");
+    smp_gen = g ? g : 1u;
+    __asm__ volatile("" ::: "memory");
+}
+/* an edit (the samples page's: loom_samples.js addCut, moveCut, removeCut, evenCuts) of c's slice k (from 0), for a
+ * sample of n: split in half (ADD), its start moved by d of 65,536 as far as its neighbors let it (MOVE), joined to the
+ * one before (REMOVE), or all d even slices (START). CE_OK, or why not (c is then not to be used) */
+enum { CE_ADD = 1, CE_REMOVE, CE_MOVE, CE_START, CE_CLEAR };   /* (CLEAR: ui.c) */
+enum { CE_OK, CE_SAME, CE_FIRST, CE_MIN, CE_MAX, CE_SHORT, CE_NOSMP, CE_LANES };   /* nothing to change, slice 1, two
+                                                  * slices, 32, too short; (ui.c) no sample, no lane */
+int cuts_edit(cuts_t *c, int what, int k, int d, uint32_t n);
 
 extern const uint16_t smp_nslots;
 static inline int smp_slots(void) { return smp_nslots; }   /* factory + user slots: a knob's range (inline: the

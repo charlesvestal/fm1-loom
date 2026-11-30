@@ -293,7 +293,12 @@ void smp_user_attach(const uint8_t *const *reg)
     for (int r = 0; r < SMP_NREG; r++)
         user_reg[r] = reg ? reg[r] : 0;
 }
-void smp_user_drop(void) { vis_n = 0; user_n = 0; }
+void smp_user_drop(void)
+{
+    vis_n = 0;
+    user_n = 0;
+    smp_changed();
+}
 
 /* bank bytes from virtual offset v: where they are and how many follow in v's window (0: past the bank, or the
  * window not attached) */
@@ -328,37 +333,113 @@ int smp_bank_crc(uint32_t len, uint32_t *crc)
     return 0;
 }
 
-uint32_t smp_cut_at(const smp_t *s, uint32_t n, int own, int ns, int k)
+volatile uint16_t smp_gen = 1;
+
+static uint32_t cut_f(const uint8_t *p, int k) { return k ? (uint32_t)p[2 * k] | (uint32_t)p[2 * k + 1] << 8 : 0u; }
+uint32_t smp_cut_at(smp_pts_t pt, uint32_t n, int ns, int k)
 {
-    const uint8_t *c;
     uint32_t f;
-    if (!own || !s->ncut)
+    if (!pt.n)
         return (uint32_t)k * n / (uint32_t)ns;
-    if (k >= (int)s->ncut)
+    if (k >= (int)pt.n)
         return n;
-    c = smp_cuts(s->ck, s->ncut) + 2 * k;
-    f = (uint32_t)c[0] | (uint32_t)c[1] << 8;
+    f = cut_f(pt.p, k);
     return (n >> 16) * f + (((n & 0xFFFFu) * f) >> 16);
 }
-
-/* a sample's slice points, its other fields set: cnt if they are good, else 0 (it plays without them) */
-static uint32_t cuts_ok(smp_t *s, uint32_t cnt, uint32_t ck)
+int cuts_valid(smp_pts_t pt, uint32_t n)
 {
-    const uint32_t tb = (2u * cnt + 3u) & ~3u;
-    uint32_t k, room, a = 0, b;
-    const uint8_t *p;
-    if (cnt < 2u || cnt > SMP_NCUT || ck < SMP_BANK_HDR + tb)
+    uint32_t a = 0, b;
+    if (pt.n < 2u || pt.n > SMP_NCUT)
         return 0;
-    p = vptr(ck - tb, &room);
-    if (!p || room <= tb || p[0] || p[1])        /* (in the checkpoints' window; the first is 0) */
-        return 0;
-    s->ncut = cnt & 63u;
-    for (k = 1; k <= cnt; k++, a = b) {
-        b = smp_cut_at(s, s->n, 1, (int)cnt, (int)k);
+    for (int k = 1; k <= (int)pt.n; k++, a = b) {
+        b = smp_cut_at(pt, n, 1, k);
         if (b < a + SMP_CUT_MIN)
             return 0;
     }
-    return cnt;
+    return 1;
+}
+
+static uint32_t chk(uint32_t h, uint32_t v) { return (h ^ v) * 0x9E3779B1u; }
+uint8_t smp_check(const smp_t *s)
+{
+    uint32_t h = 0;
+    for (int k = 0; k < SMP_NAME && s->name[k]; k++)
+        h = chk(h, (uint8_t)s->name[k]);
+    h = chk(chk(chk(chk(h, s->n), s->rate), s->root), s->bars);
+    return (uint8_t)(h >> 24);
+}
+int smp_from(const smp_t *s, const uint8_t *trk)
+{
+    if (trk && trk[1] == smp_check(s) && cuts_valid(smp_pts(s, trk, CUTS_TRK), s->n))
+        return CUTS_TRK;
+    return s->ncut ? CUTS_SMP : CUTS_EVEN;
+}
+
+static void cut_put(cuts_t *c, int k, uint32_t f)
+{
+    c->v[2 * k] = (uint8_t)f;
+    c->v[2 * k + 1] = (uint8_t)(f >> 8);
+}
+int cuts_edit(cuts_t *c, int what, int k, int d, uint32_t n)
+{
+    int cnt = c->v[0], i;
+    int32_t f, to, gap;
+    if (what == CE_START) {
+        if (d < 2 || d > (int)SMP_NCUT)
+            return CE_SAME;
+        for (i = 0; i < d; i++)
+            cut_put(c, i, (uint32_t)i * 65536u / (uint32_t)d);
+        cnt = d;
+    } else {
+        if (k < 0 || k >= cnt)
+            return CE_SAME;
+        f = (int32_t)cut_f(c->v, k);
+        to = k + 1 < cnt ? (int32_t)cut_f(c->v, k + 1) : 65536;
+        if (what == CE_ADD) {
+            if (cnt >= (int)SMP_NCUT)
+                return CE_MAX;
+            for (i = cnt++; i > k + 1; i--)
+                cut_put(c, i, cut_f(c->v, i - 1));
+            cut_put(c, k + 1, (uint32_t)(f + to + 1) >> 1);
+        } else if (!k) {
+            return CE_FIRST;
+        } else if (what == CE_REMOVE) {
+            if (cnt <= 2)
+                return CE_MIN;
+            for (cnt--; k < cnt; k++)
+                cut_put(c, k, cut_f(c->v, k + 1));
+        } else {                                 /* (as cutRange: a whole sample more than the least, the floors
+                                                  * cannot close it; where it is now always allowed) */
+            gap = (int32_t)(((SMP_CUT_MIN + 1u) * 65536u + n - 1u) / n);
+            to -= gap;
+            i = (int32_t)cut_f(c->v, k - 1) + gap;
+            to = to < f ? f : to;                /* the most it can be, and the least */
+            i = i > f ? f : i;
+            to = f + d > to ? to : f + d < i ? i : f + d;
+            if (to == f)
+                return CE_SAME;
+            cut_put(c, k, (uint32_t)to);
+        }
+    }
+    c->v[0] = (uint8_t)cnt;
+    for (i = 2 * cnt; i < (int)sizeof c->v; i++)
+        c->v[i] = 0xFFu;
+    return cuts_valid(smp_pts(0, c->v, CUTS_TRK), n) ? CE_OK : CE_SHORT;
+}
+
+/* a sample's slice points, its other fields set: cnt if they are good, else 0 (it plays without them) */
+static uint32_t cuts_ok(const smp_t *s, uint32_t cnt, uint32_t ck)
+{
+    const uint32_t tb = (2u * cnt + 3u) & ~3u;
+    uint32_t room;
+    smp_pts_t pt;
+    if (cnt < 2u || cnt > SMP_NCUT || ck < SMP_BANK_HDR + tb)
+        return 0;
+    pt.p = vptr(ck - tb, &room);
+    pt.n = cnt;
+    if (!pt.p || room <= tb || pt.p[0] || pt.p[1])   /* (in the checkpoints' window; the first is 0) */
+        return 0;
+    return cuts_valid(pt, s->n) ? cnt : 0u;
 }
 
 /* the header (tools/sampleio.py user_bank): magic, version 2, count, data length, CRC, the bank's size it was
@@ -469,6 +550,7 @@ int smp_user_scan(void)
                     }
             moved[i] = m;
         }
+        smp_changed();                        /* (before a sample can be seen: a voice picks its points again) */
         vis_n = (uint8_t)nv;
         wt_n = (uint8_t)nw;
     }

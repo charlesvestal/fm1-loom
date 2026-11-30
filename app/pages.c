@@ -5368,8 +5368,8 @@ static void pic_tulle(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
 static void pic_slice(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p, int trk)
 {
     int idx = p[TP_E1] < smp_slots() ? p[TP_E1] : smp_slots() - 1, ns, sl = -1, on;
-    const int own = p[TP_E2] == SL_CUSTOM;
     const smp_t *sm = smp_get(idx);
+    smp_pts_t pt = {0, 0};
     uint8_t cx[SMP_NCUT + 1u];                       /* each cut's column, the end too (w, 200 at most) */
     int32_t wy = y0 + 20 + LARGE, wh = h - 22, cy = wy + wh / 2, pos = 0, px = -1;
     int32_t gate = (p[TP_E4] > 127 ? 127 : p[TP_E4]) * 1000 / 127;
@@ -5390,10 +5390,12 @@ static void pic_slice(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
         e = s_cat(e, ", own speed");
     }
     text_fit(x0, y0 + 2, &FONT_XS, t, w - 76, K_TEXT);
-    ns = sl_slices(sm, p[TP_E2]);                    /* (read once, the last cut the picture's end: whatever a bank
+    if (p[TP_E2] == SL_CUSTOM)
+        pt = smp_pts(sm, 0, smp_from(sm, 0));
+    ns = sl_slices(pt, p[TP_E2]);                    /* (read once, the last cut the picture's end: whatever a bank
                                                       * sent meanwhile does to the others, the columns stay within) */
     for (int k = 0; k < ns; k++)
-        cx[k] = (uint8_t)smp_cut_at(sm, (uint32_t)w, own, ns, k);
+        cx[k] = (uint8_t)smp_cut_at(pt, (uint32_t)w, ns, k);
     cx[ns] = (uint8_t)w;
     on = engine_slice_now(trk, &sl, &pos) && sl >= 0 && sl < ns;   /* (the voice's slice may be an older count's) */
     if (on) {

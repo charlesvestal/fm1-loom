@@ -44,7 +44,7 @@ x = [int(12000 * math.sin(i * (0.05 + 0.02 * (i // 2048)))) for i in range(16384
 open('build/gen/cuts_bank.bin', 'wb').write(s.user_bank([('cut', x, 53, None, 1, 22050, 0, [0, 8192, 24576, 32768, 49152]),
     ('plain', x, 53, None, 1, 22050)]))"
 # the units' own tests, written beside them (their WAVs in build/host/)
-for t in synth braids drumline fx seq factory slew mixmute res; do
+for t in cuts synth braids drumline fx seq factory slew mixmute res; do
     run "$t" sh "tests/host/${t}_test.sh"
 done
 if command -v node >/dev/null 2>&1; then           # the samples page's bank against loom_samples.py's
