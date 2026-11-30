@@ -95,6 +95,8 @@ int engine_cuts_set(int trk, const smp_t *s, const cuts_t *c);   /* c 0: the tra
 
 **Gate: USER-ORDERED, NON-SKIPPABLE.** If this task takes more than **2.5 KB of flash** or **100 B of static RAM**, or the page's estimate takes the total past **6 KB** (raised to **7.5 KB** by the user after Task 1), stop and show the user the options before Task 2. Remove or shrink no feature, check or test to pass it.
 
+**Outcome (2026-11-30, 32b2998):** 2,728 B of flash with the editing code linked in, 40 B of static RAM. The user accepted the 168 B over ("Yes"). The limit for everything is still 7,680 B (an image of 589,516 B), so about 4,950 B is left for Task 2. What sounds is never changed by an edit (the spec's "Changes while it plays"). For Task 2: the picture may tint the wrong slice after an edit, as `synth_slice_now` gives the number it started with.
+
 **Verify:** `sh tests/run_tests.sh`, then `rm -f app/build/loom.fwsc; ./build.sh` → no FAIL, `ok dsp-hash`, at most 584,396 B (581,836 + 2,560) and SRAM at least 2,124 B free.
 
 ---
