@@ -40,10 +40,9 @@ Not in step 1: REX, finding hits, editing on the FM-1, any change to the project
 
 ## The firmware
 
-`smp_t` gets `const uint8_t *cut` (the starts, read a byte at a time) and `uint8_t ncut`. `smp_user_scan` sets them
-after the entry's other checks: start offset at or past `SMP_BANK_HDR`, in the checkpoints' window, and the points
-valid. Otherwise `ncut` = 0 and **the bank still loads**. RAM: up to 8 bytes for each `smp_t`
-(the user and factory entries); measured in the build, as RAM is tight.
+`smp_t` gets `ncut`, 6 bits beside `le` (26 bits are plenty), so it uses **no more RAM**. The starts are found from
+`ck` and `ncut`. `smp_user_scan` sets `ncut` after the entry's other checks: start offset at or past
+`SMP_BANK_HDR`, in the checkpoints' window, and the points valid. Otherwise `ncut` = 0 and **the bank still loads**.
 
 **One function for the cuts**, in `dsp/sample.c`, used by the engine and the picture:
 `smp_cut(sm, custom, ns, k)` = slice k's start, and n for k = ns. Even: `k * n / ns`, as today. `slc_bounds` and
@@ -54,17 +53,18 @@ choices at 32 (with `SL_NCOUNT` 5 it would make 64). Values 0..3 keep their mean
 lock) still means 32. LOOM-8 never selects custom by itself. Custom on a sample without points plays 8 even slices.
 With points, the note wraps at the sample's own count. The picture shows that count and those cuts.
 
-**Nothing existing may reach custom by accident:**
+**Nothing existing may change or reach custom by accident** (every writer of `TP_E2` checked, 2026-11-30):
 
-- *LFOs and mod envelopes.* Today they can push `TP_E2` past 3, where it stays at 32. Custom is chosen only when
-  the **value before modulation** (the knob, or the step's lock) is 4. Then modulation does not change the slices.
-  Otherwise the modulated value picks one of the even four, as today.
-- *MIDI CCs.* An absolute CC keeps scaling onto the first four choices, so a DAW's automation selects what it did.
-  An endless CC can step on to custom. LOOM-8 sends 127 for custom (both 32 and custom send 127), never a data byte
-  above 127.
-- *MOD track lanes, scenes, macros, SCRAMBLE and anything else that scales or clamps to the knob's range.* The plan
-  starts by listing every user of `tp_info_t.hi` that can write `TP_E2`. A saved project or preset must sound the
-  same. SCRAMBLE is a new action, not saved playback, so it may pick custom.
+- *LFOs.* An LFO's depth is scaled by its target's range (`lscale`), and an LFO can push slices past 32, where it
+  stays at 32. Both keep the old range, 0..3 (`tp_auto_hi`). Custom is chosen only when the **value before
+  modulation** (the knob, or the step's lock) is 4. Then an LFO does not change the slices.
+- *Loading a project* clamps a lane's values to the range: a leftover lock of 90 (from another engine) became 32.
+  Any value above 4 still becomes 3 (32). 4 itself is custom now. A leftover value of exactly 4, in a project saved
+  before this, can't be told apart: it selects custom, so 8 even slices on a sample without points. This is the one
+  known exception.
+- *Not affected:* mod envelopes (`menv_target_ok`) and MOD lanes (`mod_target_ok`) refuse a knob with named choices.
+  No MIDI CC, in or out, sets slices, so `midicc.c` is unchanged. SCRAMBLE is a new action, not saved playback, so it
+  may pick custom.
 
 **Playback** is otherwise unchanged: gate, fades, tempo, pitch, mono and poly. Legato keeps the same offset into the
 new slice. When that is past its gate's end, the note ends (as the code does now).
@@ -86,7 +86,8 @@ new slice. When that is past its gate's end, the note ends (as the code does now
 - A note in the panel says: on the FM-1, set the slice engine's **slices** to **custom**.
 - The points are `cuts` on the page's items (an array of fractions, or null). A sample read from the FM-1 keeps its
   ADPCM and checkpoints byte for byte when its points change. Renaming and reordering keep the points. Replacing the
-  audio clears them. A backup's samples bring theirs. An edit counts as a change for **Send** and **Discard
+  audio clears them. When samples are made smaller to fit LOOM-8's sounds (`makeRoom`, `make_room`), points are kept,
+and a sample whose slices would become too short stays at its rate. A backup's samples bring theirs. An edit counts as a change for **Send** and **Discard
   changes**. Nothing is written until **Send**. A change of quality that makes a slice too short stops **Send** with
   that sample's name and never drops points silently.
 
@@ -117,8 +118,9 @@ trim saves. Nothing is removed without their word.
 3. **Engine:** uneven slices start and end at the right samples, including in a sample longer than 65,536 samples;
    note wrap below and above the root; gate; legato into a shorter slice; custom without points is the same as 8.
    Even points through custom match each even choice sample for sample.
-4. **Nothing else moved:** save the `dsp_hash` reference from `origin/main` before the change, then compare. Cover an
-   LFO and a mod envelope pushing slices past 32, a lock of 127, every CC value 0..127, and MOD lanes.
+4. **Nothing else moved:** save the `dsp_hash` reference from `origin/main` before the change, with cases added for
+   an LFO on slices (deep and shallow, each even choice) and a lock of 127, then compare. A scenario loads a project
+   with a leftover lock of 90 and finds 3.
 5. **Older firmware:** the 0.20.3 simulator loads a bank with points and plays even cuts.
 6. **Page:** the editing functions in Node. In the browser: mouse and touch input, every action from the keyboard,
    focus, light and dark, phone width, and the accessibility check (fm1-reader `tools/a11y/check.mjs`).
@@ -132,7 +134,7 @@ make a backup, and compare save formats and `OBJ_*` with what the FM-1 last ran.
 
 ## Docs
 
-MANUAL.md's Slice and Samples sections, the MIDI CC table, the samples page's help, `sample.h`, `synth.h`, and
+MANUAL.md's Slice and Samples sections, the samples page's help, `sample.h`, `synth.h`, and
 `sampleio.py`'s format notes. They say how to select custom, what it does without points, and that older firmware cuts
 evenly. Use US spelling in the manual and on the page.
 
