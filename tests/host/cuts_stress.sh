@@ -27,16 +27,32 @@ echo "-- TSan"
 printf '#include <pthread.h>\nint main(void) { return 0; }\n' > build/host/tsan_try.c
 if $CC -fsanitize=thread -o build/host/tsan_try build/host/tsan_try.c 2>/dev/null && build/host/tsan_try 2>/dev/null; then
     build cuts_stress_tsan -fsanitize=thread
-    TSAN_OPTIONS="halt_on_error=0 exitcode=66" build/host/cuts_stress_tsan "$N"
-    echo "-- TSan with the lock taken out: a race must be found"
-    build cuts_stress_nolock -fsanitize=thread -DNOLOCK
-    if TSAN_OPTIONS="halt_on_error=1 exitcode=66" build/host/cuts_stress_nolock "$N" > build/host/cuts_nolock.out 2>&1 ||
-        ! grep -q "data race" build/host/cuts_nolock.out; then
-        echo "FAIL: not noticed"
-        exit 1
-    fi
-    grep -m 1 -A 2 "data race" build/host/cuts_nolock.out
+    TSAN_OPTIONS="halt_on_error=0 exitcode=66 abort_on_error=0" build/host/cuts_stress_tsan "$N"
+    echo "-- TSan with the lock taken out: the voices must be seen to read a lane's data as it is written"
+    build cuts_stress_nolock -fsanitize=thread -DNOLOCK -DNOLOOK
+    rc=0
+    TSAN_OPTIONS="halt_on_error=0 exitcode=66 abort_on_error=0" build/host/cuts_stress_nolock "$N" > build/host/cuts_nolock.out 2>&1 || rc=$?
+    # a report of pats (the lanes' memory), one side of it the points' reader, the other engine_cuts_set's copy
+    "$PY" - build/host/cuts_nolock.out "$rc" <<'PY'
+import re, sys
+rep = re.split(r"={10,}", open(sys.argv[1], errors="replace").read())
+lane = [r for r in rep if "data race" in r and "Location is global 'pats'" in r and
+        re.search(r"#\d+ (cut_f|smp_cut_at|smp_pts|smp_from)\b", r) and "engine_cuts_set" in r]
+print(f"  exit {sys.argv[2]}, {sum('data race' in r for r in rep)} races reported, {len(lane)} of a lane's data (read by the voices)")
+if not lane:
+    print("FAIL: no race in a lane's data was reported")
+    sys.exit(1)
+print("\n".join(l for l in lane[0].splitlines() if re.search(r"#[0-3] |Location|Read of|Write of|revious", l))[:900])
+PY
 else
-    echo "  (no TSan here)"
+    echo "  SKIPPED: no ThreadSanitizer here. Neither the race check nor the check that it notices the lock taken out ran"
 fi
+echo "-- the lock taken out, without TSan: half an edit must be seen"
+build cuts_stress_plain -DNOLOCK
+if build/host/cuts_stress_plain "$N" > build/host/cuts_plain.out 2>&1 || grep -q "half an edit seen 0 times" build/host/cuts_plain.out; then
+    cat build/host/cuts_plain.out
+    echo "FAIL: not noticed"
+    exit 1
+fi
+head -1 build/host/cuts_plain.out
 echo "stress passed"

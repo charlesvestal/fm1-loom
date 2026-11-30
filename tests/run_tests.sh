@@ -56,6 +56,7 @@ for t in cuts synth braids drumline fx seq factory slew mixmute res; do
 done
 # a track's slice points edited while two threads render them, under sanitizers
 run cuts-stress sh tests/host/cuts_stress.sh
+grep -q 'SKIPPED' "$OUT/cuts-stress.log" && echo "  skip cuts-stress's ThreadSanitizer half (none here: no race check, see $OUT/cuts-stress.log)"
 if command -v node >/dev/null 2>&1; then           # the samples page's bank against loom_samples.py's
     run samples-web node tests/host/samples_web.mjs "$PY"
     # its slice editor, in a headless Chrome, silent (fm1-reader's Playwright and axe-core, beside this repo; not on GitHub)

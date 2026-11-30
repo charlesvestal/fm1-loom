@@ -6,9 +6,19 @@
  * other); the job's number is passed as fm1_cpu1_run passes it (its csyncs: release and acquire). Each set of points
  * holds its own checksum in its unused bytes, read by both cores before and after a job, so half of an edit shows even
  * without a thread sanitizer. cuts_stress.sh runs it under ASan and UBSan, and under TSan where that runs.
+ * Two voices in all, one a core, for four slice tracks (poly, mono and legato): notes steal voices and change legato
+ * ones, start and end, before a block's render and after it (as the sequencer's end of a block does: an edit can then
+ * come before they are rendered). The sample is a smooth sine, so a jump between two frames of a voice over the slice
+ * tests' limit (synth_test.c: 0.012) is a click; every one is counted.
+ * Not modelled: engine_render itself. Its handing over (the effects' job with the voices' chained to it (c2_chain,
+ * c2_late), the shared queue of voices (ws_take0, ws_take1), the master's job and mst_finish), its stretches and its
+ * look-ahead are not run: that every job ends before engine_render returns is read from the code (cuts.c), not tested
+ * here. Nor are the FM-1's caches and csync (release and acquire stand for them), a bank sent meanwhile, or real time.
  *   -DNOLOCK: plat_lock does nothing (the test must then fail)
+ *   -DNOLOOK: the checksums aren't read, so that the only readers of the lanes are the firmware's (with NOLOCK, TSan)
  *   -DPICTURE: the main loop also reads where the voice plays, as the picture does without a lock (synth_slice_now: on
  *              purpose, a torn read draws one odd frame; TSan reports it) */
+#include <math.h>
 #include <pthread.h>
 #include <sched.h>
 #include <stdatomic.h>
@@ -46,7 +56,19 @@ void plat_unlock(uint32_t f)
     pthread_mutex_unlock(&irq);
 #endif
 }
+/* (cuts.c's copies a byte at a time: TSan on a Mac reports nothing of its own memcpy's accesses, so a race in the
+ * firmware's copy of the points could not be seen) */
+static void copy_bytes(void *to, const void *from, size_t n)
+{
+    uint8_t *volatile t = to;
+    const uint8_t *volatile f = from;
+    for (size_t i = 0; i < n; i++)
+        t[i] = f[i];
+}
+#undef memcpy
+#define memcpy copy_bytes
 #include "../../app/cuts.c"
+#undef memcpy
 #include "bank.h"
 
 #define NT 4                                     /* tracks that play slices */
@@ -56,11 +78,14 @@ static synth_t *const S = (synth_t *)(void *)&smem;
 static uint8_t par[NTRK + 1][NTP];
 static float L0[N], R0[N], A0[N], B0[N], L1[N], R1[N], A1[N], B1[N];
 static atomic_uint job, finished, stop, stop1;     /* (stop1: the second core's, once the first has no job out) */
-static atomic_int torn, notfinite;
-static unsigned blocks, edits, frames_heard;
+static atomic_int torn, notfinite, clicks;
+static unsigned steals, notes;
+static float last[2], worst, loud;               /* each voice's last frame; the largest step, the peak */
+static atomic_uint blocks;                       /* (relaxed: it orders nothing) */
+static unsigned edits, frames_heard;
 static unsigned n_job;
 
-static float gen(int i) { return (float)((i * 7919 % 20001) - 10000); }
+static float gen(int i) { return (float)(20000.0 * sin(6.283185307179586 * (i % 256) / 256.0)); }
 static void seal(cuts_t *c)                      /* the checksum in the last byte (points of 31 slices at most) */
 {
     uint32_t h = 17;
@@ -70,6 +95,9 @@ static void seal(cuts_t *c)                      /* the checksum in the last byt
 }
 static uint32_t look(void)                       /* every track's points whole? -> a sum of them all */
 {
+#ifdef NOLOOK
+    return 0;
+#endif
     uint32_t all = smp_gen;
     for (int t = 0; t < NT; t++) {
         const uint8_t *v = synth_cuts[t];
@@ -92,7 +120,7 @@ static void *core1(void *x)
         if (r == done)
             continue;
         was = look();
-        synth_render_on(S, 1, 0, NVOICE / 2, L1, R1, A1, B1, n_job);
+        synth_render_on(S, 1, 0, 1, L1, R1, A1, B1, n_job);
         if (look() != was)
             atomic_fetch_add(&torn, 1);
         done = r;
@@ -100,12 +128,44 @@ static void *core1(void *x)
     }
     return 0;
 }
+static uint32_t held[8];                         /* (by tag: its low bits the track; 0 none) */
+static void play(uint32_t r)                     /* some of the sequencer's: a note, or one of the last eight let go */
+{
+    static uint32_t tag;
+    const int i = (int)(r >> 13) & 7;
+    if (r >> 30) {                               /* (two voices in all: most notes steal one, or change a legato one) */
+        if (held[i])
+            synth_note_off(S, (int)(held[i] & 3u), held[i]);
+        tag += 4;
+        held[i] = tag | ((r >> 8) % NT);
+        steals += synth_voices_used(S) >= 2;
+        notes++;
+        synth_note_on(S, (int)(held[i] & 3u), 48 + (int)(r >> 16) % 24, 127, 0, held[i]);
+    } else if (held[i]) {                        /* (mono and legato: back to the note held under it) */
+        synth_note_off(S, (int)(held[i] & 3u), held[i]);
+        held[i] = 0;
+    }
+}
+static void heard(int v, const float *x, unsigned n)
+{
+    for (unsigned i = 0; i < n; i++) {
+        const float d = fabsf(x[i] - last[v]);
+        if (!(x[i] < 1e3f && x[i] > -1e3f))
+            atomic_fetch_add(&notfinite, 1);
+        else if (d > 0.012f)
+            atomic_fetch_add(&clicks, 1);
+        worst = d > worst ? d : worst;
+        loud = fabsf(x[i]) > loud ? fabsf(x[i]) : loud;
+        last[v] = x[i];
+        frames_heard += x[i] != 0.0f;
+    }
+}
 static void *core0_irq(void *x)
 {
-    unsigned k, r = 99, tag = 1;
+    unsigned k, r = 99;
     (void)x;
     for (k = 1; !atomic_load_explicit(&stop, memory_order_acquire); k++) {
-        unsigned n, i;
+        unsigned n;
         uint32_t was;
         while (atomic_load_explicit(&waiting, memory_order_relaxed))
             sched_yield();
@@ -114,24 +174,22 @@ static void *core0_irq(void *x)
         n = 1u + (r >> 16) % N;
         memset(L0, 0, sizeof L0), memset(R0, 0, sizeof R0), memset(A0, 0, sizeof A0), memset(B0, 0, sizeof B0);
         memset(L1, 0, sizeof L1), memset(R1, 0, sizeof R1), memset(A1, 0, sizeof A1), memset(B1, 0, sizeof B1);
-        if (k % 5 == 0)
-            synth_note_on(S, (int)(r >> 8) % NT, 30 + (int)(r >> 12) % 60, 100, 0, tag++);
+        if (k % 11 == 0)
+            play(r * 2654435761u);
         synth_prepare(S, n);
         was = look();
         n_job = n;
         atomic_store_explicit(&job, k, memory_order_release);
-        synth_render_on(S, 0, NVOICE / 2, NVOICE, L0, R0, A0, B0, n);
+        synth_render_on(S, 0, 1, NVOICE, L0, R0, A0, B0, n);
         while (atomic_load_explicit(&finished, memory_order_acquire) != k)
             ;
         if (look() != was)
             atomic_fetch_add(&torn, 1);
-        for (i = 0; i < n; i++) {
-            float y = L0[i] + L1[i];
-            if (!(y < 1e3f && y > -1e3f))
-                atomic_fetch_add(&notfinite, 1);
-            frames_heard += y != 0.0f;
-        }
-        blocks++;
+        heard(0, L1, n);
+        heard(1, L0, n);
+        if (k % 7 == 0)                          /* (rendered by the next block: an edit can come first) */
+            play(r * 40503u);
+        atomic_fetch_add_explicit(&blocks, 1, memory_order_relaxed);
         pthread_mutex_unlock(&irq);
     }
     return 0;
@@ -144,7 +202,7 @@ int main(int argc, char **argv)
     const smp_t *sm;
     pthread_t t0, t1;
     bank_reset();
-    bank_add("noise", gen, 16384, 60, 0, SMP_RATE);
+    bank_add("soft", gen, 16384, 60, 0, SMP_RATE);
     bank_seal();
     bank_attach();
     smp_user_scan();
@@ -155,10 +213,12 @@ int main(int argc, char **argv)
         par[k][TP_E1] = (uint8_t)smp_factory();
         par[k][TP_E2] = SL_CUSTOM;
         par[k][TP_VMODE] = (uint8_t)(k % 3);
-        par[k][TP_E3] = (uint8_t)(58 + k * 4);
+        par[k][TP_A] = 0;
+        par[k][TP_S] = par[k][TP_R] = 127;
     }
     synth_init(S, par);
     synth_tempo(S, 120.0f);
+    synth_limit(S, 2);
     patterns_init(&pats);
     if (!sm || sm->n < 4096) {
         printf("FAIL no sample\n");
@@ -166,7 +226,8 @@ int main(int argc, char **argv)
     }
     pthread_create(&t1, 0, core1, 0);
     pthread_create(&t0, 0, core0_irq, 0);
-    for (edits = 0; edits < want; edits++) {     /* the main loop */
+    for (edits = 0; edits < want || (edits < 20000000u && atomic_load_explicit(&blocks, memory_order_relaxed) < 3000u);
+         edits++) {                              /* the main loop (3000 blocks at least, however fast it is) */
         const int t = (int)(r >> 9) % NT;
         cuts_t c;
         r = r * 1103515245u + 12345u;
@@ -217,9 +278,12 @@ int main(int argc, char **argv)
     pthread_join(t0, 0);
     atomic_store_explicit(&stop1, 1, memory_order_release);
     pthread_join(t1, 0);
-    printf("%u edits, %u blocks on both cores, %u frames heard; half an edit seen %d times, %d not finite\n", edits, blocks,
-           frames_heard, atomic_load(&torn), atomic_load(&notfinite));
-    k = atomic_load(&torn) || atomic_load(&notfinite) || blocks < 200 || frames_heard < 1000;
+    printf("%u edits, %u blocks on both cores, %u notes (%u with both voices in use), %u frames heard (peak %.3f); "
+           "half an edit seen %d times, %d not finite, %d jumps over 0.012 (the largest step %.4f)\n", edits, atomic_load(&blocks),
+           notes, steals, frames_heard, (double)loud, atomic_load(&torn), atomic_load(&notfinite), atomic_load(&clicks),
+           (double)worst);
+    k = atomic_load(&torn) || atomic_load(&notfinite) || atomic_load(&clicks) || atomic_load(&blocks) < 3000 || frames_heard < 1000 ||
+        steals < 20 || loud < 0.1f;
     printf(k ? "FAIL\n" : "all passed\n");
     return (int)k;
 }
