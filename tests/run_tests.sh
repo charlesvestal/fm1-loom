@@ -38,6 +38,11 @@ run sample-bank sh -c "'$PY' tools/loom_samples.py build build/gen/user_bank.bin
     'sweep two=build/gen/wav/sweep.wav:57' && '$PY' tools/loom_samples.py syx build/gen/user_bank.syx \
     'piano two=build/gen/wav/piano.wav:60%16k' 'sweep two=build/gen/wav/sweep.wav:57'"
 run bank-tool "$PY" tests/host/bank_test.py
+# a bank with slice points of its own (tests/scenarios/customslice.xy): "cut" (five uneven slices) and "plain" (none)
+run cuts-bank "$PY" -c "import sys, math; sys.path.insert(0, 'tools'); import sampleio as s
+x = [int(12000 * math.sin(i * (0.05 + 0.02 * (i // 2048)))) for i in range(16384)]
+open('build/gen/cuts_bank.bin', 'wb').write(s.user_bank([('cut', x, 53, None, 1, 22050, 0, [0, 8192, 24576, 32768, 49152]),
+    ('plain', x, 53, None, 1, 22050)]))"
 # the units' own tests, written beside them (their WAVs in build/host/)
 for t in synth braids drumline fx seq factory slew mixmute; do
     run "$t" sh "tests/host/${t}_test.sh"
@@ -103,6 +108,8 @@ else
 fi
 # the USB audio input's ten channels as usbtracks.xy recorded them: the tracks in their own, at their level, before their pan
 run usb-channels "$PY" tests/usbtracks_check.py "$B/scenarios/usbtracks"
+# the slice engine's picture with a sample's own slice points (customslice.xy's screenshots): the cuts on the stored points
+run custom-slice-picture "$PY" tests/customslice_check.py "$B/scenarios/customslice"
 # every page, engine and type, through the layout audit (tools/layout_sweep.py)
 "$PY" tools/layout_sweep.py build/gen/layout_sweep.xy
 rm -rf "$B/scenarios/layout_sweep" && mkdir -p "$B/scenarios/layout_sweep"

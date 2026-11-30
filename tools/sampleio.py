@@ -17,14 +17,15 @@ CRC-32 of the data, the bank's size it was made for, then from byte 64 up to 44 
 slots and, since 0.8, the factory set's 12): name (12, NUL-padded), ADPCM offset, checkpoint offset (virtual, from
 the bank's start), samples, loop start, loop end (samples; end 0: none), root note, flags (E_FACTORY: one of the
 factory set, which its factory row plays and which is no user slot), bars (a loop of that many bars: the slice engine follows the tempo with
-it; 0 = not stated), the number of slices of its own (0: none; 2..32), rate (Hz, 16 bits), two spare. The data: each sample's slice starts, if it has them
-(u16 fractions of its length out of 65536, the first 0, then zeros to a multiple of 4 bytes: cut_bytes) and right
-after them its checkpoints (4-aligned, the starts and the checkpoints in one window; entry bytes 16..19 point at the
-checkpoints, dsp/sample.h smp_cuts / smp_cut_at, cuts_ok in dsp/sample.c: starts the firmware finds not good are left
-out, and the bank still loads). A wavetable and a version 2 bank have none. Then the checkpoints then its ADPCM (which may run on from one window into the next, once), one after another in the
-order given; 0xFF between. In the two extra windows (fm1-base's PLAT_XDATA1 / 0) no sector may carry an update
-record's mark, "AT" at bytes 0xF06..0xF07 (the update loader would erase that sector): the layout moves a sample
-on by 4 bytes until none does.
+it; 0 = not stated), the number of slices of its own (0: none; 2..32), rate (Hz, 16 bits), two spare.
+The data holds each sample's parts one after another, in the order given, with 0xFF between samples. A sample's
+part is its slice starts, if it has them (u16 fractions of its length out of 65536, the first 0, then zeros to a
+multiple of 4 bytes: cut_bytes), then its checkpoints (4-aligned; entry bytes 16..19 point at them), then its ADPCM,
+which may run on from one window into the next, once. The starts and the checkpoints sit in one window. The firmware
+(dsp/sample.h smp_cuts / smp_cut_at, cuts_ok in dsp/sample.c) leaves out starts it finds not good, and the bank still
+loads. A wavetable and a version 2 bank have none. In the two extra windows (fm1-base's PLAT_XDATA1 / 0) no sector
+may carry an update record's mark, "AT" at bytes 0xF06..0xF07 (the update loader would erase that sector): the
+layout moves a sample on by 4 bytes until none does.
 """
 import math
 import re

@@ -274,7 +274,7 @@ def report(parsed, chose, img, auto):
             r = p[6] or chose
             n = length_at(p, r)
             hz = f"{r} Hz" + (" (auto)" if auto and not p[6] else "")
-        line = f"  user {k + 1:2} {sio.clean_name(p[0]):11}  {hz:15} {n / r:6.2f} s  {sio.sample_bytes(n) / 1024:6.1f} KB"
+        line = f"  user {k + 1:2} {sio.clean_name(p[0]):11}  {hz:15} {n / r:6.2f} s  {sio.sample_bytes(n, len(p[7] or ()) if len(p) > 7 else 0) / 1024:6.1f} KB"
         if not is_factory(p) and p[5]:
             line += f"  {p[5]} bar{'s' if p[5] > 1 else ''} = {p[5] * 240.0 * r / n:.1f} BPM at its own speed"
         print(line)

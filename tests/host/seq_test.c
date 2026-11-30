@@ -3569,10 +3569,13 @@ static void t_slice_custom_lanes(void)
         start();
         mrun(2 * BAR);
         CHECK(locks_of(0, TP_E2, 5) >= 1 && (locks_of(0, TP_E2, SL_CUSTOM) > 0) == e);
-        for (k = 0; e && k < nev && !at4; k++)   /* (when the ramp passes 4) */
-            if (ev[k].kind == E_LOCK && ev[k].trk == 0 && ev[k].a == TP_E2 && ev[k].b == SL_CUSTOM)
+        at4 = 0;                                 /* (each engine's own moment: the first lock at custom's number or past it;
+                                                  * the sequencer sends the ramp as it is, the synth clamps it) */
+        for (k = 0; k < nev && !at4; k++)
+            if (ev[k].kind == E_LOCK && ev[k].trk == 0 && ev[k].a == TP_E2 && ev[k].b >= SL_CUSTOM)
                 at4 = (int)ev[k].t;
-        CHECK(at4 > 0 && lock_val(0, TP_E2, (uint32_t)at4) == (e ? SL_CUSTOM : SL_CUSTOM - 1));
+        CHECK(at4 > 0 && lock_val(0, TP_E2, (uint32_t)at4 - 1u) == SL_CUSTOM - 1 &&   /* (3 until then) */
+              lock_val(0, TP_E2, (uint32_t)at4) >= SL_CUSTOM && (e ? lock_val(0, TP_E2, (uint32_t)at4) == SL_CUSTOM : 1));
         stop();
         reset();                                 /* a ramp that ends on custom's lock: it arrives there, not before */
         par[0][TP_ENGINE] = e ? EG_KNIT : EG_SLICE;

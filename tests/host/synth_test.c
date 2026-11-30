@@ -730,22 +730,30 @@ static void custom_slice_tests(void)
     par[0][TP_E4] = 127;
     par[0][TP_VMODE] = VM_LEGATO;                /* past section 3's length, into slice 2 (one section) */
     {
-        int finite = 1, b, i, sound = 0, first = 0;
+        int finite = 1, b, i, sound = 0, first = 0, per;
+        float pk = 0.0f;
         synth_all_off(S, -1);
         for (b = 0; b < 400 && synth_sounding(S, 0, NVOICE); b++)
             block(32, &finite);
         synth_note_on(S, 0, root + 1, 100, 0, 1);
-        for (b = 0; b < 170; b++)                /* 5440 frames: 2720 samples into a slice of 4096 */
+        for (b = 0; b < 170; b++) {              /* 5440 frames: 2720 samples into a slice of 4096 */
             block(32, &finite);
+            for (i = 0; i < 32 && b < 32; i++)   /* (the first 1024 frames, to measure the note) */
+                sbuf[b * 32 + i] = (L[i] + R[i]) * 0.5f;
+        }
         for (i = 0; i < 32; i++)
             first |= L[i] != 0.0f;
-        first &= synth_sounding(S, 0, NVOICE) == 1;
+        pk = peak_of(sbuf, 1024);
+        per = period_of(sbuf + 200, 600, 30, 140);   /* slice 2 (the loop's sections 1 and 2): its sine's period */
+        first &= synth_sounding(S, 0, NVOICE) == 1 && pk > 0.05f && abs(per - 2 * sl_per(SEC[1])) <= 1;
+        if (!first)
+            printf("    legato's first note: peak %.3f, period %d (%d)\n", (double)pk, per, 2 * sl_per(SEC[1]));
         synth_note_on(S, 0, root + 2, 100, 0, 2);
         for (b = 0; b < 20; b++)
             block(32, &finite);
         for (i = 0; i < 32; i++)
             sound |= L[i] != 0.0f;
-        check("legato into a slice shorter than the offset: the first note sounds, then it ends", first && !sound &&
+        check("legato into a slice shorter than the offset: the first note sounds (slice 2's sine, its peak and period), then it ends", first && !sound &&
               !synth_sounding(S, 0, NVOICE) && finite);
         synth_note_off(S, 0, 1);
         synth_note_off(S, 0, 2);
