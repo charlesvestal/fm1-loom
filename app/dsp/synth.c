@@ -2170,7 +2170,7 @@ static __attribute__((noinline)) void slc_bounds(const cfg_t *c, const smp_t *sm
                                                  int32_t *e)
 {
     const int ns = (int)c->ex[7], own = c->ex[4] > 0.5f;
-    int32_t a = (int32_t)smp_cut_at(sm, own, ns, k), b = (int32_t)smp_cut_at(sm, own, ns, k + 1);
+    int32_t a = (int32_t)smp_cut_at(sm, sm->n, own, ns, k), b = (int32_t)smp_cut_at(sm, sm->n, own, ns, k + 1);
     int32_t g = (int32_t)(gate * (float)(b - a));
     *s0 = a;
     *e = a + (g < 32 ? 32 : g > b - a ? b - a : g);

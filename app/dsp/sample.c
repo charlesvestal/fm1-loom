@@ -328,10 +328,10 @@ int smp_bank_crc(uint32_t len, uint32_t *crc)
     return 0;
 }
 
-uint32_t smp_cut_at(const smp_t *s, int own, int ns, int k)
+uint32_t smp_cut_at(const smp_t *s, uint32_t n, int own, int ns, int k)
 {
     const uint8_t *c;
-    uint32_t f, n = s->n;
+    uint32_t f;
     if (!own || !s->ncut)
         return (uint32_t)k * n / (uint32_t)ns;
     if (k >= (int)s->ncut)
@@ -354,7 +354,7 @@ static uint32_t cuts_ok(smp_t *s, uint32_t cnt, uint32_t ck)
         return 0;
     s->ncut = cnt & 63u;
     for (k = 1; k <= cnt; k++, a = b) {
-        b = smp_cut_at(s, 1, (int)cnt, (int)k);
+        b = smp_cut_at(s, s->n, 1, (int)cnt, (int)k);
         if (b < a + SMP_CUT_MIN)
             return 0;
     }

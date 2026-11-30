@@ -824,10 +824,10 @@ static void custom_slice_tests(void)
         bank_gen(gen_sections, (int)len, root, 0);
         ok = smp_user_scan() == 1 && (sm = smp_get(smp_factory())) && sm->ncut == 3;
         for (k = 0; ok && k < 3; k++)
-            ok = smp_cut_at(sm, 1, 3, k) == (uint32_t)((uint64_t)G[k] * len >> 16);
-        check("200,001 samples: each point is floor(f * n / 65536), the last end n", ok && smp_cut_at(sm, 1, 3, 3) == len);
+            ok = smp_cut_at(sm, sm->n, 1, 3, k) == (uint32_t)((uint64_t)G[k] * len >> 16);
+        check("200,001 samples: each point is floor(f * n / 65536), the last end n", ok && smp_cut_at(sm, sm->n, 1, 3, 3) == len);
         for (k = 3, stop = 1; k <= 33; k++)      /* (past its own count, whatever count the caller has: its end) */
-            stop &= smp_cut_at(sm, 1, 32, k) == len;
+            stop &= smp_cut_at(sm, sm->n, 1, 32, k) == len;
         check("a slice past the sample's own count starts at its end", stop);
         reset();
         sound_default(par[0], EG_SLICE);
@@ -835,7 +835,7 @@ static void custom_slice_tests(void)
         par[0][TP_E2] = SL_CUSTOM;
         par[0][TP_E3] = 88;                      /* (+24: two samples a frame, 100,000 in 1.1 s) */
         for (k = -1; ok && k < 4; k++) {
-            int w = (k + 3) % 3, a = (int)smp_cut_at(sm, 1, 3, w), l = (int)smp_cut_at(sm, 1, 3, w + 1) - a;
+            int w = (k + 3) % 3, a = (int)smp_cut_at(sm, sm->n, 1, 3, w), l = (int)smp_cut_at(sm, sm->n, 1, 3, w + 1) - a;
             stop = slice_run(root + k, 1.3f, &n, 1);
             if (abs(stop - l / 2) > 64 || sl_slice_seen != w || abs(sl_pos_seen - a - 2 * 11 * 32) > 64) {
                 printf("    note root%+d: slice %d (%d), at %d (from %d), ends %d (%d)\n", k, sl_slice_seen, w,

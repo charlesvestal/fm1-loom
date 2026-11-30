@@ -5361,13 +5361,15 @@ static void pic_tulle(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
             text_c(x0 + xp + 12 > x0 + w - 6 ? x0 + w - 6 : x0 + xp + 12, wy + wh + 1, &LFONT_XS, ">", K_DIM);
     }
 }
-/* the slice engine: the loop's waveform cut by its slice lines, each slice's gated part drawn and what the gate
- * leaves out faint; the slice playing tinted and bright, a line where it plays; a dot on slice 1 (the root's).
+/* the slice engine: the loop's waveform cut by its slice lines (where it plays them: smp_cut_at), each slice's gated
+ * part drawn and what the gate leaves out faint; the slice playing tinted and bright, a line where it plays; a dot on slice 1 (the root's).
  * Above: the loop's name and bars (or its own speed), the count or the slice playing */
 static void pic_slice(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p, int trk)
 {
-    int idx = p[TP_E1] < smp_slots() ? p[TP_E1] : smp_slots() - 1, ns = sl_count(p[TP_E2]), sl = -1, on;
+    int idx = p[TP_E1] < smp_slots() ? p[TP_E1] : smp_slots() - 1, ns, sl = -1, on;
+    const int own = p[TP_E2] == SL_CUSTOM;
     const smp_t *sm = smp_get(idx);
+    uint8_t cx[SMP_NCUT + 1u];                       /* each cut's column, the end too (w, 200 at most) */
     int32_t wy = y0 + 20, wh = h - 22, cy = wy + wh / 2, pos = 0, px = -1;
     int32_t gate = (p[TP_E4] > 127 ? 127 : p[TP_E4]) * 1000 / 127;
     char t[40], *e;
@@ -5388,7 +5390,12 @@ static void pic_slice(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
         e = s_cat(e, ", own speed");
     }
     text_fit(x0, y0 + 2, &FONT_XS, t, w - 76, K_TEXT);
-    on = engine_slice_now(trk, &sl, &pos) && sl >= 0 && sl < ns;
+    ns = sl_slices(sm, p[TP_E2]);                    /* (read once, the last cut the picture's end: whatever a bank
+                                                      * sent meanwhile does to the others, the columns stay within) */
+    for (int k = 0; k < ns; k++)
+        cx[k] = (uint8_t)smp_cut_at(sm, (uint32_t)w, own, ns, k);
+    cx[ns] = (uint8_t)w;
+    on = engine_slice_now(trk, &sl, &pos) && sl >= 0 && sl < ns;   /* (the voice's slice may be an older count's) */
     if (on) {
         e = num_s((uint32_t)sl + 1u, s_cat(t, "slice "));
         num_s((uint32_t)ns, s_cat(e, " of "));
@@ -5399,18 +5406,19 @@ static void pic_slice(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
     text_r(x0 + w, y0 + 2, &FONT_XS, t, on ? K_TEXT : K_DIM);
     smp_columns(idx, sm, w);
     if (on)
-        cv_rect(x0 + sl * w / ns, wy, (sl + 1) * w / ns - sl * w / ns, wh, K_TINT);
+        cv_rect(x0 + cx[sl], wy, cx[sl + 1] - cx[sl], wh, K_TINT);
     cv_rect(x0, cy, w, 1, K_LINE);
-    for (int32_t x = 0; x < w; x++) {
-        int k = x * ns / w;
-        int32_t a = k * w / ns, b = (k + 1) * w / ns, in = (x - a) * 1000 < gate * (b - a);
+    for (int32_t x = 0, k = 0; x < w; x++) {
+        while (x >= cx[k + 1])                       /* (k < ns: cx[ns] is w) */
+            k++;
+        int32_t a = cx[k], b = cx[k + 1], in = (x - a) * 1000 < gate * (b - a);
         int32_t yl = cy - smp_col_hi[x] * (wh / 2 - 1) / 127, yh = cy - smp_col_lo[x] * (wh / 2 - 1) / 127;
         cv_rect(x0 + x, yl, 1, yh - yl + 1, !in ? K_FAINT : on && k == sl ? K_NOW : K_DIM);
     }
     for (int k = 1; k < ns; k++) {                   /* the cuts: a gap through the wave, a tick above and below */
-        cv_rect(x0 + k * w / ns, wy, 1, wh, K_BG);
-        cv_rect(x0 + k * w / ns, wy, 1, 3, K_LINE);
-        cv_rect(x0 + k * w / ns, wy + wh - 3, 1, 3, K_LINE);
+        cv_rect(x0 + cx[k], wy, 1, wh, K_BG);
+        cv_rect(x0 + cx[k], wy, 1, 3, K_LINE);
+        cv_rect(x0 + cx[k], wy + wh - 3, 1, 3, K_LINE);
     }
     if (px >= 0 && px < w)
         cv_rect(x0 + px, wy, 1, wh, K_TEXT);

@@ -106,10 +106,10 @@ static inline const uint8_t *smp_cuts(const uint32_t *ck, uint32_t ncut)
 {
     return (const uint8_t *)ck - ((2u * ncut + 3u) & ~3u);
 }
-/* where slice k of ns starts (k = ns: the end): its own points (own, and it has them), else even cuts. Its own are
- * read by its own count, whatever ns says: a voice's ns may be another sample's for a moment (a bank just sent). In
- * 32 bits: floor(f * n / 65536) in two parts */
-uint32_t smp_cut_at(const smp_t *s, int own, int ns, int k);
+/* where slice k of ns starts (k = ns: the end) in a length n, the sample's (s->n) or its picture's width: its own
+ * points (own, and it has them), else even cuts. Its own are read by its own count, whatever ns says: a voice's ns may
+ * be another sample's for a moment (a bank just sent). In 32 bits: floor(f * n / 65536) in two parts */
+uint32_t smp_cut_at(const smp_t *s, uint32_t n, int own, int ns, int k);
 
 extern const uint16_t smp_nslots;
 static inline int smp_slots(void) { return smp_nslots; }   /* factory + user slots: a knob's range (inline: the
