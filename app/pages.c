@@ -641,7 +641,7 @@ static uint8_t large_on;                             /* the band is not BANDS[0]
 #define LARGE large_on                               /* large type on (gfx_loom.c lt_on) */
 #define PIC_H (MAIN_H - 32)                          /* an engine's picture under its name (88 today) */
 #define LY(a, b) (LARGE ? (b) : (a))                 /* a coordinate today, in large type */
-#define MY(y) (LARGE ? (y) * MAIN_H / 120 : (y))     /* a y in the main band, scaled to large type's shorter band */
+#define MY(y) (LARGE ? (y) * 82 / 120 : (y))       /* a y in the main band, scaled to large type's shorter band */
 #define F_CAP (&LFONT_XS)                            /* a page's explanation ("tracks that follow"): small in large type
                                                       * too, as the hints */
 enum { AL_INFO, AL_DONE, AL_UNDO, AL_REDO, AL_ASK, AL_NO };
@@ -1197,7 +1197,7 @@ static void draw_header(void)
         alert_box(no ? AL_NO : ui.msg_kind);
         {   /* (large type: a long first part a size down, the second after it as room allows) */
             const felucca_font_t *mf = LARGE && text_w(&FONT_B, ui.msg[0]) > 140 ? &LFONT_B : &FONT_B;
-            x = cv_text(AL_X, LARGE ? cap_y(0, HDR_H, mf) : 4, mf, ui.msg[0], K_TEXT);
+            x = cv_text(AL_X, cap_y(0, HDR_H, mf), mf, ui.msg[0], K_TEXT);
         }
         {   /* the second part smaller when it does not fit (cut only past the smallest) */
             int32_t room = 232 - (x + 8);
@@ -1250,32 +1250,25 @@ static void draw_header(void)
             cv_text(x + 5, cap_y(py, ph, &FONT_XS) - 1, &FONT_XS, tn, K_BG);
             x += tw + 5;
         }
+        int32_t end;                                 /* (where the tempo starts, 8 px before it) */
+        if (ext)
+            s_cat(t, "ext");
+        else
+            tempo_text(t);
+        end = r - (plat_battery() >= 0 ? BATT_W + 5 : 0) - text_w(&FONT_S, t) - 8;
         if (LARGE)
             w += 4;
-        {   /* large type: the button's pill gives way when the page's name would not fit even a size down */
-            char tt[12];
-            int32_t room;
-            if (ext)
-                s_cat(tt, "ext");
-            else
-                tempo_text(tt);
-            room = r - (plat_battery() >= 0 ? BATT_W + 5 : 0) - text_w(&FONT_S, tt) - 8 - x;
-            if (!LARGE || w + 6 + text_w(&LFONT_B, pn) <= room) {
-                cv_round(x, py, w, ph, 3, K_DIM);
-                cv_round(x + 1, py + 1, w - 2, ph - 2, 2, K_BG);
-                cv_text(x + (LARGE ? 5 : 3), cap_y(py, ph, &FONT_XS) - 1, &FONT_XS, bn, K_DIM);
-                x += w + 6;
-            }
+        /* large type: the button's pill gives way when the page's name would not fit even a size down */
+        if (!LARGE || x + w + 6 + text_w(&LFONT_B, pn) <= end) {
+            cv_round(x, py, w, ph, 3, K_DIM);
+            cv_round(x + 1, py + 1, w - 2, ph - 2, 2, K_BG);
+            cv_text(x + (LARGE ? 5 : 3), cap_y(py, ph, &FONT_XS) - 1, &FONT_XS, bn, K_DIM);
+            x += w + 6;
         }
         {   /* the page's name (large type: a size down when it would meet the tempo, the battery) */
             const felucca_font_t *nf = &FONT_B;
             if (LARGE) {
-                char tt[12];
-                if (ext)
-                    s_cat(tt, "ext");
-                else
-                    tempo_text(tt);
-                int32_t room = r - (plat_battery() >= 0 ? BATT_W + 5 : 0) - text_w(&FONT_S, tt) - 8 - x - (rec ? 16 : 0);
+                int32_t room = end - x - (rec ? 16 : 0);
                 if (text_w(nf, pn) > room)
                     nf = &LFONT_B;
                 if (text_w(nf, pn) > room) {         /* (still too long: as far as it goes) */
@@ -1284,19 +1277,15 @@ static void draw_header(void)
                 }
             }
             if (nf)
-                x = cv_text(x, LARGE ? cap_y(0, HDR_H, nf) : 4, nf, pn, K_TEXT);   /* (pn: page_name_of) */
+                x = cv_text(x, cap_y(0, HDR_H, nf), nf, pn, K_TEXT);   /* (pn: page_name_of) */
         }
         if (plat_battery() >= 0) {               /* the battery at the right, by the tempo */
             r -= BATT_W;
             draw_batt(r, plat_battery());
             r -= 5;
         }
-        if (ext)
-            s_cat(t, "ext");
-        else
-            tempo_text(t);
         r -= text_w(&FONT_S, t);
-        cv_text(r, LARGE ? cap_y(0, HDR_H, &FONT_S) : 4, &FONT_S, t, K_TEXT);
+        cv_text(r, cap_y(0, HDR_H, &FONT_S), &FONT_S, t, K_TEXT);
         r -= 6;
         if (rec) {                                   /* (before the scene: the scene gives way) */
             r -= 10;
@@ -1306,7 +1295,7 @@ static void draw_header(void)
         num_s((uint32_t)cur_scene() + 1u, s_cat(t, "S"));   /* the scene playing, on every page */
         if (r - text_w(&FONT_S, t) >= x + 6) {
             r -= text_w(&FONT_S, t);
-            cv_text(r, LARGE ? cap_y(0, HDR_H, &FONT_S) : 4, &FONT_S, t, K_DIM);
+            cv_text(r, cap_y(0, HDR_H, &FONT_S), &FONT_S, t, K_DIM);
             r -= 6;
         }
         if (ui.dirty && LARGE && r - 8 >= x + 4)    /* large type: unsaved, a dot */
@@ -5692,6 +5681,42 @@ static void draw_engine(void)
 }
 
 /* the aux tracks' pages */
+/* the conductor's chips at cy, their numbers at ty: how each track follows (22 px, 27 apart) */
+static void brain_chips(int src, int32_t cy, int32_t ty)
+{
+    for (int i = 0; i < NTRK; i++) {
+        int32_t x = 12 + i * 27;
+        int m = proj.trk[i].par[TP_BRAIN] % NBM;
+        char t[12];
+        num_s((uint32_t)i + 1u, t);
+        if (src == i + 1) {                          /* the FOLLOW track: the chords come from it */
+            cv_round(x, cy, 22, 22, 5, trk_ink(i));
+            text_c(x + 11, ty, &FONT_B, t, K_BG);
+            continue;
+        }
+        if (m == BM_DIATONIC || m == BM_HARMONY)
+            cv_round(x, cy, 22, 22, 5, K_TEXT);
+        else
+            cv_frame(x, cy, 22, 22, 5, m == BM_TRANSPOSE || m == BM_DEGREE ? K_TEXT : K_LINE, K_BG);
+        if (m >= BM_HARMONY)                         /* the harmony modes: a bar under the number */
+            cv_rect(x + 6, cy + 18, 10, 2, m == BM_HARMONY ? K_BG : K_TEXT);
+        text_c(x + 11, ty, &FONT_B, t, m == BM_DIATONIC || m == BM_HARMONY ? K_BG : m ? K_TEXT : K_FAINT);
+    }
+}
+static void brain_tones(int32_t xr, int32_t y, uint32_t chord)   /* the active chord: the tones harmony plays */
+{
+    char cb[24], *q = cb;
+    *q = 0;
+    for (int i = 0; i < SN; i++) {
+        int v = (int)(chord >> (8 * i) & 0xFFu);
+        if (!v)
+            continue;
+        if (q != cb)
+            q = s_cat(q, " ");
+        q = s_cat(q, NOTE_NAME[v % 12]);
+    }
+    text_r(xr, y, &FONT_XS, cb, K_FAINT);
+}
 /* the conductor in large type (82 px): the key at 20 px (its own knobs show it at 31 on Engine), with the degree on
  * Engine; then what the page says (12 px, as the hints), and the tracks that follow as today's 22 px chips */
 static void brain_large(const uint8_t *p, int key, int sc, int deg, int src)
@@ -5733,41 +5758,13 @@ static void brain_large(const uint8_t *p, int key, int sc, int deg, int src)
                 r -= text_w(&FONT_XS, "link") + 8;
             }
             if (seq.brain_chord) {
-                char cb[24], *q = cb;
-                *q = 0;
-                for (int i = 0; i < SN; i++) {
-                    int v = (int)(seq.brain_chord >> (8 * i) & 0xFFu);
-                    if (!v)
-                        continue;
-                    if (q != cb)
-                        q = s_cat(q, " ");
-                    q = s_cat(q, NOTE_NAME[v % 12]);
-                }
-                text_r(r, 30, &FONT_XS, cb, K_FAINT);
+                brain_tones(r, 30, seq.brain_chord);
             }
         }
         cv_text(12, 36, F_CAP, src ? "tracks that follow; the chords' in its colour" : "tracks that follow", K_DIM);
         cy = 52;
     }
-    for (int i = 0; i < NTRK; i++) {                 /* (as today's: 22 px, 27 apart) */
-        int32_t x = 12 + i * 27;
-        int m = proj.trk[i].par[TP_BRAIN] % NBM;
-        num_s((uint32_t)i + 1u, t);
-        if (src == i + 1) {
-            cv_round(x, cy, 22, 22, 5, trk_ink(i));
-            text_c(x + 11, cap_y(cy, 22, &FONT_B), &FONT_B, t, K_BG);
-            continue;
-        }
-        if (m == BM_DIATONIC || m == BM_HARMONY)
-            cv_round(x, cy, 22, 22, 5, K_TEXT);
-        else if (m == BM_TRANSPOSE || m == BM_DEGREE)
-            cv_frame(x, cy, 22, 22, 5, K_TEXT, K_BG);
-        else
-            cv_frame(x, cy, 22, 22, 5, K_LINE, K_BG);
-        if (m >= BM_HARMONY)                          /* the harmony modes: a bar under the number (as today's) */
-            cv_rect(x + 6, cy + 18, 10, 2, m == BM_HARMONY ? K_BG : K_TEXT);
-        text_c(x + 11, cap_y(cy, 22, &FONT_B), &FONT_B, t, m == BM_DIATONIC || m == BM_HARMONY ? K_BG : m ? K_TEXT : K_FAINT);
-    }
+    brain_chips(src, cy, cap_y(cy, 22, &FONT_B));
 }
 /* a page's title (FONT_B) and the line that says what it does: today under it; large type, right-aligned on the title's
  * line when it fits there (else under it). Returns the y under them */
@@ -5808,16 +5805,16 @@ static void draw_brain(void)
     cv_text(12, 4, &FONT_L, t, K_TEXT);
     if (src) {
         s_cat(s_cat(t, "chords from "), TRACK_NAME[src - 1]);
-        text_r(230, LY(6, 3), F_CAP, t, K_DIM);
+        text_r(230, 6, F_CAP, t, K_DIM);
     }
     if (ui.page == P_PLAY) {
-        cv_text(12, LY(44, 34), F_CAP, "routing: black keys 1 to 8 toggle a track", K_DIM);
+        cv_text(12, 44, F_CAP, "routing: black keys 1 to 8 toggle a track", K_DIM);
     } else if (ui.page == P_SUB) {
         if (!src)
-            cv_text(12, LY(34, 35), F_CAP, "off: the chords come from the", K_DIM), cv_text(12, LY(48, 46), F_CAP, "conductor's own keys and steps", K_DIM);
+            cv_text(12, 34, F_CAP, "off: the chords come from the", K_DIM), cv_text(12, 48, F_CAP, "conductor's own keys and steps", K_DIM);
         else if (is_drum(src - 1)) {
             s_cat(s_cat(t, TRACK_NAME[src - 1]), " is a kit: it has no notes");
-            cv_text(12, LY(40, 38), F_CAP, t, K_REC);
+            cv_text(12, 40, F_CAP, t, K_REC);
         } else {
             s_cat(s_cat(t, TRACK_NAME[src - 1]), "'s notes set the chord:");
             cv_text(12, 34, &FONT_XS, t, K_DIM);
@@ -5830,48 +5827,13 @@ static void draw_brain(void)
         num_i(deg, e);
         cv_text(12, 44, &FONT_B, t, deg ? K_NOW : K_DIM);
         if (chord) {                         /* the active chord: the tones harmony plays */
-            char cb[24];
-            char *q = cb;
-            *q = 0;
-            for (int i = 0; i < SN; i++) {
-                int v = (int)(chord >> (8 * i) & 0xFFu);
-                if (!v)
-                    continue;
-                if (q != cb)
-                    q = s_cat(q, " ");
-                q = s_cat(q, NOTE_NAME[v % 12]);
-            }
-            text_r(230, 44, &FONT_XS, cb, K_FAINT);
+            brain_tones(230, 44, chord);
         }
         if (p[TP_E4])
-            text_r(230, LY(48, 34), &FONT_XS, LINK_NAME[p[TP_E4] % 9], K_DIM), text_r(230 - text_w(&FONT_XS, LINK_NAME[p[TP_E4] % 9]) - 4, LY(48, 34), &FONT_XS, "link", K_FAINT);
+            text_r(230, 48, &FONT_XS, LINK_NAME[p[TP_E4] % 9], K_DIM), text_r(230 - text_w(&FONT_XS, LINK_NAME[p[TP_E4] % 9]) - 4, 48, &FONT_XS, "link", K_FAINT);
     }
-    {   /* large type, Follow: "tracks that / follow" at the chips' left (the lines above taken) */
-        int side = LARGE && ui.page == P_SUB;
-        if (side)
-            cv_text(4, 60, F_CAP, "tracks that", K_DIM), cv_text(4, 69, F_CAP, src ? "follow:" : "follow", K_DIM);
-        else
-            cv_text(12, LY(70, 48), F_CAP, src ? "tracks that follow; the chords' in its colour" : "tracks that follow", K_DIM);
-    }
-    for (int i = 0; i < NTRK; i++) {
-        int32_t x = 12 + i * 27;
-        int m = proj.trk[i].par[TP_BRAIN] % NBM;
-        num_s((uint32_t)i + 1u, t);
-        if (src == i + 1) {                          /* the FOLLOW track: the chords come from it */
-            cv_round(x, LY(86, 63), LY(22, 18), LY(22, 18), 5, trk_ink(i));
-            text_c(x + LY(11, 9), LY(90, 64), LY(&FONT_B, &LFONT_B), t, K_BG);
-            continue;
-        }
-        if (m == BM_DIATONIC || m == BM_HARMONY)
-            cv_round(x, 86, 22, 22, 5, K_TEXT);
-        else if (m == BM_TRANSPOSE || m == BM_DEGREE)
-            cv_frame(x, 86, 22, 22, 5, K_TEXT, K_BG);
-        else
-            cv_frame(x, 86, 22, 22, 5, K_LINE, K_BG);
-        if (m >= BM_HARMONY)                          /* the harmony modes: a bar under the number */
-            cv_rect(x + 6, 104, 10, 2, m == BM_HARMONY ? K_BG : K_TEXT);
-        text_c(x + 11, 90, &FONT_B, t, m == BM_DIATONIC || m == BM_HARMONY ? K_BG : m ? K_TEXT : K_FAINT);
-    }
+    cv_text(12, 70, F_CAP, src ? "tracks that follow; the chords' in its colour" : "tracks that follow", K_DIM);
+    brain_chips(src, 86, 90);
     main_blit();
 }
 static void draw_punch(void)
