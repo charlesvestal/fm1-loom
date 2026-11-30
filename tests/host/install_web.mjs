@@ -175,5 +175,23 @@ console.log("installer: LOOM-8's sounds into the sample bank");
   check("   \"Install without my samples\": the set alone, sent", r2.u.asked.length === 1 && dev2.sent === 1 &&
     now2.length === L.NFENT && now2.every(L.isFactory));
 }
+{ // 7. slice points of the user's samples (a version 3 bank): kept when the set is added, kept when the sample is made smaller
+  const pts = (n, rate, cuts, name) => ({ name, s: Int16Array.from({ length: n }, rnd), root: 60, loop: null, bars: 0, rate, cuts });
+  const img = L.userBank([pts(20000, 16000, [0, 20000, 40000], "chop"), pts(9000, 22050, null, "plain")]);
+  const dev = new Fake(img);
+  const { u } = await run(dev, "cancel");
+  const now = L.keptOf(dev.image());
+  check("7. slice points: the set added beside them, the points kept (and a sample without none)", u.asked.length === 0 &&
+    now[0].name === "chop" && JSON.stringify(now[0].cuts) === "[0,20000,40000]" && now[1].cuts === null &&
+    same(now[0].adpcm, L.keptOf(img)[0].adpcm) && now.slice(2).length === L.NFENT);
+  const img2 = L.userBank([pts(230000, 32000, [0, 20000, 40000], "bigchop"), pts(20000, 16000, [0, 65536 - 20000], "smallchop")]);
+  const dev2 = new Fake(img2);
+  await run(dev2, "room");
+  const now2 = L.keptOf(dev2.image());
+  check("   made room: the big one at 16 kHz with its points, the small one's points and audio kept byte for byte",
+    now2[0].name === "bigchop" && now2[0].rate === 16000 && JSON.stringify(now2[0].cuts) === "[0,20000,40000]" &&
+    JSON.stringify(now2[1].cuts) === JSON.stringify([0, 65536 - 20000]) && same(now2[1].adpcm, L.keptOf(img2)[1].adpcm) &&
+    now2.slice(2).length === L.NFENT);
+}
 console.log(bad ? "INSTALL WEB FAILED" : "install web: the factory set added as the installer adds it");
 process.exit(bad ? 1 : 0);

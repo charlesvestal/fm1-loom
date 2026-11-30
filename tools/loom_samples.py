@@ -188,12 +188,12 @@ def is_factory_set(p):
 def at_rate_stored(p, rate):
     """a sample kept as stored (bank:FILE, a backup) at a lower rate: decoded, resampled, its level kept (one
     generation of ADPCM more), as the installer's makeRoom (loom_samples.js atRateKept)"""
-    name, st, root, loop, bars, old, flags = p
+    name, st, root, loop, bars, old, flags, *more = p
     y = sio.resample([float(v) for v in sio.ima_decode(st.adp, st.n)], old, rate)
     s16 = [max(-32768, min(32767, int(round(v)))) for v in y]
     if loop:
         loop = (int(loop[0] * rate / old), min(len(s16), int(loop[1] * rate / old)))
-    return Factory((name, s16, root, loop, bars, rate, flags))
+    return Factory((name, s16, root, loop, bars, rate, flags, more[0] if more else None))
 
 
 def make_room(parsed, rate):
@@ -202,9 +202,18 @@ def make_room(parsed, rate):
     for cap in AUTO:
         changed, nxt = [], []
         for p in parsed:
+            q = None
             if is_factory(p) and not is_factory_set(p) and isinstance(p[1], sio.Stored) and p[5] > cap:
+                # its own slice points stay where they are (fractions); a sample whose slices would get too short
+                # stays at its rate (the length the resampler gives: checked before and after, never an error)
+                cuts = p[7] if len(p) > 7 else None
+                if sio.cuts_valid(cuts, sio.resampled_length(p[1].n, p[5], cap)):
+                    q = at_rate_stored(p, cap)
+                    if not sio.cuts_valid(q[7], len(q[1])):
+                        q = None
+            if q:
                 changed.append(p[0])
-                nxt.append(at_rate_stored(p, cap))
+                nxt.append(q)
             else:
                 nxt.append(p)
         if changed:
@@ -223,7 +232,7 @@ def build(specs, rate=None, quiet=False, factory=True, room=False):
         raise ValueError(f"1..{sio.BANK_N} samples in the bank")
     tries = [rate] if rate else AUTO
     img, chose = None, None
-    fixed = sum(sio.sample_bytes(len(p[1])) for p in parsed if is_factory(p))
+    fixed = sum(sio.sample_bytes(len(p[1]), len(p[7] or ()) if len(p) > 7 else 0) for p in parsed if is_factory(p))
     fset = sum(sio.sample_bytes(len(p[1])) for p in parsed if is_factory_set(p))
     for r in tries:
         # (a quick estimate first: the layout is exact, but resampling every file at every rate is slow)

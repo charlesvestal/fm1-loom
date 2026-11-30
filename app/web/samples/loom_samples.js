@@ -29,6 +29,58 @@ export const HDR_USED = ENT0 + NENT * ENT;    // the header's bytes the FM-1 kee
 export const PART = 320, NPART = Math.ceil(HDR_USED / PART);
 export const READ_MAX = 224;                  // samples.c SB_READ_MAX
 
+// a sample's own slice points (dsp/sample.h smp_cut_at; tools/sampleio.py): `cuts`, each slice's start as a whole
+// fraction of the length (of 65536), the first 0, or null for none. Byte 35 of its entry says how many (2..CUT_MAX)
+// and the starts, u16 little-endian and zeros to 4 bytes (cutBytes), lie right before its checkpoints, in their window.
+// A slice is at least CUT_MIN samples at the rate it is stored at. The page's editing rules follow: each returns new
+// points and never changes the array it is given (null: none; addCut and evenCuts: "can't", the argument kept by
+// the caller); what they return is always valid for a sample of n samples
+export const CUT_MAX = 32, CUT_MIN = 64;
+export class CutsError extends Error {}
+export const cutBytes = (k) => (2 * k + 3) & ~3;
+// the start of a slice in samples: the firmware's 32-bit floor((n >> 16) * f + (((n & 65535) * f) >> 16)) is
+// floor(f * n / 65536); f * n < 2^53 and the division by 2^16 is exact, so the floor here is the same
+export const cutAt = (f, n) => Math.floor(f * n / 65536);
+export function cutsValid(cuts, n) {
+  if (!cuts || !cuts.length) return true;
+  if (!Array.isArray(cuts) || cuts.length < 2 || cuts.length > CUT_MAX || cuts[0] !== 0) return false;
+  return cuts.every((f, k) => Number.isInteger(f) && f >= 0 && f < 65536 &&
+    (k + 1 < cuts.length ? cutAt(cuts[k + 1], n) : n) - cutAt(f, n) >= CUT_MIN);
+}
+export function evenCuts(count, n) {                  // the points of 4, 8, 16, 32 even slices, null if one would be too short
+  const c = Array.from({ length: count }, (_, k) => Math.floor(k * 65536 / count));
+  return cutsValid(c, n) ? c : null;
+}
+export function addCut(cuts, f, n) {                  // a point at f (rounded): null if it can't be there
+  if (!Number.isFinite(f)) return null;
+  const old = cuts && cuts.length ? cuts : [0];
+  const c = [...new Set([...old, Math.round(f)])].sort((a, b) => a - b);
+  return c.length > old.length && cutsValid(c, n) ? c : null;
+}
+export function moveCut(cuts, k, f, n) {              // point k (not the first) to f, stopped at its neighbours
+  if (!cuts || !Number.isInteger(k) || k < 1 || k >= cuts.length) return cuts;
+  const gap = Math.ceil((CUT_MIN + 1) * 65536 / n);   // (a whole sample more than the least: the floors cannot close it)
+  const lo = cuts[k - 1] + gap, hi = (k + 1 < cuts.length ? cuts[k + 1] : 65536) - gap;
+  if (lo > hi) return cuts;
+  const c = [...cuts];
+  c[k] = Math.max(lo, Math.min(hi, Math.round(f)));
+  return cutsValid(c, n) ? c : cuts;
+}
+export function removeCut(cuts, k) {                  // point k (not the first) away; the last movable one leaves none
+  if (!cuts || !Number.isInteger(k) || k < 1 || k >= cuts.length) return cuts;
+  return cuts.length > 2 ? cuts.filter((_, i) => i !== k) : null;
+}
+// the samples resample() makes of n at sr for the rate to: ceil((n - 1) * to / sr); a sample shorter than its low-pass
+// kernel comes out as long as the kernel (numpy.convolve "same": convolveSame) (sampleio.resampled_length)
+export function resampledLength(n, sr, to) {
+  if (sr === to) return n;
+  if (n <= 1) return 0;
+  const len = to < sr ? Math.max(n, 2 * Math.ceil(8.0 / (0.45 * to / sr)) + 1) : n;
+  return Math.ceil((len - 1) * to / sr);
+}
+// a kept sample's points are still valid once it is stored at a lower rate (makeRoom leaves it alone if not)
+export const canShrink = (it, rate) => cutsValid(it.cuts, resampledLength(it.n, it.rate, rate));
+
 // IMA ADPCM's step sizes and index changes: the standard's tables (IMA Digital Audio Focus and Technical Working
 // Groups, "Recommended Practices for Enhancing Digital Audio Compatibility in Multimedia Systems", 1992)
 const IMA_STEP = [
@@ -243,7 +295,7 @@ export function imaDecode(b, n) {
   return out;
 }
 
-export function sampleBytes(n) { return Math.ceil(n / BLK) * 4 + Math.floor((Math.floor((n + 1) / 2) + 3) / 4) * 4; }
+export function sampleBytes(n, ncut = 0) { return cutBytes(ncut) + Math.ceil(n / BLK) * 4 + Math.floor((Math.floor((n + 1) / 2) + 3) / 4) * 4; }
 export function bytesPerSecond(rate) { return rate * (0.5 + 4.0 / BLK); }
 
 // a file's samples at a rate, ready for the bank (loom_samples.at_rate): {s: Int16Array, loop}
@@ -318,13 +370,22 @@ export function crc32(b) {                        // zlib.crc32
 
 // a sample for the bank: {name, n, root, loop: [ls, le] or null, bars, rate} and either s (Int16Array: encoded here)
 // or ckb + adpcm (as stored: a sample read back, kept as it is)
-function blobOf(smp) {
-  if (isWt(smp)) return [new Uint8Array(0), smp.adpcm];   // (a wavetable: its frames as they are)
+function audioOf(smp) {
   if (smp.adpcm) return [smp.ckb, smp.adpcm];
   const { adpcm, ck } = imaEncode(smp.s);
   const ckb = new Uint8Array(ck.length * 4), dv = new DataView(ckb.buffer);
   ck.forEach((c, i) => dv.setUint32(i * 4, c, true));
   return [ckb, adpcm];
+}
+// the first part of the blob is what comes first in the bank: the slice starts (if any), then the checkpoints
+function blobOf(smp) {
+  if (isWt(smp)) return [new Uint8Array(0), smp.adpcm];   // (a wavetable: its frames as they are, no points)
+  const [ckb, adpb] = audioOf(smp);
+  if (!smp.cuts || !smp.cuts.length) return [ckb, adpb];
+  const tb = cutBytes(smp.cuts.length), b = new Uint8Array(tb + ckb.length);
+  smp.cuts.forEach((f, k) => { b[2 * k] = f & 255; b[2 * k + 1] = f >> 8; });
+  b.set(ckb, tb);
+  return [b, adpb];
 }
 
 // sampleio.user_bank: -> the bank's image (header + data, without the padding to BANK_SIZE); throws "too long ..."
@@ -338,19 +399,21 @@ export function userBank(samples) {
     if (isWt(smp)) {                              // (a wavetable: kept as it is, its frames' bytes)
       blobs.push(blobOf(smp));
       meta.push({ nm: cleanName(smp.name), n: smp.adpcm.length, ls: 0, le: 0, root: 60, flags: smp.flags, bars: 0,
-        rate: WT_RATE });
+        rate: WT_RATE, ncut: 0 });
       continue;
     }
     const n = smp.adpcm ? smp.n : smp.s.length;
     if (!(smp.bars >= 0 && smp.bars <= BARS_MAX)) throw new Error(`${smp.name}: ${smp.bars} bars (0..${BARS_MAX})`);
     if (!(smp.rate >= 4000 && smp.rate <= 48000)) throw new Error(`${smp.name}: ${smp.rate} Hz (4000..48000)`);
     if (!n) throw new Error(`${smp.name}: no audio`);
+    if (!cutsValid(smp.cuts, n))
+      throw new CutsError(`${smp.name}: a slice is too short at this quality, or its slice points aren't valid (2..${CUT_MAX} slices, the first at 0, each at least ${CUT_MIN} samples)`);
     blobs.push(blobOf(smp));
     let [ls, le] = smp.loop || [0, 0];
     le = Math.min(le, n);
     if (le <= ls) ls = le = 0;
     meta.push({ nm: cleanName(smp.name), n, ls, le, root: Math.max(0, Math.min(127, smp.root)), flags: smp.flags || 0,
-      bars: smp.bars, rate: smp.rate });
+      bars: smp.bars, rate: smp.rate, ncut: smp.cuts && smp.cuts.length ? smp.cuts.length : 0 });
   }
   const pad = new Array(blobs.length).fill(0);
   let where, end, img = null;
@@ -384,13 +447,14 @@ export function userBank(samples) {
     const o = ENT0 + k * ENT;
     for (let i = 0; i < m.nm.length; i++) hdr[o + i] = m.nm.charCodeAt(i);
     v.setUint32(o + 12, where[k][1], true);         // the ADPCM, then the checkpoints
-    v.setUint32(o + 16, where[k][0], true);
+    v.setUint32(o + 16, where[k][0] + (m.ncut ? cutBytes(m.ncut) : 0), true);   // (the checkpoints, after the starts)
     v.setUint32(o + 20, m.n, true);
     v.setUint32(o + 24, m.ls, true);
     v.setUint32(o + 28, m.le, true);
     hdr[o + 32] = m.root;
     hdr[o + 33] = m.flags;
     hdr[o + 34] = m.bars;
+    hdr[o + 35] = m.ncut;
     v.setUint16(o + 36, m.rate, true);
   });
   const out = new Uint8Array(BANK_HDR + data.length);
@@ -412,7 +476,7 @@ export function parseHeader(hdr) {
     for (let i = 0; i < NAME_LEN && hdr[o + i]; i++) name += String.fromCharCode(hdr[o + i]);
     out.push({ name, adpOff: v.getUint32(o + 12, true), ckOff: v.getUint32(o + 16, true), n: v.getUint32(o + 20, true),
       ls: v.getUint32(o + 24, true), le: v.getUint32(o + 28, true), root: hdr[o + 32], flags: hdr[o + 33],
-      bars: hdr[o + 34], rate: v.getUint16(o + 36, true) });
+      bars: hdr[o + 34], ncut: hdr[o + 35], rate: v.getUint16(o + 36, true) });
   }
   return { count, ver, dataLen: v.getUint32(8, true), crc: v.getUint32(12, true), entries: out };
 }
@@ -457,7 +521,7 @@ export function build(items, rate = null, cache = new Map()) {
   if (items.length < 1 || own > BANK_N) throw new Error(`1..${BANK_N} samples in the bank`);
   const tries = rate ? [rate] : AUTO;
   for (const r of tries) {
-    const est = items.reduce((a, it) => a + (isWt(it) ? it.adpcm.length : sampleBytes(it.adpcm ? it.n : it.s ? it.s.length : lengthAt(it.x.length, it.sr, it.rate || r))), 0);
+    const est = items.reduce((a, it) => a + (isWt(it) ? it.adpcm.length : sampleBytes(it.adpcm ? it.n : it.s ? it.s.length : lengthAt(it.x.length, it.sr, it.rate || r), it.cuts ? it.cuts.length : 0)), 0);
     if (est > BANK_MAX_DATA) continue;
     const smps = items.map((it) => {
       if (it.adpcm || it.s) return it;            // (kept as stored, a wavetable too; or already at its rate)
@@ -466,12 +530,12 @@ export function build(items, rate = null, cache = new Map()) {
       if (!c) cache.set(it, c = new Map());
       if (!c.has(key)) c.set(key, atRate(it.x, it.sr, it.loop, rr));
       const { s, loop } = c.get(key);
-      return { name: it.name, s, root: it.root, loop, bars: it.bars, rate: rr };
+      return { name: it.name, s, root: it.root, loop, bars: it.bars, rate: rr, cuts: it.cuts || null };
     });
     try { return { img: userBank(smps), chose: r }; } catch (e) { if (!(e instanceof TooLong)) throw e; }
   }
   const last = tries[tries.length - 1];
-  const need = items.reduce((a, it) => a + (isWt(it) ? it.adpcm.length : sampleBytes(it.adpcm ? it.n : it.s ? it.s.length : lengthAt(it.x.length, it.sr, it.rate || last))), 0);
+  const need = items.reduce((a, it) => a + (isWt(it) ? it.adpcm.length : sampleBytes(it.adpcm ? it.n : it.s ? it.s.length : lengthAt(it.x.length, it.sr, it.rate || last), it.cuts ? it.cuts.length : 0)), 0);
   throw new TooLong(`too long: ${(need / 1024).toFixed(1)} KB at ${last} Hz, the bank holds ${(BANK_MAX_DATA / 1024).toFixed(1)} KB`);
 }
 
@@ -489,9 +553,17 @@ export function keptOf(img) {
     }
     if (e.flags & E_WT)                           // (a wavetable: its raw frames)
       return { name: e.name, n: e.n, root: 60, loop: null, bars: 0, rate: WT_RATE, flags: e.flags, ckb: new Uint8Array(0),
-        adpcm: img.slice(e.adpOff, e.adpOff + e.n) };
+        adpcm: img.slice(e.adpOff, e.adpOff + e.n), cuts: null };
+    // its own slice points, if the firmware would take them (dsp/sample.c cuts_ok): a version 3 bank, 2..32 of them valid,
+    // in the checkpoints' window; else none (the bank is read whole)
+    const at = e.ckOff - cutBytes(e.ncut);
+    let cuts = null;
+    if (blk === BLK && e.ncut >= 2 && e.ncut <= CUT_MAX && at >= BANK_HDR && regionOf(at) === regionOf(e.ckOff)) {
+      cuts = Array.from({ length: e.ncut }, (_, k) => img[at + 2 * k] | img[at + 2 * k + 1] << 8);
+      if (!cutsValid(cuts, e.n)) cuts = null;
+    }
     return { name: e.name, n: e.n, root: e.root, loop: e.le > e.ls ? [e.ls, e.le] : null, bars: e.bars, rate: e.rate,
-      flags: e.flags, ckb, adpcm: img.slice(e.adpOff, e.adpOff + ((e.n + 1) >> 1)) };
+      flags: e.flags, ckb, adpcm: img.slice(e.adpOff, e.adpOff + ((e.n + 1) >> 1)), cuts };
   });
 }
 
@@ -657,13 +729,13 @@ export async function sendBank(link, img, onPart) {
 // not fit, the user's samples above a rate put at it (decoded, resampled, encoded again: one generation of ADPCM
 // more; their level kept), the highest of AUTO that makes it fit. -> {items, cap (0: nothing changed), changed: the
 // names resampled, need: bytes} or null when even 11025 Hz is not enough (then some must go, or some of the factory set)
-const itemBytes = (it) => sampleBytes(it.adpcm ? it.n : it.s ? it.s.length : 0);
+const itemBytes = (it) => sampleBytes(it.adpcm ? it.n : it.s ? it.s.length : 0, it.cuts ? it.cuts.length : 0);
 export function atRateKept(it, rate) {               // a kept item at a lower rate: a new item, encoded at build
   const x = Float64Array.from(imaDecode(it.adpcm, it.n));
   const y = resample(x, it.rate, rate), s = new Int16Array(y.length);
   for (let i = 0; i < y.length; i++) s[i] = Math.max(-32768, Math.min(32767, Math.round(y[i])));
   const loop = it.loop ? [Math.trunc(it.loop[0] * rate / it.rate), Math.min(s.length, Math.trunc(it.loop[1] * rate / it.rate))] : null;
-  return { name: it.name, s, root: it.root, loop, bars: it.bars, rate, flags: it.flags || 0 };
+  return { name: it.name, s, root: it.root, loop, bars: it.bars, rate, flags: it.flags || 0, cuts: it.cuts || null };
 }
 export function makeRoom(items, factory) {
   const missing = factoryMissing(items, factory), all = [...items, ...missing];
@@ -673,9 +745,11 @@ export function makeRoom(items, factory) {
   for (const cap of AUTO) {
     const changed = [];
     const next = all.map((it) => {
-      if (isFactory(it) || !it.adpcm || it.rate <= cap) return it;
+      if (isFactory(it) || !it.adpcm || it.rate <= cap || !canShrink(it, cap)) return it;   // (slices that would get too short: it stays)
+      const q = atRateKept(it, cap);
+      if (!cutsValid(q.cuts, q.s.length)) return it;                // (the resampler's own length, never an error)
       changed.push(it.name);
-      return atRateKept(it, cap);
+      return q;
     });
     if (changed.length && fits(next)) return { items: next, cap, changed, need };
   }

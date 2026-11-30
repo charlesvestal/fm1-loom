@@ -45,7 +45,7 @@ function fitsBank(items) {
 // "cancel"
 async function decide(ui, kept, factory, r, tooBig) {
   const own = kept.filter((it) => !isFactory(it));
-  const ownBytes = own.reduce((a, it) => a + sampleBytes(it.n), 0);
+  const ownBytes = own.reduce((a, it) => a + sampleBytes(it.n, it.cuts ? it.cuts.length : 0), 0);
   const setBytes = factoryMissing(kept, factory).reduce((a, it) => a + sampleBytes(it.n), 0);
   if (tooBig) {
     const intro = `<p>From 0.19 the sample bank holds 200 KB, 16 KB less than before, to make room for new sounds.

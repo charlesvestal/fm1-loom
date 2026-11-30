@@ -276,5 +276,149 @@ open(${JSON.stringify(out)}, "wb").write(img)`);
         kept.length === 2 && L.isWt(kept[1]) && kept[1].adpcm.length === 1024 && again.length === img.length &&
         again.every((b, i) => b === img[i]));
 }
+{ // 6. a sample's own slice points: the same bank as the command line's, kept, and the page's editing rules
+  const mk = (n, f) => Int16Array.from({ length: n }, (_, i) => Math.round(15000 * Math.sin(i * f)));
+  const cuts = [[0, 30000], [0, 8192, 24576, 32768, 49152], Array.from({ length: 32 }, (_, k) => k * 2048)];
+  // 210000 at 22050 Hz runs across the two windows; the others, and one without points
+  const specs = [[210000, 2], [30000, 1], [5000, 0]].map(([n, c], k) => ({ name: `cut ${k}`, s: mk(n, 0.02 + k * 0.01),
+    root: 60, loop: null, bars: k, rate: [22050, 16000, 11025][k], cuts: cuts[c] }));
+  specs.push({ name: "none", s: mk(3000, 0.05), root: 60, loop: null, bars: 0, rate: 11025 });
+  const f = join(dir, "cuts.json");
+  const viaPy = (list) => {
+    writeFileSync(f, JSON.stringify(list.map((p) => ({ ...p, s: Array.from(p.s) }))));
+    return Buffer.from(py(`import json, sampleio as sio
+sp = json.load(open("${f}"))
+sys.stdout.write(sio.user_bank([(p["name"], p["s"], p["root"], None, p["bars"], p["rate"], 0, p.get("cuts")) for p in sp]).hex())`), "hex");
+  };
+  const img = L.userBank(specs), kept = L.keptOf(img), win = (v) => (v < L.REGIONS[0][1] ? 0 : 1);
+  check(`points: the same image as sampleio's (${img.length} B)`, Buffer.compare(viaPy(specs), Buffer.from(img)) === 0);
+  check("points: entry byte 35 the count, the starts before the checkpoints (JS reads what Python wrote)",
+    L.parseHeader(img.subarray(0, L.BANK_HDR)).entries.every((e, k) => e.ncut === (specs[k].cuts || []).length &&
+      (!e.ncut || (win(e.ckOff) === win(e.ckOff - L.cutBytes(e.ncut)) && e.ckOff % 4 === 0))));
+  check("points: read back as they were", specs.every((p, k) => JSON.stringify(kept[k].cuts) === JSON.stringify(p.cuts || null)));
+  check("points: built again, the same image", Buffer.compare(Buffer.from(L.build(kept).img), Buffer.from(img)) === 0);
+  const moved = { ...kept[1], cuts: [0, 20000] }, re = L.keptOf(L.build([moved]).img)[0];
+  check("points changed on a kept sample: its audio byte for byte", Buffer.compare(Buffer.from(re.adpcm), Buffer.from(kept[1].adpcm)) === 0 &&
+    Buffer.compare(Buffer.from(re.ckb), Buffer.from(kept[1].ckb)) === 0 && JSON.stringify(re.cuts) === "[0,20000]");
+  check("points: kept when a sample is made smaller", JSON.stringify(L.atRateKept(kept[0], 11025).cuts) === JSON.stringify(cuts[2]));
+  const tight = { ...kept[1], cuts: [0, Math.ceil(66 * 65536 / kept[1].n)] };
+  check("a sample whose slices would get too short isn't made smaller", L.cutsValid(tight.cuts, tight.n) && !L.canShrink(tight, 11025) &&
+    L.canShrink(tight, 16000) && L.canShrink({ ...tight, cuts: null }, 11025));
+  let err = null;
+  try { L.userBank([{ ...specs[3], name: "wrong", cuts: [0, 1] }]); } catch (e) { err = e; }
+  check("bad points: refused, the sample named", err instanceof L.CutsError && err.message.includes("wrong"));
+  for (const bad2 of [[0], [5, 30000], [0, 40000, 30000], [0, 30000, 30001], [0, 3000.5], [0, 65536], [0, NaN], Array.from({ length: 33 }, (_, k) => k * 1900)]) {
+    err = null;
+    try { L.userBank([{ ...specs[2], name: "wrong", cuts: bad2 }]); } catch (e) { err = e; }
+    check(`bad points ${JSON.stringify(bad2).slice(0, 30)}: refused, the sample named`, err instanceof L.CutsError && /wrong/.test(err.message));
+  }
+  // a bank the firmware would leave the points out of (its cuts_ok): dropped when read, nothing thrown, the rest kept
+  const ckAt = (k) => L.parseHeader(img.subarray(0, L.BANK_HDR)).entries[k].ckOff;
+  const dv = (b) => new DataView(b.buffer);
+  for (const [what, edit] of [["count 1", (b) => { b[L.ENT0 + L.ENT + 35] = 1; }], ["count 33", (b) => { b[L.ENT0 + L.ENT + 35] = 33; }],
+    ["first not 0", (b) => { b[ckAt(1) - 12] = 7; }], ["too close", (b) => { dv(b).setUint16(ckAt(1) - 12 + 2, 1, true); }],
+    ["out of order", (b) => { dv(b).setUint16(ckAt(1) - 12 + 4, 100, true); }],
+    ["the other window", (b) => { dv(b).setUint32(L.ENT0 + L.ENT + 16, L.REGIONS[0][1], true); }]]) {
+    const b = Uint8Array.from(img);
+    edit(b);
+    const kk = L.keptOf(b);
+    check(`read with bad points (${what}): dropped, the others kept`, kk[1].cuts === null && JSON.stringify(kk[0].cuts) === JSON.stringify(cuts[2]) &&
+      JSON.stringify(kk[2].cuts) === JSON.stringify(cuts[0]) && Buffer.compare(Buffer.from(kk[1].adpcm), Buffer.from(kept[1].adpcm)) === 0);
+  }
+  { // a version 2 bank's byte 35 and a wavetable's are ignored
+    const v2 = Uint8Array.from(img);
+    new DataView(v2.buffer).setUint16(4, 2, true);
+    check("a version 2 bank's byte 35 is ignored", L.keptOf(v2).every((it) => it.cuts === null));
+    const wtImg = L.userBank([{ ...specs[3] }, { name: "table", adpcm: new Uint8Array(256), n: 256, flags: L.E_WT, cuts: [0, 100] }]);
+    check("a wavetable has no points (byte 35 is 0, and read, ignored)", wtImg[L.ENT0 + L.ENT + 35] === 0 && L.keptOf(wtImg)[1].cuts === null);
+    wtImg[L.ENT0 + L.ENT + 35] = 5;
+    check("a wavetable's byte 35 is ignored when read", L.keptOf(wtImg)[1].cuts === null);
+  }
+  // 32-bit floor of the firmware's smp_cut_at: (n >> 16) * f + (((n & 0xFFFF) * f) >> 16), against BigInt
+  { let okAt = true;
+    const ref = (fr, n) => Number((BigInt(fr) * BigInt(n)) / 65536n);
+    const fw = (fr, n) => (((n >>> 16) * fr) + ((((n & 0xFFFF) * fr) >>> 16))) >>> 0;
+    for (let i = 0; i < 20000 && okAt; i++) {
+      const n = 1 + Math.floor((rnd() + 0.5) * 409600), fr = Math.floor((rnd() + 0.5) * 65536);
+      if (L.cutAt(fr, n) !== ref(fr, n) || fw(fr, n) !== ref(fr, n)) { okAt = false; console.log("  at", fr, n, L.cutAt(fr, n), ref(fr, n)); }
+    }
+    for (const n of [1, 65535, 65536, 65537, 409600]) for (const fr of [0, 1, 65535]) okAt &&= L.cutAt(fr, n) === ref(fr, n);
+    check("cutAt is the firmware's 32-bit floor: 20000 random fractions and lengths up to 409,600, and the corners", okAt);
+  }
+  // the resampler's length: what canShrink and makeRoom count with, the real one's, short samples too
+  { let okLen = true;
+    for (const [sr, to] of [[22050, 16000], [22050, 11025], [32000, 11025], [16000, 11025], [48000, 11025], [32000, 22050]])
+      for (let n = 0; n < 700 && okLen; n += n < 300 ? 7 : 41)
+        if (L.resample(new Float64Array(n).fill(1), sr, to).length !== L.resampledLength(n, sr, to)) { okLen = false; console.log("  len", n, sr, to); }
+    const pyLen = py("import sampleio as s\nprint([s.resampled_length(n, a, b) for n in (0, 1, 2, 100, 150, 1000, 4999) for a, b in ((22050, 16000), (48000, 11025), (16000, 16000))])");
+    check("resampledLength is resample()'s own length (short samples too), and sampleio.py's",
+      okLen && pyLen.trim() === JSON.stringify([0, 1, 2, 100, 150, 1000, 4999].flatMap((n) => [[22050, 16000], [48000, 11025], [16000, 16000]].map(([a, b]) => L.resampledLength(n, a, b)))).replace(/,/g, ", "));
+  }
+  // makeRoom: a sample whose slices would be too short at the new rate stays, never an error. The bank does not fit
+  // beside a big sample of the factory set's (never made smaller), by less than the edge sample's saving
+  { const zeros = (n, rate, o) => ({ name: "edge", n, root: 60, loop: null, bars: 0, rate, flags: 0, ckb: new Uint8Array(Math.ceil(n / 128) * 4),
+      adpcm: new Uint8Array((n + 1) >> 1), cuts: null, ...o });
+    const big = (n) => zeros(n, 22050, { name: "set", flags: L.E_FACTORY });
+    const fitsList = (l) => { try { L.userBank(l); return true; } catch (e) { if (e instanceof L.TooLong) return false; throw e; } };
+    let nBig = 0;
+    for (let n = 380000; n > 300000; n -= 64) if (fitsList([zeros(5000, 22050, { cuts: [0, 20000] }), big(n)])) { nBig = n; break; }
+    nBig += 600;                                   // (just too much for the edge at 22050, enough once it is 16000)
+    let tried = 0, made = 0, held = 0, wrong = 0;
+    for (let n0 = 5000; n0 < 5040; n0++) {
+      const n1 = L.resampledLength(n0, 22050, 16000);
+      for (let k = -3; k <= 3; k++) {
+        const cu = [0, Math.floor(65536 * 64 / n1) + k];
+        if (!L.cutsValid(cu, n0)) continue;
+        tried++;
+        let r = null;
+        try { r = L.makeRoom([zeros(n0, 22050, { cuts: cu }), big(nBig)], []); } catch (e) { wrong++; console.log("  threw", n0, k, e.message); continue; }
+        if (!r) { held++; continue; }
+        const e = r.items[0];
+        if (r.cap && e.rate < 22050) { made++; try { L.userBank(r.items); } catch (x) { wrong++; } if (!L.cutsValid(e.cuts, e.s.length)) wrong++; }
+        else held++;
+      }
+    }
+    check(`makeRoom at the length boundary (${tried} cases: ${made} made smaller, ${held} kept at their rate): no error, points valid`,
+      tried > 100 && made > 10 && held > 10 && !wrong);
+  }
+  // the mark: "AT" at bytes 0xF06..0xF07 of a sector of the second window, on the second start of a sample's points
+  { const markV = L.REGIONS[0][1] + 0x2000 + 0xF06, leadBytes = markV - 2 - L.BANK_HDR;
+    let ln = leadBytes; while (L.sampleBytes(ln) !== leadBytes) ln++;
+    const mspecs = [{ name: "lead", s: new Int16Array(ln), root: 60, loop: null, bars: 0, rate: 22050 },
+      { name: "mark", s: mk(5000, 0.3), root: 60, loop: null, bars: 0, rate: 11025, cuts: [0, 0x5441] }];
+    const t = L.userBank(mspecs), he = L.parseHeader(t.subarray(0, L.BANK_HDR)).entries;
+    check("the mark in the starts: the sample's checkpoints are 4 bytes past where they would fall (markV - 2 + 4), no mark left",
+      he[1].ckOff === markV - 2 + 4 + 4 && !(t[markV] === 0x41 && t[markV + 1] === 0x54) &&
+      [0x1000, 0x2000, 0x3000].every((s) => !(t[L.REGIONS[0][1] + s + 0xF06] === 0x41 && t[L.REGIONS[0][1] + s + 0xF07] === 0x54)));
+    check("... the same image as sampleio's", Buffer.compare(viaPy(mspecs), Buffer.from(t)) === 0);
+    check("... read back and built again: the same image", Buffer.compare(Buffer.from(L.build(L.keptOf(t)).img), Buffer.from(t)) === 0);
+  }
+  // the editing rules
+  const n = 11025, frozen = (a) => Object.freeze(a);
+  let c = L.addCut(null, 32768, n);
+  check("add: the first point makes two slices", JSON.stringify(c) === "[0,32768]");
+  check("add: too close to another, or to the end, is refused", L.addCut(frozen(c), 32769, n) === null && L.addCut(frozen(c), 65535, n) === null);
+  check("add: out of range, not whole or not a number: refused or rounded, and valid",
+    [-5, 70000, 65536, 1e12, -Infinity, NaN, undefined, 0, 16384.4, 49152.6].every((x) => { const r = L.addCut(frozen(c), x, n); return r === null || L.cutsValid(r, n); }) &&
+    JSON.stringify(L.addCut(frozen(c), 16384.4, n)) === "[0,16384,32768]" && L.addCut(null, -5, n) === null && JSON.stringify(L.addCut([], 5000, n)) === "[0,5000]");
+  check("move: stops at its neighbours and never moves slice 1", L.cutsValid(L.moveCut(frozen(c), 1, -999, n), n) &&
+    L.cutsValid(L.moveCut(c, 1, 99999, n), n) && JSON.stringify(L.moveCut(c, 0, 500, n)) === JSON.stringify(c));
+  check("move: not a number, a place that is no slice, no points", JSON.stringify(L.moveCut(c, 1, NaN, n)) === JSON.stringify(c) &&
+    L.moveCut(c, 1.5, 100, n) === c && L.moveCut(c, 7, 100, n) === c && L.moveCut(null, 1, 100, n) === null);
+  check("remove: the last movable point leaves none", L.removeCut(frozen(c), 1) === null && JSON.stringify(L.removeCut(c, 0)) === JSON.stringify(c));
+  check("even: 4, 8, 16, 32 are valid; a short sample has none", [4, 8, 16, 32].every((k) => L.evenCuts(k, n).length === k) &&
+    L.evenCuts(32, 1000) === null);
+  check("even points are the even slices' cuts: floor(k * n / count)", [4, 8, 16, 32].every((k) => L.evenCuts(k, 409600).every((fr, i) =>
+    L.cutAt(fr, 409600) === Math.floor(i * 409600 / k))));
+  check("add: never more than 32", L.addCut(frozen(L.evenCuts(32, 100000)), 1000, 100000) === null);
+  for (let i = 0; i < 3000; i++) {                 // anything at all: always none, or valid, and the argument as it was
+    const r = Math.floor((rnd() + 0.5) * 3), k = Math.floor((rnd() + 0.5) * (c ? c.length : 1)), at = Math.floor((rnd() + 0.5) * 65536);
+    const before = JSON.stringify(c);
+    if (r === 0) c = L.addCut(c && frozen(Array.from(c)), at, n) || c;
+    else if (c) c = r === 1 ? L.moveCut(frozen(Array.from(c)), k, at, n) : L.removeCut(frozen(Array.from(c)), k);
+    if (!L.cutsValid(c, n) || (c && c.length > 32)) { check(`edit ${i}: still valid (was ${before})`, false); break; }
+  }
+  check("3000 edits: always valid", L.cutsValid(c, n));
+}
 console.log(bad ? "SAMPLES WEB FAILED" : "samples web: as loom_samples.py");
 process.exit(bad ? 1 : 0);

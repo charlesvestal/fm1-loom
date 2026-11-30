@@ -33,7 +33,7 @@ const err = async (p) => { try { await p; return null; } catch (e) { return e; }
 let seed = 7;
 const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return ((seed >>> 8) / 16777216 - 0.5) * 30000; };
 const img = L.userBank([30000, 47000, 9000].map((n, k) => ({ name: `smp${k}`, s: Int16Array.from({ length: n }, rnd),
-  root: 60, loop: null, bars: 0, rate: 22050 })));
+  root: 60, loop: null, bars: 0, rate: 22050, cuts: k === 1 ? [0, 20000, 40000] : undefined })));
 const dir = mkdtempSync(join(tmpdir(), "loom-backup-"));
 const py = (code) => execFileSync(PY, ["-c", `import sys; sys.path.insert(0, "tools"); sys.path.insert(0, "base/tools")\n${code}`],
   { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -44,6 +44,7 @@ console.log("backup page: the samples section");
   const got = await EX.backup(dev);
   check("1. a backup: the bank's image byte for byte", same(got.subarray(L.BANK_HDR), img.subarray(L.BANK_HDR)) &&
         same(got.subarray(0, 1344), img.subarray(0, 1344)));
+  check("   ... the points of smp1 in it, read back", JSON.stringify(L.keptOf(got)[1].cuts) === "[0,20000,40000]" && L.keptOf(got)[0].cuts === null);
   check("   ... its summary: 3 samples", /^3 samples \(\d+ KB\)$/.test(EX.check(got)));
   writeFileSync(join(dir, "sec.bin"), got);
   check("   ... the image loom_samples.py checks", py(`import loom_samples as L\nprint(L.checked(open("${dir}/sec.bin","rb").read(),"x")[6])`).trim() === "3");
@@ -52,6 +53,7 @@ console.log("backup page: the samples section");
 
   const back = new FakeFM1(null);
   await EX.restore(back, got);
+  check("   ... the restored bank has the points", JSON.stringify(L.keptOf(back.image ? back.image() : back.bank)[1].cuts) === "[0,20000,40000]");
   check("2. a restore: the FM-1's bank equals the backup", same(back.bank.subarray(0, got.length).subarray(L.BANK_HDR), got.subarray(L.BANK_HDR)) &&
         back.count() === 3);
   const full = new FakeFM1(img);
