@@ -1060,7 +1060,7 @@ filter, inserts and LFO shape the sound as they do for any engine. There are eig
 
 ### Slice
 
-The **slice** engine cuts a loop, such as a break, into even slices and plays one slice per note. The sample's
+The **slice** engine cuts a loop, such as a break, into slices and plays one slice per note. The sample's
 root note plays slice 1, the next note up plays slice 2, and so on. After the last slice, it wraps round to the
 first. With eight slices, F3 to C4 play slices 1 to 8, and C#4 plays slice 1 again. Below the root, the notes
 count back from the last slice. With the keys at their own octave, F3 (the lowest key) plays slice 1 of a factory
@@ -1070,9 +1070,25 @@ bar. Or build a new beat from its pieces, in any order, with repeats and gaps. I
 | Knob | What it does |
 | --- | --- |
 | sample | Picks the loop: the factory break, or one of yours. |
-| slices | Cuts it into 4, 8, 16 or 32 even slices. |
+| slices | Cuts it into 4, 8, 16 or 32 even slices. Choose custom to use the sample's own slice points. If it has none, you get 8 even slices. |
 | pitch | Moves it up to 24 semitones either way. Down, a slice plays slower and runs longer than its place. Up, it plays faster and shorter. |
 | gate | Sets how much of each slice plays, all of it at 100 %. Both ends get a short fade, so a cut never clicks. |
+
+To make slice points of your own, open [the samples page](https://charlesvestal.github.io/fm1-loom/samples/) in Chrome
+or Edge, press Connect, and press Edit slices on a sample. Click the waveform to add a point, and drag a point to move
+it. You can also press Start from 4, 8, 16 or 32 to begin with even slices, Add point to split the chosen slice in half,
+Remove point to take one away, and Clear to remove them all. Press Play slice to hear the chosen slice in the browser.
+On the keyboard, Tab reaches the points as one control. Use the up and down arrows to choose a slice, the left and right
+arrows to move its point (hold Shift for bigger steps), Home and End to move it as far as its neighbors allow, and
+Delete to remove it. Start from and Clear have no undo, but nothing on the FM-1 changes until you press Send, and
+Discard changes reads the samples from the FM-1 again.
+
+After Send, turn **slices** to custom on a track with the slice engine. A sample with five points plays five slices, and
+the notes wrap at the last one. An LFO on **slices** does not change the slices while custom is selected. LOOM-8 0.20.3
+and earlier ignore the points and cut evenly. Sending the samples again with an older copy of the samples page or
+`loom_samples.py` loses the points.
+
+<img src="img/screen-custom-slices.png" width="240" alt="Engine on T3 slice: the classic break&#x27;s waveform cut in seven slices at points of its own, slice 5 playing; knobs sample classic, slices custom, pitch 0 st, gate 100 %" title="Custom slices">
 
 A loop that knows how many bars it lasts follows the tempo, so its bars last as many bars of the song. A factory
 break plays slower at a slower tempo, with each slice still on its steps, and the pitch knob works on top of
@@ -1115,6 +1131,7 @@ the FM-1. From there you can:
 - replace a sample by dropping a file on it
 - rename, move up or down, or remove samples
 - set each sample's root note and, for a loop, its bars
+- set where the slice engine cuts a sample, with Edit slices (see [Slice](#slice))
 
 Then press Send. The samples already on the FM-1 are kept exactly as they were. Use Quality to pick the rate new
 samples are stored at. On auto, it picks the best rate at which everything fits.
@@ -1139,6 +1156,9 @@ evens out its peak level.
 - `@BARS` marks the file as a loop of that many bars (1 to 16), for the slice engine. The loop then follows the
   tempo, and its root (slice 1) is F3 unless `:ROOT` says otherwise. The tool prints the tempo the loop has at its
   own speed. Trim the loop to exactly its bars first, because the slices are even cuts of the whole file.
+
+The tool keeps the slice points of samples it reads back, such as those in `bank:FILE.bin` or a backup you restore,
+and of the samples already on the FM-1 when `factory` adds LOOM-8's sounds. It cannot make points: use the samples page.
 
 **How much fits.** The bank holds 200 KB of sound. Each sample keeps its own rate, and a lower rate fits more:
 

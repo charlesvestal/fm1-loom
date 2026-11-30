@@ -157,6 +157,10 @@
     name sets it: "piano_C4.wav"). <b>Loop</b> says the file is a loop of that many bars, for the slice engine: it then
     plays at the song's tempo, slice 1 on the lowest key. A loop stored in a WAV file is kept for the sample
     engine's loop mode.</p>
+  <p class="small">Press Edit slices on a sample to set where the slice engine cuts it, then Send, and turn the slice
+    engine's slices to custom. A sample without points plays 8 even slices there. LOOM-8 0.20.3 and earlier ignore the
+    points and cut evenly, and sending the samples again with an older copy of this page or of loom_samples.py loses
+    them.</p>
   <p class="small">Sending replaces the whole bank: the samples already there are kept exactly as they are. The FM-1's
     sound stops for a moment while it writes. Removing or moving a sample renumbers the ones after it, so a track
     that used one plays its new neighbour instead. The bank holds about 18 seconds at 22 kHz, 35 at 11 kHz.</p>

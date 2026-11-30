@@ -393,3 +393,16 @@ bars 1
 wait 50
 shot mod.png
 tap PLAY
+# ---- custom slices: the classic break with seven slices of its own (gen_screens.sh builds the bank), the slice engine's
+# slices on custom, a key held (A3 is slice 5 of 7)
+samples build/gen/manual_cuts.bin
+track 3
+tap EDIT
+param 3 0 7
+turn PRESET 1
+param 3 2 4
+wait 400
+key w2 down
+wait 150
+shot custom_slices.png
+key w2 up
