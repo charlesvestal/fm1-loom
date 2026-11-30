@@ -730,19 +730,23 @@ static void custom_slice_tests(void)
     par[0][TP_E4] = 127;
     par[0][TP_VMODE] = VM_LEGATO;                /* past section 3's length, into slice 2 (one section) */
     {
-        int finite = 1, b, i, sound = 0;
+        int finite = 1, b, i, sound = 0, first = 0;
         synth_all_off(S, -1);
         for (b = 0; b < 400 && synth_sounding(S, 0, NVOICE); b++)
             block(32, &finite);
         synth_note_on(S, 0, root + 1, 100, 0, 1);
         for (b = 0; b < 170; b++)                /* 5440 frames: 2720 samples into a slice of 4096 */
             block(32, &finite);
+        for (i = 0; i < 32; i++)
+            first |= L[i] != 0.0f;
+        first &= synth_sounding(S, 0, NVOICE) == 1;
         synth_note_on(S, 0, root + 2, 100, 0, 2);
         for (b = 0; b < 20; b++)
             block(32, &finite);
         for (i = 0; i < 32; i++)
             sound |= L[i] != 0.0f;
-        check("legato into a slice shorter than the offset: the note ends", !sound && !synth_sounding(S, 0, NVOICE) && finite);
+        check("legato into a slice shorter than the offset: the first note sounds, then it ends", first && !sound &&
+              !synth_sounding(S, 0, NVOICE) && finite);
         synth_note_off(S, 0, 1);
         synth_note_off(S, 0, 2);
     }

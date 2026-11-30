@@ -3547,9 +3547,9 @@ static int locks_of(int trk, int param, int v)
 }
 static void t_slice_custom_lanes(void)
 {
-    int k, e;
+    int k, e, at4 = 0;
     cur = "slice custom lanes";
-    for (e = 0; e < 2; e++) {                    /* 0 slice, 1 knit */
+    for (e = 1; e >= 0; e--) {                   /* 1 knit, then 0 slice */
         reset();
         par[0][TP_ENGINE] = e ? EG_KNIT : EG_SLICE;
         k = mod_lane(0, 4, TS_16, 0, 0, TP_E2, 1);
@@ -3569,6 +3569,24 @@ static void t_slice_custom_lanes(void)
         start();
         mrun(2 * BAR);
         CHECK(locks_of(0, TP_E2, 5) >= 1 && (locks_of(0, TP_E2, SL_CUSTOM) > 0) == e);
+        for (k = 0; e && k < nev && !at4; k++)   /* (when the ramp passes 4) */
+            if (ev[k].kind == E_LOCK && ev[k].trk == 0 && ev[k].a == TP_E2 && ev[k].b == SL_CUSTOM)
+                at4 = (int)ev[k].t;
+        CHECK(at4 > 0 && lock_val(0, TP_E2, (uint32_t)at4) == (e ? SL_CUSTOM : SL_CUSTOM - 1));
+        stop();
+        reset();                                 /* a ramp that ends on custom's lock: it arrives there, not before */
+        par[0][TP_ENGINE] = e ? EG_KNIT : EG_SLICE;
+        P.pat[0][0].shape = 100;
+        k = lane_alloc(P.lane, 0, 0, TP_E2);
+        P.lane[k].val[0] = 0;
+        P.lane[k].val[8] = SL_CUSTOM;
+        st(0, 8)->comp = SC_SKIP_LOCK;           /* (its locks skipped on the first pass: the ramp's end sends it) */
+        st(0, 8)->cval = SK_VAL(1, 0);
+        start();
+        mrun_to(BAR / 2 - 600);
+        CHECK(lock_val(0, TP_E2, now) == SL_CUSTOM - 1 && !locks_of(0, TP_E2, SL_CUSTOM));
+        mrun_to(BAR / 2 + 600);              /* (a ramp moves at a block's start) */
+        CHECK(lock_val(0, TP_E2, now) == SL_CUSTOM);
         stop();
         reset();                                 /* custom's own lock, shaped: as it was */
         par[0][TP_ENGINE] = e ? EG_KNIT : EG_SLICE;

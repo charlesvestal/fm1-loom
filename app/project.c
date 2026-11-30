@@ -586,7 +586,8 @@ static int settings_valid(settings_t *s)
 static int lane_top(int trk, int p)
 {
     const uint8_t *par = proj.trk[trk].par;
-    return p == TP_E2 ? tp_auto_hi(p, par[TP_ENGINE]) : tp_info_par(p, par)->hi;
+    return trk < NTRK && p == TP_E2 ? tp_auto_hi(p, par[TP_ENGINE])   /* (an FX track's TP_ENGINE is no engine) */
+                                    : tp_info_par(p, par)->hi;
 }
 /* the patterns came from the flash whole (CRC): only the fields the sequencer indexes with are
  * clamped, so a stray value never reaches past an array */
