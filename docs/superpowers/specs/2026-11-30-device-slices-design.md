@@ -93,9 +93,13 @@ with its sound. A new project has none.
 **Changes while it plays.** The main loop makes the new points complete and valid in a 64-byte buffer. It then changes
 the lane so that neither core can read half of it: either the steps `mod_lane_retarget` takes, if they are shown to be
 enough for a reader on the second core, or a short critical section. Nothing is allocated or searched for each sample.
-Each track needs a small index or pointer (8 to 32 B), refreshed whenever lanes or the project change. A voice can
-change its points only where it can now change its sample (at `slc_prep`), never between the two ends of one slice.
-Cutting a slice that is sounding must fade, never click. The plan gives the memory-ordering argument from felucca-bsp's
+Each track needs a small index or pointer (8 to 32 B), refreshed whenever lanes or the project change. **What sounds
+is never changed by an edit** ("to hear a change, just press the key again", the user): a voice finds its slice once, by
+the points there are when it starts it (a note, a mono retrigger, a legato switch, a return to a held note), and keeps
+that slice's start and end until it starts another. Edits, undo, another track's points, SLICES (the knob, a lock, an
+LFO), a steal and the points of a project loaded don't reach it. GATE still does. A note change finds its slice by the points and the
+choice there are then, as far into it as the kept slice was. Another sample under a note does as it does for an even
+slice. The even choices, changed between themselves, are as they were. The plan gives the memory-ordering argument from felucca-bsp's
 docs and the code, and tests it with a thread that edits while another reads, under ThreadSanitizer if it runs here.
 
 **Undo.** A new kind (`U_CUTS`) holds whether the track had points and its 64 values, in the undo's existing union. A
@@ -131,8 +135,8 @@ shorter ones can't be edited on the FM-1), and RESET SOUND keeps the points, as 
    0.20.3 simulator loads a project with points, frees them, and plays 8 even slices (it has no custom slices).
 4. **Nothing else touches them:** every pattern, step, scene and MOD operation, and each track copy or clear. A check
    that fails when a new loop over the lanes isn't in the reviewed list.
-5. **Live:** edits while the slice plays, on both cores' paths: finite, inside the sample, no jump larger than the
-   fades allow, no mix of old and new points. Held keys end after OCT, page, track and engine changes.
+5. **Live:** edits while the slice plays, on both cores' paths: finite, inside the sample, what sounds the same samples
+   as without the edit, the next slice the same as with the new points all along, no mix of old and new points. Held keys end after OCT, page, track and engine changes.
 6. **Undo and redo** of each edit, runs of turns, no free lane, and after pattern and sound edits between them.
 7. **The page:** scenarios for each control and message; screenshots in both type sizes and all themes; the layout
    audits with **large type really on**; the screen reader's audit.

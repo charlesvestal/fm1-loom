@@ -293,12 +293,7 @@ void smp_user_attach(const uint8_t *const *reg)
     for (int r = 0; r < SMP_NREG; r++)
         user_reg[r] = reg ? reg[r] : 0;
 }
-void smp_user_drop(void)
-{
-    vis_n = 0;
-    user_n = 0;
-    smp_changed();
-}
+void smp_user_drop(void) { vis_n = 0; user_n = 0; }
 
 /* bank bytes from virtual offset v: where they are and how many follow in v's window (0: past the bank, or the
  * window not attached) */
@@ -333,7 +328,7 @@ int smp_bank_crc(uint32_t len, uint32_t *crc)
     return 0;
 }
 
-volatile uint16_t smp_gen = 1;
+volatile uint16_t smp_gen;
 
 static uint32_t cut_f(const uint8_t *p, int k) { return k ? (uint32_t)p[2 * k] | (uint32_t)p[2 * k + 1] << 8 : 0u; }
 uint32_t smp_cut_at(smp_pts_t pt, uint32_t n, int ns, int k)
@@ -363,8 +358,8 @@ static uint32_t chk(uint32_t h, uint32_t v) { return (h ^ v) * 0x9E3779B1u; }
 uint8_t smp_check(const smp_t *s)
 {
     uint32_t h = 0;
-    for (int k = 0; k < SMP_NAME && s->name[k]; k++)
-        h = chk(h, (uint8_t)s->name[k]);
+    for (const char *p = s->name; *p; p++)       /* (it always ends in a 0; a counted loop came out unrolled, 100 B more) */
+        h = chk(h, (uint8_t)*p);
     h = chk(chk(chk(chk(h, s->n), s->rate), s->root), s->bars);
     return (uint8_t)(h >> 24);
 }
@@ -551,7 +546,8 @@ int smp_user_scan(void)
                     }
             moved[i] = m;
         }
-        smp_changed();                        /* (before a sample can be seen: a voice picks its points again) */
+        __asm__ volatile("" ::: "memory");
+        smp_gen++;                            /* (the samples written, none seen yet: vis_n, user_n below) */
         vis_n = (uint8_t)nv;
         wt_n = (uint8_t)nw;
     }

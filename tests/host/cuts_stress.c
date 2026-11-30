@@ -98,7 +98,7 @@ static uint32_t look(void)                       /* every track's points whole? 
 #ifdef NOLOOK
     return 0;
 #endif
-    uint32_t all = smp_gen;
+    uint32_t all = 1;
     for (int t = 0; t < NT; t++) {
         const uint8_t *v = synth_cuts[t];
         uint32_t h = 17;

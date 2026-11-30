@@ -135,15 +135,8 @@ static inline smp_pts_t smp_pts(const smp_t *s, const uint8_t *trk, int from)
     }
     return p;
 }
-/* bumped (never 0) when the bank or a track's points change: a voice then picks its points again before it plays on */
-extern volatile uint16_t smp_gen;
-static inline void smp_changed(void)
-{
-    uint16_t g = (uint16_t)(smp_gen + 1u);
-    __asm__ volatile("" ::: "memory");
-    smp_gen = g ? g : 1u;
-    __asm__ volatile("" ::: "memory");
-}
+extern volatile uint16_t smp_gen;         /* moves with each bank read (smp_user_scan): other samples may have the same
+                                           * numbers */
 /* an edit (the samples page's: loom_samples.js addCut, moveCut, removeCut, evenCuts) of c's slice k (from 0), for a
  * sample of n: split in half (ADD), its start moved by d of 65,536 as far as its neighbors let it (MOVE), joined to the
  * one before (REMOVE), or all d even slices (START). CE_OK, or why not (c is then not to be used) */

@@ -51,7 +51,7 @@ x = [int(9000 * math.sin(i * 0.2)) for i in range(1024)]
 open('build/gen/cuts_full.bin', 'wb').write(s.user_bank([('n%d' % k, x, 53, None, 1, 22050) for k in range(31)] +
     [('last', x, 53, None, 1, 22050, 0, [0, 20000, 40000])]))"
 # the units' own tests, written beside them (their WAVs in build/host/)
-for t in cuts synth braids drumline fx seq factory slew mixmute res; do
+for t in cuts live synth braids drumline fx seq factory slew mixmute res; do
     run "$t" sh "tests/host/${t}_test.sh"
 done
 # a track's slice points edited while two threads render them, under sanitizers

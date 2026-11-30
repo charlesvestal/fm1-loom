@@ -1,0 +1,2400 @@
+sample none, SLICES 0, to 0, nothing, mode 0: c575bef0
+sample none, SLICES 0, to 0, nothing, mode 1: 89d4eb02
+sample none, SLICES 0, to 0, nothing, mode 2: 89d4eb02
+sample none, SLICES 0, to 0, legato, mode 0: c634a51b
+sample none, SLICES 0, to 0, legato, mode 1: 5600bc41
+sample none, SLICES 0, to 0, legato, mode 2: 3e2f35da
+sample none, SLICES 0, to 0, the same slice again, mode 0: 26095f37
+sample none, SLICES 0, to 0, the same slice again, mode 1: 4d48a712
+sample none, SLICES 0, to 0, the same slice again, mode 2: 89d4eb02
+sample none, SLICES 0, to 0, mono back, mode 0: c575bef0
+sample none, SLICES 0, to 0, mono back, mode 1: d5eb042a
+sample none, SLICES 0, to 0, mono back, mode 2: d5eb042a
+sample none, SLICES 0, to 0, off, mode 0: c575bef0
+sample none, SLICES 0, to 0, off, mode 1: d5eb042a
+sample none, SLICES 0, to 0, off, mode 2: d5eb042a
+sample none, SLICES 0, to 0, gate down, mode 0: e9803195
+sample none, SLICES 0, to 0, gate down, mode 1: 79d49bc8
+sample none, SLICES 0, to 0, gate down, mode 2: 79d49bc8
+sample none, SLICES 0, to 0, gate up, mode 0: 52e91100
+sample none, SLICES 0, to 0, gate up, mode 1: ac1fb08e
+sample none, SLICES 0, to 0, gate up, mode 2: ac1fb08e
+sample none, SLICES 0, to 0, sample, mode 0: c575bef0
+sample none, SLICES 0, to 0, sample, mode 1: 89d4eb02
+sample none, SLICES 0, to 0, sample, mode 2: 89d4eb02
+sample none, SLICES 0, to 0, pitch, mode 0: 75f52a80
+sample none, SLICES 0, to 0, pitch, mode 1: 1b451f83
+sample none, SLICES 0, to 0, pitch, mode 2: 1b451f83
+sample none, SLICES 0, to 0, steal, same track, mode 0: 7e9d554a
+sample none, SLICES 0, to 0, steal, same track, mode 1: c9340e27
+sample none, SLICES 0, to 0, steal, same track, mode 2: d5eb042a
+sample none, SLICES 0, to 0, steal, another, mode 0: 7e9d554a
+sample none, SLICES 0, to 0, steal, another, mode 1: 839645d5
+sample none, SLICES 0, to 0, steal, another, mode 2: 839645d5
+sample none, SLICES 0, to 0, steal, knit, mode 0: c3aab6d5
+sample none, SLICES 0, to 0, steal, knit, mode 1: 140a41cd
+sample none, SLICES 0, to 0, steal, knit, mode 2: 140a41cd
+sample none, SLICES 0, to 0, sample, a later slice, mode 0: 6c7bff55
+sample none, SLICES 0, to 0, sample, a later slice, mode 1: 1f73bcee
+sample none, SLICES 0, to 0, sample, a later slice, mode 2: 1f73bcee
+sample none, SLICES 0, to 1, nothing, mode 0: 53a8becd
+sample none, SLICES 0, to 1, nothing, mode 1: aacbcb7a
+sample none, SLICES 0, to 1, nothing, mode 2: aacbcb7a
+sample none, SLICES 0, to 1, legato, mode 0: d44ff77d
+sample none, SLICES 0, to 1, legato, mode 1: 2d027c72
+sample none, SLICES 0, to 1, legato, mode 2: 08e2c6fe
+sample none, SLICES 0, to 1, the same slice again, mode 0: a9e414ad
+sample none, SLICES 0, to 1, the same slice again, mode 1: e0d6c798
+sample none, SLICES 0, to 1, the same slice again, mode 2: 77b3c770
+sample none, SLICES 0, to 1, mono back, mode 0: 53a8becd
+sample none, SLICES 0, to 1, mono back, mode 1: c909b7b6
+sample none, SLICES 0, to 1, mono back, mode 2: c909b7b6
+sample none, SLICES 0, to 1, off, mode 0: 53a8becd
+sample none, SLICES 0, to 1, off, mode 1: c909b7b6
+sample none, SLICES 0, to 1, off, mode 2: c909b7b6
+sample none, SLICES 0, to 1, gate down, mode 0: 34761ce5
+sample none, SLICES 0, to 1, gate down, mode 1: 9f14dfb4
+sample none, SLICES 0, to 1, gate down, mode 2: 9f14dfb4
+sample none, SLICES 0, to 1, gate up, mode 0: 4610d351
+sample none, SLICES 0, to 1, gate up, mode 1: b9d3ffd4
+sample none, SLICES 0, to 1, gate up, mode 2: b9d3ffd4
+sample none, SLICES 0, to 1, sample, mode 0: 53a8becd
+sample none, SLICES 0, to 1, sample, mode 1: aacbcb7a
+sample none, SLICES 0, to 1, sample, mode 2: aacbcb7a
+sample none, SLICES 0, to 1, pitch, mode 0: c60ca3b8
+sample none, SLICES 0, to 1, pitch, mode 1: d65e516c
+sample none, SLICES 0, to 1, pitch, mode 2: d65e516c
+sample none, SLICES 0, to 1, steal, same track, mode 0: 9eae7c47
+sample none, SLICES 0, to 1, steal, same track, mode 1: cb62cb28
+sample none, SLICES 0, to 1, steal, same track, mode 2: a38f4182
+sample none, SLICES 0, to 1, steal, another, mode 0: 7f40386d
+sample none, SLICES 0, to 1, steal, another, mode 1: c38ba836
+sample none, SLICES 0, to 1, steal, another, mode 2: c38ba836
+sample none, SLICES 0, to 1, steal, knit, mode 0: 5453a423
+sample none, SLICES 0, to 1, steal, knit, mode 1: 104028ce
+sample none, SLICES 0, to 1, steal, knit, mode 2: 104028ce
+sample none, SLICES 0, to 1, sample, a later slice, mode 0: a01d00c9
+sample none, SLICES 0, to 1, sample, a later slice, mode 1: f759da00
+sample none, SLICES 0, to 1, sample, a later slice, mode 2: f759da00
+sample none, SLICES 0, to 2, nothing, mode 0: a7475529
+sample none, SLICES 0, to 2, nothing, mode 1: 3f24d7b8
+sample none, SLICES 0, to 2, nothing, mode 2: 3f24d7b8
+sample none, SLICES 0, to 2, legato, mode 0: 521cea7b
+sample none, SLICES 0, to 2, legato, mode 1: 2c8ee2a0
+sample none, SLICES 0, to 2, legato, mode 2: 6564b28a
+sample none, SLICES 0, to 2, the same slice again, mode 0: fc7a7ed3
+sample none, SLICES 0, to 2, the same slice again, mode 1: acf59dec
+sample none, SLICES 0, to 2, the same slice again, mode 2: 5709c87e
+sample none, SLICES 0, to 2, mono back, mode 0: a7475529
+sample none, SLICES 0, to 2, mono back, mode 1: b08acafe
+sample none, SLICES 0, to 2, mono back, mode 2: b08acafe
+sample none, SLICES 0, to 2, off, mode 0: a7475529
+sample none, SLICES 0, to 2, off, mode 1: b08acafe
+sample none, SLICES 0, to 2, off, mode 2: b08acafe
+sample none, SLICES 0, to 2, gate down, mode 0: 9130ae7d
+sample none, SLICES 0, to 2, gate down, mode 1: 4fc90294
+sample none, SLICES 0, to 2, gate down, mode 2: 4fc90294
+sample none, SLICES 0, to 2, gate up, mode 0: a73645d9
+sample none, SLICES 0, to 2, gate up, mode 1: 509a2ce0
+sample none, SLICES 0, to 2, gate up, mode 2: 509a2ce0
+sample none, SLICES 0, to 2, sample, mode 0: a7475529
+sample none, SLICES 0, to 2, sample, mode 1: 3f24d7b8
+sample none, SLICES 0, to 2, sample, mode 2: 3f24d7b8
+sample none, SLICES 0, to 2, pitch, mode 0: 9492e744
+sample none, SLICES 0, to 2, pitch, mode 1: c149cca2
+sample none, SLICES 0, to 2, pitch, mode 2: c149cca2
+sample none, SLICES 0, to 2, steal, same track, mode 0: c00318a5
+sample none, SLICES 0, to 2, steal, same track, mode 1: fc0fe788
+sample none, SLICES 0, to 2, steal, same track, mode 2: 8941554a
+sample none, SLICES 0, to 2, steal, another, mode 0: 329a1cd3
+sample none, SLICES 0, to 2, steal, another, mode 1: a66246d2
+sample none, SLICES 0, to 2, steal, another, mode 2: a66246d2
+sample none, SLICES 0, to 2, steal, knit, mode 0: 8c94df45
+sample none, SLICES 0, to 2, steal, knit, mode 1: 8b5b6aba
+sample none, SLICES 0, to 2, steal, knit, mode 2: 8b5b6aba
+sample none, SLICES 0, to 2, sample, a later slice, mode 0: 98b5e7e7
+sample none, SLICES 0, to 2, sample, a later slice, mode 1: 629f64e6
+sample none, SLICES 0, to 2, sample, a later slice, mode 2: 629f64e6
+sample none, SLICES 0, to 3, nothing, mode 0: c6fff955
+sample none, SLICES 0, to 3, nothing, mode 1: c065906a
+sample none, SLICES 0, to 3, nothing, mode 2: c065906a
+sample none, SLICES 0, to 3, legato, mode 0: f63bb8cb
+sample none, SLICES 0, to 3, legato, mode 1: 626c5304
+sample none, SLICES 0, to 3, legato, mode 2: 0a8f8e2a
+sample none, SLICES 0, to 3, the same slice again, mode 0: 013bd49f
+sample none, SLICES 0, to 3, the same slice again, mode 1: 8550a86e
+sample none, SLICES 0, to 3, the same slice again, mode 2: d0e8eda6
+sample none, SLICES 0, to 3, mono back, mode 0: c6fff955
+sample none, SLICES 0, to 3, mono back, mode 1: edc3fdf0
+sample none, SLICES 0, to 3, mono back, mode 2: edc3fdf0
+sample none, SLICES 0, to 3, off, mode 0: c6fff955
+sample none, SLICES 0, to 3, off, mode 1: edc3fdf0
+sample none, SLICES 0, to 3, off, mode 2: edc3fdf0
+sample none, SLICES 0, to 3, gate down, mode 0: 72645b5d
+sample none, SLICES 0, to 3, gate down, mode 1: 720b1b00
+sample none, SLICES 0, to 3, gate down, mode 2: 720b1b00
+sample none, SLICES 0, to 3, gate up, mode 0: 6d9e9f8d
+sample none, SLICES 0, to 3, gate up, mode 1: 0e1c991c
+sample none, SLICES 0, to 3, gate up, mode 2: 0e1c991c
+sample none, SLICES 0, to 3, sample, mode 0: c6fff955
+sample none, SLICES 0, to 3, sample, mode 1: c065906a
+sample none, SLICES 0, to 3, sample, mode 2: c065906a
+sample none, SLICES 0, to 3, pitch, mode 0: 1377ea0c
+sample none, SLICES 0, to 3, pitch, mode 1: 8ee657ea
+sample none, SLICES 0, to 3, pitch, mode 2: 8ee657ea
+sample none, SLICES 0, to 3, steal, same track, mode 0: d29b4c6f
+sample none, SLICES 0, to 3, steal, same track, mode 1: 5238b826
+sample none, SLICES 0, to 3, steal, same track, mode 2: b898379e
+sample none, SLICES 0, to 3, steal, another, mode 0: e149a5db
+sample none, SLICES 0, to 3, steal, another, mode 1: d477f832
+sample none, SLICES 0, to 3, steal, another, mode 2: d477f832
+sample none, SLICES 0, to 3, steal, knit, mode 0: 3be2b7b1
+sample none, SLICES 0, to 3, steal, knit, mode 1: 0d2511d0
+sample none, SLICES 0, to 3, steal, knit, mode 2: 0d2511d0
+sample none, SLICES 0, to 3, sample, a later slice, mode 0: 74c51fe3
+sample none, SLICES 0, to 3, sample, a later slice, mode 1: 7b8c6c98
+sample none, SLICES 0, to 3, sample, a later slice, mode 2: 7b8c6c98
+sample none, SLICES 0, kept 4, nothing, mode 0: 5157de18
+sample none, SLICES 0, kept 4, nothing, mode 1: 18da6850
+sample none, SLICES 0, kept 4, nothing, mode 2: 18da6850
+sample none, SLICES 0, kept 4, legato, mode 0: e064e442
+sample none, SLICES 0, kept 4, legato, mode 1: 60525a78
+sample none, SLICES 0, kept 4, legato, mode 2: 06322c60
+sample none, SLICES 0, kept 4, the same slice again, mode 0: 8f3ab2cd
+sample none, SLICES 0, kept 4, the same slice again, mode 1: 8f95da7e
+sample none, SLICES 0, kept 4, the same slice again, mode 2: 18da6850
+sample none, SLICES 0, kept 4, mono back, mode 0: 5157de18
+sample none, SLICES 0, kept 4, mono back, mode 1: 2f54bde1
+sample none, SLICES 0, kept 4, mono back, mode 2: 2f54bde1
+sample none, SLICES 0, kept 4, off, mode 0: 5157de18
+sample none, SLICES 0, kept 4, off, mode 1: 2f54bde1
+sample none, SLICES 0, kept 4, off, mode 2: 2f54bde1
+sample none, SLICES 0, kept 4, gate down, mode 0: 7e400049
+sample none, SLICES 0, kept 4, gate down, mode 1: 4bb3b2a2
+sample none, SLICES 0, kept 4, gate down, mode 2: 4bb3b2a2
+sample none, SLICES 0, kept 4, gate up, mode 0: 4994f2d1
+sample none, SLICES 0, kept 4, gate up, mode 1: 134a46e0
+sample none, SLICES 0, kept 4, gate up, mode 2: 134a46e0
+sample none, SLICES 0, kept 4, sample, mode 0: 5157de18
+sample none, SLICES 0, kept 4, sample, mode 1: 18da6850
+sample none, SLICES 0, kept 4, sample, mode 2: 18da6850
+sample none, SLICES 0, kept 4, pitch, mode 0: 8859e9a1
+sample none, SLICES 0, kept 4, pitch, mode 1: b422e721
+sample none, SLICES 0, kept 4, pitch, mode 2: b422e721
+sample none, SLICES 0, kept 4, steal, same track, mode 0: 1f9f7539
+sample none, SLICES 0, kept 4, steal, same track, mode 1: 7990f118
+sample none, SLICES 0, kept 4, steal, same track, mode 2: 2f54bde1
+sample none, SLICES 0, kept 4, steal, another, mode 0: 1f9f7539
+sample none, SLICES 0, kept 4, steal, another, mode 1: ace3fb6b
+sample none, SLICES 0, kept 4, steal, another, mode 2: ace3fb6b
+sample none, SLICES 0, kept 4, steal, knit, mode 0: ed6addcd
+sample none, SLICES 0, kept 4, steal, knit, mode 1: 9732225d
+sample none, SLICES 0, kept 4, steal, knit, mode 2: 9732225d
+sample none, SLICES 0, kept 4, sample, a later slice, mode 0: 4312b1ae
+sample none, SLICES 0, kept 4, sample, a later slice, mode 1: e113378e
+sample none, SLICES 0, kept 4, sample, a later slice, mode 2: e113378e
+sample none, SLICES 0, LFO 5, nothing, mode 0: a958b949
+sample none, SLICES 0, LFO 5, nothing, mode 1: 1ae557f3
+sample none, SLICES 0, LFO 5, nothing, mode 2: 1ae557f3
+sample none, SLICES 0, LFO 5, legato, mode 0: ccc92d6f
+sample none, SLICES 0, LFO 5, legato, mode 1: 2b65dfa9
+sample none, SLICES 0, LFO 5, legato, mode 2: 2b65dfa9
+sample none, SLICES 0, LFO 5, the same slice again, mode 0: 3d1b39df
+sample none, SLICES 0, LFO 5, the same slice again, mode 1: a8358a1d
+sample none, SLICES 0, LFO 5, the same slice again, mode 2: a8358a1d
+sample none, SLICES 0, LFO 5, mono back, mode 0: a958b949
+sample none, SLICES 0, LFO 5, mono back, mode 1: 5b52d121
+sample none, SLICES 0, LFO 5, mono back, mode 2: 5b52d121
+sample none, SLICES 0, LFO 5, off, mode 0: a958b949
+sample none, SLICES 0, LFO 5, off, mode 1: 5b52d121
+sample none, SLICES 0, LFO 5, off, mode 2: 5b52d121
+sample none, SLICES 0, LFO 5, gate down, mode 0: a958b949
+sample none, SLICES 0, LFO 5, gate down, mode 1: 1ae557f3
+sample none, SLICES 0, LFO 5, gate down, mode 2: 1ae557f3
+sample none, SLICES 0, LFO 5, gate up, mode 0: a958b949
+sample none, SLICES 0, LFO 5, gate up, mode 1: 1ae557f3
+sample none, SLICES 0, LFO 5, gate up, mode 2: 1ae557f3
+sample none, SLICES 0, LFO 5, sample, mode 0: a958b949
+sample none, SLICES 0, LFO 5, sample, mode 1: 1ae557f3
+sample none, SLICES 0, LFO 5, sample, mode 2: 1ae557f3
+sample none, SLICES 0, LFO 5, pitch, mode 0: b3920291
+sample none, SLICES 0, LFO 5, pitch, mode 1: 81794ea9
+sample none, SLICES 0, LFO 5, pitch, mode 2: 81794ea9
+sample none, SLICES 0, LFO 5, steal, same track, mode 0: 865b1149
+sample none, SLICES 0, LFO 5, steal, same track, mode 1: a80dfef3
+sample none, SLICES 0, LFO 5, steal, same track, mode 2: a80dfef3
+sample none, SLICES 0, LFO 5, steal, another, mode 0: 56d92b65
+sample none, SLICES 0, LFO 5, steal, another, mode 1: 6eb52e51
+sample none, SLICES 0, LFO 5, steal, another, mode 2: 6eb52e51
+sample none, SLICES 0, LFO 5, steal, knit, mode 0: bf2c52fd
+sample none, SLICES 0, LFO 5, steal, knit, mode 1: bc4673b9
+sample none, SLICES 0, LFO 5, steal, knit, mode 2: bc4673b9
+sample none, SLICES 0, LFO 5, sample, a later slice, mode 0: 0786f711
+sample none, SLICES 0, LFO 5, sample, a later slice, mode 1: 9c6bebaf
+sample none, SLICES 0, LFO 5, sample, a later slice, mode 2: 9c6bebaf
+sample none, SLICES 0, LFO 6, nothing, mode 0: 5157de18
+sample none, SLICES 0, LFO 6, nothing, mode 1: 18da6850
+sample none, SLICES 0, LFO 6, nothing, mode 2: 18da6850
+sample none, SLICES 0, LFO 6, legato, mode 0: e064e442
+sample none, SLICES 0, LFO 6, legato, mode 1: 60525a78
+sample none, SLICES 0, LFO 6, legato, mode 2: 06322c60
+sample none, SLICES 0, LFO 6, the same slice again, mode 0: 8f3ab2cd
+sample none, SLICES 0, LFO 6, the same slice again, mode 1: 8f95da7e
+sample none, SLICES 0, LFO 6, the same slice again, mode 2: 18da6850
+sample none, SLICES 0, LFO 6, mono back, mode 0: 5157de18
+sample none, SLICES 0, LFO 6, mono back, mode 1: 2f54bde1
+sample none, SLICES 0, LFO 6, mono back, mode 2: 2f54bde1
+sample none, SLICES 0, LFO 6, off, mode 0: 5157de18
+sample none, SLICES 0, LFO 6, off, mode 1: 2f54bde1
+sample none, SLICES 0, LFO 6, off, mode 2: 2f54bde1
+sample none, SLICES 0, LFO 6, gate down, mode 0: 7e400049
+sample none, SLICES 0, LFO 6, gate down, mode 1: 4bb3b2a2
+sample none, SLICES 0, LFO 6, gate down, mode 2: 4bb3b2a2
+sample none, SLICES 0, LFO 6, gate up, mode 0: 4994f2d1
+sample none, SLICES 0, LFO 6, gate up, mode 1: 134a46e0
+sample none, SLICES 0, LFO 6, gate up, mode 2: 134a46e0
+sample none, SLICES 0, LFO 6, sample, mode 0: 5157de18
+sample none, SLICES 0, LFO 6, sample, mode 1: 18da6850
+sample none, SLICES 0, LFO 6, sample, mode 2: 18da6850
+sample none, SLICES 0, LFO 6, pitch, mode 0: 8859e9a1
+sample none, SLICES 0, LFO 6, pitch, mode 1: b422e721
+sample none, SLICES 0, LFO 6, pitch, mode 2: b422e721
+sample none, SLICES 0, LFO 6, steal, same track, mode 0: 1f9f7539
+sample none, SLICES 0, LFO 6, steal, same track, mode 1: 7990f118
+sample none, SLICES 0, LFO 6, steal, same track, mode 2: 2f54bde1
+sample none, SLICES 0, LFO 6, steal, another, mode 0: 1f9f7539
+sample none, SLICES 0, LFO 6, steal, another, mode 1: ace3fb6b
+sample none, SLICES 0, LFO 6, steal, another, mode 2: ace3fb6b
+sample none, SLICES 0, LFO 6, steal, knit, mode 0: ed6addcd
+sample none, SLICES 0, LFO 6, steal, knit, mode 1: 9732225d
+sample none, SLICES 0, LFO 6, steal, knit, mode 2: 9732225d
+sample none, SLICES 0, LFO 6, sample, a later slice, mode 0: 4312b1ae
+sample none, SLICES 0, LFO 6, sample, a later slice, mode 1: e113378e
+sample none, SLICES 0, LFO 6, sample, a later slice, mode 2: e113378e
+sample none, SLICES 1, to 0, nothing, mode 0: 0faeca99
+sample none, SLICES 1, to 0, nothing, mode 1: 72fd943b
+sample none, SLICES 1, to 0, nothing, mode 2: 72fd943b
+sample none, SLICES 1, to 0, legato, mode 0: 6a948805
+sample none, SLICES 1, to 0, legato, mode 1: e50b348d
+sample none, SLICES 1, to 0, legato, mode 2: b4043c89
+sample none, SLICES 1, to 0, the same slice again, mode 0: f4510681
+sample none, SLICES 1, to 0, the same slice again, mode 1: 1489d1e2
+sample none, SLICES 1, to 0, the same slice again, mode 2: bf598251
+sample none, SLICES 1, to 0, mono back, mode 0: 0faeca99
+sample none, SLICES 1, to 0, mono back, mode 1: f5376fc3
+sample none, SLICES 1, to 0, mono back, mode 2: f5376fc3
+sample none, SLICES 1, to 0, off, mode 0: 0faeca99
+sample none, SLICES 1, to 0, off, mode 1: f5376fc3
+sample none, SLICES 1, to 0, off, mode 2: f5376fc3
+sample none, SLICES 1, to 0, gate down, mode 0: 706be88b
+sample none, SLICES 1, to 0, gate down, mode 1: 1d05f263
+sample none, SLICES 1, to 0, gate down, mode 2: 1d05f263
+sample none, SLICES 1, to 0, gate up, mode 0: 0faeca99
+sample none, SLICES 1, to 0, gate up, mode 1: 72fd943b
+sample none, SLICES 1, to 0, gate up, mode 2: 72fd943b
+sample none, SLICES 1, to 0, sample, mode 0: 0faeca99
+sample none, SLICES 1, to 0, sample, mode 1: 72fd943b
+sample none, SLICES 1, to 0, sample, mode 2: 72fd943b
+sample none, SLICES 1, to 0, pitch, mode 0: f64fc189
+sample none, SLICES 1, to 0, pitch, mode 1: a80c7b51
+sample none, SLICES 1, to 0, pitch, mode 2: a80c7b51
+sample none, SLICES 1, to 0, steal, same track, mode 0: 0c32f0a0
+sample none, SLICES 1, to 0, steal, same track, mode 1: 217ba72c
+sample none, SLICES 1, to 0, steal, same track, mode 2: d95738a0
+sample none, SLICES 1, to 0, steal, another, mode 0: b3888ad0
+sample none, SLICES 1, to 0, steal, another, mode 1: 8b217713
+sample none, SLICES 1, to 0, steal, another, mode 2: 8b217713
+sample none, SLICES 1, to 0, steal, knit, mode 0: cbcc473a
+sample none, SLICES 1, to 0, steal, knit, mode 1: 3b1047b9
+sample none, SLICES 1, to 0, steal, knit, mode 2: 3b1047b9
+sample none, SLICES 1, to 0, sample, a later slice, mode 0: 34b60edd
+sample none, SLICES 1, to 0, sample, a later slice, mode 1: ca695962
+sample none, SLICES 1, to 0, sample, a later slice, mode 2: ca695962
+sample none, SLICES 1, to 1, nothing, mode 0: 5451d626
+sample none, SLICES 1, to 1, nothing, mode 1: d1564aaf
+sample none, SLICES 1, to 1, nothing, mode 2: d1564aaf
+sample none, SLICES 1, to 1, legato, mode 0: f374b1d7
+sample none, SLICES 1, to 1, legato, mode 1: 573fc458
+sample none, SLICES 1, to 1, legato, mode 2: ac4feba1
+sample none, SLICES 1, to 1, the same slice again, mode 0: 5a04b94c
+sample none, SLICES 1, to 1, the same slice again, mode 1: 77c7b3c7
+sample none, SLICES 1, to 1, the same slice again, mode 2: 75d73904
+sample none, SLICES 1, to 1, mono back, mode 0: 5451d626
+sample none, SLICES 1, to 1, mono back, mode 1: 038c4767
+sample none, SLICES 1, to 1, mono back, mode 2: 038c4767
+sample none, SLICES 1, to 1, off, mode 0: 5451d626
+sample none, SLICES 1, to 1, off, mode 1: 038c4767
+sample none, SLICES 1, to 1, off, mode 2: 038c4767
+sample none, SLICES 1, to 1, gate down, mode 0: 23ae8b5d
+sample none, SLICES 1, to 1, gate down, mode 1: c9cccf78
+sample none, SLICES 1, to 1, gate down, mode 2: c9cccf78
+sample none, SLICES 1, to 1, gate up, mode 0: 7be95272
+sample none, SLICES 1, to 1, gate up, mode 1: eb88a874
+sample none, SLICES 1, to 1, gate up, mode 2: eb88a874
+sample none, SLICES 1, to 1, sample, mode 0: 5451d626
+sample none, SLICES 1, to 1, sample, mode 1: d1564aaf
+sample none, SLICES 1, to 1, sample, mode 2: d1564aaf
+sample none, SLICES 1, to 1, pitch, mode 0: 987c17d8
+sample none, SLICES 1, to 1, pitch, mode 1: d16f0359
+sample none, SLICES 1, to 1, pitch, mode 2: d16f0359
+sample none, SLICES 1, to 1, steal, same track, mode 0: 67b613be
+sample none, SLICES 1, to 1, steal, same track, mode 1: 49dffbc4
+sample none, SLICES 1, to 1, steal, same track, mode 2: d038f289
+sample none, SLICES 1, to 1, steal, another, mode 0: 67b613be
+sample none, SLICES 1, to 1, steal, another, mode 1: 0f9d9e20
+sample none, SLICES 1, to 1, steal, another, mode 2: 0f9d9e20
+sample none, SLICES 1, to 1, steal, knit, mode 0: a4da9a7d
+sample none, SLICES 1, to 1, steal, knit, mode 1: c6a39752
+sample none, SLICES 1, to 1, steal, knit, mode 2: c6a39752
+sample none, SLICES 1, to 1, sample, a later slice, mode 0: 76b10bcd
+sample none, SLICES 1, to 1, sample, a later slice, mode 1: 107d12e1
+sample none, SLICES 1, to 1, sample, a later slice, mode 2: 107d12e1
+sample none, SLICES 1, to 2, nothing, mode 0: 8dc92957
+sample none, SLICES 1, to 2, nothing, mode 1: 8a7ce68b
+sample none, SLICES 1, to 2, nothing, mode 2: 8a7ce68b
+sample none, SLICES 1, to 2, legato, mode 0: e456bf4d
+sample none, SLICES 1, to 2, legato, mode 1: 4e6e81c3
+sample none, SLICES 1, to 2, legato, mode 2: d49f73b5
+sample none, SLICES 1, to 2, the same slice again, mode 0: e4112a4a
+sample none, SLICES 1, to 2, the same slice again, mode 1: 0863f8b6
+sample none, SLICES 1, to 2, the same slice again, mode 2: 5c6c78dd
+sample none, SLICES 1, to 2, mono back, mode 0: 8dc92957
+sample none, SLICES 1, to 2, mono back, mode 1: b2669837
+sample none, SLICES 1, to 2, mono back, mode 2: b2669837
+sample none, SLICES 1, to 2, off, mode 0: 8dc92957
+sample none, SLICES 1, to 2, off, mode 1: b2669837
+sample none, SLICES 1, to 2, off, mode 2: b2669837
+sample none, SLICES 1, to 2, gate down, mode 0: 412d8e03
+sample none, SLICES 1, to 2, gate down, mode 1: 4ae900e7
+sample none, SLICES 1, to 2, gate down, mode 2: 4ae900e7
+sample none, SLICES 1, to 2, gate up, mode 0: 69649c47
+sample none, SLICES 1, to 2, gate up, mode 1: f091a5c3
+sample none, SLICES 1, to 2, gate up, mode 2: f091a5c3
+sample none, SLICES 1, to 2, sample, mode 0: 8dc92957
+sample none, SLICES 1, to 2, sample, mode 1: 8a7ce68b
+sample none, SLICES 1, to 2, sample, mode 2: 8a7ce68b
+sample none, SLICES 1, to 2, pitch, mode 0: cf66a25b
+sample none, SLICES 1, to 2, pitch, mode 1: 4b99d265
+sample none, SLICES 1, to 2, pitch, mode 2: 4b99d265
+sample none, SLICES 1, to 2, steal, same track, mode 0: bf7dbeb8
+sample none, SLICES 1, to 2, steal, same track, mode 1: 53301764
+sample none, SLICES 1, to 2, steal, same track, mode 2: e2003956
+sample none, SLICES 1, to 2, steal, another, mode 0: e6dce860
+sample none, SLICES 1, to 2, steal, another, mode 1: 290f35b3
+sample none, SLICES 1, to 2, steal, another, mode 2: 290f35b3
+sample none, SLICES 1, to 2, steal, knit, mode 0: 73797012
+sample none, SLICES 1, to 2, steal, knit, mode 1: 7c1d6969
+sample none, SLICES 1, to 2, steal, knit, mode 2: 7c1d6969
+sample none, SLICES 1, to 2, sample, a later slice, mode 0: 59443336
+sample none, SLICES 1, to 2, sample, a later slice, mode 1: 9c889fcc
+sample none, SLICES 1, to 2, sample, a later slice, mode 2: 9c889fcc
+sample none, SLICES 1, to 3, nothing, mode 0: 62ef9923
+sample none, SLICES 1, to 3, nothing, mode 1: 81728ddd
+sample none, SLICES 1, to 3, nothing, mode 2: 81728ddd
+sample none, SLICES 1, to 3, legato, mode 0: a5dd9d6b
+sample none, SLICES 1, to 3, legato, mode 1: d6da4873
+sample none, SLICES 1, to 3, legato, mode 2: 1481a06d
+sample none, SLICES 1, to 3, the same slice again, mode 0: b1ab687e
+sample none, SLICES 1, to 3, the same slice again, mode 1: 54e787c2
+sample none, SLICES 1, to 3, the same slice again, mode 2: fa7f8824
+sample none, SLICES 1, to 3, mono back, mode 0: 62ef9923
+sample none, SLICES 1, to 3, mono back, mode 1: 1e6cf035
+sample none, SLICES 1, to 3, mono back, mode 2: 1e6cf035
+sample none, SLICES 1, to 3, off, mode 0: 62ef9923
+sample none, SLICES 1, to 3, off, mode 1: 1e6cf035
+sample none, SLICES 1, to 3, off, mode 2: 1e6cf035
+sample none, SLICES 1, to 3, gate down, mode 0: 3e2dcb53
+sample none, SLICES 1, to 3, gate down, mode 1: 2dff78e3
+sample none, SLICES 1, to 3, gate down, mode 2: 2dff78e3
+sample none, SLICES 1, to 3, gate up, mode 0: 23a5645b
+sample none, SLICES 1, to 3, gate up, mode 1: aa52f43f
+sample none, SLICES 1, to 3, gate up, mode 2: aa52f43f
+sample none, SLICES 1, to 3, sample, mode 0: 62ef9923
+sample none, SLICES 1, to 3, sample, mode 1: 81728ddd
+sample none, SLICES 1, to 3, sample, mode 2: 81728ddd
+sample none, SLICES 1, to 3, pitch, mode 0: ea1758b3
+sample none, SLICES 1, to 3, pitch, mode 1: 5337c05d
+sample none, SLICES 1, to 3, pitch, mode 2: 5337c05d
+sample none, SLICES 1, to 3, steal, same track, mode 0: ca0cc18e
+sample none, SLICES 1, to 3, steal, same track, mode 1: 28f90458
+sample none, SLICES 1, to 3, steal, same track, mode 2: 71bb9df4
+sample none, SLICES 1, to 3, steal, another, mode 0: 126a49f4
+sample none, SLICES 1, to 3, steal, another, mode 1: ab192b13
+sample none, SLICES 1, to 3, steal, another, mode 2: ab192b13
+sample none, SLICES 1, to 3, steal, knit, mode 0: c7b435be
+sample none, SLICES 1, to 3, steal, knit, mode 1: b0f816cf
+sample none, SLICES 1, to 3, steal, knit, mode 2: b0f816cf
+sample none, SLICES 1, to 3, sample, a later slice, mode 0: bfc22f06
+sample none, SLICES 1, to 3, sample, a later slice, mode 1: 2963496a
+sample none, SLICES 1, to 3, sample, a later slice, mode 2: 2963496a
+sample none, SLICES 1, kept 4, nothing, mode 0: 48ce9277
+sample none, SLICES 1, kept 4, nothing, mode 1: d334e4e3
+sample none, SLICES 1, kept 4, nothing, mode 2: d334e4e3
+sample none, SLICES 1, kept 4, legato, mode 0: 7cd0a212
+sample none, SLICES 1, kept 4, legato, mode 1: 82a95308
+sample none, SLICES 1, kept 4, legato, mode 2: 3053e447
+sample none, SLICES 1, kept 4, the same slice again, mode 0: 582e336a
+sample none, SLICES 1, kept 4, the same slice again, mode 1: 82ce2853
+sample none, SLICES 1, kept 4, the same slice again, mode 2: aa3502c1
+sample none, SLICES 1, kept 4, mono back, mode 0: 48ce9277
+sample none, SLICES 1, kept 4, mono back, mode 1: 1b202e44
+sample none, SLICES 1, kept 4, mono back, mode 2: 1b202e44
+sample none, SLICES 1, kept 4, off, mode 0: 48ce9277
+sample none, SLICES 1, kept 4, off, mode 1: 1b202e44
+sample none, SLICES 1, kept 4, off, mode 2: 1b202e44
+sample none, SLICES 1, kept 4, gate down, mode 0: e55384b0
+sample none, SLICES 1, kept 4, gate down, mode 1: c6f9dde9
+sample none, SLICES 1, kept 4, gate down, mode 2: c6f9dde9
+sample none, SLICES 1, kept 4, gate up, mode 0: c253ee7b
+sample none, SLICES 1, kept 4, gate up, mode 1: ee6d6b5f
+sample none, SLICES 1, kept 4, gate up, mode 2: ee6d6b5f
+sample none, SLICES 1, kept 4, sample, mode 0: 48ce9277
+sample none, SLICES 1, kept 4, sample, mode 1: d334e4e3
+sample none, SLICES 1, kept 4, sample, mode 2: d334e4e3
+sample none, SLICES 1, kept 4, pitch, mode 0: 651589d7
+sample none, SLICES 1, kept 4, pitch, mode 1: e64c880e
+sample none, SLICES 1, kept 4, pitch, mode 2: e64c880e
+sample none, SLICES 1, kept 4, steal, same track, mode 0: 66386370
+sample none, SLICES 1, kept 4, steal, same track, mode 1: 7d13f4fd
+sample none, SLICES 1, kept 4, steal, same track, mode 2: ab271d90
+sample none, SLICES 1, kept 4, steal, another, mode 0: 66386370
+sample none, SLICES 1, kept 4, steal, another, mode 1: 3c55fe9a
+sample none, SLICES 1, kept 4, steal, another, mode 2: 3c55fe9a
+sample none, SLICES 1, kept 4, steal, knit, mode 0: 5c8bee77
+sample none, SLICES 1, kept 4, steal, knit, mode 1: c0aea052
+sample none, SLICES 1, kept 4, steal, knit, mode 2: c0aea052
+sample none, SLICES 1, kept 4, sample, a later slice, mode 0: c2f3e186
+sample none, SLICES 1, kept 4, sample, a later slice, mode 1: 265cbff5
+sample none, SLICES 1, kept 4, sample, a later slice, mode 2: 265cbff5
+sample none, SLICES 1, LFO 5, nothing, mode 0: 4f96e161
+sample none, SLICES 1, LFO 5, nothing, mode 1: 9b6d7623
+sample none, SLICES 1, LFO 5, nothing, mode 2: 9b6d7623
+sample none, SLICES 1, LFO 5, legato, mode 0: 1027b005
+sample none, SLICES 1, LFO 5, legato, mode 1: bad73f1d
+sample none, SLICES 1, LFO 5, legato, mode 2: bad73f1d
+sample none, SLICES 1, LFO 5, the same slice again, mode 0: 7b7027d1
+sample none, SLICES 1, LFO 5, the same slice again, mode 1: 059e5ed3
+sample none, SLICES 1, LFO 5, the same slice again, mode 2: 059e5ed3
+sample none, SLICES 1, LFO 5, mono back, mode 0: 4f96e161
+sample none, SLICES 1, LFO 5, mono back, mode 1: ae912ca9
+sample none, SLICES 1, LFO 5, mono back, mode 2: ae912ca9
+sample none, SLICES 1, LFO 5, off, mode 0: 4f96e161
+sample none, SLICES 1, LFO 5, off, mode 1: ae912ca9
+sample none, SLICES 1, LFO 5, off, mode 2: ae912ca9
+sample none, SLICES 1, LFO 5, gate down, mode 0: 35e30d89
+sample none, SLICES 1, LFO 5, gate down, mode 1: 9cf25b93
+sample none, SLICES 1, LFO 5, gate down, mode 2: 9cf25b93
+sample none, SLICES 1, LFO 5, gate up, mode 0: 4f96e161
+sample none, SLICES 1, LFO 5, gate up, mode 1: 9b6d7623
+sample none, SLICES 1, LFO 5, gate up, mode 2: 9b6d7623
+sample none, SLICES 1, LFO 5, sample, mode 0: 4f96e161
+sample none, SLICES 1, LFO 5, sample, mode 1: 9b6d7623
+sample none, SLICES 1, LFO 5, sample, mode 2: 9b6d7623
+sample none, SLICES 1, LFO 5, pitch, mode 0: 6c06133f
+sample none, SLICES 1, LFO 5, pitch, mode 1: 266866a9
+sample none, SLICES 1, LFO 5, pitch, mode 2: 266866a9
+sample none, SLICES 1, LFO 5, steal, same track, mode 0: 8b6641eb
+sample none, SLICES 1, LFO 5, steal, same track, mode 1: 566a85a5
+sample none, SLICES 1, LFO 5, steal, same track, mode 2: 566a85a5
+sample none, SLICES 1, LFO 5, steal, another, mode 0: 618a340c
+sample none, SLICES 1, LFO 5, steal, another, mode 1: 855b74fc
+sample none, SLICES 1, LFO 5, steal, another, mode 2: 855b74fc
+sample none, SLICES 1, LFO 5, steal, knit, mode 0: 6849adf9
+sample none, SLICES 1, LFO 5, steal, knit, mode 1: f6971339
+sample none, SLICES 1, LFO 5, steal, knit, mode 2: f6971339
+sample none, SLICES 1, LFO 5, sample, a later slice, mode 0: 551732e9
+sample none, SLICES 1, LFO 5, sample, a later slice, mode 1: e0ea765f
+sample none, SLICES 1, LFO 5, sample, a later slice, mode 2: e0ea765f
+sample none, SLICES 1, LFO 6, nothing, mode 0: 18e711d2
+sample none, SLICES 1, LFO 6, nothing, mode 1: 9b6d7623
+sample none, SLICES 1, LFO 6, nothing, mode 2: 9b6d7623
+sample none, SLICES 1, LFO 6, legato, mode 0: c81b27cb
+sample none, SLICES 1, LFO 6, legato, mode 1: 8c34b7a1
+sample none, SLICES 1, LFO 6, legato, mode 2: 8c34b7a1
+sample none, SLICES 1, LFO 6, the same slice again, mode 0: 2633c6b7
+sample none, SLICES 1, LFO 6, the same slice again, mode 1: 71ed9a47
+sample none, SLICES 1, LFO 6, the same slice again, mode 2: 71ed9a47
+sample none, SLICES 1, LFO 6, mono back, mode 0: 18e711d2
+sample none, SLICES 1, LFO 6, mono back, mode 1: cee3164f
+sample none, SLICES 1, LFO 6, mono back, mode 2: cee3164f
+sample none, SLICES 1, LFO 6, off, mode 0: 18e711d2
+sample none, SLICES 1, LFO 6, off, mode 1: cee3164f
+sample none, SLICES 1, LFO 6, off, mode 2: cee3164f
+sample none, SLICES 1, LFO 6, gate down, mode 0: e290928f
+sample none, SLICES 1, LFO 6, gate down, mode 1: 9cf25b93
+sample none, SLICES 1, LFO 6, gate down, mode 2: 9cf25b93
+sample none, SLICES 1, LFO 6, gate up, mode 0: c345987f
+sample none, SLICES 1, LFO 6, gate up, mode 1: 9b6d7623
+sample none, SLICES 1, LFO 6, gate up, mode 2: 9b6d7623
+sample none, SLICES 1, LFO 6, sample, mode 0: 18e711d2
+sample none, SLICES 1, LFO 6, sample, mode 1: 9b6d7623
+sample none, SLICES 1, LFO 6, sample, mode 2: 9b6d7623
+sample none, SLICES 1, LFO 6, pitch, mode 0: af11e8e0
+sample none, SLICES 1, LFO 6, pitch, mode 1: 266866a9
+sample none, SLICES 1, LFO 6, pitch, mode 2: 266866a9
+sample none, SLICES 1, LFO 6, steal, same track, mode 0: 8455e9bb
+sample none, SLICES 1, LFO 6, steal, same track, mode 1: 0b4c3705
+sample none, SLICES 1, LFO 6, steal, same track, mode 2: 0b4c3705
+sample none, SLICES 1, LFO 6, steal, another, mode 0: 618a340c
+sample none, SLICES 1, LFO 6, steal, another, mode 1: 855b74fc
+sample none, SLICES 1, LFO 6, steal, another, mode 2: 855b74fc
+sample none, SLICES 1, LFO 6, steal, knit, mode 0: 6849adf9
+sample none, SLICES 1, LFO 6, steal, knit, mode 1: f6971339
+sample none, SLICES 1, LFO 6, steal, knit, mode 2: f6971339
+sample none, SLICES 1, LFO 6, sample, a later slice, mode 0: 2976fa6e
+sample none, SLICES 1, LFO 6, sample, a later slice, mode 1: 3a02ce5c
+sample none, SLICES 1, LFO 6, sample, a later slice, mode 2: 3a02ce5c
+sample none, SLICES 2, to 0, nothing, mode 0: a2094db5
+sample none, SLICES 2, to 0, nothing, mode 1: 61db04f3
+sample none, SLICES 2, to 0, nothing, mode 2: 61db04f3
+sample none, SLICES 2, to 0, legato, mode 0: 16e535f9
+sample none, SLICES 2, to 0, legato, mode 1: 9e2c1b0d
+sample none, SLICES 2, to 0, legato, mode 2: 3c24c6d6
+sample none, SLICES 2, to 0, the same slice again, mode 0: e777b513
+sample none, SLICES 2, to 0, the same slice again, mode 1: 17a0136c
+sample none, SLICES 2, to 0, the same slice again, mode 2: ac6f5ff9
+sample none, SLICES 2, to 0, mono back, mode 0: a2094db5
+sample none, SLICES 2, to 0, mono back, mode 1: a290b501
+sample none, SLICES 2, to 0, mono back, mode 2: a290b501
+sample none, SLICES 2, to 0, off, mode 0: a2094db5
+sample none, SLICES 2, to 0, off, mode 1: a290b501
+sample none, SLICES 2, to 0, off, mode 2: a290b501
+sample none, SLICES 2, to 0, gate down, mode 0: 35dc65a9
+sample none, SLICES 2, to 0, gate down, mode 1: 791bb98b
+sample none, SLICES 2, to 0, gate down, mode 2: 791bb98b
+sample none, SLICES 2, to 0, gate up, mode 0: a2094db5
+sample none, SLICES 2, to 0, gate up, mode 1: 61db04f3
+sample none, SLICES 2, to 0, gate up, mode 2: 61db04f3
+sample none, SLICES 2, to 0, sample, mode 0: a2094db5
+sample none, SLICES 2, to 0, sample, mode 1: 61db04f3
+sample none, SLICES 2, to 0, sample, mode 2: 61db04f3
+sample none, SLICES 2, to 0, pitch, mode 0: 73cf5dc7
+sample none, SLICES 2, to 0, pitch, mode 1: faf6f7d5
+sample none, SLICES 2, to 0, pitch, mode 2: faf6f7d5
+sample none, SLICES 2, to 0, steal, same track, mode 0: 182ac90d
+sample none, SLICES 2, to 0, steal, same track, mode 1: 20ff0661
+sample none, SLICES 2, to 0, steal, same track, mode 2: e695292a
+sample none, SLICES 2, to 0, steal, another, mode 0: 92de7989
+sample none, SLICES 2, to 0, steal, another, mode 1: 5d7de629
+sample none, SLICES 2, to 0, steal, another, mode 2: 5d7de629
+sample none, SLICES 2, to 0, steal, knit, mode 0: 059e1c80
+sample none, SLICES 2, to 0, steal, knit, mode 1: c2c97893
+sample none, SLICES 2, to 0, steal, knit, mode 2: c2c97893
+sample none, SLICES 2, to 0, sample, a later slice, mode 0: b20805b6
+sample none, SLICES 2, to 0, sample, a later slice, mode 1: c5143bba
+sample none, SLICES 2, to 0, sample, a later slice, mode 2: c5143bba
+sample none, SLICES 2, to 1, nothing, mode 0: e8838ac3
+sample none, SLICES 2, to 1, nothing, mode 1: cb618321
+sample none, SLICES 2, to 1, nothing, mode 2: cb618321
+sample none, SLICES 2, to 1, legato, mode 0: 243cab12
+sample none, SLICES 2, to 1, legato, mode 1: 0f19c6c9
+sample none, SLICES 2, to 1, legato, mode 2: aaa4a3f2
+sample none, SLICES 2, to 1, the same slice again, mode 0: 854271de
+sample none, SLICES 2, to 1, the same slice again, mode 1: befd72fa
+sample none, SLICES 2, to 1, the same slice again, mode 2: 1bed9173
+sample none, SLICES 2, to 1, mono back, mode 0: e8838ac3
+sample none, SLICES 2, to 1, mono back, mode 1: f075763d
+sample none, SLICES 2, to 1, mono back, mode 2: f075763d
+sample none, SLICES 2, to 1, off, mode 0: e8838ac3
+sample none, SLICES 2, to 1, off, mode 1: f075763d
+sample none, SLICES 2, to 1, off, mode 2: f075763d
+sample none, SLICES 2, to 1, gate down, mode 0: 18737df3
+sample none, SLICES 2, to 1, gate down, mode 1: aa6f7b1f
+sample none, SLICES 2, to 1, gate down, mode 2: aa6f7b1f
+sample none, SLICES 2, to 1, gate up, mode 0: f66f055f
+sample none, SLICES 2, to 1, gate up, mode 1: da847aff
+sample none, SLICES 2, to 1, gate up, mode 2: da847aff
+sample none, SLICES 2, to 1, sample, mode 0: e8838ac3
+sample none, SLICES 2, to 1, sample, mode 1: cb618321
+sample none, SLICES 2, to 1, sample, mode 2: cb618321
+sample none, SLICES 2, to 1, pitch, mode 0: 175c36d7
+sample none, SLICES 2, to 1, pitch, mode 1: 384197b7
+sample none, SLICES 2, to 1, pitch, mode 2: 384197b7
+sample none, SLICES 2, to 1, steal, same track, mode 0: 06cb5f3d
+sample none, SLICES 2, to 1, steal, same track, mode 1: 1cdd6f45
+sample none, SLICES 2, to 1, steal, same track, mode 2: 51331ad6
+sample none, SLICES 2, to 1, steal, another, mode 0: 3a7b6403
+sample none, SLICES 2, to 1, steal, another, mode 1: 0f47f739
+sample none, SLICES 2, to 1, steal, another, mode 2: 0f47f739
+sample none, SLICES 2, to 1, steal, knit, mode 0: 5fce665e
+sample none, SLICES 2, to 1, steal, knit, mode 1: ae232ddf
+sample none, SLICES 2, to 1, steal, knit, mode 2: ae232ddf
+sample none, SLICES 2, to 1, sample, a later slice, mode 0: 7c1176c0
+sample none, SLICES 2, to 1, sample, a later slice, mode 1: 70b1b626
+sample none, SLICES 2, to 1, sample, a later slice, mode 2: 70b1b626
+sample none, SLICES 2, to 2, nothing, mode 0: 6e5d54e9
+sample none, SLICES 2, to 2, nothing, mode 1: 9d64f669
+sample none, SLICES 2, to 2, nothing, mode 2: 9d64f669
+sample none, SLICES 2, to 2, legato, mode 0: 7c5a78f4
+sample none, SLICES 2, to 2, legato, mode 1: 0a4ef1e6
+sample none, SLICES 2, to 2, legato, mode 2: 4a48f610
+sample none, SLICES 2, to 2, the same slice again, mode 0: 6898857a
+sample none, SLICES 2, to 2, the same slice again, mode 1: 0bc4ae36
+sample none, SLICES 2, to 2, the same slice again, mode 2: b9e1824b
+sample none, SLICES 2, to 2, mono back, mode 0: 6e5d54e9
+sample none, SLICES 2, to 2, mono back, mode 1: efcae504
+sample none, SLICES 2, to 2, mono back, mode 2: efcae504
+sample none, SLICES 2, to 2, off, mode 0: 6e5d54e9
+sample none, SLICES 2, to 2, off, mode 1: efcae504
+sample none, SLICES 2, to 2, off, mode 2: efcae504
+sample none, SLICES 2, to 2, gate down, mode 0: 0bbb1763
+sample none, SLICES 2, to 2, gate down, mode 1: 8449b577
+sample none, SLICES 2, to 2, gate down, mode 2: 8449b577
+sample none, SLICES 2, to 2, gate up, mode 0: e9e43bc3
+sample none, SLICES 2, to 2, gate up, mode 1: fc3951f1
+sample none, SLICES 2, to 2, gate up, mode 2: fc3951f1
+sample none, SLICES 2, to 2, sample, mode 0: 6e5d54e9
+sample none, SLICES 2, to 2, sample, mode 1: 9d64f669
+sample none, SLICES 2, to 2, sample, mode 2: 9d64f669
+sample none, SLICES 2, to 2, pitch, mode 0: a4015617
+sample none, SLICES 2, to 2, pitch, mode 1: f9fc895f
+sample none, SLICES 2, to 2, pitch, mode 2: f9fc895f
+sample none, SLICES 2, to 2, steal, same track, mode 0: 8b8cf695
+sample none, SLICES 2, to 2, steal, same track, mode 1: ad9cac33
+sample none, SLICES 2, to 2, steal, same track, mode 2: 87865c07
+sample none, SLICES 2, to 2, steal, another, mode 0: 8b8cf695
+sample none, SLICES 2, to 2, steal, another, mode 1: 2b5b3174
+sample none, SLICES 2, to 2, steal, another, mode 2: 2b5b3174
+sample none, SLICES 2, to 2, steal, knit, mode 0: 6f12b3e8
+sample none, SLICES 2, to 2, steal, knit, mode 1: 7c18002d
+sample none, SLICES 2, to 2, steal, knit, mode 2: 7c18002d
+sample none, SLICES 2, to 2, sample, a later slice, mode 0: b9169a91
+sample none, SLICES 2, to 2, sample, a later slice, mode 1: b54dc728
+sample none, SLICES 2, to 2, sample, a later slice, mode 2: b54dc728
+sample none, SLICES 2, to 3, nothing, mode 0: 8920c1bb
+sample none, SLICES 2, to 3, nothing, mode 1: 9c68c1d1
+sample none, SLICES 2, to 3, nothing, mode 2: 9c68c1d1
+sample none, SLICES 2, to 3, legato, mode 0: 311a8b64
+sample none, SLICES 2, to 3, legato, mode 1: 04c5700b
+sample none, SLICES 2, to 3, legato, mode 2: ba8fd14f
+sample none, SLICES 2, to 3, the same slice again, mode 0: ca62bcbc
+sample none, SLICES 2, to 3, the same slice again, mode 1: 01730bbc
+sample none, SLICES 2, to 3, the same slice again, mode 2: 415379ee
+sample none, SLICES 2, to 3, mono back, mode 0: 8920c1bb
+sample none, SLICES 2, to 3, mono back, mode 1: d0323615
+sample none, SLICES 2, to 3, mono back, mode 2: d0323615
+sample none, SLICES 2, to 3, off, mode 0: 8920c1bb
+sample none, SLICES 2, to 3, off, mode 1: d0323615
+sample none, SLICES 2, to 3, off, mode 2: d0323615
+sample none, SLICES 2, to 3, gate down, mode 0: 2b59668b
+sample none, SLICES 2, to 3, gate down, mode 1: 38a57f0b
+sample none, SLICES 2, to 3, gate down, mode 2: 38a57f0b
+sample none, SLICES 2, to 3, gate up, mode 0: 9c9e4403
+sample none, SLICES 2, to 3, gate up, mode 1: 8859ece7
+sample none, SLICES 2, to 3, gate up, mode 2: 8859ece7
+sample none, SLICES 2, to 3, sample, mode 0: 8920c1bb
+sample none, SLICES 2, to 3, sample, mode 1: 9c68c1d1
+sample none, SLICES 2, to 3, sample, mode 2: 9c68c1d1
+sample none, SLICES 2, to 3, pitch, mode 0: 5c33526b
+sample none, SLICES 2, to 3, pitch, mode 1: f9ae2951
+sample none, SLICES 2, to 3, pitch, mode 2: f9ae2951
+sample none, SLICES 2, to 3, steal, same track, mode 0: b1ca30f3
+sample none, SLICES 2, to 3, steal, same track, mode 1: 4faf05b5
+sample none, SLICES 2, to 3, steal, same track, mode 2: 088eecc7
+sample none, SLICES 2, to 3, steal, another, mode 0: e19f0b2d
+sample none, SLICES 2, to 3, steal, another, mode 1: da2f9a49
+sample none, SLICES 2, to 3, steal, another, mode 2: da2f9a49
+sample none, SLICES 2, to 3, steal, knit, mode 0: c3bc3384
+sample none, SLICES 2, to 3, steal, knit, mode 1: 5b3bbf35
+sample none, SLICES 2, to 3, steal, knit, mode 2: 5b3bbf35
+sample none, SLICES 2, to 3, sample, a later slice, mode 0: 25e16502
+sample none, SLICES 2, to 3, sample, a later slice, mode 1: 9e4a0aee
+sample none, SLICES 2, to 3, sample, a later slice, mode 2: 9e4a0aee
+sample none, SLICES 2, kept 4, nothing, mode 0: fb015756
+sample none, SLICES 2, kept 4, nothing, mode 1: d6dc31e5
+sample none, SLICES 2, kept 4, nothing, mode 2: d6dc31e5
+sample none, SLICES 2, kept 4, legato, mode 0: 7fb70914
+sample none, SLICES 2, kept 4, legato, mode 1: d57541ba
+sample none, SLICES 2, kept 4, legato, mode 2: c5264b74
+sample none, SLICES 2, kept 4, the same slice again, mode 0: ceedd8c1
+sample none, SLICES 2, kept 4, the same slice again, mode 1: 97cbc2b0
+sample none, SLICES 2, kept 4, the same slice again, mode 2: c871b523
+sample none, SLICES 2, kept 4, mono back, mode 0: fb015756
+sample none, SLICES 2, kept 4, mono back, mode 1: 5bcfffd8
+sample none, SLICES 2, kept 4, mono back, mode 2: 5bcfffd8
+sample none, SLICES 2, kept 4, off, mode 0: fb015756
+sample none, SLICES 2, kept 4, off, mode 1: 5bcfffd8
+sample none, SLICES 2, kept 4, off, mode 2: 5bcfffd8
+sample none, SLICES 2, kept 4, gate down, mode 0: 0b59c2ae
+sample none, SLICES 2, kept 4, gate down, mode 1: 99ed0bee
+sample none, SLICES 2, kept 4, gate down, mode 2: 99ed0bee
+sample none, SLICES 2, kept 4, gate up, mode 0: 4dc19d08
+sample none, SLICES 2, kept 4, gate up, mode 1: 5a5313c0
+sample none, SLICES 2, kept 4, gate up, mode 2: 5a5313c0
+sample none, SLICES 2, kept 4, sample, mode 0: fb015756
+sample none, SLICES 2, kept 4, sample, mode 1: d6dc31e5
+sample none, SLICES 2, kept 4, sample, mode 2: d6dc31e5
+sample none, SLICES 2, kept 4, pitch, mode 0: 80ee4874
+sample none, SLICES 2, kept 4, pitch, mode 1: d382ab20
+sample none, SLICES 2, kept 4, pitch, mode 2: d382ab20
+sample none, SLICES 2, kept 4, steal, same track, mode 0: cc2b6a85
+sample none, SLICES 2, kept 4, steal, same track, mode 1: 0e6a3b4c
+sample none, SLICES 2, kept 4, steal, same track, mode 2: f535e78d
+sample none, SLICES 2, kept 4, steal, another, mode 0: cc2b6a85
+sample none, SLICES 2, kept 4, steal, another, mode 1: 021e3a26
+sample none, SLICES 2, kept 4, steal, another, mode 2: 021e3a26
+sample none, SLICES 2, kept 4, steal, knit, mode 0: 0526866b
+sample none, SLICES 2, kept 4, steal, knit, mode 1: 76db0888
+sample none, SLICES 2, kept 4, steal, knit, mode 2: 76db0888
+sample none, SLICES 2, kept 4, sample, a later slice, mode 0: 12660322
+sample none, SLICES 2, kept 4, sample, a later slice, mode 1: df10f6e9
+sample none, SLICES 2, kept 4, sample, a later slice, mode 2: df10f6e9
+sample none, SLICES 2, LFO 5, nothing, mode 0: a3880423
+sample none, SLICES 2, LFO 5, nothing, mode 1: 83bb4dc9
+sample none, SLICES 2, LFO 5, nothing, mode 2: 83bb4dc9
+sample none, SLICES 2, LFO 5, legato, mode 0: f35dd5ab
+sample none, SLICES 2, LFO 5, legato, mode 1: ed2f005b
+sample none, SLICES 2, LFO 5, legato, mode 2: ed2f005b
+sample none, SLICES 2, LFO 5, the same slice again, mode 0: 90a73dc9
+sample none, SLICES 2, LFO 5, the same slice again, mode 1: 801387b5
+sample none, SLICES 2, LFO 5, the same slice again, mode 2: 801387b5
+sample none, SLICES 2, LFO 5, mono back, mode 0: a3880423
+sample none, SLICES 2, LFO 5, mono back, mode 1: a17ef549
+sample none, SLICES 2, LFO 5, mono back, mode 2: a17ef549
+sample none, SLICES 2, LFO 5, off, mode 0: a3880423
+sample none, SLICES 2, LFO 5, off, mode 1: a17ef549
+sample none, SLICES 2, LFO 5, off, mode 2: a17ef549
+sample none, SLICES 2, LFO 5, gate down, mode 0: 78e58fb9
+sample none, SLICES 2, LFO 5, gate down, mode 1: d3ec9d49
+sample none, SLICES 2, LFO 5, gate down, mode 2: d3ec9d49
+sample none, SLICES 2, LFO 5, gate up, mode 0: a3880423
+sample none, SLICES 2, LFO 5, gate up, mode 1: 83bb4dc9
+sample none, SLICES 2, LFO 5, gate up, mode 2: 83bb4dc9
+sample none, SLICES 2, LFO 5, sample, mode 0: a3880423
+sample none, SLICES 2, LFO 5, sample, mode 1: 83bb4dc9
+sample none, SLICES 2, LFO 5, sample, mode 2: 83bb4dc9
+sample none, SLICES 2, LFO 5, pitch, mode 0: 85267411
+sample none, SLICES 2, LFO 5, pitch, mode 1: 8bb69882
+sample none, SLICES 2, LFO 5, pitch, mode 2: 8bb69882
+sample none, SLICES 2, LFO 5, steal, same track, mode 0: 64ed25b9
+sample none, SLICES 2, LFO 5, steal, same track, mode 1: c09d4ded
+sample none, SLICES 2, LFO 5, steal, same track, mode 2: c09d4ded
+sample none, SLICES 2, LFO 5, steal, another, mode 0: 1b6c140e
+sample none, SLICES 2, LFO 5, steal, another, mode 1: 75529ac4
+sample none, SLICES 2, LFO 5, steal, another, mode 2: 75529ac4
+sample none, SLICES 2, LFO 5, steal, knit, mode 0: bb9e3321
+sample none, SLICES 2, LFO 5, steal, knit, mode 1: d61cf02d
+sample none, SLICES 2, LFO 5, steal, knit, mode 2: d61cf02d
+sample none, SLICES 2, LFO 5, sample, a later slice, mode 0: 2f2b8c6b
+sample none, SLICES 2, LFO 5, sample, a later slice, mode 1: 239ad349
+sample none, SLICES 2, LFO 5, sample, a later slice, mode 2: 239ad349
+sample none, SLICES 2, LFO 6, nothing, mode 0: a3880423
+sample none, SLICES 2, LFO 6, nothing, mode 1: 83bb4dc9
+sample none, SLICES 2, LFO 6, nothing, mode 2: 83bb4dc9
+sample none, SLICES 2, LFO 6, legato, mode 0: 45da53bf
+sample none, SLICES 2, LFO 6, legato, mode 1: d6be007b
+sample none, SLICES 2, LFO 6, legato, mode 2: d6be007b
+sample none, SLICES 2, LFO 6, the same slice again, mode 0: 145d7d07
+sample none, SLICES 2, LFO 6, the same slice again, mode 1: 84ba0f13
+sample none, SLICES 2, LFO 6, the same slice again, mode 2: 84ba0f13
+sample none, SLICES 2, LFO 6, mono back, mode 0: a3880423
+sample none, SLICES 2, LFO 6, mono back, mode 1: a17ef549
+sample none, SLICES 2, LFO 6, mono back, mode 2: a17ef549
+sample none, SLICES 2, LFO 6, off, mode 0: a3880423
+sample none, SLICES 2, LFO 6, off, mode 1: a17ef549
+sample none, SLICES 2, LFO 6, off, mode 2: a17ef549
+sample none, SLICES 2, LFO 6, gate down, mode 0: 78e58fb9
+sample none, SLICES 2, LFO 6, gate down, mode 1: d3ec9d49
+sample none, SLICES 2, LFO 6, gate down, mode 2: d3ec9d49
+sample none, SLICES 2, LFO 6, gate up, mode 0: a3880423
+sample none, SLICES 2, LFO 6, gate up, mode 1: 83bb4dc9
+sample none, SLICES 2, LFO 6, gate up, mode 2: 83bb4dc9
+sample none, SLICES 2, LFO 6, sample, mode 0: a3880423
+sample none, SLICES 2, LFO 6, sample, mode 1: 83bb4dc9
+sample none, SLICES 2, LFO 6, sample, mode 2: 83bb4dc9
+sample none, SLICES 2, LFO 6, pitch, mode 0: 85267411
+sample none, SLICES 2, LFO 6, pitch, mode 1: 8bb69882
+sample none, SLICES 2, LFO 6, pitch, mode 2: 8bb69882
+sample none, SLICES 2, LFO 6, steal, same track, mode 0: 6a9f1f95
+sample none, SLICES 2, LFO 6, steal, same track, mode 1: bb322385
+sample none, SLICES 2, LFO 6, steal, same track, mode 2: bb322385
+sample none, SLICES 2, LFO 6, steal, another, mode 0: 1b6c140e
+sample none, SLICES 2, LFO 6, steal, another, mode 1: 75529ac4
+sample none, SLICES 2, LFO 6, steal, another, mode 2: 75529ac4
+sample none, SLICES 2, LFO 6, steal, knit, mode 0: bb9e3321
+sample none, SLICES 2, LFO 6, steal, knit, mode 1: d61cf02d
+sample none, SLICES 2, LFO 6, steal, knit, mode 2: d61cf02d
+sample none, SLICES 2, LFO 6, sample, a later slice, mode 0: 2f2b8c6b
+sample none, SLICES 2, LFO 6, sample, a later slice, mode 1: 239ad349
+sample none, SLICES 2, LFO 6, sample, a later slice, mode 2: 239ad349
+sample none, SLICES 3, to 0, nothing, mode 0: a0d67ffb
+sample none, SLICES 3, to 0, nothing, mode 1: 682600c6
+sample none, SLICES 3, to 0, nothing, mode 2: 682600c6
+sample none, SLICES 3, to 0, legato, mode 0: 96e08f40
+sample none, SLICES 3, to 0, legato, mode 1: 5dbbec49
+sample none, SLICES 3, to 0, legato, mode 2: 22579cbf
+sample none, SLICES 3, to 0, the same slice again, mode 0: 9e106bcf
+sample none, SLICES 3, to 0, the same slice again, mode 1: c52e6d23
+sample none, SLICES 3, to 0, the same slice again, mode 2: 58484006
+sample none, SLICES 3, to 0, mono back, mode 0: a0d67ffb
+sample none, SLICES 3, to 0, mono back, mode 1: 8792eb7a
+sample none, SLICES 3, to 0, mono back, mode 2: 8792eb7a
+sample none, SLICES 3, to 0, off, mode 0: a0d67ffb
+sample none, SLICES 3, to 0, off, mode 1: 8792eb7a
+sample none, SLICES 3, to 0, off, mode 2: 8792eb7a
+sample none, SLICES 3, to 0, gate down, mode 0: fa7086f1
+sample none, SLICES 3, to 0, gate down, mode 1: 6ff12f4e
+sample none, SLICES 3, to 0, gate down, mode 2: 6ff12f4e
+sample none, SLICES 3, to 0, gate up, mode 0: a0d67ffb
+sample none, SLICES 3, to 0, gate up, mode 1: 682600c6
+sample none, SLICES 3, to 0, gate up, mode 2: 682600c6
+sample none, SLICES 3, to 0, sample, mode 0: a0d67ffb
+sample none, SLICES 3, to 0, sample, mode 1: 682600c6
+sample none, SLICES 3, to 0, sample, mode 2: 682600c6
+sample none, SLICES 3, to 0, pitch, mode 0: 9136a099
+sample none, SLICES 3, to 0, pitch, mode 1: 3e8f6240
+sample none, SLICES 3, to 0, pitch, mode 2: 3e8f6240
+sample none, SLICES 3, to 0, steal, same track, mode 0: 1037bb6e
+sample none, SLICES 3, to 0, steal, same track, mode 1: aaf9ca66
+sample none, SLICES 3, to 0, steal, same track, mode 2: fcc03e65
+sample none, SLICES 3, to 0, steal, another, mode 0: 85f24974
+sample none, SLICES 3, to 0, steal, another, mode 1: dc30540d
+sample none, SLICES 3, to 0, steal, another, mode 2: dc30540d
+sample none, SLICES 3, to 0, steal, knit, mode 0: 270a084d
+sample none, SLICES 3, to 0, steal, knit, mode 1: 82ad97be
+sample none, SLICES 3, to 0, steal, knit, mode 2: 82ad97be
+sample none, SLICES 3, to 0, sample, a later slice, mode 0: 74925142
+sample none, SLICES 3, to 0, sample, a later slice, mode 1: 7e5dc9b8
+sample none, SLICES 3, to 0, sample, a later slice, mode 2: 7e5dc9b8
+sample none, SLICES 3, to 1, nothing, mode 0: 5c309569
+sample none, SLICES 3, to 1, nothing, mode 1: 6cc1a9dc
+sample none, SLICES 3, to 1, nothing, mode 2: 6cc1a9dc
+sample none, SLICES 3, to 1, legato, mode 0: 3777aaae
+sample none, SLICES 3, to 1, legato, mode 1: 2851d59f
+sample none, SLICES 3, to 1, legato, mode 2: a1bffabd
+sample none, SLICES 3, to 1, the same slice again, mode 0: 5df11a33
+sample none, SLICES 3, to 1, the same slice again, mode 1: a2af7109
+sample none, SLICES 3, to 1, the same slice again, mode 2: 2d3c2c16
+sample none, SLICES 3, to 1, mono back, mode 0: 5c309569
+sample none, SLICES 3, to 1, mono back, mode 1: ae7a660a
+sample none, SLICES 3, to 1, mono back, mode 2: ae7a660a
+sample none, SLICES 3, to 1, off, mode 0: 5c309569
+sample none, SLICES 3, to 1, off, mode 1: ae7a660a
+sample none, SLICES 3, to 1, off, mode 2: ae7a660a
+sample none, SLICES 3, to 1, gate down, mode 0: 49380739
+sample none, SLICES 3, to 1, gate down, mode 1: 3946d2f2
+sample none, SLICES 3, to 1, gate down, mode 2: 3946d2f2
+sample none, SLICES 3, to 1, gate up, mode 0: beced05d
+sample none, SLICES 3, to 1, gate up, mode 1: 2a993192
+sample none, SLICES 3, to 1, gate up, mode 2: 2a993192
+sample none, SLICES 3, to 1, sample, mode 0: 5c309569
+sample none, SLICES 3, to 1, sample, mode 1: 6cc1a9dc
+sample none, SLICES 3, to 1, sample, mode 2: 6cc1a9dc
+sample none, SLICES 3, to 1, pitch, mode 0: 10593075
+sample none, SLICES 3, to 1, pitch, mode 1: 01228f3a
+sample none, SLICES 3, to 1, pitch, mode 2: 01228f3a
+sample none, SLICES 3, to 1, steal, same track, mode 0: f52d4dda
+sample none, SLICES 3, to 1, steal, same track, mode 1: 822e74a2
+sample none, SLICES 3, to 1, steal, same track, mode 2: ceb9d1a1
+sample none, SLICES 3, to 1, steal, another, mode 0: ff933de2
+sample none, SLICES 3, to 1, steal, another, mode 1: 4185b345
+sample none, SLICES 3, to 1, steal, another, mode 2: 4185b345
+sample none, SLICES 3, to 1, steal, knit, mode 0: c36889bf
+sample none, SLICES 3, to 1, steal, knit, mode 1: 3f0ff272
+sample none, SLICES 3, to 1, steal, knit, mode 2: 3f0ff272
+sample none, SLICES 3, to 1, sample, a later slice, mode 0: b1bbde29
+sample none, SLICES 3, to 1, sample, a later slice, mode 1: 5f7b0ac6
+sample none, SLICES 3, to 1, sample, a later slice, mode 2: 5f7b0ac6
+sample none, SLICES 3, to 2, nothing, mode 0: 05d13515
+sample none, SLICES 3, to 2, nothing, mode 1: 45f190b6
+sample none, SLICES 3, to 2, nothing, mode 2: 45f190b6
+sample none, SLICES 3, to 2, legato, mode 0: 26e43220
+sample none, SLICES 3, to 2, legato, mode 1: 88c0d905
+sample none, SLICES 3, to 2, legato, mode 2: 0b6b541f
+sample none, SLICES 3, to 2, the same slice again, mode 0: fe0b8dfd
+sample none, SLICES 3, to 2, the same slice again, mode 1: 4181c2c9
+sample none, SLICES 3, to 2, the same slice again, mode 2: 96ff77ae
+sample none, SLICES 3, to 2, mono back, mode 0: 05d13515
+sample none, SLICES 3, to 2, mono back, mode 1: 3aa226a2
+sample none, SLICES 3, to 2, mono back, mode 2: 3aa226a2
+sample none, SLICES 3, to 2, off, mode 0: 05d13515
+sample none, SLICES 3, to 2, off, mode 1: 3aa226a2
+sample none, SLICES 3, to 2, off, mode 2: 3aa226a2
+sample none, SLICES 3, to 2, gate down, mode 0: fefe9fe1
+sample none, SLICES 3, to 2, gate down, mode 1: deacc752
+sample none, SLICES 3, to 2, gate down, mode 2: deacc752
+sample none, SLICES 3, to 2, gate up, mode 0: 658f4685
+sample none, SLICES 3, to 2, gate up, mode 1: 22a5352e
+sample none, SLICES 3, to 2, gate up, mode 2: 22a5352e
+sample none, SLICES 3, to 2, sample, mode 0: 05d13515
+sample none, SLICES 3, to 2, sample, mode 1: 45f190b6
+sample none, SLICES 3, to 2, sample, mode 2: 45f190b6
+sample none, SLICES 3, to 2, pitch, mode 0: e57c45a9
+sample none, SLICES 3, to 2, pitch, mode 1: 850e1a34
+sample none, SLICES 3, to 2, pitch, mode 2: 850e1a34
+sample none, SLICES 3, to 2, steal, same track, mode 0: 31a0eec0
+sample none, SLICES 3, to 2, steal, same track, mode 1: fbfc323a
+sample none, SLICES 3, to 2, steal, same track, mode 2: 8086924d
+sample none, SLICES 3, to 2, steal, another, mode 0: 19ea84bc
+sample none, SLICES 3, to 2, steal, another, mode 1: 2ba334bd
+sample none, SLICES 3, to 2, steal, another, mode 2: 2ba334bd
+sample none, SLICES 3, to 2, steal, knit, mode 0: dcd1ab15
+sample none, SLICES 3, to 2, steal, knit, mode 1: 78d4fa2e
+sample none, SLICES 3, to 2, steal, knit, mode 2: 78d4fa2e
+sample none, SLICES 3, to 2, sample, a later slice, mode 0: dcfe9d87
+sample none, SLICES 3, to 2, sample, a later slice, mode 1: ee6464dc
+sample none, SLICES 3, to 2, sample, a later slice, mode 2: ee6464dc
+sample none, SLICES 3, to 3, nothing, mode 0: 1eee95f6
+sample none, SLICES 3, to 3, nothing, mode 1: c4b30172
+sample none, SLICES 3, to 3, nothing, mode 2: c4b30172
+sample none, SLICES 3, to 3, legato, mode 0: 20323530
+sample none, SLICES 3, to 3, legato, mode 1: dc26be0e
+sample none, SLICES 3, to 3, legato, mode 2: 5f8ce23f
+sample none, SLICES 3, to 3, the same slice again, mode 0: 361cf693
+sample none, SLICES 3, to 3, the same slice again, mode 1: 6bb4f35c
+sample none, SLICES 3, to 3, the same slice again, mode 2: 904371b0
+sample none, SLICES 3, to 3, mono back, mode 0: 1eee95f6
+sample none, SLICES 3, to 3, mono back, mode 1: 5156e29e
+sample none, SLICES 3, to 3, mono back, mode 2: 5156e29e
+sample none, SLICES 3, to 3, off, mode 0: 1eee95f6
+sample none, SLICES 3, to 3, off, mode 1: 5156e29e
+sample none, SLICES 3, to 3, off, mode 2: 5156e29e
+sample none, SLICES 3, to 3, gate down, mode 0: 1016c041
+sample none, SLICES 3, to 3, gate down, mode 1: b6638e9e
+sample none, SLICES 3, to 3, gate down, mode 2: b6638e9e
+sample none, SLICES 3, to 3, gate up, mode 0: 085ed8b4
+sample none, SLICES 3, to 3, gate up, mode 1: a027e328
+sample none, SLICES 3, to 3, gate up, mode 2: a027e328
+sample none, SLICES 3, to 3, sample, mode 0: 1eee95f6
+sample none, SLICES 3, to 3, sample, mode 1: c4b30172
+sample none, SLICES 3, to 3, sample, mode 2: c4b30172
+sample none, SLICES 3, to 3, pitch, mode 0: ca03a24a
+sample none, SLICES 3, to 3, pitch, mode 1: e0ce6abc
+sample none, SLICES 3, to 3, pitch, mode 2: e0ce6abc
+sample none, SLICES 3, to 3, steal, same track, mode 0: ff593000
+sample none, SLICES 3, to 3, steal, same track, mode 1: 67736deb
+sample none, SLICES 3, to 3, steal, same track, mode 2: 4d0c5024
+sample none, SLICES 3, to 3, steal, another, mode 0: ff593000
+sample none, SLICES 3, to 3, steal, another, mode 1: 65f4572e
+sample none, SLICES 3, to 3, steal, another, mode 2: 65f4572e
+sample none, SLICES 3, to 3, steal, knit, mode 0: e067faa1
+sample none, SLICES 3, to 3, steal, knit, mode 1: 35f92b3f
+sample none, SLICES 3, to 3, steal, knit, mode 2: 35f92b3f
+sample none, SLICES 3, to 3, sample, a later slice, mode 0: fed5150e
+sample none, SLICES 3, to 3, sample, a later slice, mode 1: 8424999d
+sample none, SLICES 3, to 3, sample, a later slice, mode 2: 8424999d
+sample none, SLICES 3, kept 4, nothing, mode 0: f2cdda2f
+sample none, SLICES 3, kept 4, nothing, mode 1: 2cb1486e
+sample none, SLICES 3, kept 4, nothing, mode 2: 2cb1486e
+sample none, SLICES 3, kept 4, legato, mode 0: a7f51c5d
+sample none, SLICES 3, kept 4, legato, mode 1: a927c056
+sample none, SLICES 3, kept 4, legato, mode 2: 91098322
+sample none, SLICES 3, kept 4, the same slice again, mode 0: b65cce9f
+sample none, SLICES 3, kept 4, the same slice again, mode 1: 039bd244
+sample none, SLICES 3, kept 4, the same slice again, mode 2: 3fa42c7d
+sample none, SLICES 3, kept 4, mono back, mode 0: f2cdda2f
+sample none, SLICES 3, kept 4, mono back, mode 1: 717c27d4
+sample none, SLICES 3, kept 4, mono back, mode 2: 717c27d4
+sample none, SLICES 3, kept 4, off, mode 0: f2cdda2f
+sample none, SLICES 3, kept 4, off, mode 1: 717c27d4
+sample none, SLICES 3, kept 4, off, mode 2: 717c27d4
+sample none, SLICES 3, kept 4, gate down, mode 0: 62b3c06f
+sample none, SLICES 3, kept 4, gate down, mode 1: ff2b6a52
+sample none, SLICES 3, kept 4, gate down, mode 2: ff2b6a52
+sample none, SLICES 3, kept 4, gate up, mode 0: 33c68003
+sample none, SLICES 3, kept 4, gate up, mode 1: 0c5b748d
+sample none, SLICES 3, kept 4, gate up, mode 2: 0c5b748d
+sample none, SLICES 3, kept 4, sample, mode 0: f2cdda2f
+sample none, SLICES 3, kept 4, sample, mode 1: 2cb1486e
+sample none, SLICES 3, kept 4, sample, mode 2: 2cb1486e
+sample none, SLICES 3, kept 4, pitch, mode 0: 2de01043
+sample none, SLICES 3, kept 4, pitch, mode 1: a690db80
+sample none, SLICES 3, kept 4, pitch, mode 2: a690db80
+sample none, SLICES 3, kept 4, steal, same track, mode 0: 4448e686
+sample none, SLICES 3, kept 4, steal, same track, mode 1: 9cb68c62
+sample none, SLICES 3, kept 4, steal, same track, mode 2: 9680692f
+sample none, SLICES 3, kept 4, steal, another, mode 0: 4448e686
+sample none, SLICES 3, kept 4, steal, another, mode 1: 5fc7b53c
+sample none, SLICES 3, kept 4, steal, another, mode 2: 5fc7b53c
+sample none, SLICES 3, kept 4, steal, knit, mode 0: 8e10b88b
+sample none, SLICES 3, kept 4, steal, knit, mode 1: 2a6fcd11
+sample none, SLICES 3, kept 4, steal, knit, mode 2: 2a6fcd11
+sample none, SLICES 3, kept 4, sample, a later slice, mode 0: bfb45813
+sample none, SLICES 3, kept 4, sample, a later slice, mode 1: 1e85cc72
+sample none, SLICES 3, kept 4, sample, a later slice, mode 2: 1e85cc72
+sample none, SLICES 3, LFO 5, nothing, mode 0: f2cdda2f
+sample none, SLICES 3, LFO 5, nothing, mode 1: 2cb1486e
+sample none, SLICES 3, LFO 5, nothing, mode 2: 2cb1486e
+sample none, SLICES 3, LFO 5, legato, mode 0: a7f51c5d
+sample none, SLICES 3, LFO 5, legato, mode 1: a927c056
+sample none, SLICES 3, LFO 5, legato, mode 2: 91098322
+sample none, SLICES 3, LFO 5, the same slice again, mode 0: b65cce9f
+sample none, SLICES 3, LFO 5, the same slice again, mode 1: 039bd244
+sample none, SLICES 3, LFO 5, the same slice again, mode 2: 3fa42c7d
+sample none, SLICES 3, LFO 5, mono back, mode 0: f2cdda2f
+sample none, SLICES 3, LFO 5, mono back, mode 1: 717c27d4
+sample none, SLICES 3, LFO 5, mono back, mode 2: 717c27d4
+sample none, SLICES 3, LFO 5, off, mode 0: f2cdda2f
+sample none, SLICES 3, LFO 5, off, mode 1: 717c27d4
+sample none, SLICES 3, LFO 5, off, mode 2: 717c27d4
+sample none, SLICES 3, LFO 5, gate down, mode 0: 62b3c06f
+sample none, SLICES 3, LFO 5, gate down, mode 1: ff2b6a52
+sample none, SLICES 3, LFO 5, gate down, mode 2: ff2b6a52
+sample none, SLICES 3, LFO 5, gate up, mode 0: 33c68003
+sample none, SLICES 3, LFO 5, gate up, mode 1: 0c5b748d
+sample none, SLICES 3, LFO 5, gate up, mode 2: 0c5b748d
+sample none, SLICES 3, LFO 5, sample, mode 0: f2cdda2f
+sample none, SLICES 3, LFO 5, sample, mode 1: 2cb1486e
+sample none, SLICES 3, LFO 5, sample, mode 2: 2cb1486e
+sample none, SLICES 3, LFO 5, pitch, mode 0: 2de01043
+sample none, SLICES 3, LFO 5, pitch, mode 1: a690db80
+sample none, SLICES 3, LFO 5, pitch, mode 2: a690db80
+sample none, SLICES 3, LFO 5, steal, same track, mode 0: 4448e686
+sample none, SLICES 3, LFO 5, steal, same track, mode 1: 9cb68c62
+sample none, SLICES 3, LFO 5, steal, same track, mode 2: 9680692f
+sample none, SLICES 3, LFO 5, steal, another, mode 0: 4448e686
+sample none, SLICES 3, LFO 5, steal, another, mode 1: 5fc7b53c
+sample none, SLICES 3, LFO 5, steal, another, mode 2: 5fc7b53c
+sample none, SLICES 3, LFO 5, steal, knit, mode 0: 8e10b88b
+sample none, SLICES 3, LFO 5, steal, knit, mode 1: 2a6fcd11
+sample none, SLICES 3, LFO 5, steal, knit, mode 2: 2a6fcd11
+sample none, SLICES 3, LFO 5, sample, a later slice, mode 0: bfb45813
+sample none, SLICES 3, LFO 5, sample, a later slice, mode 1: 1e85cc72
+sample none, SLICES 3, LFO 5, sample, a later slice, mode 2: 1e85cc72
+sample none, SLICES 3, LFO 6, nothing, mode 0: 18b98f8a
+sample none, SLICES 3, LFO 6, nothing, mode 1: e895f724
+sample none, SLICES 3, LFO 6, nothing, mode 2: e895f724
+sample none, SLICES 3, LFO 6, legato, mode 0: d8d3769c
+sample none, SLICES 3, LFO 6, legato, mode 1: c7c873b1
+sample none, SLICES 3, LFO 6, legato, mode 2: c7c873b1
+sample none, SLICES 3, LFO 6, the same slice again, mode 0: 3bc81891
+sample none, SLICES 3, LFO 6, the same slice again, mode 1: 1964d254
+sample none, SLICES 3, LFO 6, the same slice again, mode 2: 1964d254
+sample none, SLICES 3, LFO 6, mono back, mode 0: 18b98f8a
+sample none, SLICES 3, LFO 6, mono back, mode 1: 3c366535
+sample none, SLICES 3, LFO 6, mono back, mode 2: 3c366535
+sample none, SLICES 3, LFO 6, off, mode 0: 18b98f8a
+sample none, SLICES 3, LFO 6, off, mode 1: 3c366535
+sample none, SLICES 3, LFO 6, off, mode 2: 3c366535
+sample none, SLICES 3, LFO 6, gate down, mode 0: 1f281961
+sample none, SLICES 3, LFO 6, gate down, mode 1: ac383dd7
+sample none, SLICES 3, LFO 6, gate down, mode 2: ac383dd7
+sample none, SLICES 3, LFO 6, gate up, mode 0: 4eb74c91
+sample none, SLICES 3, LFO 6, gate up, mode 1: a4b2cf91
+sample none, SLICES 3, LFO 6, gate up, mode 2: a4b2cf91
+sample none, SLICES 3, LFO 6, sample, mode 0: 18b98f8a
+sample none, SLICES 3, LFO 6, sample, mode 1: e895f724
+sample none, SLICES 3, LFO 6, sample, mode 2: e895f724
+sample none, SLICES 3, LFO 6, pitch, mode 0: 541b81cf
+sample none, SLICES 3, LFO 6, pitch, mode 1: 4c6dfb20
+sample none, SLICES 3, LFO 6, pitch, mode 2: 4c6dfb20
+sample none, SLICES 3, LFO 6, steal, same track, mode 0: 405c737a
+sample none, SLICES 3, LFO 6, steal, same track, mode 1: 01f99de1
+sample none, SLICES 3, LFO 6, steal, same track, mode 2: 01f99de1
+sample none, SLICES 3, LFO 6, steal, another, mode 0: 263967d6
+sample none, SLICES 3, LFO 6, steal, another, mode 1: 40e610e6
+sample none, SLICES 3, LFO 6, steal, another, mode 2: 40e610e6
+sample none, SLICES 3, LFO 6, steal, knit, mode 0: 8d1492b9
+sample none, SLICES 3, LFO 6, steal, knit, mode 1: 2d1ad3c9
+sample none, SLICES 3, LFO 6, steal, knit, mode 2: 2d1ad3c9
+sample none, SLICES 3, LFO 6, sample, a later slice, mode 0: f0779215
+sample none, SLICES 3, LFO 6, sample, a later slice, mode 1: 4e02a8fb
+sample none, SLICES 3, LFO 6, sample, a later slice, mode 2: 4e02a8fb
+sample none, SLICES 4, kept 4, nothing, mode 0: 48ce9277
+sample none, SLICES 4, kept 4, nothing, mode 1: d334e4e3
+sample none, SLICES 4, kept 4, nothing, mode 2: d334e4e3
+sample none, SLICES 4, kept 4, legato, mode 0: 7cd0a212
+sample none, SLICES 4, kept 4, legato, mode 1: 82a95308
+sample none, SLICES 4, kept 4, legato, mode 2: 3053e447
+sample none, SLICES 4, kept 4, the same slice again, mode 0: 582e336a
+sample none, SLICES 4, kept 4, the same slice again, mode 1: 82ce2853
+sample none, SLICES 4, kept 4, the same slice again, mode 2: aa3502c1
+sample none, SLICES 4, kept 4, mono back, mode 0: 48ce9277
+sample none, SLICES 4, kept 4, mono back, mode 1: 1b202e44
+sample none, SLICES 4, kept 4, mono back, mode 2: 1b202e44
+sample none, SLICES 4, kept 4, off, mode 0: 48ce9277
+sample none, SLICES 4, kept 4, off, mode 1: 1b202e44
+sample none, SLICES 4, kept 4, off, mode 2: 1b202e44
+sample none, SLICES 4, kept 4, gate down, mode 0: e55384b0
+sample none, SLICES 4, kept 4, gate down, mode 1: c6f9dde9
+sample none, SLICES 4, kept 4, gate down, mode 2: c6f9dde9
+sample none, SLICES 4, kept 4, gate up, mode 0: c253ee7b
+sample none, SLICES 4, kept 4, gate up, mode 1: ee6d6b5f
+sample none, SLICES 4, kept 4, gate up, mode 2: ee6d6b5f
+sample none, SLICES 4, kept 4, sample, mode 0: 45fb9130
+sample none, SLICES 4, kept 4, sample, mode 1: 663c59b5
+sample none, SLICES 4, kept 4, sample, mode 2: 663c59b5
+sample none, SLICES 4, kept 4, pitch, mode 0: 651589d7
+sample none, SLICES 4, kept 4, pitch, mode 1: e64c880e
+sample none, SLICES 4, kept 4, pitch, mode 2: e64c880e
+sample none, SLICES 4, kept 4, steal, same track, mode 0: 66386370
+sample none, SLICES 4, kept 4, steal, same track, mode 1: 7d13f4fd
+sample none, SLICES 4, kept 4, steal, same track, mode 2: ab271d90
+sample none, SLICES 4, kept 4, steal, another, mode 0: 66386370
+sample none, SLICES 4, kept 4, steal, another, mode 1: 3c55fe9a
+sample none, SLICES 4, kept 4, steal, another, mode 2: 3c55fe9a
+sample none, SLICES 4, kept 4, sample, a later slice, mode 0: 7ce227e0
+sample none, SLICES 4, kept 4, sample, a later slice, mode 1: cd7fadb4
+sample none, SLICES 4, kept 4, sample, a later slice, mode 2: cd7fadb4
+sample none, SLICES 4, LFO 5, nothing, mode 0: 48ce9277
+sample none, SLICES 4, LFO 5, nothing, mode 1: d334e4e3
+sample none, SLICES 4, LFO 5, nothing, mode 2: d334e4e3
+sample none, SLICES 4, LFO 5, legato, mode 0: 7cd0a212
+sample none, SLICES 4, LFO 5, legato, mode 1: 82a95308
+sample none, SLICES 4, LFO 5, legato, mode 2: 3053e447
+sample none, SLICES 4, LFO 5, the same slice again, mode 0: 582e336a
+sample none, SLICES 4, LFO 5, the same slice again, mode 1: 82ce2853
+sample none, SLICES 4, LFO 5, the same slice again, mode 2: aa3502c1
+sample none, SLICES 4, LFO 5, mono back, mode 0: 48ce9277
+sample none, SLICES 4, LFO 5, mono back, mode 1: 1b202e44
+sample none, SLICES 4, LFO 5, mono back, mode 2: 1b202e44
+sample none, SLICES 4, LFO 5, off, mode 0: 48ce9277
+sample none, SLICES 4, LFO 5, off, mode 1: 1b202e44
+sample none, SLICES 4, LFO 5, off, mode 2: 1b202e44
+sample none, SLICES 4, LFO 5, gate down, mode 0: e55384b0
+sample none, SLICES 4, LFO 5, gate down, mode 1: c6f9dde9
+sample none, SLICES 4, LFO 5, gate down, mode 2: c6f9dde9
+sample none, SLICES 4, LFO 5, gate up, mode 0: c253ee7b
+sample none, SLICES 4, LFO 5, gate up, mode 1: ee6d6b5f
+sample none, SLICES 4, LFO 5, gate up, mode 2: ee6d6b5f
+sample none, SLICES 4, LFO 5, sample, mode 0: 45fb9130
+sample none, SLICES 4, LFO 5, sample, mode 1: 663c59b5
+sample none, SLICES 4, LFO 5, sample, mode 2: 663c59b5
+sample none, SLICES 4, LFO 5, pitch, mode 0: 651589d7
+sample none, SLICES 4, LFO 5, pitch, mode 1: e64c880e
+sample none, SLICES 4, LFO 5, pitch, mode 2: e64c880e
+sample none, SLICES 4, LFO 5, steal, same track, mode 0: 66386370
+sample none, SLICES 4, LFO 5, steal, same track, mode 1: 7d13f4fd
+sample none, SLICES 4, LFO 5, steal, same track, mode 2: ab271d90
+sample none, SLICES 4, LFO 5, steal, another, mode 0: 66386370
+sample none, SLICES 4, LFO 5, steal, another, mode 1: 3c55fe9a
+sample none, SLICES 4, LFO 5, steal, another, mode 2: 3c55fe9a
+sample none, SLICES 4, LFO 5, sample, a later slice, mode 0: 7ce227e0
+sample none, SLICES 4, LFO 5, sample, a later slice, mode 1: cd7fadb4
+sample none, SLICES 4, LFO 5, sample, a later slice, mode 2: cd7fadb4
+sample none, SLICES 4, LFO 6, nothing, mode 0: 48ce9277
+sample none, SLICES 4, LFO 6, nothing, mode 1: d334e4e3
+sample none, SLICES 4, LFO 6, nothing, mode 2: d334e4e3
+sample none, SLICES 4, LFO 6, legato, mode 0: 7cd0a212
+sample none, SLICES 4, LFO 6, legato, mode 1: 82a95308
+sample none, SLICES 4, LFO 6, legato, mode 2: 3053e447
+sample none, SLICES 4, LFO 6, the same slice again, mode 0: 582e336a
+sample none, SLICES 4, LFO 6, the same slice again, mode 1: 82ce2853
+sample none, SLICES 4, LFO 6, the same slice again, mode 2: aa3502c1
+sample none, SLICES 4, LFO 6, mono back, mode 0: 48ce9277
+sample none, SLICES 4, LFO 6, mono back, mode 1: 1b202e44
+sample none, SLICES 4, LFO 6, mono back, mode 2: 1b202e44
+sample none, SLICES 4, LFO 6, off, mode 0: 48ce9277
+sample none, SLICES 4, LFO 6, off, mode 1: 1b202e44
+sample none, SLICES 4, LFO 6, off, mode 2: 1b202e44
+sample none, SLICES 4, LFO 6, gate down, mode 0: e55384b0
+sample none, SLICES 4, LFO 6, gate down, mode 1: c6f9dde9
+sample none, SLICES 4, LFO 6, gate down, mode 2: c6f9dde9
+sample none, SLICES 4, LFO 6, gate up, mode 0: c253ee7b
+sample none, SLICES 4, LFO 6, gate up, mode 1: ee6d6b5f
+sample none, SLICES 4, LFO 6, gate up, mode 2: ee6d6b5f
+sample none, SLICES 4, LFO 6, sample, mode 0: 45fb9130
+sample none, SLICES 4, LFO 6, sample, mode 1: 663c59b5
+sample none, SLICES 4, LFO 6, sample, mode 2: 663c59b5
+sample none, SLICES 4, LFO 6, pitch, mode 0: 651589d7
+sample none, SLICES 4, LFO 6, pitch, mode 1: e64c880e
+sample none, SLICES 4, LFO 6, pitch, mode 2: e64c880e
+sample none, SLICES 4, LFO 6, steal, same track, mode 0: 66386370
+sample none, SLICES 4, LFO 6, steal, same track, mode 1: 7d13f4fd
+sample none, SLICES 4, LFO 6, steal, same track, mode 2: ab271d90
+sample none, SLICES 4, LFO 6, steal, another, mode 0: 66386370
+sample none, SLICES 4, LFO 6, steal, another, mode 1: 3c55fe9a
+sample none, SLICES 4, LFO 6, steal, another, mode 2: 3c55fe9a
+sample none, SLICES 4, LFO 6, sample, a later slice, mode 0: 7ce227e0
+sample none, SLICES 4, LFO 6, sample, a later slice, mode 1: cd7fadb4
+sample none, SLICES 4, LFO 6, sample, a later slice, mode 2: cd7fadb4
+sample own, SLICES 0, to 0, nothing, mode 0: c575bef0
+sample own, SLICES 0, to 0, nothing, mode 1: 89d4eb02
+sample own, SLICES 0, to 0, nothing, mode 2: 89d4eb02
+sample own, SLICES 0, to 0, legato, mode 0: c634a51b
+sample own, SLICES 0, to 0, legato, mode 1: 5600bc41
+sample own, SLICES 0, to 0, legato, mode 2: 3e2f35da
+sample own, SLICES 0, to 0, the same slice again, mode 0: 26095f37
+sample own, SLICES 0, to 0, the same slice again, mode 1: 4d48a712
+sample own, SLICES 0, to 0, the same slice again, mode 2: 89d4eb02
+sample own, SLICES 0, to 0, mono back, mode 0: c575bef0
+sample own, SLICES 0, to 0, mono back, mode 1: d5eb042a
+sample own, SLICES 0, to 0, mono back, mode 2: d5eb042a
+sample own, SLICES 0, to 0, off, mode 0: c575bef0
+sample own, SLICES 0, to 0, off, mode 1: d5eb042a
+sample own, SLICES 0, to 0, off, mode 2: d5eb042a
+sample own, SLICES 0, to 0, gate down, mode 0: e9803195
+sample own, SLICES 0, to 0, gate down, mode 1: 79d49bc8
+sample own, SLICES 0, to 0, gate down, mode 2: 79d49bc8
+sample own, SLICES 0, to 0, gate up, mode 0: 52e91100
+sample own, SLICES 0, to 0, gate up, mode 1: ac1fb08e
+sample own, SLICES 0, to 0, gate up, mode 2: ac1fb08e
+sample own, SLICES 0, to 0, sample, mode 0: c575bef0
+sample own, SLICES 0, to 0, sample, mode 1: 89d4eb02
+sample own, SLICES 0, to 0, sample, mode 2: 89d4eb02
+sample own, SLICES 0, to 0, pitch, mode 0: 75f52a80
+sample own, SLICES 0, to 0, pitch, mode 1: 1b451f83
+sample own, SLICES 0, to 0, pitch, mode 2: 1b451f83
+sample own, SLICES 0, to 0, steal, same track, mode 0: 7e9d554a
+sample own, SLICES 0, to 0, steal, same track, mode 1: c9340e27
+sample own, SLICES 0, to 0, steal, same track, mode 2: d5eb042a
+sample own, SLICES 0, to 0, steal, another, mode 0: 7e9d554a
+sample own, SLICES 0, to 0, steal, another, mode 1: 839645d5
+sample own, SLICES 0, to 0, steal, another, mode 2: 839645d5
+sample own, SLICES 0, to 0, steal, knit, mode 0: c3aab6d5
+sample own, SLICES 0, to 0, steal, knit, mode 1: 140a41cd
+sample own, SLICES 0, to 0, steal, knit, mode 2: 140a41cd
+sample own, SLICES 0, to 0, sample, a later slice, mode 0: 6c7bff55
+sample own, SLICES 0, to 0, sample, a later slice, mode 1: 1f73bcee
+sample own, SLICES 0, to 0, sample, a later slice, mode 2: 1f73bcee
+sample own, SLICES 0, to 1, nothing, mode 0: 53a8becd
+sample own, SLICES 0, to 1, nothing, mode 1: aacbcb7a
+sample own, SLICES 0, to 1, nothing, mode 2: aacbcb7a
+sample own, SLICES 0, to 1, legato, mode 0: d44ff77d
+sample own, SLICES 0, to 1, legato, mode 1: 2d027c72
+sample own, SLICES 0, to 1, legato, mode 2: 08e2c6fe
+sample own, SLICES 0, to 1, the same slice again, mode 0: a9e414ad
+sample own, SLICES 0, to 1, the same slice again, mode 1: e0d6c798
+sample own, SLICES 0, to 1, the same slice again, mode 2: 77b3c770
+sample own, SLICES 0, to 1, mono back, mode 0: 53a8becd
+sample own, SLICES 0, to 1, mono back, mode 1: c909b7b6
+sample own, SLICES 0, to 1, mono back, mode 2: c909b7b6
+sample own, SLICES 0, to 1, off, mode 0: 53a8becd
+sample own, SLICES 0, to 1, off, mode 1: c909b7b6
+sample own, SLICES 0, to 1, off, mode 2: c909b7b6
+sample own, SLICES 0, to 1, gate down, mode 0: 34761ce5
+sample own, SLICES 0, to 1, gate down, mode 1: 9f14dfb4
+sample own, SLICES 0, to 1, gate down, mode 2: 9f14dfb4
+sample own, SLICES 0, to 1, gate up, mode 0: 4610d351
+sample own, SLICES 0, to 1, gate up, mode 1: b9d3ffd4
+sample own, SLICES 0, to 1, gate up, mode 2: b9d3ffd4
+sample own, SLICES 0, to 1, sample, mode 0: 53a8becd
+sample own, SLICES 0, to 1, sample, mode 1: aacbcb7a
+sample own, SLICES 0, to 1, sample, mode 2: aacbcb7a
+sample own, SLICES 0, to 1, pitch, mode 0: c60ca3b8
+sample own, SLICES 0, to 1, pitch, mode 1: d65e516c
+sample own, SLICES 0, to 1, pitch, mode 2: d65e516c
+sample own, SLICES 0, to 1, steal, same track, mode 0: 9eae7c47
+sample own, SLICES 0, to 1, steal, same track, mode 1: cb62cb28
+sample own, SLICES 0, to 1, steal, same track, mode 2: a38f4182
+sample own, SLICES 0, to 1, steal, another, mode 0: 7f40386d
+sample own, SLICES 0, to 1, steal, another, mode 1: c38ba836
+sample own, SLICES 0, to 1, steal, another, mode 2: c38ba836
+sample own, SLICES 0, to 1, steal, knit, mode 0: 5453a423
+sample own, SLICES 0, to 1, steal, knit, mode 1: 104028ce
+sample own, SLICES 0, to 1, steal, knit, mode 2: 104028ce
+sample own, SLICES 0, to 1, sample, a later slice, mode 0: a01d00c9
+sample own, SLICES 0, to 1, sample, a later slice, mode 1: f759da00
+sample own, SLICES 0, to 1, sample, a later slice, mode 2: f759da00
+sample own, SLICES 0, to 2, nothing, mode 0: a7475529
+sample own, SLICES 0, to 2, nothing, mode 1: 3f24d7b8
+sample own, SLICES 0, to 2, nothing, mode 2: 3f24d7b8
+sample own, SLICES 0, to 2, legato, mode 0: 521cea7b
+sample own, SLICES 0, to 2, legato, mode 1: 2c8ee2a0
+sample own, SLICES 0, to 2, legato, mode 2: 6564b28a
+sample own, SLICES 0, to 2, the same slice again, mode 0: fc7a7ed3
+sample own, SLICES 0, to 2, the same slice again, mode 1: acf59dec
+sample own, SLICES 0, to 2, the same slice again, mode 2: 5709c87e
+sample own, SLICES 0, to 2, mono back, mode 0: a7475529
+sample own, SLICES 0, to 2, mono back, mode 1: b08acafe
+sample own, SLICES 0, to 2, mono back, mode 2: b08acafe
+sample own, SLICES 0, to 2, off, mode 0: a7475529
+sample own, SLICES 0, to 2, off, mode 1: b08acafe
+sample own, SLICES 0, to 2, off, mode 2: b08acafe
+sample own, SLICES 0, to 2, gate down, mode 0: 9130ae7d
+sample own, SLICES 0, to 2, gate down, mode 1: 4fc90294
+sample own, SLICES 0, to 2, gate down, mode 2: 4fc90294
+sample own, SLICES 0, to 2, gate up, mode 0: a73645d9
+sample own, SLICES 0, to 2, gate up, mode 1: 509a2ce0
+sample own, SLICES 0, to 2, gate up, mode 2: 509a2ce0
+sample own, SLICES 0, to 2, sample, mode 0: a7475529
+sample own, SLICES 0, to 2, sample, mode 1: 3f24d7b8
+sample own, SLICES 0, to 2, sample, mode 2: 3f24d7b8
+sample own, SLICES 0, to 2, pitch, mode 0: 9492e744
+sample own, SLICES 0, to 2, pitch, mode 1: c149cca2
+sample own, SLICES 0, to 2, pitch, mode 2: c149cca2
+sample own, SLICES 0, to 2, steal, same track, mode 0: c00318a5
+sample own, SLICES 0, to 2, steal, same track, mode 1: fc0fe788
+sample own, SLICES 0, to 2, steal, same track, mode 2: 8941554a
+sample own, SLICES 0, to 2, steal, another, mode 0: 329a1cd3
+sample own, SLICES 0, to 2, steal, another, mode 1: a66246d2
+sample own, SLICES 0, to 2, steal, another, mode 2: a66246d2
+sample own, SLICES 0, to 2, steal, knit, mode 0: 8c94df45
+sample own, SLICES 0, to 2, steal, knit, mode 1: 8b5b6aba
+sample own, SLICES 0, to 2, steal, knit, mode 2: 8b5b6aba
+sample own, SLICES 0, to 2, sample, a later slice, mode 0: 98b5e7e7
+sample own, SLICES 0, to 2, sample, a later slice, mode 1: 629f64e6
+sample own, SLICES 0, to 2, sample, a later slice, mode 2: 629f64e6
+sample own, SLICES 0, to 3, nothing, mode 0: c6fff955
+sample own, SLICES 0, to 3, nothing, mode 1: c065906a
+sample own, SLICES 0, to 3, nothing, mode 2: c065906a
+sample own, SLICES 0, to 3, legato, mode 0: f63bb8cb
+sample own, SLICES 0, to 3, legato, mode 1: 626c5304
+sample own, SLICES 0, to 3, legato, mode 2: 0a8f8e2a
+sample own, SLICES 0, to 3, the same slice again, mode 0: 013bd49f
+sample own, SLICES 0, to 3, the same slice again, mode 1: 8550a86e
+sample own, SLICES 0, to 3, the same slice again, mode 2: d0e8eda6
+sample own, SLICES 0, to 3, mono back, mode 0: c6fff955
+sample own, SLICES 0, to 3, mono back, mode 1: edc3fdf0
+sample own, SLICES 0, to 3, mono back, mode 2: edc3fdf0
+sample own, SLICES 0, to 3, off, mode 0: c6fff955
+sample own, SLICES 0, to 3, off, mode 1: edc3fdf0
+sample own, SLICES 0, to 3, off, mode 2: edc3fdf0
+sample own, SLICES 0, to 3, gate down, mode 0: 72645b5d
+sample own, SLICES 0, to 3, gate down, mode 1: 720b1b00
+sample own, SLICES 0, to 3, gate down, mode 2: 720b1b00
+sample own, SLICES 0, to 3, gate up, mode 0: 6d9e9f8d
+sample own, SLICES 0, to 3, gate up, mode 1: 0e1c991c
+sample own, SLICES 0, to 3, gate up, mode 2: 0e1c991c
+sample own, SLICES 0, to 3, sample, mode 0: c6fff955
+sample own, SLICES 0, to 3, sample, mode 1: c065906a
+sample own, SLICES 0, to 3, sample, mode 2: c065906a
+sample own, SLICES 0, to 3, pitch, mode 0: 1377ea0c
+sample own, SLICES 0, to 3, pitch, mode 1: 8ee657ea
+sample own, SLICES 0, to 3, pitch, mode 2: 8ee657ea
+sample own, SLICES 0, to 3, steal, same track, mode 0: d29b4c6f
+sample own, SLICES 0, to 3, steal, same track, mode 1: 5238b826
+sample own, SLICES 0, to 3, steal, same track, mode 2: b898379e
+sample own, SLICES 0, to 3, steal, another, mode 0: e149a5db
+sample own, SLICES 0, to 3, steal, another, mode 1: d477f832
+sample own, SLICES 0, to 3, steal, another, mode 2: d477f832
+sample own, SLICES 0, to 3, steal, knit, mode 0: 3be2b7b1
+sample own, SLICES 0, to 3, steal, knit, mode 1: 0d2511d0
+sample own, SLICES 0, to 3, steal, knit, mode 2: 0d2511d0
+sample own, SLICES 0, to 3, sample, a later slice, mode 0: 74c51fe3
+sample own, SLICES 0, to 3, sample, a later slice, mode 1: 7b8c6c98
+sample own, SLICES 0, to 3, sample, a later slice, mode 2: 7b8c6c98
+sample own, SLICES 0, kept 4, nothing, mode 0: 5157de18
+sample own, SLICES 0, kept 4, nothing, mode 1: 18da6850
+sample own, SLICES 0, kept 4, nothing, mode 2: 18da6850
+sample own, SLICES 0, kept 4, legato, mode 0: e064e442
+sample own, SLICES 0, kept 4, legato, mode 1: 60525a78
+sample own, SLICES 0, kept 4, legato, mode 2: 06322c60
+sample own, SLICES 0, kept 4, the same slice again, mode 0: 8f3ab2cd
+sample own, SLICES 0, kept 4, the same slice again, mode 1: 8f95da7e
+sample own, SLICES 0, kept 4, the same slice again, mode 2: 18da6850
+sample own, SLICES 0, kept 4, mono back, mode 0: 5157de18
+sample own, SLICES 0, kept 4, mono back, mode 1: 2f54bde1
+sample own, SLICES 0, kept 4, mono back, mode 2: 2f54bde1
+sample own, SLICES 0, kept 4, off, mode 0: 5157de18
+sample own, SLICES 0, kept 4, off, mode 1: 2f54bde1
+sample own, SLICES 0, kept 4, off, mode 2: 2f54bde1
+sample own, SLICES 0, kept 4, gate down, mode 0: 7e400049
+sample own, SLICES 0, kept 4, gate down, mode 1: 4bb3b2a2
+sample own, SLICES 0, kept 4, gate down, mode 2: 4bb3b2a2
+sample own, SLICES 0, kept 4, gate up, mode 0: 4994f2d1
+sample own, SLICES 0, kept 4, gate up, mode 1: 134a46e0
+sample own, SLICES 0, kept 4, gate up, mode 2: 134a46e0
+sample own, SLICES 0, kept 4, sample, mode 0: 5157de18
+sample own, SLICES 0, kept 4, sample, mode 1: 18da6850
+sample own, SLICES 0, kept 4, sample, mode 2: 18da6850
+sample own, SLICES 0, kept 4, pitch, mode 0: 8859e9a1
+sample own, SLICES 0, kept 4, pitch, mode 1: b422e721
+sample own, SLICES 0, kept 4, pitch, mode 2: b422e721
+sample own, SLICES 0, kept 4, steal, same track, mode 0: 1f9f7539
+sample own, SLICES 0, kept 4, steal, same track, mode 1: 7990f118
+sample own, SLICES 0, kept 4, steal, same track, mode 2: 2f54bde1
+sample own, SLICES 0, kept 4, steal, another, mode 0: 1f9f7539
+sample own, SLICES 0, kept 4, steal, another, mode 1: ace3fb6b
+sample own, SLICES 0, kept 4, steal, another, mode 2: ace3fb6b
+sample own, SLICES 0, kept 4, steal, knit, mode 0: ed6addcd
+sample own, SLICES 0, kept 4, steal, knit, mode 1: 9732225d
+sample own, SLICES 0, kept 4, steal, knit, mode 2: 9732225d
+sample own, SLICES 0, kept 4, sample, a later slice, mode 0: 4312b1ae
+sample own, SLICES 0, kept 4, sample, a later slice, mode 1: e113378e
+sample own, SLICES 0, kept 4, sample, a later slice, mode 2: e113378e
+sample own, SLICES 0, LFO 5, nothing, mode 0: a958b949
+sample own, SLICES 0, LFO 5, nothing, mode 1: 1ae557f3
+sample own, SLICES 0, LFO 5, nothing, mode 2: 1ae557f3
+sample own, SLICES 0, LFO 5, legato, mode 0: ccc92d6f
+sample own, SLICES 0, LFO 5, legato, mode 1: 2b65dfa9
+sample own, SLICES 0, LFO 5, legato, mode 2: 2b65dfa9
+sample own, SLICES 0, LFO 5, the same slice again, mode 0: 3d1b39df
+sample own, SLICES 0, LFO 5, the same slice again, mode 1: a8358a1d
+sample own, SLICES 0, LFO 5, the same slice again, mode 2: a8358a1d
+sample own, SLICES 0, LFO 5, mono back, mode 0: a958b949
+sample own, SLICES 0, LFO 5, mono back, mode 1: 5b52d121
+sample own, SLICES 0, LFO 5, mono back, mode 2: 5b52d121
+sample own, SLICES 0, LFO 5, off, mode 0: a958b949
+sample own, SLICES 0, LFO 5, off, mode 1: 5b52d121
+sample own, SLICES 0, LFO 5, off, mode 2: 5b52d121
+sample own, SLICES 0, LFO 5, gate down, mode 0: a958b949
+sample own, SLICES 0, LFO 5, gate down, mode 1: 1ae557f3
+sample own, SLICES 0, LFO 5, gate down, mode 2: 1ae557f3
+sample own, SLICES 0, LFO 5, gate up, mode 0: a958b949
+sample own, SLICES 0, LFO 5, gate up, mode 1: 1ae557f3
+sample own, SLICES 0, LFO 5, gate up, mode 2: 1ae557f3
+sample own, SLICES 0, LFO 5, sample, mode 0: a958b949
+sample own, SLICES 0, LFO 5, sample, mode 1: 1ae557f3
+sample own, SLICES 0, LFO 5, sample, mode 2: 1ae557f3
+sample own, SLICES 0, LFO 5, pitch, mode 0: b3920291
+sample own, SLICES 0, LFO 5, pitch, mode 1: 81794ea9
+sample own, SLICES 0, LFO 5, pitch, mode 2: 81794ea9
+sample own, SLICES 0, LFO 5, steal, same track, mode 0: 865b1149
+sample own, SLICES 0, LFO 5, steal, same track, mode 1: a80dfef3
+sample own, SLICES 0, LFO 5, steal, same track, mode 2: a80dfef3
+sample own, SLICES 0, LFO 5, steal, another, mode 0: 56d92b65
+sample own, SLICES 0, LFO 5, steal, another, mode 1: 6eb52e51
+sample own, SLICES 0, LFO 5, steal, another, mode 2: 6eb52e51
+sample own, SLICES 0, LFO 5, steal, knit, mode 0: bf2c52fd
+sample own, SLICES 0, LFO 5, steal, knit, mode 1: bc4673b9
+sample own, SLICES 0, LFO 5, steal, knit, mode 2: bc4673b9
+sample own, SLICES 0, LFO 5, sample, a later slice, mode 0: 0786f711
+sample own, SLICES 0, LFO 5, sample, a later slice, mode 1: 9c6bebaf
+sample own, SLICES 0, LFO 5, sample, a later slice, mode 2: 9c6bebaf
+sample own, SLICES 0, LFO 6, nothing, mode 0: 5157de18
+sample own, SLICES 0, LFO 6, nothing, mode 1: 18da6850
+sample own, SLICES 0, LFO 6, nothing, mode 2: 18da6850
+sample own, SLICES 0, LFO 6, legato, mode 0: e064e442
+sample own, SLICES 0, LFO 6, legato, mode 1: 60525a78
+sample own, SLICES 0, LFO 6, legato, mode 2: 06322c60
+sample own, SLICES 0, LFO 6, the same slice again, mode 0: 8f3ab2cd
+sample own, SLICES 0, LFO 6, the same slice again, mode 1: 8f95da7e
+sample own, SLICES 0, LFO 6, the same slice again, mode 2: 18da6850
+sample own, SLICES 0, LFO 6, mono back, mode 0: 5157de18
+sample own, SLICES 0, LFO 6, mono back, mode 1: 2f54bde1
+sample own, SLICES 0, LFO 6, mono back, mode 2: 2f54bde1
+sample own, SLICES 0, LFO 6, off, mode 0: 5157de18
+sample own, SLICES 0, LFO 6, off, mode 1: 2f54bde1
+sample own, SLICES 0, LFO 6, off, mode 2: 2f54bde1
+sample own, SLICES 0, LFO 6, gate down, mode 0: 7e400049
+sample own, SLICES 0, LFO 6, gate down, mode 1: 4bb3b2a2
+sample own, SLICES 0, LFO 6, gate down, mode 2: 4bb3b2a2
+sample own, SLICES 0, LFO 6, gate up, mode 0: 4994f2d1
+sample own, SLICES 0, LFO 6, gate up, mode 1: 134a46e0
+sample own, SLICES 0, LFO 6, gate up, mode 2: 134a46e0
+sample own, SLICES 0, LFO 6, sample, mode 0: 5157de18
+sample own, SLICES 0, LFO 6, sample, mode 1: 18da6850
+sample own, SLICES 0, LFO 6, sample, mode 2: 18da6850
+sample own, SLICES 0, LFO 6, pitch, mode 0: 8859e9a1
+sample own, SLICES 0, LFO 6, pitch, mode 1: b422e721
+sample own, SLICES 0, LFO 6, pitch, mode 2: b422e721
+sample own, SLICES 0, LFO 6, steal, same track, mode 0: 1f9f7539
+sample own, SLICES 0, LFO 6, steal, same track, mode 1: 7990f118
+sample own, SLICES 0, LFO 6, steal, same track, mode 2: 2f54bde1
+sample own, SLICES 0, LFO 6, steal, another, mode 0: 1f9f7539
+sample own, SLICES 0, LFO 6, steal, another, mode 1: ace3fb6b
+sample own, SLICES 0, LFO 6, steal, another, mode 2: ace3fb6b
+sample own, SLICES 0, LFO 6, steal, knit, mode 0: ed6addcd
+sample own, SLICES 0, LFO 6, steal, knit, mode 1: 9732225d
+sample own, SLICES 0, LFO 6, steal, knit, mode 2: 9732225d
+sample own, SLICES 0, LFO 6, sample, a later slice, mode 0: 4312b1ae
+sample own, SLICES 0, LFO 6, sample, a later slice, mode 1: e113378e
+sample own, SLICES 0, LFO 6, sample, a later slice, mode 2: e113378e
+sample own, SLICES 1, to 0, nothing, mode 0: 0faeca99
+sample own, SLICES 1, to 0, nothing, mode 1: 72fd943b
+sample own, SLICES 1, to 0, nothing, mode 2: 72fd943b
+sample own, SLICES 1, to 0, legato, mode 0: 6a948805
+sample own, SLICES 1, to 0, legato, mode 1: e50b348d
+sample own, SLICES 1, to 0, legato, mode 2: b4043c89
+sample own, SLICES 1, to 0, the same slice again, mode 0: f4510681
+sample own, SLICES 1, to 0, the same slice again, mode 1: 1489d1e2
+sample own, SLICES 1, to 0, the same slice again, mode 2: bf598251
+sample own, SLICES 1, to 0, mono back, mode 0: 0faeca99
+sample own, SLICES 1, to 0, mono back, mode 1: f5376fc3
+sample own, SLICES 1, to 0, mono back, mode 2: f5376fc3
+sample own, SLICES 1, to 0, off, mode 0: 0faeca99
+sample own, SLICES 1, to 0, off, mode 1: f5376fc3
+sample own, SLICES 1, to 0, off, mode 2: f5376fc3
+sample own, SLICES 1, to 0, gate down, mode 0: 706be88b
+sample own, SLICES 1, to 0, gate down, mode 1: 1d05f263
+sample own, SLICES 1, to 0, gate down, mode 2: 1d05f263
+sample own, SLICES 1, to 0, gate up, mode 0: 0faeca99
+sample own, SLICES 1, to 0, gate up, mode 1: 72fd943b
+sample own, SLICES 1, to 0, gate up, mode 2: 72fd943b
+sample own, SLICES 1, to 0, sample, mode 0: 0faeca99
+sample own, SLICES 1, to 0, sample, mode 1: 72fd943b
+sample own, SLICES 1, to 0, sample, mode 2: 72fd943b
+sample own, SLICES 1, to 0, pitch, mode 0: f64fc189
+sample own, SLICES 1, to 0, pitch, mode 1: a80c7b51
+sample own, SLICES 1, to 0, pitch, mode 2: a80c7b51
+sample own, SLICES 1, to 0, steal, same track, mode 0: 0c32f0a0
+sample own, SLICES 1, to 0, steal, same track, mode 1: 217ba72c
+sample own, SLICES 1, to 0, steal, same track, mode 2: d95738a0
+sample own, SLICES 1, to 0, steal, another, mode 0: b3888ad0
+sample own, SLICES 1, to 0, steal, another, mode 1: 8b217713
+sample own, SLICES 1, to 0, steal, another, mode 2: 8b217713
+sample own, SLICES 1, to 0, steal, knit, mode 0: cbcc473a
+sample own, SLICES 1, to 0, steal, knit, mode 1: 3b1047b9
+sample own, SLICES 1, to 0, steal, knit, mode 2: 3b1047b9
+sample own, SLICES 1, to 0, sample, a later slice, mode 0: 34b60edd
+sample own, SLICES 1, to 0, sample, a later slice, mode 1: ca695962
+sample own, SLICES 1, to 0, sample, a later slice, mode 2: ca695962
+sample own, SLICES 1, to 1, nothing, mode 0: 5451d626
+sample own, SLICES 1, to 1, nothing, mode 1: d1564aaf
+sample own, SLICES 1, to 1, nothing, mode 2: d1564aaf
+sample own, SLICES 1, to 1, legato, mode 0: f374b1d7
+sample own, SLICES 1, to 1, legato, mode 1: 573fc458
+sample own, SLICES 1, to 1, legato, mode 2: ac4feba1
+sample own, SLICES 1, to 1, the same slice again, mode 0: 5a04b94c
+sample own, SLICES 1, to 1, the same slice again, mode 1: 77c7b3c7
+sample own, SLICES 1, to 1, the same slice again, mode 2: 75d73904
+sample own, SLICES 1, to 1, mono back, mode 0: 5451d626
+sample own, SLICES 1, to 1, mono back, mode 1: 038c4767
+sample own, SLICES 1, to 1, mono back, mode 2: 038c4767
+sample own, SLICES 1, to 1, off, mode 0: 5451d626
+sample own, SLICES 1, to 1, off, mode 1: 038c4767
+sample own, SLICES 1, to 1, off, mode 2: 038c4767
+sample own, SLICES 1, to 1, gate down, mode 0: 23ae8b5d
+sample own, SLICES 1, to 1, gate down, mode 1: c9cccf78
+sample own, SLICES 1, to 1, gate down, mode 2: c9cccf78
+sample own, SLICES 1, to 1, gate up, mode 0: 7be95272
+sample own, SLICES 1, to 1, gate up, mode 1: eb88a874
+sample own, SLICES 1, to 1, gate up, mode 2: eb88a874
+sample own, SLICES 1, to 1, sample, mode 0: 5451d626
+sample own, SLICES 1, to 1, sample, mode 1: d1564aaf
+sample own, SLICES 1, to 1, sample, mode 2: d1564aaf
+sample own, SLICES 1, to 1, pitch, mode 0: 987c17d8
+sample own, SLICES 1, to 1, pitch, mode 1: d16f0359
+sample own, SLICES 1, to 1, pitch, mode 2: d16f0359
+sample own, SLICES 1, to 1, steal, same track, mode 0: 67b613be
+sample own, SLICES 1, to 1, steal, same track, mode 1: 49dffbc4
+sample own, SLICES 1, to 1, steal, same track, mode 2: d038f289
+sample own, SLICES 1, to 1, steal, another, mode 0: 67b613be
+sample own, SLICES 1, to 1, steal, another, mode 1: 0f9d9e20
+sample own, SLICES 1, to 1, steal, another, mode 2: 0f9d9e20
+sample own, SLICES 1, to 1, steal, knit, mode 0: a4da9a7d
+sample own, SLICES 1, to 1, steal, knit, mode 1: c6a39752
+sample own, SLICES 1, to 1, steal, knit, mode 2: c6a39752
+sample own, SLICES 1, to 1, sample, a later slice, mode 0: 76b10bcd
+sample own, SLICES 1, to 1, sample, a later slice, mode 1: 107d12e1
+sample own, SLICES 1, to 1, sample, a later slice, mode 2: 107d12e1
+sample own, SLICES 1, to 2, nothing, mode 0: 8dc92957
+sample own, SLICES 1, to 2, nothing, mode 1: 8a7ce68b
+sample own, SLICES 1, to 2, nothing, mode 2: 8a7ce68b
+sample own, SLICES 1, to 2, legato, mode 0: e456bf4d
+sample own, SLICES 1, to 2, legato, mode 1: 4e6e81c3
+sample own, SLICES 1, to 2, legato, mode 2: d49f73b5
+sample own, SLICES 1, to 2, the same slice again, mode 0: e4112a4a
+sample own, SLICES 1, to 2, the same slice again, mode 1: 0863f8b6
+sample own, SLICES 1, to 2, the same slice again, mode 2: 5c6c78dd
+sample own, SLICES 1, to 2, mono back, mode 0: 8dc92957
+sample own, SLICES 1, to 2, mono back, mode 1: b2669837
+sample own, SLICES 1, to 2, mono back, mode 2: b2669837
+sample own, SLICES 1, to 2, off, mode 0: 8dc92957
+sample own, SLICES 1, to 2, off, mode 1: b2669837
+sample own, SLICES 1, to 2, off, mode 2: b2669837
+sample own, SLICES 1, to 2, gate down, mode 0: 412d8e03
+sample own, SLICES 1, to 2, gate down, mode 1: 4ae900e7
+sample own, SLICES 1, to 2, gate down, mode 2: 4ae900e7
+sample own, SLICES 1, to 2, gate up, mode 0: 69649c47
+sample own, SLICES 1, to 2, gate up, mode 1: f091a5c3
+sample own, SLICES 1, to 2, gate up, mode 2: f091a5c3
+sample own, SLICES 1, to 2, sample, mode 0: 8dc92957
+sample own, SLICES 1, to 2, sample, mode 1: 8a7ce68b
+sample own, SLICES 1, to 2, sample, mode 2: 8a7ce68b
+sample own, SLICES 1, to 2, pitch, mode 0: cf66a25b
+sample own, SLICES 1, to 2, pitch, mode 1: 4b99d265
+sample own, SLICES 1, to 2, pitch, mode 2: 4b99d265
+sample own, SLICES 1, to 2, steal, same track, mode 0: bf7dbeb8
+sample own, SLICES 1, to 2, steal, same track, mode 1: 53301764
+sample own, SLICES 1, to 2, steal, same track, mode 2: e2003956
+sample own, SLICES 1, to 2, steal, another, mode 0: e6dce860
+sample own, SLICES 1, to 2, steal, another, mode 1: 290f35b3
+sample own, SLICES 1, to 2, steal, another, mode 2: 290f35b3
+sample own, SLICES 1, to 2, steal, knit, mode 0: 73797012
+sample own, SLICES 1, to 2, steal, knit, mode 1: 7c1d6969
+sample own, SLICES 1, to 2, steal, knit, mode 2: 7c1d6969
+sample own, SLICES 1, to 2, sample, a later slice, mode 0: 59443336
+sample own, SLICES 1, to 2, sample, a later slice, mode 1: 9c889fcc
+sample own, SLICES 1, to 2, sample, a later slice, mode 2: 9c889fcc
+sample own, SLICES 1, to 3, nothing, mode 0: 62ef9923
+sample own, SLICES 1, to 3, nothing, mode 1: 81728ddd
+sample own, SLICES 1, to 3, nothing, mode 2: 81728ddd
+sample own, SLICES 1, to 3, legato, mode 0: a5dd9d6b
+sample own, SLICES 1, to 3, legato, mode 1: d6da4873
+sample own, SLICES 1, to 3, legato, mode 2: 1481a06d
+sample own, SLICES 1, to 3, the same slice again, mode 0: b1ab687e
+sample own, SLICES 1, to 3, the same slice again, mode 1: 54e787c2
+sample own, SLICES 1, to 3, the same slice again, mode 2: fa7f8824
+sample own, SLICES 1, to 3, mono back, mode 0: 62ef9923
+sample own, SLICES 1, to 3, mono back, mode 1: 1e6cf035
+sample own, SLICES 1, to 3, mono back, mode 2: 1e6cf035
+sample own, SLICES 1, to 3, off, mode 0: 62ef9923
+sample own, SLICES 1, to 3, off, mode 1: 1e6cf035
+sample own, SLICES 1, to 3, off, mode 2: 1e6cf035
+sample own, SLICES 1, to 3, gate down, mode 0: 3e2dcb53
+sample own, SLICES 1, to 3, gate down, mode 1: 2dff78e3
+sample own, SLICES 1, to 3, gate down, mode 2: 2dff78e3
+sample own, SLICES 1, to 3, gate up, mode 0: 23a5645b
+sample own, SLICES 1, to 3, gate up, mode 1: aa52f43f
+sample own, SLICES 1, to 3, gate up, mode 2: aa52f43f
+sample own, SLICES 1, to 3, sample, mode 0: 62ef9923
+sample own, SLICES 1, to 3, sample, mode 1: 81728ddd
+sample own, SLICES 1, to 3, sample, mode 2: 81728ddd
+sample own, SLICES 1, to 3, pitch, mode 0: ea1758b3
+sample own, SLICES 1, to 3, pitch, mode 1: 5337c05d
+sample own, SLICES 1, to 3, pitch, mode 2: 5337c05d
+sample own, SLICES 1, to 3, steal, same track, mode 0: ca0cc18e
+sample own, SLICES 1, to 3, steal, same track, mode 1: 28f90458
+sample own, SLICES 1, to 3, steal, same track, mode 2: 71bb9df4
+sample own, SLICES 1, to 3, steal, another, mode 0: 126a49f4
+sample own, SLICES 1, to 3, steal, another, mode 1: ab192b13
+sample own, SLICES 1, to 3, steal, another, mode 2: ab192b13
+sample own, SLICES 1, to 3, steal, knit, mode 0: c7b435be
+sample own, SLICES 1, to 3, steal, knit, mode 1: b0f816cf
+sample own, SLICES 1, to 3, steal, knit, mode 2: b0f816cf
+sample own, SLICES 1, to 3, sample, a later slice, mode 0: bfc22f06
+sample own, SLICES 1, to 3, sample, a later slice, mode 1: 2963496a
+sample own, SLICES 1, to 3, sample, a later slice, mode 2: 2963496a
+sample own, SLICES 1, kept 4, nothing, mode 0: 48ce9277
+sample own, SLICES 1, kept 4, nothing, mode 1: d334e4e3
+sample own, SLICES 1, kept 4, nothing, mode 2: d334e4e3
+sample own, SLICES 1, kept 4, legato, mode 0: 7cd0a212
+sample own, SLICES 1, kept 4, legato, mode 1: 82a95308
+sample own, SLICES 1, kept 4, legato, mode 2: 3053e447
+sample own, SLICES 1, kept 4, the same slice again, mode 0: 582e336a
+sample own, SLICES 1, kept 4, the same slice again, mode 1: 82ce2853
+sample own, SLICES 1, kept 4, the same slice again, mode 2: aa3502c1
+sample own, SLICES 1, kept 4, mono back, mode 0: 48ce9277
+sample own, SLICES 1, kept 4, mono back, mode 1: 1b202e44
+sample own, SLICES 1, kept 4, mono back, mode 2: 1b202e44
+sample own, SLICES 1, kept 4, off, mode 0: 48ce9277
+sample own, SLICES 1, kept 4, off, mode 1: 1b202e44
+sample own, SLICES 1, kept 4, off, mode 2: 1b202e44
+sample own, SLICES 1, kept 4, gate down, mode 0: e55384b0
+sample own, SLICES 1, kept 4, gate down, mode 1: c6f9dde9
+sample own, SLICES 1, kept 4, gate down, mode 2: c6f9dde9
+sample own, SLICES 1, kept 4, gate up, mode 0: c253ee7b
+sample own, SLICES 1, kept 4, gate up, mode 1: ee6d6b5f
+sample own, SLICES 1, kept 4, gate up, mode 2: ee6d6b5f
+sample own, SLICES 1, kept 4, sample, mode 0: 48ce9277
+sample own, SLICES 1, kept 4, sample, mode 1: d334e4e3
+sample own, SLICES 1, kept 4, sample, mode 2: d334e4e3
+sample own, SLICES 1, kept 4, pitch, mode 0: 651589d7
+sample own, SLICES 1, kept 4, pitch, mode 1: e64c880e
+sample own, SLICES 1, kept 4, pitch, mode 2: e64c880e
+sample own, SLICES 1, kept 4, steal, same track, mode 0: 66386370
+sample own, SLICES 1, kept 4, steal, same track, mode 1: 7d13f4fd
+sample own, SLICES 1, kept 4, steal, same track, mode 2: ab271d90
+sample own, SLICES 1, kept 4, steal, another, mode 0: 66386370
+sample own, SLICES 1, kept 4, steal, another, mode 1: 3c55fe9a
+sample own, SLICES 1, kept 4, steal, another, mode 2: 3c55fe9a
+sample own, SLICES 1, kept 4, steal, knit, mode 0: 5c8bee77
+sample own, SLICES 1, kept 4, steal, knit, mode 1: c0aea052
+sample own, SLICES 1, kept 4, steal, knit, mode 2: c0aea052
+sample own, SLICES 1, kept 4, sample, a later slice, mode 0: c2f3e186
+sample own, SLICES 1, kept 4, sample, a later slice, mode 1: 265cbff5
+sample own, SLICES 1, kept 4, sample, a later slice, mode 2: 265cbff5
+sample own, SLICES 1, LFO 5, nothing, mode 0: 4f96e161
+sample own, SLICES 1, LFO 5, nothing, mode 1: 9b6d7623
+sample own, SLICES 1, LFO 5, nothing, mode 2: 9b6d7623
+sample own, SLICES 1, LFO 5, legato, mode 0: 1027b005
+sample own, SLICES 1, LFO 5, legato, mode 1: bad73f1d
+sample own, SLICES 1, LFO 5, legato, mode 2: bad73f1d
+sample own, SLICES 1, LFO 5, the same slice again, mode 0: 7b7027d1
+sample own, SLICES 1, LFO 5, the same slice again, mode 1: 059e5ed3
+sample own, SLICES 1, LFO 5, the same slice again, mode 2: 059e5ed3
+sample own, SLICES 1, LFO 5, mono back, mode 0: 4f96e161
+sample own, SLICES 1, LFO 5, mono back, mode 1: ae912ca9
+sample own, SLICES 1, LFO 5, mono back, mode 2: ae912ca9
+sample own, SLICES 1, LFO 5, off, mode 0: 4f96e161
+sample own, SLICES 1, LFO 5, off, mode 1: ae912ca9
+sample own, SLICES 1, LFO 5, off, mode 2: ae912ca9
+sample own, SLICES 1, LFO 5, gate down, mode 0: 35e30d89
+sample own, SLICES 1, LFO 5, gate down, mode 1: 9cf25b93
+sample own, SLICES 1, LFO 5, gate down, mode 2: 9cf25b93
+sample own, SLICES 1, LFO 5, gate up, mode 0: 4f96e161
+sample own, SLICES 1, LFO 5, gate up, mode 1: 9b6d7623
+sample own, SLICES 1, LFO 5, gate up, mode 2: 9b6d7623
+sample own, SLICES 1, LFO 5, sample, mode 0: 4f96e161
+sample own, SLICES 1, LFO 5, sample, mode 1: 9b6d7623
+sample own, SLICES 1, LFO 5, sample, mode 2: 9b6d7623
+sample own, SLICES 1, LFO 5, pitch, mode 0: 6c06133f
+sample own, SLICES 1, LFO 5, pitch, mode 1: 266866a9
+sample own, SLICES 1, LFO 5, pitch, mode 2: 266866a9
+sample own, SLICES 1, LFO 5, steal, same track, mode 0: 8b6641eb
+sample own, SLICES 1, LFO 5, steal, same track, mode 1: 566a85a5
+sample own, SLICES 1, LFO 5, steal, same track, mode 2: 566a85a5
+sample own, SLICES 1, LFO 5, steal, another, mode 0: 618a340c
+sample own, SLICES 1, LFO 5, steal, another, mode 1: 855b74fc
+sample own, SLICES 1, LFO 5, steal, another, mode 2: 855b74fc
+sample own, SLICES 1, LFO 5, steal, knit, mode 0: 6849adf9
+sample own, SLICES 1, LFO 5, steal, knit, mode 1: f6971339
+sample own, SLICES 1, LFO 5, steal, knit, mode 2: f6971339
+sample own, SLICES 1, LFO 5, sample, a later slice, mode 0: 551732e9
+sample own, SLICES 1, LFO 5, sample, a later slice, mode 1: e0ea765f
+sample own, SLICES 1, LFO 5, sample, a later slice, mode 2: e0ea765f
+sample own, SLICES 1, LFO 6, nothing, mode 0: 18e711d2
+sample own, SLICES 1, LFO 6, nothing, mode 1: 9b6d7623
+sample own, SLICES 1, LFO 6, nothing, mode 2: 9b6d7623
+sample own, SLICES 1, LFO 6, legato, mode 0: c81b27cb
+sample own, SLICES 1, LFO 6, legato, mode 1: 8c34b7a1
+sample own, SLICES 1, LFO 6, legato, mode 2: 8c34b7a1
+sample own, SLICES 1, LFO 6, the same slice again, mode 0: 2633c6b7
+sample own, SLICES 1, LFO 6, the same slice again, mode 1: 71ed9a47
+sample own, SLICES 1, LFO 6, the same slice again, mode 2: 71ed9a47
+sample own, SLICES 1, LFO 6, mono back, mode 0: 18e711d2
+sample own, SLICES 1, LFO 6, mono back, mode 1: cee3164f
+sample own, SLICES 1, LFO 6, mono back, mode 2: cee3164f
+sample own, SLICES 1, LFO 6, off, mode 0: 18e711d2
+sample own, SLICES 1, LFO 6, off, mode 1: cee3164f
+sample own, SLICES 1, LFO 6, off, mode 2: cee3164f
+sample own, SLICES 1, LFO 6, gate down, mode 0: e290928f
+sample own, SLICES 1, LFO 6, gate down, mode 1: 9cf25b93
+sample own, SLICES 1, LFO 6, gate down, mode 2: 9cf25b93
+sample own, SLICES 1, LFO 6, gate up, mode 0: c345987f
+sample own, SLICES 1, LFO 6, gate up, mode 1: 9b6d7623
+sample own, SLICES 1, LFO 6, gate up, mode 2: 9b6d7623
+sample own, SLICES 1, LFO 6, sample, mode 0: 18e711d2
+sample own, SLICES 1, LFO 6, sample, mode 1: 9b6d7623
+sample own, SLICES 1, LFO 6, sample, mode 2: 9b6d7623
+sample own, SLICES 1, LFO 6, pitch, mode 0: af11e8e0
+sample own, SLICES 1, LFO 6, pitch, mode 1: 266866a9
+sample own, SLICES 1, LFO 6, pitch, mode 2: 266866a9
+sample own, SLICES 1, LFO 6, steal, same track, mode 0: 8455e9bb
+sample own, SLICES 1, LFO 6, steal, same track, mode 1: 0b4c3705
+sample own, SLICES 1, LFO 6, steal, same track, mode 2: 0b4c3705
+sample own, SLICES 1, LFO 6, steal, another, mode 0: 618a340c
+sample own, SLICES 1, LFO 6, steal, another, mode 1: 855b74fc
+sample own, SLICES 1, LFO 6, steal, another, mode 2: 855b74fc
+sample own, SLICES 1, LFO 6, steal, knit, mode 0: 6849adf9
+sample own, SLICES 1, LFO 6, steal, knit, mode 1: f6971339
+sample own, SLICES 1, LFO 6, steal, knit, mode 2: f6971339
+sample own, SLICES 1, LFO 6, sample, a later slice, mode 0: 2976fa6e
+sample own, SLICES 1, LFO 6, sample, a later slice, mode 1: 3a02ce5c
+sample own, SLICES 1, LFO 6, sample, a later slice, mode 2: 3a02ce5c
+sample own, SLICES 2, to 0, nothing, mode 0: a2094db5
+sample own, SLICES 2, to 0, nothing, mode 1: 61db04f3
+sample own, SLICES 2, to 0, nothing, mode 2: 61db04f3
+sample own, SLICES 2, to 0, legato, mode 0: 16e535f9
+sample own, SLICES 2, to 0, legato, mode 1: 9e2c1b0d
+sample own, SLICES 2, to 0, legato, mode 2: 3c24c6d6
+sample own, SLICES 2, to 0, the same slice again, mode 0: e777b513
+sample own, SLICES 2, to 0, the same slice again, mode 1: 17a0136c
+sample own, SLICES 2, to 0, the same slice again, mode 2: ac6f5ff9
+sample own, SLICES 2, to 0, mono back, mode 0: a2094db5
+sample own, SLICES 2, to 0, mono back, mode 1: a290b501
+sample own, SLICES 2, to 0, mono back, mode 2: a290b501
+sample own, SLICES 2, to 0, off, mode 0: a2094db5
+sample own, SLICES 2, to 0, off, mode 1: a290b501
+sample own, SLICES 2, to 0, off, mode 2: a290b501
+sample own, SLICES 2, to 0, gate down, mode 0: 35dc65a9
+sample own, SLICES 2, to 0, gate down, mode 1: 791bb98b
+sample own, SLICES 2, to 0, gate down, mode 2: 791bb98b
+sample own, SLICES 2, to 0, gate up, mode 0: a2094db5
+sample own, SLICES 2, to 0, gate up, mode 1: 61db04f3
+sample own, SLICES 2, to 0, gate up, mode 2: 61db04f3
+sample own, SLICES 2, to 0, sample, mode 0: a2094db5
+sample own, SLICES 2, to 0, sample, mode 1: 61db04f3
+sample own, SLICES 2, to 0, sample, mode 2: 61db04f3
+sample own, SLICES 2, to 0, pitch, mode 0: 73cf5dc7
+sample own, SLICES 2, to 0, pitch, mode 1: faf6f7d5
+sample own, SLICES 2, to 0, pitch, mode 2: faf6f7d5
+sample own, SLICES 2, to 0, steal, same track, mode 0: 182ac90d
+sample own, SLICES 2, to 0, steal, same track, mode 1: 20ff0661
+sample own, SLICES 2, to 0, steal, same track, mode 2: e695292a
+sample own, SLICES 2, to 0, steal, another, mode 0: 92de7989
+sample own, SLICES 2, to 0, steal, another, mode 1: 5d7de629
+sample own, SLICES 2, to 0, steal, another, mode 2: 5d7de629
+sample own, SLICES 2, to 0, steal, knit, mode 0: 059e1c80
+sample own, SLICES 2, to 0, steal, knit, mode 1: c2c97893
+sample own, SLICES 2, to 0, steal, knit, mode 2: c2c97893
+sample own, SLICES 2, to 0, sample, a later slice, mode 0: b20805b6
+sample own, SLICES 2, to 0, sample, a later slice, mode 1: c5143bba
+sample own, SLICES 2, to 0, sample, a later slice, mode 2: c5143bba
+sample own, SLICES 2, to 1, nothing, mode 0: e8838ac3
+sample own, SLICES 2, to 1, nothing, mode 1: cb618321
+sample own, SLICES 2, to 1, nothing, mode 2: cb618321
+sample own, SLICES 2, to 1, legato, mode 0: 243cab12
+sample own, SLICES 2, to 1, legato, mode 1: 0f19c6c9
+sample own, SLICES 2, to 1, legato, mode 2: aaa4a3f2
+sample own, SLICES 2, to 1, the same slice again, mode 0: 854271de
+sample own, SLICES 2, to 1, the same slice again, mode 1: befd72fa
+sample own, SLICES 2, to 1, the same slice again, mode 2: 1bed9173
+sample own, SLICES 2, to 1, mono back, mode 0: e8838ac3
+sample own, SLICES 2, to 1, mono back, mode 1: f075763d
+sample own, SLICES 2, to 1, mono back, mode 2: f075763d
+sample own, SLICES 2, to 1, off, mode 0: e8838ac3
+sample own, SLICES 2, to 1, off, mode 1: f075763d
+sample own, SLICES 2, to 1, off, mode 2: f075763d
+sample own, SLICES 2, to 1, gate down, mode 0: 18737df3
+sample own, SLICES 2, to 1, gate down, mode 1: aa6f7b1f
+sample own, SLICES 2, to 1, gate down, mode 2: aa6f7b1f
+sample own, SLICES 2, to 1, gate up, mode 0: f66f055f
+sample own, SLICES 2, to 1, gate up, mode 1: da847aff
+sample own, SLICES 2, to 1, gate up, mode 2: da847aff
+sample own, SLICES 2, to 1, sample, mode 0: e8838ac3
+sample own, SLICES 2, to 1, sample, mode 1: cb618321
+sample own, SLICES 2, to 1, sample, mode 2: cb618321
+sample own, SLICES 2, to 1, pitch, mode 0: 175c36d7
+sample own, SLICES 2, to 1, pitch, mode 1: 384197b7
+sample own, SLICES 2, to 1, pitch, mode 2: 384197b7
+sample own, SLICES 2, to 1, steal, same track, mode 0: 06cb5f3d
+sample own, SLICES 2, to 1, steal, same track, mode 1: 1cdd6f45
+sample own, SLICES 2, to 1, steal, same track, mode 2: 51331ad6
+sample own, SLICES 2, to 1, steal, another, mode 0: 3a7b6403
+sample own, SLICES 2, to 1, steal, another, mode 1: 0f47f739
+sample own, SLICES 2, to 1, steal, another, mode 2: 0f47f739
+sample own, SLICES 2, to 1, steal, knit, mode 0: 5fce665e
+sample own, SLICES 2, to 1, steal, knit, mode 1: ae232ddf
+sample own, SLICES 2, to 1, steal, knit, mode 2: ae232ddf
+sample own, SLICES 2, to 1, sample, a later slice, mode 0: 7c1176c0
+sample own, SLICES 2, to 1, sample, a later slice, mode 1: 70b1b626
+sample own, SLICES 2, to 1, sample, a later slice, mode 2: 70b1b626
+sample own, SLICES 2, to 2, nothing, mode 0: 6e5d54e9
+sample own, SLICES 2, to 2, nothing, mode 1: 9d64f669
+sample own, SLICES 2, to 2, nothing, mode 2: 9d64f669
+sample own, SLICES 2, to 2, legato, mode 0: 7c5a78f4
+sample own, SLICES 2, to 2, legato, mode 1: 0a4ef1e6
+sample own, SLICES 2, to 2, legato, mode 2: 4a48f610
+sample own, SLICES 2, to 2, the same slice again, mode 0: 6898857a
+sample own, SLICES 2, to 2, the same slice again, mode 1: 0bc4ae36
+sample own, SLICES 2, to 2, the same slice again, mode 2: b9e1824b
+sample own, SLICES 2, to 2, mono back, mode 0: 6e5d54e9
+sample own, SLICES 2, to 2, mono back, mode 1: efcae504
+sample own, SLICES 2, to 2, mono back, mode 2: efcae504
+sample own, SLICES 2, to 2, off, mode 0: 6e5d54e9
+sample own, SLICES 2, to 2, off, mode 1: efcae504
+sample own, SLICES 2, to 2, off, mode 2: efcae504
+sample own, SLICES 2, to 2, gate down, mode 0: 0bbb1763
+sample own, SLICES 2, to 2, gate down, mode 1: 8449b577
+sample own, SLICES 2, to 2, gate down, mode 2: 8449b577
+sample own, SLICES 2, to 2, gate up, mode 0: e9e43bc3
+sample own, SLICES 2, to 2, gate up, mode 1: fc3951f1
+sample own, SLICES 2, to 2, gate up, mode 2: fc3951f1
+sample own, SLICES 2, to 2, sample, mode 0: 6e5d54e9
+sample own, SLICES 2, to 2, sample, mode 1: 9d64f669
+sample own, SLICES 2, to 2, sample, mode 2: 9d64f669
+sample own, SLICES 2, to 2, pitch, mode 0: a4015617
+sample own, SLICES 2, to 2, pitch, mode 1: f9fc895f
+sample own, SLICES 2, to 2, pitch, mode 2: f9fc895f
+sample own, SLICES 2, to 2, steal, same track, mode 0: 8b8cf695
+sample own, SLICES 2, to 2, steal, same track, mode 1: ad9cac33
+sample own, SLICES 2, to 2, steal, same track, mode 2: 87865c07
+sample own, SLICES 2, to 2, steal, another, mode 0: 8b8cf695
+sample own, SLICES 2, to 2, steal, another, mode 1: 2b5b3174
+sample own, SLICES 2, to 2, steal, another, mode 2: 2b5b3174
+sample own, SLICES 2, to 2, steal, knit, mode 0: 6f12b3e8
+sample own, SLICES 2, to 2, steal, knit, mode 1: 7c18002d
+sample own, SLICES 2, to 2, steal, knit, mode 2: 7c18002d
+sample own, SLICES 2, to 2, sample, a later slice, mode 0: b9169a91
+sample own, SLICES 2, to 2, sample, a later slice, mode 1: b54dc728
+sample own, SLICES 2, to 2, sample, a later slice, mode 2: b54dc728
+sample own, SLICES 2, to 3, nothing, mode 0: 8920c1bb
+sample own, SLICES 2, to 3, nothing, mode 1: 9c68c1d1
+sample own, SLICES 2, to 3, nothing, mode 2: 9c68c1d1
+sample own, SLICES 2, to 3, legato, mode 0: 311a8b64
+sample own, SLICES 2, to 3, legato, mode 1: 04c5700b
+sample own, SLICES 2, to 3, legato, mode 2: ba8fd14f
+sample own, SLICES 2, to 3, the same slice again, mode 0: ca62bcbc
+sample own, SLICES 2, to 3, the same slice again, mode 1: 01730bbc
+sample own, SLICES 2, to 3, the same slice again, mode 2: 415379ee
+sample own, SLICES 2, to 3, mono back, mode 0: 8920c1bb
+sample own, SLICES 2, to 3, mono back, mode 1: d0323615
+sample own, SLICES 2, to 3, mono back, mode 2: d0323615
+sample own, SLICES 2, to 3, off, mode 0: 8920c1bb
+sample own, SLICES 2, to 3, off, mode 1: d0323615
+sample own, SLICES 2, to 3, off, mode 2: d0323615
+sample own, SLICES 2, to 3, gate down, mode 0: 2b59668b
+sample own, SLICES 2, to 3, gate down, mode 1: 38a57f0b
+sample own, SLICES 2, to 3, gate down, mode 2: 38a57f0b
+sample own, SLICES 2, to 3, gate up, mode 0: 9c9e4403
+sample own, SLICES 2, to 3, gate up, mode 1: 8859ece7
+sample own, SLICES 2, to 3, gate up, mode 2: 8859ece7
+sample own, SLICES 2, to 3, sample, mode 0: 8920c1bb
+sample own, SLICES 2, to 3, sample, mode 1: 9c68c1d1
+sample own, SLICES 2, to 3, sample, mode 2: 9c68c1d1
+sample own, SLICES 2, to 3, pitch, mode 0: 5c33526b
+sample own, SLICES 2, to 3, pitch, mode 1: f9ae2951
+sample own, SLICES 2, to 3, pitch, mode 2: f9ae2951
+sample own, SLICES 2, to 3, steal, same track, mode 0: b1ca30f3
+sample own, SLICES 2, to 3, steal, same track, mode 1: 4faf05b5
+sample own, SLICES 2, to 3, steal, same track, mode 2: 088eecc7
+sample own, SLICES 2, to 3, steal, another, mode 0: e19f0b2d
+sample own, SLICES 2, to 3, steal, another, mode 1: da2f9a49
+sample own, SLICES 2, to 3, steal, another, mode 2: da2f9a49
+sample own, SLICES 2, to 3, steal, knit, mode 0: c3bc3384
+sample own, SLICES 2, to 3, steal, knit, mode 1: 5b3bbf35
+sample own, SLICES 2, to 3, steal, knit, mode 2: 5b3bbf35
+sample own, SLICES 2, to 3, sample, a later slice, mode 0: 25e16502
+sample own, SLICES 2, to 3, sample, a later slice, mode 1: 9e4a0aee
+sample own, SLICES 2, to 3, sample, a later slice, mode 2: 9e4a0aee
+sample own, SLICES 2, kept 4, nothing, mode 0: fb015756
+sample own, SLICES 2, kept 4, nothing, mode 1: d6dc31e5
+sample own, SLICES 2, kept 4, nothing, mode 2: d6dc31e5
+sample own, SLICES 2, kept 4, legato, mode 0: 7fb70914
+sample own, SLICES 2, kept 4, legato, mode 1: d57541ba
+sample own, SLICES 2, kept 4, legato, mode 2: c5264b74
+sample own, SLICES 2, kept 4, the same slice again, mode 0: ceedd8c1
+sample own, SLICES 2, kept 4, the same slice again, mode 1: 97cbc2b0
+sample own, SLICES 2, kept 4, the same slice again, mode 2: c871b523
+sample own, SLICES 2, kept 4, mono back, mode 0: fb015756
+sample own, SLICES 2, kept 4, mono back, mode 1: 5bcfffd8
+sample own, SLICES 2, kept 4, mono back, mode 2: 5bcfffd8
+sample own, SLICES 2, kept 4, off, mode 0: fb015756
+sample own, SLICES 2, kept 4, off, mode 1: 5bcfffd8
+sample own, SLICES 2, kept 4, off, mode 2: 5bcfffd8
+sample own, SLICES 2, kept 4, gate down, mode 0: 0b59c2ae
+sample own, SLICES 2, kept 4, gate down, mode 1: 99ed0bee
+sample own, SLICES 2, kept 4, gate down, mode 2: 99ed0bee
+sample own, SLICES 2, kept 4, gate up, mode 0: 4dc19d08
+sample own, SLICES 2, kept 4, gate up, mode 1: 5a5313c0
+sample own, SLICES 2, kept 4, gate up, mode 2: 5a5313c0
+sample own, SLICES 2, kept 4, sample, mode 0: fb015756
+sample own, SLICES 2, kept 4, sample, mode 1: d6dc31e5
+sample own, SLICES 2, kept 4, sample, mode 2: d6dc31e5
+sample own, SLICES 2, kept 4, pitch, mode 0: 80ee4874
+sample own, SLICES 2, kept 4, pitch, mode 1: d382ab20
+sample own, SLICES 2, kept 4, pitch, mode 2: d382ab20
+sample own, SLICES 2, kept 4, steal, same track, mode 0: cc2b6a85
+sample own, SLICES 2, kept 4, steal, same track, mode 1: 0e6a3b4c
+sample own, SLICES 2, kept 4, steal, same track, mode 2: f535e78d
+sample own, SLICES 2, kept 4, steal, another, mode 0: cc2b6a85
+sample own, SLICES 2, kept 4, steal, another, mode 1: 021e3a26
+sample own, SLICES 2, kept 4, steal, another, mode 2: 021e3a26
+sample own, SLICES 2, kept 4, steal, knit, mode 0: 0526866b
+sample own, SLICES 2, kept 4, steal, knit, mode 1: 76db0888
+sample own, SLICES 2, kept 4, steal, knit, mode 2: 76db0888
+sample own, SLICES 2, kept 4, sample, a later slice, mode 0: 12660322
+sample own, SLICES 2, kept 4, sample, a later slice, mode 1: df10f6e9
+sample own, SLICES 2, kept 4, sample, a later slice, mode 2: df10f6e9
+sample own, SLICES 2, LFO 5, nothing, mode 0: a3880423
+sample own, SLICES 2, LFO 5, nothing, mode 1: 83bb4dc9
+sample own, SLICES 2, LFO 5, nothing, mode 2: 83bb4dc9
+sample own, SLICES 2, LFO 5, legato, mode 0: f35dd5ab
+sample own, SLICES 2, LFO 5, legato, mode 1: ed2f005b
+sample own, SLICES 2, LFO 5, legato, mode 2: ed2f005b
+sample own, SLICES 2, LFO 5, the same slice again, mode 0: 90a73dc9
+sample own, SLICES 2, LFO 5, the same slice again, mode 1: 801387b5
+sample own, SLICES 2, LFO 5, the same slice again, mode 2: 801387b5
+sample own, SLICES 2, LFO 5, mono back, mode 0: a3880423
+sample own, SLICES 2, LFO 5, mono back, mode 1: a17ef549
+sample own, SLICES 2, LFO 5, mono back, mode 2: a17ef549
+sample own, SLICES 2, LFO 5, off, mode 0: a3880423
+sample own, SLICES 2, LFO 5, off, mode 1: a17ef549
+sample own, SLICES 2, LFO 5, off, mode 2: a17ef549
+sample own, SLICES 2, LFO 5, gate down, mode 0: 78e58fb9
+sample own, SLICES 2, LFO 5, gate down, mode 1: d3ec9d49
+sample own, SLICES 2, LFO 5, gate down, mode 2: d3ec9d49
+sample own, SLICES 2, LFO 5, gate up, mode 0: a3880423
+sample own, SLICES 2, LFO 5, gate up, mode 1: 83bb4dc9
+sample own, SLICES 2, LFO 5, gate up, mode 2: 83bb4dc9
+sample own, SLICES 2, LFO 5, sample, mode 0: a3880423
+sample own, SLICES 2, LFO 5, sample, mode 1: 83bb4dc9
+sample own, SLICES 2, LFO 5, sample, mode 2: 83bb4dc9
+sample own, SLICES 2, LFO 5, pitch, mode 0: 85267411
+sample own, SLICES 2, LFO 5, pitch, mode 1: 8bb69882
+sample own, SLICES 2, LFO 5, pitch, mode 2: 8bb69882
+sample own, SLICES 2, LFO 5, steal, same track, mode 0: 64ed25b9
+sample own, SLICES 2, LFO 5, steal, same track, mode 1: c09d4ded
+sample own, SLICES 2, LFO 5, steal, same track, mode 2: c09d4ded
+sample own, SLICES 2, LFO 5, steal, another, mode 0: 1b6c140e
+sample own, SLICES 2, LFO 5, steal, another, mode 1: 75529ac4
+sample own, SLICES 2, LFO 5, steal, another, mode 2: 75529ac4
+sample own, SLICES 2, LFO 5, steal, knit, mode 0: bb9e3321
+sample own, SLICES 2, LFO 5, steal, knit, mode 1: d61cf02d
+sample own, SLICES 2, LFO 5, steal, knit, mode 2: d61cf02d
+sample own, SLICES 2, LFO 5, sample, a later slice, mode 0: 2f2b8c6b
+sample own, SLICES 2, LFO 5, sample, a later slice, mode 1: 239ad349
+sample own, SLICES 2, LFO 5, sample, a later slice, mode 2: 239ad349
+sample own, SLICES 2, LFO 6, nothing, mode 0: a3880423
+sample own, SLICES 2, LFO 6, nothing, mode 1: 83bb4dc9
+sample own, SLICES 2, LFO 6, nothing, mode 2: 83bb4dc9
+sample own, SLICES 2, LFO 6, legato, mode 0: 45da53bf
+sample own, SLICES 2, LFO 6, legato, mode 1: d6be007b
+sample own, SLICES 2, LFO 6, legato, mode 2: d6be007b
+sample own, SLICES 2, LFO 6, the same slice again, mode 0: 145d7d07
+sample own, SLICES 2, LFO 6, the same slice again, mode 1: 84ba0f13
+sample own, SLICES 2, LFO 6, the same slice again, mode 2: 84ba0f13
+sample own, SLICES 2, LFO 6, mono back, mode 0: a3880423
+sample own, SLICES 2, LFO 6, mono back, mode 1: a17ef549
+sample own, SLICES 2, LFO 6, mono back, mode 2: a17ef549
+sample own, SLICES 2, LFO 6, off, mode 0: a3880423
+sample own, SLICES 2, LFO 6, off, mode 1: a17ef549
+sample own, SLICES 2, LFO 6, off, mode 2: a17ef549
+sample own, SLICES 2, LFO 6, gate down, mode 0: 78e58fb9
+sample own, SLICES 2, LFO 6, gate down, mode 1: d3ec9d49
+sample own, SLICES 2, LFO 6, gate down, mode 2: d3ec9d49
+sample own, SLICES 2, LFO 6, gate up, mode 0: a3880423
+sample own, SLICES 2, LFO 6, gate up, mode 1: 83bb4dc9
+sample own, SLICES 2, LFO 6, gate up, mode 2: 83bb4dc9
+sample own, SLICES 2, LFO 6, sample, mode 0: a3880423
+sample own, SLICES 2, LFO 6, sample, mode 1: 83bb4dc9
+sample own, SLICES 2, LFO 6, sample, mode 2: 83bb4dc9
+sample own, SLICES 2, LFO 6, pitch, mode 0: 85267411
+sample own, SLICES 2, LFO 6, pitch, mode 1: 8bb69882
+sample own, SLICES 2, LFO 6, pitch, mode 2: 8bb69882
+sample own, SLICES 2, LFO 6, steal, same track, mode 0: 6a9f1f95
+sample own, SLICES 2, LFO 6, steal, same track, mode 1: bb322385
+sample own, SLICES 2, LFO 6, steal, same track, mode 2: bb322385
+sample own, SLICES 2, LFO 6, steal, another, mode 0: 1b6c140e
+sample own, SLICES 2, LFO 6, steal, another, mode 1: 75529ac4
+sample own, SLICES 2, LFO 6, steal, another, mode 2: 75529ac4
+sample own, SLICES 2, LFO 6, steal, knit, mode 0: bb9e3321
+sample own, SLICES 2, LFO 6, steal, knit, mode 1: d61cf02d
+sample own, SLICES 2, LFO 6, steal, knit, mode 2: d61cf02d
+sample own, SLICES 2, LFO 6, sample, a later slice, mode 0: 2f2b8c6b
+sample own, SLICES 2, LFO 6, sample, a later slice, mode 1: 239ad349
+sample own, SLICES 2, LFO 6, sample, a later slice, mode 2: 239ad349
+sample own, SLICES 3, to 0, nothing, mode 0: a0d67ffb
+sample own, SLICES 3, to 0, nothing, mode 1: 682600c6
+sample own, SLICES 3, to 0, nothing, mode 2: 682600c6
+sample own, SLICES 3, to 0, legato, mode 0: 96e08f40
+sample own, SLICES 3, to 0, legato, mode 1: 5dbbec49
+sample own, SLICES 3, to 0, legato, mode 2: 22579cbf
+sample own, SLICES 3, to 0, the same slice again, mode 0: 9e106bcf
+sample own, SLICES 3, to 0, the same slice again, mode 1: c52e6d23
+sample own, SLICES 3, to 0, the same slice again, mode 2: 58484006
+sample own, SLICES 3, to 0, mono back, mode 0: a0d67ffb
+sample own, SLICES 3, to 0, mono back, mode 1: 8792eb7a
+sample own, SLICES 3, to 0, mono back, mode 2: 8792eb7a
+sample own, SLICES 3, to 0, off, mode 0: a0d67ffb
+sample own, SLICES 3, to 0, off, mode 1: 8792eb7a
+sample own, SLICES 3, to 0, off, mode 2: 8792eb7a
+sample own, SLICES 3, to 0, gate down, mode 0: fa7086f1
+sample own, SLICES 3, to 0, gate down, mode 1: 6ff12f4e
+sample own, SLICES 3, to 0, gate down, mode 2: 6ff12f4e
+sample own, SLICES 3, to 0, gate up, mode 0: a0d67ffb
+sample own, SLICES 3, to 0, gate up, mode 1: 682600c6
+sample own, SLICES 3, to 0, gate up, mode 2: 682600c6
+sample own, SLICES 3, to 0, sample, mode 0: a0d67ffb
+sample own, SLICES 3, to 0, sample, mode 1: 682600c6
+sample own, SLICES 3, to 0, sample, mode 2: 682600c6
+sample own, SLICES 3, to 0, pitch, mode 0: 9136a099
+sample own, SLICES 3, to 0, pitch, mode 1: 3e8f6240
+sample own, SLICES 3, to 0, pitch, mode 2: 3e8f6240
+sample own, SLICES 3, to 0, steal, same track, mode 0: 1037bb6e
+sample own, SLICES 3, to 0, steal, same track, mode 1: aaf9ca66
+sample own, SLICES 3, to 0, steal, same track, mode 2: fcc03e65
+sample own, SLICES 3, to 0, steal, another, mode 0: 85f24974
+sample own, SLICES 3, to 0, steal, another, mode 1: dc30540d
+sample own, SLICES 3, to 0, steal, another, mode 2: dc30540d
+sample own, SLICES 3, to 0, steal, knit, mode 0: 270a084d
+sample own, SLICES 3, to 0, steal, knit, mode 1: 82ad97be
+sample own, SLICES 3, to 0, steal, knit, mode 2: 82ad97be
+sample own, SLICES 3, to 0, sample, a later slice, mode 0: 74925142
+sample own, SLICES 3, to 0, sample, a later slice, mode 1: 7e5dc9b8
+sample own, SLICES 3, to 0, sample, a later slice, mode 2: 7e5dc9b8
+sample own, SLICES 3, to 1, nothing, mode 0: 5c309569
+sample own, SLICES 3, to 1, nothing, mode 1: 6cc1a9dc
+sample own, SLICES 3, to 1, nothing, mode 2: 6cc1a9dc
+sample own, SLICES 3, to 1, legato, mode 0: 3777aaae
+sample own, SLICES 3, to 1, legato, mode 1: 2851d59f
+sample own, SLICES 3, to 1, legato, mode 2: a1bffabd
+sample own, SLICES 3, to 1, the same slice again, mode 0: 5df11a33
+sample own, SLICES 3, to 1, the same slice again, mode 1: a2af7109
+sample own, SLICES 3, to 1, the same slice again, mode 2: 2d3c2c16
+sample own, SLICES 3, to 1, mono back, mode 0: 5c309569
+sample own, SLICES 3, to 1, mono back, mode 1: ae7a660a
+sample own, SLICES 3, to 1, mono back, mode 2: ae7a660a
+sample own, SLICES 3, to 1, off, mode 0: 5c309569
+sample own, SLICES 3, to 1, off, mode 1: ae7a660a
+sample own, SLICES 3, to 1, off, mode 2: ae7a660a
+sample own, SLICES 3, to 1, gate down, mode 0: 49380739
+sample own, SLICES 3, to 1, gate down, mode 1: 3946d2f2
+sample own, SLICES 3, to 1, gate down, mode 2: 3946d2f2
+sample own, SLICES 3, to 1, gate up, mode 0: beced05d
+sample own, SLICES 3, to 1, gate up, mode 1: 2a993192
+sample own, SLICES 3, to 1, gate up, mode 2: 2a993192
+sample own, SLICES 3, to 1, sample, mode 0: 5c309569
+sample own, SLICES 3, to 1, sample, mode 1: 6cc1a9dc
+sample own, SLICES 3, to 1, sample, mode 2: 6cc1a9dc
+sample own, SLICES 3, to 1, pitch, mode 0: 10593075
+sample own, SLICES 3, to 1, pitch, mode 1: 01228f3a
+sample own, SLICES 3, to 1, pitch, mode 2: 01228f3a
+sample own, SLICES 3, to 1, steal, same track, mode 0: f52d4dda
+sample own, SLICES 3, to 1, steal, same track, mode 1: 822e74a2
+sample own, SLICES 3, to 1, steal, same track, mode 2: ceb9d1a1
+sample own, SLICES 3, to 1, steal, another, mode 0: ff933de2
+sample own, SLICES 3, to 1, steal, another, mode 1: 4185b345
+sample own, SLICES 3, to 1, steal, another, mode 2: 4185b345
+sample own, SLICES 3, to 1, steal, knit, mode 0: c36889bf
+sample own, SLICES 3, to 1, steal, knit, mode 1: 3f0ff272
+sample own, SLICES 3, to 1, steal, knit, mode 2: 3f0ff272
+sample own, SLICES 3, to 1, sample, a later slice, mode 0: b1bbde29
+sample own, SLICES 3, to 1, sample, a later slice, mode 1: 5f7b0ac6
+sample own, SLICES 3, to 1, sample, a later slice, mode 2: 5f7b0ac6
+sample own, SLICES 3, to 2, nothing, mode 0: 05d13515
+sample own, SLICES 3, to 2, nothing, mode 1: 45f190b6
+sample own, SLICES 3, to 2, nothing, mode 2: 45f190b6
+sample own, SLICES 3, to 2, legato, mode 0: 26e43220
+sample own, SLICES 3, to 2, legato, mode 1: 88c0d905
+sample own, SLICES 3, to 2, legato, mode 2: 0b6b541f
+sample own, SLICES 3, to 2, the same slice again, mode 0: fe0b8dfd
+sample own, SLICES 3, to 2, the same slice again, mode 1: 4181c2c9
+sample own, SLICES 3, to 2, the same slice again, mode 2: 96ff77ae
+sample own, SLICES 3, to 2, mono back, mode 0: 05d13515
+sample own, SLICES 3, to 2, mono back, mode 1: 3aa226a2
+sample own, SLICES 3, to 2, mono back, mode 2: 3aa226a2
+sample own, SLICES 3, to 2, off, mode 0: 05d13515
+sample own, SLICES 3, to 2, off, mode 1: 3aa226a2
+sample own, SLICES 3, to 2, off, mode 2: 3aa226a2
+sample own, SLICES 3, to 2, gate down, mode 0: fefe9fe1
+sample own, SLICES 3, to 2, gate down, mode 1: deacc752
+sample own, SLICES 3, to 2, gate down, mode 2: deacc752
+sample own, SLICES 3, to 2, gate up, mode 0: 658f4685
+sample own, SLICES 3, to 2, gate up, mode 1: 22a5352e
+sample own, SLICES 3, to 2, gate up, mode 2: 22a5352e
+sample own, SLICES 3, to 2, sample, mode 0: 05d13515
+sample own, SLICES 3, to 2, sample, mode 1: 45f190b6
+sample own, SLICES 3, to 2, sample, mode 2: 45f190b6
+sample own, SLICES 3, to 2, pitch, mode 0: e57c45a9
+sample own, SLICES 3, to 2, pitch, mode 1: 850e1a34
+sample own, SLICES 3, to 2, pitch, mode 2: 850e1a34
+sample own, SLICES 3, to 2, steal, same track, mode 0: 31a0eec0
+sample own, SLICES 3, to 2, steal, same track, mode 1: fbfc323a
+sample own, SLICES 3, to 2, steal, same track, mode 2: 8086924d
+sample own, SLICES 3, to 2, steal, another, mode 0: 19ea84bc
+sample own, SLICES 3, to 2, steal, another, mode 1: 2ba334bd
+sample own, SLICES 3, to 2, steal, another, mode 2: 2ba334bd
+sample own, SLICES 3, to 2, steal, knit, mode 0: dcd1ab15
+sample own, SLICES 3, to 2, steal, knit, mode 1: 78d4fa2e
+sample own, SLICES 3, to 2, steal, knit, mode 2: 78d4fa2e
+sample own, SLICES 3, to 2, sample, a later slice, mode 0: dcfe9d87
+sample own, SLICES 3, to 2, sample, a later slice, mode 1: ee6464dc
+sample own, SLICES 3, to 2, sample, a later slice, mode 2: ee6464dc
+sample own, SLICES 3, to 3, nothing, mode 0: 1eee95f6
+sample own, SLICES 3, to 3, nothing, mode 1: c4b30172
+sample own, SLICES 3, to 3, nothing, mode 2: c4b30172
+sample own, SLICES 3, to 3, legato, mode 0: 20323530
+sample own, SLICES 3, to 3, legato, mode 1: dc26be0e
+sample own, SLICES 3, to 3, legato, mode 2: 5f8ce23f
+sample own, SLICES 3, to 3, the same slice again, mode 0: 361cf693
+sample own, SLICES 3, to 3, the same slice again, mode 1: 6bb4f35c
+sample own, SLICES 3, to 3, the same slice again, mode 2: 904371b0
+sample own, SLICES 3, to 3, mono back, mode 0: 1eee95f6
+sample own, SLICES 3, to 3, mono back, mode 1: 5156e29e
+sample own, SLICES 3, to 3, mono back, mode 2: 5156e29e
+sample own, SLICES 3, to 3, off, mode 0: 1eee95f6
+sample own, SLICES 3, to 3, off, mode 1: 5156e29e
+sample own, SLICES 3, to 3, off, mode 2: 5156e29e
+sample own, SLICES 3, to 3, gate down, mode 0: 1016c041
+sample own, SLICES 3, to 3, gate down, mode 1: b6638e9e
+sample own, SLICES 3, to 3, gate down, mode 2: b6638e9e
+sample own, SLICES 3, to 3, gate up, mode 0: 085ed8b4
+sample own, SLICES 3, to 3, gate up, mode 1: a027e328
+sample own, SLICES 3, to 3, gate up, mode 2: a027e328
+sample own, SLICES 3, to 3, sample, mode 0: 1eee95f6
+sample own, SLICES 3, to 3, sample, mode 1: c4b30172
+sample own, SLICES 3, to 3, sample, mode 2: c4b30172
+sample own, SLICES 3, to 3, pitch, mode 0: ca03a24a
+sample own, SLICES 3, to 3, pitch, mode 1: e0ce6abc
+sample own, SLICES 3, to 3, pitch, mode 2: e0ce6abc
+sample own, SLICES 3, to 3, steal, same track, mode 0: ff593000
+sample own, SLICES 3, to 3, steal, same track, mode 1: 67736deb
+sample own, SLICES 3, to 3, steal, same track, mode 2: 4d0c5024
+sample own, SLICES 3, to 3, steal, another, mode 0: ff593000
+sample own, SLICES 3, to 3, steal, another, mode 1: 65f4572e
+sample own, SLICES 3, to 3, steal, another, mode 2: 65f4572e
+sample own, SLICES 3, to 3, steal, knit, mode 0: e067faa1
+sample own, SLICES 3, to 3, steal, knit, mode 1: 35f92b3f
+sample own, SLICES 3, to 3, steal, knit, mode 2: 35f92b3f
+sample own, SLICES 3, to 3, sample, a later slice, mode 0: fed5150e
+sample own, SLICES 3, to 3, sample, a later slice, mode 1: 8424999d
+sample own, SLICES 3, to 3, sample, a later slice, mode 2: 8424999d
+sample own, SLICES 3, kept 4, nothing, mode 0: f2cdda2f
+sample own, SLICES 3, kept 4, nothing, mode 1: 2cb1486e
+sample own, SLICES 3, kept 4, nothing, mode 2: 2cb1486e
+sample own, SLICES 3, kept 4, legato, mode 0: a7f51c5d
+sample own, SLICES 3, kept 4, legato, mode 1: a927c056
+sample own, SLICES 3, kept 4, legato, mode 2: 91098322
+sample own, SLICES 3, kept 4, the same slice again, mode 0: b65cce9f
+sample own, SLICES 3, kept 4, the same slice again, mode 1: 039bd244
+sample own, SLICES 3, kept 4, the same slice again, mode 2: 3fa42c7d
+sample own, SLICES 3, kept 4, mono back, mode 0: f2cdda2f
+sample own, SLICES 3, kept 4, mono back, mode 1: 717c27d4
+sample own, SLICES 3, kept 4, mono back, mode 2: 717c27d4
+sample own, SLICES 3, kept 4, off, mode 0: f2cdda2f
+sample own, SLICES 3, kept 4, off, mode 1: 717c27d4
+sample own, SLICES 3, kept 4, off, mode 2: 717c27d4
+sample own, SLICES 3, kept 4, gate down, mode 0: 62b3c06f
+sample own, SLICES 3, kept 4, gate down, mode 1: ff2b6a52
+sample own, SLICES 3, kept 4, gate down, mode 2: ff2b6a52
+sample own, SLICES 3, kept 4, gate up, mode 0: 33c68003
+sample own, SLICES 3, kept 4, gate up, mode 1: 0c5b748d
+sample own, SLICES 3, kept 4, gate up, mode 2: 0c5b748d
+sample own, SLICES 3, kept 4, sample, mode 0: f2cdda2f
+sample own, SLICES 3, kept 4, sample, mode 1: 2cb1486e
+sample own, SLICES 3, kept 4, sample, mode 2: 2cb1486e
+sample own, SLICES 3, kept 4, pitch, mode 0: 2de01043
+sample own, SLICES 3, kept 4, pitch, mode 1: a690db80
+sample own, SLICES 3, kept 4, pitch, mode 2: a690db80
+sample own, SLICES 3, kept 4, steal, same track, mode 0: 4448e686
+sample own, SLICES 3, kept 4, steal, same track, mode 1: 9cb68c62
+sample own, SLICES 3, kept 4, steal, same track, mode 2: 9680692f
+sample own, SLICES 3, kept 4, steal, another, mode 0: 4448e686
+sample own, SLICES 3, kept 4, steal, another, mode 1: 5fc7b53c
+sample own, SLICES 3, kept 4, steal, another, mode 2: 5fc7b53c
+sample own, SLICES 3, kept 4, steal, knit, mode 0: 8e10b88b
+sample own, SLICES 3, kept 4, steal, knit, mode 1: 2a6fcd11
+sample own, SLICES 3, kept 4, steal, knit, mode 2: 2a6fcd11
+sample own, SLICES 3, kept 4, sample, a later slice, mode 0: bfb45813
+sample own, SLICES 3, kept 4, sample, a later slice, mode 1: 1e85cc72
+sample own, SLICES 3, kept 4, sample, a later slice, mode 2: 1e85cc72
+sample own, SLICES 3, LFO 5, nothing, mode 0: f2cdda2f
+sample own, SLICES 3, LFO 5, nothing, mode 1: 2cb1486e
+sample own, SLICES 3, LFO 5, nothing, mode 2: 2cb1486e
+sample own, SLICES 3, LFO 5, legato, mode 0: a7f51c5d
+sample own, SLICES 3, LFO 5, legato, mode 1: a927c056
+sample own, SLICES 3, LFO 5, legato, mode 2: 91098322
+sample own, SLICES 3, LFO 5, the same slice again, mode 0: b65cce9f
+sample own, SLICES 3, LFO 5, the same slice again, mode 1: 039bd244
+sample own, SLICES 3, LFO 5, the same slice again, mode 2: 3fa42c7d
+sample own, SLICES 3, LFO 5, mono back, mode 0: f2cdda2f
+sample own, SLICES 3, LFO 5, mono back, mode 1: 717c27d4
+sample own, SLICES 3, LFO 5, mono back, mode 2: 717c27d4
+sample own, SLICES 3, LFO 5, off, mode 0: f2cdda2f
+sample own, SLICES 3, LFO 5, off, mode 1: 717c27d4
+sample own, SLICES 3, LFO 5, off, mode 2: 717c27d4
+sample own, SLICES 3, LFO 5, gate down, mode 0: 62b3c06f
+sample own, SLICES 3, LFO 5, gate down, mode 1: ff2b6a52
+sample own, SLICES 3, LFO 5, gate down, mode 2: ff2b6a52
+sample own, SLICES 3, LFO 5, gate up, mode 0: 33c68003
+sample own, SLICES 3, LFO 5, gate up, mode 1: 0c5b748d
+sample own, SLICES 3, LFO 5, gate up, mode 2: 0c5b748d
+sample own, SLICES 3, LFO 5, sample, mode 0: f2cdda2f
+sample own, SLICES 3, LFO 5, sample, mode 1: 2cb1486e
+sample own, SLICES 3, LFO 5, sample, mode 2: 2cb1486e
+sample own, SLICES 3, LFO 5, pitch, mode 0: 2de01043
+sample own, SLICES 3, LFO 5, pitch, mode 1: a690db80
+sample own, SLICES 3, LFO 5, pitch, mode 2: a690db80
+sample own, SLICES 3, LFO 5, steal, same track, mode 0: 4448e686
+sample own, SLICES 3, LFO 5, steal, same track, mode 1: 9cb68c62
+sample own, SLICES 3, LFO 5, steal, same track, mode 2: 9680692f
+sample own, SLICES 3, LFO 5, steal, another, mode 0: 4448e686
+sample own, SLICES 3, LFO 5, steal, another, mode 1: 5fc7b53c
+sample own, SLICES 3, LFO 5, steal, another, mode 2: 5fc7b53c
+sample own, SLICES 3, LFO 5, steal, knit, mode 0: 8e10b88b
+sample own, SLICES 3, LFO 5, steal, knit, mode 1: 2a6fcd11
+sample own, SLICES 3, LFO 5, steal, knit, mode 2: 2a6fcd11
+sample own, SLICES 3, LFO 5, sample, a later slice, mode 0: bfb45813
+sample own, SLICES 3, LFO 5, sample, a later slice, mode 1: 1e85cc72
+sample own, SLICES 3, LFO 5, sample, a later slice, mode 2: 1e85cc72
+sample own, SLICES 3, LFO 6, nothing, mode 0: 18b98f8a
+sample own, SLICES 3, LFO 6, nothing, mode 1: e895f724
+sample own, SLICES 3, LFO 6, nothing, mode 2: e895f724
+sample own, SLICES 3, LFO 6, legato, mode 0: d8d3769c
+sample own, SLICES 3, LFO 6, legato, mode 1: c7c873b1
+sample own, SLICES 3, LFO 6, legato, mode 2: c7c873b1
+sample own, SLICES 3, LFO 6, the same slice again, mode 0: 3bc81891
+sample own, SLICES 3, LFO 6, the same slice again, mode 1: 1964d254
+sample own, SLICES 3, LFO 6, the same slice again, mode 2: 1964d254
+sample own, SLICES 3, LFO 6, mono back, mode 0: 18b98f8a
+sample own, SLICES 3, LFO 6, mono back, mode 1: 3c366535
+sample own, SLICES 3, LFO 6, mono back, mode 2: 3c366535
+sample own, SLICES 3, LFO 6, off, mode 0: 18b98f8a
+sample own, SLICES 3, LFO 6, off, mode 1: 3c366535
+sample own, SLICES 3, LFO 6, off, mode 2: 3c366535
+sample own, SLICES 3, LFO 6, gate down, mode 0: 1f281961
+sample own, SLICES 3, LFO 6, gate down, mode 1: ac383dd7
+sample own, SLICES 3, LFO 6, gate down, mode 2: ac383dd7
+sample own, SLICES 3, LFO 6, gate up, mode 0: 4eb74c91
+sample own, SLICES 3, LFO 6, gate up, mode 1: a4b2cf91
+sample own, SLICES 3, LFO 6, gate up, mode 2: a4b2cf91
+sample own, SLICES 3, LFO 6, sample, mode 0: 18b98f8a
+sample own, SLICES 3, LFO 6, sample, mode 1: e895f724
+sample own, SLICES 3, LFO 6, sample, mode 2: e895f724
+sample own, SLICES 3, LFO 6, pitch, mode 0: 541b81cf
+sample own, SLICES 3, LFO 6, pitch, mode 1: 4c6dfb20
+sample own, SLICES 3, LFO 6, pitch, mode 2: 4c6dfb20
+sample own, SLICES 3, LFO 6, steal, same track, mode 0: 405c737a
+sample own, SLICES 3, LFO 6, steal, same track, mode 1: 01f99de1
+sample own, SLICES 3, LFO 6, steal, same track, mode 2: 01f99de1
+sample own, SLICES 3, LFO 6, steal, another, mode 0: 263967d6
+sample own, SLICES 3, LFO 6, steal, another, mode 1: 40e610e6
+sample own, SLICES 3, LFO 6, steal, another, mode 2: 40e610e6
+sample own, SLICES 3, LFO 6, steal, knit, mode 0: 8d1492b9
+sample own, SLICES 3, LFO 6, steal, knit, mode 1: 2d1ad3c9
+sample own, SLICES 3, LFO 6, steal, knit, mode 2: 2d1ad3c9
+sample own, SLICES 3, LFO 6, sample, a later slice, mode 0: f0779215
+sample own, SLICES 3, LFO 6, sample, a later slice, mode 1: 4e02a8fb
+sample own, SLICES 3, LFO 6, sample, a later slice, mode 2: 4e02a8fb
+sample own, SLICES 4, kept 4, nothing, mode 0: cf9861f5
+sample own, SLICES 4, kept 4, nothing, mode 1: c2042348
+sample own, SLICES 4, kept 4, nothing, mode 2: c2042348
+sample own, SLICES 4, kept 4, legato, mode 0: b7c5b4c8
+sample own, SLICES 4, kept 4, legato, mode 1: 997e58ba
+sample own, SLICES 4, kept 4, legato, mode 2: 8050c836
+sample own, SLICES 4, kept 4, the same slice again, mode 0: 75227763
+sample own, SLICES 4, kept 4, the same slice again, mode 1: a37a6e4f
+sample own, SLICES 4, kept 4, the same slice again, mode 2: c2042348
+sample own, SLICES 4, kept 4, mono back, mode 0: cf9861f5
+sample own, SLICES 4, kept 4, mono back, mode 1: 293bb725
+sample own, SLICES 4, kept 4, mono back, mode 2: 293bb725
+sample own, SLICES 4, kept 4, off, mode 0: cf9861f5
+sample own, SLICES 4, kept 4, off, mode 1: 293bb725
+sample own, SLICES 4, kept 4, off, mode 2: 293bb725
+sample own, SLICES 4, kept 4, gate down, mode 0: 82e42220
+sample own, SLICES 4, kept 4, gate down, mode 1: f884fc03
+sample own, SLICES 4, kept 4, gate down, mode 2: f884fc03
+sample own, SLICES 4, kept 4, gate up, mode 0: 4c5b9dc2
+sample own, SLICES 4, kept 4, gate up, mode 1: 3c200c0b
+sample own, SLICES 4, kept 4, gate up, mode 2: 3c200c0b
+sample own, SLICES 4, kept 4, sample, mode 0: efcb9c3a
+sample own, SLICES 4, kept 4, sample, mode 1: 1e5f4fda
+sample own, SLICES 4, kept 4, sample, mode 2: 1e5f4fda
+sample own, SLICES 4, kept 4, pitch, mode 0: 58425cc7
+sample own, SLICES 4, kept 4, pitch, mode 1: c26d6a17
+sample own, SLICES 4, kept 4, pitch, mode 2: c26d6a17
+sample own, SLICES 4, kept 4, steal, same track, mode 0: 7803e7f3
+sample own, SLICES 4, kept 4, steal, same track, mode 1: d859a081
+sample own, SLICES 4, kept 4, steal, same track, mode 2: e8451167
+sample own, SLICES 4, kept 4, steal, another, mode 0: 7803e7f3
+sample own, SLICES 4, kept 4, steal, another, mode 1: a74decbf
+sample own, SLICES 4, kept 4, steal, another, mode 2: a74decbf
+sample own, SLICES 4, kept 4, sample, a later slice, mode 0: ff743e96
+sample own, SLICES 4, kept 4, sample, a later slice, mode 1: 62c58885
+sample own, SLICES 4, kept 4, sample, a later slice, mode 2: 62c58885
+sample own, SLICES 4, LFO 5, nothing, mode 0: cf9861f5
+sample own, SLICES 4, LFO 5, nothing, mode 1: c2042348
+sample own, SLICES 4, LFO 5, nothing, mode 2: c2042348
+sample own, SLICES 4, LFO 5, legato, mode 0: b7c5b4c8
+sample own, SLICES 4, LFO 5, legato, mode 1: 997e58ba
+sample own, SLICES 4, LFO 5, legato, mode 2: 8050c836
+sample own, SLICES 4, LFO 5, the same slice again, mode 0: 75227763
+sample own, SLICES 4, LFO 5, the same slice again, mode 1: a37a6e4f
+sample own, SLICES 4, LFO 5, the same slice again, mode 2: c2042348
+sample own, SLICES 4, LFO 5, mono back, mode 0: cf9861f5
+sample own, SLICES 4, LFO 5, mono back, mode 1: 293bb725
+sample own, SLICES 4, LFO 5, mono back, mode 2: 293bb725
+sample own, SLICES 4, LFO 5, off, mode 0: cf9861f5
+sample own, SLICES 4, LFO 5, off, mode 1: 293bb725
+sample own, SLICES 4, LFO 5, off, mode 2: 293bb725
+sample own, SLICES 4, LFO 5, gate down, mode 0: 82e42220
+sample own, SLICES 4, LFO 5, gate down, mode 1: f884fc03
+sample own, SLICES 4, LFO 5, gate down, mode 2: f884fc03
+sample own, SLICES 4, LFO 5, gate up, mode 0: 4c5b9dc2
+sample own, SLICES 4, LFO 5, gate up, mode 1: 3c200c0b
+sample own, SLICES 4, LFO 5, gate up, mode 2: 3c200c0b
+sample own, SLICES 4, LFO 5, sample, mode 0: efcb9c3a
+sample own, SLICES 4, LFO 5, sample, mode 1: 1e5f4fda
+sample own, SLICES 4, LFO 5, sample, mode 2: 1e5f4fda
+sample own, SLICES 4, LFO 5, pitch, mode 0: 58425cc7
+sample own, SLICES 4, LFO 5, pitch, mode 1: c26d6a17
+sample own, SLICES 4, LFO 5, pitch, mode 2: c26d6a17
+sample own, SLICES 4, LFO 5, steal, same track, mode 0: 7803e7f3
+sample own, SLICES 4, LFO 5, steal, same track, mode 1: d859a081
+sample own, SLICES 4, LFO 5, steal, same track, mode 2: e8451167
+sample own, SLICES 4, LFO 5, steal, another, mode 0: 7803e7f3
+sample own, SLICES 4, LFO 5, steal, another, mode 1: a74decbf
+sample own, SLICES 4, LFO 5, steal, another, mode 2: a74decbf
+sample own, SLICES 4, LFO 5, sample, a later slice, mode 0: ff743e96
+sample own, SLICES 4, LFO 5, sample, a later slice, mode 1: 62c58885
+sample own, SLICES 4, LFO 5, sample, a later slice, mode 2: 62c58885
+sample own, SLICES 4, LFO 6, nothing, mode 0: cf9861f5
+sample own, SLICES 4, LFO 6, nothing, mode 1: c2042348
+sample own, SLICES 4, LFO 6, nothing, mode 2: c2042348
+sample own, SLICES 4, LFO 6, legato, mode 0: b7c5b4c8
+sample own, SLICES 4, LFO 6, legato, mode 1: 997e58ba
+sample own, SLICES 4, LFO 6, legato, mode 2: 8050c836
+sample own, SLICES 4, LFO 6, the same slice again, mode 0: 75227763
+sample own, SLICES 4, LFO 6, the same slice again, mode 1: a37a6e4f
+sample own, SLICES 4, LFO 6, the same slice again, mode 2: c2042348
+sample own, SLICES 4, LFO 6, mono back, mode 0: cf9861f5
+sample own, SLICES 4, LFO 6, mono back, mode 1: 293bb725
+sample own, SLICES 4, LFO 6, mono back, mode 2: 293bb725
+sample own, SLICES 4, LFO 6, off, mode 0: cf9861f5
+sample own, SLICES 4, LFO 6, off, mode 1: 293bb725
+sample own, SLICES 4, LFO 6, off, mode 2: 293bb725
+sample own, SLICES 4, LFO 6, gate down, mode 0: 82e42220
+sample own, SLICES 4, LFO 6, gate down, mode 1: f884fc03
+sample own, SLICES 4, LFO 6, gate down, mode 2: f884fc03
+sample own, SLICES 4, LFO 6, gate up, mode 0: 4c5b9dc2
+sample own, SLICES 4, LFO 6, gate up, mode 1: 3c200c0b
+sample own, SLICES 4, LFO 6, gate up, mode 2: 3c200c0b
+sample own, SLICES 4, LFO 6, sample, mode 0: efcb9c3a
+sample own, SLICES 4, LFO 6, sample, mode 1: 1e5f4fda
+sample own, SLICES 4, LFO 6, sample, mode 2: 1e5f4fda
+sample own, SLICES 4, LFO 6, pitch, mode 0: 58425cc7
+sample own, SLICES 4, LFO 6, pitch, mode 1: c26d6a17
+sample own, SLICES 4, LFO 6, pitch, mode 2: c26d6a17
+sample own, SLICES 4, LFO 6, steal, same track, mode 0: 7803e7f3
+sample own, SLICES 4, LFO 6, steal, same track, mode 1: d859a081
+sample own, SLICES 4, LFO 6, steal, same track, mode 2: e8451167
+sample own, SLICES 4, LFO 6, steal, another, mode 0: 7803e7f3
+sample own, SLICES 4, LFO 6, steal, another, mode 1: a74decbf
+sample own, SLICES 4, LFO 6, steal, another, mode 2: a74decbf
+sample own, SLICES 4, LFO 6, sample, a later slice, mode 0: ff743e96
+sample own, SLICES 4, LFO 6, sample, a later slice, mode 1: 62c58885
+sample own, SLICES 4, LFO 6, sample, a later slice, mode 2: 62c58885

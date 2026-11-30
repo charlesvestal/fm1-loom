@@ -467,9 +467,10 @@ int synth_voices_used(const synth_t *s);
 /* the slice engine's newest playing voice on a track (the picture): its slice (0-based) and the position in
  * the sample; 0 when none plays. Called from the main loop: a racy read of the voices, for the screen only */
 int synth_slice_now(const synth_t *s, int trk, int *slice, int32_t *pos);
-extern const uint8_t *synth_cuts[NTRK];           /* each track's own slice points (sample.h cuts_t: a lane's values), 0
-                                                    * none. Changed, and what they point at, only while no render runs
-                                                    * on either core (cuts.c), smp_gen bumped with them */
+extern const uint8_t *synth_cuts[NTRK + 1];           /* each track's own slice points (sample.h cuts_t: a lane's values), 0
+                                                    * none (the last always: no track's). Changed, and what they point at, only
+                                                    * while no render runs on either core (cuts.c); a voice reads them as it
+                                                    * starts a slice */
 /* tulle's grains sounding on a track (the picture): each one's place in the sample and its level now (its window times
  * the voice's envelope, 0..255), at most max; how many */
 int synth_tulle_grains(const synth_t *s, int trk, int32_t *pos, uint8_t *lvl, int max);
