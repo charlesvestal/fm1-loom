@@ -942,6 +942,370 @@ static void custom_slice_tests(void)
     breaks_attach();
     reset();
 }
+/* ---- a track's own slice points (synth_cuts: a lane's values in the project) */
+static cuts_t tp_lane[2];
+static void trk_cuts(int t, const smp_t *s, const uint16_t *f, int n)   /* as cuts.c engine_cuts_set; n 0: none */
+{
+    memset(&tp_lane[t], 0xFF, sizeof tp_lane[t]);
+    tp_lane[t].v[0] = (uint8_t)n;
+    tp_lane[t].v[1] = s ? smp_check(s) : 0;
+    for (int k = 1; k < n; k++) {
+        tp_lane[t].v[2 * k] = (uint8_t)f[k];
+        tp_lane[t].v[2 * k + 1] = (uint8_t)(f[k] >> 8);
+    }
+    synth_cuts[t] = n ? tp_lane[t].v : 0;
+    smp_changed();
+}
+static void slice_trk(int smp, int v)
+{
+    reset();
+    sound_default(par[0], EG_SLICE);
+    par[0][TP_E1] = (uint8_t)smp;
+    par[0][TP_E2] = (uint8_t)v;
+    par[0][TP_A] = 0;
+    par[0][TP_S] = par[0][TP_R] = 127;
+}
+static float gen_soft(int i) { return (float)(20000.0 * sin(6.283185307179586 * (i % 256) / 256.0)); }
+/* what sbuf holds (note's 0.5 s on "x" with G as the track's points): "y", which has them as its own, plays the same? */
+static int as_own(int note)
+{
+    static float ref[22050];
+    int a, b;
+    memcpy(ref, sbuf, sizeof ref);               /* (what the caller rendered) */
+    slice_trk(smp_factory() + 1, SL_CUSTOM);
+    a = slice_run(note, 0.5f, &b, 1);
+    return a > 0 && peak_of(ref, b) > 0.01f && !memcmp(ref, sbuf, (size_t)b * sizeof ref[0]);
+}
+static void track_points_tests(void)
+{
+    static const uint16_t F[5] = {0, 8192, 24576, 32768, 49152}, G[3] = {0, 20001, 50003}, E[8] = {0, 8192, 16384, 24576,
+                                                                                  32768, 40960, 49152, 57344};
+    const int root = 60;
+    int n, ok, k, fa = smp_factory();
+    const smp_t *a, *b;
+    printf("-- a track's own slice points\n");
+    cuts_set(F, 5);                              /* "x" with five points of its own, "y" the same audio with G's */
+    bank_reset();
+    bank_add("x", gen_sections, 8 * SL_SEC, root, 0, SMP_RATE);
+    cuts_set(G, 3);
+    bank_add("y", gen_sections, 8 * SL_SEC, root, 0, SMP_RATE);
+    cuts_set(F, 0);
+    bank_add("z", gen_sections, 8 * SL_SEC, root, 0, SMP_RATE);
+    bank_seal();
+    bank_attach();
+    ok = smp_user_scan() == 3;
+    a = smp_get(fa);
+    b = smp_get(fa + 1);
+    ok &= a && b && a->ncut == 5 && b->ncut == 3 && smp_check(a) != smp_check(b);
+    for (k = -2; ok && k < 5; k++) {
+        trk_cuts(0, a, G, 3);
+        slice_trk(fa, SL_CUSTOM);
+        slice_run(root + k, 0.5f, &n, 1);
+        ok = sl_slice_seen == (k + 3) % 3;
+        trk_cuts(0, 0, 0, 0);
+        ok &= as_own(root + k);
+    }
+    check("the track's points play as a sample's own (the same samples), wrapping both ways", ok);
+    for (k = 0; k < 4; k++) {                    /* the lane can't be used: the sample's own points, or the 8 */
+        static float ref[22050];
+        int same;
+        slice_trk(fa, SL_CUSTOM);
+        trk_cuts(0, 0, 0, 0);
+        slice_run(root + 4, 0.5f, &n, 1);
+        memcpy(ref, sbuf, sizeof ref);
+        slice_trk(fa, SL_CUSTOM);
+        trk_cuts(0, k ? a : b, G, 3);            /* 0: another sample's */
+        if (k == 1)
+            tp_lane[0].v[0] = 33;
+        if (k == 2)
+            tp_lane[0].v[4] = tp_lane[0].v[2], tp_lane[0].v[5] = tp_lane[0].v[3];
+        if (k == 3)
+            tp_lane[0].v[1] ^= 0x80;
+        slice_run(root + 4, 0.5f, &n, 1);
+        same = sl_slice_seen == 4 && peak_of(ref, n) > 0.01f && !memcmp(ref, sbuf, (size_t)n * sizeof ref[0]);
+        check(k == 0 ? "another sample's points are left alone: the sample's own play" : k == 1 ? "(a bad count too)" :
+              k == 2 ? "(two starts the same too)" : "(a check that differs too)", same);
+    }
+    trk_cuts(0, a, G, 3);                        /* chosen away and back; another track has none */
+    slice_trk(fa + 2, SL_CUSTOM);
+    slice_run(root + 7, 0.3f, &n, 1);
+    ok = sl_slice_seen == 7;
+    par[0][TP_E1] = (uint8_t)fa;
+    slice_run(root + 7, 0.3f, &n, 1);
+    ok &= sl_slice_seen == 1;
+    par[0][TP_E1] = (uint8_t)(fa + 2);
+    slice_run(root + 7, 0.3f, &n, 1);
+    ok &= sl_slice_seen == 7;
+    check("another sample plays its 8 even slices, and back on the first one the track's points play again", ok);
+    slice_trk(fa, 1);                            /* 8 even slices: a lock of custom, an LFO, neither */
+    slice_run(root + 7, 0.3f, &n, 1);
+    ok = sl_slice_seen == 7;
+    synth_lock(S, 0, TP_E2, SL_CUSTOM);
+    slice_run(root + 7, 0.3f, &n, 1);
+    ok &= sl_slice_seen == 1;
+    synth_lock(S, 0, TP_E2, (int)LOCK_NONE);
+    par[0][TP_LTYPE] = LT_WAVE;
+    par[0][TP_LSPEED] = 30;
+    par[0][TP_LDEST] = LD_SYNTH;
+    par[0][TP_LX] = 1;
+    par[0][TP_LAMT] = 127;
+    for (k = 0; ok && k < 2; k++) {              /* custom as with no LFO; 8 with one as a track without points */
+        static float ref[22050];
+        for (int lap = 0; lap < 2; lap++) {
+            uint8_t keep[NTP];
+            memcpy(keep, par[0], sizeof keep);
+            trk_cuts(0, k && lap ? 0 : a, G, k && lap ? 0 : 3);
+            reset();
+            memcpy(par[0], keep, sizeof keep);
+            par[0][TP_E2] = k ? 1 : SL_CUSTOM;
+            par[0][TP_LAMT] = !k && lap ? 64 : 127;
+            slice_run(root + 7, 0.3f, &n, 1);
+            if (!lap)
+                memcpy(ref, sbuf, sizeof ref);
+            else
+                ok = peak_of(ref, n) > 0.01f && !memcmp(ref, sbuf, (size_t)n * sizeof ref[0]);
+        }
+    }
+    check("a step's lock of custom plays them, an LFO on slices neither reaches nor leaves them", ok);
+    slice_trk(fa, SL_CUSTOM);                    /* another track's note on the same sample */
+    memcpy(par[1], par[0], sizeof par[0]);
+    synth_note_on(S, 1, root + 4, 100, 0, 5);
+    for (k = 0; k < 11; k++)
+        block(32, &ok);
+    ok = synth_slice_now(S, 1, &n, &sl_pos_seen) && n == 4;
+    synth_note_off(S, 1, 5);
+    check("another track with the sample plays the sample's own", ok);
+    trk_cuts(0, a, G, 3);                        /* the bank sent again in another order: found by the sample's check; a
+                                                  * longer sample of that name: not */
+    for (k = 0; k < 2; k++) {
+        smp_user_drop();
+        cuts_set(F, 0);
+        bank_reset();
+        bank_add("z", gen_sections, 8 * SL_SEC, root, 0, SMP_RATE);
+        bank_add("x", gen_sections, 8 * SL_SEC + k, root, 0, SMP_RATE);
+        bank_seal();
+        bank_attach();
+        ok = smp_user_scan() == 2;
+        slice_trk(fa + 1, SL_CUSTOM);
+        slice_run(root + 7, 0.3f, &n, 1);
+        check(k ? "a sample of its name one sample longer plays its own 8" :
+                  "the bank in another order: the track's points still play on their sample", ok && sl_slice_seen == (k ? 7 : 1));
+    }
+    {   /* the bank replaced while a note plays, the sample in the same place with the same number: none of the old one's */
+        int seen[2] = {0, 0}, fin = 1;
+        for (k = 0; k < 2; k++) {
+            smp_user_drop();
+            bank_reset();
+            bank_add(k ? "new" : "x", gen_sections, k ? 2000 : 8 * SL_SEC, root, 0, SMP_RATE);
+            bank_seal();
+            bank_attach();
+            smp_user_scan();
+            if (!k) {
+                slice_trk(fa, SL_CUSTOM);
+                trk_cuts(0, smp_get(fa), G, 3);
+                par[0][TP_VMODE] = VM_LEGATO;
+                synth_note_on(S, 0, root + 7, 100, 0, 1);
+            }
+            for (int i = 0; i < 9; i++)
+                block(32, &fin);
+            if (!k)
+                synth_slice_now(S, 0, &seen[0], &sl_pos_seen);
+        }
+        synth_note_on(S, 0, root + 7, 100, 0, 2);
+        for (int i = 0; i < 4; i++)
+            block(32, &fin);
+        if (!synth_slice_now(S, 0, &seen[1], &sl_pos_seen))
+            seen[1] = -1;
+        check("a bank replaced under a note: the old sample's match is not kept", fin && seen[0] == 1 && (seen[1] == 7 || seen[1] < 0));
+        synth_all_off(S, -1);
+    }
+
+    /* edits under a note: a smooth sine (no jump of its own: each jump is a cut's), at every place in its slice and every
+     * voice mode, in blocks that start anywhere in a chunk. No jump past what the fades make, and the voice ends */
+    cuts_set(F, 0);
+    bank_gen(gen_soft, 8 * SL_SEC, root, 0);
+    ok = smp_user_scan() == 1;
+    a = smp_get(fa);
+    {
+        enum { NED = 14 };
+        static const struct { const char *what; uint16_t f[9]; int n; } ED[NED] = {
+            {"its end behind it", {0, 8192, 16384, 16384 + 300, 32768, 40960, 49152, 57344}, 8},
+            {"its end near", {0, 8192, 16384, 16384 + 2100, 32768, 40960, 49152, 57344}, 8},
+            {"its end a little later", {0, 8192, 16384, 24576 + 100, 32768, 40960, 49152, 57344}, 8},
+            {"its end a little sooner", {0, 8192, 16384, 24576 - 100, 32768, 40960, 49152, 57344}, 8},
+            {"its end far later", {0, 8192, 16384, 32000, 32768, 40960, 49152, 57344}, 8},
+            {"its start a little later", {0, 8192, 16384 + 90, 24576, 32768, 40960, 49152, 57344}, 8},
+            {"its start past it", {0, 8192, 24000, 24576, 32768, 40960, 49152, 57344}, 8},
+            {"its start sooner", {0, 8192, 9000, 24576, 32768, 40960, 49152, 57344}, 8},
+            {"a slice before it removed", {0, 16384, 24576, 32768, 40960, 49152, 57344}, 7},
+            {"a slice before it added", {0, 4096, 8192, 16384, 24576, 32768, 40960, 49152, 57344}, 9},
+            {"its own start removed", {0, 8192, 24576, 32768, 40960, 49152, 57344}, 7},
+            {"two slices left", {0, 60000}, 2},
+            {"none (USE SAMPLE'S POINTS)", {0}, 0},
+            {"another slice's end moved", {0, 8192, 16384, 24576, 32768, 40960, 49152, 58000}, 8}};
+        float worst = 0.0f, lim = 0.0f, pk = 0.0f, tail = 0.0f;
+        int usable = 1;
+        int at, mode, e, gate, ended = 1, inside = 1, whole = 1, cases = 0;
+        for (mode = 0; mode < 5; mode++)         /* poly, mono, legato; 3 a mono retrigger just before, 4 a legato switch */
+            for (gate = 0; gate < 2; gate++)
+                for (e = 0; e < NED * 2; e++)
+                    for (at = 0; at < 14; at++) {
+                        /* (slice 3, 2048 samples in 4096 frames: frames in, the last ones in its gate's fade) */
+                        static const int AT[2][14] = {{0, 10, 40, 96, 170, 400, 1000, 2047, 3000, 3900, 3990, 4040, 4070, 4090},
+                                                      {0, 7, 40, 96, 170, 400, 1000, 1500, 1900, 1940, 1968, 2000, 2030, 2058}};
+                        int fin = 1, m, stop = -1, total = AT[gate][at], i, sl = 0, pitch = e / NED;
+                        float jump;
+                        trk_cuts(0, a, E, 8);
+                        slice_trk(fa, SL_CUSTOM);
+                        par[0][TP_E3] = (uint8_t)(pitch ? 71 : 64);   /* (+7: other places, in fractions) */
+                        par[0][TP_E4] = gate ? 64 : 127;
+                        par[0][TP_VMODE] = mode == 0 ? VM_POLY : mode == 1 || mode == 3 ? VM_MONO : VM_LEGATO;
+                        synth_note_on(S, 0, root + 2, 127, 0, 1);
+                        for (n = 0; n < total; n += m) {
+                            m = total - n < 37 ? total - n : 37;
+                            block(m, &fin);
+                            for (i = 0; i < m; i++)
+                                sbuf[n + i] = L[i];
+                        }
+                        if (mode >= 3) {
+                            synth_note_on(S, 0, root + (mode == 3 ? 2 : 5), 127, 0, 2);
+                            block(20, &fin);
+                            for (i = 0; i < 20; i++)
+                                sbuf[n++] = L[i];
+                        }
+                        if (ED[e % NED].n)
+                            trk_cuts(0, a, ED[e % NED].f, ED[e % NED].n);
+                        else
+                            trk_cuts(0, 0, 0, 0);
+                        usable &= !ED[e % NED].n || smp_from(a, synth_cuts[0]) == CUTS_TRK;
+                        for (; n < 70000; n += m) {
+                            m = 29;
+                            block(m, &fin);
+                            for (i = 0; i < m; i++)
+                                sbuf[n + i] = L[i];
+                            if (synth_slice_now(S, 0, &sl, &sl_pos_seen))
+                                inside &= sl_pos_seen >= 0 && sl_pos_seen <= 8 * SL_SEC + 4;
+                            if (stop < 0 && !synth_sounding(S, 0, NVOICE))
+                                stop = n;
+                        }
+                        jump = max_step(sbuf, n);
+                        if (jump > worst)
+                            worst = jump;
+                        if (peak_of(sbuf, n) > pk)
+                            pk = peak_of(sbuf, n);
+                        if (stop > 0) {          /* (and nothing after it) */
+                            float q = peak_of(sbuf + stop + 64, n - stop - 64);
+                            tail = q > tail ? q : tail;
+                        }
+                        if (ended && !(stop > 0 && fin))
+                            printf("    %s, %d frames in, mode %d, gate %d, pitch %d: ends at %d\n", ED[e % NED].what, total, mode,
+                                   gate, pitch, stop);
+                        ended &= stop > 0 && fin;
+                        /* another slice's end, or its own start sooner, moved: it plays on, whole, untouched */
+                        if (mode == 0 && (e % NED == 13 || (e % NED == 7 && total && !gate)) && !pitch &&
+                            abs(stop - (gate ? 2064 : 4096)) > 64) {
+                            if (whole)
+                                printf("    %s at %d: ends at %d\n", ED[e % NED].what, total, stop);
+                            whole = 0;
+                        }
+                        if (mode == 0 && !gate && !pitch && e % NED == 4 && total < 3900 && abs(stop - 2 * (32000 - 16384) / 4) > 64)
+                            whole = 0;           /* its end far later: on to it */
+                        if (mode == 3 && !gate && !pitch && e % NED == 4 && total > 100 && total < 3900 &&
+                            abs(stop - total - 64 - 2 * (32000 - 16384) / 4) > 96)
+                            whole = 0;           /* (struck again just before: the new note, to the new end) */
+                        if (mode == 0 && e % NED == 0 && !pitch && total > 200 && stop > total + 64 + 64) {
+                            printf("    its end behind it, %d frames in, gate %d: ends at %d\n", total, gate, stop);
+                            ended = 0;
+                        }           /* its end behind it: gone within the fade */
+                        if (jump > 0.012f && lim < jump) {
+                            lim = jump;
+                            printf("    %s, %d frames in, mode %d, gate %d, pitch %d: a jump of %.3f\n", ED[e % NED].what,
+                                   total, mode, gate, pitch, (double)jump);
+                        }
+                        cases++;
+                    }
+        printf("    %d edits: peak %.3f, the largest step %.4f\n", cases, (double)pk, (double)worst);
+        check("(each edit's points are ones the sample plays)", usable);
+        check("edits under a note, anywhere in its slice, in every mode: no jump over 0.012 (what the fades make; peak 0.15 or more)",
+              worst < 0.012f && pk > 0.15f);
+        check("each voice is finite and ends, silent after, its position in the sample", ended && inside && tail == 0.0f);
+        check("a slice whose start moved sooner, or another's end, plays whole; one whose end moved far later plays to it", whole);
+    }
+    {   /* the gate turned down behind the position (a fade past its end), then the slice's end moved to where it is, its
+         * gate's end (32 samples, the least) the same before and after */
+        static const uint16_t B[4] = {0, 8192, 16384, 22528};
+        float worst = 0.0f;
+        int fin = 1, moved = 0, ended = 1;
+        for (int d = 0; d < 700; d++) {
+            uint16_t f[4] = {0, 8192, 16384, 22528};
+            int m, sl = 0, at;
+            trk_cuts(0, a, B, 4);
+            slice_trk(fa, SL_CUSTOM);
+            synth_note_on(S, 0, root + 2, 127, 0, 1);
+            for (n = 0; n < 1200 + d; n++) {
+                if (n == 1200)
+                    par[0][TP_E4] = 0;
+                block(1, &fin);
+                sbuf[n] = L[0];
+            }
+            at = synth_slice_now(S, 0, &sl, &sl_pos_seen) ? (int)sl_pos_seen * 4 - 4 : 0;
+            if (at > 16384 + 300 && at < 22528) {
+                f[3] = (uint16_t)at;
+                moved++;
+            }
+            trk_cuts(0, a, f, 4);
+            for (; n < 6000; n += m) {
+                m = 32;
+                block(m, &fin);
+                for (int i = 0; i < m; i++)
+                    sbuf[n + i] = L[i];
+            }
+            ended &= !synth_sounding(S, 0, NVOICE);
+            worst = max_step(sbuf, n) > worst ? max_step(sbuf, n) : worst;
+        }
+        printf("    %d edits about a gate's fade: the largest step %.4f\n", moved, (double)worst);
+        check("an end moved to the position while a gate turned down fades: no jump, and it ends", moved > 60 && ended && fin &&
+              worst < 0.012f);
+    }
+    {   /* 400 edits under sixteen notes, at random places: 2 to 32 slices, from any set to any other */
+        int fin = 1;
+        float worst = 0.0f, pk = 0.0f, last = 0.0f;
+        uint32_t r = 5;
+        slice_trk(fa, SL_CUSTOM);
+        for (k = 0; k < 4000; k++) {
+            uint16_t f[32];
+            int c;
+            r = r * 1103515245u + 12345u;
+            if (k % 7 == 0)
+                synth_note_on(S, 0, 40 + (int)(r >> 8) % 50, 100, 0, (uint32_t)k + 1u);
+            if (k % 10 == 3) {
+                c = 2 + (int)(r >> 12) % 31;
+                for (int i = 0; i < c; i++)
+                    f[i] = (uint16_t)(i * 65536 / c + (i ? (int)(r >> (8 + i % 8)) % 500 : 0));
+                if (r >> 30)
+                    trk_cuts(0, a, f, c);
+                else
+                    trk_cuts(0, 0, 0, 0);
+            }
+            c = 1 + (int)(r >> 20) % 64;
+            block(c, &fin);
+            for (int i = 0; i < c; i++) {
+                worst = fabs_f(L[i] - last) > worst ? fabs_f(L[i] - last) : worst;
+                last = L[i];
+                pk = fabs_f(last) > pk ? fabs_f(last) : pk;
+            }
+        }
+        synth_all_off(S, -1);
+        for (k = 0; k < 1400 && synth_sounding(S, 0, NVOICE); k++)
+            block(64, &fin);
+        printf("    random edits under many notes: peak %.2f, the largest step %.3f\n", (double)pk, (double)worst);
+        check("random edits under many notes: finite, and the voices end", fin && pk > 0.3f && !synth_sounding(S, 0, NVOICE));
+    }
+    trk_cuts(0, 0, 0, 0);
+    bank_ncut = 0;
+    breaks_attach();
+    reset();
+}
 static void slice_tests(void)
 {
     int n, stop, k, ok, root = 60;
@@ -4013,6 +4377,7 @@ int main(void)
     sample_tests();
     slice_tests();
     custom_slice_tests();
+    track_points_tests();
     acid_tests();
     bench();
     bench_char();

@@ -5391,7 +5391,7 @@ static void pic_slice(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
     }
     text_fit(x0, y0 + 2, &FONT_XS, t, w - 76, K_TEXT);
     if (p[TP_E2] == SL_CUSTOM)
-        pt = smp_pts(sm, 0, smp_from(sm, 0));
+        pt = engine_cuts_pts(trk, sm, 0);
     ns = sl_slices(pt, p[TP_E2]);                    /* (read once, the last cut the picture's end: whatever a bank
                                                       * sent meanwhile does to the others, the columns stay within) */
     for (int k = 0; k < ns; k++)

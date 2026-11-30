@@ -2148,13 +2148,25 @@ static __attribute__((noinline)) void smp_run(voice_t *v, float *xl, float *xr, 
  * o[0] the position, o[1] its fraction, o[2] the slice playing, o[3] 1 = done, o[4] 1 = started, o[5] frames
  * into the slice (its fade in), o[6] the switch's fade (0 .. 1 = silent), o[7] a switch waiting: 1 the note's
  * slice from its start (a retrigger), 2 the note's slice at the same place (legato), 3 the end (the gate
- * turned down behind the position), o[8] the gate's end the last time (in the sample) */
+ * turned down behind the position), 4 the end (below), o[8] the gate's end the last time (in the sample)
+ * Its points (c.ex[4]: CUTS_*) are picked at slc_prep only, never between a slice's two ends: again when smp_gen has
+ * moved (o[9], the last one seen: before it plays on, voice_render) or the sample has (o[10], -1 none picked).
+ * When they may have changed under a note (o[11]), a slice that still holds the position, and neither end within reach
+ * of its fade, plays on to its new end. Any other (an end moved near or past the position, its start too, the note's
+ * slice another one now) has nothing to play on to: it is let go (4), over SL_SWITCH frames, in the audio where it is
+ * and with its old gate's fade, to o[12] at most: the old gate's end (the sample's end for 3, already past its gate), 0
+ * not let go. A retrigger or a legato note's switch under way fades the same, then goes on to its slice */
 #define SL_FADE_IN 32.0f                         /* 0.7 ms */
 #define SL_FADE_OUT 96.0f                        /* 2.2 ms */
 #define SL_SWITCH 64.0f                          /* 1.5 ms */
+static smp_pts_t slc_pts(const voice_t *v, const smp_t *sm)
+{
+    return smp_pts(sm, synth_cuts[v->trk % NTRK], (int)v->c.ex[4]);
+}
 static void slc_prep(voice_t *v, const synth_t *s)
 {
     cfg_t *c = &v->c;
+    const float gen = (float)smp_gen;
     int idx = (int)fm_clampf(fm_floorf(c->ek[0] + 0.5f), 0.0f, (float)(smp_slots() - 1));
     const smp_t *sm = smp_get(idx);
     const int own = P(s, v->trk, TP_E2) == SL_CUSTOM;   /* custom (the sample's own points): only the knob or its lock,
@@ -2162,12 +2174,21 @@ static void slc_prep(voice_t *v, const synth_t *s)
     float rate, semi;
     c->stereo = 0;
     c->ex[6] = (float)idx;
+    if (!own || !sm || sm->n < 64u) {
+        c->ex[4] = (float)CUTS_EVEN;
+        v->o[10] = -1.0f;
+    } else if (v->o[9] != gen || v->o[10] != (float)idx) {
+        if (v->o[10] == (float)idx)
+            v->o[11] = 1.0f;
+        v->o[10] = (float)idx;
+        c->ex[4] = (float)smp_from(sm, synth_cuts[v->trk % NTRK]);
+    }
+    v->o[9] = gen;
     if (!sm || sm->n < 64u) {
         c->ex[0] = 0.0f;
         return;
     }
-    c->ex[4] = (float)(own ? smp_from(sm, 0) : CUTS_EVEN);
-    c->ex[7] = (float)(own ? sl_slices(smp_pts(sm, 0, (int)c->ex[4]), SL_CUSTOM) : sl_count((int)(c->ek[1] + 0.5f)));
+    c->ex[7] = (float)(own ? sl_slices(slc_pts(v, sm), SL_CUSTOM) : sl_count((int)(c->ek[1] + 0.5f)));
     rate = sm->bars ? (float)sm->n * s->bpm * (1.0f / (240.0f * SY_SR)) / (float)sm->bars : (float)sm->rate / SY_SR;
     semi = fm_clampf(c->ek[2], 40.0f, 88.0f) - 64.0f + c->pitch_off * 0.01f;
     c->ex[0] = fm_clampf(rate * fm_exp2f(semi * (1.0f / 12.0f)), 0.01f, 8.0f);
@@ -2175,13 +2196,13 @@ static void slc_prep(voice_t *v, const synth_t *s)
     c->ex[2] = (float)sm->root;
     c->ex[3] = 1.0f / (c->ex[0] * SL_FADE_OUT);  /* source samples to the gate's end -> the fade out's gain */
 }
-/* slice k (slc_prep's count and choice in c): its first sample s0 and the gate's end e (out of line: five calls in
+/* slice k (slc_prep's count and points in v->c): its first sample s0 and the gate's end e (out of line: six calls in
  * slc_run, 1..3 of them a sub-block) */
-static __attribute__((noinline)) void slc_bounds(const cfg_t *c, const smp_t *sm, int k, float gate, int32_t *s0,
+static __attribute__((noinline)) void slc_bounds(const voice_t *v, const smp_t *sm, int k, float gate, int32_t *s0,
                                                  int32_t *e)
 {
-    const int ns = (int)c->ex[7];
-    const smp_pts_t pt = smp_pts(sm, 0, (int)c->ex[4]);
+    const int ns = (int)v->c.ex[7];
+    const smp_pts_t pt = slc_pts(v, sm);
     int32_t a = (int32_t)smp_cut_at(pt, sm->n, ns, k), b = (int32_t)smp_cut_at(pt, sm->n, ns, k + 1);
     int32_t g = (int32_t)(gate * (float)(b - a));
     *s0 = a;
@@ -2206,9 +2227,18 @@ static __attribute__((noinline)) void slc_run(voice_t *v, float *xl, float *xr, 
             v->o[4] = 1.0f;
             cur = want;
             pend = 0;
-            sw = fin = fr = 0.0f;
-            slc_bounds(c, sm, cur, gate, &s0, &e);
+            sw = fin = fr = v->o[12] = 0.0f;
+            slc_bounds(v, sm, cur, gate, &s0, &e);
             pos = s0;
+        } else if (v->o[11] > 0.5f && v->o[12] <= 0.0f) {   /* its points may have changed */
+            const int32_t oe = (int32_t)v->o[8];
+            slc_bounds(v, sm, want, gate, &s0, &e);
+            if (pend || want != cur || pos < s0 ||
+                (e != oe && ((float)((e < oe ? e : oe) - pos) - fr) * c->ex[3] < 1.0f)) {
+                v->o[12] = pend == 3 ? (float)sm->n : (float)oe;
+                if (!pend)
+                    pend = 4;
+            }
         } else if (!pend && (want != cur || cur >= ns)) {
             pend = 2;                            /* (a legato note on another slice, the slices turned) */
         }
@@ -2216,40 +2246,45 @@ static __attribute__((noinline)) void slc_run(voice_t *v, float *xl, float *xr, 
     while (!done && i < m) {
         int k, j, req = m - i;
         float lo;
-        if (pend == 3 && sw >= 1.0f) {           /* faded out past a gate turned down: the end */
+        if (pend >= 3 && sw >= 1.0f) {           /* faded out (past a gate turned down; let go): the end */
             done = 1;
             break;
         }
         if (pend && sw >= 1.0f) {                /* faded out: the switch */
             int32_t off = 0;
             if (pend == 2 && cur < ns) {
-                slc_bounds(c, sm, cur, gate, &s0, &e);
+                slc_bounds(v, sm, cur, gate, &s0, &e);
                 off = pos - s0;
             } else {
                 fr = 0.0f;
             }
             cur = want;
-            slc_bounds(c, sm, cur, gate, &s0, &e);
+            slc_bounds(v, sm, cur, gate, &s0, &e);
             pos = s0 + (off > 0 ? off : 0);
             pend = 0;
-            sw = fin = 0.0f;
+            sw = fin = v->o[12] = 0.0f;
             if (pos >= e) {
                 done = 1;
                 break;
             }
         }
-        slc_bounds(c, sm, cur, gate, &s0, &e);
-        if (!pend && pos >= e && cur < ns) {     /* at the gate's end: it has played; or the gate was turned
+        if (v->o[12] > 0.0f) {                   /* (let go: in the audio where it is) */
+            s0 = 0;
+            e = (int32_t)v->o[12];
+        } else {
+            slc_bounds(v, sm, cur, gate, &s0, &e);
+            if (!pend && pos >= e && cur < ns) { /* at the gate's end: it has played; or the gate was turned
                                                   * down behind the position: a fade, then the end */
-            if ((float)e >= v->o[8]) {
-                done = 1;
-                break;
+                if ((float)e >= v->o[8]) {
+                    done = 1;
+                    break;
+                }
+                pend = 3;
             }
-            pend = 3;
+            v->o[8] = (float)e;
+            if (pend == 3)                       /* (meanwhile on into the slice, the gate's fade out of it) */
+                slc_bounds(v, sm, cur, 1.0f, &s0, &e);
         }
-        v->o[8] = (float)e;
-        if (pend == 3)                           /* (meanwhile on into the slice, the gate's fade out of it) */
-            slc_bounds(c, sm, cur, 1.0f, &s0, &e);
         if (pend) {                              /* up to the switch */
             int left = (int)((1.0f - sw) * SL_SWITCH + 0.999f);
             req = left < 1 ? 1 : left < req ? left : req;
@@ -2286,6 +2321,7 @@ static __attribute__((noinline)) void slc_run(voice_t *v, float *xl, float *xr, 
     v->o[5] = fin;
     v->o[6] = sw;
     v->o[7] = (float)pend;
+    v->o[11] = 0.0f;
 }
 static void smp_retrigger(voice_t *v)            /* a mono retrigger: what plays fades out first (smp_run), no click */
 {
@@ -4381,6 +4417,8 @@ static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float
             v->nchunk = (uint8_t)(v->nchunk - 1);
         }
     }
+    if (v->engine == EG_SLICE && v->o[9] != (float)smp_gen && !v->fresh && v_sounding(v))
+        slc_prep(v, s);                      /* (the points or the bank changed: before it plays on) */
     while (i < n) {
         uint32_t m = SY_CHUNK - v->pos;
         if (m > n - i)
