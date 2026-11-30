@@ -55,13 +55,18 @@ const HOOK = `
   let feet = 0;
   foot = () => { feet++; foot0(); };
   // an FM-1 in the page: its bank, and the commands it was sent
-  const fm1 = { bank: null, next: null, log: [], gate: null,
-    async req(cmd, a) {
-      if (this.gate) await this.gate;
+  const fm1 = { bank: null, next: null, log: [], stop: null, garble: false, gone: false,
+    async req(cmd, a) {                            // stop: {cmd, n}: no answer to that command after n of them
       this.log.push(cmd);
+      if (this.gone || (this.stop && this.stop.cmd === cmd && this.stop.n-- <= 0)) throw new Error("The FM-1 stopped answering.");
       const off = a[1] | a[2] << 7 | a[3] << 14;
       if (cmd === 15) return [2, 0, 0, 0, 0, this.bank ? 1 : 0];
-      if (cmd === 17) return [0, 0, 0, 0, 0, ...pack7(this.bank.subarray(off, off + (a[4] | a[5] << 7)))];
+      if (cmd === 17) {
+        const b = this.bank.slice(off, off + (a[4] | a[5] << 7));
+        if (this.garble && off >= BANK_HDR) b[0] ^= 1;
+        return [0, 0, 0, 0, 0, ...pack7(b)];
+      }
+      if (cmd === 11) this.bank = null;              // (as the firmware: its header is erased first)
       if (cmd === 11) this.next = new Uint8Array(BANK_SIZE);
       if (cmd === 12) this.next.set(unpack7(a.slice(4)), off);
       if (cmd === 16) this.next.set(unpack7(a.slice(2)), a[1] * PART);
@@ -70,7 +75,10 @@ const HOOK = `
       return [0, 0];
     },
     retry(cmd, a) { return this.req(cmd, a); } };
-  window.__t = { L: { userBank, keptOf, build, lengthAt, BANK_HDR }, fm1,
+  connect = async () => { if (fm1.gone) throw new Error("No FM-1 running LOOM-8 found."); return fm1; };
+  window.__t = { get ready() { return readOk; }, get working() { return busy; }, get fset() { return fset; },
+    press(id) { const e = document.getElementById(id); e.disabled = false; e.click(); },   // (even when it's off)
+    L: { userBank, keptOf, build, lengthAt, BANK_HDR }, fm1,
     get items() { return items; }, get plan() { return plan; }, get sel() { return cutSel; }, get open() { return items.indexOf(cutIt); },
     get feet() { return feet; }, get dev() { return devImg; },
     set(v) { items = v; fset = []; cutIt = null; readOk = true; link = fm1; devImg = v.length ? build(v, null, cache).img : null; fm1.bank = devImg; fm1.log = []; render(); },
@@ -160,6 +168,156 @@ async function drag(page, from, to, { up = true, steps = 8 } = {}) {
 }
 
 const CROWD = Array.from({ length: 32 }, (_, k) => k * 1500);   // 32 points with an empty place after them
+
+const idle = (page) => page.waitForFunction(() => !window.__t.working);
+const WRITES = [11, 12, 13, 14, 16];
+const writes = (page) => page.evaluate((w) => window.__t.fm1.log.filter((c) => w.includes(c)), WRITES);
+const told = async (page) => `${await page.locator("#status").textContent()}${await page.locator("#alert").textContent()}`;
+const wavFile = (n = 4000) => {
+  const w = Buffer.alloc(44 + 2 * n);
+  w.write("RIFF", 0); w.writeUInt32LE(36 + 2 * n, 4); w.write("WAVEfmt ", 8); w.writeUInt32LE(16, 16); w.writeUInt16LE(1, 20); w.writeUInt16LE(1, 22);
+  w.writeUInt32LE(22050, 24); w.writeUInt32LE(44100, 28); w.writeUInt16LE(2, 32); w.writeUInt16LE(16, 34); w.write("data", 36); w.writeUInt32LE(2 * n, 40);
+  for (let i = 0; i < n; i++) w.writeInt16LE(Math.round(9000 * Math.sin(i / 9)), 44 + 2 * i);
+  return { name: "other.wav", mimeType: "audio/wav", buffer: w };
+};
+
+// after a read that failed: every way to change, send or erase is shut, even pressed although it's off
+async function shut(page, when) {
+  await page.evaluate(() => { window.__t.fm1.log = []; });
+  const off = await page.evaluate(() => [window.__t.ready, window.__t.items.length, window.__t.fset.length, window.__t.dev,
+    ...["add", "addwt", "factory", "breaks", "send"].map((id) => document.getElementById(id).disabled), document.getElementById("discard").hidden,
+    document.querySelectorAll(".smp, .cuts").length]);
+  check(`${when}: nothing is shown as if it were on the FM-1, and Add, wavetables, LOOM-8's sounds, the breaks, Send and Discard are off`,
+    same(off, [false, 0, 0, null, true, true, true, true, true, true, 0]), off);
+  const label = await page.locator("#connect").textContent();
+  check(`${when}: the list says to press ${label}, not that it's empty`, (await page.locator("#list").textContent()).startsWith(label));
+  await page.locator("#files").setInputFiles(wavFile());                       // Add, and a Replace whose file was still being picked
+  await page.locator("#wtfiles").setInputFiles(wavFile(2048));
+  await page.evaluate(() => {
+    for (const el of [document.body, document.getElementById("list")]) {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(["x"], "drop.wav"));
+      el.dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true }));
+    }
+  });
+  for (const id of ["factory", "breaks", "send"]) await page.evaluate((k) => window.__t.press(k), id);
+  await page.waitForTimeout(300);
+  check(`${when}: files, a drop, wavetables, LOOM-8's sounds, the breaks and Send change nothing and send nothing`,
+    await page.evaluate(() => window.__t.items.length + window.__t.fset.length + window.__t.fm1.log.length) === 0);
+}
+
+// reads and sends that fail. Each starts on a page of its own
+async function failures() {
+  console.log("reads and sends that fail");
+  const start = async () => {                        // "beat" with five slices and a table, read from the FM-1
+    const page = await open();
+    await page.evaluate(() => { window.__t.items.pop(); window.__t.items[0].cuts = [0, 9000, 21000, 34500, 52000];
+      window.__t.set([...window.__t.items]); document.getElementById("connect").textContent = "Read again"; });
+    return page;
+  };
+  const addPoint = async (page) => { await edit(page).click(); await page.locator(".cadd").click(); await page.waitForTimeout(350); };
+  const restored = async (page, want, when) => {
+    await page.evaluate(() => { const f = window.__t.fm1; f.stop = null; f.garble = f.gone = false; });
+    await page.locator("#connect").click();
+    await idle(page);
+    check(`${when}: the next good read brings every sample back, with its points, ready to edit`, same(await cuts(page), want) &&
+      await page.evaluate(() => window.__t.ready && window.__t.items.length === 2) && await page.locator("#add").isEnabled() && await page.locator("#send").isDisabled());
+  };
+
+  for (const [how, trouble] of [["stops part way", { stop: { cmd: 17, n: 12 } }], ["has bad data", { garble: true }], ["isn't answered", { stop: { cmd: 15, n: 0 } }]]) {
+    const page = await start();
+    await addPoint(page);
+    const want = await cuts(page);
+    await page.evaluate((t) => Object.assign(window.__t.fm1, t), trouble);
+    await page.locator("#send").click();
+    await idle(page);
+    const text = await told(page);
+    const label = await page.locator("#connect").textContent();
+    check(`Send works, and the read back ${how}: the page says they were sent, couldn't be read back, and to press ${label}`,
+      /were sent/.test(text) && /read them back/.test(text) && text.includes(`press ${label}`), text);
+    await shut(page, `the read back ${how}`);
+    await restored(page, want, `the read back ${how}`);
+    await page.context().close();
+  }
+  {
+    const page = await open();
+    const bank = await page.evaluate(() => Array.from(window.__t.dev));
+    await page.reload();                             // (nothing read yet)
+    await page.evaluate((b) => { window.__t.fm1.bank = Uint8Array.from(b); window.__t.fm1.stop = { cmd: 17, n: 12 }; }, bank);
+    await page.locator("#connect").click();
+    await idle(page);
+    await shut(page, "the first Connect's read stops");
+    await restored(page, null, "the first Connect's read stops");
+    await page.context().close();
+  }
+  for (const [button, how, trouble] of [["discard", "Discard's read stops", { stop: { cmd: 17, n: 12 } }], ["connect", "Read again finds no FM-1", { gone: true }]]) {
+    const page = await start(), want = await cuts(page);
+    await addPoint(page);
+    await page.evaluate((t) => Object.assign(window.__t.fm1, t), trouble);
+    await page.locator(`#${button}`).click();
+    await idle(page);
+    await shut(page, how);
+    await restored(page, want, how);
+    await page.context().close();
+  }
+  for (const id of ["files", "wtfiles"]) {           // a file still being read when the read fails
+    const page = await start();
+    await page.evaluate(() => {
+      const read = File.prototype.arrayBuffer;
+      const held = new Promise((go) => { window.__go = go; });
+      File.prototype.arrayBuffer = async function () { await held; return read.call(this); };
+    });
+    await page.locator(`#${id}`).setInputFiles(wavFile(id === "files" ? 4000 : 2048));
+    await page.evaluate(() => { window.__t.fm1.gone = true; });
+    await page.locator("#connect").click();
+    await idle(page);
+    const text = await told(page);
+    await page.evaluate(() => window.__go());
+    await page.waitForTimeout(300);
+    check(`a file (#${id}) still being read when the read fails isn't added, and the message stays`,
+      await page.evaluate(() => window.__t.items.length) === 0 && await told(page) === text, await told(page));
+    await page.context().close();
+  }
+  for (const [cmd, n, how] of [[11, 0, "at its start"], [12, 3, "part way"], [16, 1, "in the header"], [13, 0, "at its end"]]) {
+    const page = await start(), first = await cuts(page);
+    await addPoint(page);
+    const want = await cuts(page);
+    await page.evaluate((t) => { window.__t.fm1.stop = t; }, { cmd, n });
+    await page.locator("#send").click();
+    await idle(page);
+    const text = await told(page);
+    check(`Send stops ${how}: every sample and point is still on the page, and it says so and to press Send again`, same(await cuts(page), want) &&
+      await page.evaluate(() => window.__t.items.length) === 2 && /still on this page/.test(text) && /press Send/.test(text), text);
+    await page.evaluate((c) => { window.__t.items[0].cuts = c; window.__t.render(); }, first);
+    check("... Send is on even for what the FM-1 had before (it may not have it now)", await page.locator("#send").isEnabled());
+    check("... Discard and Read again, which would lose them, are off", !await page.locator("#discard").isVisible() && await page.locator("#connect").isDisabled());
+    await page.evaluate(() => { window.__t.fm1.gone = true; });
+    await page.locator("#send").click();
+    await idle(page);
+    check("... Send again with no FM-1: they are still there", same(await cuts(page), first) && await page.locator("#send").isEnabled() &&
+      /still on this page/.test(await told(page)));
+    await page.evaluate((c) => { window.__t.items[0].cuts = c; window.__t.render(); Object.assign(window.__t.fm1, { gone: false, stop: null }); }, want);
+    await page.locator("#send").click();
+    await idle(page);
+    check("... Send again with the FM-1 back: all of it is written and read back", same(await cuts(page), want) && (await told(page)).startsWith("Done") &&
+      await page.locator("#send").isDisabled() && await page.locator("#connect").isEnabled() &&
+      same(await page.evaluate(() => window.__t.L.keptOf(window.__t.fm1.bank)[0].cuts), want));
+    await page.context().close();
+  }
+  {
+    const page = await start(), want = await cuts(page);   // an erase that fails: nothing on the page to lose
+    for (let k = 0; k < 2; k++) await page.locator(".smp .del").first().click();
+    await page.evaluate(() => { window.__t.fm1.stop = { cmd: 14, n: 0 }; });
+    await page.locator("#send").click();
+    await idle(page);
+    const text = await told(page);
+    check("an erase that stops: it says so, and both Send and Read again are on", /may not all be erased/.test(text) && /press Send/.test(text) &&
+      await page.locator("#send").isEnabled() && await page.locator("#connect").isEnabled(), text);
+    await restored(page, want, "an erase that stopped, then Read again (the FM-1 still has them, and Send is off)");
+    check("... and only the erase was ever sent", same(await writes(page), [14]));
+    await page.context().close();
+  }
+}
 
 async function main() {
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
@@ -676,6 +834,7 @@ async function main() {
     }
     await page.context().close();
   }
+  await failures();
   check("no script error, no console error, no other host asked", !trouble.length, trouble.slice(0, 5));
 }
 

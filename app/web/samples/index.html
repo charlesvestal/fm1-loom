@@ -168,7 +168,9 @@
 /*LIB*/
 const $ = (id) => document.getElementById(id);
 const KB = (b) => `${(b / 1024).toFixed(0)} KB`;
-let link = null, busy = false, readOk = false;
+// readOk: the list is the FM-1's, from a whole read (else nothing can be edited or sent); unsure: a Send failed, so
+// the FM-1's samples may be gone (a Send erases the bank's header first) and the list may be the only copy of them
+let link = null, busy = false, readOk = false, unsure = false;
 // the samples in order: kept ({name, n, root, loop, bars, rate, ckb, adpcm, pic}) or new ({name, x, sr, loop, root,
 // rootSet, bars, rate: null, file, isNew, pic}), each with its own slice points or none (cuts: loom_samples.js);
 // devImg: the bank as read (null: empty)
@@ -200,6 +202,7 @@ function replan() {
 }
 function changed() {
   if (!plan || plan.err) return false;
+  if (unsure) return true;
   if (!plan.img || !devImg) return !plan.img !== !devImg;
   if (plan.img.length !== devImg.length) return true;
   for (let i = 0; i < plan.img.length; i++) if (plan.img[i] !== devImg[i]) return true;
@@ -235,7 +238,7 @@ function render(focus = null) {
   const list = $("list");
   list.textContent = "";
   if (!readOk)
-    list.innerHTML = `<div class="empty">${link ? "Reading…" : "Connect to see the samples on the FM-1."}</div>`;
+    list.innerHTML = `<div class="empty">${busy && link ? "Reading…" : `${$("connect").textContent} to see the samples on the FM-1.`}</div>`;
   else if (!items.length)
     list.innerHTML = '<div class="empty">No samples of your own yet. Add some below.</div>';
   items.forEach((it, i) => {
@@ -313,7 +316,7 @@ function foot() {
       (plan.chose && items.some((it) => !it.adpcm && !it.rate) ? `; new samples at ${(plan.chose / 1000).toFixed(plan.chose % 1000 ? 1 : 0)} kHz.` : ".");
   const ch = readOk && changed();
   $("send").disabled = busy || !ch;
-  $("discard").hidden = !ch && !(readOk && plan && plan.err);
+  $("discard").hidden = unsure || !ch && !(readOk && plan && plan.err);
   $("discard").disabled = busy;
   $("add").disabled = busy || !readOk || items.length >= BANK_N;
   $("addwt").disabled = busy || !readOk || items.length >= BANK_N;
@@ -330,7 +333,7 @@ function foot() {
   $("breaksnote").textContent = readOk && !breaksMissing().length ? "The breaks are in the bank." :
     "classic, heat, choke and ecstasy: the slice engine's four breaks (92 KB).";
   $("rate").disabled = busy;
-  $("connect").disabled = busy;
+  $("connect").disabled = busy || (unsure && items.length + fset.length > 0);   // (a read would lose them)
 }
 
 // a wavetable's row: its place (jacquard's U1..), name, frames, its frames drawn side by side; move, remove
@@ -370,6 +373,7 @@ async function addWavetables(list) {
   for (const f of list.slice(0, room)) {
     try {
       const raw = wavetableOf(new Uint8Array(await f.arrayBuffer()), 16);
+      if (busy || !readOk) return;                   // (a read or a send began meanwhile: the list isn't this one's)
       items.push({ name: cleanName(f.name.replace(/\.[^.]*$/, "").replace(/^\d+[_ ]/, "")), n: raw.length, root: 60,
                    loop: null, bars: 0, rate: 22050, flags: E_WT, ckb: new Uint8Array(0), adpcm: raw, isNew: true, file: f.name });
       got++;
@@ -612,6 +616,7 @@ async function addBackups(list) {
   for (const f of list) {
     let bank;
     try { bank = backupBank(new Uint8Array(await f.arrayBuffer())); } catch (e) { bad.push(`${f.name} ${e.message}`); continue; }
+    if (busy || !readOk) return;                     // (as addWavetables)
     const own = bank ? keptOf(bank).filter((it) => !isFactory(it)) : [];
     if (!own.length) { bad.push(`${f.name} holds none of your samples`); continue; }
     for (const it of own) {
@@ -630,6 +635,7 @@ async function addBackups(list) {
   const t = (parts.length ? parts.join(", ") + "." : "") +
     (tooMuch ? " They don't all fit: remove the ones you don't need, then press Send to the FM-1." :
      added ? " Press Send to the FM-1 to put them there." : "");
+  if (busy || !readOk) return;
   if (bad.length) fail(`${bad.join(". ")}.${t ? " " + t : ""}`); else say(t);
   render();
 }
@@ -638,6 +644,7 @@ async function addFiles(list, at = -1) {
   const backups = list.filter((f) => /\.loom8$/i.test(f.name));
   if (backups.length) {
     await addBackups(backups);
+    if (busy || !readOk) return;
     list = list.filter((f) => !backups.includes(f));
     if (!list.length) return;
     at = -1;
@@ -654,6 +661,7 @@ async function addFiles(list, at = -1) {
         file: f.name, isNew: true });
     } catch (_) { bad.push(f.name); }
   }
+  if (busy || !readOk) return;                       // (as addWavetables)
   if (at >= 0 && got.length) {
     if (items[at] === cutIt) { cutIt = got[0]; cutSel = 0; }   // (the slice editor stays open, on the new audio)
     items[at] = got[0];
@@ -682,7 +690,8 @@ async function getFactory() {
 async function addFactory() {
   if (busy || !readOk) return;
   let f;
-  try { f = await getFactory(); } catch (e) { fail(e.message); return; }
+  try { f = await getFactory(); } catch (e) { if (!busy && readOk) fail(e.message); return; }
+  if (busy || !readOk) return;                       // (as addWavetables)
   if (!factoryMissing(fset, f).length) { say("LOOM-8's sounds are already in the bank."); return; }
   const kept = items.filter((it) => it.adpcm), fresh = items.filter((it) => !it.adpcm);
   if (fresh.length) { fail("Send or discard the new samples first, then add LOOM-8's sounds."); return; }
@@ -726,9 +735,10 @@ async function addBreaks() {
       const r = await fetch(`breaks/${name}.wav`);
       if (!r.ok) throw new Error(name);
       const { rate, x } = readWav(new Uint8Array(await r.arrayBuffer()));
+      if (busy || !readOk) return;                   // (as addWavetables)
       items.push({ name, x, sr: rate, loop: null, root: 53, rootSet: true, bars, rate: 16000, file: `${name}.wav`, isNew: true });
     }
-  } catch (e) { fail(`Couldn't fetch the breaks (${e.message}). Check the connection and try again.`); render(); return; }
+  } catch (e) { if (busy || !readOk) return; fail(`Couldn't fetch the breaks (${e.message}). Check the connection and try again.`); render(); return; }
   say(`${want.length === 4 ? "The four breaks" : want.map(([n]) => n).join(", ")} added: send them to the FM-1.`);
   render();
 }
@@ -743,23 +753,28 @@ async function connect() {
   if (!res.link) throw new Error(notFound(res));
   return res.link;
 }
-async function readAll() {
-  const bar = $("progress");
+function forget() {                                  // what the FM-1 holds isn't known until a whole read
+  readOk = false;
   items = [];
   fset = [];
   devImg = null;
+  roomNote = "";
+}
+async function readAll() {                           // all of it, or it throws and nothing is taken over
+  const bar = $("progress");
+  forget();
   bar.hidden = false;
   try {
     const img = await readBank(link, (f) => { bar.value = f * 100; sayPct("Reading the samples", f); });
-    if (img) {
-      const kept = keptOf(img);
-      items = kept.filter((it) => !isFactory(it));
-      fset = kept.filter(isFactory);
-      devImg = build(kept).img;                    // (the same bytes: what Send compares with)
-    }
+    if (img && crc32(img.subarray(BANK_HDR)) !== parseHeader(img).crc)
+      throw new Error("The samples from the FM-1 arrived damaged. Check the cable and try again.");
+    const kept = img ? keptOf(img) : [], same = img ? build(kept).img : null;   // (the same bytes: what Send compares with)
+    items = kept.filter((it) => !isFactory(it));
+    fset = kept.filter(isFactory);
+    devImg = same;
+    readOk = true;
+    unsure = false;
   } finally { bar.hidden = true; }
-  roomNote = "";
-  readOk = true;
 }
 
 async function run(fn) {
@@ -771,7 +786,7 @@ async function run(fn) {
 }
 async function readFromDevice() {
   say("Connecting…");
-  readOk = false;
+  forget();
   if (!link) link = await connect();
   render();
   say("Reading the samples…");
@@ -788,14 +803,24 @@ $("send").onclick = () => {                          // (the slice points may ha
   if (!$("send").disabled) run(sendAll);
 };
 async function sendAll() {
-  const bar = $("progress");
-  say(plan.img ? "Sending…" : "Erasing the samples…");
-  bar.hidden = false;
-  bar.value = 0;
-  try { await sendBank(link, plan.img, (f) => { bar.value = f * 100; sayPct("Sending", f); }); }
-  finally { bar.hidden = true; }
+  const bar = $("progress"), img = plan.img;
+  try {
+    if (unsure) { say("Connecting…"); link = await connect(); }   // (the cable may have been out: the list is kept)
+    say(img ? "Sending…" : "Erasing the samples…");
+    bar.hidden = false;
+    bar.value = 0;
+    unsure = true;                                   // (until it is all there)
+    await sendBank(link, img, (f) => { bar.value = f * 100; sayPct("Sending", f); });
+    unsure = false;
+  } catch (e) {
+    throw new Error(`${e.message} ${img ? "Your samples are still on this page, but may be gone from the FM-1. Keep " +
+      "this page open, check the cable" : "The samples may not all be erased. Check the cable"}, and press Send to the FM-1 again.`);
+  } finally { bar.hidden = true; }
   say("Reading back…");
-  await readAll();
+  try { await readAll(); } catch (_) {
+    throw new Error(`The samples were ${img ? "sent" : "erased"}, but the page couldn't ${img ? "read them back" : "check"}. ` +
+      `Check the cable, then press ${$("connect").textContent}.`);
+  }
   say(`Done: ${items.length} sample${items.length === 1 ? "" : "s"} on the FM-1` +
       (items.length ? `, user 1 to user ${items.length}` : "") + (fset.length ? `, and LOOM-8's sounds.` : "."));
 }
