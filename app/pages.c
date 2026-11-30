@@ -302,6 +302,14 @@ static struct {
     uint8_t mpick_t, mpick_p, mpick_k;               /* its SEL list's ADD LANE: the track (T1-T8, FX I, FX II, the
                                                       * master), its page (of mod_pages), its knob */
     uint8_t glo_pg;                                  /* the GLO page last visited (GLO opens it again; 0: Mix) */
+    uint32_t sl_keys;                                /* Slices: the keys held that select (bit k) */
+    uint8_t sl_k, sl_zoom, sl_start;                 /* its slice selected (from 0: one for every track, as dsound; past
+                                                      * the last it is the last, sl_now), its picture x1 << sl_zoom,
+                                                      * START FROM's choice (4 << sl_start) */
+    uint8_t sl_new, sl_last;                         /* a key pressed, its slice to be selected once it has played (its
+                                                      * number + 1), and the key whose slice is selected (+ 1; 0: not a
+                                                      * key's) */
+    uint8_t sl_on, sl_fixed;                         /* the page was there the last time; slice 1's "fixed" said */
     uint8_t cat_k, cat_n;                            /* the centre catch: the knob holding at the centre + 1, the
                                                       * detents it still holds for (centre_catch) */
 } ui;
@@ -321,7 +329,8 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
        A_SHIFT, A_LARGE_TYPE, A_CC_IN, A_MOD_VIEW, A_CPU, A_PROJ1, A_PROJ2, A_PROJ3,
        A_MOD_LANE, A_MOD_REMOVE, A_MOD_CLEAR, A_MOD_TRK, A_MOD_PG, A_MOD_KNOB, A_MOD_ADD, A_MOD_LEARN,
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
-       A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
+       A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
+       A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
                                                      * set as A_SLOT_X* are) */   /* (A_SLOT_X*: a slot page's
                                                      * extras; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
 static const char *const ACTION_NAME[NACTIONS] = {
@@ -337,13 +346,14 @@ static const char *const ACTION_NAME[NACTIONS] = {
     "COPY SCENE", "PASTE SCENE", "DUPLICATE SLOT", "KIT FILTER", "SHIFT NOTES", "LARGE TYPE", "CC IN",
     "MOD VIEW", "CPU", "PROJ 1", "PROJ 2", "PROJ 3", "LANE", "REMOVE LANE", "CLEAR LANE", "TRACK", "PAGE", "KNOB",
     "ADD LANE", "LEARN", "SHAPE", "TARGET TRACK", "TARGET PAGE", "TARGET KNOB", "LEARN TARGET", "FX I", "FX II", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
-    "TARGET", "RELEASE", "LOOP", "TARGET", "RELEASE", "LOOP"};
+    "TARGET", "RELEASE", "LOOP", "TARGET", "RELEASE", "LOOP", "ADD POINT", "REMOVE POINT", "START FROM",
+    "USE SAMPLE'S POINTS"};
 _Static_assert(NPROJ == 3, "GLO's list: an action a slot (A_PROJ1..A_PROJ3)");
 static const char *const CLEAR_WHAT[3] = {"notes", "locks", "notes and locks"};
 /* a pick ALGORITHM sets at once (a setting: SEL only leaves the list), as against a choice SEL then carries out */
 static int pick_sets(int a)
 {
-    if (a >= A_SLOT_X1)                              /* (a slot's extras: the last actions, out of the switch's
+    if (a >= A_SLOT_X1 && a < A_SL_ADD)              /* (a slot's extras, the mod envelopes': out of the switch's
                                                       * table) */
         return 1;
     switch (a) {
@@ -668,6 +678,31 @@ static int is_lace(int t) { return t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_
 static int is_tartan(int t) { return t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_TARTAN; }
 static int is_acid(int t) { return t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_ACID; }   /* (its 303's own envelope:
                                                                                          * no Filter env page) */
+/* the Slices page (P_SUB on a slice track), there while its SLICES knob is custom (never a lock's or an LFO's: not a
+ * lock editor's page either). Its sample (0: none, or too short for two slices: no edits), the points in effect at
+ * custom, how many slices and the one selected (from 0) */
+static int slices_on(int t)
+{
+    return t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_SLICE && proj.trk[t].par[TP_E2] == SL_CUSTOM && !ui.lockpg;
+}
+static int sl_page(void) { return ui.page == P_SUB && slices_on(sel_trk()); }
+static const smp_t *cuts_smp(int trk)
+{
+    const smp_t *sm = trk >= 0 && trk < NTRK && proj.trk[trk].par[TP_ENGINE] == EG_SLICE ? smp_get(smp_index(proj.trk[trk].par)) : 0;
+    return sm && sm->n >= 2u * SMP_CUT_MIN ? sm : 0;
+}
+#define SL_ZOOM 4                                    /* x1 << 4 at most */
+typedef struct { const smp_t *s; smp_pts_t pt; int n, k, from; } sl_t;
+static int sl_now(sl_t *v)                           /* 0: no such sample */
+{
+    v->s = cuts_smp(sel_trk());
+    if (!v->s)
+        return 0;
+    v->pt = engine_cuts_pts(sel_trk(), v->s, &v->from);
+    v->n = sl_slices(v->pt, SL_CUSTOM);
+    v->k = ui.sl_k < v->n ? ui.sl_k : v->n - 1;
+    return 1;
+}
 /* a page's name: a drum track's Play page is its Key page, its Filter env page the kit's envelope */
 static const char *page_name_of(int p, int trk)
 {
@@ -685,6 +720,8 @@ static const char *page_name_of(int p, int trk)
         return "Players 3";                          /* (the arp's page 3 is Hold) */
     if (trk < NTRK && p == P_SUB && proj.trk[trk].par[TP_ENGINE] == EG_SAMPLE)
         return "Loop";
+    if (slices_on(trk) && p == P_SUB)
+        return "Slices";
     if (is_knit(trk) && p == P_SUB)                  /* (not "Mix": GLO's Mix is the track's sends, pan, level) */
         return "Levels";
     if (is_rayon(trk) && p == P_KMOD)                /* (knit's Mod page's place: rayon's ops 3 and 4) */
@@ -788,7 +825,7 @@ static int x_page(int t)                             /* the engine has a second 
     return e == EG_RAYON || e == EG_KNIT || e == EG_MIDI || e == EG_ACID || e == EG_TULLE || e == EG_LACE ||
            e == EG_TARTAN || (e == EG_SAMPLE && (m == SM_LOOP || m == SM_PINGPONG)) ||   /* (the
                                                                                      * sample's loop page: looping) */
-           kit_x_page(t);
+           slices_on(t) || kit_x_page(t);
 }
 static int group_n(int g)
 {
@@ -957,7 +994,7 @@ static int tp_page_param(int p, int k, int trk)
         if (p == P_PLAY2)                            /* (a kit has no octave page: the key's sends, as FX's Sends) */
             return k < 2 ? TP_DRUM(key, DP_SEND1 + k) : -1;
     }
-    if (p == P_SUB && !x_page(trk))
+    if (p == P_SUB && (!x_page(trk) || slices_on(trk)))   /* (the Slices page's are the track's points: sl_knobs) */
         return -1;
     if (is_midi(trk) && (p == P_PLAY || p == P_PLAY2)) {   /* MIDI's as they were: volume on Play, the octave alone */
         static const int8_t MP[2][4] = {{TP_VMODE, TP_PORTA, TP_BEND, TP_VOLUME}, {TP_OCT, -1, -1, -1}};
@@ -2123,6 +2160,39 @@ static void mod_knobs(knob_t *k)
         }
     }
 }
+/* the Slices page's: the slice selected, its start as a time in the sample and as a fraction of it (of 65,536: what FINE
+ * turns), the zoom */
+static const char SL_NAME[] = "slice";           /* (the screen reader says the count after it: sp_knob) */
+static void sl_knobs(knob_t *k)
+{
+    static const char *const NM[4] = {SL_NAME, "start", "fine", "zoom"};
+    char t[16], *e;
+    sl_t v;
+    if (!sl_now(&v)) {
+        for (int i = 0; i < 4; i++)
+            kv(&k[i], NM[i], "-", 0, 0);
+        return;
+    }
+    kn(&k[0], NM[0], v.k + 1, 0);
+    k[0].num = v.k;
+    k[0].max = v.n - 1;
+    if (v.k) {
+        uint32_t f = smp_cut_at(v.pt, 65536u, v.n, v.k);
+        uint32_t ms = smp_cut_at(v.pt, v.s->n, v.n, v.k) * 1000u / v.s->rate;   /* (SMP_NMAX * 1000 fits) */
+        e = num_s(ms / 1000u, t);
+        *e++ = '.';
+        for (uint32_t q = 100u, i = ms < 10000u ? 3 : ms < 100000u ? 2 : 1; i--; q /= 10u)   /* (four digits) */
+            *e++ = (char)('0' + ms / q % 10u);
+        s_cat(e, " s");
+        kv(&k[1], NM[1], t, (int32_t)(f >> 8), 255);
+        kn(&k[2], NM[2], (int32_t)f, 0);
+    } else {
+        kv(&k[1], NM[1], "fixed", 0, 0);
+        kv(&k[2], NM[2], "fixed", 0, 0);
+    }
+    num_s(1u << ui.sl_zoom, s_cat(t, "x"));
+    kv(&k[3], NM[3], t, ui.sl_zoom, SL_ZOOM);
+}
 static void page_knobs(knob_t *k)
 {
     int trk = sel_trk(), p = ui.page;
@@ -2155,6 +2225,10 @@ static void page_knobs(knob_t *k)
     }
     if (steps_page(p) && ui.held && is_seqt(trk)) {
         step_knobs(k);
+        return;
+    }
+    if (sl_page()) {
+        sl_knobs(k);
         return;
     }
     if (trk == AUX_BRAIN && p == P_SUB) {            /* the Follow page: the track whose notes set the chords */
@@ -2866,6 +2940,8 @@ static void page_footer(char *t)
     default:
         if (ui.rec_armed)
             s_cat(t, "KEYS write|OCT skip, back|REC+OCT clear|REC done");
+        else if (sl_page())
+            s_cat(t, "hold a key, OCT+ adds, OCT- removes");
         else if (trk == AUX_BRAIN)
             s_cat(t, ui.page == P_PLAY ? "BLACK route track" : ui.page == P_SUB ? "BLACK the track" : "KEYS chord");
         else if (trk == AUX_PUNCH)
@@ -2914,7 +2990,7 @@ static void enc_line(char *t)
     if (n > 1)                        /* SELECT names what it turns to where that is the point of the page */
         e = s_cat(t, p == P_CHARACTER ? "SELECT insert 2" : p == P_INSERT ? "SELECT sends" : p == P_SENDS ? "SELECT throws" : p == P_ENV ? "SELECT filter"
                      : p == P_LFO ? "SELECT more" : "SELECT page");
-    if (p != P_ARRANGE && p != P_SONG && p != P_THROWS && p < P_MASTER)
+    if (p != P_ARRANGE && p != P_SONG && p != P_THROWS && p < P_MASTER && !sl_page())   /* (Slices: no room) */
         e = s_cat(e, *t ? "|ALGO track" : "ALGO track");
     if (p == P_MOD)
         e = s_cat(e, *t ? "|ALGO lane, track" : "ALGO lane, track");
@@ -2924,7 +3000,7 @@ static void enc_line(char *t)
                         : steps_page(p) && is_seqt(trk) ? "pattern"
                         : (p == P_ENGINE || p == P_PLAY || p == P_ENV) && is_drum(trk) ? "key"
                         : p == P_ENGINE && is_fx(trk) ? "effect"
-                        : p == P_MIX ? "track" : 0;   /* (Engine, Filter, the FX pages: the footer says it) */
+                        : sl_page() ? "slice" : p == P_MIX ? "track" : 0;   /* (Engine, Filter, the FX pages: the footer says it) */
         if (a)
             s_cat(s_cat(e, *t ? "|PRESET " : "PRESET "), a);
     }
@@ -3157,9 +3233,10 @@ static void draw_footer_as(void)
 /* the help cards: a button held alone for a second says what it does on this page */
 #define PG(p) (1ull << (p))                          /* (more than 32 pages: 64 bits) */
 #define PG_ANY (~0ull)
+#define PG_SLICES PG(63)                             /* (P_SUB as the Slices page) */
 #define PG_STEPS (PG(P_STEPS) | PG(P_BAR))
 #define PG_SOUND (PG(P_ENGINE) | PG(P_PLAY) | PG(P_PLAY2) | PG(P_SUB) | PG(P_OSC2) | PG(P_KMOD) | PG(P_ENV) | PG(P_ENV2) | PG(P_KITF) | PG(P_FILTER) | \
-                  PG(P_MENV1) | PG(P_MENV2) | \
+                  PG(P_MENV1) | PG(P_MENV2) | PG_SLICES | \
                   PG(P_CHARACTER) | PG(P_INSERT) | PG(P_LFO) | PG(P_LFO2))
 static const struct { uint8_t btn; uint64_t pages; const char *title, *l1, *l2; } CARD[] = {
     {B_SEQ, PG(P_BAR), "Bars", "Hold SEQ and press black key 1-4 to jump to that bar.",
@@ -3170,6 +3247,8 @@ static const struct { uint8_t btn; uint64_t pages; const char *title, *l1, *l2; 
      "then press steps to write them. Hold several to edit them all."},
     {B_EDIT, PG_STEPS, "Lock", "Hold a step and press EDIT, ENV, FX or LFO for its knobs.",
      "Turn one to lock it. Hold SEL and turn it to clear."},
+    {B_EDIT, PG_SLICES, "Slices", "Press a key or turn PRESETS to select a slice.",
+     "Hold its key and press OCT+ to split it, OCT- to remove its start."},
     {B_EDIT, PG_ANY, "Engine", "Press PRESET for the next sound.",
      "Hold EDIT to play the keys or turn ALGORITHM for the engine."},
     {B_ENV, PG(P_MENV1) | PG(P_MENV2), "Mod env", "It moves one knob of the sound from each note's start.",
@@ -3206,14 +3285,17 @@ static const struct { uint8_t btn; uint64_t pages; const char *title, *l1, *l2; 
      "In step record, press to step back."},
     {B_OCTUP, PG_STEPS, "Bar", "Press for the next bar. Hold a step and press to nudge it later.",
      "In step record, press to step on."},
+    {B_OCTDN, PG_SLICES, "Octave", "Press for the keys an octave lower.", "Hold a slice's key and press to remove its start."},
+    {B_OCTUP, PG_SLICES, "Octave", "Press for the keys an octave higher.", "Hold a slice's key and press to split it."},
     {B_OCTDN, PG_ANY, "Octave", "Press for the keys an octave lower.", 0},
     {B_OCTUP, PG_ANY, "Octave", "Press for the keys an octave higher.", 0},
 };
 #define NCARDS (sizeof CARD / sizeof CARD[0])
 static int card_find(int btn)
 {
+    const int pg = sl_page() ? 63 : ui.page;
     for (uint32_t i = 0; i < NCARDS; i++)
-        if (CARD[i].btn == btn && (CARD[i].pages >> ui.page & 1u))
+        if (CARD[i].btn == btn && (CARD[i].pages >> pg & 1u))
             return (int)i;
     return -1;
 }
@@ -3853,6 +3935,18 @@ static void list_build(void)
                      A_KIT_FILTER);
         } else
             list_add(ACTION_NAME[A_FTYPE], fi->names[proj.trk[trk].par[fq] % (fi->hi + 1u)], LK_PICK, A_FTYPE);
+    } else if (sl_page()) {
+        sl_t v;
+        char at[12], from[4];
+        s_cat(at, "-");
+        if (sl_now(&v))
+            num_s((uint32_t)v.k + 1u, s_cat(at, "slice "));
+        num_s(4u << ui.sl_start, from);
+        list_add(ACTION_NAME[A_SL_ADD], at, LK_ACTION, A_SL_ADD);
+        list_add(ACTION_NAME[A_SL_REMOVE], at, LK_ACTION, A_SL_REMOVE);
+        list_add(ACTION_NAME[A_SL_START], from, LK_PICK, A_SL_START);
+        list_add(ACTION_NAME[A_SL_SAMPLE], 0, LK_ACTION, A_SL_SAMPLE);
+        knobs = 0;
     } else if (b == B_EDIT) {
         list_sound(trk);
     } else if (b == B_GLO) {
@@ -3875,6 +3969,8 @@ static void list_build(void)
             int kmod = 0;
             for (int gi = 0; gi < group_n(g); gi++) {
                 const int pg = grp_page(g, gi);
+                if (pg == P_SUB && slices_on(trk))   /* (its knobs are its own page's) */
+                    continue;
                 list_page_section(pg);
                 kmod |= pg == P_KMOD;
                 if (b == B_ENV && (pg == P_MENV1 || pg == P_MENV2))   /* (its target, sustain, loop) */
@@ -4995,17 +5091,20 @@ static void pic_voile(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
 static int8_t smp_col_lo[200], smp_col_hi[200];
 static int smp_col_for = -1;
 static uint32_t smp_col_bank;
-static void smp_columns(int idx, const smp_t *sm, int w)
+#define SLV_W 200                                    /* (the three sample pictures' width) */
+static void smp_columns(int idx, const smp_t *sm, int vw, int vx)   /* SLV_W columns from vx, of vw for the whole sample
+                                                  * (3,200 at most: in 32 bits), kept till others are asked for */
 {
     smp_cache_t c;
-    uint32_t bank = (uint32_t)smp_user_count() << 16 ^ smp_user_bytes();
-    if (idx == smp_col_for && bank == smp_col_bank)
+    const int key = idx | vw << 7 | vx << 19;
+    if (key == smp_col_for && smp_gen == smp_col_bank)
         return;
-    smp_col_for = idx;
-    smp_col_bank = bank;
+    smp_col_for = key;
+    smp_col_bank = smp_gen;
     smp_cache_reset(&c);
-    for (int x = 0; x < w; x++) {
-        int32_t i0 = (int32_t)((uint32_t)x * sm->n / (uint32_t)w), i1 = (int32_t)((uint32_t)(x + 1) * sm->n / (uint32_t)w);
+    for (int x = 0; x < SLV_W; x++) {
+        int32_t i0 = (int32_t)((uint32_t)(vx + x) * sm->n / (uint32_t)vw);
+        int32_t i1 = (int32_t)((uint32_t)(vx + x + 1) * sm->n / (uint32_t)vw);
         float lo = 0.0f, hi = 0.0f;
         for (int32_t i = i0; i < i1 || i == i0; i++) {
             float v = smp_one(&c, sm, i);
@@ -5032,7 +5131,8 @@ static __attribute__((noinline)) void smp_col(int32_t x0, int32_t x, int32_t cy,
 static __attribute__((noinline)) void smp_none(int32_t xm, int32_t cy, int idx)   /* (the three sample pictures') */
 {
     text_c(xm, cy - 16, &FONT_S, smp_name(idx), K_DIM);
-    text_c(xm, cy + 4, &FONT_XS, smp_missing(idx), K_DIM);
+    const char *m = smp_missing(idx);            /* (large type without its faces: the widest reaches the edges) */
+    text_c(xm, cy + 4, text_w(&FONT_XS, m) > 2 * (xm - 4) ? &LFONT_XS : &FONT_XS, m, K_DIM);
 }
 static void pic_sample(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p)
 {
@@ -5050,7 +5150,7 @@ static void pic_sample(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8
     e = note_name(sm->root, e);
     text_fit(x0, y0 + 2, &FONT_XS, t, w - 70, K_TEXT);
     text_r(x0 + w, y0 + 2, &FONT_XS, MODE_ARROW[mode], K_DIM);
-    smp_columns(idx, sm, w > 200 ? 200 : w);
+    smp_columns(idx, sm, SLV_W, 0);
     {
         float n = (float)sm->n, s0 = (float)p[TP_E2] * (1.0f / 127.0f), s1;
         int32_t xa, xb, la = -1, lb = -1;
@@ -5340,7 +5440,7 @@ static void pic_tulle(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
         s_cat(num_i(ms, e), " ms");
         text_r(x0 + w, y0 + 2, &FONT_XS, t, K_DIM);
     }
-    smp_columns(idx, sm, w);
+    smp_columns(idx, sm, SLV_W, 0);
     {
         float n = (float)sm->n, pos = (float)p[TP_E2] * (1.0f / 127.0f), spr = (float)p[TP_E3] * (0.5f / 127.0f);
         float ms = 10.0f * fm_exp2f((float)p[TP_X1] * (5.643856f / 127.0f));
@@ -5370,67 +5470,141 @@ static void pic_tulle(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
     }
 }
 /* the slice engine: the loop's waveform cut by its slice lines (where it plays them: smp_cut_at), each slice's gated
- * part drawn and what the gate leaves out faint; the slice playing tinted and bright, a line where it plays; a dot on slice 1 (the root's).
- * Above: the loop's name and bars (or its own speed), the count or the slice playing */
-static void pic_slice(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p, int trk)
+ * part drawn and what the gate leaves out faint; what plays tinted and bright (its own start and end: an edit since
+ * moves neither), a line where it plays; a dot on slice 1 (the root's). Above: the loop's name and bars (or its own
+ * speed), the count or the slice playing. The Slices page's: the slice selected shaded, its start a line with a dot, and
+ * of x2 .. x16 the part around it, an arrow at a side where there is more; above, "edited" (the track has its own
+ * points) and "5 of 11". Its view moves by quarters of the picture, so the start moves in it as it is turned and few
+ * turns decode another part */
+typedef struct {
+    const smp_t *sm;
+    smp_pts_t pt;
+    int idx, ns, from, sel, sl;                      /* the slice selected, the one playing (its start is in it), -1 none */
+    int32_t vw, vx, px, a, b;                        /* the whole sample's columns, the first one shown; in the picture:
+                                                      * the position (-1: none in it), what plays (b 0: nothing) */
+    int16_t cx[SMP_NCUT + 1u];                       /* each cut's column in the picture, the end's too */
+} slv_t;
+static int32_t slv_col(const slv_t *v, int32_t at)   /* sample at's column: a cut's, where it is one */
 {
-    int idx = smp_index(p), ns, sl = -1, on;
-    const smp_t *sm = smp_get(idx);
-    smp_pts_t pt = {0, 0};
-    uint8_t cx[SMP_NCUT + 1u];                       /* each cut's column, the end too (w, 200 at most) */
-    int32_t wy = y0 + 20 + LARGE, wh = h - 22, cy = wy + wh / 2, pos = 0, px = -1;
+    for (int k = 0; k <= v->ns; k++)
+        if ((int32_t)smp_cut_at(v->pt, v->sm->n, v->ns, k) == at)
+            return v->cx[k];
+    return (int32_t)((float)at * (float)v->vw / (float)v->sm->n) - v->vx;
+}
+static uint32_t slv_make(slv_t *v, const uint8_t *p, int trk)   /* what the picture shows: all of it is in the hash */
+{
+    const int page = ui.page == P_SUB, e2 = page ? SL_CUSTOM : p[TP_E2];
+    uint32_t h = 0;
+    synth_slice_t q;
+    v->idx = smp_index(page ? proj.trk[trk].par : p);   /* (the page's: the knob's, as its edits are for) */
+    v->sm = smp_get(v->idx);
+    if (!v->sm)
+        return h;
+    v->pt.n = 0;
+    v->from = CUTS_EVEN;
+    if (e2 == SL_CUSTOM)
+        v->pt = engine_cuts_pts(trk, v->sm, &v->from);
+    v->ns = sl_slices(v->pt, e2);                /* (read once, the last cut the picture's end: whatever a bank sent
+                                                  * meanwhile does to the others, the columns stay within) */
+    v->sel = v->sl = v->px = -1;
+    v->a = v->b = v->vx = 0;
+    v->vw = SLV_W;
+    if (page && cuts_smp(trk)) {
+        v->sel = ui.sl_k < v->ns ? ui.sl_k : v->ns - 1;
+        v->vw <<= ui.sl_zoom;
+        v->vx = clampi((int)smp_cut_at(v->pt, (uint32_t)v->vw, v->ns, v->sel) - SLV_W * 3 / 8, 0, v->vw - SLV_W) /
+                (SLV_W / 4) * (SLV_W / 4);
+    }
+    for (int k = 0; k < v->ns; k++)
+        h = hash_u(h, (uint32_t)(v->cx[k] = (int16_t)((int32_t)smp_cut_at(v->pt, (uint32_t)v->vw, v->ns, k) - v->vx)));
+    v->cx[v->ns] = (int16_t)(v->vw - v->vx);
+    if (engine_slice_at(trk, &q) && q.smp == v->idx) {
+        while (v->sl + 1 < v->ns && (int32_t)smp_cut_at(v->pt, v->sm->n, v->ns, v->sl + 1) <= q.a)
+            v->sl++;
+        v->a = slv_col(v, q.a);
+        v->b = slv_col(v, q.b);
+        v->px = (int32_t)((float)q.pos * (float)v->vw / (float)v->sm->n) - v->vx;
+        if (v->px >= SLV_W || v->px < 0)
+            v->px = -1;
+        if (v->a >= SLV_W || v->b <= 0)          /* (out of the picture: it is not drawn again for it) */
+            v->a = v->b = 0;
+    }
+    h = hash_u(hash_u(h, (uint32_t)v->px), (uint32_t)v->a << 16 ^ (uint32_t)v->b);
+    h = hash_u(h, (uint32_t)(v->sel + 1) | (uint32_t)(page ? 0 : v->sl + 1) << 8 | (uint32_t)v->ns << 16 |
+                      (uint32_t)v->from << 24 | (uint32_t)page << 28);
+    return hash_u(hash_u(h, (uint32_t)v->vx << 16 | (uint32_t)v->vw), (uint32_t)smp_gen);
+}
+static void slv_tint(int32_t x0, int32_t y, int32_t h, int32_t a, int32_t b, uint16_t c)   /* columns a .. b - 1 in it */
+{
+    a = a < 0 ? 0 : a;
+    b = b > SLV_W ? SLV_W : b;
+    if (b > a)
+        cv_rect(x0 + a, y, b - a, h, c);
+}
+static void pic_slice(int32_t x0, int32_t y0, int32_t h, const uint8_t *p, const slv_t *v)
+{
+    const int page = ui.page == P_SUB;
+    const smp_t *sm = v->sm;
+    const int16_t *cx = v->cx;
+    const int32_t w = SLV_W;
+    int32_t wy = y0 + 20 + LARGE, wh = h - 22, cy = wy + wh / 2, sx = 0;
     int32_t gate = (p[TP_E4] > 127 ? 127 : p[TP_E4]) * 1000 / 127;
     char t[40], *e;
     if (gate < 20)
         gate = 20;                                   /* (as the engine: 2 % at least) */
-    if (w > 200)
-        w = 200;
     if (!sm) {
-        smp_none(x0 + w / 2, cy, idx);
+        smp_none(x0 + w / 2, cy, v->idx);
         return;
     }
     e = s_cat(t, sm->name);
-    if (sm->bars) {
+    if (page) {
+        if (v->from == CUTS_TRK)
+            s_cat(e, ", edited");
+    } else if (sm->bars) {
         e = num_s(sm->bars, s_cat(e, ", "));
         e = s_cat(e, sm->bars > 1 ? " bars" : " bar");
     } else {
         e = s_cat(e, ", own speed");
     }
     text_fit(x0, y0 + 2, &FONT_XS, t, w - 76, K_TEXT);
-    if (p[TP_E2] == SL_CUSTOM)
-        pt = engine_cuts_pts(trk, sm, 0);
-    ns = sl_slices(pt, p[TP_E2]);                    /* (read once, the last cut the picture's end: whatever a bank
-                                                      * sent meanwhile does to the others, the columns stay within) */
-    for (int k = 0; k < ns; k++)
-        cx[k] = (uint8_t)smp_cut_at(pt, (uint32_t)w, ns, k);
-    cx[ns] = (uint8_t)w;
-    on = engine_slice_now(trk, &sl, &pos) && sl >= 0 && sl < ns;   /* (the voice's slice may be an older count's) */
-    if (on) {
-        e = num_s((uint32_t)sl + 1u, s_cat(t, "slice "));
-        num_s((uint32_t)ns, s_cat(e, " of "));
-        px = (int32_t)((float)pos * (float)w / (float)sm->n);
+    if (page ? v->sel >= 0 : v->sl >= 0) {
+        e = num_s((uint32_t)(page ? v->sel : v->sl) + 1u, s_cat(t, page ? "" : "slice "));
+        num_s((uint32_t)v->ns, s_cat(e, " of "));
     } else {
-        s_cat(num_s((uint32_t)ns, t), " slices");
+        s_cat(num_s((uint32_t)v->ns, t), " slices");
     }
-    text_r(x0 + w, y0 + 2, &FONT_XS, t, on ? K_TEXT : K_DIM);
-    smp_columns(idx, sm, w);
-    if (on)
-        cv_rect(x0 + cx[sl], wy, cx[sl + 1] - cx[sl], wh, K_TINT);
+    text_r(x0 + w, y0 + 2, &FONT_XS, t, page || v->sl >= 0 ? K_TEXT : K_DIM);
+    smp_columns(v->idx, sm, v->vw, v->vx);
+    if (v->sel >= 0) {
+        slv_tint(x0, wy, wh, cx[v->sel], cx[v->sel + 1], K_PANEL2);
+        sx = cx[v->sel];
+    }
+    slv_tint(x0, wy, wh, v->a, v->b, K_TINT);
     cv_rect(x0, cy, w, 1, K_LINE);
     for (int32_t x = 0, k = 0; x < w; x++) {
-        while (x >= cx[k + 1])                       /* (k < ns: cx[ns] is w) */
+        while (x >= cx[k + 1])                       /* (k < ns: cx[ns] is w or more) */
             k++;
-        int32_t a = cx[k], b = cx[k + 1], in = (x - a) * 1000 < gate * (b - a);
-        smp_col(x0, x, cy, wh, !in ? K_FAINT : on && k == sl ? K_NOW : K_DIM);
+        int on = x >= v->a && x < v->b;
+        int32_t a = on ? v->a : cx[k], b = on ? v->b : cx[k + 1], in = (x - a) * 1000 < gate * (b - a);
+        smp_col(x0, x, cy, wh, !in ? K_FAINT : on ? K_NOW : K_DIM);
     }
-    for (int k = 1; k < ns; k++) {                   /* the cuts: a gap through the wave, a tick above and below */
-        cv_rect(x0 + cx[k], wy, 1, wh, K_BG);
-        cv_rect(x0 + cx[k], wy, 1, 3, K_LINE);
-        cv_rect(x0 + cx[k], wy + wh - 3, 1, 3, K_LINE);
+    for (int k = 1; k < v->ns; k++)                  /* the cuts: a gap through the wave, a tick above and below */
+        if (cx[k] >= 0 && cx[k] < w) {
+            cv_rect(x0 + cx[k], wy, 1, wh, K_BG);
+            cv_rect(x0 + cx[k], wy, 1, 3, K_LINE);
+            cv_rect(x0 + cx[k], wy + wh - 3, 1, 3, K_LINE);
+        }
+    if (v->sel >= 0)
+        cv_rect(x0 + sx, wy, 1, wh, K_TEXT);
+    if (v->px >= 0)
+        cv_rect(x0 + v->px, wy, 1, wh, K_TEXT);
+    cv_round(x0 + clampi(sx - 3, 0, w - 6), wy, 6, 6, 3, K_TEXT);   /* slice 1; the page's: the one selected */
+    for (int32_t j = 0; j < 4; j++) {                /* more to its left, to its right */
+        if (v->vx > 0)
+            cv_rect(x0 - 8 + j, cy - j, 1, 2 * j + 1, K_DIM);
+        if (v->vx < v->vw - w)
+            cv_rect(x0 + w + 7 - j, cy - j, 1, 2 * j + 1, K_DIM);
     }
-    if (px >= 0 && px < w)
-        cv_rect(x0 + px, wy, 1, wh, K_TEXT);
-    cv_round(x0, wy, 6, 6, 3, K_TEXT);              /* slice 1 */
 }
 
 /* the drumline: eleven pads, each key's model, the shown one ringed, hits flashing */
@@ -5556,6 +5730,7 @@ static void draw_engine(void)
 {
     int trk = sel_trk(), eg = proj.trk[trk].par[TP_ENGINE] % NENGINE;
     const uint8_t *p = par_now(trk);
+    slv_t slv;
     uint32_t h;
     if (!main_r0)                                    /* (its clock moves once a frame, not once a strip) */
         pic_clock(trk);
@@ -5586,13 +5761,8 @@ static void draw_engine(void)
     }
     if (eg == EG_SAMPLE)                             /* (its loop page's knobs mark the loop) */
         h = hash_u(h, (uint32_t)p[TP_X1] | (uint32_t)p[TP_X2] << 8 | (uint32_t)ui.page << 16);
-    if (eg == EG_SLICE) {                            /* the slice playing and where (a column of the picture) */
-        int sl;
-        int32_t pos;
-        const smp_t *sm = smp_get(p[TP_E1]);
-        if (engine_slice_now(trk, &sl, &pos) && sm)
-            h = hash_u(h, (uint32_t)(sl + 1) | (uint32_t)((float)pos * 200.0f / (float)sm->n) << 8);
-    }
+    if (eg == EG_SLICE)                              /* (its cuts, what plays and where, the Slices page's view) */
+        h = hash_u(h, slv_make(&slv, p, trk));
     if (eg == EG_DRUMLINE) {                         /* the flashes ease out by 0.6 a millisecond (10 a frame at 60
                                                       * frames a second), however often this runs */
         static uint32_t fade_ms, fade_acc;
@@ -5665,7 +5835,7 @@ static void draw_engine(void)
     case EG_RAYON: pic_rayon(20, 24, 200, PIC_H, p, pic_f); break;
     case EG_BELLOWS: pic_organ(20, 24, 200, PIC_H, p, pic_f); break;
     case EG_SAMPLE: pic_sample(20, 24, 200, PIC_H, p); break;
-    case EG_SLICE: pic_slice(20, 24, 200, PIC_H, p, trk); break;
+    case EG_SLICE: pic_slice(20, 24, PIC_H, p, &slv); break;
     case EG_TULLE: pic_tulle(20, 24, 200, PIC_H, p); break;
     case EG_CANE: pic_cane(20, 24, 200, PIC_H, p, pic_f); break;
     case EG_LACE: pic_lace(20, 24, 200, PIC_H, p, pic_f); break;
@@ -6214,8 +6384,8 @@ static void draw_sub(void)
         draw_rayon_fall();
     else if (eg == EG_ACID)
         draw_acid_x();
-    else if (eg == EG_SAMPLE || eg == EG_MIDI || eg == EG_TULLE || eg == EG_LACE || eg == EG_TARTAN)
-        draw_engine();                           /* (the sample's loop page: the waveform, its loop marked; MIDI's
+    else if (eg == EG_SAMPLE || eg == EG_SLICE || eg == EG_MIDI || eg == EG_TULLE || eg == EG_LACE || eg == EG_TARTAN)
+        draw_engine();                           /* (the sample's Loop page: the waveform, its loop marked; Slices; MIDI's
                                                   * knobs 5..8: its eight bars) */
     else
         draw_knit_x();

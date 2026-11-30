@@ -1,0 +1,346 @@
+# the Slices page at its edges: when it is there (the SLICES knob alone, never a lock, an LFO or a lock editor; gone under
+# the user: Engine, whatever took its place), samples missing and too short, long ones, zoom's steps, and OCT elsewhere.
+# The banks: run_tests.sh, cuts-bank (cut, plain: par 17, 18) and cuts-bank-sizes (n100, n200, n300 and a 60 s one of
+# eleven slices with a 12-letter name: par 17 to 20)
+wait 300
+samples build/gen/cuts_bank.bin
+projnew
+spin ALGO 2
+expect trk 3
+param 3 0 7
+param 3 1 17
+param 3 2 3
+param 3 3 64
+param 3 4 127
+param 3 brain 0
+tap EDIT
+# a lock of custom, and an LFO on everything the engine has: no page
+expect pages 3
+lock 3 1 1 e2 custom
+tap PLAY
+wait 60
+expect live3.e2 4
+expect pages 3
+tap PLAY
+expect par3.2 3
+wait 200
+param 3 ltype 1
+param 3 ldest 0
+param 3 lamt 127
+param 3 lx 1
+key 2 down
+wait 300
+expect pages 3
+param 3 2 4
+expect pages 4
+turn SELECT 1
+expect page Slices
+lock 3 1 1 e2 1
+tap PLAY
+wait 60
+expect live3.e2 1
+expect page Slices
+expect sel 1
+expect cuts 3 5
+tap PLAY
+key 2 up
+wait 900
+param 3 lamt 64
+# a lock editor's pages leave it out; MOD's too
+tap SEQ
+press HOME
+release HOME
+tap SEQ
+expect page Steps
+key w0 down
+wait 50
+tap EDIT
+wait 1500
+listen
+turn SELECT 1
+wait 400
+shot lock_play.png
+said step 1, Play
+turn SELECT 1
+wait 400
+said step 1, Play 2
+turn SELECT 1
+wait 400
+said step 1, Engine
+unsaid Slices
+key w0 up
+wait 800
+tap EDIT
+wait 1500
+listen
+tap SEL
+wait 400
+said Engine list. sound. PRESET
+shot edit_list.png
+tap HOME
+param 3 2 3
+tap SEL
+wait 400
+said , 1 of 18
+tap HOME
+param 3 2 4
+wait 20
+tap SEL
+wait 400
+said , 1 of 18
+tap HOME
+# ---- gone under the user: SLICES (undone here), another engine with a page in its place, another track
+param 3 2 3
+expect page Engine
+param 3 2 4
+turn SELECT 1
+expect page Slices
+param 3 2 3
+wait 20
+expect page Engine
+expect pages 3
+spin K2 1
+expect pages 4
+turn SELECT 1
+expect page Slices
+undo
+wait 20
+expect par3.2 3
+expect page Engine
+redo
+wait 20
+turn SELECT 1
+expect page Slices
+param 3 0 10
+wait 20
+expect page Engine
+expect pages 4
+turn SELECT 1
+expect page Sub
+param 3 0 7
+param 3 1 17
+param 3 2 4
+param 3 brain 0
+wait 20
+tap EDIT
+turn SELECT 1
+expect page Slices
+# EDIT held + ALGORITHM: the next engine (kit) has no page two, the one after does
+param 2 0 10
+turn ALGO -1
+expect trk 2
+wait 20
+expect page Engine
+turn SELECT 1
+expect page Sub
+tap EDIT
+turn ALGO 1
+expect trk 3
+turn SELECT 1
+expect page Slices
+turn ALGO 6
+wait 20
+expect page Engine
+turn ALGO -6
+expect trk 3
+tap EDIT
+turn SELECT 1
+expect page Slices
+wait 1500
+listen
+param 3 0 8
+wait 400
+expect page Engine
+said Engine
+param 3 0 7
+param 3 1 17
+param 3 2 4
+param 3 brain 0
+# ---- zoom: one detent of START each time, of 16384 samples (1/128 of the picture): 128, 64, 32, 16, 8
+tap EDIT
+turn SELECT 1
+turn K1 2
+expect sel 3
+expect cut 3 3 6144
+spin K2 1
+expect cut 3 3 6272
+turn K4 1
+expect zoom 2
+spin K2 1
+expect cut 3 3 6336
+turn K4 1
+expect zoom 4
+spin K2 1
+expect cut 3 3 6368
+turn K4 1
+expect zoom 8
+spin K2 1
+expect cut 3 3 6384
+turn K4 1
+expect zoom 16
+spin K2 1
+expect cut 3 3 6392
+turn K4 1
+expect zoom 16
+# the zoom stays for another slice and page, and is not saved
+turn K1 1
+expect zoom 16
+tap SEQ
+tap EDIT
+turn SELECT 1
+expect zoom 16
+# ---- a missing sample, one under 128 samples: "-", edits refused; 200: shown, none can be made; 300: START FROM 4 first
+param 3 1 40
+wait 1500
+listen
+where
+said slice none, start none, fine none, zoom none. stopped, tempo 120, scene 1. empty: fill it on the samples page
+expect sel 0
+shot missing.png
+spin K2 1
+wait 100
+said NO SAMPLE
+spin K1 1
+turn PRESET 1
+spin K4 -1
+expect zoom 16
+key 2 down
+wait 50
+tap OCT+
+wait 60
+said NO SAMPLE
+expect cutlane 3 5
+key 2 up
+tap SEL
+row START FROM
+tap SEL
+wait 60
+said NO SAMPLE
+# (its own points are the other sample's: they can still be removed only with it)
+tap SEL
+row USE SAMPLE'S POINTS
+tap SEL
+wait 60
+said NO SAMPLE
+expect cutlane 3 5
+param 3 1 13
+spin K3 1
+wait 60
+said NO SAMPLE
+param 3 1 17
+cuts 3 clear
+samples build/gen/cuts_sizes.bin
+expect user 4
+expect sel 0
+wait 100
+shot n100.png
+press HOME
+turn K2 1
+release HOME
+wait 60
+said SAMPLE TOO SHORT
+expect lanes 1
+param 3 1 18
+expect cuts 3 8
+expect sel 4
+spin K2 1
+wait 60
+said SAMPLE TOO SHORT
+tap SEL
+row START FROM
+tap SEL
+wait 60
+said SAMPLE TOO SHORT
+expect lanes 1
+param 3 1 19
+spin K2 1
+wait 60
+said TOO SHORT use START FROM 4
+tap SEL
+row ADD POINT
+tap SEL
+wait 60
+said TOO SHORT use START FROM 4
+tap SEL
+row START FROM
+turn ALGO 1
+tap SEL
+wait 60
+said SAMPLE TOO SHORT
+tap SEL
+row START FROM
+turn ALGO -1
+tap SEL
+wait 60
+said 4 SLICES
+expect cuts 3 4
+expect cutsrc 3 track
+tap SEL
+row ADD POINT
+tap SEL
+wait 60
+said SLICE TOO SHORT to split
+expect cuts 3 4
+# its root is C4: key 7 plays slice 1, key 8 slice 2, key 6 the last
+key 7 down
+wait 40
+expect sel 1
+expect slicenow 3 1
+key 7 up
+wait 200
+key 6 down
+wait 40
+expect sel 4
+expect slicenow 3 4
+# two slices at least, and slice 1 stays
+tap OCT-
+tap OCT-
+expect cuts 3 2
+tap OCT-
+wait 60
+said CAN'T REMOVE 2 slices at least
+expect cuts 3 2
+expect sel 2
+key 6 up
+key 7 down
+wait 40
+expect sel 1
+tap OCT-
+wait 60
+said SLICE 1 IS FIXED at the start
+expect cuts 3 2
+key 7 up
+wait 300
+expect keysheld 0
+# ---- the long one: its start in four digits, and every one of its eleven slices
+param 3 1 20
+expect cuts 3 11
+turn K1 9
+turn K1 9
+expect sel 11
+wait 600
+said slice 11 of 11, start 54.01 s
+shot long_11.png
+turn K1 -9
+expect sel 2
+wait 600
+said start 6.042 s
+# ---- OCT elsewhere is as it was: Play (the keys' octave, a key held or not), Steps' bars
+tap EDIT
+turn SELECT 2
+expect page Play
+key 2 down
+wait 40
+tap OCT+
+wait 60
+said OCTAVE +1
+key 2 up
+tap OCT-
+expect cuts 3 11
+tap SEQ
+tap OCT+
+wait 60
+said BAR 2
+tap OCT-
+expect cuts 3 11
+expect keysheld 0

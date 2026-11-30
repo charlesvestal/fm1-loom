@@ -145,9 +145,10 @@ static inline uint16_t smp_rev(int i) { (void)i; return smp_gen; }
 /* an edit (the samples page's: loom_samples.js addCut, moveCut, removeCut, evenCuts) of c's slice k (from 0), for a
  * sample of n: split in half (ADD), its start moved by d of 65,536 as far as its neighbors let it (MOVE), joined to the
  * one before (REMOVE), or all d even slices (START). CE_OK, or why not (c is then not to be used) */
-enum { CE_ADD = 1, CE_REMOVE, CE_MOVE, CE_START, CE_CLEAR };   /* (CLEAR: ui.c) */
-enum { CE_OK, CE_SAME, CE_FIRST, CE_MIN, CE_MAX, CE_SHORT, CE_NOSMP, CE_LANES };   /* nothing to change, slice 1, two
-                                                  * slices, 32, too short; (ui.c) no sample, no lane */
+enum { CE_ADD = 1, CE_REMOVE, CE_MOVE, CE_START, CE_CLEAR, CE_RESET };   /* (CLEAR, RESET: ui.c cuts_change) */
+enum { CE_OK, CE_SAME, CE_FIRST, CE_MIN, CE_MAX, CE_SHORT, CE_NOSMP, CE_LANES, CE_COUNT, CE_ROOM };
+                                         /* nothing to change, slice 1, two slices, 32, too short; (ui.c) no sample, no
+                                          * lane; RESET: another count than the points copied, no room there */
 int cuts_edit(cuts_t *c, int what, int k, int d, uint32_t n);
 
 extern const uint16_t smp_nslots;

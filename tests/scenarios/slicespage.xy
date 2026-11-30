@@ -1,0 +1,740 @@
+# the Slices page (2026-11-30): EDIT's second on a slice track whose SLICES knob is custom. Its controls, its limits and
+# messages, undo, what OCT, HOME, SEL and PRESETS do there, two tracks, the lanes all used, and a save. The saved points
+# are checked (expect cuts, cut, cutsrc, cutlane), not only the screen. slicesedge.xy: samples missing or too short, zoom,
+# and when the page is there; tests/slices_keys.py: the slice a key selects, and held keys; tests/slices_picture.py: the
+# picture. The bank: customslice.xy's, "cut" (par 17, 16384 samples at 22050 Hz: slices at 0, 2048, 6144, 8192 and
+# 12288, root F3, key 0) and "plain" (par 18, the same audio, none)
+wait 300
+samples build/gen/cuts_bank.bin
+projnew
+spin ALGO 2
+expect trk 3
+param 3 0 7
+param 3 1 17
+param 3 2 3
+param 3 3 64
+param 3 4 127
+param 3 brain 0
+tap EDIT
+expect pages 3
+spin K2 1
+expect par3.2 4
+expect pages 4
+expect page Engine
+wait 1500
+listen
+turn SELECT 1
+wait 400
+expect page Slices
+expect sel 1
+expect zoom 1
+said Slices, page 2 of 4
+shot slices_first.png
+where
+said slice 1 of 5, start fixed, fine fixed, zoom x1
+where
+wait 100
+said hold a key, OCT+ adds, OCT- removes. SELECT: page. PRESETS: slice.
+turn SELECT 1
+expect page Play
+turn SELECT 1
+expect page Play_2
+turn SELECT 1
+expect page Engine
+turn SELECT -1
+expect page Play_2
+turn SELECT -2
+expect page Slices
+wait 500
+said Slices
+# ---- KNOB 1 and PRESETS select, without playing, and stop at the ends
+out
+turn K1 1
+expect sel 2
+wait 400
+said slice 2 of 5, start 0.092 s
+turn PRESET 1
+expect sel 3
+wait 400
+said slice 3 of 5, start 0.278 s
+turn PRESET 5
+expect sel 5
+turn K1 1
+expect sel 5
+turn PRESET -1
+expect sel 4
+turn K1 -9
+expect sel 1
+turn PRESET -1
+expect sel 1
+expect voices 0
+expect slicenow 3 0
+expect midi_out 0
+expect par3.1 17
+expect lanes 0
+wait 500
+said start fixed
+# ---- a key plays, and selects its slice: key 2 is G3, slice 3; key 11 is E4, 11 mod 5: slice 2
+key 2 down
+wait 40
+expect sel 3
+expect slicenow 3 3
+wait 300
+said slice 3 of 5, start 0.278 s
+key 2 up
+wait 900
+key 11 down
+wait 40
+expect sel 2
+expect slicenow 3 2
+key 11 up
+wait 900
+expect keysheld 0
+# not MIDI, the sequencer, or a key with SEQ, HOME or SAVE held, or in a list; step record neither
+midi 92 37 64
+wait 40
+expect slicenow 3 3
+expect sel 2
+midi 82 37 00
+wait 900
+step 3 1 1 56 100
+tap PLAY
+wait 100
+expect slicenow 3 4
+expect sel 2
+tap PLAY
+wait 900
+press SEQ
+key 2 down
+wait 60
+expect slicenow 3 3
+expect sel 2
+key 2 up
+release SEQ
+expect page Slices
+wait 900
+expect slicenow 3 0
+press HOME
+tapkey 2
+expect slicenow 3 0
+release HOME
+press SAVE
+key 2 down
+wait 20
+expect slicenow 3 0
+release SAVE
+key 2 up
+wait 100
+expect sel 2
+expect page Slices
+tap SEL
+key 2 down
+wait 60
+expect slicenow 3 3
+expect sel 2
+# (OCT in the list: the keys' octave, as before; the key was pressed in it)
+tap OCT+
+expect cuts 3 5
+tap OCT-
+key 2 up
+wait 100
+tap HOME
+expect page Slices
+wait 900
+# ---- START: 1/128 of what the picture shows; FINE: 1/65536; their stops at the neighbors
+turn K1 1
+expect sel 3
+spin K2 1
+expect cutsrc 3 track
+expect cut 3 3 6272
+wait 400
+said start 0.284 s
+unsaid slice 3
+unsaid fine
+spin K2 -1
+expect cut 3 3 6144
+spin K3 4
+expect cut 3 3 6145
+wait 400
+said fine 24580
+spin K3 -4
+expect cut 3 3 6144
+spin K2 100
+expect cut 3 3 8127
+wait 400
+listen
+spin K2 1
+expect cut 3 3 8127
+wait 400
+said_none
+spin K2 -100
+expect cut 3 3 2113
+spin K2 1
+expect cut 3 3 2241
+turn K4 2
+expect zoom 4
+spin K2 1
+expect cut 3 3 2273
+turn K4 9
+expect zoom 16
+spin K2 1
+expect cut 3 3 2281
+wait 400
+said zoom x16
+spin K3 4
+expect cut 3 3 2282
+# one run of turns of a slice is one undo (START, then FINE), and redo
+turn K4 -9
+expect zoom 1
+wait 1200
+spin K2 2
+spin K3 100
+expect cut 3 3 2563
+undo
+expect cut 3 3 2282
+redo
+expect cut 3 3 2563
+undo
+expect cut 3 3 2282
+expect sel 3
+# ---- HOME + a knob: the point where the sample has it (the points the first edit copied), slice 1, x1
+wait 1200
+listen
+press HOME
+turn K2 1
+release HOME
+wait 100
+expect page Slices
+expect cut 3 3 6144
+said start 0.278 s
+undo
+expect cut 3 3 2282
+press HOME
+turn K3 1
+release HOME
+wait 100
+expect cut 3 3 6144
+said fine 24576
+expect cuts 3 5
+turn K4 3
+press HOME
+turn K4 1
+release HOME
+expect zoom 1
+turn K1 -1
+turn K1 2
+expect sel 4
+press HOME
+turn K1 1
+release HOME
+expect sel 1
+# (a reset right after a turn is an undo of its own)
+turn K1 2
+wait 1200
+spin K2 2
+expect cut 3 3 6400
+press HOME
+turn K2 1
+release HOME
+expect cut 3 3 6144
+undo
+expect cut 3 3 6400
+redo
+turn K1 -2
+# no room at its old place: slice 2's end moved to before slice 3's old start
+turn K1 1
+expect sel 2
+turn K1 1
+expect sel 3
+wait 1200
+spin K2 -30
+expect cut 3 3 2304
+turn K1 -1
+spin K2 -10
+expect cut 3 2 768
+turn K1 1
+spin K2 -10
+expect cut 3 3 1024
+turn K1 -1
+wait 1200
+listen
+press HOME
+turn K2 1
+release HOME
+wait 100
+said CAN'T RESET no room there
+expect cut 3 2 768
+expect sel 2
+undo
+expect cut 3 3 2304
+wait 1200
+press HOME
+turn K2 1
+release HOME
+wait 100
+expect cut 3 2 2048
+# another count: it says so, and nothing changes
+tap SEL
+wait 300
+shot slices_list.png
+said Slices list. ADD POINT slice 2, action, 1 of 4
+row ADD POINT
+tap SEL
+wait 60
+said 6 SLICES
+expect cuts 3 6
+expect sel 3
+expect cut 3 3 2176
+spin K2 1
+expect cut 3 3 2239
+press HOME
+turn K2 1
+release HOME
+wait 100
+said CAN'T RESET the count changed
+expect cut 3 3 2239
+# ---- slice 1: "fixed", said once till another slice is selected
+turn K1 -2
+expect sel 1
+wait 500
+listen
+turn K2 1
+wait 100
+said SLICE 1 IS FIXED at the start
+turn K2 -2
+turn K3 3
+press HOME
+turn K2 1
+release HOME
+wait 100
+unsaid FIXED at
+expect cut 3 2 2048
+expect page Slices
+turn K1 1
+turn K1 -1
+turn K3 1
+wait 100
+said SLICE 1 IS FIXED
+# ---- SEL: START FROM 4, 8, 16, 32; USE SAMPLE'S POINTS; each its own undo; the selection stays, or is the last there is
+tap SEL
+row START FROM
+turn ALGO -1
+tap SEL
+wait 60
+said 4 SLICES
+expect cuts 3 4
+expect cut 3 2 4096
+expect cutsrc 3 track
+tap SEL
+row START FROM
+turn ALGO 1
+tap SEL
+wait 60
+expect cuts 3 8
+tap SEL
+row START FROM
+turn ALGO 1
+wait 200
+said START FROM 16
+tap SEL
+wait 60
+expect cuts 3 16
+tap SEL
+row START FROM
+turn ALGO 5
+tap SEL
+wait 60
+said 32 SLICES
+expect cuts 3 32
+expect cut 3 2 512
+turn K1 31
+expect sel 32
+wait 100
+shot slices_32.png
+tap SEL
+row ADD POINT
+tap SEL
+wait 60
+said NO ROOM 32 slices at most
+expect cuts 3 32
+expect sel 32
+undo
+expect cuts 3 16
+expect sel 16
+redo
+expect cuts 3 32
+expect sel 32
+tap SEL
+row USE SAMPLE'S POINTS
+tap SEL
+wait 60
+said 5 SLICES
+expect cutsrc 3 sample
+expect cuts 3 5
+expect sel 5
+expect lanes 0
+wait 500
+said slice 5 of 5
+tap SEL
+row USE SAMPLE'S POINTS
+tap SEL
+wait 60
+said NOTHING EDITED
+undo
+expect cuts 3 32
+redo
+expect cuts 3 5
+# START FROM has no points it copied: when its count is not the sample's, a reset says so
+tap SEL
+row START FROM
+turn ALGO -5
+tap SEL
+turn K1 -9
+turn K1 1
+wait 1200
+spin K2 1
+expect cut 3 2 4224
+press HOME
+turn K2 1
+release HOME
+wait 100
+said CAN'T RESET the count changed
+expect cut 3 2 4224
+# the count alone changed, by an undo: said too
+turn K1 -9
+tap SEL
+row START FROM
+turn ALGO 1
+tap SEL
+wait 1500
+listen
+press HOME
+tap REC
+release HOME
+wait 500
+said slice 1 of 4
+press HOME
+tap PLAY
+release HOME
+wait 500
+said slice 1 of 8
+tap SEL
+row START FROM
+turn ALGO -1
+tap SEL
+# ---- a key held + OCT: split, and join; it goes on from the one selected, the same key held
+tap SEL
+row USE SAMPLE'S POINTS
+tap SEL
+wait 1500
+listen
+key 2 down
+wait 50
+expect sel 3
+press OCT+
+wait 50
+expect cuts 3 6
+release OCT+
+wait 50
+expect cuts 3 6
+expect cut 3 4 7168
+expect sel 4
+said 6 SLICES
+wait 400
+said slice 4 of 6, start 0.325 s
+tap OCT+
+expect cuts 3 7
+expect cut 3 5 7680
+expect sel 5
+tap OCT-
+expect cuts 3 6
+expect sel 4
+expect cut 3 4 7168
+tap OCT-
+expect cuts 3 5
+expect sel 3
+tap OCT-
+expect cuts 3 4
+expect sel 2
+expect cut 3 3 8192
+# (what plays is its own slice still: from 6144 on)
+key 2 up
+wait 100
+expect keysheld 0
+# each is its own undo; after one the key held is its own slice's again
+undo
+expect cuts 3 5
+expect sel 2
+key 2 down
+wait 50
+expect sel 3
+tap OCT+
+expect sel 4
+undo
+expect cuts 3 5
+tap OCT+
+expect sel 4
+expect cut 3 4 7168
+undo
+expect cuts 3 5
+# KNOB 1 turned while the key is held: OCT is still the key's slice
+turn K1 2
+expect sel 5
+tap OCT+
+expect cuts 3 6
+expect cut 3 4 7168
+expect sel 4
+undo
+key 2 up
+wait 900
+# several keys: the last one pressed of those held, whatever order they are let go in
+key 1 down
+wait 20
+key 3 down
+wait 20
+key 2 down
+wait 40
+expect sel 3
+key 2 up
+wait 20
+tap OCT+
+expect cuts 3 6
+expect cut 3 5 10240
+expect sel 5
+undo
+key 3 up
+wait 20
+tap OCT+
+expect cut 3 3 4096
+expect sel 3
+undo
+key 3 down
+wait 40
+expect sel 4
+key 1 up
+wait 20
+tap OCT-
+expect cuts 3 4
+expect cut 3 4 12288
+expect sel 3
+undo
+key 3 up
+wait 100
+expect cuts 3 5
+expect keysheld 0
+# none held: the keys' octave, as before; a key pressed an octave up selects by its own note (key 0 is 12: 12 mod 5)
+wait 1500
+listen
+tap OCT+
+wait 50
+said OCTAVE +1
+expect cuts 3 5
+key 0 down
+wait 40
+expect sel 3
+expect slicenow 3 3
+key 0 up
+wait 900
+tap OCT-
+tap OCT-
+key 0 down
+wait 40
+expect sel 4
+expect slicenow 3 4
+key 0 up
+tap OCT+
+wait 900
+# a key held, then a list: OCT there is the keys' octave
+key 2 down
+wait 40
+tap SEL
+tap OCT+
+expect cuts 3 5
+tap OCT-
+tap HOME
+key 2 up
+wait 900
+# both OCTs, HOME or SAVE with the key: no second edit
+key 2 down
+wait 40
+press OCT+
+press OCT-
+release OCT-
+release OCT+
+expect cuts 3 6
+undo
+press HOME
+tap OCT+
+release HOME
+expect cuts 3 5
+press SAVE
+tap OCT-
+release SAVE
+expect cuts 3 5
+key 2 up
+wait 900
+# OCT pressed before the key, two buttons at once, and SEQ with the key: no edit
+press OCT+
+key 2 down
+wait 40
+release OCT+
+key 2 up
+wait 900
+expect cuts 3 5
+key 2 down
+wait 40
+press SEQ
+tap OCT+
+release SEQ
+expect cuts 3 5
+key 2 up
+tap OCT-
+wait 900
+expect cuts 3 5
+expect page Slices
+key 2 down
+wait 40
+tap OCT-
+expect cuts 3 4
+expect sel 2
+key 2 up
+wait 900
+undo
+expect cuts 3 5
+# ---- step record: the keys write steps and select nothing, OCT skips and goes back, and no point changes
+turn K1 -9
+turn K1 1
+expect sel 2
+tap REC
+key 3 down
+wait 40
+tap OCT+
+expect cuts 3 5
+expect sel 2
+key 3 up
+wait 60
+expect keysheld 0
+listen
+tap OCT-
+wait 60
+said BACK
+tap REC
+wait 900
+# recording while it plays: a key plays, records and selects, and OCT edits
+tap PLAY
+wait 50
+press REC
+wait 50
+key 3 down
+wait 60
+expect sel 4
+expect slicenow 3 4
+tap OCT+
+expect cuts 3 6
+expect sel 5
+tap OCT-
+expect cuts 3 5
+expect sel 4
+key 3 up
+release REC
+tap PLAY
+wait 900
+expect keysheld 0
+# ---- two tracks with points of their own: the page stays from one to the other, the one selection is at most the last
+param 4 0 7
+param 4 1 18
+param 4 2 4
+param 4 4 127
+param 4 brain 0
+cuts 4 even 4
+turn K1 9
+expect sel 5
+turn ALGO 1
+expect trk 4
+expect page Slices
+expect sel 4
+spin K2 1
+expect cutsrc 4 track
+expect cut 4 4 12416
+expect cut 3 4 8192
+expect cut 3 5 12288
+turn ALGO -1
+expect trk 3
+expect page Slices
+expect sel 5
+spin K2 2
+expect cut 3 5 12544
+expect cut 4 4 12416
+expect cut 4 3 8192
+key 2 down
+wait 40
+expect sel 3
+# (the track changed under a held key: OCT is the keys' octave there)
+turn ALGO 1
+tap OCT+
+expect cuts 4 4
+expect cuts 3 5
+tap OCT-
+key 2 up
+wait 100
+expect keysheld 0
+turn ALGO -1
+# ---- no lane left: refused in the usual words, and nothing changes; with its own lane edits go on
+turn ALGO 1
+tap SEL
+row USE SAMPLE'S POINTS
+tap SEL
+lanefill 96
+expect cutsrc 4 even
+wait 1500
+listen
+spin K2 1
+wait 60
+said NO LANE LEFT clear locks first
+key 2 down
+wait 40
+tap OCT+
+wait 60
+said NO LANE LEFT clear locks first
+key 2 up
+wait 100
+expect cuts 4 8
+expect cutsrc 4 even
+expect lanes 96
+turn ALGO -1
+turn K1 9
+spin K2 1
+expect cut 3 5 12672
+tap SEL
+row ADD POINT
+tap SEL
+expect cuts 3 6
+lanefill 0
+# ---- saved, and loaded after other edits
+expect sel 6
+tap SAVE
+wait 60
+expect dirty 0
+tap SEL
+row START FROM
+tap SEL
+expect cuts 3 4
+reboot
+wait 400
+expect cuts 3 6
+expect cut 3 5 12672
+expect cutsrc 3 track
+expect cut 4 2 2048
+tap EDIT
+turn SELECT 1
+expect page Slices
+expect sel 1
+wait 1500
+where
+said slice 1 of 6
+where
+wait 60
+turn K1 5
+expect sel 6
+shot slices_saved.png
+expect keysheld 0

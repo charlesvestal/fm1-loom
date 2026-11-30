@@ -50,6 +50,12 @@ run cuts-bank-full "$PY" -c "import sys, math; sys.path.insert(0, 'tools'); impo
 x = [int(9000 * math.sin(i * 0.2)) for i in range(1024)]
 open('build/gen/cuts_full.bin', 'wb').write(s.user_bank([('n%d' % k, x, 53, None, 1, 22050) for k in range(31)] +
     [('last', x, 53, None, 1, 22050, 0, [0, 20000, 40000])]))"
+# samples too short to slice (100: none; 200: two slices, but no even four; 300: START FROM 4 alone) and a long one (60 s,
+# eleven slices, a long name) (slicespage.xy, slicesedge.xy, the layout sweep)
+run cuts-bank-sizes "$PY" -c "import sys, math; sys.path.insert(0, 'tools'); import sampleio as s
+def x(n): return [int(12000 * math.sin(i * 0.11) * (1 + (i >> 14 & 3)) / 4) for i in range(n)]
+open('build/gen/cuts_sizes.bin', 'wb').write(s.user_bank([('n100', x(100), 53, None, 1, 22050), ('n200', x(200), 53, None, 1, 22050),
+    ('n300', x(300), 60, None, 1, 22050), ('sea sunrises', x(240000), 60, None, 4, 4000, 0, [k * 5900 + (k & 1) * 700 for k in range(11)])]))"
 # the units' own tests, written beside them (their WAVs in build/host/)
 for t in cuts live synth braids drumline fx seq factory slew mixmute res; do
     run "$t" sh "tests/host/${t}_test.sh"
@@ -120,6 +126,10 @@ fi
 run usb-channels "$PY" tests/usbtracks_check.py "$B/scenarios/usbtracks"
 # the slice engine's picture with a sample's own slice points (customslice.xy's screenshots): the cuts on the stored points
 run custom-slice-picture "$PY" tests/customslice_check.py "$B/scenarios/customslice"
+# the Slices page: the slice a key selects is the one heard, held keys always end; its picture, and Engine's, as the
+# stored points say
+run slices-keys "$PY" tests/slices_keys.py $B/host/loom_host "$B/scenarios/slices_keys"
+run slices-picture "$PY" tests/slices_picture.py $B/host/loom_host "$B/scenarios/slices_picture"
 # every page, engine and type, through the layout audit (tools/layout_sweep.py)
 "$PY" tools/layout_sweep.py build/gen/layout_sweep.xy
 rm -rf "$B/scenarios/layout_sweep" && mkdir -p "$B/scenarios/layout_sweep"

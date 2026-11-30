@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """The layout sweep: a simulator script (tests/run_tests.sh runs it) that turns through every page of every track,
 for each engine, every effect in a track's two slots, LFO type, player and filter type, and every effect of FX I, FX II
-and Master FX. The
+and Master FX, and the Slices page (its bank: run_tests.sh cuts-bank-sizes). The
 simulator's layout audit (app/gfx_loom.c) checks each screen drawn: no label clipped, cut to fit, at the screen's
 edge, overlapping another or crossing a box.
 The numbers of engines, effects and types are read from the headers, so a new one is swept too.
@@ -72,4 +72,24 @@ L += ["spin ALGO -1", "expect trk 1"]                # every track and aux track
 for _ in range(14):
     visit(["EDIT", "ENV", "FX", "LFO", "ARP", "GLO", "HOME", "SEQ"])
     L.append("spin ALGO 1")
+# the Slices page: 11, 2, 8 and 32 slices, a long name and short ones, with the track's own points and without, the
+# first, a middle and the last selected, at each zoom, stopped and playing; its list, its messages, its cards; a missing
+# sample and one too short
+L += ["samples build/gen/cuts_sizes.bin", "projnew", "spin ALGO 2", "expect trk 3", "param 3 0 7", "param 3 2 4",
+      "param 3 4 127"]
+for smp, edits in ((20, ["", "cuts 3 add 1", "cuts 3 even 2", "cuts 3 even 32"]), (19, ["", "cuts 3 even 4"]), (18, [""]),
+                   (17, [""]), (40, [""]), (13, [""])):
+    L += [f"param 3 1 {smp}", "tap EDIT", "wait 40", "turn SELECT 1", "expect page Slices", "wait 40"]
+    for ed in edits:
+        L += [x for x in (ed, "turn K4 -9", "turn K1 -40", "wait 60") if x]
+        for sel in ("turn K1 1", "turn K1 3", "turn K1 40"):
+            L += [x for z in range(5) for x in ("wait 40", "turn K4 1")] + [sel, "turn K4 -9", "wait 40"]
+        L += ["key w4 down", "wait 60", "tap OCT+", "wait 60", "tap OCT-", "wait 60", "key w4 up", "turn K2 2", "wait 60",
+              "turn K1 -40", "tap SEL", "wait 60", "row REMOVE POINT", "tap SEL", "wait 60", "turn K3 1", "wait 60",
+              "press HOME", "turn K2 1", "wait 40", "release HOME", "tap SEL", "row USE SAMPLE'S POINTS", "tap SEL",
+              "wait 60", "tap SEL", "row USE SAMPLE'S POINTS", "tap SEL", "wait 60", "turn K1 1", "press HOME", "turn K2 1",
+              "wait 40", "release HOME"]
+    for b in ("EDIT", "OCT+", "OCT-", "SEL", "SAVE"):
+        L += [f"press {b}", "wait 1000", f"release {b}", "wait 40"]
+    L += ["lanefill 96", "turn K1 1", "turn K2 1", "wait 60", "lanefill 0", "expect page Slices"]
 open(sys.argv[1], "w").write("\n".join(L) + "\n")

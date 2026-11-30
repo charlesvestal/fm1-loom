@@ -5018,7 +5018,7 @@ int synth_sounding(const synth_t *s, int v0, int v1)
             return 1;
     return 0;
 }
-int synth_slice_now(const synth_t *s, int trk, int *slice, int32_t *pos)
+static __attribute__((noinline)) const voice_t *slc_newest(const synth_t *s, int trk)
 {
     int i, best = -1;
     for (i = 0; i < NVOICE; i++) {
@@ -5029,10 +5029,44 @@ int synth_slice_now(const synth_t *s, int trk, int *slice, int32_t *pos)
         if (best < 0 || v->age > s->v[best].age)
             best = i;
     }
-    if (best < 0)
+    return best < 0 ? 0 : &s->v[best];
+}
+int synth_slice_now(const synth_t *s, int trk, int *slice, int32_t *pos)
+{
+    const voice_t *v = slc_newest(s, trk);
+    if (!v)
         return 0;
-    *slice = (int)s->v[best].o[2];
-    *pos = (int32_t)s->v[best].o[0];
+    *slice = (int)v->o[2];
+    *pos = (int32_t)v->o[0];
+    return 1;
+}
+#ifdef PLAT_HOST
+int synth_held(const synth_t *s)                 /* (the simulator's) */
+{
+    int n = 0;
+    for (int i = 0; i < NVOICE; i++)
+        n += s->v[i].amp.stage != ENV_OFF && (s->v[i].held || (s->v[i].steal_phase == 1 && s->v[i].pend_held));
+    return n;
+}
+#endif
+int synth_slice_at(const synth_t *s, int trk, synth_slice_t *q)
+{
+    const voice_t *v = slc_newest(s, trk);
+    if (!v)
+        return 0;
+    q->smp = (int)v->c.ex[6];
+    q->pos = (int32_t)v->o[0];
+    q->a = (int32_t)v->o[9];
+    q->b = (int32_t)v->o[10];
+    if (q->b <= 0) {                             /* none kept (slc_run): an even slice, worked out as it plays */
+        const int ns = (int)v->c.ex[7], k = (int)v->o[2];
+        const smp_t *sm = smp_get(q->smp);
+        const smp_pts_t even = {0, 0};
+        if (!sm || k < 0 || k >= ns)
+            return 0;
+        q->a = (int32_t)smp_cut_at(even, sm->n, ns, k);
+        q->b = (int32_t)smp_cut_at(even, sm->n, ns, k + 1);
+    }
     return 1;
 }
 int synth_tulle_grains(const synth_t *s, int trk, int32_t *pos, uint8_t *lvl, int max)

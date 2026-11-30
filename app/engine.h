@@ -65,6 +65,8 @@ void engine_set_core2(int (*run)(void (*)(uint32_t), uint32_t), int (*wait)(void
 void engine_set(int trk, int param, int val);            /* a knob: the engine's par copy + the voices */
 void engine_set_all(int trk);                            /* every parameter of a track (load, preset) */
 void engine_key(int trk, int note, int on, int vel);     /* a key through the sequencer's player and brain */
+int engine_key_heard(int note);                          /* the note that key's last press played (through the conductor), -1
+                                                          * not played yet: the main loop can be ahead of the render */
 void engine_keys_off(int trk);
 void engine_punch(int fx, int on, int target_trk);
 void engine_brain_key(int note, int on);
@@ -142,4 +144,4 @@ int engine_cuts_room(int trk);
 int engine_cuts_set(int trk, const cuts_t *c);
 void engine_cuts_refs(int on);
 int engine_slot_room(int trk, int q);               /* its slot q has its memory (synth.h synth_slot_wait) */
-int engine_slice_now(int trk, int *slice, int32_t *pos);  /* the slice engine's slice playing on a track (the picture) */                            /* 0 one core (never had), 1 two, 2 lost, 3 barred */
+int engine_slice_at(int trk, synth_slice_t *q);     /* what the slice engine plays on a track (synth.h; the picture) */                            /* 0 one core (never had), 1 two, 2 lost, 3 barred */

@@ -74,7 +74,8 @@ COLD = {
                     # LFO's destination once a block)
                     "wt_value", "tartan_voices", "tp_info", "preset_sound", "preset_first",
                     # (the engine's questions once a block: a kit's slots, a split's readiness; the pages' slice, grains)
-                    "synth_kit_slots", "synth_split_ready", "synth_slice_now", "synth_tulle_grains",
+                    "synth_kit_slots", "synth_split_ready", "synth_slice_now", "synth_slice_at", "slc_newest",
+                    "synth_tulle_grains",
                     # (2026-11-27: the mod envelopes' set-up, once a block a track, and their targets' questions)
                     "me_prepare", "me_coef", "menv_target_ok", "menv_target_par", "menv_targets", "menv_def",
                     "menv_defaults",

@@ -561,17 +561,13 @@ static int undo_cuts_swap(void)                   /* the stage's points with the
         return -1;
     }
     undo.u.sc.cut = now;
+    ui.sl_last = 0;                              /* (Slices: a key held is its own slice's again, by these points) */
     return 0;
 }
-/* an edit of slice k (from 0) of the points in effect on slice track trk with its knob's sample, stored as the track's
- * own (sample.h CE_*: cuts_edit; CE_CLEAR its own gone): CE_OK, or why nothing changed */
-static const smp_t *cuts_smp(int trk)             /* that sample, 0: none, or too short for two slices */
-{
-    const smp_t *sm = trk >= 0 && trk < NTRK && proj.trk[trk].par[TP_ENGINE] == EG_SLICE ? smp_get(smp_index(proj.trk[trk].par)) : 0;
-    return sm && sm->n >= 2u * SMP_CUT_MIN ? sm : 0;
-}
-static int cuts_change(int trk, int what, int k, int d)   /* (the simulator's cuts command's until the page is there:
-                                                  * the FM-1's build leaves it and cuts_edit out, ~0.6 KB) */
+/* an edit of slice k (from 0) of the points in effect on slice track trk with its knob's sample (cuts_smp), stored as
+ * the track's own (sample.h CE_*: cuts_edit; CE_CLEAR its own gone; CE_RESET slice k's start where the points the first
+ * edit copies have it: the sample's own, or 8 even slices): CE_OK, or why nothing changed */
+static int cuts_change(int trk, int what, int k, int d)
 {
     const smp_t *sm = cuts_smp(trk);
     cuts_t c;
@@ -590,7 +586,20 @@ static int cuts_change(int trk, int what, int k, int d)   /* (the simulator's cu
         c.v[0] = (uint8_t)pt.n;
         if (!pt.n)                               /* (8 even ones, too short for some samples: cuts_edit then says so) */
             cuts_edit(&c, CE_START, 0, SL_NONE, sm->n);
-        if ((why = cuts_edit(&c, what, k, d, sm->n)) != CE_OK)
+        if (what == CE_RESET) {
+            const smp_pts_t org = smp_pts(sm, 0, smp_from(sm, 0)), now = smp_pts(0, c.v, CUTS_TRK);
+            const int n = c.v[0];
+            int at;
+            if (k && sl_slices(org, SL_CUSTOM) != n)
+                return CE_COUNT;
+            at = (int)smp_cut_at(org, 65536u, n, k);
+            d = at - (int)smp_cut_at(now, 65536u, n, k);
+            why = cuts_edit(&c, CE_MOVE, k, d, sm->n);
+            if ((int)smp_cut_at(now, 65536u, n, k) != at)
+                return CE_ROOM;
+        } else
+            why = cuts_edit(&c, what, k, d, sm->n);
+        if (why != CE_OK)
             return why;
         c.v[1] = smp_check(sm);
     }
@@ -614,6 +623,140 @@ static void undo_arr(void)                        /* before a change to the song
     undo.u.a.song = pats.song;
     memcpy(undo.u.a.scene, pats.scene, sizeof pats.scene);
     memcpy(undo.u.a.weave, pats.weave, sizeof pats.weave);
+}
+/* ---- the Slices page (pages.c slices_on) */
+static void sl_select(int k)                      /* the slice selected (a key's: ui.sl_last after it) */
+{
+    ui.sl_k = (uint8_t)k;
+    ui.sl_new = ui.sl_last = ui.sl_fixed = 0;
+}
+static void sl_step(int d)                        /* KNOB 1, PRESETS: the next or the one before, to the first and last */
+{
+    sl_t v;
+    if (sl_now(&v))
+        sl_select(clampi(v.k + d, 0, v.n - 1));
+}
+static void sl_fixed(void)                        /* (once, till another slice is selected) */
+{
+    if (!ui.sl_fixed)
+        say_no("SLICE 1 IS FIXED", "at the start");
+    ui.sl_fixed = 1;
+}
+/* an edit of the slice selected (cuts_change): the new count, or why nothing changed, said; 0: nothing to show (a move's
+ * end too) */
+static int sl_edit(int what, int d)
+{
+    const int trk = sel_trk(), key = ui.sl_last;
+    char t[16];
+    sl_t v;
+    int why;
+    v.k = v.n = 0;
+    if (sl_now(&v) && !v.pt.n && v.s->n < SL_NONE * SMP_CUT_MIN && what < CE_START)
+        why = CE_SHORT;                          /* (a sample too short for the 8 even ones it would copy) */
+    else
+        why = cuts_change(trk, what, v.k, d);
+    switch (why) {
+    case CE_OK:
+        if (what == CE_MOVE || what == CE_RESET)
+            return 1;
+        ui.sl_last = 0;
+        if (what == CE_ADD || what == CE_REMOVE) {
+            sl_select(v.k + (what == CE_ADD ? 1 : -1));
+            ui.sl_last = (uint8_t)key;           /* (a key held goes on from the one selected) */
+        }
+        sl_now(&v);
+        s_cat(num_s((uint32_t)v.n, t), " SLICES");
+        say(t, 0);
+        return 1;
+    case CE_SAME:
+        if (what == CE_CLEAR)
+            say_no("NOTHING EDITED", 0);
+        return what == CE_RESET;
+    case CE_FIRST:
+        if (what == CE_REMOVE)
+            ui.sl_fixed = 0;
+        sl_fixed();
+        break;
+    case CE_MIN: say_no("CAN'T REMOVE", "2 slices at least"); break;
+    case CE_MAX: say_no("NO ROOM", "32 slices at most"); break;
+    case CE_SHORT:
+        if (what == CE_ADD && (v.pt.n || v.s->n >= SL_NONE * SMP_CUT_MIN))
+            say_no("SLICE TOO SHORT", "to split");
+        else if (what != CE_START && v.s->n >= 4u * SMP_CUT_MIN)
+            say_no("TOO SHORT", "use START FROM 4");
+        else
+            say_no("SAMPLE TOO SHORT", 0);
+        break;
+    case CE_NOSMP:
+        say_no(smp_get(smp_index(proj.trk[trk].par)) ? "SAMPLE TOO SHORT" : "NO SAMPLE", 0);   /* (smp_missing's words,
+                                                  * too long for the header, are in the picture) */
+        break;
+    case CE_LANES: say_no("NO LANE LEFT", "clear locks first"); break;
+    default: say_no("CAN'T RESET", why == CE_COUNT ? "the count changed" : "no room there"); break;
+    }
+    return 0;
+}
+/* after the input: the page gone (SLICES, another engine or track: not another page in its place), Engine is shown; a
+ * key pressed here selects the slice it played, once it has played (engine_key_heard) */
+static int sl_key_slice(int k)                    /* 0: not yet */
+{
+    const int note = engine_key_heard(ui.knote[k]);
+    sl_t v;
+    if (note < 0)
+        return 0;
+    sl_select(sl_now(&v) ? (note - (int)v.s->root + 128 * v.n) % v.n : ui.sl_k);   /* (as slc_find) */
+    ui.sl_last = (uint8_t)(k + 1);
+    return 1;
+}
+static void sl_tick(void)
+{
+    const int on = sl_page();
+    if (ui.sl_on && !on && ui.page == P_SUB)
+        ui.page = P_ENGINE;
+    ui.sl_on = (uint8_t)on;
+    if (!on)
+        ui.sl_new = ui.sl_last = 0;
+    else if (ui.sl_new)
+        sl_key_slice(ui.sl_new - 1);
+}
+/* a slice's key held and OCT+ or OCT- pressed (OCT's own job when it is let go doesn't follow): the last key pressed of
+ * those held; its slice, or where the last edit with it left the selection. 0: OCT as ever */
+static int sl_oct(int d)
+{
+    int k = -1;
+    if (!sl_page() || lst.open || ui.ask || (ui.rec_armed && !playing()) ||
+        (ui.btn & (1u << B_HOME | 1u << B_SAVE | 1u << B_SEQ | 1u << (d > 0 ? B_OCTDN : B_OCTUP))))
+        return 0;
+    for (int i = 0; i < NKEYS; i++)
+        if ((ui.keys & ui.sl_keys) >> i & 1u && (k < 0 || (int32_t)(ui.key_t[i] - ui.key_t[k]) >= 0))
+            k = i;
+    if (k < 0)
+        return 0;
+    if (ui.sl_last == k + 1 || sl_key_slice(k))
+        sl_edit(d > 0 ? CE_ADD : CE_REMOVE, 0);
+    return 1;
+}
+static void sl_knob(int k, int32_t e)
+{
+    sl_t v;
+    const int d = e > 0 ? 1 : -1;
+    if (k == 0)
+        sl_step(d);
+    else if (k == 3) {
+        if (sl_now(&v))
+            ui.sl_zoom = (uint8_t)clampi(ui.sl_zoom + d, 0, SL_ZOOM);
+    } else                                       /* START: 1/128 of what the picture shows; FINE: 1/65536 of the sample */
+        sl_edit(CE_MOVE, (int)e * (k == 1 ? 512 >> ui.sl_zoom : 1));
+}
+static int sl_reset(int k)                        /* HOME + a knob: 0 (why is said) or 1 (its value to be) */
+{
+    if (k == 0)
+        sl_select(0);
+    else if (k == 3)
+        ui.sl_zoom = 0;
+    else
+        return sl_edit(CE_RESET, 0);
+    return 1;
 }
 static void weave_apply(int t);
 static void do_undo(int redo)
@@ -1433,6 +1576,7 @@ static void track_select(int t)
     if (t == proj.trk_sel)
         return;
     engine_keys_off(sel_trk());
+    ui.sl_keys = 0;
     ui.nchord = 0;
     ui.held = 0;
     ui.trickpg = 0;
@@ -1565,6 +1709,10 @@ static void keyboard_down(int k)
         }
         if (srec && !is_aux(sel_trk()))
             step_rec_key(note);
+        else if (sl_page() && !lst.open && !(ui.btn >> B_SEQ & 1u)) {   /* Slices: its slice is selected (sl_tick) */
+            ui.sl_keys |= 1u << k;
+            ui.sl_new = (uint8_t)(k + 1);
+        }
     }
 }
 /* the Bar page, SEQ held: black keys 1-4 are the bars. One jumps there at the next bar line (and plays on through the
@@ -1682,6 +1830,7 @@ static void key_down(int k)
 {
     int trk = sel_trk(), w = ordinal(WHITE_K, 16, k), b = ordinal(BLACK_K, 11, k), p = ui.page;
     ui.kmode[k] = KM_NONE;
+    ui.sl_keys &= ~(1u << k);
     ui.key_t[k] = plat_ms();
     if (ui.ask) {
         if (ui.ask_yes == act_clear_scene && w >= 0)   /* CLEAR SCENE?: a scene's key (that one again too) is no */
@@ -3043,7 +3192,10 @@ static int knob_reset(int k)
 {
     int trk = sel_trk(), pg = ui.page, p;
     knob_t kk[4];
-    if (slot_pg(pg) >= 0 || (pg == P_ENGINE && is_fx(trk))) {   /* a slot's three knobs and its mix */
+    if (sl_page()) {
+        if (!sl_reset(k))
+            return 1;
+    } else if (slot_pg(pg) >= 0 || (pg == P_ENGINE && is_fx(trk))) {   /* a slot's three knobs and its mix */
         uint8_t mp[NTP];
         int st, q, v;
         const int sp = slot_pg(pg) >= 0 ? pg : fx_pg(trk), j = k == 3 ? SL_MIX : SL_K1 + k;
@@ -3105,6 +3257,10 @@ static void knob_do(int k, int32_t e)
     }
     if (ui.page == P_MOD) {
         mod_knob(k, e);
+        return;
+    }
+    if (sl_page()) {
+        sl_knob(k, e);
         return;
     }
     if (slot_pg(ui.page) >= 0 || (ui.page == P_ENGINE && is_fx(trk))) {   /* a slot's knobs: its three, its mix */
@@ -3177,6 +3333,10 @@ static void presets(int32_t e)
     char t[24];
     if (lst.open) {
         list_sel();
+        return;
+    }
+    if (sl_page()) {
+        sl_step(d);
         return;
     }
     switch (ui.page) {
@@ -3394,6 +3554,7 @@ static void list_change_do(int32_t e)
             break;
         }
         case A_PASTE: ui.pick_paste = (uint8_t)(d > 0); break;
+        case A_SL_START: ui.sl_start = (uint8_t)clampi(ui.sl_start + d, 0, 3); break;
         case A_MOD_KIND: {                       /* the lane picked: its shape, the next (right) or the one before
                                                   * (left), stopping at the ends */
             const int l = mod_lane_now();
@@ -4605,6 +4766,8 @@ static void action_run(int a)
         say("COPIED", a == A_COPY_PAT ? "pattern" : a == A_COPY_BAR ? "bar" : "step");
         break;
     case A_PASTE_PAT: act_paste_pat(); break;
+    case A_SL_ADD: case A_SL_REMOVE: sl_edit(a == A_SL_ADD ? CE_ADD : CE_REMOVE, 0); break;
+    case A_SL_START: case A_SL_SAMPLE: sl_edit(a == A_SL_START ? CE_START : CE_CLEAR, 4 << ui.sl_start); break;
     case A_CLEAR_STEP_LOCKS: step_clear_locks_held(); break;
     case A_PASTE_BAR: case A_PASTE_STEP: case A_PASTE_LOCKS: act_paste(a == A_PASTE_LOCKS); break;
     case A_WEAVE: act_keep_weave(); break;
@@ -4913,6 +5076,10 @@ static void input(void)
                 say(ui.chord_pool ? "POOL" : "CHORD", ui.chordmode ? "on" : "off");
                 ui.held_used = 1;
                 ui.touched = -1;
+                ui.btn_used |= m;
+                continue;
+            }
+            if ((i == B_OCTDN || i == B_OCTUP) && sl_oct(i == B_OCTUP ? 1 : -1)) {
                 ui.btn_used |= m;
                 continue;
             }
@@ -5239,6 +5406,10 @@ static void sp_knob(const knob_t *k)
     sp_text(k->name);
     sp_cat(" ");
     sp_value(k);
+    if (k->name == SL_NAME && k->max) {          /* "slice 5 of 11" */
+        sp_cat(" of ");
+        sp_int((int)k->max + 1);
+    }
 }
 static void sp_parts(const char *s)
 {
@@ -5389,6 +5560,13 @@ static void sp_main(void)
             }
         if (!n)
             sp_cat("none");
+    } else if (sl_page()) {
+        sl_t v;
+        if (sl_now(&v)) {
+            sp_text(v.s->name);
+            sp_cat(v.from == CUTS_TRK ? ", edited" : "");
+        } else if (!smp_get(smp_index(proj.trk[trk].par)))
+            sp_text(smp_missing(smp_index(proj.trk[trk].par)));
     } else if (ui.page == P_ENGINE && !is_aux(trk)) {
         sp_cat("engine ");
         sp_cat(EG_NAME[proj.trk[trk].par[TP_ENGINE] % NENGINE]);
@@ -5531,7 +5709,10 @@ static uint32_t sp_page_sig(void)
     return ui.ask ? hash_s(h, ui.ask_q) : h;
 }
 static uint32_t sp_trk_sig(void) { return ui.page >= P_STEPS && ui.page <= P_MIX ? hash_u(2166136261u, (uint32_t)sel_trk()) : 0u; }
-static uint32_t sp_knob_sig(const knob_t *k) { return k->name ? hash_s(hash_s(2166136261u, k->name), k->val) : 0u; }
+static uint32_t sp_knob_sig(const knob_t *k)
+{
+    return k->name ? hash_s(hash_s(hash_u(2166136261u, k->name == SL_NAME ? (uint32_t)k->max : 0u), k->name), k->val) : 0u;
+}
 static uint32_t sp_row_sig(void)
 {
     if (!sp_list())
@@ -5561,6 +5742,8 @@ static int sp_knobs_changed(int input)
 {
     knob_t k[4];
     uint32_t now = plat_ms();
+    const int sl = sl_page();                    /* (Slices: the slice, its start and the count however they change, an
+                                                  * undo too, FINE's fraction as it is turned) */
     int any = 0;
     page_knobs(k);
     sp_n = 0;
@@ -5570,7 +5753,7 @@ static int sp_knobs_changed(int input)
         if (h == sp.kh[i])
             continue;
         sp.kh[i] = h;
-        if (!k[i].name || !(input || (ui.touched == i && (int32_t)(ui.touch_until - now) > 0)))
+        if (!k[i].name || !((sl && i < 3 ? i < 2 : input) || (ui.touched == i && (int32_t)(ui.touch_until - now) > 0)))
             continue;
         if (any++)
             sp_cat(", ");
@@ -5859,6 +6042,7 @@ static void autosave(void)
 void ui_frame(void)
 {
     input();
+    sl_tick();
     tk_predict();
     bt_poll();
     if (ui.chordmode && (ui.page != P_STEPS || !is_seqt(sel_trk()) || is_drum(sel_trk()) ||
@@ -5887,6 +6071,7 @@ void ui_frame(void)
     }
     eng_midi_trk = (uint8_t)inst_trk();          /* channels 12-16's track, for midi_track() in the interrupt */
     cc_in_drain();                               /* MIDI in: the CC map, the scenes (midicc.c) */
+    sl_tick();                                   /* (a Program Change may have taken the Slices page away) */
     if (seq.crop_dirty) {                        /* a queued loop reached its bar line */
         seq.crop_dirty = 0;
         mark_dirty();
@@ -5917,6 +6102,7 @@ void ui_frame(void)
 void ui_input_only(void)
 {
     input();
+    sl_tick();
     tk_predict();                                /* (what each key plays next: the tick's) */
 }
 void ui_redraw(void)                             /* every band drawn again at the next frame (their signatures forgotten) */

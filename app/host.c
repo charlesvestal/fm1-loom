@@ -45,10 +45,14 @@
  *                                with its knob's sample: how many slices (0: no sample), where slice K starts, whose
  *   expect cutlane T N           how many slices track T's own points hold, whatever its sample (0: it has none)
  *   expect slicenow T K          the slice track T plays now (0: none)
+ *   expect sel K, expect zoom N  the Slices page: the slice selected (from 1; 0: no sample), its picture's zoom (1..16)
+ *   expect pages N               the button shown's pages (SELECT's dots)
+ *   expect keysheld N            what keys let go may have left: voices held, keys and notes the players have down, MIDI
+ *                                notes on without their off, keys up that the panel still has as held (0: nothing)
  *   rawlane TRK PAT PARAM V..    a lane in the first free place, as a damaged or a later project's may be (numbers as
  *                                stored: TRK from 0; the values from the first, the rest 255)
  *   lanefill N                   lanes on T8 until N are in use; lanefill 0: those gone again
- *   cutsweep                     points on every track, then each action of the lists but PASTE SOUND and those that
+ *   cutsweep                     points on every track, then each action of the lists but PASTE SOUND, Slices' own and those that
  *                                save, load, pair or change the FM-1's settings, on the track picked, with an undo and a
  *                                redo of each: no track's points may change (then they are gone)
  *   undo, redo                   as HOME + REC, HOME + PLAY; undosize N fails unless the undo's stage is N bytes
@@ -452,8 +456,50 @@ static const char *const MN[NMS] = {"lo", "mid", "hi", "clip", "color", "camount
                                     * the slot, Master FX; dfilt .. fres: Master filter, the drums', the melodic
                                     * group's, the mix's, their resonance) */
 /* fm1-base's expect, for LOOM-8's own state with one value */
+/* what a key let go must not leave: the voices still held, the keys, notes and drums the players have down, the notes on
+ * out on a track's MIDI channel without their off, and the keys up that the panel still has as held or the tick as
+ * sounding (a line each when there is one) */
+static int keys_held(void)
+{
+    int n = 0, v[6] = {synth_held(SY)};
+    for (int t = 0; t < NTRK; t++) {
+        const player_t *pl = &seq.player[t];
+        v[1] += pl->nphys + __builtin_popcount(pl->drums_down);
+        v[2] += pl->nsounding + pl->nheld + (pl->arp_note != 0);
+        for (int i = 0; i < 4; i++) {
+            v[3] += __builtin_popcount(pl->sent[i]);
+            v[4] += __builtin_popcount(pl->phys[i]);
+        }
+    }
+    for (int k = 0; k < NKEYS; k++)
+        if (!(tk_keys >> k & 1u))
+            v[5] += ui.kmode[k] != KM_NONE || (tk_mine >> k & 1u);
+    for (int i = 0; i < 6; i++)
+        n += v[i];
+    if (n)
+        printf("  held: %d voices, %d keys, %d players' notes, %d MIDI notes on, %d key bits, %d panel keys\n", v[0], v[1],
+               v[2], v[3], v[4], v[5]);
+    return n;
+}
 int app_expect(const char *what, int *got)
 {
+    sl_t slv;
+    if (!strcmp(what, "keysheld")) {
+        *got = keys_held();
+        return 1;
+    }
+    if (!strcmp(what, "sel")) {                     /* Slices: the slice selected (from 1; 0: no sample) */
+        *got = sl_now(&slv) ? slv.k + 1 : 0;
+        return 1;
+    }
+    if (!strcmp(what, "zoom")) {
+        *got = 1 << ui.sl_zoom;
+        return 1;
+    }
+    if (!strcmp(what, "pages")) {                   /* the pages of the button shown, as SELECT's dots have them */
+        *got = group_n(page_group(ui.page));
+        return 1;
+    }
     if (!strcmp(what, "playing"))
         *got = seq.playing;
     else if (!strcmp(what, "scene"))
@@ -698,7 +744,7 @@ static int cuts_kept(const cuts_t *want, const char *what, int a)   /* (cutsweep
 }
 static void cuts_sweep(void)
 {
-    static const uint8_t NOT[] = {A_PASTE_SOUND, A_SAVE_PRESET, A_NEW_PROJ, A_USB_AUDIO, A_SAVE_TO, A_AUTOSAVE, A_SAVE_KIT,
+    static const uint8_t NOT[] = {A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_PASTE_SOUND, A_SAVE_PRESET, A_NEW_PROJ, A_USB_AUDIO, A_SAVE_TO, A_AUTOSAVE, A_SAVE_KIT,
                                   A_USB_HOST, A_BT_MIDI, A_BT_AUDIO, A_BT_ADEV, A_BT_DEVICE, A_BT_DEV, A_BT_LOOK,
                                   A_BT_FORGET, A_BT_DISCONNECT, A_LARGE_TYPE, A_THEME, A_CPU, A_PROJ1, A_PROJ2, A_PROJ3};
     cuts_t c[NTRK];
@@ -753,7 +799,8 @@ static void cuts_sweep(void)
         engine_cuts_set(t, &c[t]);
     }
 }
-static const char *const CE_NAME[] = {"ok", "same", "first", "two", "32", "short", "sample", "lane"};
+static const char *const CE_NAME[] = {"ok", "same", "first", "two", "32", "short", "sample", "lane", "count",
+                                      "room"};
 static int cut_why = -1;                            /* the last cuts command's answer (CE_*) */
 static int expect_cuts(const char *what, const char *a, const char *b, const char *c)   /* 1 = handled */
 {
@@ -783,7 +830,7 @@ static int expect_cuts(const char *what, const char *a, const char *b, const cha
     if (!strcmp(what, "slicenow")) {
         int k = 0;
         int32_t pos;
-        host_fails += expect_val(what, engine_slice_now(t, &k, &pos) ? k + 1 : 0, b);
+        host_fails += expect_val(what, synth_slice_now(SY, t, &k, &pos) ? k + 1 : 0, b);
         return 1;
     }
     if (!strcmp(what, "cutsrc"))

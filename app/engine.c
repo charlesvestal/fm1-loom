@@ -142,9 +142,9 @@ void engine_set_core2(int (*run)(void (*)(uint32_t), uint32_t), int (*wait)(void
     c2_run = run;
     c2_wait = wait;
 }
-int engine_slice_now(int trk, int *slice, int32_t *pos)
+int engine_slice_at(int trk, synth_slice_t *q)
 {
-    return trk >= 0 && trk < NTRK && synth_slice_now(SY, trk, slice, pos);
+    return trk >= 0 && trk < NTRK && synth_slice_at(SY, trk, q);
 }
 int engine_slot_room(int trk, int q) { return !synth_slot_wait(SY, trk * 2 + q); }
 int engine_tulle_grains(int trk, int32_t *pos, uint8_t *lvl, int max)
@@ -287,6 +287,10 @@ void engine_set_all(int trk)
 void engine_key(int trk, int note, int on, int vel)
 {
     cq_put(C_KEY, (uint32_t)trk, (uint32_t)note, (uint32_t)((on ? 0x80u : 0u) | ((uint32_t)vel & 0x7Fu)));
+}
+int engine_key_heard(int note)
+{
+    return cq_r == cq_w && seq.kq_r == seq.kq_w ? seq.heard[note & 31] : -1;
 }
 void engine_keys_off(int trk) { cq_put(C_KEYS_OFF, (uint32_t)trk, 0, 0); }
 void engine_punch(int fx, int on, int target_trk)

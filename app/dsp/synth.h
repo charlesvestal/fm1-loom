@@ -467,6 +467,13 @@ int synth_voices_used(const synth_t *s);
 /* the slice engine's newest playing voice on a track (the picture): its slice (0-based) and the position in
  * the sample; 0 when none plays. Called from the main loop: a racy read of the voices, for the screen only */
 int synth_slice_now(const synth_t *s, int trk, int *slice, int32_t *pos);
+/* the same, with its sample and where what it plays starts and ends (a, b): an edit since may have given the slice
+ * another number, or cut it elsewhere */
+typedef struct { int smp; int32_t pos, a, b; } synth_slice_t;
+#ifdef PLAT_HOST
+int synth_held(const synth_t *s);                 /* the voices whose key is down (the simulator's) */
+#endif
+int synth_slice_at(const synth_t *s, int trk, synth_slice_t *q);
 extern const uint8_t *synth_cuts[NTRK + 1];           /* each track's own slice points (sample.h cuts_t: a lane's values), 0
                                                     * none (the last always: no track's). Changed, and what they point at, only
                                                     * while no render runs on either core (cuts.c); a voice reads them as it
