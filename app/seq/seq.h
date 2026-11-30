@@ -287,6 +287,9 @@ typedef struct {
     volatile uint8_t req_scene;       /* seq_set_scene: apply now, 0xFF none */
     volatile uint32_t kq[32];         /* the keys from the main loop, played in the interrupt */
     volatile uint8_t kq_w, kq_r;
+    uint8_t heard[32];                /* (interrupt) a key of the FM-1's: the note its press played, through the
+                                       * conductor (by note % 32: its 27 keys differ), which its release ends; the
+                                       * Slices page selects by it */
     uint8_t quiet;                    /* (interrupt) a key from MIDI in, or its player, is playing: no MIDI notes on */
     uint32_t six_to_next;             /* samples to the next sixteenth, Q8 */
     uint32_t bar_six;                 /* sixteenths since the bar count started */
