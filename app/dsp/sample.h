@@ -137,6 +137,11 @@ static inline smp_pts_t smp_pts(const smp_t *s, const uint8_t *trk, int from)
 }
 extern volatile uint16_t smp_gen;         /* moves with each bank read (smp_user_scan): other samples may have the same
                                            * numbers */
+#ifdef PLAT_HOST
+uint16_t smp_rev(int i);                  /* sample i's: smp_gen, 0 for one built in (none on the FM-1), which stays */
+#else
+static inline uint16_t smp_rev(int i) { (void)i; return smp_gen; }
+#endif
 /* an edit (the samples page's: loom_samples.js addCut, moveCut, removeCut, evenCuts) of c's slice k (from 0), for a
  * sample of n: split in half (ADD), its start moved by d of 65,536 as far as its neighbors let it (MOVE), joined to the
  * one before (REMOVE), or all d even slices (START). CE_OK, or why not (c is then not to be used) */

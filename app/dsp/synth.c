@@ -2149,14 +2149,16 @@ static __attribute__((noinline)) void smp_run(voice_t *v, float *xl, float *xr, 
  * into the slice (its fade in), o[6] the switch's fade (0 .. 1 = silent), o[7] a switch waiting: 1 the note's
  * slice from its start (a retrigger), 2 the note's slice at the same place (legato), 3 the end (the gate
  * turned down behind the position), o[8] the gate's end the last time (in the sample)
- * Custom's points are read only when a voice starts a slice (slc_find: a note, a retrigger, a legato switch, back to a
- * held note). It keeps that slice's start and end (o[9], o[10]; 0: none kept), so no edit, undo, SLICES change or steal
- * reaches what sounds: the gate alone moves in it. Another note (o[11]; or root: slc_prep) looks its slice up by the points and
- * the choice there are then, and switches unless it is the one kept. Another sample (o[12] its index, o[13] the bank's
- * smp_gen): the new one's slice of the same number at the same position, as an even slice does, then its note's if that
- * is another. An even slice is worked out as it plays, as ever (its count follows the knob and its LFO), but with SLICES
- * at custom, where it keeps the count it had till its next slice. Stolen by another track (c.ex[5]: its own), a custom
- * voice's settings stay, and its points are its own track's */
+ * Custom's points are read only for a note's slice (slc_find), at its first run: a note, a retrigger, a legato one, back to
+ * a held one (o[11]: the last one's number + 1, 0 to look again: a retrigger, another sample or root). Its slice is found
+ * then, by the choice and the points that came with it (slc_choice: a step's lock comes with its note, mid chunk): the
+ * aim (c.ex[8] its start, ex[9] its end, 0 for an even one, ex[10] its number), which it switches to, or starts at, unless
+ * it is the slice that plays. The voice keeps what it starts (o[9], o[10]; 0: none kept) till it starts another, so no
+ * edit, undo, SLICES change or steal reaches what sounds, or what it fades to: the gate alone moves in it. Another sample
+ * (o[12] its index, o[13] its bank, smp_rev): the new one's slice of the same number at the same position, as an even
+ * slice does, then its note's. An even slice is worked out as it plays, as ever (its count follows the knob and its LFO,
+ * from a chunk on), but with SLICES at custom, where it keeps the count it had. Stolen by another track (c.ex[5]: its
+ * own), a custom voice's settings stay, and its points are its own track's */
 #define SL_FADE_IN 32.0f                         /* 0.7 ms */
 #define SL_FADE_OUT 96.0f                        /* 2.2 ms */
 #define SL_SWITCH 64.0f                          /* 1.5 ms */
@@ -2169,12 +2171,13 @@ static void slc_prep(voice_t *v, const synth_t *s)
         return;
     int idx = (int)fm_clampf(fm_floorf(c->ek[0] + 0.5f), 0.0f, (float)(smp_slots() - 1));
     const smp_t *sm = smp_get(idx);
-    const int own = P(s, v->trk, TP_E2) == SL_CUSTOM;   /* custom (the sample's own points): only the knob or its lock,
+    const int e2 = P(s, v->trk, TP_E2), own = e2 == SL_CUSTOM;   /* custom (a set of points): only the knob or its lock,
                                                   * never an LFO (which leaves it alone; ek[1] has the LFO in) */
     float rate, semi;
     c->stereo = 0;
     c->ex[6] = (float)idx;
     c->ex[4] = (float)own;
+    c->ex[11] = c->ek[1] - (float)e2;            /* (its LFO: slc_choice) */
     if (!sm || sm->n < 64u) {
         c->ex[0] = 0.0f;
         return;
@@ -2186,7 +2189,7 @@ static void slc_prep(voice_t *v, const synth_t *s)
     c->ex[0] = fm_clampf(rate * fm_exp2f(semi * (1.0f / 12.0f)), 0.01f, 8.0f);
     c->ex[1] = fm_maxf(c->e[3], 0.02f);
     if (c->ex[2] != (float)sm->root)             /* (its slice looked up again) */
-        v->o[11] = -1.0f;
+        v->o[11] = 0.0f;
     c->ex[2] = (float)sm->root;
     c->ex[3] = 1.0f / (c->ex[0] * SL_FADE_OUT);  /* source samples to the gate's end -> the fade out's gain */
 }
@@ -2216,17 +2219,12 @@ static __attribute__((noinline)) int slc_find(const voice_t *v, const smp_t *sm,
     *b = (int32_t)smp_cut_at(pt, sm->n, ns, k + 1);
     return k;
 }
-/* slice k (-1: the note's) starts, at custom or not: its number; kept when custom */
-static int slc_take(voice_t *v, const smp_t *sm, int custom, int k)
+static __attribute__((noinline)) int slc_start(voice_t *v, const smp_t *sm)   /* the aim starts: its number */
 {
     int32_t a, b;
-    k = slc_find(v, sm, custom, k, &a, &b);
-    v->o[9] = (float)a;
-    v->o[10] = custom ? (float)b : 0.0f;
-    v->o[11] = (float)v->note;
-    v->o[12] = v->c.ex[6];
-    v->o[13] = (float)smp_gen;
-    return k;
+    v->o[9] = v->c.ex[8];
+    v->o[10] = v->c.ex[9];
+    return v->o[10] > 0.0f ? (int)v->c.ex[10] : slc_find(v, sm, 0, -1, &a, &b);
 }
 /* slice k, which plays: its first sample s0 and the gate's end e */
 static __attribute__((noinline)) void slc_bounds(const voice_t *v, const smp_t *sm, int k, float gate, int32_t *s0,
@@ -2240,9 +2238,9 @@ static __attribute__((noinline)) void slc_bounds(const voice_t *v, const smp_t *
 }
 static __attribute__((noinline)) void slc_run(voice_t *v, float *xl, float *xr, int m)
 {
-    const cfg_t *c = &v->c;
+    cfg_t *c = &v->c;
     const smp_t *sm = smp_get((int)c->ex[6]);
-    const int ns = (int)c->ex[7], custom = (int)c->ex[4];
+    const int ns = (int)c->ex[7];
     const float inc = c->ex[0], gate = c->ex[1];
     smp_cache_t *ca = &smp_vc[v->vi % NVOICE];
     float fr = v->o[1], fin = v->o[5], sw = v->o[6];
@@ -2251,31 +2249,42 @@ static __attribute__((noinline)) void slc_run(voice_t *v, float *xl, float *xr, 
     int done = !sm || inc <= 0.0f || v->o[3] > 0.5f || ns < 1;
     (void)xr;
     if (!done) {
-        int32_t a, b, a1, b1;
+        const float note = (float)(v->note + 1), rev = (float)smp_rev((int)c->ex[6]);
+        int32_t a, b, a1 = 0, b1 = 0;
+        int came;
+        if (v->o[10] + c->ex[9] > 0.0f && (v->o[12] != c->ex[6] || v->o[13] != rev)) {   /* another sample */
+            if (v->o[10] > 0.0f) {
+                slc_find(v, sm, 1, cur, &a, &b);
+                v->o[9] = (float)a;
+                v->o[10] = (float)b;
+            }
+            v->o[11] = 0.0f;
+        }
+        came = v->o[11] != note;
+        if (came) {                              /* its slice, by the choice and points there are now */
+            c->ex[10] = (float)slc_find(v, sm, (int)c->ex[4], -1, &a1, &b1);
+            c->ex[8] = (float)a1;
+            c->ex[9] = c->ex[4] > 0.0f ? (float)b1 : 0.0f;
+            v->o[11] = note;
+            v->o[12] = c->ex[6];
+            v->o[13] = rev;
+        }
         if (v->o[4] < 0.5f) {                    /* the note's first sample: its slice's start */
             v->o[4] = 1.0f;
-            cur = slc_take(v, sm, custom, -1);
+            cur = slc_start(v, sm);
             pend = 0;
             sw = fin = fr = 0.0f;
             slc_bounds(v, sm, cur, gate, &s0, &e);
             pos = s0;
-        } else {
-            if (v->o[10] > 0.0f && (v->o[12] != c->ex[6] || v->o[13] != (float)smp_gen)) {   /* another sample */
-                slc_take(v, sm, 1, cur);
-                v->o[11] = -1.0f;                /* (then its note's, as another note) */
-            }
-            if (!pend && v->o[10] <= 0.0f && !custom) {   /* even, as it is now (a legato note, the slices turned) */
-                if (slc_find(v, sm, 0, -1, &a, &b) != cur)
-                    pend = 2;
-                v->o[11] = (float)v->note;
-            } else if (!pend && (float)v->note != v->o[11]) {   /* (legato, back to a held note, another root) */
-                slc_find(v, sm, 2, cur, &a1, &b1);
-                slc_find(v, sm, custom, -1, &a, &b);
-                if (a == a1 && b == b1)
-                    cur = slc_take(v, sm, custom, -1);   /* (the slice that plays) */
-                else
-                    pend = 2;
-            }
+        } else if (!pend && v->o[10] + c->ex[9] <= 0.0f) {   /* even, as it is now (a legato note, the slices turned) */
+            if (slc_find(v, sm, 0, -1, &a, &b) != cur)
+                pend = 2;
+        } else if (!pend && came) {              /* (legato, back to a held note, another root) */
+            slc_find(v, sm, 2, cur, &a, &b);
+            if (a == a1 && b == b1)
+                cur = slc_start(v, sm);          /* (the slice that plays) */
+            else
+                pend = 2;
         }
     }
     while (!done && i < m) {
@@ -2293,7 +2302,7 @@ static __attribute__((noinline)) void slc_run(voice_t *v, float *xl, float *xr, 
             } else {
                 fr = 0.0f;
             }
-            cur = slc_take(v, sm, custom, -1);
+            cur = slc_start(v, sm);
             slc_bounds(v, sm, cur, gate, &s0, &e);
             pos = s0 + (off > 0 ? off : 0);
             pend = 0;
@@ -2362,6 +2371,7 @@ static void smp_retrigger(voice_t *v)            /* a mono retrigger: what plays
 }
 static void slc_retrigger(voice_t *v)            /* a mono retrigger: the playing slice fades, the note's starts */
 {
+    v->o[11] = 0.0f;
     if (v->o[4] > 0.5f && v->o[3] < 0.5f)
         v->o[7] = 1.0f;
     else
@@ -4418,6 +4428,19 @@ static __attribute__((noinline)) void tap_voice(const synth_tap_t *tp, const voi
     }
 }
 
+/* a slice voice's note came since its last run: SLICES as it is now, when it went to or from custom (a lock comes with its
+ * note, which the voice's settings have only from its next chunk: between even choices as ever), the even count with the
+ * LFO as it was at the last one (c.ex[11]: slc_prep). A voice stolen by another track has no say from it */
+static __attribute__((noinline)) void slc_choice(const synth_t *s, voice_t *v)
+{
+    cfg_t *c = &v->c;
+    const int e2 = P(s, v->trk, TP_E2), own = e2 == SL_CUSTOM;
+    if ((float)v->trk == c->ex[5] && own != (int)c->ex[4]) {
+        c->ex[4] = (float)own;
+        if (!own)
+            c->ex[7] = (float)sl_count((int)((float)e2 + c->ex[11] + 0.5f));
+    }
+}
 /* one voice's n frames into l, r, s1, s2 (tap: its share of the USB audio input's track too) */
 static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float *s1, float *s2, uint32_t n, int tap)
 {
@@ -4446,6 +4469,8 @@ static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float
             v->nchunk = (uint8_t)(v->nchunk - 1);
         }
     }
+    if (v->engine == EG_SLICE && v->o[11] != (float)(v->note + 1) && !v->fresh && v_sounding(v))
+        slc_choice(s, v);
     while (i < n) {
         uint32_t m = SY_CHUNK - v->pos;
         if (m > n - i)

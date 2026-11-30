@@ -125,6 +125,9 @@ const smp_t *smp_get(int i)
 }
 
 const smp_t *(*volatile smp_get_far)(int i) = smp_get;
+#ifdef PLAT_HOST
+uint16_t smp_rev(int i) { return i >= 0 && i < SMP_NFACT && fact[i].n ? 0 : smp_gen; }
+#endif
 
 const char *smp_name(int i)
 {

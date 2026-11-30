@@ -94,13 +94,17 @@ with its sound. A new project has none.
 the lane so that neither core can read half of it: either the steps `mod_lane_retarget` takes, if they are shown to be
 enough for a reader on the second core, or a short critical section. Nothing is allocated or searched for each sample.
 Each track needs a small index or pointer (8 to 32 B), refreshed whenever lanes or the project change. **What sounds
-is never changed by an edit** ("to hear a change, just press the key again", the user): a voice finds its slice once, by
-the points there are when it starts it (a note, a mono retrigger, a legato switch, a return to a held note), and keeps
-that slice's start and end until it starts another. Edits, undo, another track's points, SLICES (the knob, a lock, an
-LFO), a steal and the points of a project loaded don't reach it. GATE still does. A note change finds its slice by the points and the
-choice there are then, as far into it as the kept slice was. Another sample under a note does as it does for an even
-slice. The even choices, changed between themselves, are as they were. The plan gives the memory-ordering argument from felucca-bsp's
-docs and the code, and tests it with a thread that edits while another reads, under ThreadSanitizer if it runs here.
+is never changed by an edit** ("to hear a change, just press the key again", the user): a voice finds its slice once,
+by the points there are when it starts it (a note, a mono retrigger, a legato switch, a return to a held note), and
+keeps that slice's start and end until it starts another. Edits, undo, another track's points, SLICES (the knob, a
+lock, an LFO), a steal and the points of a project loaded don't reach it. GATE still does. A slice start uses the
+SLICES choice and the points there are when its note is first rendered, also when a step's lock comes with it in the
+middle of a chunk, and also when either changes again in the fade to it. A note change goes as far into its slice as
+the kept one was. Another sample under a note does as it does for an even slice. The even choices, changed between
+themselves, are as they were (a lock and a note together too), but for one thing: an even note stolen by a track at
+custom plays on in its fade, where 9cd658e moved it to the slice the thief's SLICES gave. The plan gives the
+memory-ordering argument from felucca-bsp's docs and the code, and tests it with a thread that edits while another
+reads, under ThreadSanitizer if it runs here.
 
 **Undo.** A new kind (`U_CUTS`) holds whether the track had points and its 64 values, in the undo's existing union. A
 run of knob turns on the same track and slice is one step, and each add, remove, START FROM and USE SAMPLE'S POINTS is

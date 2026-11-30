@@ -2398,3 +2398,227 @@ sample own, SLICES 4, LFO 6, steal, another, mode 2: a74decbf
 sample own, SLICES 4, LFO 6, sample, a later slice, mode 0: ff743e96
 sample own, SLICES 4, LFO 6, sample, a later slice, mode 1: 62c58885
 sample own, SLICES 4, LFO 6, sample, a later slice, mode 2: 62c58885
+at every frame of a chunk, SLICES 0 to 0 and a note, poly: 0c3f2235
+at every frame of a chunk, SLICES 0 to 0 and a note, mono: 63692201
+at every frame of a chunk, SLICES 0 to 0 and a note, mono again: 25bf9b25
+at every frame of a chunk, SLICES 0 to 0 and a note, legato: 16b491e1
+at every frame of a chunk, SLICES 0 to 0 and a note, back mono: 16b491e1
+at every frame of a chunk, SLICES 0 to 0 and a note, back legato: 16b491e1
+at every frame of a chunk, SLICES 0 to 0 (an LFO) and a note, poly: 0c3f2235
+at every frame of a chunk, SLICES 0 to 0 (an LFO) and a note, mono: 63692201
+at every frame of a chunk, SLICES 0 to 0 (an LFO) and a note, mono again: 25bf9b25
+at every frame of a chunk, SLICES 0 to 0 (an LFO) and a note, legato: 16b491e1
+at every frame of a chunk, SLICES 0 to 0 (an LFO) and a note, back mono: 16b491e1
+at every frame of a chunk, SLICES 0 to 0 (an LFO) and a note, back legato: 16b491e1
+at every frame of a chunk, SLICES 0 to 1 and a note, poly: ff0d7179
+at every frame of a chunk, SLICES 0 to 1 and a note, mono: de0e3d35
+at every frame of a chunk, SLICES 0 to 1 and a note, mono again: b93d06a9
+at every frame of a chunk, SLICES 0 to 1 and a note, legato: bdae2c71
+at every frame of a chunk, SLICES 0 to 1 and a note, back mono: bdae2c71
+at every frame of a chunk, SLICES 0 to 1 and a note, back legato: bdae2c71
+at every frame of a chunk, SLICES 0 to 1 (an LFO) and a note, poly: ff0d7179
+at every frame of a chunk, SLICES 0 to 1 (an LFO) and a note, mono: de0e3d35
+at every frame of a chunk, SLICES 0 to 1 (an LFO) and a note, mono again: b93d06a9
+at every frame of a chunk, SLICES 0 to 1 (an LFO) and a note, legato: bdae2c71
+at every frame of a chunk, SLICES 0 to 1 (an LFO) and a note, back mono: bdae2c71
+at every frame of a chunk, SLICES 0 to 1 (an LFO) and a note, back legato: bdae2c71
+at every frame of a chunk, SLICES 0 to 2 and a note, poly: 2b1267a5
+at every frame of a chunk, SLICES 0 to 2 and a note, mono: 812ad351
+at every frame of a chunk, SLICES 0 to 2 and a note, mono again: 596fb6b5
+at every frame of a chunk, SLICES 0 to 2 and a note, legato: bdae2c71
+at every frame of a chunk, SLICES 0 to 2 and a note, back mono: bdae2c71
+at every frame of a chunk, SLICES 0 to 2 and a note, back legato: bdae2c71
+at every frame of a chunk, SLICES 0 to 2 (an LFO) and a note, poly: 2b1267a5
+at every frame of a chunk, SLICES 0 to 2 (an LFO) and a note, mono: 812ad351
+at every frame of a chunk, SLICES 0 to 2 (an LFO) and a note, mono again: 596fb6b5
+at every frame of a chunk, SLICES 0 to 2 (an LFO) and a note, legato: bdae2c71
+at every frame of a chunk, SLICES 0 to 2 (an LFO) and a note, back mono: bdae2c71
+at every frame of a chunk, SLICES 0 to 2 (an LFO) and a note, back legato: bdae2c71
+at every frame of a chunk, SLICES 0 to 3 and a note, poly: 0db13f29
+at every frame of a chunk, SLICES 0 to 3 and a note, mono: 27751829
+at every frame of a chunk, SLICES 0 to 3 and a note, mono again: 9eae263d
+at every frame of a chunk, SLICES 0 to 3 and a note, legato: bdae2c71
+at every frame of a chunk, SLICES 0 to 3 and a note, back mono: bdae2c71
+at every frame of a chunk, SLICES 0 to 3 and a note, back legato: bdae2c71
+at every frame of a chunk, SLICES 0 to 3 (an LFO) and a note, poly: 0db13f29
+at every frame of a chunk, SLICES 0 to 3 (an LFO) and a note, mono: 27751829
+at every frame of a chunk, SLICES 0 to 3 (an LFO) and a note, mono again: 9eae263d
+at every frame of a chunk, SLICES 0 to 3 (an LFO) and a note, legato: bdae2c71
+at every frame of a chunk, SLICES 0 to 3 (an LFO) and a note, back mono: bdae2c71
+at every frame of a chunk, SLICES 0 to 3 (an LFO) and a note, back legato: bdae2c71
+at every frame of a chunk, SLICES 1 to 0 and a note, poly: 46b58a99
+at every frame of a chunk, SLICES 1 to 0 and a note, mono: 60b0e005
+at every frame of a chunk, SLICES 1 to 0 and a note, mono again: 8213a98d
+at every frame of a chunk, SLICES 1 to 0 and a note, legato: 60b0e005
+at every frame of a chunk, SLICES 1 to 0 and a note, back mono: 60b0e005
+at every frame of a chunk, SLICES 1 to 0 and a note, back legato: 60b0e005
+at every frame of a chunk, SLICES 1 to 0 (an LFO) and a note, poly: 46b58a99
+at every frame of a chunk, SLICES 1 to 0 (an LFO) and a note, mono: 60b0e005
+at every frame of a chunk, SLICES 1 to 0 (an LFO) and a note, mono again: 8213a98d
+at every frame of a chunk, SLICES 1 to 0 (an LFO) and a note, legato: 60b0e005
+at every frame of a chunk, SLICES 1 to 0 (an LFO) and a note, back mono: 60b0e005
+at every frame of a chunk, SLICES 1 to 0 (an LFO) and a note, back legato: 60b0e005
+at every frame of a chunk, SLICES 1 to 1 and a note, poly: 5a91757d
+at every frame of a chunk, SLICES 1 to 1 and a note, mono: 436f2ebd
+at every frame of a chunk, SLICES 1 to 1 and a note, mono again: 180b0499
+at every frame of a chunk, SLICES 1 to 1 and a note, legato: aec8a8c1
+at every frame of a chunk, SLICES 1 to 1 and a note, back mono: aec8a8c1
+at every frame of a chunk, SLICES 1 to 1 and a note, back legato: aec8a8c1
+at every frame of a chunk, SLICES 1 to 1 (an LFO) and a note, poly: 5a91757d
+at every frame of a chunk, SLICES 1 to 1 (an LFO) and a note, mono: 436f2ebd
+at every frame of a chunk, SLICES 1 to 1 (an LFO) and a note, mono again: 180b0499
+at every frame of a chunk, SLICES 1 to 1 (an LFO) and a note, legato: aec8a8c1
+at every frame of a chunk, SLICES 1 to 1 (an LFO) and a note, back mono: aec8a8c1
+at every frame of a chunk, SLICES 1 to 1 (an LFO) and a note, back legato: aec8a8c1
+at every frame of a chunk, SLICES 1 to 2 and a note, poly: 16230d29
+at every frame of a chunk, SLICES 1 to 2 and a note, mono: 4b210b8d
+at every frame of a chunk, SLICES 1 to 2 and a note, mono again: 4e41f011
+at every frame of a chunk, SLICES 1 to 2 and a note, legato: c17204c5
+at every frame of a chunk, SLICES 1 to 2 and a note, back mono: c17204c5
+at every frame of a chunk, SLICES 1 to 2 and a note, back legato: c17204c5
+at every frame of a chunk, SLICES 1 to 2 (an LFO) and a note, poly: 16230d29
+at every frame of a chunk, SLICES 1 to 2 (an LFO) and a note, mono: 4b210b8d
+at every frame of a chunk, SLICES 1 to 2 (an LFO) and a note, mono again: 4e41f011
+at every frame of a chunk, SLICES 1 to 2 (an LFO) and a note, legato: c17204c5
+at every frame of a chunk, SLICES 1 to 2 (an LFO) and a note, back mono: c17204c5
+at every frame of a chunk, SLICES 1 to 2 (an LFO) and a note, back legato: c17204c5
+at every frame of a chunk, SLICES 1 to 3 and a note, poly: 1c1352f1
+at every frame of a chunk, SLICES 1 to 3 and a note, mono: 49fb6d45
+at every frame of a chunk, SLICES 1 to 3 and a note, mono again: b5d32ad1
+at every frame of a chunk, SLICES 1 to 3 and a note, legato: c17204c5
+at every frame of a chunk, SLICES 1 to 3 and a note, back mono: c17204c5
+at every frame of a chunk, SLICES 1 to 3 and a note, back legato: c17204c5
+at every frame of a chunk, SLICES 1 to 3 (an LFO) and a note, poly: 1c1352f1
+at every frame of a chunk, SLICES 1 to 3 (an LFO) and a note, mono: 49fb6d45
+at every frame of a chunk, SLICES 1 to 3 (an LFO) and a note, mono again: b5d32ad1
+at every frame of a chunk, SLICES 1 to 3 (an LFO) and a note, legato: c17204c5
+at every frame of a chunk, SLICES 1 to 3 (an LFO) and a note, back mono: c17204c5
+at every frame of a chunk, SLICES 1 to 3 (an LFO) and a note, back legato: c17204c5
+at every frame of a chunk, SLICES 2 to 0 and a note, poly: 11408415
+at every frame of a chunk, SLICES 2 to 0 and a note, mono: b8967595
+at every frame of a chunk, SLICES 2 to 0 and a note, mono again: dd6a5685
+at every frame of a chunk, SLICES 2 to 0 and a note, legato: b8967595
+at every frame of a chunk, SLICES 2 to 0 and a note, back mono: b8967595
+at every frame of a chunk, SLICES 2 to 0 and a note, back legato: b8967595
+at every frame of a chunk, SLICES 2 to 0 (an LFO) and a note, poly: 11408415
+at every frame of a chunk, SLICES 2 to 0 (an LFO) and a note, mono: b8967595
+at every frame of a chunk, SLICES 2 to 0 (an LFO) and a note, mono again: dd6a5685
+at every frame of a chunk, SLICES 2 to 0 (an LFO) and a note, legato: b8967595
+at every frame of a chunk, SLICES 2 to 0 (an LFO) and a note, back mono: b8967595
+at every frame of a chunk, SLICES 2 to 0 (an LFO) and a note, back legato: b8967595
+at every frame of a chunk, SLICES 2 to 1 and a note, poly: ff6e7b25
+at every frame of a chunk, SLICES 2 to 1 and a note, mono: 1ba42131
+at every frame of a chunk, SLICES 2 to 1 and a note, mono again: 38ec6cb5
+at every frame of a chunk, SLICES 2 to 1 and a note, legato: 1ba42131
+at every frame of a chunk, SLICES 2 to 1 and a note, back mono: 1ba42131
+at every frame of a chunk, SLICES 2 to 1 and a note, back legato: 1ba42131
+at every frame of a chunk, SLICES 2 to 1 (an LFO) and a note, poly: ff6e7b25
+at every frame of a chunk, SLICES 2 to 1 (an LFO) and a note, mono: 1ba42131
+at every frame of a chunk, SLICES 2 to 1 (an LFO) and a note, mono again: 38ec6cb5
+at every frame of a chunk, SLICES 2 to 1 (an LFO) and a note, legato: 1ba42131
+at every frame of a chunk, SLICES 2 to 1 (an LFO) and a note, back mono: 1ba42131
+at every frame of a chunk, SLICES 2 to 1 (an LFO) and a note, back legato: 1ba42131
+at every frame of a chunk, SLICES 2 to 2 and a note, poly: 8ce42335
+at every frame of a chunk, SLICES 2 to 2 and a note, mono: 835dae35
+at every frame of a chunk, SLICES 2 to 2 and a note, mono again: b95a51d9
+at every frame of a chunk, SLICES 2 to 2 and a note, legato: 5c79da01
+at every frame of a chunk, SLICES 2 to 2 and a note, back mono: 5c79da01
+at every frame of a chunk, SLICES 2 to 2 and a note, back legato: 5c79da01
+at every frame of a chunk, SLICES 2 to 2 (an LFO) and a note, poly: 8ce42335
+at every frame of a chunk, SLICES 2 to 2 (an LFO) and a note, mono: 835dae35
+at every frame of a chunk, SLICES 2 to 2 (an LFO) and a note, mono again: b95a51d9
+at every frame of a chunk, SLICES 2 to 2 (an LFO) and a note, legato: 5c79da01
+at every frame of a chunk, SLICES 2 to 2 (an LFO) and a note, back mono: 5c79da01
+at every frame of a chunk, SLICES 2 to 2 (an LFO) and a note, back legato: 5c79da01
+at every frame of a chunk, SLICES 2 to 3 and a note, poly: cb88a70d
+at every frame of a chunk, SLICES 2 to 3 and a note, mono: 378e614d
+at every frame of a chunk, SLICES 2 to 3 and a note, mono again: 9376f361
+at every frame of a chunk, SLICES 2 to 3 and a note, legato: 8d9ab065
+at every frame of a chunk, SLICES 2 to 3 and a note, back mono: 8d9ab065
+at every frame of a chunk, SLICES 2 to 3 and a note, back legato: 8d9ab065
+at every frame of a chunk, SLICES 2 to 3 (an LFO) and a note, poly: cb88a70d
+at every frame of a chunk, SLICES 2 to 3 (an LFO) and a note, mono: 378e614d
+at every frame of a chunk, SLICES 2 to 3 (an LFO) and a note, mono again: 9376f361
+at every frame of a chunk, SLICES 2 to 3 (an LFO) and a note, legato: 8d9ab065
+at every frame of a chunk, SLICES 2 to 3 (an LFO) and a note, back mono: 8d9ab065
+at every frame of a chunk, SLICES 2 to 3 (an LFO) and a note, back legato: 8d9ab065
+at every frame of a chunk, SLICES 3 to 0 and a note, poly: 922ce321
+at every frame of a chunk, SLICES 3 to 0 and a note, mono: 854351ed
+at every frame of a chunk, SLICES 3 to 0 and a note, mono again: 377eeb25
+at every frame of a chunk, SLICES 3 to 0 and a note, legato: 854351ed
+at every frame of a chunk, SLICES 3 to 0 and a note, back mono: 854351ed
+at every frame of a chunk, SLICES 3 to 0 and a note, back legato: 854351ed
+at every frame of a chunk, SLICES 3 to 0 (an LFO) and a note, poly: 922ce321
+at every frame of a chunk, SLICES 3 to 0 (an LFO) and a note, mono: 854351ed
+at every frame of a chunk, SLICES 3 to 0 (an LFO) and a note, mono again: 377eeb25
+at every frame of a chunk, SLICES 3 to 0 (an LFO) and a note, legato: 854351ed
+at every frame of a chunk, SLICES 3 to 0 (an LFO) and a note, back mono: 854351ed
+at every frame of a chunk, SLICES 3 to 0 (an LFO) and a note, back legato: 854351ed
+at every frame of a chunk, SLICES 3 to 1 and a note, poly: 9ee0cdf1
+at every frame of a chunk, SLICES 3 to 1 and a note, mono: 47fd9e91
+at every frame of a chunk, SLICES 3 to 1 and a note, mono again: 0445a515
+at every frame of a chunk, SLICES 3 to 1 and a note, legato: 47fd9e91
+at every frame of a chunk, SLICES 3 to 1 and a note, back mono: 47fd9e91
+at every frame of a chunk, SLICES 3 to 1 and a note, back legato: 47fd9e91
+at every frame of a chunk, SLICES 3 to 1 (an LFO) and a note, poly: 9ee0cdf1
+at every frame of a chunk, SLICES 3 to 1 (an LFO) and a note, mono: 47fd9e91
+at every frame of a chunk, SLICES 3 to 1 (an LFO) and a note, mono again: 0445a515
+at every frame of a chunk, SLICES 3 to 1 (an LFO) and a note, legato: 47fd9e91
+at every frame of a chunk, SLICES 3 to 1 (an LFO) and a note, back mono: 47fd9e91
+at every frame of a chunk, SLICES 3 to 1 (an LFO) and a note, back legato: 47fd9e91
+at every frame of a chunk, SLICES 3 to 2 and a note, poly: 1bfe0a4d
+at every frame of a chunk, SLICES 3 to 2 and a note, mono: 3560cd5d
+at every frame of a chunk, SLICES 3 to 2 and a note, mono again: e53ca0a1
+at every frame of a chunk, SLICES 3 to 2 and a note, legato: 3560cd5d
+at every frame of a chunk, SLICES 3 to 2 and a note, back mono: 3560cd5d
+at every frame of a chunk, SLICES 3 to 2 and a note, back legato: 3560cd5d
+at every frame of a chunk, SLICES 3 to 2 (an LFO) and a note, poly: 1bfe0a4d
+at every frame of a chunk, SLICES 3 to 2 (an LFO) and a note, mono: 3560cd5d
+at every frame of a chunk, SLICES 3 to 2 (an LFO) and a note, mono again: e53ca0a1
+at every frame of a chunk, SLICES 3 to 2 (an LFO) and a note, legato: 3560cd5d
+at every frame of a chunk, SLICES 3 to 2 (an LFO) and a note, back mono: 3560cd5d
+at every frame of a chunk, SLICES 3 to 2 (an LFO) and a note, back legato: 3560cd5d
+at every frame of a chunk, SLICES 3 to 3 and a note, poly: e15533a5
+at every frame of a chunk, SLICES 3 to 3 and a note, mono: 48518199
+at every frame of a chunk, SLICES 3 to 3 and a note, mono again: d808fc0d
+at every frame of a chunk, SLICES 3 to 3 and a note, legato: 7e61ca05
+at every frame of a chunk, SLICES 3 to 3 and a note, back mono: 7e61ca05
+at every frame of a chunk, SLICES 3 to 3 and a note, back legato: 7e61ca05
+at every frame of a chunk, SLICES 3 to 3 (an LFO) and a note, poly: e15533a5
+at every frame of a chunk, SLICES 3 to 3 (an LFO) and a note, mono: 48518199
+at every frame of a chunk, SLICES 3 to 3 (an LFO) and a note, mono again: d808fc0d
+at every frame of a chunk, SLICES 3 to 3 (an LFO) and a note, legato: 7e61ca05
+at every frame of a chunk, SLICES 3 to 3 (an LFO) and a note, back mono: 7e61ca05
+at every frame of a chunk, SLICES 3 to 3 (an LFO) and a note, back legato: 7e61ca05
+sample none, SLICES 0 stolen by a track at 0: bb6f3c8e
+sample own, SLICES 0 stolen by a track at 0: bb6f3c8e
+sample none, SLICES 0 stolen by a track at 1: 17e4876f
+sample own, SLICES 0 stolen by a track at 1: 17e4876f
+sample none, SLICES 0 stolen by a track at 2: 89f83c4f
+sample own, SLICES 0 stolen by a track at 2: 89f83c4f
+sample none, SLICES 0 stolen by a track at 3: 0886d86f
+sample own, SLICES 0 stolen by a track at 3: 0886d86f
+sample none, SLICES 1 stolen by a track at 0: fb4098de
+sample own, SLICES 1 stolen by a track at 0: fb4098de
+sample none, SLICES 1 stolen by a track at 1: 5c62ba23
+sample own, SLICES 1 stolen by a track at 1: 5c62ba23
+sample none, SLICES 1 stolen by a track at 2: b63b3b95
+sample own, SLICES 1 stolen by a track at 2: b63b3b95
+sample none, SLICES 1 stolen by a track at 3: 90cbf701
+sample own, SLICES 1 stolen by a track at 3: 90cbf701
+sample none, SLICES 2 stolen by a track at 0: e4567c2c
+sample own, SLICES 2 stolen by a track at 0: e4567c2c
+sample none, SLICES 2 stolen by a track at 1: beb847f2
+sample own, SLICES 2 stolen by a track at 1: beb847f2
+sample none, SLICES 2 stolen by a track at 2: 28cb769a
+sample own, SLICES 2 stolen by a track at 2: 28cb769a
+sample none, SLICES 2 stolen by a track at 3: 04c571e4
+sample own, SLICES 2 stolen by a track at 3: 04c571e4
+sample none, SLICES 3 stolen by a track at 0: aa61905c
+sample own, SLICES 3 stolen by a track at 0: aa61905c
+sample none, SLICES 3 stolen by a track at 1: d7360cb7
+sample own, SLICES 3 stolen by a track at 1: d7360cb7
+sample none, SLICES 3 stolen by a track at 2: f43e0e09
+sample own, SLICES 3 stolen by a track at 2: f43e0e09
+sample none, SLICES 3 stolen by a track at 3: bc932b55
+sample own, SLICES 3 stolen by a track at 3: bc932b55

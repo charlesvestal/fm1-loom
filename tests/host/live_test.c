@@ -193,7 +193,7 @@ static void run(float *buf, int which, int e, int ev, int ph, int half, int gap,
     const int back = ev == EV_BACK_MONO || ev == EV_BACK_LEGATO, own = ED[e].kind == K_OWN;
     const int mono = ev == EV_MONO || ev == EV_BACK_MONO, last = last_note(ED[e].n);
     const int legato = ev == EV_LEGATO || ev == EV_BACK_LEGATO || (ph == PH_SWITCH && !mono);
-    const int T = ph == PH_MID ? (half ? 1500 : 3000) : ph == PH_GATE ? (half ? 4128 : 8192) - 60 : 1000;
+    const int T = ph == PH_MID ? (half ? 1500 : 3000) : ph == PH_GATE ? (half ? 4128 : 8192) - 60 : 600;
     start(own, mono ? VM_MONO : legato ? VM_LEGATO : VM_POLY, half ? 64 : 127);
     set(0, smp_get(smp_factory() + own), OLD, 6);
     set(1, smp_get(smp_factory() + own), B, 5);
@@ -203,15 +203,18 @@ static void run(float *buf, int which, int e, int ev, int ph, int half, int gap,
         edit(e);
     if (back && ph != PH_SWITCH)
         synth_note_on(S, 0, 60 + tgt, 127, 0, 5);
-    if (ph == PH_SWITCH) {                   /* to the key: another note's, or back to it from one over it */
+    if (ph == PH_SWITCH) {
+        /* (the note it fades to has the points it came with: the reference's is the last slice, from the first, which is
+         * long enough till the switch) */
+        const int to = which == 2 ? last : key, over = which == 2 ? 60 : last;   /* (or back to it, from one over it) */
         if (back)
-            synth_note_on(S, 0, key, 127, 0, 1);
-        synth_note_on(S, 0, last, 127, 0, 6);
+            synth_note_on(S, 0, to, 127, 0, 1);
+        synth_note_on(S, 0, over, 127, 0, 6);
         go(T);
         if (back)
             synth_note_off(S, 0, 6);
         else
-            synth_note_on(S, 0, key, 127, 0, 1);
+            synth_note_on(S, 0, to, 127, 0, 1);
         synth_note_off(S, 0, 6);                 /* (nothing held under it) */
         go(20);
     } else {
@@ -262,7 +265,7 @@ static void table(void)
                         for (int w = 0; w < 4; w++) {
                             const int q = w & 1, key = w & 2 ? 68 : 62;
                             const int tgt = TGT[q], to = tgt % ED[e].n, gap = GAPS[g];
-                            /* this track's slices start after the edit: by the event, or by the switch under way */
+                            /* this track's slices start after the edit: by the event */
                             const int own = ev == EV_MONO || ev == EV_LEGATO || ev == EV_BACK_MONO || ev == EV_BACK_LEGATO ||
                                             ev == EV_STEAL;
                             int when, p, z, end, ok = 1, i;
@@ -284,18 +287,13 @@ static void table(void)
                             } else if (ED[e].kind == K_LFO || ED[e].kind == K_BANK) {
                                 ok = p == end;
                                 whole++;
-                            } else if (ev == EV_POLY && ph != PH_FIRST && ph != PH_SWITCH) {
+                            } else if (ev == EV_POLY && ph != PH_FIRST) {
                                 ok = p >= when;  /* (the first note sounds on under the new one: up to it, the same) */
                                 split++;
-                            } else if (!own && ph != PH_FIRST && ph != PH_SWITCH) {
+                            } else if (!own && ph != PH_FIRST) {
                                 ok = p == end;   /* what sounds is untouched to its end, or its thief's note after it */
                                 whole++;
-                            } else if (ph == PH_SWITCH && ((key - 60) % ED[e].n == ED[e].n - 1 ||   /* (the reference has nothing to switch to) */
-                                                           (ED[e].kind == K_EVEN8 && (ev == EV_POLY || ev == EV_STEAL_KNIT)))) {   /* (or
-                                                  * fades another slice: under the note, or into knit's filter) */
-                                ok = p >= 1020;
-                                skipped++;
-                            } else if (ph != PH_FIRST && ph != PH_SWITCH &&
+                            } else if (ph != PH_FIRST &&
                                        ((ED[e].f[to] == 16384 && (to + 1 < ED[e].n ? ED[e].f[to + 1] : 0) == 32768 &&
                                          ev != EV_STEAL && ev != EV_MONO) ||   /* (the kept slice: no switch, but a retrigger) */
                                         to == ED[e].n - 1 ||                  /* (the reference plays it already) */
@@ -311,12 +309,12 @@ static void table(void)
                                     first++;
                                 } else {
                                     /* the same as without the edit up to the switch, as with its points from there */
-                                    ok = z <= p && (ph == PH_SWITCH || p >= when);
+                                    ok = z <= p && p >= when;
                                     split++;
                                     changed += p < end;
                                 }
                             }
-                            if (!ok && bad++ < 25)
+                            if (!ok && (bad++ < 25 || getenv("ALL")))
                                 printf("    %s (key %d), %s, %s, gate %s, %d frames between, note %d: differs at %d (the event at %d)\n",
                                        ED[e].what, key, PHN[ph], EVN[ev], half ? "64" : "127", gap, 60 + tgt, p, when);
                         }
@@ -552,6 +550,25 @@ static void others(void)
                 check(what, quiet < 4);
             }
     }
+    for (ok = 1, n = k = 0; k < 64; k++) {       /* an even note stolen by a custom track (the only thing that differs from
+                                                  * 9cd658e between even choices, which went to slice 4 of 8 here): it
+                                                  * plays on in its fade, as if its thief were at its choice */
+        for (int lap = 0; lap < 2; lap++) {
+            start(0, VM_POLY, 127);
+            synth_limit(S, 1);
+            par[0][TP_E2] = 3;
+            par[1][TP_E2] = lap ? SL_CUSTOM : 3;
+            synth_note_on(S, 0, 60 + 20, 127, 0, 1);
+            go(130 + k);
+            synth_note_on(S, 1, 61, 127, 0, 2);
+            go(120);
+            memcpy(lap ? rb : ra, out, sizeof ra);
+        }
+        ok &= same(ra, rb, at) == at && ra[at - 1] != 0.0f;
+        n++;
+    }
+    snprintf(what, sizeof what, "32 even slices stolen by a custom track (%d): its fade plays on in its slice", n);
+    check(what, ok);
     for (int how = 0; how < 3; how++) {          /* its points' memory gone: a project loaded, or a lane freed and used again */
         start(0, VM_POLY, 127);
         for (int lap = 0; lap < 2; lap++) {
@@ -636,6 +653,135 @@ static void others(void)
     }
 }
 
+/* ---- SLICES changed and a note in the same call (a step's lock and its note), at every frame of a chunk: the note's slice
+ * by the choice that came with it, also when SLICES or the points change again before it has switched to it */
+enum { LK_POLY, LK_MONO, LK_AGAIN, LK_LEGATO, LK_BACK_MONO, LK_BACK_LEGATO, LK_END, NLK };
+static void slices_note(int lock, int v)
+{
+    if (lock)
+        synth_lock(S, 0, TP_E2, v);
+    else
+        par[0][TP_E2] = (uint8_t)v;
+}
+static void locks(void)
+{
+    static const uint16_t P[4] = {0, 5000, 30000, 49152};
+    static const char *const KN[NLK] = {"a new poly note", "a mono note", "the same mono note again", "a legato note",
+        "back to a held note (mono)", "back to a held note (legato)", "a mono note as the old slice ends"};
+    static const char *const DN[5] = {"8 to custom", "custom to 4", "custom to 4 with an LFO on it (32)", "8 to custom, then back at once",
+        "custom to 4, then back at once"};
+    const smp_t *s = smp_get(smp_factory());
+    char what[200];
+    for (int d = 0; d < 5; d++)
+        for (int kind = 0; kind < NLK; kind++) {
+            int n = 0, bad = 0, first = -1, got = 0, exp = 0;
+            for (int lock = 0; lock < 2; lock++)
+                for (int half = 0; half < 2; half++)
+                    for (int off = 0; off < 64; off++) {
+                        const int even = d == 0 || d == 3, back = kind == LK_BACK_MONO || kind == LK_BACK_LEGATO;
+                        const int legato = kind == LK_LEGATO || kind == LK_BACK_LEGATO;
+                        const int again = kind == LK_AGAIN;   /* (61 again: the other choice's slice 1) */
+                        const int next = again ? 61 : even ? 101 : 69;
+                        /* its slice's start: custom's 1 of 4; 1 of 4 even (69: 9 % 4, 61: 1); the LFO up: of 32 */
+                        const int a = even ? 5000 / 4 : d == 2 ? (next - 60) * 512 : 4096;
+                        const int end = half ? 2 * 1032 : 4096, F = kind == LK_END ? end - 1 - off : 640 + off;
+                        int32_t pos;
+                        int into;
+                        start(0, kind == LK_POLY ? VM_POLY : legato ? VM_LEGATO : VM_MONO, half ? 64 : 127);
+                        if (d == 2) {
+                            par[0][TP_LTYPE] = LT_WAVE;
+                            par[0][TP_LSPEED] = 0;
+                            par[0][TP_LDEST] = LD_FREE + LD_SYNTH;
+                            par[0][TP_LX] = 1;
+                            par[0][TP_LX2] = 0;
+                            par[0][TP_LAMT] = 127;
+                        }
+                        set(0, s, even ? P : E8, even ? 4 : 8);
+                        par[0][TP_E2] = (uint8_t)(even ? 1 : SL_CUSTOM);
+                        if (back)
+                            synth_note_on(S, 0, next, 127, 0, 5);
+                        synth_note_on(S, 0, 61, 127, 0, 1);
+                        go(F);
+                        slices_note(lock, even ? SL_CUSTOM : 0);
+                        if (back)
+                            synth_note_off(S, 0, 1);
+                        else
+                            synth_note_on(S, 0, next, 127, 0, 2);
+                        if (d >= 3) {            /* (SLICES back, and other points, 10 frames into its fade) */
+                            go(10);
+                            slices_note(lock, even ? 1 : SL_CUSTOM);
+                            go(140);
+                        } else
+                            go(150);
+                        where(0, &pos);
+                        into = kind == LK_POLY ? 150 / 2 : legato || back ? (F + 150) / 2 : kind == LK_END ? (150 - (off + 1 < 64 ? off + 1 : 64)) / 2 :
+                               (150 - 64) / 2;
+                        if (d == 2 && into >= (half ? 258 : 512))
+                            into = -1;           /* (past a 32nd's gate: it ends, as ever) */
+                        n++;
+                        if (into < 0 ? pos >= 0 : abs((int)pos - a - into) > 2) {
+                            if (!bad++) {
+                                first = off;
+                                got = (int)pos;
+                                exp = into < 0 ? -1 : a + into;
+                            }
+                        }
+                    }
+            snprintf(what, sizeof what, "SLICES %s with %s, no render between, %d: %d wrong (the first %d frames in: at %d, %d)", DN[d], KN[kind], n,
+                     bad, first, got, exp);
+            check(what, !bad);
+        }
+    {   /* points edited while its fade to the slice is under way: the ones its note came with */
+        static const uint16_t Q[4] = {0, 20000, 40000, 60000};
+        int bad = 0, n = 0;
+        for (int mono = 0; mono < 2; mono++)
+            for (int off = 0; off < 64; off++)
+                for (int after = 1; after < 60; after += 13) {
+                    int32_t pos;
+                    start(0, mono ? VM_MONO : VM_LEGATO, 127);
+                    set(0, s, P, 4);
+                    synth_note_on(S, 0, 62, 127, 0, 1);
+                    go(640 + off);
+                    synth_note_on(S, 0, 61, 127, 0, 2);
+                    go(after);
+                    set(0, s, Q, 4);
+                    go(150 - after);
+                    where(0, &pos);
+                    bad += abs((int)pos - (1250 + (mono ? 43 : (640 + off + 150) / 2))) > 2;
+                    n++;
+                }
+        snprintf(what, sizeof what, "points edited in the fade to a note's slice (%d): the ones it came with (%d wrong)", n, bad);
+        check(what, !bad);
+    }
+}
+/* ---- a bank read again while a built-in sample plays (the simulator, the emulator), after an edit: the sample is the same */
+static void builtin(void)
+{
+    static const uint16_t P[4] = {0, 20000, 40000, 50000}, Q[3] = {0, 40000, 50000};
+    const smp_t *s = 0;
+    int idx, best = -1, k = 0;
+    for (idx = 0; idx < smp_factory(); idx++)    /* (the longest; none of these is the bank's: "none", "own") */
+        if (smp_get(idx) && (!s || smp_get(idx)->n > s->n))
+            s = smp_get(best = idx);
+    idx = best;
+    for (int lap = 0; lap < 2 && s; lap++) {
+        start(0, VM_POLY, 127);
+        par[0][TP_E1] = (uint8_t)idx;
+        set(0, s, P, 4);
+        synth_note_on(S, 0, s->root + 1, 127, 0, 1);
+        go(500);
+        set(0, s, Q, 3);
+        if (lap)
+            smp_user_scan();
+        go(2000);
+        memcpy(lap ? rb : ra, out, sizeof ra);
+        for (k = 0; k < at && ra[k] == out[k]; k++)
+            ;
+    }
+    printf("    built-in sample %d (%s, %u long): they differ from frame %d of %d\n", idx, s ? s->name : "-", s ? (unsigned)s->n : 0u, k, at);
+    check("a bank read again under a built-in sample's note, after an edit: the same samples", s && k == at && ra[600] != 0.0f);
+}
+
 int main(void)
 {
     bank_make(0);
@@ -644,6 +790,9 @@ int main(void)
     bank_make(0);
     printf("-- the rest\n");
     others();
+    printf("-- a lock and a note at once\n");
+    locks();
+    builtin();
     printf("-- the table\n");
     table();
     printf("%d checks, %d FAILED\n", checks, fails);
