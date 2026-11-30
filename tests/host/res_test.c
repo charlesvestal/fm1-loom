@@ -15,6 +15,7 @@ static const uint8_t *plat_res(uint32_t *len)
     return region;
 }
 #include "../../app/res.c"
+#include "wavetables.h"                             /* (WT: what the region must hold, byte for byte) */
 
 static int fails;
 static void check(const char *what, int ok)
@@ -24,6 +25,7 @@ static void check(const char *what, int ok)
 }
 #define T_909 RES_TAG('N', '9', 'S', '1')
 #define T_L RES_TAG('L', 'F', 'L', '1')
+#define T_WT RES_TAG('W', 'T', 'B', '1')
 static int inside(const uint8_t *p, uint32_t n) { return p >= region && n <= region_n && p <= region + region_n - n; }
 
 int main(int argc, char **argv)
@@ -46,6 +48,11 @@ int main(int argc, char **argv)
     check("  asked for as many bytes as it has, and for one more", res_data(T_L, len) == p && !res_data(T_L, len + 1u));
     p = res_samples(&len);
     check("  the 909 cymbals, inside it", p && len > 60000u && inside(p, len));
+
+    p = res_section(T_WT, &len);
+    check("  jacquard's wavetables, inside it, each byte the synth's own table", p && len == sizeof WT && inside(p, len) &&
+          !memcmp(p, WT, sizeof WT));
+    check("  asked for as many bytes as they are, and for one more", res_data(T_WT, sizeof WT) == p && !res_data(T_WT, sizeof WT + 1u));
 
     memcpy(b, full, n);                              /* an older version's: large type's three faces, no letters of L */
     region = b;

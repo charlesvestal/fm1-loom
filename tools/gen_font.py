@@ -293,6 +293,9 @@ def face(name, ttf, px, scale, pixel, first, last):
         assert huff_unpack(data, o, len(c)) == c       # decodes to the glyph's pixels exactly
     assert len(data) < 65536 and all(max(b) < 256 for b in boxes)
     assert max(b[2] for b in boxes) <= GLYPH_W, f"{name}: a glyph wider than loom_text's rows"
+    if name == "B":                                  # (drawn at L's 31 px while L's letters are missing)
+        assert (2 * px * scale - 2 + max(b[2] for b in boxes) * 31) // (px * scale) <= GLYPH_W, \
+            "B: a glyph too wide for loom_text's rows at L's size"
     return h, PAD * scale, first, last, px * scale, base, [a for a, _, _ in glyphs], boxes, offs, data
 
 

@@ -7,5 +7,6 @@ cd "$(dirname "$0")/../.."
 CC="${CC:-cc}"
 mkdir -p build/gen build/host
 "${PYTHON:-python3}" tools/gen_res.py build/gen/res.bin
-$CC -O1 -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -o build/host/res_test tests/host/res_test.c
+"${PYTHON:-python3}" tools/gen_wavetables.py build/gen/wavetables.h
+$CC -O1 -std=c99 -Wall -Wextra -Werror -Wno-unused-const-variable -fsanitize=address,undefined -Ibuild/gen -o build/host/res_test tests/host/res_test.c
 build/host/res_test build/gen/res.bin
