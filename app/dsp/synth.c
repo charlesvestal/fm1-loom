@@ -2150,13 +2150,11 @@ static void slc_prep(voice_t *v, const synth_t *s)
     c->stereo = 0;
     c->ex[6] = (float)idx;
     c->ex[4] = (float)own;
-    c->ex[7] = (float)sl_count((int)(c->ek[1] + 0.5f));
     if (!sm || sm->n < 64u) {
         c->ex[0] = 0.0f;
         return;
     }
-    if (own)
-        c->ex[7] = (float)sl_slices(sm, SL_CUSTOM);
+    c->ex[7] = (float)(own ? sl_slices(sm, SL_CUSTOM) : sl_count((int)(c->ek[1] + 0.5f)));
     rate = sm->bars ? (float)sm->n * s->bpm * (1.0f / (240.0f * SY_SR)) / (float)sm->bars : (float)sm->rate / SY_SR;
     semi = fm_clampf(c->ek[2], 40.0f, 88.0f) - 64.0f + c->pitch_off * 0.01f;
     c->ex[0] = fm_clampf(rate * fm_exp2f(semi * (1.0f / 12.0f)), 0.01f, 8.0f);

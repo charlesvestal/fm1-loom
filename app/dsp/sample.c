@@ -431,7 +431,7 @@ int smp_user_scan(void)
         s->rate = (uint16_t)rate;
         s->root = e[32];
         s->bars = e[34] <= SMP_BARS_MAX ? e[34] : 0u;
-        s->ncut = (blk == SMP_BLK ? cuts_ok(s, e[35], ck) : 0u) & 63u;
+        s->ncut = blk == SMP_BLK ? cuts_ok(s, e[35], ck) : 0u;
         for (k = 0; k < SMP_NAME - 1 && e[k] >= 32u && e[k] < 127u; k++)
             s->name[k] = (char)e[k];
         s->name[k] = 0;
