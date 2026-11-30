@@ -79,7 +79,8 @@ typedef struct {
     const uint32_t *ck;                   /* a checkpoint a block: (predictor & 0xFFFF) | index << 16 */
     uint32_t n;                           /* samples */
     uint32_t split;                       /* where adp2 takes over (even; n: never) */
-    uint32_t ls, le;                      /* its loop (le 0: none) */
+    uint32_t ls;                          /* its loop (le 0: none) */
+    uint32_t le : 26, ncut : 6;           /* ncut: its own slices (0 none, else 2..SMP_NCUT: smp_cut_at) */
     uint16_t rate;                        /* Hz: its root plays it at this rate */
     uint8_t root;                         /* the MIDI note it plays at its own rate (the slice engine: slice 1's) */
     uint8_t bars;                         /* a loop of this many bars (the slice engine follows the tempo with
@@ -94,6 +95,21 @@ typedef struct {
     uint8_t idx, rsv;
     int16_t b[SMP_WIN + 1];               /* its samples and the next window's first */
 } smp_cache_t;
+
+/* a sample's own slice points (2026-11-30): an entry's byte 35 says how many slices (0: none), and their starts,
+ * u16 fractions of the length (of 65536, little-endian, the first 0, then zeros to 4 bytes), lie right before its
+ * checkpoints, in their window. Each slice is at least SMP_CUT_MIN samples, or smp_user_scan leaves them all out.
+ * A version 2 bank and a wavetable have none; firmware before this ignores them */
+#define SMP_NCUT 32u
+#define SMP_CUT_MIN 64u
+static inline const uint8_t *smp_cuts(const uint32_t *ck, uint32_t ncut)
+{
+    return (const uint8_t *)ck - ((2u * ncut + 3u) & ~3u);
+}
+/* where slice k of ns starts (k = ns: the end): its own points (own, and it has them), else even cuts. Its own are
+ * read by its own count, whatever ns says: a voice's ns may be another sample's for a moment (a bank just sent). In
+ * 32 bits: floor(f * n / 65536) in two parts */
+uint32_t smp_cut_at(const smp_t *s, int own, int ns, int k);
 
 extern const uint16_t smp_nslots;
 static inline int smp_slots(void) { return smp_nslots; }   /* factory + user slots: a knob's range (inline: the

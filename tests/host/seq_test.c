@@ -3535,6 +3535,56 @@ static void t_mod_glide(void)
     }
     printf("ok %s\n", cur);
 }
+/* a slice track's slices: custom only from the knob or a step's own lock. Lanes left from another engine's KNOB 2:
+ * a MOD lane on or gliding past its value (4) and a shaped pattern's ramp past it send 32's (3); a lock of custom, and
+ * a ramp from or to one, and any other engine, send 4 */
+static int locks_of(int trk, int param, int v)
+{
+    int n = 0;
+    for (int i = 0; i < nev; i++)
+        n += ev[i].kind == E_LOCK && ev[i].trk == trk && ev[i].a == param && ev[i].b == v;
+    return n;
+}
+static void t_slice_custom_lanes(void)
+{
+    int k, e;
+    cur = "slice custom lanes";
+    for (e = 0; e < 2; e++) {                    /* 0 slice, 1 knit */
+        reset();
+        par[0][TP_ENGINE] = e ? EG_KNIT : EG_SLICE;
+        k = mod_lane(0, 4, TS_16, 0, 0, TP_E2, 1);
+        P.lane[k].val[0] = 0;
+        P.lane[k].val[1] = 20;
+        P.lane[k].val[2] = SL_CUSTOM;
+        start();
+        mrun(3 * BAR);
+        CHECK(locks_of(0, TP_E2, 5) >= 1 && (locks_of(0, TP_E2, SL_CUSTOM) > 0) == e);
+        stop();
+        reset();                                 /* a pattern's lanes: a ramp 0 to 20 and back */
+        par[0][TP_ENGINE] = e ? EG_KNIT : EG_SLICE;
+        P.pat[0][0].shape = 100;
+        k = lane_alloc(P.lane, 0, 0, TP_E2);
+        P.lane[k].val[0] = 0;
+        P.lane[k].val[8] = 20;
+        start();
+        mrun(2 * BAR);
+        CHECK(locks_of(0, TP_E2, 5) >= 1 && (locks_of(0, TP_E2, SL_CUSTOM) > 0) == e);
+        stop();
+        reset();                                 /* custom's own lock, shaped: as it was */
+        par[0][TP_ENGINE] = e ? EG_KNIT : EG_SLICE;
+        P.pat[0][0].shape = 100;
+        k = lane_alloc(P.lane, 0, 0, TP_E2);
+        P.lane[k].val[0] = SL_CUSTOM;
+        P.lane[k].val[8] = 0;
+        start();
+        mrun(BAR / 2);
+        CHECK(lock_val(0, TP_E2, 0) == SL_CUSTOM && lock_val(0, TP_E2, BAR / 16) == SL_CUSTOM);
+        mrun_to(BAR + 100);
+        CHECK(lock_val(0, TP_E2, BAR + 100) == SL_CUSTOM);
+        stop();
+    }
+    printf("ok %s\n", cur);
+}
 static void t_mod_step(void)
 {
     int k;
@@ -3807,6 +3857,7 @@ static void t_mod_master(void)
 int main(void)
 {
     t_mod_glide();
+    t_slice_custom_lanes();
     t_mod_step();
     t_mod_before_first();
     t_mod_hand();

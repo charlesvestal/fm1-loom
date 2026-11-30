@@ -582,6 +582,12 @@ static int settings_valid(settings_t *s)
     return 1;
 }
 
+/* the most a lane's value on track trk's parameter p is set to when it is past the range (slices: 32, never custom) */
+static int lane_top(int trk, int p)
+{
+    const uint8_t *par = proj.trk[trk].par;
+    return p == TP_E2 ? tp_auto_hi(p, par[TP_ENGINE]) : tp_info_par(p, par)->hi;
+}
 /* the patterns came from the flash whole (CRC): only the fields the sequencer indexes with are
  * clamped, so a stray value never reaches past an array */
 static void patterns_clamp(void)
@@ -620,8 +626,7 @@ static void patterns_clamp(void)
                 l->used = 0;
             else
                 for (st = 0; st < NSTEP; st++) {
-                    int hi = tg == MODT_MST ? master_max(l->param) : tp_info_par(l->param, proj.trk[tg].par)
-                                                                   ? tp_info_par(l->param, proj.trk[tg].par)->hi : 127;
+                    int hi = tg == MODT_MST ? master_max(l->param) : lane_top(tg, l->param);
                     if (l->val[st] != LOCK_NONE && l->val[st] > hi)
                         l->val[st] = (uint8_t)hi;
                 }
@@ -639,7 +644,7 @@ static void patterns_clamp(void)
             if (i)
                 for (st = 0; st < NSTEP; st++)
                     if (l->val[st] != LOCK_NONE && l->val[st] > i->hi)
-                        l->val[st] = i->hi;
+                        l->val[st] = (uint8_t)lane_top(l->trk, l->param);   /* (slices past custom: 32) */
         }
     }
     for (k = 0; k < NHIT; k++) {

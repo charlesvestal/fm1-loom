@@ -328,11 +328,44 @@ int smp_bank_crc(uint32_t len, uint32_t *crc)
     return 0;
 }
 
+uint32_t smp_cut_at(const smp_t *s, int own, int ns, int k)
+{
+    const uint8_t *c;
+    uint32_t f, n = s->n;
+    if (!own || !s->ncut)
+        return (uint32_t)k * n / (uint32_t)ns;
+    if (k >= (int)s->ncut)
+        return n;
+    c = smp_cuts(s->ck, s->ncut) + 2 * k;
+    f = (uint32_t)c[0] | (uint32_t)c[1] << 8;
+    return (n >> 16) * f + (((n & 0xFFFFu) * f) >> 16);
+}
+
+/* a sample's slice points, its other fields set: cnt if they are good, else 0 (it plays without them) */
+static uint32_t cuts_ok(smp_t *s, uint32_t cnt, uint32_t ck)
+{
+    const uint32_t tb = (2u * cnt + 3u) & ~3u;
+    uint32_t k, room, a = 0, b;
+    const uint8_t *p;
+    if (cnt < 2u || cnt > SMP_NCUT || ck < SMP_BANK_HDR + tb)
+        return 0;
+    p = vptr(ck - tb, &room);
+    if (!p || room <= tb || p[0] || p[1])        /* (in the checkpoints' window; the first is 0) */
+        return 0;
+    s->ncut = cnt & 63u;
+    for (k = 1; k <= cnt; k++, a = b) {
+        b = smp_cut_at(s, 1, (int)cnt, (int)k);
+        if (b < a + SMP_CUT_MIN)
+            return 0;
+    }
+    return cnt;
+}
+
 /* the header (tools/sampleio.py user_bank): magic, version 2, count, data length, CRC, the bank's size it was
  * made for, then up to 44 entries of 40 bytes from byte 64: name (12), ADPCM, checkpoints (virtual offsets in
- * the bank), samples, loop start, loop end, root, flags (SMP_E_FACTORY), bars, a spare, rate (Hz, 16 bits), two spare. Each entry
- * checked against the data (its checkpoints in one window, its ADPCM in one or running on into the next), the
- * data against its CRC */
+ * the bank), samples, loop start, loop end, root, flags (SMP_E_FACTORY), bars, slices (sample.h smp_cuts: its own
+ * points, left out if they are not good), rate (Hz, 16 bits), two spare. Each entry checked against the data (its
+ * checkpoints in one window, its ADPCM in one or running on into the next), the data against its CRC */
 int smp_user_scan(void)
 {
     const uint8_t *h;
@@ -367,6 +400,7 @@ int smp_user_scan(void)
                 n > end - adp || !(s->adp = vptr(adp, &room)) || room < n)
                 return 0;
             s->ck = 0, s->adp2 = 0, s->split = s->n = n, s->ls = s->le = 0, s->rate = 0, s->root = 60, s->bars = 0;
+            s->ncut = 0;
             for (k = 0; k < SMP_NAME - 1 && e[k] >= 32u && e[k] < 127u; k++)
                 s->name[k] = (char)e[k];
             s->name[k] = 0;
@@ -397,6 +431,7 @@ int smp_user_scan(void)
         s->rate = (uint16_t)rate;
         s->root = e[32];
         s->bars = e[34] <= SMP_BARS_MAX ? e[34] : 0u;
+        s->ncut = (blk == SMP_BLK ? cuts_ok(s, e[35], ck) : 0u) & 63u;
         for (k = 0; k < SMP_NAME - 1 && e[k] >= 32u && e[k] < 127u; k++)
             s->name[k] = (char)e[k];
         s->name[k] = 0;

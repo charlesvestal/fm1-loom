@@ -112,7 +112,7 @@ tapkey b1
 wait 500
 wavstop
 # the knobs: 32 slices, a short gate, pitch down; then an empty user slot
-spin K2 3
+spin K2 2
 spin K4 -80
 spin K3 -12
 expect par3.2 3

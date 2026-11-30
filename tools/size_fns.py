@@ -54,7 +54,7 @@ COLD = {
                  "fx_clear", "master_clear", "coef_ms", "master_pump_ms", "fx_pick_slot",
                  "master_memory", "fx_lags", "master_filter_hz", "master_filter_db"],
     "dsp/sample.c": ["smp_user_scan", "fact_init", "smp_bank_crc", "smp_name",
-                     "smp_entry", "smp_user_bytes", "smp_user_attach"],   # (the samples page's, the boot's)
+                     "smp_entry", "smp_user_bytes", "smp_user_attach", "cuts_ok"],   # (the samples page's, the boot's)
     "dsp/digisophie.c": ["ds_voice_init"],
     "dsp/d909.c": ["d909_start", "d9_biquad_set", "d9_shape_prep", "d9_env_exp", "d909_res_ok"],
     "dsp/bass303.c": ["bass303_init", "rat_coeffs", "bq_low_shelf", "bq_lowpass", "bass303_set", "env_tables",

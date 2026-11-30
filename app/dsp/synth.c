@@ -122,7 +122,7 @@ static const char *const EF_N[NEF] = {"off", "drive", "rat", "fold", "crush", "r
                                      "tremolo", "phaser", "univibe", "chorus", "juno", "autowah", "delay", "rumble",
                                      "reverb"};   /* (dsp/efx.c EFX[]'s names: synth_test checks they agree) */
 static const char *const SMODE_N[NSM] = {"one-shot", "loop", "reverse", "ping-pong"};
-static const char *const SLICES_N[SL_NCOUNT] = {"4", "8", "16", "32"};
+static const char *const SLICES_N[SL_NCOUNT] = {"4", "8", "16", "32", "custom"};
 static const char *const DFTYPE_N[NDF] = {"off", "lp", "hp", "bp"};
 static const char *const CANE_N[NCANE] = {"pluck", "bow", "reed", "flute", "bell", "drum"};   /* (dsp/braids.h) */
 static const char *const VOILE_N[NVOILE] = {"vosim", "vowel", "choir", "whisper"};
@@ -2124,8 +2124,8 @@ static __attribute__((noinline)) void smp_run(voice_t *v, float *xl, float *xr, 
     v->o[2] = (float)dir;
 }
 
-/* slice: a loop cut into even slices (synth.h EG_SLICE), the note choosing one: (note - root) mod slices. Its
- * rate: a sample that states its bars lasts that many bars at the tempo (n samples in bars * 4 beats, whatever
+/* slice: a loop cut into slices (synth.h EG_SLICE; sample.h smp_cut_at: where), the note choosing one:
+ * (note - root) mod slices. Its rate: a sample that states its bars lasts that many bars at the tempo (n samples in bars * 4 beats, whatever
  * its rate), else its own (sm->rate); the pitch knob (and the bend, an LFO on the pitch) on top, so a slice
  * pitched down plays longer than its place in the bar. The gate is the share of the slice that plays, then the voice
  * ends (as one-shot); every slice fades in over SL_FADE_IN frames and out over the last SL_FADE_OUT before
@@ -2139,30 +2139,38 @@ static __attribute__((noinline)) void smp_run(voice_t *v, float *xl, float *xr, 
 #define SL_FADE_IN 32.0f                         /* 0.7 ms */
 #define SL_FADE_OUT 96.0f                        /* 2.2 ms */
 #define SL_SWITCH 64.0f                          /* 1.5 ms */
-static void slc_prep(voice_t *v, float bpm)
+static void slc_prep(voice_t *v, const synth_t *s)
 {
     cfg_t *c = &v->c;
     int idx = (int)fm_clampf(fm_floorf(c->ek[0] + 0.5f), 0.0f, (float)(smp_slots() - 1));
     const smp_t *sm = smp_get(idx);
+    const int own = P(s, v->trk, TP_E2) == SL_CUSTOM;   /* custom (the sample's own points): only the knob or its lock,
+                                                  * never an LFO (which leaves it alone; ek[1] has the LFO in) */
     float rate, semi;
     c->stereo = 0;
     c->ex[6] = (float)idx;
+    c->ex[4] = (float)own;
     c->ex[7] = (float)sl_count((int)(c->ek[1] + 0.5f));
     if (!sm || sm->n < 64u) {
         c->ex[0] = 0.0f;
         return;
     }
-    rate = sm->bars ? (float)sm->n * bpm * (1.0f / (240.0f * SY_SR)) / (float)sm->bars : (float)sm->rate / SY_SR;
+    if (own)
+        c->ex[7] = (float)sl_slices(sm, SL_CUSTOM);
+    rate = sm->bars ? (float)sm->n * s->bpm * (1.0f / (240.0f * SY_SR)) / (float)sm->bars : (float)sm->rate / SY_SR;
     semi = fm_clampf(c->ek[2], 40.0f, 88.0f) - 64.0f + c->pitch_off * 0.01f;
     c->ex[0] = fm_clampf(rate * fm_exp2f(semi * (1.0f / 12.0f)), 0.01f, 8.0f);
     c->ex[1] = fm_maxf(c->e[3], 0.02f);
     c->ex[2] = (float)sm->root;
     c->ex[3] = 1.0f / (c->ex[0] * SL_FADE_OUT);  /* source samples to the gate's end -> the fade out's gain */
 }
-/* slice k of ns: its first sample s0 and the gate's end e */
-static void slc_bounds(const smp_t *sm, int ns, int k, float gate, int32_t *s0, int32_t *e)
+/* slice k (slc_prep's count and choice in c): its first sample s0 and the gate's end e (out of line: five calls in
+ * slc_run, 1..3 of them a sub-block) */
+static __attribute__((noinline)) void slc_bounds(const cfg_t *c, const smp_t *sm, int k, float gate, int32_t *s0,
+                                                 int32_t *e)
 {
-    int32_t a = (int32_t)((uint32_t)k * sm->n / (uint32_t)ns), b = (int32_t)((uint32_t)(k + 1) * sm->n / (uint32_t)ns);
+    const int ns = (int)c->ex[7], own = c->ex[4] > 0.5f;
+    int32_t a = (int32_t)smp_cut_at(sm, own, ns, k), b = (int32_t)smp_cut_at(sm, own, ns, k + 1);
     int32_t g = (int32_t)(gate * (float)(b - a));
     *s0 = a;
     *e = a + (g < 32 ? 32 : g > b - a ? b - a : g);
@@ -2187,7 +2195,7 @@ static __attribute__((noinline)) void slc_run(voice_t *v, float *xl, float *xr, 
             cur = want;
             pend = 0;
             sw = fin = fr = 0.0f;
-            slc_bounds(sm, ns, cur, gate, &s0, &e);
+            slc_bounds(c, sm, cur, gate, &s0, &e);
             pos = s0;
         } else if (!pend && (want != cur || cur >= ns)) {
             pend = 2;                            /* (a legato note on another slice, the slices turned) */
@@ -2203,13 +2211,13 @@ static __attribute__((noinline)) void slc_run(voice_t *v, float *xl, float *xr, 
         if (pend && sw >= 1.0f) {                /* faded out: the switch */
             int32_t off = 0;
             if (pend == 2 && cur < ns) {
-                slc_bounds(sm, ns, cur, gate, &s0, &e);
+                slc_bounds(c, sm, cur, gate, &s0, &e);
                 off = pos - s0;
             } else {
                 fr = 0.0f;
             }
             cur = want;
-            slc_bounds(sm, ns, cur, gate, &s0, &e);
+            slc_bounds(c, sm, cur, gate, &s0, &e);
             pos = s0 + (off > 0 ? off : 0);
             pend = 0;
             sw = fin = 0.0f;
@@ -2218,7 +2226,7 @@ static __attribute__((noinline)) void slc_run(voice_t *v, float *xl, float *xr, 
                 break;
             }
         }
-        slc_bounds(sm, ns, cur, gate, &s0, &e);
+        slc_bounds(c, sm, cur, gate, &s0, &e);
         if (!pend && pos >= e && cur < ns) {     /* at the gate's end: it has played; or the gate was turned
                                                   * down behind the position: a fade, then the end */
             if ((float)e >= v->o[8]) {
@@ -2229,7 +2237,7 @@ static __attribute__((noinline)) void slc_run(voice_t *v, float *xl, float *xr, 
         }
         v->o[8] = (float)e;
         if (pend == 3)                           /* (meanwhile on into the slice, the gate's fade out of it) */
-            slc_bounds(sm, ns, cur, 1.0f, &s0, &e);
+            slc_bounds(c, sm, cur, 1.0f, &s0, &e);
         if (pend) {                              /* up to the switch */
             int left = (int)((1.0f - sw) * SL_SWITCH + 0.999f);
             req = left < 1 ? 1 : left < req ? left : req;
@@ -2364,14 +2372,14 @@ static void eng_chunk(voice_t *v)                /* every chunk: the engines' ow
     default: break;
     }
 }
-static void eng_prep(voice_t *v, float bpm)
+static void eng_prep(voice_t *v, const synth_t *s)
 {
     switch (v->engine) {
     case EG_JACQUARD: wt_prep(v); break;
     case EG_RAYON: rayon_prep(v); break;
     case EG_BELLOWS: organ_prep(v); break;
     case EG_SAMPLE: smp_prep(v); break;
-    case EG_SLICE: slc_prep(v, bpm); break;
+    case EG_SLICE: slc_prep(v, s); break;
     case EG_CANE: cn_prep(v); break;
     case EG_VOILE: vo_prep(v); break;
     case EG_ACID: v->c.stereo = 0; break;        /* (its own: acid_chunk) */
@@ -3349,7 +3357,7 @@ void synth_prepare(synth_t *s, uint32_t n)
             t->ldest = (int16_t)d;
             if (d >= 0) {
                 const tp_info_t *in = tp_info(d, engine);
-                t->lscale = (float)(in->hi - in->lo) * (1.0f / 127.0f);
+                t->lscale = (float)(tp_auto_hi(d, engine) - in->lo) * (1.0f / 127.0f);
             } else if (d == LD_PITCH) {
                 t->lscale = 1.0f;
             }
@@ -3558,7 +3566,7 @@ static void voice_pitch(synth_t *s, voice_t *v)
     v->c.freq = 440.0f * fm_exp2f((v->pitch_cur - 69.0f + v->c.pitch_off * 0.01f) * (1.0f / 12.0f));
     if (v->c.freq > 18000.0f)
         v->c.freq = 18000.0f;
-    eng_prep(v, s->bpm);
+    eng_prep(v, s);
 }
 
 /* a chunk boundary: the parameters into c */
@@ -5204,7 +5212,7 @@ static void eknob_init(void)
                 i->kind = k == 0 ? PK_SAMPLE : k == 3 ? PK_NN : PK_PCT;
                 i->hi = (uint8_t)(k == 0 ? smp_slots() - 1 : 127);
             }
-            if (e == EG_SLICE) {               /* sample, slices (4 8 16 32), pitch (+-24 st), gate */
+            if (e == EG_SLICE) {               /* sample, slices (4 8 16 32 custom), pitch (+-24 st), gate */
                 static const uint8_t KIND[4] = {PK_SAMPLE, PK_NAMES, PK_BIPST, PK_PCT};
                 i->kind = KIND[k];
                 i->lo = (uint8_t)(k == 2 ? 40 : 0);
@@ -5358,6 +5366,11 @@ int menv_target_ok(int engine, int i)
     }
     in = tp_info(p, engine);
     return in->name[0] != '-' && in->kind != PK_NAMES && in->kind != PK_SWITCH && in->hi - in->lo >= 16;
+}
+
+int tp_auto_hi(int p, int engine)
+{
+    return p == TP_E2 && engine == EG_SLICE ? SL_CUSTOM - 1 : tp_info(p, engine)->hi;
 }
 
 const tp_info_t *tp_info_par(int p, const uint8_t *par)

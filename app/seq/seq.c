@@ -1232,6 +1232,10 @@ static int mod_owner(const seq_t *s, int trk, int param)
 #define RT_MOD 0x80u                  /* lane_rt_t trk: a MOD lane's runtime (the rest its target's track) */
 static void lock_put(seq_t *s, int t, const lane_t *l, lane_rt_t *r, int v, const seq_sink_t *o)
 {
+    if (v == SL_CUSTOM && l->param == TP_E2 && is_slice(s, l->trk & (LANE_MOD - 1u)) &&
+        (l->trk >= LANE_MOD || (r->ramp && r->from != v && r->to != v)))
+        v = SL_CUSTOM - 1;            /* (slices: custom only from a step's own lock. A lane left from another engine's
+                                       * knob, a MOD lane or a ramp passing custom's value: 32, as it was) */
     if (r->applied == v)
         return;
     r->applied = (uint8_t)v;

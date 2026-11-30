@@ -13,6 +13,7 @@
 #pragma once
 #include <stdint.h>
 #include "efx.h"
+#include "sample.h"
 
 #define SY_SR 44100.0f
 #define NTRK 8                        /* instrument tracks (seq/pattern.h agrees) */
@@ -25,9 +26,10 @@
 /* the engines (2026-10-19: knit the subtractive voice, rayon FM, jacquard the wavetables, bellows the organ; weft,
  * stack, sync, swarm, brocade, gingham and tines gone); the kit (EG_DRUMLINE) is the drum engine, EG_SAMPLE plays a
  * sample of the bank (dsp/sample.h) pitched by the note: sample, start, length, mode (one-shot,
- * loop, reverse, pingpong). EG_SLICE plays a loop (a break) cut into even slices, a note picking one:
- * sample, slices (4, 8, 16, 32: TP_E2 0..3), pitch (+-24 semitones about 64, TP_E3 40..88), gate (how much of
- * the slice plays). The note at the sample's root plays slice 1, the next note slice 2 ..., wrapping:
+ * loop, reverse, pingpong). EG_SLICE plays a loop (a break) cut into even slices or at its own points, a
+ * note picking one: sample, slices (4, 8, 16, 32, custom: TP_E2 0..4; custom is the sample's own points, 8 even slices
+ * if it has none, and only the knob or its lock selects it), pitch (+-24 semitones about 64, TP_E3
+ * 40..88), gate (how much of the slice plays). The note at the sample's root plays slice 1, the next note slice 2 ..., wrapping:
  * slice = (note - root) mod slices. A sample that states its bars (sample.h smp_t.bars) plays at the
  * tempo (its bars last as many bars of the song), the pitch knob on top; one that does not, at its own rate */
 /* EG_MIDI plays nothing here: the track's notes go out on its own channel (always: its MIDI OUT does not apply),
@@ -89,8 +91,15 @@ void tartan_voices(const uint8_t *par, float *semis, float *lvl, float *pan);   
 static inline int eg_synth(int e) { return e >= 0 && e < NENGINE && e != EG_DRUMLINE && e != EG_MIDI; }   /* a voice
                                                                                                          * engine */
 enum { SM_ONESHOT, SM_LOOP, SM_REVERSE, SM_PINGPONG, NSM };   /* the sample engine's modes (TP_E4) */
-#define SL_NCOUNT 4                                  /* the slice engine's counts: 4 << TP_E2 */
-static inline int sl_count(int v) { return 4 << (v < 0 ? 0 : v >= SL_NCOUNT ? SL_NCOUNT - 1 : v); }
+#define SL_CUSTOM 4                                  /* TP_E2: the sample's own points (none: SL_NONE even slices) */
+#define SL_NCOUNT 5                                  /* the slice engine's choices: 4 << TP_E2, then custom */
+#define SL_NONE 8
+static inline int sl_count(int v) { return 4 << (v < 0 ? 0 : v >= SL_CUSTOM ? SL_CUSTOM - 1 : v); }   /* the even ones
+                                                      * (a leftover value above custom: 32) */
+static inline int sl_slices(const smp_t *s, int v)   /* how many slices s has at this choice */
+{
+    return v != SL_CUSTOM ? sl_count(v) : s->ncut ? (int)s->ncut : SL_NONE;
+}
 extern const char *const EG_NAME[NENGINE];         /* "knit", "rayon", ... "slice", "kit" */
 extern const char *const EG_KNOB[NENGINE][4];      /* each engine's four knob names */
 
@@ -304,6 +313,8 @@ typedef struct {
     const char *const *names;         /* PK_NAMES */
 } tp_info_t;
 const tp_info_t *tp_info(int p, int engine);        /* engine: the track's (TP_E1..E4 names depend on it) */
+int tp_auto_hi(int p, int engine);                  /* the top an LFO's range, a MOD lane's and a leftover lock's value
+                                                     * keep: the parameter's hi, but slices' is 32 (never custom) */
 void tp_text(int p, int v, int engine, char *num, char *unit);   /* the value as the screen shows it (<= 11, <= 4) */
 /* the same, knowing the whole track: the player's knobs (TP_P1..P4) and the LFO's fields (TP_LAMT, TP_LDEST,
  * TP_LX) take their names, ranges and kinds from TP_PLAYER / TP_LTYPE */
