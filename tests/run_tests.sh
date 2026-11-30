@@ -114,16 +114,19 @@ run custom-slice-picture "$PY" tests/customslice_check.py "$B/scenarios/customsl
 "$PY" tools/layout_sweep.py build/gen/layout_sweep.xy
 rm -rf "$B/scenarios/layout_sweep" && mkdir -p "$B/scenarios/layout_sweep"
 run layout-sweep $B/host/loom_host build/gen/layout_sweep.xy "$B/scenarios/layout_sweep"
-# the same in large type (Setup > SEL > LARGE TYPE: its faces from the resource region, built in here)
-"$PY" -c "import sys; s = open(sys.argv[1]).read(); open(sys.argv[2], 'w').write(s.replace('wait 300\\n', 'wait 300\\nlarge 1\\n', 1))" \
-    build/gen/layout_sweep.xy build/gen/layout_sweep_large.xy
+# the same in large type (Setup > SEL > LARGE TYPE): the script turns it on first, and checks that it is on
+in_large() {
+    "$PY" -c "import sys; s = open(sys.argv[1]).read(); assert 'wait 300\\n' in s, 'no wait 300'
+open(sys.argv[2], 'w').write(s.replace('wait 300\\n', 'wait 300\\nexpect large 0\\nlarge 1\\nexpect large 1\\n', 1))" "$1" "$2"
+}
+in_large build/gen/layout_sweep.xy build/gen/layout_sweep_large.xy
+echo 'expect large 1' >> build/gen/layout_sweep_large.xy
 rm -rf "$B/scenarios/layout_sweep_large" && mkdir -p "$B/scenarios/layout_sweep_large"
 run layout-sweep-large $B/host/loom_host build/gen/layout_sweep_large.xy "$B/scenarios/layout_sweep_large"
 # the weave pages with weaves set (the sweep sees them empty), in large type: ARP's Weave, the WEAVE track's own; the
 # MOD track's Lanes page with lanes
 for sc in weavepage weavetrack modtrack; do
-    "$PY" -c "import sys; s = open(sys.argv[1]).read(); open(sys.argv[2], 'w').write(s.replace('wait 300\\n', 'wait 300\\nlarge 1\\n', 1))" \
-        tests/scenarios/$sc.xy build/gen/${sc}_large.xy
+    in_large tests/scenarios/$sc.xy build/gen/${sc}_large.xy
     rm -rf "$B/scenarios/${sc}_large" && mkdir -p "$B/scenarios/${sc}_large"
     run $sc-large $B/host/loom_host build/gen/${sc}_large.xy "$B/scenarios/${sc}_large"
 done

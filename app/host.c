@@ -460,7 +460,9 @@ int app_expect(const char *what, int *got)
         if (t < 0 || t >= NALLTRK || p < 0 || p >= NTP)
             return 0;
         *got = epar[t][p];
-    } else if (!strcmp(what, "modview"))              /* MOD VIEW shows (Setup's on, the load under its guard) */
+    } else if (!strcmp(what, "large"))              /* large type as it shows: its faces and its bands (not the setting) */
+        *got = lt_on && LARGE;
+    else if (!strcmp(what, "modview"))              /* MOD VIEW shows (Setup's on, the load under its guard) */
         *got = mod_view();
     else if (!strcmp(what, "modcut"))               /* the Filter page's curve: its cutoff's x as last drawn */
         *got = mv_fc;

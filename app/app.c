@@ -82,7 +82,6 @@ void app_init(void)
     }
     smp_user_scan();                                /* (an empty or torn bank: no user samples) */
     d909_res_get = res_samples;                     /* the 909 cymbals' samples: the resource region (fm1.toml) */
-    loom_large_load();                              /* the large type faces, from there too */
     project_load(project_last_slot());              /* the slot used last; defaults when nothing (or another format) is saved */
     presets_load();
     engine_init(&pats, proj_par);

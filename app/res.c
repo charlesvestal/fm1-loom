@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* LOOM-8's resource region (fm1-base device/res.c, plat_res; tools/gen_res.py): its sections by tag, read in place.
  * The region is the installer's to write after an update; until it has, every section is absent (0) and its readers
- * do without: the 909 cymbals are silent, large type falls back to the faces built in. */
+ * do without: the 909 cymbals are silent. */
 #define RES_MAGIC_LRS 0x3153524Cu                    /* "LRS1" */
 #define RES_TAG(a, b, c, d) ((uint32_t)(a) | (uint32_t)(b) << 8 | (uint32_t)(c) << 16 | (uint32_t)(d) << 24)
 

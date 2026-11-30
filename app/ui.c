@@ -3419,7 +3419,7 @@ static void list_change_do(int32_t e)
             theme_step(d);
             mark_dirty();
             break;
-        case A_LARGE_TYPE:                       /* (its faces from the resource region: "on: reinstall" without it) */
+        case A_LARGE_TYPE:
             large_type_set(d > 0);
             mark_dirty();
             break;

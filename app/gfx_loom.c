@@ -3,19 +3,20 @@
  * is fm1-base's device/gfx.c, Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments, under MPL-2.0
  * as there (felucca-bsp#4) */
 /* LOOM-8's drawing over fm1-base's canvas (base/device/gfx.c: cv_px, cv_begin, cv_rect, cv_blit, the palette):
- * its own fonts in a compact format (each glyph its ink box only, the big faces run-length coded: tools/gen_font.py,
- * a third of fm1-base's), anti-aliased lines and dots, and on the host the layout audit (GFX_AUDIT). Included first by
+ * its own fonts in a compact format (each glyph its ink box only, Huffman-coded: tools/gen_font.py, a third of
+ * fm1-base's; large type's sizes are the biggest face shrunk as it is drawn), anti-aliased lines and dots, and on the host the layout audit (GFX_AUDIT). Included first by
  * app.c; from its end on, the app's FONT_*, cv_text, text_w, draw_text_box, cv_begin and cv_line are these (the
  * platform's own screens, compiled before the app, keep fm1-base's). */
 typedef struct {               /* proportional, see tools/gen_font.py */
     uint8_t h;
     uint8_t pad;               /* bitmap starts this many pixels left of the pen */
     uint8_t first, last;
-    uint8_t rle;               /* 1: the nibbles code runs of 0 and 15; 2: Huffman-coded alphas (gen_font.py) */
+    uint8_t px, base;          /* the letters' size, the baseline's row: a scaled face (no data) is drawn from another
+                                * by their sizes, on its own baseline (loom_src) */
     const uint8_t *adv;        /* advance per glyph */
     const uint8_t (*box)[4];   /* ink box per glyph: x (from FONT_PAD left of the pen), y, w, h */
-    const uint16_t *off;       /* byte offset of each glyph's nibbles */
-    const uint8_t *data;
+    const uint16_t *off;       /* byte offset of each glyph's bits */
+    const uint8_t *data;       /* three Huffman codes, then the glyphs (loom_alpha); 0: a scaled face */
 } loom_font_t;
 #include "loom_font.h"
 
@@ -241,7 +242,7 @@ static uint32_t loom_glyph(const loom_font_t *f, uint32_t ch)
     return ch - f->first;
 }
 
-/* the next alpha of a Huffman-coded glyph (rle 2, gen_font.py huff_face): t the code for the alpha before (the counts of
+/* the next alpha of a glyph (gen_font.py huff_face): t the code for the alpha before (the counts of
  * each length 1..12, then the alphas in code order), d the face's data, *bit the next bit's index */
 static uint32_t loom_alpha(const uint8_t *t, const uint8_t *d, uint32_t *bit)
 {
@@ -259,42 +260,82 @@ static uint32_t loom_alpha(const uint8_t *t, const uint8_t *d, uint32_t *bit)
     return 0;
 }
 
-/* text in colour c, each pixel's coverage blended over what is already on the canvas (an
- * anti-aliased face on a coloured box gets no dark fringe); returns the end x */
+/* the face whose glyphs f draws: its own, or (a scaled face) the biggest's */
+static const loom_font_t *loom_src(const loom_font_t *f) { return f->data ? f : &LFONT_L; }
+
 static int32_t loom_track;                           /* letters this much closer (a label a few pixels too wide: 1) */
+static int32_t loom_adv(const loom_font_t *f, uint32_t ch)   /* a character's advance, scaled to the face's size */
+{
+    const loom_font_t *sf = loom_src(f);
+    return (int32_t)((2u * sf->adv[loom_glyph(sf, ch)] * f->px + sf->px) / (2u * sf->px));
+}
+
+/* text in colour c, each pixel's coverage blended over what is already on the canvas (an
+ * anti-aliased face on a coloured box gets no dark fringe); returns the end x.
+ * A scaled face's pixel is the average of what lies under it in the face it is drawn from, each pixel there by the
+ * share of it that does. The shares are whole numbers: with n the size drawn and d the size it is drawn from (1 and 1
+ * when not scaled), a pixel there is n units wide, a pixel drawn d units, so the shares under a pixel drawn add up to
+ * d x d (31 x 31 at most: 15 times that fits 16 bits). The rows come in order from the decoder, so two rows of sums
+ * are all it keeps (128 bytes of stack) */
+#define LOOM_GW 32                                   /* the widest glyph drawn (gen_font.py checks it) */
 static int32_t loom_text(int32_t x, int32_t y, const loom_font_t *f, const char *s, uint16_t c)
 {
-    uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u;
+    const loom_font_t *sf = loom_src(f);
+    const uint8_t *data = sf->data;
+    const uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u;
+    const int32_t sized = f->px != sf->px, n = sized ? f->px : 1, d = sized ? sf->px : 1, dd = d * d;
+    uint16_t row[LOOM_GW], sum[LOOM_GW];
 #ifdef GFX_AUDIT
     const char *s0 = s;
     int32_t ix0 = 1 << 20, iy0 = 1 << 20, ix1 = -(1 << 20), iy1 = -(1 << 20), clip = 0, shown = 0;
 #endif
     for (; *s; s++) {
-        uint32_t gi = loom_glyph(f, (uint8_t)*s), gx, gy, w, bh, nib = 0, run = 0, a = 0;
-        const uint8_t *gd = f->data + f->off[gi], *bx = f->box[gi];
-        int32_t x0 = x - f->pad + bx[0], y0 = y + bx[1] + cv_oy;
-        w = bx[2];
-        bh = bx[3];
-        for (gy = 0; gy < bh; gy++)
-            for (gx = 0; gx < w; gx++) {
-                int32_t px = x0 + (int32_t)gx, py = y0 + (int32_t)gy;
-                if (f->rle == 2u) {                  /* (Huffman: the code for the alpha before; bits from the glyph's) */
-                    if (!gx && !gy)
-                        nib = (uint32_t)f->off[gi] * 8u, a = 0;
-                    a = loom_alpha(f->data + 28u * (a == 0 ? 0u : a == 15u ? 1u : 2u), f->data, &nib);
-                    run = 1;
-                } else if (!run) {                   /* the next nibble: a pixel, or a run of them */
-                    a = (nib & 1u) ? gd[nib >> 1] & 15u : gd[nib >> 1] >> 4;
-                    nib++;
-                    run = 1;
-                    if (f->rle && (a == 0 || a == 15u)) {
-                        run += (nib & 1u) ? gd[nib >> 1] & 15u : gd[nib >> 1] >> 4;
-                        nib++;
+        uint32_t gi = loom_glyph(sf, (uint8_t)*s), bit = (uint32_t)sf->off[gi] * 8u, a = 0;
+        const uint8_t *bx = sf->box[gi];
+        /* the ink box's left and top edges in units from the pen and the cell's top (a bias keeps them positive), and
+         * the pixel drawn each is in */
+        const int32_t ux = (bx[0] - sf->pad) * n + 64 * d, uy = (bx[1] - sf->base) * n + (f->base + 64) * d;
+        const int32_t x0 = x + ux / d - 64, w = (ux % d + bx[2] * n + d - 1) / d;
+        int32_t py = y + uy / d - 64 + cv_oy, rows = bx[3], left = 0, need = d - uy % d;   /* (left: units of the row
+                                                      * decoded not yet used; need: those the row drawn still lacks) */
+        for (; rows || left; py++, need = d) {
+            int32_t gx;
+#ifndef GFX_AUDIT
+            if (py >= cv_y1)                         /* (below the strip: the rest is not drawn; the audit wants its ink) */
+                break;
+#endif
+            for (gx = 0; gx < w; gx++)
+                sum[gx] = 0;
+            while (need && (rows || left)) {
+                int32_t k;
+                if (!left) {                         /* the next row, its pixels shared out across the row drawn */
+                    int32_t in = d - ux % d, sx;
+                    for (gx = 0; gx < w; gx++)
+                        row[gx] = 0;
+                    for (gx = 0, sx = 0; sx < bx[2]; sx++) {   /* (the code for the alpha before) */
+                        int32_t m = n;
+                        a = loom_alpha(data + 28u * (a == 0 ? 0u : a == 15u ? 1u : 2u), data, &bit);
+                        while (m) {
+                            k = m < in ? m : in;
+                            row[gx] = (uint16_t)(row[gx] + a * (uint32_t)k);
+                            m -= k, in -= k;
+                            if (!in)
+                                gx++, in = d;
+                        }
                     }
+                    rows--;
+                    left = n;
                 }
-                run--;
+                k = left < need ? left : need;
+                for (gx = 0; gx < w; gx++)
+                    sum[gx] = (uint16_t)(sum[gx] + row[gx] * k);
+                left -= k, need -= k;
+            }
+            for (gx = 0; gx < w; gx++) {
+                int32_t px = x0 + gx;
+                uint32_t v = sized ? (sum[gx] + (uint32_t)dd / 2u) / (uint32_t)dd : sum[gx];
 #ifdef GFX_AUDIT
-                if (a >= 4u) {                       /* ink that shows (the faintest edge pixels aside) */
+                if (v >= 4u) {                       /* ink that shows (the faintest edge pixels aside) */
                     if (px < ix0) ix0 = px;
                     if (px > ix1) ix1 = px;
                     if (py < iy0) iy0 = py;
@@ -305,19 +346,20 @@ static int32_t loom_text(int32_t x, int32_t y, const loom_font_t *f, const char 
                         shown = 1;
                 }
 #endif
-                if (!a || (uint32_t)px >= cv_w || py < cv_y0 || py >= cv_y1)
+                if (!v || (uint32_t)px >= cv_w || py < cv_y0 || py >= cv_y1)
                     continue;
-                if (a == 15u) {
+                if (v == 15u) {
                     cv_px[(uint32_t)py * cv_w + (uint32_t)px] = swap16(c);
                 } else {
                     uint32_t bg = swap16(cv_px[(uint32_t)py * cv_w + (uint32_t)px]);
                     uint32_t br = bg >> 11, bgg = (bg >> 5) & 63u, bb = bg & 31u;
-                    uint32_t nr = (r * a + br * (15u - a)) / 15u, ng = (g * a + bgg * (15u - a)) / 15u,
-                             nb = (b * a + bb * (15u - a)) / 15u;
-                    cv_px[(uint32_t)py * cv_w + (uint32_t)px] = swap16((nr << 11) | (ng << 5) | nb);
+                    uint32_t nr = (r * v + br * (15u - v)) / 15u, ng = (g * v + bgg * (15u - v)) / 15u,
+                             nb = (b * v + bb * (15u - v)) / 15u;
+                    cv_px[(uint32_t)py * cv_w + (uint32_t)px] = swap16((uint16_t)(nr << 11 | ng << 5 | nb));
                 }
             }
-        x += f->adv[gi] - (s[1] ? loom_track : 0);
+        }
+        x += loom_adv(f, (uint8_t)*s) - (s[1] ? loom_track : 0);
     }
 #ifdef GFX_AUDIT
     if (shown)                                       /* (wholly outside: a list's hidden rows, not drawn) */
@@ -330,7 +372,7 @@ static int32_t loom_text_w(const loom_font_t *f, const char *s)
 {
     int32_t w = 0;
     for (; *s; s++)
-        w += f->adv[loom_glyph(f, (uint8_t)*s)] - (s[1] ? loom_track : 0);
+        w += loom_adv(f, (uint8_t)*s) - (s[1] ? loom_track : 0);
     return w;
 }
 
@@ -355,45 +397,19 @@ static int32_t app_sys_h(int face) { return SYS_FACE[face]->h; }
 static int32_t app_sys_w(int face, const char *s) { return loom_text_w(SYS_FACE[face], s); }
 static void app_sys_text(int32_t x, int32_t y, int face, const char *s, uint16_t c) { loom_text(x, y, SYS_FACE[face], s, c); }
 
-/* large type (Setup > SEL > LARGE TYPE): the roles' faces one size up or more, the larger ones from the resource region
- * (tools/gen_font.py LARGE: 18 px semibold for XS's labels, 20 px for S's and B's), the values L's 31 px; without the
- * region (not yet written after an update) the faces built in. The hints keep the small face (LFONT_XS): they are
- * hints. loom_type(1) switches every FONT_* below at once */
-static loom_font_t lt_face[3];
-static uint8_t lt_ok, lt_on;
-static uint16_t lt_rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
-static void loom_large_load(void)
-{
-    uint32_t n, i, cnt;
-    const uint8_t *p = res_section(RES_TAG('L', 'F', 'T', '1'), &n);
-    lt_ok = 0;
-    if (!p || n < 4u || (cnt = lt_rd16(p)) < 3u || n < 4u + 4u * cnt)
-        return;
-    for (i = 0; i < 3; i++) {
-        uint32_t o = res_rd32(p + 4 + 4 * i);
-        const uint8_t *f = p + o;
-        loom_font_t *t = &lt_face[i];
-        if (o > n - 24u || ((uintptr_t)f & 3u))
-            return;
-        t->h = f[0], t->pad = f[1], t->first = f[2], t->last = f[3], t->rle = f[4];
-        t->adv = f + res_rd32(f + 8);
-        t->box = (const uint8_t (*)[4])(f + res_rd32(f + 12));
-        t->off = (const uint16_t *)(f + res_rd32(f + 16));
-        t->data = f + res_rd32(f + 20);
-        if (t->last < t->first || o + res_rd32(f + 20) > n)
-            return;
-    }
-    lt_ok = 1;
-}
+/* large type (Setup > SEL > LARGE TYPE): the roles' faces one size up or more, all drawn from the biggest face (L):
+ * shrunk to 18 px for XS's labels and to 20 px for S's and B's, the values as it is (31 px). S and B are then
+ * the same face. The hints keep the small face (LFONT_XS): they are hints. loom_type(1) switches
+ * every FONT_* below at once */
+static const loom_font_t LFONT_L18 = {19, 2, 32, 126, 18, 15, 0, 0, 0, 0}, LFONT_L20 = {20, 2, 32, 126, 20, 16, 0, 0, 0, 0};
+static uint8_t lt_on;
 static const loom_font_t *lt_xs = &LFONT_XS, *lt_s = &LFONT_S, *lt_b = &LFONT_B, *lt_m = &LFONT_M;
-static int loom_type(int large)                      /* -> large type on (the faces there) */
+static int loom_type(int large)                      /* -> large type on */
 {
-    if (large && !lt_ok)                             /* (written since the start: the installer after an update) */
-        loom_large_load();
-    lt_on = (uint8_t)(large && lt_ok);
-    lt_xs = lt_on ? &lt_face[0] : &LFONT_XS;
-    lt_s = lt_on ? &lt_face[1] : &LFONT_S;
-    lt_b = lt_on ? &lt_face[2] : &LFONT_B;
+    lt_on = (uint8_t)(large != 0);
+    lt_xs = lt_on ? &LFONT_L18 : &LFONT_XS;
+    lt_s = lt_on ? &LFONT_L20 : &LFONT_S;
+    lt_b = lt_on ? &LFONT_L20 : &LFONT_B;
     lt_m = lt_on ? &LFONT_L : &LFONT_M;
     return lt_on;
 }

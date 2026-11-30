@@ -13,10 +13,10 @@
 Glyph format: per glyph an advance width, an ink box {x, y, w, h} and a byte
 offset. The glyph's cell starts FONT_PAD pixels left of the pen position (room
 for side bearings) and is the face's height tall; only the ink box is stored:
-its pixels (alpha 0..15) row after row as one stream of nibbles, high nibble
-first. A face with `rle` set codes runs: nibble 0 or 15 is followed by a count
-(n + 1 pixels of it), 1..14 are single pixels (where that is smaller: the big
-faces). gfx.c cv_text decodes it as it draws (the main loop only).
+its pixels (alpha 0..15) row after row, Huffman-coded (huff_face below).
+app/gfx_loom.c loom_text decodes it as it draws (the main loop only). Large type's
+sizes are no faces here: loom_text draws them from L, by the two faces' letter sizes
+and baselines (loom_font_t px, base).
 """
 import sys
 from pathlib import Path
@@ -178,47 +178,8 @@ def ink_box(g, bw, h):
     return xs[0], ys[0], xs[-1] - xs[0] + 1, ys[-1] - ys[0] + 1
 
 
-def rle(px):
-    """gfx.c cv_text's run-length nibbles: 0 n = n + 1 zeros, 15 n = n + 1 fifteens (n 0..15), 1..14 as they are"""
-    out, i = [], 0
-    while i < len(px):
-        v = px[i]
-        if v in (0, 15):
-            r = 1
-            while i + r < len(px) and px[i + r] == v and r < 16:
-                r += 1
-            out += [v, r - 1]
-            i += r
-        else:
-            out.append(v)
-            i += 1
-    return out
-
-
-def unpack(nib, n, runs):
-    """cv_text's decoder, for the check: n pixels from the nibbles"""
-    out, i = [], 0
-    while len(out) < n:
-        v = nib[i]
-        i += 1
-        r = 1
-        if runs and v in (0, 15):
-            r = nib[i] + 1
-            i += 1
-        out += [v] * r
-    assert len(out) == n
-    return out
-
-
-# large type (Setup > SEL > LARGE TYPE): the faces the large roles add, kept in the resource region (tools/gen_res.py,
-# app/gfx_loom.c loom_large_load), not in the image; the values use L, the units and the two-line labels S
-LARGE = [("L18", "BarlowSemiCondensed-SemiBold.ttf", 18, 1, False, 32, 126),    # XS's role: labels, pads
-         ("L20", "BarlowSemiCondensed-Medium.ttf", 20, 1, False, 32, 126),      # S's: the path line, captions
-         ("L20B", "BarlowSemiCondensed-Bold.ttf", 20, 1, False, 32, 126)]      # B's: the header, step numbers
-
-
-# a face's third coding (runs 2, the faces in the image: main), when it is smaller: each pixel's alpha by one of three
-# canonical Huffman codes, the one for the alpha after a 0, after a 15, after anything else (a glyph starts after a 0),
+# the coding: each pixel's alpha by one of three canonical
+# Huffman codes, the one for the alpha after a 0, after a 15, after anything else (a glyph starts after a 0),
 # bits from the high one down, each glyph padded to a byte. The data starts with the three codes (HUF_SZ bytes each: the
 # count of codes of each length 1..HUF_LEN, then the alphas in code order, padded to 16); the offsets count from the
 # data's start. fm1-base's font_pack (base/tools/gen_font.py) for its own faces; app/gfx_loom.c loom_alpha decodes it
@@ -315,58 +276,24 @@ def huff_unpack(data, off, n):
     return out
 
 
-def face(name, ttf, px, scale, pixel, first, last, huff=False):
-    """one face encoded: (h, pad, first, last, runs, advances, boxes, offsets, data); huff: the third coding too, when
-    it is smaller (runs 2)"""
+GLYPH_W = 32                                        # the widest glyph loom_text draws (app/gfx_loom.c LOOM_GW)
+
+
+def face(name, ttf, px, scale, pixel, first, last):
+    """one face encoded: (h, pad, first, last, letter size, baseline, advances, boxes, offsets, data)"""
     h, glyphs = render(ttf, px, scale, pixel, first, last)
-    # each glyph trimmed to its ink box, its pixels row after row as one nibble stream (high nibble first),
-    # run-length coded when that is smaller for the face (FONT_<N>.rle); each glyph starts on a byte
+    # each glyph trimmed to its ink box, its pixels row after row, Huffman-coded; each glyph starts on a byte
     boxes = [ink_box(g, bw, h) for _, bw, g in glyphs]
     cells = [[g[(by + y) * bw + bx + x] for y in range(bh) for x in range(w)]
              for (_, bw, g), (bx, by, w, bh) in zip(glyphs, boxes)]
-    plain = sum((len(c) + 1) // 2 for c in cells)
-    runs = int(sum((len(rle(c)) + 1) // 2 for c in cells) < plain)
-    data, offs = [], []
-    for c in cells:
-        nib = rle(c) if runs else c
-        assert unpack(nib, len(c), runs) == c          # decodes to the glyph's pixels exactly
-        offs.append(len(data))
-        nib = nib + [0] * (len(nib) & 1)
-        data += [(nib[i] << 4) | nib[i + 1] for i in range(0, len(nib), 2)]
-    if huff:
-        hd, ho = huff_face(cells)
-        if len(hd) < len(data):
-            for c, o in zip(cells, ho):
-                assert huff_unpack(hd, o, len(c)) == c   # decodes to the glyph's pixels exactly
-            data, offs, runs = hd, ho, 2
+    _, bw, cap = glyphs[ord("H") - first]
+    base = 1 + max(y for y in range(h) if any(v > 7 for v in cap[y * bw:(y + 1) * bw]))   # (the row under an H)
+    data, offs = huff_face(cells)
+    for c, o in zip(cells, offs):
+        assert huff_unpack(data, o, len(c)) == c       # decodes to the glyph's pixels exactly
     assert len(data) < 65536 and all(max(b) < 256 for b in boxes)
-    return h, PAD * scale, first, last, runs, [a for a, _, _ in glyphs], boxes, offs, data or [0]
-
-
-def blob(entries=LARGE):
-    """the faces as the resource region holds them (little-endian, read in place by app/gfx_loom.c loom_large_load):
-    u16 count, u16 0, u32 offset of each face (from the blob's start); each face 4-aligned: u8 h, pad, first, last,
-    rle, 3 x 0, u32 offsets (from the face's start) of its advances (u8 a glyph), ink boxes (4 x u8), glyph offsets
-    (u16, 2-aligned) and nibbles"""
-    import struct
-    faces = []
-    for e in entries:
-        h, pad, first, last, runs, adv, boxes, offs, data = face(*e)
-        n = len(adv)
-        o_adv = 24
-        o_box = o_adv + n
-        o_off = (o_box + 4 * n + 1) & ~1
-        o_dat = o_off + 2 * n
-        b = struct.pack("<8B4I", h, pad, first, last, runs, 0, 0, 0, o_adv, o_box, o_off, o_dat)
-        b += bytes(adv) + bytes(v for bx in boxes for v in bx)
-        b += bytes(o_off - len(b)) + struct.pack(f"<{n}H", *offs) + bytes(data)
-        faces.append(b + bytes(-len(b) % 4))
-    head = struct.pack("<HH", len(faces), 0)
-    at = len(head) + 4 * len(faces)
-    for f in faces:
-        head += struct.pack("<I", at)
-        at += len(f)
-    return head + b"".join(faces)
+    assert max(b[2] for b in boxes) <= GLYPH_W, f"{name}: a glyph wider than loom_text's rows"
+    return h, PAD * scale, first, last, px * scale, base, [a for a, _, _ in glyphs], boxes, offs, data
 
 
 def main(out):
@@ -374,7 +301,7 @@ def main(out):
              "#pragma once", "#include <stdint.h>", ""]
     total = 0
     for name, ttf, px, scale, pixel, first, last in SIZES:
-        h, pad, first, last, runs, adv, boxes, offs, data = face(name, ttf, px, scale, pixel, first, last, huff=True)
+        h, pad, first, last, size_px, base, adv, boxes, offs, data = face(name, ttf, px, scale, pixel, first, last)
         lines.append(f"static const uint8_t LFONT_{name}_DATA[{len(data)}] = {{")
         for i in range(0, len(data), 24):
             lines.append("    " + ", ".join(f"0x{b:02x}" for b in data[i:i + 24]) + ",")
@@ -383,13 +310,12 @@ def main(out):
         lines.append(f"static const uint8_t LFONT_{name}_ADV[{len(adv)}] = {{" + ", ".join(map(str, adv)) + "};")
         lines.append(f"static const uint8_t LFONT_{name}_BOX[{len(adv)}][4] = {{" +
                      ", ".join("{%d,%d,%d,%d}" % b for b in boxes) + "};")
-        lines.append(f"static const loom_font_t LFONT_{name} = {{ {h}, {pad}, {first}, {last}, {runs}, "
+        lines.append(f"static const loom_font_t LFONT_{name} = {{ {h}, {pad}, {first}, {last}, {size_px}, {base}, "
                      f"LFONT_{name}_ADV, LFONT_{name}_BOX, LFONT_{name}_OFF, LFONT_{name}_DATA }};")
         lines.append("")
         size = len(data) + 2 * len(offs) + 5 * len(adv)
         total += size
-        print(f"font {name}: {ttf} {px}px h {h}, digit adv {adv[ord('0') - first]}, {size} B"
-              f"{('', ' (runs)', ' (huffman)')[runs]}")
+        print(f"font {name}: {ttf} {px}px h {h}, digit adv {adv[ord('0') - first]}, {size} B")
     print(f"font set {FONTSET}: {total} B")
     Path(out).write_text("\n".join(lines))
 
