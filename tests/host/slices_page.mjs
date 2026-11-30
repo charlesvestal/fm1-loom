@@ -60,7 +60,7 @@ const HOOK = `
       this.log.push(cmd);
       if (this.gone || (this.stop && this.stop.cmd === cmd && this.stop.n-- <= 0)) throw new Error("The FM-1 stopped answering.");
       const off = a[1] | a[2] << 7 | a[3] << 14;
-      if (cmd === 15) return [2, 0, 0, 0, 0, this.bank ? 1 : 0];
+      if (cmd === 15) return [2, 0, 0, 0, 0, this.bank ? this.bank[6] : 0, 0, 0];   // (its header's count, as the firmware)
       if (cmd === 17) {
         const b = this.bank.slice(off, off + (a[4] | a[5] << 7));
         if (this.garble && off >= BANK_HDR) b[0] ^= 1;
