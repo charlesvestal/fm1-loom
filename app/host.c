@@ -462,6 +462,9 @@ int app_expect(const char *what, int *got)
         *got = epar[t][p];
     } else if (!strcmp(what, "large"))              /* large type as it shows: its faces and its bands (not the setting) */
         *got = lt_on && LARGE;
+    else if (!strcmp(what, "bigface"))              /* the biggest face's letters are the resource region's own (0:
+                                                     * missing, the 15 px bold face enlarged) */
+        *got = loom_src(&LFONT_L) == &LFONT_L;
     else if (!strcmp(what, "modview"))              /* MOD VIEW shows (Setup's on, the load under its guard) */
         *got = mod_view();
     else if (!strcmp(what, "modcut"))               /* the Filter page's curve: its cutoff's x as last drawn */

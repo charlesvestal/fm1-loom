@@ -16,7 +16,8 @@ typedef struct {               /* proportional, see tools/gen_font.py */
     const uint8_t *adv;        /* advance per glyph */
     const uint8_t (*box)[4];   /* ink box per glyph: x (from FONT_PAD left of the pen), y, w, h */
     const uint16_t *off;       /* byte offset of each glyph's bits */
-    const uint8_t *data;       /* three Huffman codes, then the glyphs (loom_alpha); 0: a scaled face */
+    const uint8_t *data;       /* three Huffman codes, then the glyphs (loom_alpha); 0: a scaled face, and L, whose data
+                                * is in the resource region */
 } loom_font_t;
 #include "loom_font.h"
 
@@ -260,8 +261,10 @@ static uint32_t loom_alpha(const uint8_t *t, const uint8_t *d, uint32_t *bit)
     return 0;
 }
 
-/* the face whose glyphs f draws: its own, or (a scaled face) the biggest's */
-static const loom_font_t *loom_src(const loom_font_t *f) { return f->data ? f : &LFONT_L; }
+static const uint8_t *loom_l;                        /* L's data in the resource region (app.c res_load), 0 when missing */
+/* the face whose glyphs f draws: its own, or L's (L itself and the faces scaled from it); without L's data, B's
+ * enlarged: the same sizes and nearly the same widths, so every screen keeps its layout */
+static const loom_font_t *loom_src(const loom_font_t *f) { return f->data ? f : loom_l ? &LFONT_L : &LFONT_B; }
 
 static int32_t loom_track;                           /* letters this much closer (a label a few pixels too wide: 1) */
 static int32_t loom_adv(const loom_font_t *f, uint32_t ch)   /* a character's advance, scaled to the face's size */
@@ -281,7 +284,7 @@ static int32_t loom_adv(const loom_font_t *f, uint32_t ch)   /* a character's ad
 static int32_t loom_text(int32_t x, int32_t y, const loom_font_t *f, const char *s, uint16_t c)
 {
     const loom_font_t *sf = loom_src(f);
-    const uint8_t *data = sf->data;
+    const uint8_t *data = sf->data ? sf->data : loom_l;
     const uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u;
     const int32_t sized = f->px != sf->px, n = sized ? f->px : 1, d = sized ? sf->px : 1, dd = d * d;
     uint16_t row[LOOM_GW], sum[LOOM_GW];

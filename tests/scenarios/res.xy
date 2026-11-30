@@ -1,0 +1,40 @@
+# The resource region there, missing and there again (fm1-base device/res.c, app/res.c): the biggest letters (the
+# splash, titles, readouts) and large type, with words on the list for large type while they are missing
+wait 300
+expect bigface 1
+expect large 0
+splashshot splash.png
+large 1
+expect large 1
+expect bigface 1
+tap GLO
+turn SELECT -2
+wait 100
+expect page Setup
+expect rowval LARGE_TYPE on
+tap HOME
+tap SAVE
+wait 500
+# an update whose resources were not written: large type stays large
+res 0
+reboot
+wait 300
+expect bigface 0
+expect large 1
+splashshot splash_missing.png
+tap GLO
+turn SELECT -2
+wait 100
+expect page Setup
+expect rowval LARGE_TYPE on:_reinstall
+shot large_missing.png
+large 0
+expect large 0
+expect bigface 0
+wait 100
+shot setup_missing.png
+# and written
+res 1
+reboot
+wait 300
+expect bigface 1

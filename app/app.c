@@ -58,6 +58,13 @@ void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, i
     plat_lights(b, keys, dim, dim_keys & ~keys, glow || dim_keys ? 2 : 0);
 }
 
+/* what the resource region holds (res.c), found again: before the splash, and by app_ui_init (the installer may have
+ * written the region since: it stops the sound first, and starts the screen again after) */
+static void res_load(void)
+{
+    loom_l = res_data(RES_TAG('L', 'F', 'L', '1'), LFONT_L_LEN);
+}
+
 /* ---- the contract */
 void app_init(void)
 {
@@ -132,7 +139,7 @@ void app_panic(void)
     engine_transport(0);
     engine_panic();
 }
-void app_ui_init(void) { ui_init(); }               /* boot; again after an update that did not happen, a restore */
+void app_ui_init(void) { res_load(); ui_init(); }               /* boot; again after an update that did not happen, a restore */
 #if FM1B_USB_HOST
 /* the USB MIDI host (Setup's USB PORT): what changed, said; a session's end releases the notes its keys held (off
  * since 0.19, fm1.toml usb_host: its 3.8 KB of flash for the engines) */
@@ -173,6 +180,7 @@ int app_sysex(const uint8_t *p, uint32_t n) { return smp_frame(p, n); }
 void app_splash(void)
 {
     const theme_t *t = &THEMES[THEME_BW];
+    res_load();
     lcd_fill(0, 0, 240, 240, t->bg);
     cv_begin(240, 96, t->bg);
     {

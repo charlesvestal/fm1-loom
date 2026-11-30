@@ -44,7 +44,7 @@ x = [int(12000 * math.sin(i * (0.05 + 0.02 * (i // 2048)))) for i in range(16384
 open('build/gen/cuts_bank.bin', 'wb').write(s.user_bank([('cut', x, 53, None, 1, 22050, 0, [0, 8192, 24576, 32768, 49152]),
     ('plain', x, 53, None, 1, 22050)]))"
 # the units' own tests, written beside them (their WAVs in build/host/)
-for t in synth braids drumline fx seq factory slew mixmute; do
+for t in synth braids drumline fx seq factory slew mixmute res; do
     run "$t" sh "tests/host/${t}_test.sh"
 done
 if command -v node >/dev/null 2>&1; then           # the samples page's bank against loom_samples.py's
@@ -123,6 +123,14 @@ in_large build/gen/layout_sweep.xy build/gen/layout_sweep_large.xy
 echo 'expect large 1' >> build/gen/layout_sweep_large.xy
 rm -rf "$B/scenarios/layout_sweep_large" && mkdir -p "$B/scenarios/layout_sweep_large"
 run layout-sweep-large $B/host/loom_host build/gen/layout_sweep_large.xy "$B/scenarios/layout_sweep_large"
+# both again on an FM-1 whose resource region is missing (updated, not yet written): the biggest letters and large type
+# are then drawn from the 15 px bold face, in the same layout
+for w in "" _large; do
+    n=layout_sweep${w}_nores
+    { printf 'res 0\nreboot\nexpect bigface 0\n'; cat build/gen/layout_sweep$w.xy; echo 'expect bigface 0'; } > build/gen/$n.xy
+    rm -rf "$B/scenarios/$n" && mkdir -p "$B/scenarios/$n"
+    run "$(echo "$n" | tr _ -)" $B/host/loom_host build/gen/$n.xy "$B/scenarios/$n"
+done
 # the weave pages with weaves set (the sweep sees them empty), in large type: ARP's Weave, the WEAVE track's own; the
 # MOD track's Lanes page with lanes
 for sc in weavepage weavetrack modtrack; do
