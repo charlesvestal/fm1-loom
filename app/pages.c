@@ -5022,6 +5022,11 @@ static const char *smp_missing(int idx)
          : idx >= SMP_BREAK && idx < SMP_BREAK + SMP_NBREAK ? "install the breaks: samples page"
          : "install the sounds: samples page";
 }
+static __attribute__((noinline)) void smp_col(int32_t x0, int32_t x, int32_t cy, int32_t wh, uint16_t c)
+{                                                /* (the waveform's column x, in color c) */
+    int32_t yl = cy - smp_col_hi[x] * (wh / 2 - 1) / 127, yh = cy - smp_col_lo[x] * (wh / 2 - 1) / 127;
+    cv_rect(x0 + x, yl, 1, yh - yl + 1, c);
+}
 static __attribute__((noinline)) void smp_none(int32_t xm, int32_t cy, int idx)   /* (the three sample pictures') */
 {
     text_c(xm, cy - 16, &FONT_S, smp_name(idx), K_DIM);
@@ -5074,8 +5079,7 @@ static void pic_sample(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8
         if (xb > xa)
             cv_rect(x0 + xa, wy, xb - xa, wh, K_TINT);
         for (int32_t x = 0; x < w && x < 200; x++) {
-            int32_t yl = cy - smp_col_hi[x] * (wh / 2 - 1) / 127, yh = cy - smp_col_lo[x] * (wh / 2 - 1) / 127;
-            cv_rect(x0 + x, yl, 1, yh - yl + 1, x >= xa && x < xb ? K_NOW : K_FAINT);
+            smp_col(x0, x, cy, wh, x >= xa && x < xb ? K_NOW : K_FAINT);
         }
         if (la >= 0) {
             cv_rect(x0 + la, wy, 1, wh, K_TEXT);
@@ -5346,8 +5350,7 @@ static void pic_tulle(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
             cv_rect(x0 + xa, wy, xb - xa + 1, wh, K_TINT);
         cv_rect(x0, cy, w, 1, K_LINE);
         for (int32_t x = 0; x < w; x++) {
-            int32_t yl = cy - smp_col_hi[x] * (wh / 2 - 1) / 127, yh = cy - smp_col_lo[x] * (wh / 2 - 1) / 127;
-            cv_rect(x0 + x, yl, 1, yh - yl + 1, x >= xa && x <= xb ? K_NOW : K_FAINT);
+            smp_col(x0, x, cy, wh, x >= xa && x <= xb ? K_NOW : K_FAINT);
         }
         cv_round(x0 + xp - 3 < x0 ? x0 : x0 + xp - 3, wy, 6, 6, 3, K_TEXT);
         for (int k = 0; k < tl_ng; k++) {            /* each grain sounding: a line where it reads, as tall as it is
@@ -5414,8 +5417,7 @@ static void pic_slice(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
         while (x >= cx[k + 1])                       /* (k < ns: cx[ns] is w) */
             k++;
         int32_t a = cx[k], b = cx[k + 1], in = (x - a) * 1000 < gate * (b - a);
-        int32_t yl = cy - smp_col_hi[x] * (wh / 2 - 1) / 127, yh = cy - smp_col_lo[x] * (wh / 2 - 1) / 127;
-        cv_rect(x0 + x, yl, 1, yh - yl + 1, !in ? K_FAINT : on && k == sl ? K_NOW : K_DIM);
+        smp_col(x0, x, cy, wh, !in ? K_FAINT : on && k == sl ? K_NOW : K_DIM);
     }
     for (int k = 1; k < ns; k++) {                   /* the cuts: a gap through the wave, a tick above and below */
         cv_rect(x0 + cx[k], wy, 1, wh, K_BG);
