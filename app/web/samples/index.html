@@ -174,7 +174,9 @@ let link = null, busy = false, readOk = false, unsure = false;
 // the samples in order: kept ({name, n, root, loop, bars, rate, ckb, adpcm, pic}) or new ({name, x, sr, loop, root,
 // rootSet, bars, rate: null, file, isNew, pic}), each with its own slice points or none (cuts: loom_samples.js);
 // devImg: the bank as read (null: empty)
-let items = [], devImg = null, replaceAt = -1, plan = null;
+// gen: the list's number, another whenever it's replaced by what is read (forget); adding: the one something is being
+// added to (files, a fetch: one at a time); replaceIt: the sample the file being picked replaces
+let items = [], devImg = null, replaceIt = null, plan = null, gen = 0, adding = -1;
 // the factory set's entries in the bank (0.8: kept apart from the list, sent after it), and the set itself (factory.bin)
 let fset = [], factory = null, roomNote = "";
 const cache = new Map();
@@ -274,7 +276,7 @@ function render(focus = null) {
     if (it.file) r.title = it.file;
     r.querySelector(".up").onclick = () => { [items[i - 1], items[i]] = [items[i], items[i - 1]]; render({ row: i - 1, sel: ".up" }); say(`Moved to user ${i}.`); };
     r.querySelector(".dn").onclick = () => { [items[i + 1], items[i]] = [items[i], items[i + 1]]; render({ row: i + 1, sel: ".dn" }); say(`Moved to user ${i + 2}.`); };
-    r.querySelector(".rep").onclick = () => { replaceAt = i; $("files").multiple = false; $("files").click(); };
+    r.querySelector(".rep").onclick = () => { replaceIt = it; $("files").multiple = false; $("files").click(); };
     r.querySelector(".del").onclick = () => { items.splice(i, 1); render({ row: i, sel: ".del" }); say(`user ${i + 1} removed.`); };
     r.querySelector(".root").onchange = (ev) => { it.root = Number(ev.target.value); it.rootSet = true; render(); };
     r.querySelector(".bars").onchange = (ev) => {
@@ -285,7 +287,7 @@ function render(focus = null) {
     for (const b of r.querySelectorAll("button, select, input")) if (busy) b.disabled = true;
     r.ondragover = (ev) => { ev.preventDefault(); ev.stopPropagation(); r.classList.add("over"); };
     r.ondragleave = () => r.classList.remove("over");
-    r.ondrop = (ev) => { ev.preventDefault(); ev.stopPropagation(); r.classList.remove("over"); addFiles([...ev.dataTransfer.files], i); };
+    r.ondrop = (ev) => { ev.preventDefault(); ev.stopPropagation(); r.classList.remove("over"); addFiles([...ev.dataTransfer.files], it); };
     list.appendChild(r);
     wave(r.querySelector("canvas"), picOf(it), it.isNew ? "--accent" : "--wave");
     if (it === cutIt) r.appendChild(cutPanel(it, i));
@@ -300,6 +302,12 @@ function render(focus = null) {
     const el = list.querySelector(`[data-at="${held}"]`);
     if (el) el.focus({ preventScroll: true });
   }
+}
+// a Send failed and the samples may be only on this page: the browser asks before it's left
+function leaving(ev) { ev.preventDefault(); ev.returnValue = ""; }
+function warnLeaving() {
+  if (unsure && items.length) addEventListener("beforeunload", leaving);
+  else removeEventListener("beforeunload", leaving);
 }
 // below the list: the room the bank takes, and what can be pressed
 function foot() {
@@ -333,6 +341,7 @@ function foot() {
   $("breaksnote").textContent = readOk && !breaksMissing().length ? "The breaks are in the bank." :
     "classic, heat, choke and ecstasy: the slice engine's four breaks (92 KB).";
   $("rate").disabled = busy;
+  warnLeaving();
   $("connect").disabled = busy || (unsure && items.length + fset.length > 0);   // (a read would lose them)
 }
 
@@ -365,24 +374,36 @@ function wtRow(it, i) {
   setTimeout(() => wave(r.querySelector("canvas"), pic, it.isNew ? "--accent" : "--wave"));
   return r;
 }
-async function addWavetables(list) {
-  if (busy || !readOk || !list.length) return;
-  const room = BANK_N - items.length, bad = [];
-  let got = 0;
+// something added to the list after a wait (files read, a fetch), one at a time: fn(gone) asks gone() after every wait
+// and stops if so: a read or a send has begun, or the list is another one by now (which it says, once it can)
+async function addLater(fn) {
+  if (busy || !readOk) return;
+  if (adding === gen) { fail("Wait until the last ones are added, then try again."); return; }
+  const g = adding = gen;
+  const gone = () => {
+    if (!busy && readOk && gen === g) return false;
+    if (!busy && readOk) fail("The samples were read from the FM-1 again, so nothing was added. Try again.");
+    return true;
+  };
+  try { await fn(gone); } finally { if (adding === g) adding = -1; }
+}
+const addWavetables = (list) => list.length && addLater(async (gone) => {
+  const room = BANK_N - items.length, bad = [], made = [];
   say("Reading the wavetables…");
   for (const f of list.slice(0, room)) {
     try {
       const raw = wavetableOf(new Uint8Array(await f.arrayBuffer()), 16);
-      if (busy || !readOk) return;                   // (a read or a send began meanwhile: the list isn't this one's)
-      items.push({ name: cleanName(f.name.replace(/\.[^.]*$/, "").replace(/^\d+[_ ]/, "")), n: raw.length, root: 60,
-                   loop: null, bars: 0, rate: 22050, flags: E_WT, ckb: new Uint8Array(0), adpcm: raw, isNew: true, file: f.name });
-      got++;
+      made.push({ name: cleanName(f.name.replace(/\.[^.]*$/, "").replace(/^\d+[_ ]/, "")), n: raw.length, root: 60,
+                  loop: null, bars: 0, rate: 22050, flags: E_WT, ckb: new Uint8Array(0), adpcm: raw, isNew: true, file: f.name });
     } catch (e) { bad.push(`${f.name} (${e.message})`); }
+    if (gone()) return;
   }
+  items.push(...made);
+  const got = made.length;
   render();
   say(`${got} wavetable${got === 1 ? "" : "s"} added: send them to the FM-1.` + (bad.length ? ` Not read: ${bad.join(", ")}.` : "") +
       (list.length > room ? ` No room for ${list.length - room} more: the bank holds ${BANK_N}.` : ""));
-}
+});
 function picOf(it) {
   if (it.pic) return it.pic;
   if (it.adpcm) return (it.pic = imaDecode(it.adpcm, it.n));
@@ -627,13 +648,14 @@ async function decode(file) {
 // a backup's samples (a .loom8: the backup page's file) added to the list as they were saved, LOOM-8's own sounds
 // left out (the FM-1's set stays); one already in the list (its name and length) not again. A backup's bank from
 // before 0.19 can be larger than the bank now: the user removes samples until they fit (the room line)
-async function addBackups(list) {
+async function addBackups(list, gone) {
   let added = 0, dup = 0, full = 0;
   const bad = [];
   for (const f of list) {
-    let bank;
-    try { bank = backupBank(new Uint8Array(await f.arrayBuffer())); } catch (e) { bad.push(`${f.name} ${e.message}`); continue; }
-    if (busy || !readOk) return;                     // (as addWavetables)
+    let bank, err = null;
+    try { bank = backupBank(new Uint8Array(await f.arrayBuffer())); } catch (e) { err = e; }
+    if (gone()) return false;
+    if (err) { bad.push(`${f.name} ${err.message}`); continue; }
     const own = bank ? keptOf(bank).filter((it) => !isFactory(it)) : [];
     if (!own.length) { bad.push(`${f.name} holds none of your samples`); continue; }
     for (const it of own) {
@@ -652,22 +674,20 @@ async function addBackups(list) {
   const t = (parts.length ? parts.join(", ") + "." : "") +
     (tooMuch ? " They don't all fit: remove the ones you don't need, then press Send to the FM-1." :
      added ? " Press Send to the FM-1 to put them there." : "");
-  if (busy || !readOk) return;
   if (bad.length) fail(`${bad.join(". ")}.${t ? " " + t : ""}`); else say(t);
   render();
+  return true;
 }
-async function addFiles(list, at = -1) {
-  if (busy || !readOk || !list.length) return;
-  const backups = list.filter((f) => /\.loom8$/i.test(f.name));
+const addFiles = (files, old = null) => files.length && addLater(async (gone) => {   // old: the sample the first replaces
+  const backups = files.filter((f) => /\.loom8$/i.test(f.name));
+  let list = files;
   if (backups.length) {
-    await addBackups(backups);
-    if (busy || !readOk) return;
+    if (!await addBackups(backups, gone)) return;
     list = list.filter((f) => !backups.includes(f));
     if (!list.length) return;
-    at = -1;
+    old = null;
   }
-  const room = BANK_N - items.length + (at >= 0 ? 1 : 0);
-  const take = at >= 0 ? list.slice(0, 1) : list.slice(0, room), got = [], bad = [];
+  const take = old ? list.slice(0, 1) : list.slice(0, BANK_N - items.length), got = [], bad = [];
   say("Reading the files…");
   for (const f of take) {
     try {
@@ -677,8 +697,13 @@ async function addFiles(list, at = -1) {
       got.push({ name: cleanName(stem), x, sr: rate, loop, root: noteFromName(stem), rootSet: false, bars: 0, rate: null,
         file: f.name, isNew: true });
     } catch (_) { bad.push(f.name); }
+    if (gone()) return;
   }
-  if (busy || !readOk) return;                       // (as addWavetables)
+  const at = old ? items.indexOf(old) : -1;          // (where it is now)
+  if (old && at < 0) {
+    fail("The sample to replace isn't in the list anymore, so nothing was replaced.");
+    return;
+  }
   if (at >= 0 && got.length) {
     if (items[at] === cutIt) { cutIt = got[0]; cutSel = 0; }   // (the slice editor stays open, on the new audio)
     items[at] = got[0];
@@ -688,7 +713,7 @@ async function addFiles(list, at = -1) {
   else if (list.length > take.length) fail(`The FM-1 holds ${BANK_N} samples: ${list.length - take.length} not added.`);
   else say(at >= 0 ? `user ${at + 1} replaced.` : got.length === 1 ? "1 sample added." : `${got.length} samples added.`);
   render();
-}
+});
 
 // ---- the break pack: in the firmware until 0.7, found in the bank by name (dsp/sample.c); the files next to this page
 // (tools/make_pages.py copies app/samples/), stored as the factory bank kept them (tools/gen_samples.py RECORDINGS)
@@ -704,11 +729,11 @@ async function getFactory() {
   factory = factoryOf(new Uint8Array(await r.arrayBuffer()));
   return factory;
 }
-async function addFactory() {
-  if (busy || !readOk) return;
-  let f;
-  try { f = await getFactory(); } catch (e) { if (!busy && readOk) fail(e.message); return; }
-  if (busy || !readOk) return;                       // (as addWavetables)
+const addFactory = () => addLater(async (gone) => {
+  let f = null, err = null;
+  try { f = await getFactory(); } catch (e) { err = e; }
+  if (gone()) return;
+  if (err) { fail(err.message); return; }
   if (!factoryMissing(fset, f).length) { say("LOOM-8's sounds are already in the bank."); return; }
   const kept = items.filter((it) => it.adpcm), fresh = items.filter((it) => !it.adpcm);
   if (fresh.length) { fail("Send or discard the new samples first, then add LOOM-8's sounds."); return; }
@@ -723,7 +748,7 @@ async function addFactory() {
   say(r.cap ? "LOOM-8's sounds added, your samples made smaller to fit: send them to the FM-1." :
     "LOOM-8's sounds added: send them to the FM-1.");
   render();
-}
+});
 
 // LOOM-8's sounds out of the bank: their 86 KB for the user's samples (the command line's --no-factory); the kits'
 // sample keys, Twill's and Denim's hats among them, and the sample presets go silent until they are added again
@@ -741,24 +766,29 @@ async function factoryButton() {
   else leaveOutFactory();
 }
 
-async function addBreaks() {
-  if (busy || !readOk) return;
+const addBreaks = () => addLater(async (gone) => {
   const want = breaksMissing();
   if (!want.length) { say("The breaks are already in the bank."); return; }
   if (items.length + want.length > BANK_N) { fail(`The FM-1 holds ${BANK_N} samples: remove ${items.length + want.length - BANK_N} first.`); return; }
   say("Fetching the breaks…");
+  const got = [];
+  let err = null;
   try {
     for (const [name, bars] of want) {
       const r = await fetch(`breaks/${name}.wav`);
+      if (gone()) return;
       if (!r.ok) throw new Error(name);
       const { rate, x } = readWav(new Uint8Array(await r.arrayBuffer()));
-      if (busy || !readOk) return;                   // (as addWavetables)
-      items.push({ name, x, sr: rate, loop: null, root: 53, rootSet: true, bars, rate: 16000, file: `${name}.wav`, isNew: true });
+      if (gone()) return;
+      got.push({ name, x, sr: rate, loop: null, root: 53, rootSet: true, bars, rate: 16000, file: `${name}.wav`, isNew: true });
     }
-  } catch (e) { if (busy || !readOk) return; fail(`Couldn't fetch the breaks (${e.message}). Check the connection and try again.`); render(); return; }
+  } catch (e) { err = e; }
+  if (err && gone()) return;
+  items.push(...got);                                // (those that came, if one didn't)
+  if (err) { fail(`Couldn't fetch the breaks (${err.message}). Check the connection and try again.`); render(); return; }
   say(`${want.length === 4 ? "The four breaks" : want.map(([n]) => n).join(", ")} added: send them to the FM-1.`);
   render();
-}
+});
 
 // ---- the FM-1 ----------------------------------------------------------------------
 async function connect() {
@@ -771,6 +801,7 @@ async function connect() {
   return res.link;
 }
 function forget() {                                  // what the FM-1 holds isn't known until a whole read
+  gen++;
   readOk = false;
   items = [];
   fset = [];
@@ -783,8 +814,6 @@ async function readAll() {                           // all of it, or it throws 
   bar.hidden = false;
   try {
     const img = await readBank(link, (f) => { bar.value = f * 100; sayPct("Reading the samples", f); });
-    if (img && crc32(img.subarray(BANK_HDR)) !== parseHeader(img).crc)
-      throw new Error("The samples from the FM-1 arrived damaged. Check the cable and try again.");
     const kept = img ? keptOf(img) : [], same = img ? build(kept).img : null;   // (the same bytes: what Send compares with)
     items = kept.filter((it) => !isFactory(it));
     fset = kept.filter(isFactory);
@@ -803,15 +832,16 @@ async function run(fn) {
 }
 async function readFromDevice() {
   say("Connecting…");
+  link = null;                                       // (looking for it may take the old one's answers away)
+  link = await connect();                            // (it throws if there is none: the list stays, to edit and send)
   forget();
-  if (!link) link = await connect();
   render();
   say("Reading the samples…");
   await readAll();
   $("connect").textContent = "Read again";
   say(`Read ${items.length} sample${items.length === 1 ? "" : "s"} from the FM-1.`);
 }
-$("connect").onclick = () => run(async () => { link = null; await readFromDevice(); });
+$("connect").onclick = () => run(readFromDevice);
 $("discard").onclick = () => run(readFromDevice);
 
 $("send").onclick = () => {                          // (the slice points may have changed since the last plan)
@@ -822,21 +852,29 @@ $("send").onclick = () => {                          // (the slice points may ha
 async function sendAll() {
   const bar = $("progress"), img = plan.img;
   try {
-    if (unsure) { say("Connecting…"); link = await connect(); }   // (the cable may have been out: the list is kept)
+    if (unsure || !link) {                           // (the cable may have been out: the list is kept)
+      say("Connecting…");
+      link = null;
+      link = await connect();
+    }
     say(img ? "Sending…" : "Erasing the samples…");
     bar.hidden = false;
     bar.value = 0;
     unsure = true;                                   // (until it is all there)
     await sendBank(link, img, (f) => { bar.value = f * 100; sayPct("Sending", f); });
     unsure = false;
+    warnLeaving();
   } catch (e) {
+    if (!unsure) throw e;                            // (nothing was sent)
     throw new Error(`${e.message} ${img ? "Your samples are still on this page, but may be gone from the FM-1. Keep " +
       "this page open, check the cable" : "The samples may not all be erased. Check the cable"}, and press Send to the FM-1 again.`);
   } finally { bar.hidden = true; }
   say("Reading back…");
-  try { await readAll(); } catch (_) {
-    throw new Error(`The samples were ${img ? "sent" : "erased"}, but the page couldn't ${img ? "read them back" : "check"}. ` +
-      `Check the cable, then press ${$("connect").textContent}.`);
+  try { await readAll(); } catch (e) {
+    const back = img ? "read them back" : "check";
+    const why = /stopped answering/.test(e.message) ? `the FM-1 stopped answering before the page could ${back}` :
+      /damaged/.test(e.message) ? `the page couldn't ${back} because they arrived damaged` : `the page couldn't ${back}`;
+    throw new Error(`The samples were ${img ? "sent" : "erased"}, but ${why}. Check the cable, then press ${$("connect").textContent}.`);
   }
   say(`Done: ${items.length} sample${items.length === 1 ? "" : "s"} on the FM-1` +
       (items.length ? `, user 1 to user ${items.length}` : "") + (fset.length ? `, and LOOM-8's sounds.` : "."));
@@ -844,10 +882,10 @@ async function sendAll() {
 
 $("breaks").onclick = addBreaks;
 $("factory").onclick = factoryButton;
-$("add").onclick = () => { replaceAt = -1; $("files").multiple = true; $("files").click(); };
+$("add").onclick = () => { replaceIt = null; $("files").multiple = true; $("files").click(); };
 $("addwt").onclick = () => $("wtfiles").click();
 $("wtfiles").onchange = (ev) => { addWavetables([...ev.target.files]); ev.target.value = ""; };
-$("files").onchange = (ev) => { addFiles([...ev.target.files], replaceAt); ev.target.value = ""; replaceAt = -1; };
+$("files").onchange = (ev) => { addFiles([...ev.target.files], replaceIt); ev.target.value = ""; replaceIt = null; };
 $("rate").onchange = () => render();
 document.body.ondragover = (ev) => { if (readOk) { ev.preventDefault(); $("list").classList.add("over"); } };
 document.body.ondragleave = (ev) => { if (!ev.relatedTarget) $("list").classList.remove("over"); };

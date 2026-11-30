@@ -76,7 +76,7 @@ const HOOK = `
     },
     retry(cmd, a) { return this.req(cmd, a); } };
   connect = async () => { if (fm1.gone) throw new Error("No FM-1 running LOOM-8 found."); return fm1; };
-  window.__t = { get ready() { return readOk; }, get working() { return busy; }, get fset() { return fset; },
+  window.__t = { get ready() { return readOk; }, get link() { return !!link; }, get working() { return busy; }, get fset() { return fset; },
     press(id) { const e = document.getElementById(id); e.disabled = false; e.click(); },   // (even when it's off)
     L: { userBank, keptOf, build, lengthAt, BANK_HDR }, fm1,
     get items() { return items; }, get plan() { return plan; }, get sel() { return cutSel; }, get open() { return items.indexOf(cutIt); },
@@ -234,6 +234,8 @@ async function failures() {
     await idle(page);
     const text = await told(page);
     const label = await page.locator("#connect").textContent();
+    const cause = { "stops part way": /stopped answering/, "has bad data": /damaged/, "isn't answered": /stopped answering/ }[how];
+    check(`... and the message says why, once`, cause.test(text) && text.split("Check the cable").length === 2, text);
     check(`Send works, and the read back ${how}: the page says they were sent, couldn't be read back, and to press ${label}`,
       /were sent/.test(text) && /read them back/.test(text) && text.includes(`press ${label}`), text);
     await shut(page, `the read back ${how}`);
@@ -251,7 +253,7 @@ async function failures() {
     await restored(page, null, "the first Connect's read stops");
     await page.context().close();
   }
-  for (const [button, how, trouble] of [["discard", "Discard's read stops", { stop: { cmd: 17, n: 12 } }], ["connect", "Read again finds no FM-1", { gone: true }]]) {
+  for (const [button, how, trouble] of [["discard", "Discard's read stops", { stop: { cmd: 17, n: 12 } }], ["connect", "Read again's read stops", { stop: { cmd: 17, n: 12 } }]]) {
     const page = await start(), want = await cuts(page);
     await addPoint(page);
     await page.evaluate((t) => Object.assign(window.__t.fm1, t), trouble);
@@ -269,7 +271,7 @@ async function failures() {
       File.prototype.arrayBuffer = async function () { await held; return read.call(this); };
     });
     await page.locator(`#${id}`).setInputFiles(wavFile(id === "files" ? 4000 : 2048));
-    await page.evaluate(() => { window.__t.fm1.gone = true; });
+    await page.evaluate(() => { window.__t.fm1.stop = { cmd: 17, n: 12 }; });
     await page.locator("#connect").click();
     await idle(page);
     const text = await told(page);
@@ -337,6 +339,191 @@ async function failures() {
       await page.locator("#send").isEnabled() && await page.locator("#connect").isEnabled(), text);
     await restored(page, want, "an erase that stopped, then Read again (the FM-1 still has them, and Send is off)");
     check("... and only the erase was ever sent", same(await writes(page), [14]));
+    await page.context().close();
+  }
+}
+
+const hold = (page) => page.evaluate(() => {         // files and fetches wait for window.__go()
+  const read = File.prototype.arrayBuffer, get = window.fetch;
+  const held = new Promise((go) => { window.__go = go; });
+  window.__gets = 0;
+  File.prototype.arrayBuffer = async function () { await held; return read.call(this); };
+  window.fetch = async (url, o) => {
+    window.__gets++;
+    await held;
+    if (!/breaks\//.test(url)) return get(url, o);
+    const w = new Uint8Array(44 + 800), v = new DataView(w.buffer), tag = (t, at) => [...t].forEach((c, i) => { w[at + i] = c.charCodeAt(0); });
+    tag("RIFF", 0); tag("WAVEfmt ", 8); tag("data", 36);
+    for (const [at, n] of [[4, 836], [16, 16], [24, 16000], [28, 32000], [40, 800]]) v.setUint32(at, n, true);
+    for (const [at, n] of [[20, 1], [22, 1], [32, 2], [34, 16]]) v.setUint16(at, n, true);
+    return new Response(w);
+  };
+});
+// three samples, as on the FM-1
+const three = (page, n = 3) => page.evaluate((k) => {
+  const { userBank, keptOf } = window.__t.L;
+  window.__t.set(keptOf(userBank(Array.from({ length: k }, (_, i) => ({ name: `s${i + 1}`, s: new Int16Array(3000 + i).fill(900), root: 60,
+    loop: null, bars: 0, rate: 22050, cuts: [0, 20000 + i] })))));
+  document.getElementById("connect").textContent = "Read again";
+}, n);
+const names = (page) => page.evaluate(() => Array.from({ length: window.__t.items.length }, (_, i) => window.__t.items[i] && window.__t.items[i].name));
+const backupFile = () => {
+  const bank = L.userBank([{ name: "saved", s: new Int16Array(9000).fill(700), root: 60, loop: null, bars: 0, rate: 22050 }]);
+  const f = Buffer.alloc(32 + bank.length);
+  f.write("LM8B", 0); f.write("LSMP", 20); f.writeUInt32LE(bank.length, 24); f.set(bank, 28); f.writeUInt32LE(L.crc32(bank), 28 + bank.length);
+  return { name: "my.loom8", mimeType: "application/octet-stream", buffer: f };
+};
+const replaceWith = async (page, row) => {
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator(".smp").nth(row).locator(".rep").click();
+  await (await chooser).setFiles(wavFile());
+};
+
+async function late() {
+  console.log("work that ends late, or twice");
+  const ways = { "a file": (p) => p.locator("#files").setInputFiles(wavFile()), "a backup": (p) => p.locator("#files").setInputFiles(backupFile()),
+    "a wavetable": (p) => p.locator("#wtfiles").setInputFiles(wavFile(2048)), "LOOM-8's sounds": (p) => p.locator("#factory").click(),
+    "the breaks": (p) => p.locator("#breaks").click(), "a Replace": (p) => replaceWith(p, 2) };
+  for (const [what, go] of Object.entries(ways)) {
+    const page = await open();
+    await three(page);
+    await hold(page);
+    await go(page);
+    await page.evaluate(() => { const { userBank, keptOf } = window.__t.L; window.__t.fm1.bank = userBank(keptOf(window.__t.fm1.bank).slice(0, 1)); });
+    await page.locator("#connect").click();
+    await idle(page);
+    await page.evaluate(() => window.__go());
+    await page.waitForTimeout(300);
+    check(`${what} still being read when Read again has brought another list: the list is as it was read, and it says nothing was added`,
+      same(await names(page), ["s1"]) && await page.evaluate(() => window.__t.fset.length) === 0 && await send_off(page) && /again/.test(await told(page)),
+      [await names(page), await told(page)]);
+    await page.context().close();
+  }
+  {
+    const page = await open();
+    await three(page);
+    await hold(page);
+    await replaceWith(page, 2);
+    await page.locator(".smp").nth(2).locator(".up").click();
+    await page.evaluate(() => window.__go());
+    await page.waitForFunction(() => window.__t.items.some((it) => it.name === "other")).catch(() => {});
+    check("a Replace whose sample has moved meanwhile replaces that one", same(await names(page), ["s1", "other", "s2"]), await names(page));
+    await page.context().close();
+  }
+  {
+    const page = await open();
+    await three(page);
+    await hold(page);
+    await replaceWith(page, 2);
+    await page.locator(".smp").nth(2).locator(".del").click();
+    await page.evaluate(() => window.__go());
+    await page.waitForTimeout(300);
+    check("a Replace whose sample was removed meanwhile replaces none, and says so", same(await names(page), ["s1", "s2"]) && /isn't in the list/.test(await told(page)),
+      [await names(page), await told(page)]);
+    await page.context().close();
+  }
+  for (const [what, id, gets, want] of [["the breaks", "breaks", 4, 7], ["LOOM-8's sounds", "factory", 1, 3]]) {
+    const page = await open();
+    await three(page);
+    await hold(page);
+    await page.evaluate((k) => { for (let i = 0; i < 3; i++) document.getElementById(k).click(); window.__go(); }, id);
+    await page.waitForFunction(([k, n]) => window.__t.items.length >= n && (k !== "factory" || window.__t.fset.length), [id, want]).catch(() => {});
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => [window.__gets, window.__t.items.length, window.__t.fset.length]);
+    check(`${what} pressed three times: added once`, r[0] === gets && r[1] === want && (id !== "factory" || r[2] === L.NFENT), r);
+    await page.context().close();
+  }
+  {
+    const page = await open();
+    await three(page, 31);
+    await hold(page);
+    await page.locator("#files").setInputFiles(wavFile());
+    await page.locator("#files").setInputFiles(wavFile());
+    await page.locator("#wtfiles").setInputFiles(wavFile(2048));
+    check("more files while the first are still being read: it says to wait", /Wait/.test(await told(page)), await told(page));
+    await page.evaluate(() => window.__go());
+    await page.waitForFunction(() => window.__t.items.length >= 32).catch(() => {});
+    await page.waitForTimeout(300);
+    check("... and the list never has more than 32", (await names(page)).length === 32, (await names(page)).length);
+    await page.locator(".smp .del").first().click();
+    await page.locator("#files").setInputFiles(wavFile());
+    await page.waitForFunction(() => window.__t.items.length === 32).catch(() => {});
+    check("... and more can be added afterward", (await names(page)).length === 32);
+    await page.context().close();
+  }
+}
+const send_off = (page) => page.locator("#send").isDisabled();
+const leaving = (page) => page.evaluate(() => {      // the page would ask before it's left
+  const ev = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(ev);
+  return ev.defaultPrevented;
+});
+
+async function reconnect() {
+  console.log("connecting again, and leaving the page");
+  for (const button of ["connect", "discard"]) {
+    const page = await open();
+    await three(page);
+    await edit(page).click();
+    await page.locator(".cadd").click();
+    await page.waitForTimeout(350);
+    const want = await cuts(page);
+    check(`(${button}) ordinary unsent edits: leaving the page asks nothing`, !await leaving(page));
+    await page.evaluate(() => { window.__t.fm1.gone = true; window.__t.fm1.log = []; });
+    await page.locator(`#${button}`).click();
+    await idle(page);
+    check(`${button === "connect" ? "Read again" : "Discard"} that finds no FM-1 keeps the list, its points and the open editor, and Send stays on`,
+      same(await cuts(page), want) && (await names(page)).length === 3 && await page.locator(".cut").count() === want.length &&
+      await page.locator("#send").isEnabled() && await page.locator("#add").isEnabled() && /No FM-1/.test(await told(page)), await told(page));
+    check("... its old connection, whose answers may not arrive, isn't used again", !await page.evaluate(() => window.__t.link));
+    await page.locator("#send").click();
+    await idle(page);
+    const text = await told(page);
+    check("... Send with still no FM-1 sends nothing, keeps it all and only says it found none", same(await cuts(page), want) && !(await writes(page)).length &&
+      /No FM-1/.test(text) && !/may be gone/.test(text) && await page.locator("#send").isEnabled() && await page.locator("#connect").isEnabled() &&
+      !await leaving(page), text);
+    await page.evaluate(() => { window.__t.fm1.gone = false; });
+    await page.locator("#send").click();
+    await idle(page);
+    check("... and with the FM-1 back, Send connects and writes it all", (await told(page)).startsWith("Done") &&
+      same(await page.evaluate(() => window.__t.L.keptOf(window.__t.fm1.bank)[0].cuts), want), await told(page));
+    await page.context().close();
+  }
+  {
+    const page = await open();
+    await three(page, 2);
+    await edit(page).click();
+    await page.locator(".cadd").click();
+    await page.waitForTimeout(350);
+    await page.evaluate(() => { window.__t.fm1.stop = { cmd: 12, n: 2 }; });
+    await page.locator("#send").click();
+    await idle(page);
+    check("after a Send that fails, leaving the page asks first", await leaving(page));
+    await page.evaluate(() => { window.__t.fm1.stop = null; });
+    await page.locator("#send").click();
+    await idle(page);
+    check("... and no longer after one that works", !await leaving(page) && (await told(page)).startsWith("Done"));
+    await page.locator(".cadd").click().catch(() => {});
+    if (!await page.locator("#send").isEnabled()) { await edit(page).click(); await page.locator(".cclr").click(); await page.waitForTimeout(350); }
+    await page.evaluate(() => { window.__t.fm1.stop = { cmd: 12, n: 2 }; });
+    await page.locator("#send").click();
+    await idle(page);
+    const asked = await leaving(page);
+    for (let k = 0; k < 2; k++) await page.locator(".smp .del").first().click();
+    check("after another that fails it asks, until the list is empty", asked && !await leaving(page));
+    await page.context().close();
+  }
+  {
+    const page = await open();
+    await three(page, 1);
+    await page.locator(".smp .del").first().click();
+    await page.evaluate(() => { window.__t.fm1.stop = { cmd: 14, n: 0 }; });
+    await page.locator("#send").click();
+    await idle(page);
+    check("after an erase that fails, with nothing on the page, it doesn't ask", !await leaving(page));
+    await page.locator("#files").setInputFiles(wavFile());
+    await page.waitForFunction(() => window.__t.items.length === 1);
+    check("... and asks once a sample is added", await leaving(page));
     await page.context().close();
   }
 }
@@ -899,6 +1086,8 @@ async function main() {
     await page.context().close();
   }
   await failures();
+  await late();
+  await reconnect();
   check("no script error, no console error, no other host asked", !trouble.length, trouble.slice(0, 5));
 }
 
