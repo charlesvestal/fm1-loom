@@ -57,11 +57,14 @@ export function addCut(cuts, f, n) {                  // a point at f (rounded):
   const c = [...new Set([...old, Math.round(f)])].sort((a, b) => a - b);
   return c.length > old.length && cutsValid(c, n) ? c : null;
 }
-export function moveCut(cuts, k, f, n) {              // point k (not the first) to f, stopped at its neighbours
-  if (!cuts || !Number.isInteger(k) || k < 1 || k >= cuts.length) return cuts;
+export function cutRange(cuts, k, n) {                // the least and the most point k (not the first) of valid points can be
   const gap = Math.ceil((CUT_MIN + 1) * 65536 / n);   // (a whole sample more than the least: the floors cannot close it)
-  const lo = Math.min(cuts[k], cuts[k - 1] + gap);   // (its present place always among them: it never jumps away)
-  const hi = Math.max(cuts[k], (k + 1 < cuts.length ? cuts[k + 1] : 65536) - gap);
+  return [Math.min(cuts[k], cuts[k - 1] + gap),       // (its present place always among them: it never jumps away)
+    Math.max(cuts[k], (k + 1 < cuts.length ? cuts[k + 1] : 65536) - gap)];
+}
+export function moveCut(cuts, k, f, n) {              // point k (not the first) to f, stopped at its neighbours (cutRange)
+  if (!cuts || !Number.isInteger(k) || k < 1 || k >= cuts.length) return cuts;
+  const [lo, hi] = cutRange(cuts, k, n);
   const c = [...cuts];
   c[k] = Math.max(lo, Math.min(hi, Math.round(f)));
   return cutsValid(c, n) ? c : cuts;

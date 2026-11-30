@@ -101,8 +101,8 @@ const server = createServer((q, r) => {
 function stubs() {
   const a = window.__audio = { contexts: 0, starts: [], stops: 0 };
   window.AudioContext = window.webkitAudioContext = class {
-    constructor() { a.contexts++; this.destination = {}; }
-    resume() { return Promise.resolve(); }
+    constructor() { if (a.fail === "new") throw new Error("no audio"); a.contexts++; this.destination = {}; }
+    resume() { return a.fail === "resume" ? Promise.reject(new Error("no audio")) : a.fail === "never" ? new Promise(() => {}) : Promise.resolve(); }
     createBuffer(ch, length, sampleRate) {
       if (!(sampleRate >= 8000 && sampleRate <= 96000) || !(length >= 1)) throw new DOMException("createBuffer", "NotSupportedError");
       return { length, sampleRate, data: null, copyToChannel(x) {
@@ -111,8 +111,9 @@ function stubs() {
       } };
     }
     createBufferSource() {
-      return { buffer: null, playbackRate: { value: 1 }, connect() {}, stop() { a.stops++; },
-        start() { a.starts.push({ n: this.buffer.length, rate: this.buffer.sampleRate * this.playbackRate.value, data: this.buffer.data }); } };
+      return { buffer: null, playbackRate: { value: 1 }, connect() {}, on: false,
+        stop() { if (!this.on) throw new DOMException("stop", "InvalidStateError"); a.stops++; },
+        start() { if (a.fail === "start") throw new Error("no audio"); this.on = true; a.starts.push({ n: this.buffer.length, rate: this.buffer.sampleRate * this.playbackRate.value, data: this.buffer.data }); } };
     }
   };
   navigator.requestMIDIAccess = () => Promise.reject(new Error("no MIDI in this test"));
@@ -304,6 +305,27 @@ async function failures() {
       same(await page.evaluate(() => window.__t.L.keptOf(window.__t.fm1.bank)[0].cuts), want));
     await page.context().close();
   }
+  {                                                  // everything taken out on purpose, LOOM-8's sounds too
+    const page = await start();
+    await page.evaluate(async () => {
+      const { userBank, keptOf } = window.__t.L, set = keptOf(new Uint8Array(await (await fetch("factory.bin")).arrayBuffer()));
+      window.__t.fm1.bank = userBank([...window.__t.items, ...set]);
+    });
+    await page.locator("#connect").click();
+    await idle(page);
+    check("the fake FM-1 has two samples and LOOM-8's sounds", await page.evaluate(() => window.__t.items.length === 2 && window.__t.fset.length > 0));
+    for (let k = 0; k < 2; k++) await page.locator(".smp .del").first().click();
+    await page.locator("#factory").click();
+    await page.evaluate(() => { window.__t.fm1.log = []; });
+    await page.locator("#send").click();
+    await idle(page);
+    check("every sample removed and LOOM-8's sounds left out, Send: the erase alone, once", same(await writes(page), [14]), await writes(page));
+    check("... read back as empty: the list says so, samples can be added, and there's nothing to send", await page.evaluate(() =>
+      window.__t.fm1.bank === null && window.__t.ready && window.__t.dev === null && window.__t.items.length + window.__t.fset.length === 0) &&
+      (await page.locator("#list").textContent()).startsWith("No samples of your own yet") && await page.locator("#add").isEnabled() &&
+      await page.locator("#send").isDisabled() && (await told(page)).startsWith("Done: 0 samples"), await told(page));
+    await page.context().close();
+  }
   {
     const page = await start(), want = await cuts(page);   // an erase that fails: nothing on the page to lose
     for (let k = 0; k < 2; k++) await page.locator(".smp .del").first().click();
@@ -393,6 +415,24 @@ async function main() {
   await page.mouse.click(b.x + 0.5, b.y + 50);
   check("clicks at the very edges leave valid points", L.cutsValid(await cuts(page), 22050));
 
+  // a press that was canceled, or let go outside, is no part of a later click (a screen reader's has no press of its own)
+  for (const [how, finish] of [["canceled", (w, o) => w.dispatchEvent(new PointerEvent("pointercancel", o))],
+    ["let go outside the wave", (w, o) => document.body.dispatchEvent(new PointerEvent("pointerup", o))]]) {
+    await page.evaluate(() => { window.__t.items[0].cuts = [0, 32768]; window.__t.render(); });
+    const r = await page.evaluate((src) => {
+      const w = document.querySelector(".cutwave"), q = w.getBoundingClientRect();
+      const o = { bubbles: true, isPrimary: true, pointerId: 7, pointerType: "touch", button: 0, clientX: q.left + q.width * 0.25, clientY: q.top + 50 };
+      w.dispatchEvent(new PointerEvent("pointerdown", o));
+      (0, eval)(`(${src})`)(w, o);
+      w.dispatchEvent(new MouseEvent("click", { ...o, detail: 0 }));
+      const n = window.__t.items[0].cuts.length;
+      w.dispatchEvent(new PointerEvent("pointerdown", o));
+      (0, eval)(`(${src})`)(w, o);
+      w.querySelectorAll(".cut")[1].dispatchEvent(new MouseEvent("click", { ...o, detail: 0 }));
+      return [n, window.__t.items[0].cuts.length, window.__t.sel];
+    }, finish.toString());
+    check(`a press ${how}: a click without one adds no point, and on a point it chooses that one, as any other`, same(r, [2, 2, 1]), r);
+  }
   console.log("the keyboard");
   await page.evaluate(fill);
   await edit(page).click();
@@ -420,10 +460,13 @@ async function main() {
   check("a slider with its range, value and time", aria[0] === "slider" && +aria[1] <= +aria[3] && +aria[3] <= +aria[2] && aria[1] !== aria[2] &&
     aria[4] === `${(v / 65536).toFixed(3)} seconds`, aria);
   await page.keyboard.press("End");
+  const ends = (k) => page.locator(".cut").nth(k).evaluate((e) => ["min", "max", "now"].map((x) => +e.getAttribute(`aria-value${x}`)));
+  check("at End its value is the slider's maximum", (await ends(1))[2] === (await ends(1))[1] && (await ends(1))[1] < 1000, await ends(1));
   check("End and Home move it to its neighbors, never past them", L.cutsValid(await cuts(page), 22050) && await now() > 64000);
   await page.keyboard.press("ArrowRight");
   check("... and it stays there", L.cutsValid(await cuts(page), 22050));
   await page.keyboard.press("Home");
+  check("... at Home its minimum", (await ends(1))[2] === (await ends(1))[0] && (await ends(1))[0] > 0, await ends(1));
   check("... at the start too", L.cutsValid(await cuts(page), 22050) && await now() < 400);
   await page.locator('.ceven[data-n="8"]').focus();
   await page.keyboard.press("Space");
@@ -552,6 +595,23 @@ async function main() {
     p = (await audio(page)).starts.at(-1);
     check(`${sr} Hz (${isNew ? "new" : "stored"}) plays at its own speed`, p.rate === sr && p.n === sr, [p.rate, p.n]);
   }
+  for (const how of ["new", "start", "resume", "never"]) {
+    await page.reload();
+    await page.evaluate(fill);
+    await edit(page).click();
+    await page.evaluate((h) => { window.__audio.fail = h; }, how);
+    await page.locator(".cplay").click();
+    await page.waitForFunction(() => document.querySelector(".cuts [role=alert]").textContent !== "").catch(() => {});
+    const t = await said(page, "alert");
+    check(`audio that can't start (${how}): the panel says so`, /couldn't start/.test(t), t);
+    a = await audio(page);
+    check("... and nothing is left to sound later", a.stops === a.starts.length);
+    await page.evaluate(() => { window.__audio.fail = null; });
+    await page.locator(".cplay").click();
+    await page.waitForTimeout(100);
+    check("... pressed again once it can, it plays and the message goes", (await audio(page)).starts.length === a.starts.length + 1 && await said(page, "alert") === "");
+  }
+  check("... with no script error", !trouble.length, trouble.slice(0, 3));
   stops = (await audio(page)).stops;
   await page.evaluate(() => window.__t.busy(true));
   check("a read or a send stops it", (await audio(page)).stops === stops + 1);
@@ -811,6 +871,10 @@ async function main() {
     for (let k = 0; k < 31; k++) { await page.locator(".cut.sel").press("ArrowDown"); if (k % 10 === 0 || k === 30) await still(); }
     { const q = await wave(page); await page.mouse.click(...at(q, 0.9)); }
     check(`${width} px, ${colorScheme}: (the alert shows)`, /at most 32/.test(await said(page, "alert"))); await still();
+    await page.evaluate(() => { window.__audio.fail = "new"; });
+    await page.locator(".cplay").click();
+    check(`${width} px, ${colorScheme}: (the message about the sound shows)`, /couldn't start/.test(await said(page, "alert"))); await still();
+    await page.evaluate(() => { window.__audio.fail = null; });
     await page.waitForTimeout(350); await still();
     await page.locator(".cdel").click(); await still();
     await page.locator(".cclr").click(); await still();

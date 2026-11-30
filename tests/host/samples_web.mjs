@@ -424,6 +424,24 @@ sys.stdout.write(sio.user_bank([(p["name"], p["s"], p["root"], None, p["bars"], 
           (f <= was ? r[k] > was || r[k] < f : r[k] < was || r[k] > f)) wrong = JSON.stringify({ len, pts, k, f, r });
     }
     check(`move: 20000 moves are valid, towards the place asked for and never past it${wrong ? ` (${wrong})` : ""}`, !wrong); }
+  { let wrong = typeof L.cutRange === "function" ? null : "no cutRange";   // what it says is what moveCut does, to the last place
+    if (!wrong && JSON.stringify(L.cutRange([0, 1000, 1064], 2, 65536)) !== "[1064,65471]") wrong = "at the least distance";
+    if (!wrong && L.cutRange([0, 1000, 1064], 1, 65536)[1] !== 1000) wrong = "the next at the least distance";
+    for (let i = 0; i < 5000 && !wrong; i++) {
+      const len = 200 + Math.floor((rnd() + 0.5) ** 3 * 400000), pts = [0];
+      for (let j = 0; j < 8; j++) {
+        let f = Math.ceil((L.cutAt(pts.at(-1), len) + 64) * 65536 / len);
+        if (rnd() > 0) f += Math.floor((rnd() + 0.5) * 6000);
+        if (!L.cutsValid([...pts, f], len)) break;
+        pts.push(f);
+      }
+      for (let k = 1; k < pts.length; k++) {
+        const [lo, hi] = L.cutRange(frozen(pts), k, len);
+        if (lo > pts[k] || hi < pts[k] || L.moveCut(pts, k, 0, len)[k] !== lo || L.moveCut(pts, k, 65536, len)[k] !== hi)
+          wrong = JSON.stringify({ len, pts, k, lo, hi });
+      }
+    }
+    check(`move: its limits (cutRange) are the places it reaches, a point as close as allowed too${wrong ? ` (${wrong})` : ""}`, !wrong); }
   check("remove: the last movable point leaves none", L.removeCut(frozen(c), 1) === null && JSON.stringify(L.removeCut(c, 0)) === JSON.stringify(c));
   check("even: 4, 8, 16, 32 are valid; a short sample has none", [4, 8, 16, 32].every((k) => L.evenCuts(k, n).length === k) &&
     L.evenCuts(32, 1000) === null);

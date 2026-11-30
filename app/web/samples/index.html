@@ -418,20 +418,27 @@ function cutName(b, it) {                            // Edit slices' words, and 
   b.setAttribute("aria-label", `${b.textContent}, ${placeOf(items.indexOf(it))}`);
 }
 function cutStop() { if (cutSrc) { cutSrc.stop(); cutSrc = null; } }
-function cutPlay(it) {                               // the slice chosen: a new sample's own audio, or as it is stored
+async function cutPlay(it) {                         // the slice chosen: a new sample's own audio, or as it is stored
   cutStop();
   const x = it.x || picOf(it), sr = it.x ? it.sr : it.rate, full = it.x ? 1 : 32768, c = it.cuts || [0];
   const from = cutAt(c[cutSel], x.length), to = cutSel + 1 < c.length ? cutAt(c[cutSel + 1], x.length) : x.length;
   const rate = Math.max(8000, Math.min(96000, sr));  // (every browser's buffers take these: another rate is played as fast)
-  cutCtx = cutCtx || new AudioContext();
-  cutCtx.resume();
+  if (!cutCtx || cutCtx.state === "closed") cutCtx = new AudioContext();
   const buf = cutCtx.createBuffer(1, to - from, rate);
   buf.copyToChannel(Float32Array.from(x.subarray(from, to), (v) => v / full), 0);
-  cutSrc = cutCtx.createBufferSource();
-  cutSrc.buffer = buf;
-  cutSrc.playbackRate.value = sr / rate;
-  cutSrc.connect(cutCtx.destination);
-  cutSrc.start();
+  const src = cutCtx.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = sr / rate;
+  src.connect(cutCtx.destination);
+  src.start();
+  cutSrc = src;
+  try {                                              // (it throws if the sound can't start, or hasn't in 2 s)
+    await Promise.race([cutCtx.resume(), new Promise((_, no) => setTimeout(no, 2000))]);
+  } catch (e) {
+    if (cutSrc !== src) return;                      // (stopped, or another one plays)
+    cutStop();                                       // (nor does it start later)
+    throw e;
+  }
 }
 function cutsChanged() {                             // the bank planned once the points rest, never in a drag
   cutStop();
@@ -478,8 +485,9 @@ function cutPanel(it, i) {
       h.style.left = `${c[k] / 655.36}%`;
       h.classList.toggle("sel", k === cutSel);
       h.tabIndex = k === cutSel ? 0 : -1;            // (one place in the Tab order: Tab goes on to Play, the choice kept)
-      h.setAttribute("aria-valuemin", k ? ms(c[k - 1]) : 0);
-      h.setAttribute("aria-valuemax", k ? ms(end(k)) : 0);
+      const [lo, hi] = k ? cutRange(c, k, n) : [0, 0];
+      h.setAttribute("aria-valuemin", ms(lo));
+      h.setAttribute("aria-valuemax", ms(hi));
       h.setAttribute("aria-valuenow", ms(c[k]));
       h.setAttribute("aria-valuetext", `${(c[k] / 65536 * secs).toFixed(3)} seconds`);
     });
@@ -537,11 +545,16 @@ function cutPanel(it, i) {
     return d[cutSel] <= 4 ? cutSel : d[k] <= 12 ? k : -1;
   };
   w.onmousedown = (ev) => ev.preventDefault();       // (the focus stays where the press put it)
+  w.onpointercancel = () => { press = null; };       // (no click comes: a scroll, or a long press)
   w.onpointerdown = (ev) => {
+    press = null;
     if (off() || !ev.isPrimary || ev.button || ev.ctrlKey) return;
     const k = near(ev), x0 = ev.clientX;
-    press = k < 0 ? x0 : null;
-    if (k < 0) return;
+    if (k < 0) {
+      press = x0;                                    // (nor does one when it is let go outside)
+      addEventListener("pointerup", (e) => { if (!w.contains(e.target)) press = null; }, { once: true });
+      return;
+    }
     choose(k);
     const h = w.querySelectorAll(".cut")[k];
     if (!k || !h.isConnected) return;                // (the focus left a name just changed: render() made another panel)
@@ -586,7 +599,11 @@ function cutPanel(it, i) {
     else if (del) { if (!ev.repeat) drop(k); }       // (held down, it removes one)
     else if (k) move(k, step ? it.cuts[k] + step : far);
   };
-  q(".cplay").onclick = () => { if (!busy) cutPlay(it); };
+  q(".cplay").onclick = async () => {
+    if (busy) return;
+    if (q("[role=alert]").textContent) msg("alert", "");
+    try { await cutPlay(it); } catch (_) { msg("alert", "The sound couldn't start. Try again."); }
+  };
   q(".cadd").onclick = () => { const c = !off() && halves(); if (c) set(c, cutSel + 1); };
   q(".cdel").onclick = () => drop(cutSel);
   q(".cclr").onclick = () => { if (!off()) set(null, 0); };
