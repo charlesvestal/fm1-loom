@@ -38,6 +38,8 @@ run sample-bank sh -c "'$PY' tools/loom_samples.py build build/gen/user_bank.bin
     'sweep two=build/gen/wav/sweep.wav:57' && '$PY' tools/loom_samples.py syx build/gen/user_bank.syx \
     'piano two=build/gen/wav/piano.wav:60%16k' 'sweep two=build/gen/wav/sweep.wav:57'"
 run bank-tool "$PY" tests/host/bank_test.py
+# every loop over the lanes looked at with a track's slice points in one (pattern.h LANE_CUTS)
+run lane-loops "$PY" tests/host/lane_loops_test.py
 # a bank with slice points of its own (tests/scenarios/customslice.xy): "cut" (five uneven slices) and "plain" (none)
 run cuts-bank "$PY" -c "import sys, math; sys.path.insert(0, 'tools'); import sampleio as s
 x = [int(12000 * math.sin(i * (0.05 + 0.02 * (i // 2048)))) for i in range(16384)]
@@ -47,6 +49,8 @@ open('build/gen/cuts_bank.bin', 'wb').write(s.user_bank([('cut', x, 53, None, 1,
 for t in cuts synth braids drumline fx seq factory slew mixmute res; do
     run "$t" sh "tests/host/${t}_test.sh"
 done
+# a track's slice points edited while two threads render them, under sanitizers
+run cuts-stress sh tests/host/cuts_stress.sh
 if command -v node >/dev/null 2>&1; then           # the samples page's bank against loom_samples.py's
     run samples-web node tests/host/samples_web.mjs "$PY"
     # its slice editor, in a headless Chrome, silent (fm1-reader's Playwright and axe-core, beside this repo; not on GitHub)

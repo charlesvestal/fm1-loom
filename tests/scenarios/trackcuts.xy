@@ -1,0 +1,417 @@
+# a track's own slice points (2026-11-30), by the simulator's cuts command (as the page will edit them): which points are
+# in effect, every edit and what is refused, undo and redo, the lanes all used, PASTE SOUND, a save and a restart, a
+# backup and a restore, damaged lanes, and nothing else changing them. The bank: customslice.xy's, "cut" (user 1, par 17:
+# 16384 samples, five slices at 0, 2048, 6144, 8192 and 12288) and "plain" (user 2, par 18: the same audio, none)
+wait 300
+samples build/gen/cuts_bank.bin
+projnew
+undosize 2618
+spin ALGO 2
+expect trk 3
+param 3 0 7
+param 3 1 18
+param 3 2 4
+param 3 3 64
+param 3 4 127
+expect cuts 3 8
+expect cutsrc 3 even
+expect cut 3 2 2048
+param 3 1 17
+expect cuts 3 5
+expect cutsrc 3 sample
+expect cut 3 3 6144
+expect cutlane 3 0
+expect lanes 0
+# slice 3 split: the sample's five copied, then six, the track's
+cuts 3 add 3
+expect cutedit ok
+expect dirty 1
+expect cuts 3 6
+expect cutsrc 3 track
+expect cut 3 3 6144
+expect cut 3 4 7168
+expect cut 3 5 8192
+expect cut 3 6 12288
+expect cut 3 7 -1
+expect cutlane 3 6
+expect lanes 1
+# the keys play them: w2 is 4 semitones over the root (F3): slice 5
+tap EDIT
+key w2 down
+wait 30
+expect slicenow 3 5
+key w2 up
+wait 900
+# what is refused says why and changes nothing
+cuts 3 remove 1
+expect cutedit first
+cuts 3 move 1 100
+expect cutedit first
+cuts 3 move 2 0
+expect cutedit same
+cuts 3 add 40
+expect cutedit same
+cuts 3 even 32
+expect cutedit ok
+expect cuts 3 32
+cuts 3 add 1
+expect cutedit 32
+cuts 3 even 8
+cuts 3 even 2
+expect cuts 3 2
+cuts 3 remove 2
+expect cutedit two
+cuts 3 move 2 -100000
+expect cutedit ok
+expect cut 3 2 65
+cuts 3 add 1
+expect cutedit short
+cuts 3 move 2 -1
+expect cutedit same
+expect cuts 3 2
+# any track number: none, past the tracks, another engine, no sample
+cuts 0 add 1
+expect cutedit sample
+cuts 9 add 1
+expect cutedit sample
+cuts 14 clear
+expect cutedit sample
+cuts 200 even 4
+expect cutedit sample
+cuts 1 add 1
+expect cutedit sample
+param 3 1 40
+cuts 3 add 1
+expect cutedit sample
+expect cuts 3 0
+expect cutsrc 3 none
+expect lanes 1
+# another sample: its own (none: 8 even), the track's points kept, and back
+param 3 1 18
+expect cutsrc 3 even
+expect cutlane 3 2
+param 3 1 17
+expect cutsrc 3 track
+# USE SAMPLE'S POINTS
+cuts 3 clear
+expect cutedit ok
+expect cutsrc 3 sample
+expect lanes 0
+cuts 3 clear
+expect cutedit same
+# ---- undo and redo: each edit its own, a run of one slice's moves one, another slice or a second later another
+cuts 3 even 4
+cuts 3 move 2 100
+cuts 3 move 2 100
+cuts 3 move 2 -50
+expect cut 3 2 4133
+undo
+expect cut 3 2 4096
+expect cuts 3 4
+redo
+expect cut 3 2 4133
+cuts 3 move 2 400
+cuts 3 move 3 400
+expect cut 3 2 4233
+expect cut 3 3 8292
+undo
+expect cut 3 3 8192
+expect cut 3 2 4233
+undo
+expect cut 3 2 4233
+expect cut 3 3 8192
+redo
+expect cut 3 3 8292
+cuts 3 move 3 400
+wait 1200
+cuts 3 move 3 400
+expect cut 3 3 8492
+undo
+expect cut 3 3 8392
+# an add, then a move of that slice at once: two steps; a refused move makes none
+cuts 3 add 2
+expect cuts 3 5
+cuts 3 move 2 40
+cuts 3 move 1 40
+undo
+expect cut 3 2 4233
+expect cuts 3 5
+cuts 3 add 2
+cuts 3 add 2
+expect cuts 3 7
+undo
+expect cuts 3 6
+cuts 3 remove 2
+expect cuts 3 5
+undo
+expect cuts 3 6
+redo
+expect cuts 3 5
+cuts 3 even 16
+cuts 3 even 16
+undo
+expect cuts 3 16
+cuts 3 even 4
+undo
+expect cuts 3 16
+cuts 3 clear
+expect cutlane 3 0
+undo
+expect cuts 3 16
+expect cutsrc 3 track
+expect lanes 1
+redo
+expect cutlane 3 0
+expect lanes 0
+undo
+# the first edit's undo: the track has none again
+cuts 3 clear
+cuts 3 add 1
+expect cuts 3 6
+undo
+expect cutlane 3 0
+expect cutsrc 3 sample
+redo
+expect cuts 3 6
+expect cut 3 2 1024
+# a sound's or a pattern's change, and its undo, leave them; the stage is then that change's
+tap EDIT
+spin K3 5
+expect par3.3 69
+undo
+expect par3.3 64
+expect cuts 3 6
+cuts 3 move 2 400
+spin K3 5
+cuts 3 move 2 400
+expect par3.3 69
+undo
+expect par3.3 69
+expect cut 3 2 1124
+redo
+expect cut 3 2 1224
+# ---- every lane used: no first edit and no undo that needs one (the lane's own edits go on), each says so
+cuts 3 clear
+lanefill 96
+expect lanes 96
+listen
+undo
+said NO LANE LEFT
+expect cutlane 3 0
+expect cutsrc 3 sample
+cuts 3 add 1
+expect cutedit lane
+expect cutlane 3 0
+expect lanes 96
+lanefill 0
+expect lanes 0
+undo
+expect cutlane 3 6
+expect cut 3 2 1224
+lanefill 96
+cuts 3 move 2 100
+expect cutedit ok
+undo
+expect cut 3 2 1224
+lanefill 0
+# ---- PASTE SOUND: T3's sound and points onto T4, one undo for both
+param 4 0 7
+param 4 1 18
+param 4 2 4
+param 4 3 64
+cuts 4 even 4
+expect cutlane 4 4
+expect cutlane 3 6
+tap EDIT
+tap SEL
+row COPY SOUND
+tap SEL
+turn ALGO 1
+expect trk 4
+wait 1200
+tap SEL
+row PASTE SOUND
+tap SEL
+wait 50
+expect par4.1 17
+expect cuts 4 6
+expect cutsrc 4 track
+expect cut 4 2 1224
+expect cutlane 3 6
+undo
+expect par4.1 18
+expect cutlane 4 4
+expect cutsrc 4 track
+redo
+expect par4.1 17
+expect cuts 4 6
+expect cut 4 2 1224
+# a knob right after the paste is in its step, as before (a new paste: after a redo a knob is its own)
+undo
+wait 1200
+tap SEL
+row PASTE SOUND
+tap SEL
+spin K3 5
+expect par4.3 74
+expect cutlane 4 6
+undo
+expect par4.1 18
+expect par4.3 64
+expect cutlane 4 4
+# a paste without a lane left: nothing changes, and it says so; nor does its undo
+cuts 4 clear
+wait 1200
+tap SEL
+row PASTE SOUND
+tap SEL
+wait 50
+expect par4.1 17
+expect lanes 2
+undo
+expect par4.1 18
+expect lanes 1
+lanefill 96
+listen
+redo
+said NO LANE LEFT
+expect par4.1 18
+expect cutlane 4 0
+tap SEL
+row PASTE SOUND
+tap SEL
+wait 50
+expect par4.1 18
+expect cutlane 4 0
+lanefill 0
+redo
+expect par4.1 17
+expect cutlane 4 6
+# from a track without points: this one's go, and come back
+turn ALGO 1
+expect trk 5
+param 5 0 7
+param 5 1 17
+tap SEL
+row COPY SOUND
+tap SEL
+turn ALGO -1
+expect trk 4
+wait 1200
+tap SEL
+row PASTE SOUND
+tap SEL
+wait 50
+expect cutlane 4 0
+undo
+expect cutlane 4 6
+expect lanes 2
+tap HOME
+# ---- nothing else changes them: every list action on a synth track, the kit, the conductor and the MOD track
+cutsweep
+expect lanes >0
+projnew
+expect lanes 0
+cutsweep
+spin ALGO 8
+cutsweep
+projnew
+spin ALGO 14
+cutsweep
+projnew
+expect lanes 0
+expect cutlane 3 0
+# ---- saved and loaded (other values in RAM before each restart, never saved: what is there then was loaded)
+param 3 0 7
+param 3 1 17
+param 3 2 4
+param 3 4 127
+cuts 3 add 3
+cuts 3 move 3 40
+lock 3 1 1 cut 30
+lock 3 1 2 e2 custom
+expect cut 3 3 6154
+expect lanes 3
+tap SAVE
+wait 60
+expect dirty 0
+backup out:cuts.bkp
+storesave build/gen/trackcuts_store.bin
+cuts 3 even 32
+cuts 2 clear
+expect cuts 3 32
+reboot
+wait 400
+expect cuts 3 6
+expect cutsrc 3 track
+expect cut 3 3 6154
+expect cut 3 4 7168
+expect cut 3 6 12288
+expect lock 3 1 1 cut 30
+expect lanes 3
+# and it plays them (w3 is 6 over the root: slice 1 of 6), then the sample's own without (slice 2 of 5)
+spin ALGO 2
+tap EDIT
+key w3 down
+wait 30
+expect slicenow 3 1
+key w3 up
+wait 900
+cuts 3 clear
+key w3 down
+wait 30
+expect slicenow 3 2
+key w3 up
+wait 900
+# saved without them, then the backup restored
+tap SAVE
+wait 60
+reboot
+wait 400
+expect cutlane 3 0
+expect cutsrc 3 sample
+restore out:cuts.bkp
+expect restore_rc 0
+wait 100
+expect cuts 3 6
+expect cutsrc 3 track
+expect cut 3 3 6154
+reboot
+wait 400
+expect cut 3 3 6154
+# a new project has none, and an older one is loaded under it as its own
+projnew
+expect lanes 0
+expect cutlane 3 0
+param 3 0 7
+param 3 1 17
+expect cutsrc 3 sample
+# ---- lanes no sample could use, a second one and unknown ones are freed at load; a good one that isn't for the sample
+# now is kept. 0x60 + the track, 0, 0xFFFC; T1: a count of 1; T2: 33; T3: two starts the same; T4: good, for another
+# sample (its check 1), then a second; T5: two starts 10 of 65,536 apart; T6: damaged, then a good one
+rawlane 0x60 0 0xFFFC 1 1
+rawlane 0x61 0 0xFFFC 33 1 1 1
+rawlane 0x62 0 0xFFFC 3 1 0 64 0 64
+rawlane 0x63 0 0xFFFC 3 1 0 64 0 128
+rawlane 0x63 0 0xFFFC 2 1 0 64
+rawlane 0x64 0 0xFFFC 3 1 0 64 10 64
+rawlane 0x65 0 0xFFFC 0 0
+rawlane 0x65 0 0xFFFC 2 1 0 128
+rawlane 0x68 0 0xFFFC 2 1 0 128
+rawlane 0x66 1 0xFFFC 2 1 0 128
+rawlane 0x66 0 0xFFFD 2 1 0 128
+rawlane 0x5F 0 0xFFFC 2 1 0 128
+rawlane 0xFF 0 0xFFFC 2 1 0 128
+expect lanes 13
+projsave 2 bad
+reboot
+wait 400
+expect cutlane 1 0
+expect cutlane 2 0
+expect cutlane 3 0
+expect cutlane 4 3
+expect cutlane 5 0
+expect cutlane 6 2
+expect cutlane 7 0
+expect cutlane 8 0
+expect lanes 2

@@ -35,6 +35,23 @@
  *                                knobs with MOD VIEW's tick, a bit each), roomT.Q / fxroomK / mstroom (track T's slot Q,
  *                                FX K, Master FX has its memory in the effects' pool); and with more words: step T VALUE, page NAME, comp T S VALUE (prints
  *                                both components; checks the first), note T PAT S VALUE
+ *   cuts T add K, cuts T remove K, cuts T move K D, cuts T even N, cuts T clear   track T's own slice points edited, as
+ *                                its page does (ui.c cuts_change): slice K (from 1) split, joined to the one before, its
+ *                                start moved by D of 65,536; N even slices (START FROM); its own gone (USE SAMPLE'S
+ *                                POINTS). Nothing changed is no failure: expect cutedit says
+ *   expect cutedit WHY           the last cuts command: ok, same (nothing to change), first (slice 1), two, 32, short,
+ *                                sample (none, too short, not a slice track), lane (none left)
+ *   expect cuts T N, expect cut T K SAMPLE, expect cutsrc T even|sample|track   the points in effect on track T at custom
+ *                                with its knob's sample: how many slices (0: no sample), where slice K starts, whose
+ *   expect cutlane T N           how many slices track T's own points hold, whatever its sample (0: it has none)
+ *   expect slicenow T K          the slice track T plays now (0: none)
+ *   rawlane TRK PAT PARAM V..    a lane in the first free place, as a damaged or a later project's may be (numbers as
+ *                                stored: TRK from 0; the values from the first, the rest 255)
+ *   lanefill N                   lanes on T8 until N are in use; lanefill 0: those gone again
+ *   cutsweep                     points on every track, then each action of the lists but PASTE SOUND and those that
+ *                                save, load, pair or change the FM-1's settings, on the track picked, with an undo and a
+ *                                redo of each: no track's points may change (then they are gone)
+ *   undo, redo                   as HOME + REC, HOME + PLAY; undosize N fails unless the undo's stage is N bytes
  * The demos' stems and taps (tools/demos/render.sh --stems), from the environment:
  *   LOOM_SOLO=1,3,fx1,fx2        only these tracks (dry and their sends) and FX returns sound
  *   LOOM_MST=raw|eq|comp         the master's output taken after that stage (raw: the groups summed, the level;
@@ -666,9 +683,126 @@ static int expect_val(const char *what, int got, const char *val)   /* (fm1-base
     return 0;
 }
 
+static int cuts_kept(const cuts_t *want, const char *what, int a)   /* (cutsweep) every track's points as they were */
+{
+    cuts_t c;
+    for (int t = 0; t < NTRK; t++) {
+        engine_cuts_get(t, &c);
+        if (memcmp(&c, &want[t], sizeof c) || synth_cuts[t] != pats.lane[cuts_lane(t)].val) {
+            printf("FAIL cutsweep: %s (action %d) changed T%d's points\n", what, a, t + 1);
+            host_fails++;
+            return 0;
+        }
+    }
+    return 1;
+}
+static void cuts_sweep(void)
+{
+    static const uint8_t NOT[] = {A_PASTE_SOUND, A_SAVE_PRESET, A_NEW_PROJ, A_USB_AUDIO, A_SAVE_TO, A_AUTOSAVE, A_SAVE_KIT,
+                                  A_USB_HOST, A_BT_MIDI, A_BT_AUDIO, A_BT_ADEV, A_BT_DEVICE, A_BT_DEV, A_BT_LOOK,
+                                  A_BT_FORGET, A_BT_DISCONNECT, A_LARGE_TYPE, A_THEME, A_CPU, A_PROJ1, A_PROJ2, A_PROJ3};
+    cuts_t c[NTRK];
+    int done = 0, locks = 0;
+    for (int t = 0; t < NTRK; t++) {
+        for (int i = 0; i < (int)sizeof c[t].v; i++)
+            c[t].v[i] = (uint8_t)(1 + t + i);
+        engine_cuts_set(t, &c[t]);
+    }
+    for (int lap = 0; lap < 2; lap++)
+        for (int a = 0; a < NACTIONS; a++) {
+            const int trk = sel_trk(), pt = cur_pat(trk);
+            int k, skip = 0;
+            for (k = 0; k < (int)sizeof NOT; k++)
+                skip |= NOT[k] == a;
+            if (skip)
+                continue;
+            clip_ok = 1, clip_trk = (uint8_t)trk, clip_pat = (uint8_t)((pt + 1) % NPATT), clip_kind = (uint8_t)(a % 3), clip_from = 2;
+            for (int p = 2; p < NPATT && is_seqt(trk); p++) {   /* (the others empty: COPY TO EMPTY's) */
+                pattern_init(&pats.pat[trk][(pt + p) % NPATT]);
+                pattern_clear_locks(pats.lane, trk, (pt + p) % NPATT);
+            }
+            if (is_seqt(trk)) {                     /* (something to copy and clear: a note and a lock here and there) */
+                for (int p = 0; p < 2; p++) {
+                    k = lane_alloc(pats.lane, trk, (pt + p) % NPATT, TP_CUT + p);
+                    if (k >= 0)
+                        pats.lane[k].val[2] = 40, locks++;
+                    pats.pat[trk][(pt + p) % NPATT].st[2].note[0] = 60;
+                    pats.pat[trk][(pt + p) % NPATT].len = 16;
+                }
+                ui.held = lap ? 4u : 0u;
+            }
+            action_run(a);
+            run_ms(2);
+            if (!cuts_kept(c, ACTION_NAME[a], a))
+                return;
+            do_undo(0);
+            do_undo(1);
+            run_ms(2);
+            if (!cuts_kept(c, "undo and redo", a))
+                return;
+            done++;
+        }
+    ui.held = 0;
+    do_random_sounds();
+    cuts_kept(c, "RANDOMIZE PRESETS", A_RANDOM_SOUNDS);
+    step_clear_locks_held();
+    printf("%s cutsweep: %d actions, %d locks written\n", done > 100 && locks > 100 ? "  ok" : "FAIL", done, locks);
+    host_fails += !(done > 100 && locks > 100);
+    for (int t = 0; t < NTRK; t++) {
+        c[t].v[0] = 0;
+        engine_cuts_set(t, &c[t]);
+    }
+}
+static const char *const CE_NAME[] = {"ok", "same", "first", "two", "32", "short", "sample", "lane"};
+static int cut_why = -1;                            /* the last cuts command's answer (CE_*) */
+static int expect_cuts(const char *what, const char *a, const char *b, const char *c)   /* 1 = handled */
+{
+    static const char *const SRC[] = {"even", "sample", "track"};
+    const int t = atoi(a) - 1;
+    const smp_t *sm = cuts_smp(t);
+    smp_pts_t pt = {0, 0};
+    const char *got, *want = b;
+    cuts_t own;
+    int from = -1, n;
+    if (sm)
+        pt = engine_cuts_pts(t, sm, &from);
+    n = sm ? sl_slices(pt, SL_CUSTOM) : 0;
+    if (!strcmp(what, "cuts")) {
+        host_fails += expect_val(what, n, b);
+        return 1;
+    }
+    if (!strcmp(what, "cut")) {
+        host_fails += expect_val(what, sm && atoi(b) >= 1 && atoi(b) <= n ? (int)smp_cut_at(pt, sm->n, n, atoi(b) - 1) : -1, c);
+        return 1;
+    }
+    if (!strcmp(what, "cutlane")) {
+        engine_cuts_get(t, &own);
+        host_fails += expect_val(what, own.v[0], b);
+        return 1;
+    }
+    if (!strcmp(what, "slicenow")) {
+        int k = 0;
+        int32_t pos;
+        host_fails += expect_val(what, engine_slice_now(t, &k, &pos) ? k + 1 : 0, b);
+        return 1;
+    }
+    if (!strcmp(what, "cutsrc"))
+        got = from < 0 ? "none" : SRC[from];
+    else if (!strcmp(what, "cutedit")) {
+        got = cut_why < 0 ? "none" : CE_NAME[cut_why];
+        want = a;
+    } else
+        return 0;
+    printf("%s %s %s%s%s\n", strcmp(got, want) ? "FAIL expect" : "  ok", what, got, strcmp(got, want) ? ", expected " : "",
+           strcmp(got, want) ? want : "");
+    host_fails += strcmp(got, want) != 0;
+    return 1;
+}
 /* the expects with more words than fm1-base's: 1 = handled (a failure counted in host_fails) */
 static int expect_more(const char *what, const char *a, const char *b, const char *c)
 {
+    if (expect_cuts(what, a, b, c))
+        return 1;
     if (!strcmp(what, "step")) {                    /* expect step T VALUE: the playhead of track T (0-based) */
         host_fails += expect_val(what, eng_step[(atoi(a) - 1) % NSEQT], b);
     } else if (!strcmp(what, "slot")) {             /* expect slot S TEMPO_X10 SCENES: slot S's summary (GLO's list) */
@@ -1713,6 +1847,45 @@ static int song_cmd(const char *cmd)
                 host_die("no MOD scale (1 2 3 4 5 6 8 16)", w[3]);
             pats.mod[pt].scale = (uint8_t)k;
         }
+    } else if (!strcmp(cmd, "cuts")) {
+        static const char *const OP[] = {"add", "remove", "move", "even", "clear"};
+        int op = 0;
+        while (n > 2 && op < 5 && !ieq(w[2], OP[op]))
+            op++;
+        if (n < 3 || op == 5 || n < (op == 4 ? 3 : op == 2 ? 5 : 4))
+            host_die("cuts T add K | remove K | move K D | even N | clear", "");
+        k = op < 3 ? atoi(w[3]) - 1 : 0;
+        cut_why = cuts_change(atoi(w[1]) - 1, CE_ADD + op, k, op == 2 ? atoi(w[4]) : op == 3 ? atoi(w[3]) : 0);
+        printf("  cuts: %s\n", CE_NAME[cut_why]);
+        run_ms(5);
+    } else if (!strcmp(cmd, "rawlane")) {
+        lane_t *l = pats.lane;
+        while (l < pats.lane + NLANE && l->used)
+            l++;
+        if (n < 4 || l == pats.lane + NLANE)
+            host_die("rawlane TRK PAT PARAM V..: no lane left, or too few words", "");
+        l->trk = (uint8_t)strtol(w[1], 0, 0);
+        l->pat = (uint8_t)strtol(w[2], 0, 0);
+        l->param = (uint16_t)strtol(w[3], 0, 0);
+        for (k = 0; k < NSTEP; k++)
+            l->val[k] = k + 4 < n ? (uint8_t)strtol(w[k + 4], 0, 0) : LOCK_NONE;
+        l->gen++;
+        l->used = 1;
+        mark_dirty();
+    } else if (!strcmp(cmd, "lanefill")) {
+        int want = atoi(w[1]);
+        for (k = 0; !want && k < NLANE; k++)
+            if (pats.lane[k].used && pats.lane[k].trk == NTRK - 1 && pats.lane[k].pat == NPATT - 1)
+                lane_clear(pats.lane, k);
+        for (k = 0; want && lane_count(pats.lane) < want && k < NTP; k++)
+            lane_alloc(pats.lane, NTRK - 1, NPATT - 1, k);
+    } else if (!strcmp(cmd, "cutsweep")) {
+        cuts_sweep();
+    } else if (!strcmp(cmd, "undo") || !strcmp(cmd, "redo")) {
+        do_undo(cmd[0] == 'r');
+        run_ms(5);
+    } else if (!strcmp(cmd, "undosize")) {
+        host_fails += expect_val(cmd, (int)sizeof undo.u, w[1]);
     } else if (!strcmp(cmd, "modlane")) {           /* modlane PAT TARGET PARAM SHAPE: step, linear (or glide),
                                                      * ease_in, ease_out, smooth */
         static const char *const SH[NLS] = {"step", "linear", "ease_in", "ease_out", "smooth"};
