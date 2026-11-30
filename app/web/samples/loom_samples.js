@@ -600,6 +600,7 @@ export function notFound(res, page = "the samples page") {
     "is in update mode, turn it off and on again. If it runs M-VAVE's firmware, install LOOM-8 on the install page.";
   return "No FM-1 running LOOM-8 found. Connect it by USB, and close other apps that use its MIDI port.";
 }
+const DAMAGED = "The samples from the FM-1 arrived damaged. Check the cable and try again.";
 // SMP_READ, 224 bytes a request
 export async function readBytes(link, off, n, onPart) {
   const out = new Uint8Array(n);
@@ -608,17 +609,23 @@ export async function readBytes(link, off, n, onPart) {
     const r = await link.retry(17, [0, adr & 0x7F, (adr >> 7) & 0x7F, (adr >> 14) & 0x7F, want & 0x7F, want >> 7], 3000);
     if (r[4]) throw new Error(r[4] === 4 ? "The FM-1 is in the middle of writing its samples." : "The FM-1 couldn't read its samples.");
     const b = unpack7(r.slice(5));
-    if (b.length < want) throw new Error("short read");
+    if (b.length < want) throw new Error(DAMAGED);
     out.set(b.subarray(0, want), at);
     at += want;
     if (onPart) onPart(at / n);
   }
   return out;
 }
-// the bank's image as the FM-1 holds it (header + data), or null when it holds none; throws on an old LOOM-8
+// the bank's image as the FM-1 holds it (header + data), or null when it says it holds none (a count of 0, nothing
+// else: what can't be read must never look empty, or the next write replaces it). Throws on an old LOOM-8, and unless
+// it all agrees, as it does in every LOOM-8 since 0.5 (the first that sends its bank): the count is the header's, the
+// data fits the bank the header was made for (216 KB until 0.18, still read since when it fits) and has its CRC, over
+// the windows end to end, as the offsets read here are
+const BANK_SIZE_MAX = 0x36000;                    // 216 KB
 export async function readBank(link, onPart) {
   const info = await link.req(15, [0]);
   if (info[0] !== 2) throw new Error("This LOOM-8 is too old for this page. Update it from the install page, then connect again.");
+  if (!(info[5] >= 0)) throw new Error(DAMAGED);  // (cut short: no count)
   if (!info[5]) return null;
   let hdr;
   try { hdr = await readBytes(link, 0, HDR_USED); } catch (e) {
@@ -627,8 +634,11 @@ export async function readBank(link, onPart) {
     throw e;
   }
   const h = parseHeader(hdr);
-  if (!h || !h.count) return null;
+  if (!h || !h.count) throw new Error("This page can't read the list of samples on the FM-1. Reload the page and try again.");
+  const size = new DataView(hdr.buffer).getUint32(16, true);
+  if (h.count !== info[5] || h.dataLen > Math.min(size, BANK_SIZE_MAX) - BANK_HDR) throw new Error(DAMAGED);
   const data = await readBytes(link, BANK_HDR, h.dataLen, onPart);
+  if (crc32(data) !== h.crc) throw new Error(DAMAGED);
   const img = new Uint8Array(BANK_HDR + h.dataLen);
   img.set(hdr);
   img.set(data, BANK_HDR);

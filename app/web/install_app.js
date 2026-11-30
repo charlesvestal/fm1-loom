@@ -4,7 +4,8 @@
 // user's samples. Before writing: the bank read from the LOOM-8 running (if one is), and whether the factory set fits
 // beside it; if not, asked: the user's samples made smaller to fit (makeRoom), the install without the set, or
 // nothing. A bank too full for 0.19's windows (200 KB; 216 before) is handled the same way: made smaller to fit, or
-// only the set kept. After: the set added, the bank sent. tools/make_pages.py inlines app/web/samples/loom_samples.js
+// only the set kept. After: the set added, the bank sent. A bank that couldn't be read is never written: it may hold
+// the user's samples. tools/make_pages.py inlines app/web/samples/loom_samples.js
 // before this and wraps both into one expression: ({ before, after }).
 
 const FACTORY_URL = "../samples/factory.bin";
@@ -18,16 +19,18 @@ async function fetchFactory() {
   return factoryOf(new Uint8Array(await r.arrayBuffer()));
 }
 
-// the bank's items (kept as stored), or null if it cannot be read (no LOOM-8 running, or one too old to send it)
+// -> { found: a LOOM-8 answered, items: its bank's (kept as stored; [] an empty bank), or null if they couldn't be
+// read (it failed, or that LOOM-8 is too old to send them) }; { found: false } when there's no LOOM-8 running
 async function readItems(midi, ui, wait) {
-  const link = await findLink(midi, wait);
-  if (!link) return null;
+  const { link, loom } = await seekLink(midi, wait);
+  if (!link) return loom ? { found: true, items: null } : { found: false };   // (loom: it answered, but not for its samples)
   try {
     ui.say("Reading your samples…");
     const img = await readBank(link, (f) => ui.progress(f * 100));
-    return img ? keptOf(img) : [];
-  } catch (_) {
-    return null;
+    return { found: true, items: img ? keptOf(img) : [] };
+  } catch (e) {
+    ui.log(String(e.message));
+    return { found: true, items: null };
   } finally {
     link.close();
     ui.progress(0);
@@ -84,11 +87,12 @@ async function decide(ui, kept, factory, r, tooBig) {
 async function before(midi, ui) {
   let factory;
   try { factory = await fetchFactory(); } catch (e) { ui.log(String(e.message)); return { factory: null }; }
-  const kept = await readItems(midi, ui, 800);
+  const { found, items: kept } = await readItems(midi, ui, 800);
   ui.say("");
-  if (kept === null) return { factory, later: true };       // (no LOOM-8 running, or too old: looked at after)
+  // looked at after the install: no LOOM-8 running, or (unread) there is one but its samples couldn't be read
+  if (!kept) return { factory, later: true, unread: found };
   const tooBig = !fitsBank(kept);                           // (a bank from 0.18 or older: up to 216 KB)
-  if (!tooBig && !factoryMissing(kept, factory).length) return { factory, items: null };   // (nothing to add)
+  if (!tooBig && !factoryMissing(kept, factory).length) return { factory, done: true };   // (nothing to add)
   const r = makeRoom(kept, factory);
   if (r && !r.cap) return { factory, items: r.items };
   const how = await decide(ui, kept, factory, r, tooBig);
@@ -111,13 +115,19 @@ async function after(midi, ui, state) {
   }
   if (!link) throw new Error("LOOM-8 is installed, but didn't answer for its sounds: add them from the samples page.");
   try {
-    let items = state.items;
+    let items = state.items;                                 // (none: nothing to add)
     if (state.later) {                                       // read now, from the LOOM-8 just installed
       link.close();
       link = null;
-      const kept = (await readItems(midi, ui, 1500)) || [];
-      if (!factoryMissing(kept, state.factory).length) items = null;
-      else {
+      const { items: kept } = await readItems(midi, ui, 1500);
+      // couldn't be read (or it went away), or couldn't before and is empty now: the new LOOM-8 may not take the bank
+      // that is there (0.18's 216 KB, too full for 0.19), so it isn't known to be empty
+      if (!kept || (state.unread && !kept.length)) {
+        ui.say("LOOM-8 is installed. Your samples couldn't be read, so they were left as they are. You can add " +
+          "LOOM-8's sounds on the samples page.");
+        return;
+      }
+      if (factoryMissing(kept, state.factory).length) {
         const r = makeRoom(kept, state.factory);
         let how = r && !r.cap ? "room" : await decide(ui, kept, state.factory, r);
         if (how !== "room") {
