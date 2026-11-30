@@ -1158,6 +1158,154 @@ static void steal_points_tests(void)
     trk_cuts(1, 0, 0, 0);
     synth_limit(S, NVOICE);
 }
+/* a note change (0 a mono note, 1 a legato note, 2 a return to a held note in mono, 3 in legato) and an edit, no render
+ * between: order 0 the note first, 1 the edit first, 2 no edit, 3 the note 20 frames into what the edit began */
+static int32_t change_at;                        /* where it plays at the end */
+static int change_run(int kind, int order, int edit, int at, int *slice, float *jump)
+{
+    static const uint16_t E[8] = {0, 8192, 16384, 24576, 32768, 40960, 49152, 57344};
+    static const uint16_t ED[5][8] = {{0, 8192, 16384, 16384 + 300, 32768, 40960, 49152, 57344},   /* 0 its end behind it */
+                                      {0, 8192, 16384, 24576, 32768, 40960, 50000, 57344},         /* 1 another slice's */
+                                      {0}, {0},                         /* 2 another track's; 3 another track's gone */
+                                      {0, 8192, 17000, 24576, 32768, 40960, 49152, 57344}};       /* 4 its start */
+    const smp_t *a = smp_get(smp_factory());
+    int n = 0, i, fin = 1;
+    int32_t p;
+    trk_cuts(0, a, E, 8);
+    trk_cuts(1, a, E, 8);
+    slice_trk(smp_factory(), SL_CUSTOM);
+    par[0][TP_VMODE] = kind & 1 ? VM_LEGATO : VM_MONO;
+    if (kind >= 2)
+        synth_note_on(S, 0, 60 + 5, 127, 0, 1);  /* (held under it) */
+    synth_note_on(S, 0, 60 + 2, 127, 0, 2);
+    fin &= go_on(&n, at);
+    for (i = 0; i < 2; i++) {
+        const int note = order == 0 || order == 2 ? i == 0 : i == 1;
+        if (!note && order != 2) {
+            if (edit < 2 || edit == 4)
+                trk_cuts(0, a, ED[edit], 8);
+            else
+                trk_cuts(1, a, ED[1], edit == 2 ? 8 : 0);
+            if (order == 3)
+                fin &= go_on(&n, 20);
+        } else if (note) {
+            if (kind >= 2)
+                synth_note_off(S, 0, 2);
+            else
+                synth_note_on(S, 0, 60 + 5, 127, 0, 3);
+        }
+    }
+    fin &= go_on(&n, 300);
+    if (!synth_slice_now(S, 0, slice, &p))
+        *slice = -1;
+    change_at = p;
+    *jump = max_step(sbuf, n);
+    return fin ? n : 0;
+}
+static void change_points_tests(void)
+{
+    static const char *const KIND[4] = {"a mono note", "a legato note", "a return to a held note (mono)",
+                                        "a return to a held note (legato)"};
+    static const char *const ORD[4] = {"then an edit", "after an edit", "", "20 frames into an edit's fade"};
+    static const char *const ED[5] = {"its end behind it", "another slice's end", "another track's points",
+                                      "another track's points gone", "its start moved"};
+    static float ref[4000];
+    char what[200];
+    uint16_t none = 0;
+    cuts_set(&none, 0);
+    bank_gen(gen_soft, 8 * SL_SEC, 60, 0);
+    smp_user_scan();
+    for (int kind = 0; kind < 4; kind++)
+        for (int order = 0; order < 4; order++) {
+            if (order == 2)
+                continue;
+            for (int ed = 0; ed < 5; ed++) {
+                int ok = 1, same = 1, sl = 0, bad = 0;
+                float worst = 0.0f, j;
+                for (int at = 400; at < 1800; at += 83) {
+                    int n = change_run(kind, 2, 0, at, &sl, &j), m;
+                    int32_t was = change_at;
+                    ok &= sl == 5;               /* (the note change alone: its slice) */
+                    memcpy(ref, sbuf, (size_t)n * sizeof ref[0]);
+                    m = change_run(kind, order, ed, at, &sl, &j);
+                    if (sl != 5)
+                        bad++;
+                    worst = j > worst ? j : worst;
+                    ok &= m > 0 && sl == 5;
+                    if (order < 2)               /* (legato: as far into the new slice as it was into the old) */
+                        ok &= abs((int)(change_at - was)) <= 1;
+                    if ((ed == 2 || ed == 3) && order < 2)    /* nothing of this track's changed: the same samples as with no edit */
+                        same &= !memcmp(ref, sbuf, (size_t)n * sizeof ref[0]);
+                }
+                sprintf(what, "%s %s (%s): it plays its slice (%d silent), no jump (%.4f)%s", KIND[kind], ORD[order], ED[ed],
+                        bad, (double)worst, (ed == 2 || ed == 3) && order < 2 ? ", as without the edit" : "");
+                check(what, ok && same && worst < 0.012f);
+            }
+        }
+    {   /* a legato note on the slice that plays (8 up), and another track's edit: nothing to switch to */
+        const smp_t *a = smp_get(smp_factory());
+        static const uint16_t E[8] = {0, 8192, 16384, 24576, 32768, 40960, 49152, 57344};
+        int n = 0;
+        for (int lap = 0; lap < 2; lap++) {
+            n = 0;
+            trk_cuts(0, a, E, 8);
+            slice_trk(smp_factory(), SL_CUSTOM);
+            par[0][TP_VMODE] = VM_LEGATO;
+            synth_note_on(S, 0, 62, 127, 0, 1);
+            go_on(&n, 1500);
+            synth_note_on(S, 0, 70, 127, 0, 2);
+            if (lap)
+                trk_cuts(1, a, E, 8);
+            go_on(&n, 600);
+            if (!lap)
+                memcpy(ref, sbuf, (size_t)n * sizeof ref[0]);
+        }
+        check("a legato note on the slice that plays, and another track's edit: no switch",
+              peak_of(sbuf, n) > 0.15f && !memcmp(ref, sbuf, (size_t)n * sizeof ref[0]));
+    }
+    {   /* what a held note does when the points change and it does not (slice 3 of 8, 16384..24576 of 65,536: 4096
+         * frames; at 1500 it is at 19384, at 3000 at 22384): what sounds goes on to where it ended, or to the first cut
+         * ahead. It ends only when a cut is put behind it and the next is not where it ended */
+        static const uint16_t E[8] = {0, 8192, 16384, 24576, 32768, 40960, 49152, 57344};
+        static const struct { const char *what; int at, note, n; uint16_t f[16]; int stop; } H[] = {
+            {"an earlier slice split: on to its end", 1500, 2, 9, {0, 4096, 8192, 16384, 24576, 32768, 40960, 49152, 57344}, 4096},
+            {"an earlier slice removed: on to its end", 1500, 2, 7, {0, 16384, 24576, 32768, 40960, 49152, 57344}, 4096},
+            {"its slice split ahead of it: to the new cut", 1500, 2, 9, {0, 8192, 16384, 20480, 24576, 32768, 40960, 49152, 57344}, 2048},
+            {"its slice split behind it: on to its end", 3000, 2, 9, {0, 8192, 16384, 20480, 24576, 32768, 40960, 49152, 57344}, 4096},
+            {"its start removed: on to its end", 1500, 2, 7, {0, 8192, 24576, 32768, 40960, 49152, 57344}, 4096},
+            {"its start moved past it: on to its end", 1500, 2, 8, {0, 8192, 20000, 24576, 32768, 40960, 49152, 57344}, 4096},
+            {"its end removed: on to the next end", 1500, 2, 7, {0, 8192, 16384, 32768, 40960, 49152, 57344}, 8192},
+            {"its end moved ahead of it: to it", 1500, 2, 8, {0, 8192, 16384, 22000, 32768, 40960, 49152, 57344}, 2808},
+            {"its end moved behind it: the fade, then the end", 1500, 2, 8, {0, 8192, 16384, 18000, 32768, 40960, 49152, 57344}, 1564},
+            {"the last slice split, its note past the first 8 (another slice's now): on to its end", 1500, 10, 9,
+             {0, 8192, 16384, 24576, 32768, 40960, 49152, 57344, 61440}, 4096},
+            {"4 even: on to its end there", 1500, 2, 4, {0, 16384, 32768, 49152}, 8192},
+            {"4 even, its number another slice's, to the end of the one it is in", 1500, 3, 4, {0, 16384, 32768, 49152}, 4096},
+            {"two slices left: on to the cut ahead", 1500, 2, 2, {0, 40000}, 11808},
+            {"none: the 8 even, the same", 1500, 2, 0, {0}, 4096}};
+        const smp_t *a = smp_get(smp_factory());
+        for (int k = 0; k < (int)(sizeof H / sizeof H[0]); k++)
+            for (int mode = 0; mode < 3; mode++) {
+                int n = 0, fin, stop;
+                trk_cuts(0, a, E, 8);
+                slice_trk(smp_factory(), SL_CUSTOM);
+                par[0][TP_VMODE] = mode == 0 ? VM_POLY : mode == 1 ? VM_MONO : VM_LEGATO;
+                synth_note_on(S, 0, 60 + H[k].note, 127, 0, 1);
+                fin = go_on(&n, H[k].at);
+                trk_cuts(0, a, H[k].f, H[k].n);
+                for (stop = -1; stop < 0 && n < 15000;) {
+                    fin &= go_on(&n, 8);
+                    if (!synth_sounding(S, 0, NVOICE))
+                        stop = n;
+                }
+                sprintf(what, "held (%s): %s, at %d (%d), no jump (%.4f)", mode == 0 ? "poly" : mode == 1 ? "mono" : "legato",
+                        H[k].what, stop, H[k].stop, (double)max_step(sbuf, n));
+                check(what, fin && abs(stop - H[k].stop) < 40 && max_step(sbuf, n) < 0.012f);
+            }
+    }
+    trk_cuts(0, 0, 0, 0);
+    trk_cuts(1, 0, 0, 0);
+}
 static void track_points_tests(void)
 {
     static const uint16_t F[5] = {0, 8192, 24576, 32768, 49152}, G[3] = {0, 20001, 50003}, E[8] = {0, 8192, 16384, 24576,
@@ -4561,6 +4709,7 @@ int main(void)
     custom_slice_tests();
     track_points_tests();
     steal_points_tests();
+    change_points_tests();
     bank_ncut = 0;
     breaks_attach();
     reset();
