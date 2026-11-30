@@ -5828,7 +5828,7 @@ void ui_frame(void)
     draw_header();
     draw_page();
     draw_rec_strip();
-    if (!(lst.open && !ui.card) && !(ui.card && band != &BANDS[0])) {   /* (large type: a card over them too) */
+    if (!(lst.open && !ui.card) && !(ui.card && LARGE)) {   /* (large type: a card over them too) */
         draw_tag();
         draw_knobs();
     }

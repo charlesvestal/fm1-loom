@@ -41,6 +41,10 @@ for e in range(NENGINE):                                   # each engine on T2, 
     visit(["EDIT", "ENV", "FX", "LFO", "ARP"])
     L += ["tapkey w4", "wait 100"]
     visit(["EDIT"], 4)
+L.append("knob 2 engine 1")                          # rayon's four operators, stacked and side by side
+for o in (1, 2):
+    L += [f"knob 2 rops {o}", "knob 2 rfb 60"]
+    visit(["EDIT"])
 L.append("knob 2 engine 0")
 for c in range(NEF):                                 # every effect of the catalog in both slots (dsp/efx.h NEF)
     L += [f"knob 2 ctype {c}", "knob 2 cmix 100", f"knob 2 itype {c}"]
@@ -62,6 +66,8 @@ L += ["tap SEL", "wait 60", "tap SEL", "wait 60"]   # (its list: the catalog, th
 L += ["tap GLO", "expect page Mix", "turn SELECT 4", "expect page Master_FX"]
 L += ["turn PRESET 1", "wait 60"] * NEF
 L += ["tap SEL", "wait 60", "tap SEL", "wait 60"]
+L += ["tap GLO", "tap GLO", "turn SELECT 7", "expect page LFO"]   # the shared LFO on, its first shape and a later one
+L += ["turn K1 1", "wait 60", "turn K1 4", "wait 60"]
 L += ["spin ALGO -1", "expect trk 1"]                # every track and aux track, every button's pages
 for _ in range(14):
     visit(["EDIT", "ENV", "FX", "LFO", "ARP", "GLO", "HOME", "SEQ"])
