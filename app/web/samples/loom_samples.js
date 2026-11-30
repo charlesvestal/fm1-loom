@@ -60,8 +60,8 @@ export function addCut(cuts, f, n) {                  // a point at f (rounded):
 export function moveCut(cuts, k, f, n) {              // point k (not the first) to f, stopped at its neighbours
   if (!cuts || !Number.isInteger(k) || k < 1 || k >= cuts.length) return cuts;
   const gap = Math.ceil((CUT_MIN + 1) * 65536 / n);   // (a whole sample more than the least: the floors cannot close it)
-  const lo = cuts[k - 1] + gap, hi = (k + 1 < cuts.length ? cuts[k + 1] : 65536) - gap;
-  if (lo > hi) return cuts;
+  const lo = Math.min(cuts[k], cuts[k - 1] + gap);   // (its present place always among them: it never jumps away)
+  const hi = Math.max(cuts[k], (k + 1 < cuts.length ? cuts[k + 1] : 65536) - gap);
   const c = [...cuts];
   c[k] = Math.max(lo, Math.min(hi, Math.round(f)));
   return cutsValid(c, n) ? c : cuts;

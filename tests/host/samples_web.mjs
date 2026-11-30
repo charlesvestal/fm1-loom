@@ -405,6 +405,25 @@ sys.stdout.write(sio.user_bank([(p["name"], p["s"], p["root"], None, p["bars"], 
     L.cutsValid(L.moveCut(c, 1, 99999, n), n) && JSON.stringify(L.moveCut(c, 0, 500, n)) === JSON.stringify(c));
   check("move: not a number, a place that is no slice, no points", JSON.stringify(L.moveCut(c, 1, NaN, n)) === JSON.stringify(c) &&
     L.moveCut(c, 1.5, 100, n) === c && L.moveCut(c, 7, 100, n) === c && L.moveCut(null, 1, 100, n) === null);
+  check("move: a point as close as allowed stays where it is", [[2, 500, 1064], [2, 1064, 1064], [1, 1050, 1000]].every(([k, f, at]) =>
+    L.moveCut(frozen([0, 1000, 1064]), k, f, 65536)[k] === at));
+  { let wrong = null;                              // any length, points as close as they can be or not: never the other way
+    for (let i = 0; i < 20000 && !wrong; i++) {
+      const len = 200 + Math.floor((rnd() + 0.5) ** 3 * 400000), pts = [0];
+      for (let j = 0; j < 12; j++) {               // (the next at the nearest place that is valid, half of the time)
+        let f = Math.ceil((L.cutAt(pts.at(-1), len) + 64) * 65536 / len);
+        if (rnd() > 0) f += Math.floor((rnd() + 0.5) * 6000);
+        if (!L.cutsValid([...pts, f], len)) break;
+        pts.push(f);
+      }
+      if (pts.length < 2) continue;
+      const k = 1 + Math.floor((rnd() + 0.5) * (pts.length - 1)), was = pts[k];
+      const f = rnd() > 0 ? was + Math.round(rnd() * 300) : Math.round((rnd() * 1.2 + 0.5) * 65536);
+      const r = L.moveCut(frozen(pts), k, f, len);
+      if (!L.cutsValid(r, len) || r.some((v, j) => j !== k && v !== pts[j]) || Math.abs(r[k] - f) > Math.abs(was - f) ||
+          (f <= was ? r[k] > was || r[k] < f : r[k] < was || r[k] > f)) wrong = JSON.stringify({ len, pts, k, f, r });
+    }
+    check(`move: 20000 moves are valid, towards the place asked for and never past it${wrong ? ` (${wrong})` : ""}`, !wrong); }
   check("remove: the last movable point leaves none", L.removeCut(frozen(c), 1) === null && JSON.stringify(L.removeCut(c, 0)) === JSON.stringify(c));
   check("even: 4, 8, 16, 32 are valid; a short sample has none", [4, 8, 16, 32].every((k) => L.evenCuts(k, n).length === k) &&
     L.evenCuts(32, 1000) === null);
