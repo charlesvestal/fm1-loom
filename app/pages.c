@@ -2180,8 +2180,8 @@ static void sl_knobs(knob_t *k)
         uint32_t f = smp_cut_at(v.pt, 65536u, v.n, v.k);
         uint32_t ms = smp_cut_at(v.pt, v.s->n, v.n, v.k) * 1000u / v.s->rate;   /* (SMP_NMAX * 1000 fits) */
         e = num_s(ms / 1000u, t);
-        *e++ = '.';
-        for (uint32_t q = 100u, i = ms < 10000u ? 3 : ms < 100000u ? 2 : 1; i--; q /= 10u)   /* (four digits) */
+        *e++ = '.';                                  /* (four digits; large type three: one line with its unit) */
+        for (uint32_t q = 100u, i = ms < 10000u ? LY(3, 2) : ms < 100000u ? LY(2, 1) : 1; i--; q /= 10u)
             *e++ = (char)('0' + ms / q % 10u);
         s_cat(e, " s");
         kv(&k[1], NM[1], t, (int32_t)(f >> 8), 255);
