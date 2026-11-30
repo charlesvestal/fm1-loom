@@ -87,13 +87,13 @@ int engine_cuts_set(int trk, const smp_t *s, const cuts_t *c);   /* c 0: the tra
 - [ ] The spec's "points a track plays", "Storage", "Changes while it plays" and "Undo" hold, each with a test seen to fail on a wrong version
 - [ ] A written argument that neither core can read half of an edit (the code and felucca-bsp's docs cited), and a stress test that edits while another thread renders. It is run under ThreadSanitizer if it works here, and the report says which of its findings are on purpose
 - [ ] Editing under a sounding slice: finite, inside the sample, no jump over the limits the slice tests use, and the voice ends
-- [ ] Save, restart and load in the simulator (other values put in RAM first); backup and restore; damaged, duplicate and unknown lanes; 96 lanes used; the 0.20.3 simulator (`../fm1-xy-slices/build/ref/loom_host_0203`, copied to `build/ref/` first) frees the lane and plays the sample's points as it did
+- [ ] Save, restart and load in the simulator (other values put in RAM first); backup and restore; damaged, duplicate and unknown lanes; 96 lanes used; the 0.20.3 simulator (`../fm1-xy-slices/build/ref/loom_host_0203`, copied to `build/ref/` first) frees the lane and plays 8 even slices (it has no custom slices)
 - [ ] Every row of the loop table tested, and `lane_loops_test.py` in `run_tests.sh`
 - [ ] Paste Sound copies the points and its undo restores both. `U_CUTS` covers each edit, with a run of moves as one step, in the undo's existing union (its size unchanged)
 - [ ] `dsp_hash`: 1,555 cases all the same, the reference's SHA unchanged. All of `run_tests.sh` passes
 - [ ] The flash, static RAM and worst-case stack (main, interrupt and second core) are measured against 9cd658e
 
-**Gate: USER-ORDERED, NON-SKIPPABLE.** If this task takes more than **2.5 KB of flash** or **100 B of static RAM**, or the page's estimate takes the total past **6 KB**, stop and show the user the options before Task 2. Remove or shrink no feature, check or test to pass it.
+**Gate: USER-ORDERED, NON-SKIPPABLE.** If this task takes more than **2.5 KB of flash** or **100 B of static RAM**, or the page's estimate takes the total past **6 KB** (raised to **7.5 KB** by the user after Task 1), stop and show the user the options before Task 2. Remove or shrink no feature, check or test to pass it.
 
 **Verify:** `sh tests/run_tests.sh`, then `rm -f app/build/loom.fwsc; ./build.sh` → no FAIL, `ok dsp-hash`, at most 584,396 B (581,836 + 2,560) and SRAM at least 2,124 B free.
 
@@ -111,9 +111,9 @@ int engine_cuts_set(int trk, const smp_t *s, const cuts_t *c);   /* c 0: the tra
 - [ ] Nothing moves as points change. Screenshots in regular and large type and in all themes, looked at. The layout sweeps have 0 findings with `expect large 1`. Regular type is identical to 9cd658e on every screen without anything new
 - [ ] The screen reader says what the spec says, not again as the picture moves. The words audit is clean for what is new (the `fm1-screen-reader` skill)
 - [ ] The help card, hints and list text say what to do, directly, and never as if settings or keys were people
-- [ ] All of `run_tests.sh` passes. The total is at most 6 KB more than 9cd658e (587,980 B). The RAM is within the spare, and the stacks are measured. Otherwise stop, as in Task 1
+- [ ] All of `run_tests.sh` passes. The total is at most 7.5 KB more than 9cd658e (589,516 B). The RAM is within the spare, and the stacks are measured. Otherwise stop, as in Task 1
 
-**Verify:** as Task 1, at most 587,980 B.
+**Verify:** as Task 1, at most 589,516 B.
 
 ---
 

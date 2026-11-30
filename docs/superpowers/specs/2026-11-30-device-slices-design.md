@@ -112,8 +112,13 @@ c964a8d, with the same image size, left 16,100 B. SRAM: 2,224 B free, 1,984 B of
 Guesses: 3 to 6 KB of flash and under 100 B of static RAM. Any stack buffers count against the main stack's margin and
 the interrupt stack, which the plan measures. **Storage, the engine and undo are built and measured first.** Stop and
 show the user the options if they take more than 2.5 KB of flash or 100 B of RAM, or if the estimate for the page takes
-the total over 6 KB or past the usable RAM. If jacquard's tables must go back in the image after the FM-1 test, about
-7 KB is free. So the limit is 6 KB, not 16.
+the total over 7.5 KB or past the usable RAM. (The limit was 6 KB, because about 7 KB is free if jacquard's tables must
+go back in the image. After Task 1, which took 2,416 B with its editing code, the user raised it to 7.5 KB: "go
+ahead". If the tables do go back, the page may no longer fit, and the choice then is between simpler large type
+layouts and no zoom.)
+
+After Task 1, also decided: a sample too short for 8 even slices can't be edited until START FROM 4 (from 256 samples;
+shorter ones can't be edited on the FM-1), and RESET SOUND keeps the points, as a preset change does.
 
 ## Tests
 
@@ -123,7 +128,7 @@ the total over 6 KB or past the usable RAM. If jacquard's tables must go back in
    on SLICES; the engine, picture and key selection agree.
 3. **Storage:** save, restart, load (with other values put in RAM before the restart, so it proves what is loaded);
    backup and restore; damaged and duplicate lanes; all 96 lanes used; a project from before this is the same; the
-   0.20.3 simulator loads a project with points and plays the sample's own.
+   0.20.3 simulator loads a project with points, frees them, and plays 8 even slices (it has no custom slices).
 4. **Nothing else touches them:** every pattern, step, scene and MOD operation, and each track copy or clear. A check
    that fails when a new loop over the lanes isn't in the reviewed list.
 5. **Live:** edits while the slice plays, on both cores' paths: finite, inside the sample, no jump larger than the
