@@ -235,6 +235,16 @@ static inline int lane_mod_tgt(const lane_t *l) { return l->trk - (int)LANE_MOD;
 static inline int lane_mod_pat(const lane_t *l) { return l->pat & 7; }
 static inline int lane_glide(const lane_t *l) { return (l->pat & LANE_GLIDE) != 0; }   /* (any shape but step) */
 static inline int lane_shape(const lane_t *l) { return lane_glide(l) ? LS_LINEAR + ((l->pat & LANE_SHAPE) >> 4) : LS_STEP; }
+/* a track's own slice points (2026-11-30): one lane a track, trk LANE_CUTS + the track (past every track and MOD lane),
+ * pat 0, param LANE_CUT (past every parameter and note lane). Its values are no steps': dsp/sample.h cuts_t (the count,
+ * the sample's check, the starts). Nothing plays it as a lane, and no pattern's, step's or MOD edit matches it: engine.c
+ * engine_cuts_* alone find, write and free it. A firmware before frees it when it loads the project */
+#define LANE_CUTS 0x60u
+#define LANE_CUT 0xFFFCu
+static inline int lane_is_cuts(const lane_t *l)
+{
+    return l->trk >= LANE_CUTS && l->trk < LANE_CUTS + NTRK && l->param == LANE_CUT && !l->pat;
+}
 /* a shape over x 0..1 (its share of the way from one value to the next): ease in x^2, ease out 1 - (1 - x)^2, smooth
  * x^2 (3 - 2x), linear x */
 static inline float lane_curve(int sh, float x)

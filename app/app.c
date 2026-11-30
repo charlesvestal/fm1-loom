@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* LOOM-8 on fm1-base: the app's unity build (compiled into fm1-base's device/unity.c after the platform, and into its
  * simulator host/plat_host.c) and the glue between fm1-base's contract (app.h) and LOOM-8's parts: its drawing
- * (gfx_loom.c), the engine (engine.c; the DSP and the sequencer in dsp/ and seq/, their own -O2 units), the project
+ * (gfx_loom.c), the engine (engine.c, cuts.c; the DSP and the sequencer in dsp/ and seq/, their own -O2 units), the project
  * (project.c), the pages (pages.c), the input (ui.c), the user sample bank over USB (samples.c), and on the FM-1 its
  * platform extras (plat_loom.c: the second core, the profiler's clock, the supplies). */
 #include "res.c"                                    /* the resource region's sections (fm1-base plat_res) */
 #include "gfx_loom.c"
 #include "engine.c"
+#include "cuts.c"
 #include "project.c"
 #include "pages.c"
 #include "ui.c"

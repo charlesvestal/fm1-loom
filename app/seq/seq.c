@@ -1259,6 +1259,10 @@ static void lane_forget(seq_t *s, lane_rt_t *r, const seq_sink_t *o)
     }
 }
 
+/* r's lane is gone: cleared, its slot reused, or a track's slice points (with the old lane's generation when another
+ * project was loaded) */
+static int lane_gone(const lane_t *l, const lane_rt_t *r) { return !l->used || r->gen != l->gen || lane_is_cuts(l); }
+
 static void apply_locks(seq_t *s, int t, int p, uint32_t L, const seq_sink_t *o)
 {
     const tpat_t *tp = tpat(s, t);
@@ -1326,7 +1330,7 @@ static void locks_tick(seq_t *s, uint32_t k, const seq_sink_t *o)
         if (!r->ramp && r->applied == LOCK_NONE)
             continue;                 /* (at rest: forgetting it, or a ramp, would do nothing) */
         l = &s->P->lane[i];
-        if (!l->used || r->gen != l->gen) {
+        if (lane_gone(l, r)) {
             lane_forget(s, r, o);
             continue;
         }
@@ -1359,7 +1363,7 @@ static void locks_release(seq_t *s, const seq_sink_t *o)
     for (i = 0; i < NLANE; i++) {
         lane_rt_t *r = &s->lrt[i];
         const lane_t *l = &s->P->lane[i];
-        if (l->used && r->gen == l->gen) {
+        if (!lane_gone(l, r)) {
             r->ramp = 0;
             lock_put(s, l->trk, l, r, LOCK_NONE, o);
         } else

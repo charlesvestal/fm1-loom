@@ -459,6 +459,7 @@ void project_defaults(void)
     int t, k;
     uint8_t *z = (uint8_t *)&proj, keep = proj.magic == PROJ_MAGIC;   /* (a project before it: the FM-1's settings
                                                                      * carried over; at the first start, none) */
+    engine_cuts_refs(0);                                  /* (the lanes are about to go: project_apply finds the new ones) */
     if (keep)
         project_device_get();
     for (k = 0; k < (int)sizeof proj; k++)
@@ -593,6 +594,7 @@ static int lane_top(int trk, int p)
  * clamped, so a stray value never reaches past an array */
 static void patterns_clamp(void)
 {
+    uint32_t cuts = 0;                                /* the tracks with slice points (bits) */
     int t, p, k;
     for (t = 0; t < NSEQT; t++)
         for (p = 0; p < NPATT; p++) {
@@ -621,6 +623,15 @@ static void patterns_clamp(void)
         }
     for (k = 0; k < NLANE; k++) {
         lane_t *l = &pats.lane[k];
+        if (l->used && lane_is_cuts(l)) {            /* a track's slice points: one lane a track, points some sample can
+                                                      * use (the bank may change: any sample) */
+            smp_pts_t pt = {l->val, l->val[0]};
+            if ((cuts >> (l->trk - LANE_CUTS) & 1u) || !cuts_valid(pt, SMP_NMAX))
+                l->used = 0;
+            else
+                cuts |= 1u << (l->trk - LANE_CUTS);
+            continue;
+        }
         if (l->used && lane_is_mod(l)) {             /* a MOD lane: its target a track's parameter or the master's */
             int tg = lane_mod_tgt(l), st;
             if ((tg == MODT_MST ? l->param >= NMS : l->param >= NTP) || (l->pat & ~(LANE_GLIDE | LANE_SHAPE | 7u)))
@@ -1685,6 +1696,7 @@ int kit_put(int k, const uint8_t *src, uint32_t fmt, uint32_t len)
 void project_apply(void)
 {
     int t, k;
+    engine_cuts_refs(1);
     for (t = 0; t < NALLTRK; t++)
         engine_set_all(t);
     for (k = 0; k < NMS; k++)

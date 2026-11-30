@@ -131,5 +131,15 @@ extern int16_t eng_scope[SCOPE_N];                       /* the last output samp
 extern volatile uint32_t eng_scope_w;
 int engine_core2_state(void);
 int engine_tulle_grains(int trk, int32_t *pos, uint8_t *lvl, int max);   /* tulle's grains sounding (synth.h) */
+/* a track's own slice points (dsp/sample.h cuts_t, pattern.h LANE_CUTS; the main loop's; any trk: past the tracks,
+ * none). pts: the points in effect at custom with sample s (n 0: even cuts), what the voices play: *from (or 0) CUTS_*.
+ * get: the ones stored, whether or not s could use them (v[0] 0: none). room: they can be stored, a lane theirs or free.
+ * set: stored (v[0] 0: freed), heard at once: 0, -1 no lane free (nothing changes). refs: 0 before the project in RAM is
+ * replaced (none plays till then), 1 after: as its lanes are */
+smp_pts_t engine_cuts_pts(int trk, const smp_t *s, int *from);
+void engine_cuts_get(int trk, cuts_t *c);
+int engine_cuts_room(int trk);
+int engine_cuts_set(int trk, const cuts_t *c);
+void engine_cuts_refs(int on);
 int engine_slot_room(int trk, int q);               /* its slot q has its memory (synth.h synth_slot_wait) */
 int engine_slice_now(int trk, int *slice, int32_t *pos);  /* the slice engine's slice playing on a track (the picture) */                            /* 0 one core (never had), 1 two, 2 lost, 3 barred */
