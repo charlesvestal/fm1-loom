@@ -374,8 +374,9 @@ static struct {
 } lst LOOM_CR;
 
 /* the undo: one stage, whatever was changed last (HOME + REC swaps it back, HOME + PLAY swaps again: redo): a
- * pattern with its locks, a track's sound (or T2-T8 at once), the master, or the arrangement (song, scenes, weave) */
-enum { U_PAT, U_SOUND, U_MASTER, U_ARR };
+ * pattern with its locks, a track's sound (or T2-T8 at once), the master, the arrangement (song, scenes, weave), or a
+ * track's slice points */
+enum { U_PAT, U_SOUND, U_MASTER, U_ARR, U_CUTS };
 #define UNDO_LANES 13                     /* (a pattern's 12 locks and its random pool) */
 static struct {
     uint8_t valid, redo, kind, trk, n, pt, nl, rsv;
@@ -383,6 +384,8 @@ static struct {
     union {
         struct { tpat_t pat; lane_t lane[UNDO_LANES]; } p;
         trk_t s[NTRK - 1];
+        struct { trk_t s; cuts_t cut; } sc;          /* U_CUTS: cut, a track's points (v[0] 0: none). PASTE SOUND's
+                                                      * U_SOUND (nl 1): its sound and them */
         uint8_t master[NMS];
         struct { song_t song; scene_t scene[NSCENE]; wvpat_t weave[NPATT]; } a;
     } u;

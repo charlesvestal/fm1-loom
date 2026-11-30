@@ -540,10 +540,67 @@ static void undo_sounds(int first, int n)         /* tracks first.. (n of them) 
 {
     if (seq.rec || seq.rec_wait || undo_run(U_SOUND, first, n, 0, UNDO_RUN_MS))
         return;
+    undo.nl = 0;
     for (int i = 0; i < n; i++)
         undo.u.s[i] = proj.trk[first + i];
 }
 static void undo_sound(int trk) { undo_sounds(trk, 1); }
+static void undo_cuts(int trk, int k, int move)   /* before a change to a track's points: a run of moves of slice k is
+                                                   * one, each other change its own (a take keeps its undo, as above) */
+{
+    if (seq.rec || seq.rec_wait || undo_run(U_CUTS, trk, move, k, move ? UNDO_RUN_MS : 0))
+        return;
+    engine_cuts_get(trk, &undo.u.sc.cut);
+}
+static int undo_cuts_swap(void)                   /* the stage's points with the track's: 0, -1 no lane (said) */
+{
+    cuts_t now;
+    engine_cuts_get(undo.trk, &now);
+    if (engine_cuts_set(undo.trk, &undo.u.sc.cut)) {
+        say_no("NO LANE LEFT", 0);
+        return -1;
+    }
+    undo.u.sc.cut = now;
+    return 0;
+}
+/* an edit of slice k (from 0) of the points in effect on slice track trk with its knob's sample, stored as the track's
+ * own (sample.h CE_*: cuts_edit; CE_CLEAR its own gone): CE_OK, or why nothing changed */
+static const smp_t *cuts_smp(int trk)             /* that sample, 0: none, or too short for two slices */
+{
+    const smp_t *sm = trk >= 0 && trk < NTRK && proj.trk[trk].par[TP_ENGINE] == EG_SLICE ? smp_get(proj.trk[trk].par[TP_E1]) : 0;
+    return sm && sm->n >= 2u * SMP_CUT_MIN ? sm : 0;
+}
+static int cuts_change(int trk, int what, int k, int d)   /* (the simulator's cuts command's until the page is there:
+                                                  * the FM-1's build leaves it and cuts_edit out, ~0.6 KB) */
+{
+    const smp_t *sm = cuts_smp(trk);
+    cuts_t c;
+    int why;
+    if (!sm)
+        return CE_NOSMP;
+    if (what == CE_CLEAR) {
+        engine_cuts_get(trk, &c);
+        if (!c.v[0])
+            return CE_SAME;
+        c.v[0] = 0;
+    } else {
+        smp_pts_t pt = engine_cuts_pts(trk, sm, 0);
+        if (pt.n)
+            memcpy(c.v, pt.p, 2u * pt.n);
+        c.v[0] = (uint8_t)pt.n;
+        if (!pt.n)                               /* (8 even ones, too short for some samples: cuts_edit then says so) */
+            cuts_edit(&c, CE_START, 0, SL_NONE, sm->n);
+        if ((why = cuts_edit(&c, what, k, d, sm->n)) != CE_OK)
+            return why;
+        c.v[1] = smp_check(sm);
+    }
+    if (!engine_cuts_room(trk))
+        return CE_LANES;
+    undo_cuts(trk, k, what == CE_MOVE);
+    engine_cuts_set(trk, &c);
+    mark_dirty();
+    return CE_OK;
+}
 static void undo_master(void)
 {
     if (undo_run(U_MASTER, 0, 0, 0, UNDO_RUN_MS))
@@ -583,7 +640,14 @@ static void do_undo(int redo)
         trk_pat(t, undo.trk, undo.pt);
         break;
     }
+    case U_CUTS:
+        if (undo_cuts_swap())
+            return;
+        s_cat(s_cat(t, TRACK_NAME[undo.trk]), " slices");
+        break;
     case U_SOUND:
+        if (undo.nl && undo_cuts_swap())         /* (PASTE SOUND: no lane for its points, its sound stays too) */
+            return;
         for (int i = 0; i < undo.n; i++) {
             int tr = undo.trk + i;
             swap_bytes(&proj.trk[tr], &undo.u.s[i], sizeof proj.trk[0]);
@@ -3819,13 +3883,19 @@ static void act_clear_bar(void)
 static void kit_pack(const uint8_t *par, const char *name, uint8_t *img);
 static void kit_apply(int trk, const uint8_t *img, int dev);
 /* PASTE SOUND: the track copied's sound onto this one, as a preset or a kit loads (the mix, players, MIDI OUT stay):
- * synth onto synth, kit onto kit */
+ * synth onto synth, kit onto kit, its slice points with it (none: this one's go). One undo for both */
 static void act_paste_sound(void)
 {
     int trk = sel_trk(), src = snd_clip - 1;
+    cuts_t c;
     char t[8];
     if (src < 0 || src >= NTRK || src == trk || is_drum(src) != is_drum(trk))
         return;
+    engine_cuts_get(src, &c);
+    if (c.v[0] && !engine_cuts_room(trk)) {
+        say_no("NO LANE LEFT", 0);
+        return;
+    }
     if (is_drum(trk)) {
         uint8_t img[KIT_LEN];
         kit_pack(proj.trk[src].par, proj.trk[src].name, img);
@@ -3844,6 +3914,11 @@ static void act_paste_sound(void)
         engine_set_all(trk);
         mark_dirty();
     }
+    if (!(seq.rec || seq.rec_wait) && !undo.nl) { /* (the sound's stage: undo_sound's; a run's first points kept) */
+        engine_cuts_get(trk, &undo.u.sc.cut);
+        undo.nl = 1;
+    }
+    engine_cuts_set(trk, &c);
     num_s((uint32_t)src + 1u, s_cat(t, "T"));
     say("PASTED", t);
 }
