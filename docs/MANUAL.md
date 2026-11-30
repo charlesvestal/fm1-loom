@@ -498,7 +498,9 @@ kit's sounds. The throw track weaves only with throws. The conductor weaves too,
 
 **When it plays.** **KNOB 4** on the Weave page (PLAYS) sets when the weave plays. With **always**, the
 default, it plays as soon as it is set up. With **on WEAVE**, it plays only while the WEAVE track's key for that
-track is on, whether it's held, latched, or on its steps.
+track is on, whether it's held, latched, or on its steps. While a weave set to **always** is on, the line above
+the knobs names it beside the pattern, as in "P1 > woven T2 P5". Look there if some of a track's steps don't play.
+In large type, the Steps page doesn't show this line, so press **EDIT** to see it.
 
 **Play it.** For a weave set to PLAYS on WEAVE, turn **ALGORITHM** to WEAVE. White keys 1 to 10 are T1 to T8, COND
 and THROW. Hold one, and that track weaves for as long as you hold it. The key lights, and so does its box on the

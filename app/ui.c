@@ -580,7 +580,7 @@ static void do_undo(int redo)
                 undo.nl = (uint8_t)cn;
             }
         }
-        num_s((uint32_t)undo.pt + 1u, s_cat(s_cat(t, TRACK_NAME[undo.trk]), " P"));
+        trk_pat(t, undo.trk, undo.pt);
         break;
     }
     case U_SOUND:
@@ -1868,7 +1868,7 @@ static void key_down(int k)
             return;
         if (wv_from(trk)) {
             char t[24];
-            num_s((uint32_t)wv_pat(trk) + 1u, s_cat(s_cat(t, TRACK_NAME[wv_from(trk) - 1]), " P"));
+            trk_pat(t, wv_from(trk) - 1, wv_pat(trk));
             say("WOVEN IN", t);
         } else
             say("NO WEAVE", TRACK_NAME[trk]);
@@ -2412,7 +2412,7 @@ static void pattern_octave(int t, int d)
     char a[16];
     if (!pattern_shift(t, 12 * d, 0))
         return;
-    num_s((uint32_t)cur_pat(t) + 1u, s_cat(s_cat(a, TRACK_NAME[t]), " P"));
+    trk_pat(a, t, cur_pat(t));
     say(d > 0 ? "OCTAVE UP" : "OCTAVE DOWN", a);
 }
 static void steps_knob(int k, int32_t e)
