@@ -3376,6 +3376,48 @@ int main(void)
         }
         check("wavetable: nine tables, each its own sound", ok);
     }
+    {   /* the tables missing (the resource region not yet written): every table is a sine that scan turns into a
+         * triangle. A held note: no click; the tables gone and back under it: finite */
+        const int8_t *const there = synth_wt;
+        float first = wt_value(5, 0.3f, 0.2f), step = 0.0f, last = 0.0f, pk = 0.0f;
+        int fin = 1, same = 1, inside = 1;
+        check("wavetables there: none missing", !wt_missing(0) && !wt_missing(8));
+        synth_wt = 0;
+        check("wavetables missing: the nine, not the bank's own", wt_missing(0) && wt_missing(8) && !wt_missing(9));
+        for (k = 0; k < 9; k++)
+            for (int q = 0; q < 2 * 64; q++) {
+                float v = wt_value(k, (float)(q & 1), (float)(q >> 1) / 64.0f);
+                inside &= fabs_f(v) <= 1.0f;
+                same &= v == wt_value(0, (float)(q & 1), (float)(q >> 1) / 64.0f);
+            }
+        check("  every table the same, within full scale", same && inside);
+        check("  a sine at scan 0", fabs_f(wt_value(4, 0.0f, 0.25f) - 0.976f) < 0.02f && fabs_f(wt_value(4, 0.0f, 0.0f)) < 0.01f);
+        reset();
+        sound_default(par[0], EG_JACQUARD);
+        par[0][TP_E1] = 7;
+        par[0][TP_E2] = par[0][TP_E3] = par[0][TP_E4] = 0;
+        synth_note_on(S, 0, 48, 100, 0, 1);
+        for (int b = 0; b < 200; b++) {
+            pk = fm_fmaxf_t(pk, block(N, &fin));
+            for (uint32_t n = 0; n < N; n++) {
+                step = fm_fmaxf_t(step, fabs_f(L[n] - last));
+                last = L[n];
+            }
+        }
+        /* (a 131 Hz sine moves by 2 pi 131 / 44100 = 1.9 % of its peak a sample; a click would be most of it) */
+        check("  a note sounds, without a click", fin && pk > 0.02f && step < 0.05f * pk);
+        for (int b = 0; b < 400; b++) {
+            if (b % 10 == 5)
+                synth_wt = synth_wt ? 0 : there;
+            par[0][TP_E1] = (uint8_t)(b / 7 % 9);
+            par[0][TP_E2] = par[0][TP_E3] = par[0][TP_E4] = (uint8_t)(b % 6 < 3 ? 0 : 127);
+            (void)block(N, &fin);
+        }
+        synth_wt = there;
+        check("  gone and back under a note, the knobs at their ends: finite, then as before",
+              fin && wt_value(5, 0.3f, 0.2f) == first);
+        synth_all_off(S, -1);
+    }
 
     /* a six-note chord of the loudest kind stays inside full scale */
     reset();

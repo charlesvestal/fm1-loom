@@ -475,18 +475,30 @@ SY_INLINE float saw_pulse(float p, float dt, float idt, sawp_t k)
  * oscillator that climbs from a slow wobble to the note's own rate */
 const int8_t *(*volatile smp_wt_far)(int k, int *frames, const char **name) = smp_wt;   /* (the render's code in RAM
                                                   * reaches the flash through a pointer: size_fns.py) */
-static const int8_t *wt_tab(int t, int *nf)      /* table t's frames (WT_N each), *nf how many: past the user ones
-                                                  * there (none, the bank being written): the last built-in, as any
-                                                  * value past the tables was before them */
+/* the nine tables (WT_NTABLE x WT_NFRAME x WT_N), 0 while the FM-1 does not hold them: the app sets it (res_load, main
+ * loop), from the resource region. The render reads it on either core, once a chunk (wt_tab), so a chunk reads one
+ * table or the other whole */
+#if defined FM1B_RES && FM1B_RES
+const int8_t *volatile synth_wt;
+#else
+const int8_t *volatile synth_wt = &WT[0][0][0];
+#endif
+const uint32_t synth_wt_len = WT_NTABLE * WT_NFRAME * WT_N;
+int wt_missing(int t) { return t < WT_NTABLE && !synth_wt; }
+static const int8_t *wt_tab(int t, int *nf)      /* table t's frames (WT_N each), *nf how many (2 at least): past the user
+                                                  * ones there (none, the bank being written): the last built-in, as any
+                                                  * value past the tables was before them. Never 0: without the tables,
+                                                  * WT_BASIC's two frames */
 {
+    const int8_t *w = synth_wt;
     if (t >= WT_NTABLE) {
         const int8_t *u = smp_wt_far(t - WT_NTABLE, nf, 0);
         if (u)
             return u;
         t = WT_NTABLE - 1;
     }
-    *nf = WT_NFRAME;
-    return &WT[t < 0 ? 0 : t][0][0];
+    *nf = w ? WT_NFRAME : 2;
+    return w ? w + (t < 0 ? 0 : t) * (WT_NFRAME * WT_N) : WT_BASIC[0];
 }
 static void wt_prep(voice_t *v)
 {

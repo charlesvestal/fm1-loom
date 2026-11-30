@@ -63,6 +63,7 @@ void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, i
 static void res_load(void)
 {
     loom_l = res_data(RES_TAG('L', 'F', 'L', '1'), LFONT_L_LEN);
+    synth_wt = (const int8_t *)res_data(RES_TAG('W', 'T', 'B', '1'), synth_wt_len);
 }
 
 /* ---- the contract */

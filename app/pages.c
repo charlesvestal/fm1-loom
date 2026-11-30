@@ -4745,6 +4745,10 @@ static void pic_wave(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t
     float rate = dr > 0.001f ? fm_exp2f(-7.0f + 8.0f * dr) : 0.0f, mp0 = (float)f / 90.0f;
     int32_t dx = 40, dy = 22, ww = w - dx;
     float amp = (float)(h - dy - 6) / 2.0f, cy0 = (float)(y0 + h) - amp - 3.0f;
+    if (wt_missing(t)) {                             /* (the installer writes them after an update) */
+        text_c(x0 + w / 2, y0 + h / 2 - 8, &FONT_XS, "missing: reinstall", K_DIM);
+        return;
+    }
     for (int fr = WT_PIC - 1; fr >= 0; fr--) {    /* (16 waves in the stack: the table's 8 frames and the crossfades
                                                   * between them, as wt_value scans it) */
         pen_t pn = {0};

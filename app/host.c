@@ -465,6 +465,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "bigface"))              /* the biggest face's letters are the resource region's own (0:
                                                      * missing, the 15 px bold face enlarged) */
         *got = loom_src(&LFONT_L) == &LFONT_L;
+    else if (!strcmp(what, "wavetables"))           /* jacquard's nine tables are there (the resource region's) */
+        *got = !wt_missing(0);
     else if (!strcmp(what, "modview"))              /* MOD VIEW shows (Setup's on, the load under its guard) */
         *got = mod_view();
     else if (!strcmp(what, "modcut"))               /* the Filter page's curve: its cutoff's x as last drawn */

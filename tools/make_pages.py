@@ -18,7 +18,7 @@
                                 for the backup's samples; the emulator's app.wasm, fetched from ../emu/app.wasm; "Read from
                                 the FM-1": export_lib() inlined)
   firmware/loom-VERSION.fwsc    the package the installer writes; also the download
-  firmware/loom-VERSION-res.bin the resource region beside it (the 909 cymbals), which the installer writes after it
+  firmware/loom-VERSION-res.bin the resource region beside it, which the installer writes after it
   firmware/m-bootloader-X.Y.fwsc  m-bootloader (MIT, fm1-base's web/m-bootloader), offered after the firmware
 
   tools/make_pages.py app/build/loom-0.1.fwsc 0.1 OUT_DIR
@@ -257,7 +257,7 @@ def main(pkg, version, out):
     for d in ("install", "firmware", "backup"):
         (out / d).mkdir(parents=True)
     shutil.copy(pkg, out / "firmware" / name)
-    # the resource region (the 909 cymbals: fm1.toml resources), checked, beside it: the installer writes it after
+    # the resource region (fm1.toml resources), checked, beside it: the installer writes it after
     res_src, res_name = pkg.with_name(pkg.stem + "-res.bin"), Path(name).stem + "-res.bin"
     if not res_src.exists():
         raise SystemExit(f"make_pages: no {res_src} (./build.sh --release writes it; gh release download it with the package)")

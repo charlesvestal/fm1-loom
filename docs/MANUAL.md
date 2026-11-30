@@ -926,9 +926,12 @@ The knobs after the dot are on a second Engine page. Turn **SELECT** to reach th
 - The **909 hat, open hat, ride and crash** are 9W9's cymbals. They play the samples the TR-909 plays its cymbals
   from (ER-99's, as 9W9 has them), with 9W9's knobs. pitch plays the sample slower or faster, up to two octaves each
   way, and decay sets how long it rings. As on the 909, both hats play the same sample. Give the hat and the open hat
-  the same choke group so that each cuts the other off. The samples live beside the firmware, not in it. The
-  installer writes them after an update, which takes a few seconds for about 70 KB. Until it has, these four models
-  are silent, and picking one says NO SAMPLES. Installing again from the site writes them.
+  the same choke group so that each cuts the other off. The samples live beside the firmware, not in it, with
+  jacquard's nine wavetables and the largest letters. The installer writes all of them after an update, which takes a
+  few seconds for about 90 KB. Until it has, these four models are silent, and picking one says NO SAMPLES. Jacquard's
+  tables play as a sine (**scan** turns it into a triangle), and its Engine page says "missing: reinstall". The largest
+  text and large type look rougher, and LARGE TYPE says "on: reinstall". Installing again from the site writes
+  everything that is missing.
 
 The x models and clang cost up to twice as much as a voice of a built-in model, and sophie and the 909 models up to
 three times as much. Even with a kit made of them, the busiest demo stays well within what the FM-1 can do.
