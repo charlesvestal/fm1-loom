@@ -2155,7 +2155,9 @@ static __attribute__((noinline)) void smp_run(voice_t *v, float *xl, float *xr, 
  * of its fade, plays on to its new end. Any other (an end moved near or past the position, its start too, the note's
  * slice another one now) has nothing to play on to: it is let go (4), over SL_SWITCH frames, in the audio where it is
  * and with its old gate's fade, to o[12] at most: the old gate's end (the sample's end for 3, already past its gate), 0
- * not let go. A retrigger or a legato note's switch under way fades the same, then goes on to its slice */
+ * not let go. A retrigger or a legato note's switch under way fades the same, then goes on to its slice
+ * Stolen (voice_take gives the voice to the thief's track at once, for the fade it still has), it plays on so too when
+ * its points were its track's, its settings kept (slc_prep); any other as ever, but never by a track's points */
 #define SL_FADE_IN 32.0f                         /* 0.7 ms */
 #define SL_FADE_OUT 96.0f                        /* 2.2 ms */
 #define SL_SWITCH 64.0f                          /* 1.5 ms */
@@ -2163,10 +2165,16 @@ static smp_pts_t slc_pts(const voice_t *v, const smp_t *sm)
 {
     return smp_pts(sm, synth_cuts[v->trk % NTRK], (int)v->c.ex[4]);
 }
+static int slc_frozen(const voice_t *v)          /* stolen while it played its old track's points (v->trk: the thief's) */
+{
+    return v->steal_phase == 1 && v->o[9] > 0.0f && (int)v->c.ex[4] == CUTS_TRK;
+}
 static void slc_prep(voice_t *v, const synth_t *s)
 {
     cfg_t *c = &v->c;
     const float gen = (float)smp_gen;
+    if (slc_frozen(v))
+        return;
     int idx = (int)fm_clampf(fm_floorf(c->ek[0] + 0.5f), 0.0f, (float)(smp_slots() - 1));
     const smp_t *sm = smp_get(idx);
     const int own = P(s, v->trk, TP_E2) == SL_CUSTOM;   /* custom (the sample's own points): only the knob or its lock,
@@ -2178,10 +2186,10 @@ static void slc_prep(voice_t *v, const synth_t *s)
         c->ex[4] = (float)CUTS_EVEN;
         v->o[10] = -1.0f;
     } else if (v->o[9] != gen || v->o[10] != (float)idx) {
-        if (v->o[10] == (float)idx)
+        if (v->o[10] == (float)idx && !v->steal_phase)
             v->o[11] = 1.0f;
         v->o[10] = (float)idx;
-        c->ex[4] = (float)smp_from(sm, synth_cuts[v->trk % NTRK]);
+        c->ex[4] = (float)smp_from(sm, v->steal_phase ? 0 : synth_cuts[v->trk % NTRK]);
     }
     v->o[9] = gen;
     if (!sm || sm->n < 64u) {
@@ -2220,7 +2228,12 @@ static __attribute__((noinline)) void slc_run(voice_t *v, float *xl, float *xr, 
     int cur = (int)v->o[2], pend = (int)v->o[7], want = 0, i = 0;
     int done = !sm || inc <= 0.0f || v->o[3] > 0.5f || ns < 1;
     (void)xr;
-    if (!done) {
+    if (!done && slc_frozen(v)) {                /* (no points read, the note that fades its own) */
+        if (v->o[12] <= 0.0f)
+            v->o[12] = pend == 3 ? (float)sm->n : v->o[8];
+        if (pend && pend < 3)
+            pend = 4;
+    } else if (!done) {
         int d = ((int)v->note - (int)c->ex[2]) % ns;
         want = d < 0 ? d + ns : d;
         if (v->o[4] < 0.5f) {                    /* the note's first sample: its slice's start */
@@ -4417,7 +4430,7 @@ static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float
             v->nchunk = (uint8_t)(v->nchunk - 1);
         }
     }
-    if (v->engine == EG_SLICE && v->o[9] != (float)smp_gen && !v->fresh && v_sounding(v))
+    if (v->engine == EG_SLICE && v->o[9] != (float)smp_gen && !v->fresh && !v->steal_phase && v_sounding(v))
         slc_prep(v, s);                      /* (the points or the bank changed: before it plays on) */
     while (i < n) {
         uint32_t m = SY_CHUNK - v->pos;

@@ -976,6 +976,188 @@ static int as_own(int note)
     a = slice_run(note, 0.5f, &b, 1);
     return a > 0 && peak_of(ref, b) > 0.01f && !memcmp(ref, sbuf, (size_t)b * sizeof ref[0]);
 }
+/* n more frames of track 0's and 1's sound on to sbuf from *at, in blocks of 1 to 37 */
+static int go_on(int *at, int n)
+{
+    int fin = 1, m, i;
+    for (n += *at; *at < n; *at += m) {
+        m = n - *at < 37 ? n - *at : 37;
+        block((uint32_t)m, &fin);
+        for (i = 0; i < m; i++)
+            sbuf[*at + i] = L[i];
+    }
+    return fin;
+}
+/* a voice stolen (one voice in all) while it plays points of its track's: its fade, then the new note. w: what the
+ * thief plays: 0 the sample with no points of its own, 1 with others, 2 with others and the old track's gone or edited
+ * before the next render, 3 knit, 4 the same track, 5 8 even slices, 6 another sample */
+#define NWHO 7
+static float steal_run(int w, int at, int lead, int *slice, int *fin)
+{
+    static const uint16_t A[3] = {0, 39322, 52429}, B[5] = {0, 8000, 20000, 30000, 60000};   /* (A: 0, .6, .8) */
+    const int fa = smp_factory(), thief = w == 4 ? 0 : 1;
+    const smp_t *a = smp_get(fa);
+    int n = 0, pos = 0;
+    int32_t p;
+    trk_cuts(0, a, A, 3);
+    trk_cuts(1, 0, 0, 0);
+    slice_trk(fa, SL_CUSTOM);
+    memcpy(par[1], par[0], sizeof par[0]);
+    if (w == 1 || w == 2)
+        trk_cuts(1, a, B, 5);
+    if (w == 3) {
+        par[1][TP_ENGINE] = EG_KNIT;
+        par[1][TP_E2] = SL_CUSTOM;
+        par[1][TP_E1] = 3;
+        par[1][TP_A] = 40;
+    }
+    if (w == 5)
+        par[1][TP_E2] = 1;
+    if (w == 6)
+        par[1][TP_E1] = (uint8_t)(fa + 1);
+    synth_limit(S, 1);
+    if (lead) {                                  /* (where in a chunk it begins) */
+        *fin &= go_on(&n, lead);
+    }
+    synth_note_on(S, 0, 60 + 1, 127, 0, 1);
+    *fin &= go_on(&n, at);
+    synth_slice_now(S, 0, slice, &p);
+    synth_note_on(S, thief, 60 + 1, 127, 0, 2);
+    if (w == 2 && (at & 1))
+        trk_cuts(0, 0, 0, 0);
+    else if (w == 2)
+        trk_cuts(0, a, B, 5);
+    pos = n;
+    *fin &= go_on(&n, w == 3 ? 200 : 700);       /* (knit: the old note's fade alone) */
+    if (!synth_slice_now(S, thief, slice, &p))
+        *slice = -1;
+    (void)pos;
+    return max_step(sbuf, n);
+}
+static void steal_points_tests(void)
+{
+    static const uint16_t A[3] = {0, 39322, 52429}, B[5] = {0, 8000, 20000, 30000, 60000};
+    static const char *const WHO[NWHO] = {"the sample, no points", "its own points", "its own, the old ones edited or gone",
+                                          "knit", "the same track", "8 even slices", "another sample"};
+    static const int WANT[NWHO] = {1, 1, 1, -1, 1, 1, 1};
+    const int fa = smp_factory();
+    char what[160];
+    int fin = 1, sl = 0;
+    cuts_set(A, 0);
+    bank_reset();
+    bank_add("soft", gen_soft, 8 * SL_SEC, 60, 0, SMP_RATE);
+    bank_add("softer", gen_soft, 8 * SL_SEC, 60, 0, SMP_RATE);
+    bank_seal();
+    bank_attach();
+    smp_user_scan();
+    for (int w = 0; w < NWHO; w++) {             /* slice 2 of 3 from 9830: at 11468 (.7) after 3276 frames, and around */
+        float worst = 0.0f;
+        int ok = 1;
+        for (int lead = 0; lead < 64; lead += 9)
+            for (int at = 300; at < 6000; at += 331) {
+                float j = steal_run(w, at, lead, &sl, &fin);
+                worst = j > worst ? j : worst;
+                ok &= w == 3 || sl == WANT[w];
+            }
+        sprintf(what, "a voice with its track's points stolen for %s: no jump (%.4f), the new note's own slice", WHO[w], (double)worst);
+        check(what, fin && ok && worst < 0.012f);
+    }
+    {   /* one without points of its own stolen: its fade is what it was, whether or not the thief has points and
+         * whatever points are edited meanwhile (nothing in it may pick them) */
+        static float ref[5000];
+        int same = 1, n, end = 0, least = 1000;
+        const smp_t *a = smp_get(fa);
+        for (int old = 0; old < 4; old++)        /* custom with none, 8 even, 16 even; custom again, near its gate's end */
+            for (int lead = 0; lead < 64; lead += 7)
+                for (int e = 0; e < 3; e++) {    /* (the thief's gate lower: it moves the old note's, as ever) */
+                    trk_cuts(0, 0, 0, 0);
+                    trk_cuts(1, 0, 0, 0);
+                    if (e)
+                        trk_cuts(1, a, B, 5);
+                    slice_trk(fa, old == 0 || old == 3 ? SL_CUSTOM : old);
+                    memcpy(par[1], par[0], sizeof par[0]);
+                    par[1][TP_E2] = SL_CUSTOM;
+                    par[1][TP_E4] = lead % 2 ? 127 : 24;
+                    synth_limit(S, 1);
+                    n = 0;
+                    fin &= go_on(&n, lead);
+                    synth_note_on(S, 0, 61, 127, 0, 1);
+                    fin &= go_on(&n, old == 3 ? 4040 - lead : 900);
+                    const int at = n;
+                    synth_note_on(S, 1, 62, 127, 0, 2);
+                    if (e == 2)
+                        trk_cuts(1, a, A, 3);
+                    if (!e)
+                        end = 0;
+                    for (int q = 0; q < 200; q++) {   /* (end: where the new note starts, the
+                                                  * first run's: up to there it is the old one's fade) */
+                        int sl2;
+                        int32_t p2;
+                        fin &= go_on(&n, 1);
+                        if (!e && !end && synth_slice_now(S, 1, &sl2, &p2))
+                            end = n - 1;
+                    }
+                    if (!e) {
+                        memcpy(ref, sbuf, (size_t)n * sizeof ref[0]);
+                        end = end ? end : n;
+                        least = end - at < least ? end - at : least;
+                    } else
+                        same &= peak_of(sbuf + at - 60, 60) > 0.02f && !memcmp(ref, sbuf, (size_t)end * sizeof ref[0]);
+                }
+        sprintf(what, "(a fade of %d frames or more compared)", least);
+        check(what, least >= 30);
+        check("one without points stolen fades as it did, the thief's points not in it", same && fin);
+    }
+    {   /* one that plays its track's points: its fade the same whatever the thief's are, also when a legato note's switch
+         * or a mono note's was under way */
+        static float ref[4000];
+        int same = 1, n, end = 0, least = 1000, ended = 1, quiet = 0;
+        const smp_t *a = smp_get(fa);
+        for (int how = 0; how < 3; how++)        /* 0 nothing under way, 1 a legato switch, 2 a mono retrigger */
+            for (int into = 1; into < 60; into += 5)
+                for (int e = 0; e < 2; e++) {
+                    trk_cuts(0, a, A, 3);
+                    trk_cuts(1, a, B, e ? 5 : 0);
+                    slice_trk(fa, SL_CUSTOM);
+                    memcpy(par[1], par[0], sizeof par[0]);
+                    par[0][TP_VMODE] = how == 1 ? VM_LEGATO : VM_MONO;
+                    synth_limit(S, 1);
+                    n = 0;
+                    synth_note_on(S, 0, 60, 127, 0, 1);
+                    fin &= go_on(&n, 1500);
+                    if (how)
+                        synth_note_on(S, 0, how == 1 ? 61 : 60, 127, 0, 2);
+                    fin &= go_on(&n, into);
+                    synth_note_on(S, 1, 62, 127, 0, 3);
+                    if (!e)
+                        end = 0;
+                    for (int q = 0; q < 280; q++) {
+                        int sl2;
+                        int32_t p2;
+                        fin &= go_on(&n, 1);
+                        if (!e && !end && synth_slice_now(S, 1, &sl2, &p2))
+                            end = n - 1;
+                    }
+                    if (!e) {
+                        memcpy(ref, sbuf, (size_t)n * sizeof ref[0]);
+                        end = end ? end : n;
+                        least = how || end - into - 1500 >= least ? least : end - into - 1500;
+                        if (how && end > 1600) {   /* (the switch's fade, then silence: no other slice begins) */
+                            ended &= peak_of(sbuf + 1584, end - 1584) < 0.0005f;
+                            quiet++;
+                        }
+                    } else
+                        same &= !memcmp(ref, sbuf, (size_t)end * sizeof ref[0]) && max_step(sbuf, n) < 0.012f;
+                }
+        sprintf(what, "one with its track's points: its fade (%d frames or more) the same whatever the thief's, a switch under way or not",
+                least);
+        check(what, same && fin && least >= 60);
+        check("a switch under way when it is stolen: its fade, then silence till the new note", ended && quiet > 10);
+    }
+    trk_cuts(0, 0, 0, 0);
+    trk_cuts(1, 0, 0, 0);
+    synth_limit(S, NVOICE);
+}
 static void track_points_tests(void)
 {
     static const uint16_t F[5] = {0, 8192, 24576, 32768, 49152}, G[3] = {0, 20001, 50003}, E[8] = {0, 8192, 16384, 24576,
@@ -4378,6 +4560,10 @@ int main(void)
     slice_tests();
     custom_slice_tests();
     track_points_tests();
+    steal_points_tests();
+    bank_ncut = 0;
+    breaks_attach();
+    reset();
     acid_tests();
     bench();
     bench_char();
