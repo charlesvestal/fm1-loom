@@ -5022,6 +5022,11 @@ static const char *smp_missing(int idx)
          : idx >= SMP_BREAK && idx < SMP_BREAK + SMP_NBREAK ? "install the breaks: samples page"
          : "install the sounds: samples page";
 }
+static __attribute__((noinline)) void smp_none(int32_t xm, int32_t cy, int idx)   /* (the three sample pictures') */
+{
+    text_c(xm, cy - 16, &FONT_S, smp_name(idx), K_DIM);
+    text_c(xm, cy + 4, &FONT_XS, smp_missing(idx), K_DIM);
+}
 static void pic_sample(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p)
 {
     int idx = p[TP_E1] < smp_slots() ? p[TP_E1] : smp_slots() - 1, mode = p[TP_E4] % NSM;
@@ -5030,8 +5035,7 @@ static void pic_sample(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8
     char t[40], *e;
     static const char *const MODE_ARROW[NSM] = {"once", "loop", "backwards", "forth and back"};
     if (!sm) {
-        text_c(x0 + w / 2, cy - 16, &FONT_S, smp_name(idx), K_DIM);
-        text_c(x0 + w / 2, cy + 4, &FONT_XS, smp_missing(idx), K_DIM);
+        smp_none(x0 + w / 2, cy, idx);
         return;
     }
     e = s_cat(t, sm->name);
@@ -5318,8 +5322,7 @@ static void pic_tulle(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
     if (w > 200)
         w = 200;
     if (!sm) {
-        text_c(x0 + w / 2, cy - 16, &FONT_S, smp_name(idx), K_DIM);
-        text_c(x0 + w / 2, cy + 4, &FONT_XS, smp_missing(idx), K_DIM);
+        smp_none(x0 + w / 2, cy, idx);
         return;
     }
     {
@@ -5378,8 +5381,7 @@ static void pic_slice(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
     if (w > 200)
         w = 200;
     if (!sm) {
-        text_c(x0 + w / 2, cy - 16, &FONT_S, smp_name(idx), K_DIM);
-        text_c(x0 + w / 2, cy + 4, &FONT_XS, smp_missing(idx), K_DIM);
+        smp_none(x0 + w / 2, cy, idx);
         return;
     }
     e = s_cat(t, sm->name);
