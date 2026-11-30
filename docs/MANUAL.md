@@ -1078,13 +1078,14 @@ To make slice points of your own, open [the samples page](https://charlesvestal.
 or Edge, press Connect, and press Edit slices on a sample. Click the waveform to add a point, and drag a point to move
 it. You can also press Start from 4, 8, 16 or 32 to begin with even slices, Add point to split the chosen slice in half,
 Remove point to take one away, and Clear to remove them all. Press Play slice to hear the chosen slice in the browser.
-On the keyboard, Tab reaches the points as one control. Use the up and down arrows to choose a slice, the left and right
-arrows to move its point (hold Shift for bigger steps), Home and End to move it as far as its neighbors allow, and
-Delete to remove it. Start from and Clear have no undo, but nothing on the FM-1 changes until you press Send, and
+On the keyboard, Tab reaches the points as one control. Use the up and down arrows to choose a slice and the left and
+right arrows to move its point. Hold Shift and press an arrow to move it further, use Home and End to move it as far as
+its neighbors allow, and press Delete or Backspace to remove it. Slice 1 always starts at the beginning of the sample,
+so its point does not move. Start from and Clear have no undo, but nothing on the FM-1 changes until you press Send, and
 Discard changes reads the samples from the FM-1 again.
 
-After Send, turn **slices** to custom on a track with the slice engine. A sample with five points plays five slices, and
-the notes wrap at the last one. An LFO on **slices** does not change the slices while custom is selected. LOOM-8 0.20.3
+After Send, turn **slices** to custom on a track with the slice engine. If you add four points, the
+sample plays as five slices, and the notes wrap after the last one. An LFO on **slices** does not change the slices while custom is selected. LOOM-8 0.20.3
 and earlier ignore the points and cut evenly. Sending the samples again with an older copy of the samples page or
 `loom_samples.py` loses the points.
 
@@ -1155,7 +1156,8 @@ evens out its peak level.
 - A loop stored in the WAV is kept.
 - `@BARS` marks the file as a loop of that many bars (1 to 16), for the slice engine. The loop then follows the
   tempo, and its root (slice 1) is F3 unless `:ROOT` says otherwise. The tool prints the tempo the loop has at its
-  own speed. Trim the loop to exactly its bars first, because the slices are even cuts of the whole file.
+  own speed. Trim the loop to exactly its bars first, because even slices are cut from
+  the whole file.
 
 The tool keeps the slice points of samples it reads back, such as those in `bank:FILE.bin` or a backup you restore,
 and of the samples already on the FM-1 when `factory` adds LOOM-8's sounds. It cannot make points: use the samples page.

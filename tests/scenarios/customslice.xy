@@ -1,6 +1,6 @@
 # custom slices (a sample's own slice points: tests/run_tests.sh builds build/gen/cuts_bank.bin, "cut" with five uneven
 # slices at 0, 1/8, 3/8, 1/2 and 3/4 of it, and "plain" with none): the slice engine's slices turned to custom shows the
-# five cuts (columns 25, 75, 100 and 150 of its 200) and says so; on the sample without points it shows eight even slices;
+# five slices (cuts at columns 25, 75, 100 and 150 of its 200) and says so; on the sample without points it shows eight even slices;
 # a project saved with custom has it after a restart; a leftover lock of 90 (another engine's value) loads as 3, a custom
 # lock of 4 stays, and a MOD lane's leftover 90 and 4 load as 3 (a MOD lane never selects custom).
 # tests/customslice_check.py reads the screenshots.
@@ -62,6 +62,12 @@ expect modval 1 3 e2 2 4
 tap SAVE
 expect dirty 0
 wait 40
+# the patterns in RAM are left as they are by a restart: other values there, never saved, so what is there after it was
+# loaded
+lock 3 1 1 e2 1
+lock 3 1 2 e2 1
+modval 1 3 e2 1 1 2 1
+expect lock 3 1 2 e2 1
 reboot
 wait 400
 # after the restart and the load: custom and its sample, the lock of 90 as 3, the lock of 4 kept, the MOD lane's as 3
