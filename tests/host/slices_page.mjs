@@ -668,12 +668,9 @@ async function main() {
       await page.addScriptTag({ content: AXE });
       const r = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "tag",
         values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((q) => [q.id, q.impact, q.nodes.map((n) => n.target.join(" "))]));
-      // the list's own up and down buttons are 15 px wide and 2 px apart, from before the slice editor: printed below,
-      // every time. Only they, and only for their size: anything else fails
-      const old = (q) => q[0] === "target-size" && q[2].every((t) => /^button\[aria-label="Move (user |table U)\d+ (up|down)"\]$/.test(t));
-      const serious = r.filter((q) => (q[1] === "serious" || q[1] === "critical") && !old(q));
-      check(`${width} px, ${colorScheme}, ${name === "none" ? "no points" : `${name} slices`}: axe finds nothing serious in what is new`, !serious.length, serious);
-      for (const q of r) if (!serious.includes(q)) console.log(`       axe, ${q[1]}${old(q) ? ", as before the slice editor (not fixed)" : ""}: ${JSON.stringify(q)}`);
+      const serious = r.filter((q) => q[1] === "serious" || q[1] === "critical");
+      check(`${width} px, ${colorScheme}, ${name === "none" ? "no points" : `${name} slices`}: axe finds nothing serious`, !serious.length, serious);
+      for (const q of r) if (!serious.includes(q)) console.log(`       axe, ${q[1]}: ${JSON.stringify(q)}`);
       await page.evaluate(() => document.querySelector(".smp").scrollIntoView());
       await page.screenshot({ path: join(OUT, `panel-${name}-${colorScheme}-${width}.png`) });
     }
