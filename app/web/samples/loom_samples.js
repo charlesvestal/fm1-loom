@@ -36,7 +36,7 @@ export const READ_MAX = 224;                  // samples.c SB_READ_MAX
 // points and never changes the array it is given (null: none; addCut and evenCuts: "can't", the argument kept by
 // the caller); what they return is always valid for a sample of n samples
 export const CUT_MAX = 32, CUT_MIN = 64;
-export class CutsError extends Error {}
+export class CutsError extends Error { constructor(name, t) { super(`${name}: ${t}`); this.sample = name; } }
 export const cutBytes = (k) => (2 * k + 3) & ~3;
 // the start of a slice in samples: the firmware's 32-bit floor((n >> 16) * f + (((n & 65535) * f) >> 16)) is
 // floor(f * n / 65536); f * n < 2^53 and the division by 2^16 is exact, so the floor here is the same
@@ -407,7 +407,7 @@ export function userBank(samples) {
     if (!(smp.rate >= 4000 && smp.rate <= 48000)) throw new Error(`${smp.name}: ${smp.rate} Hz (4000..48000)`);
     if (!n) throw new Error(`${smp.name}: no audio`);
     if (!cutsValid(smp.cuts, n))
-      throw new CutsError(`${smp.name}: a slice is too short at this quality, or its slice points aren't valid (2..${CUT_MAX} slices, the first at 0, each at least ${CUT_MIN} samples)`);
+      throw new CutsError(smp.name, `a slice is too short at this quality, or its slice points aren't valid (2..${CUT_MAX} slices, the first at 0, each at least ${CUT_MIN} samples)`);
     blobs.push(blobOf(smp));
     let [ls, le] = smp.loop || [0, 0];
     le = Math.min(le, n);

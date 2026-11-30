@@ -44,6 +44,12 @@ for t in synth braids drumline fx seq factory slew mixmute; do
 done
 if command -v node >/dev/null 2>&1; then           # the samples page's bank against loom_samples.py's
     run samples-web node tests/host/samples_web.mjs "$PY"
+    # its slice editor, in a headless Chrome, silent (fm1-reader's Playwright and axe-core, beside this repo; not on GitHub)
+    if [ -d ../fm1-reader/tools/a11y/node_modules/playwright ] && [ -d ../fm1-reader/tools/a11y/node_modules/axe-core ]; then
+        run slices-page node tests/host/slices_page.mjs "$PY"
+    else
+        echo "  skip slices-page (no Playwright and axe-core in ../fm1-reader/tools/a11y)"
+    fi
     run presets-web node tests/host/presets_web.mjs "$PY"
     run convert-web node tests/host/convert_web.mjs "$PY"
     # the backup page's sample section (app/web/backup/extras.js) against a simulated FM-1 and the command line

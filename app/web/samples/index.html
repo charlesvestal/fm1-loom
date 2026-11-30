@@ -57,6 +57,29 @@
   .smp .opts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 14px; }
   .smp .opts label { display: inline-flex; gap: 6px; align-items: center; }
   .smp .acts { display: inline-flex; gap: 2px; margin-left: auto; }
+  .smp .ced { min-width: 8.2em; min-height: 24px; padding-inline: 0; text-align: left; }
+  .cuts { grid-column: 1 / -1; border: 1px solid var(--rule); border-radius: 8px; padding: 12px; margin-top: 6px; min-width: 0; }
+  .cutwave { position: relative; height: 120px; margin: 0 0 12px; cursor: copy; user-select: none; -webkit-user-select: none; }
+  .smp .cutwave canvas { height: 120px; }
+  .cutlit { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 14%, transparent); pointer-events: none; }
+  .cut { position: absolute; top: 0; bottom: 0; width: 24px; margin-left: -12px; border-radius: 4px; cursor: ew-resize; touch-action: none; }
+  .cut::before { content: ""; position: absolute; top: 0; bottom: 0; left: 11px; border-left: 2px solid var(--ink); }
+  .cut::after { content: ""; position: absolute; top: 0; left: 8px; width: 0; height: 4px; border: 4px solid var(--ink); border-radius: 2px; }
+  .cut.first { cursor: pointer; }
+  .cut.first::after { content: none; }
+  .cut.sel { z-index: 1; }
+  .cut.sel::before, .cut.sel::after { border-color: var(--accent); }
+  .cut.sel::before { left: 10px; border-left-width: 4px; }
+  .cuts.off .cutwave, .cuts.off .cut { cursor: default; }
+  .cuts.off .cutwave { opacity: .35; }
+  .cutbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; font-size: 14px; }
+  .cutbar button { padding: 5px 14px; }
+  .cplay { min-width: 8.6em; }
+  .cuts p { margin: 0; }
+  .cuts p + .small { margin-top: 6px; }
+  .cuts .cutmsg { min-height: 1.6em; font-size: 14px; color: var(--muted); }
+  @media (max-width: 374px) { .cuts .cutmsg { min-height: 3.2em; } }
+  .cutmsg [role=alert] { color: var(--bad); font-weight: 600; }
   .empty { color: var(--muted); padding: 16px 0; border-bottom: 1px solid var(--rule); }
   .full { height: 6px; background: var(--rule); border-radius: 3px; margin: 18px 0 6px; overflow: hidden; }
   .full > div { height: 100%; background: var(--accent); }
@@ -146,7 +169,8 @@ const $ = (id) => document.getElementById(id);
 const KB = (b) => `${(b / 1024).toFixed(0)} KB`;
 let link = null, busy = false, readOk = false;
 // the samples in order: kept ({name, n, root, loop, bars, rate, ckb, adpcm, pic}) or new ({name, x, sr, loop, root,
-// rootSet, bars, rate: null, file, isNew, pic}); devImg: the bank as read (null: empty)
+// rootSet, bars, rate: null, file, isNew, pic}), each with its own slice points or none (cuts: loom_samples.js);
+// devImg: the bank as read (null: empty)
 let items = [], devImg = null, replaceAt = -1, plan = null;
 // the factory set's entries in the bank (0.8: kept apart from the list, sent after it), and the set itself (factory.bin)
 let fset = [], factory = null, roomNote = "";
@@ -171,7 +195,7 @@ function replan() {
   try {
     const { img, chose } = build([...items, ...fset], rateChoice(), cache);
     plan = { img, chose, used: img.length - BANK_HDR };
-  } catch (e) { plan = { err: e.message }; }
+  } catch (e) { plan = { err: e.message, cuts: e instanceof CutsError ? e.sample : null }; }
 }
 function changed() {
   if (!plan || plan.err) return false;
@@ -201,6 +225,11 @@ function barsOptions(sel) {
 }
 
 function render(focus = null) {
+  clearTimeout(cutTimer);                            // (planned here) and a drag, or a slice playing, ends with its panel
+  cutDrag = null;
+  cutStop();
+  if (cutIt && !items.includes(cutIt)) cutIt = null;
+  const held = document.activeElement?.closest(".cuts") && document.activeElement.dataset.at;
   replan();
   const list = $("list");
   list.textContent = "";
@@ -230,7 +259,11 @@ function render(focus = null) {
       <div class="opts">
         <label>Root <select class="root" aria-label="user ${i + 1}: root note">${noteOptions(it.root)}</select></label>
         <label>Loop <select class="bars" aria-label="user ${i + 1}: a loop of how many bars">${barsOptions(it.bars)}</select></label>
+        <button class="link ced" aria-expanded="${it === cutIt}"${it === cutIt ? ` aria-controls="cuts${i}"` : ""}></button>
       </div>`;
+    const ced = r.querySelector(".ced");
+    cutName(ced, it);
+    ced.onclick = () => { cutIt = cutIt === it ? null : it; cutSel = 0; render({ row: i, sel: ".ced" }); };
     const nm = r.querySelector("input");
     nm.value = it.name;
     nm.onchange = () => { it.name = cleanName(nm.value); render({ sel: `#${id}n` }); };
@@ -251,11 +284,27 @@ function render(focus = null) {
     r.ondrop = (ev) => { ev.preventDefault(); ev.stopPropagation(); r.classList.remove("over"); addFiles([...ev.dataTransfer.files], i); };
     list.appendChild(r);
     wave(r.querySelector("canvas"), picOf(it), it.isNew ? "--accent" : "--wave");
+    if (it === cutIt) r.appendChild(cutPanel(it, i));
   });
+  foot();
+  if (focus) {                                       // the focused control went with its row: the same one there
+    const rows = list.querySelectorAll(".smp");
+    const row = rows[Math.min(focus.row ?? 0, rows.length - 1)];
+    const el = focus.row === undefined ? list.querySelector(focus.sel) : row && row.querySelector(focus.sel);
+    (el && !el.disabled ? el : $("add")).focus();
+  } else if (held) {                                 // (or in the slice editor)
+    const el = list.querySelector(`[data-at="${held}"]`);
+    if (el) el.focus({ preventScroll: true });
+  }
+}
+// below the list: the room the bank takes, and what can be pressed
+function foot() {
   const ok = plan && !plan.err;
   $("fill").style.width = ok ? `${Math.min(100, plan.used / BANK_MAX_DATA * 100)}%` : "100%";
   $("room").className = ok ? "" : "bad";
-  $("room").textContent = !readOk ? "" : !ok ? `Too much for the FM-1: ${plan.err.replace(/^too long: /, "")}. Remove a sample, shorten one, ` +
+  $("room").textContent = !readOk ? "" : !ok && plan.cuts ? `${plan.cuts} has a slice that is too short. Pick a higher ` +
+      "quality, or open Edit slices and remove a point next to the short slice."
+    : !ok ? `Too much for the FM-1: ${plan.err.replace(/^too long: /, "")}. Remove a sample, shorten one, ` +
       (fset.length ? "pick a lower quality, or leave out LOOM-8's sounds (86 KB) below." : "or pick a lower quality.")
     : `${items.filter((x) => !isWt(x)).length} sample${items.filter((x) => !isWt(x)).length === 1 ? "" : "s"}` +
       (items.some(isWt) ? `, ${items.filter(isWt).length} wavetable${items.filter(isWt).length === 1 ? "" : "s"}` : "") +
@@ -281,12 +330,6 @@ function render(focus = null) {
     "classic, heat, choke and ecstasy: the slice engine's four breaks (92 KB).";
   $("rate").disabled = busy;
   $("connect").disabled = busy;
-  if (focus) {                                       // the focused control went with its row: the same one there
-    const rows = list.querySelectorAll(".smp");
-    const row = rows[Math.min(focus.row ?? 0, rows.length - 1)];
-    const el = focus.row === undefined ? list.querySelector(focus.sel) : row && row.querySelector(focus.sel);
-    (el && !el.disabled ? el : $("add")).focus();
-  }
 }
 
 // a wavetable's row: its place (jacquard's U1..), name, frames, its frames drawn side by side; move, remove
@@ -357,6 +400,198 @@ function wave(cv, s, colour) {                      // the peak in each pixel co
   }
 }
 
+// ---- the slice editor: one sample's points at a time (cutIt), and the slice chosen (cutSel). The rules are
+// loom_samples.js's (addCut, moveCut ...): this draws the points and passes on what is done to them. The points change
+// at once, the bank's plan a moment after the last change (cutsChanged). render() makes the panel anew: what a panel
+// before it still hears (the end of a drag) does nothing
+let cutIt = null, cutSel = 0, cutTimer = 0, cutDrag = null, cutCtx = null, cutSrc = null;
+// the length the rules go by: as it is stored, a new sample's at the lowest rate it could be
+const cutLen = (it) => (it.x ? Math.min(...(it.rate ? [it.rate] : RATES).map((r) => resampledLength(it.x.length, it.sr, r))) : lengthOf(it));
+const cutSecs = (it) => (it.x ? it.x.length / it.sr : lengthOf(it) / it.rate);
+function cutName(b, it) {                            // Edit slices' words, and its name
+  b.textContent = `Edit slices${it.cuts ? ` (${it.cuts.length})` : ""}`;
+  b.setAttribute("aria-label", `${b.textContent}, ${placeOf(items.indexOf(it))}`);
+}
+function cutStop() { if (cutSrc) { cutSrc.stop(); cutSrc = null; } }
+function cutPlay(it) {                               // the slice chosen: a new sample's own audio, or as it is stored
+  cutStop();
+  const x = it.x || picOf(it), sr = it.x ? it.sr : it.rate, full = it.x ? 1 : 32768, c = it.cuts || [0];
+  const from = cutAt(c[cutSel], x.length), to = cutSel + 1 < c.length ? cutAt(c[cutSel + 1], x.length) : x.length;
+  const rate = Math.max(8000, Math.min(96000, sr));  // (every browser's buffers take these: another rate is played as fast)
+  cutCtx = cutCtx || new AudioContext();
+  cutCtx.resume();
+  const buf = cutCtx.createBuffer(1, to - from, rate);
+  buf.copyToChannel(Float32Array.from(x.subarray(from, to), (v) => v / full), 0);
+  cutSrc = cutCtx.createBufferSource();
+  cutSrc.buffer = buf;
+  cutSrc.playbackRate.value = sr / rate;
+  cutSrc.connect(cutCtx.destination);
+  cutSrc.start();
+}
+function cutsChanged() {                             // the bank planned once the points rest, never in a drag
+  cutStop();
+  cutName($("list").querySelector('.ced[aria-expanded="true"]'), cutIt);
+  clearTimeout(cutTimer);
+  if (!cutDrag) cutTimer = setTimeout(() => { replan(); foot(); }, 250);
+}
+function cutPanel(it, i) {
+  const p = document.createElement("div"), secs = cutSecs(it), n = cutLen(it), pic = picOf(it);
+  const points = () => it.cuts || [0];
+  cutSel = Math.min(cutSel, points().length - 1);
+  p.className = busy ? "cuts off" : "cuts";
+  p.id = `cuts${i}`;
+  p.setAttribute("role", "group");
+  p.setAttribute("aria-label", `Slices of ${placeOf(i)}`);
+  p.innerHTML = `<div class="cutwave" role="group" aria-label="Where the slices start" aria-describedby="cuthelp">
+      <canvas width="${Math.min(1400, pic.length)}" height="240" aria-hidden="true"></canvas><div class="cutlit"></div>
+    </div>
+    <div class="cutbar">
+      <button class="quiet cplay" data-at="play"></button>
+      <button class="quiet cadd" data-at="add">Add point</button>
+      <button class="quiet cdel" data-at="del">Remove point</button>
+      <button class="quiet cclr" data-at="clr">Clear</button>
+    </div>
+    <div class="cutbar" role="group" aria-label="Start from even slices"><span>Start from</span>
+      ${[4, 8, 16, 32].map((k) => `<button class="quiet ceven" data-n="${k}" data-at="even${k}" aria-label="${k} even slices">${k}</button>`).join("")}
+    </div>
+    <p class="cutmsg"><span role="status"></span><span role="alert"></span></p>
+    <p class="small" id="cuthelp">Click the waveform to add a point, and drag a point to move it. On the keyboard, the up and
+      down arrows choose a slice, and the left and right arrows move its point. Hold Shift to move it further, or press
+      Delete to remove it.</p>
+    <p class="small">To play these slices on the FM-1, set the slice engine's <b>slices</b> to <b>custom</b>.</p>`;
+  const w = p.querySelector(".cutwave"), q = (sel) => p.querySelector(sel);
+  const msg = (role, t) => { for (const s of p.querySelectorAll(".cutmsg span")) s.textContent = s.getAttribute("role") === role ? t : ""; };
+  const tell = () => msg("status", !it.cuts ? "The sample has no points." :
+    `The sample has ${it.cuts.length} slices.${it.cuts.length === CUT_MAX ? " That is the limit." : ""}`);
+  const off = () => busy || cutDrag;                 // (nothing else may change the points in a drag)
+  const end = (k) => (k + 1 < points().length ? points()[k + 1] : 65536);
+  const halves = () => addCut(it.cuts, (points()[cutSel] + end(cutSel)) / 2, n);
+  const place = () => {                              // everything as the points and the choice are
+    const c = points();
+    w.querySelectorAll(".cut").forEach((h, k) => {
+      const ms = (f) => Math.round(f / 65.536 * secs);
+      h.style.left = `${c[k] / 655.36}%`;
+      h.classList.toggle("sel", k === cutSel);
+      h.tabIndex = k === cutSel ? 0 : -1;            // (one place in the Tab order: Tab goes on to Play, the choice kept)
+      h.setAttribute("aria-valuemin", k ? ms(c[k - 1]) : 0);
+      h.setAttribute("aria-valuemax", k ? ms(end(k)) : 0);
+      h.setAttribute("aria-valuenow", ms(c[k]));
+      h.setAttribute("aria-valuetext", `${(c[k] / 65536 * secs).toFixed(3)} seconds`);
+    });
+    q(".cutlit").style.left = `${c[cutSel] / 655.36}%`;
+    q(".cutlit").style.width = `${(end(cutSel) - c[cutSel]) / 655.36}%`;
+    q(".cplay").textContent = `Play slice ${cutSel + 1}`;
+    q(".cplay").disabled = busy;
+    q(".cadd").disabled = busy || !halves();
+    q(".cdel").disabled = busy || !cutSel;
+    q(".cclr").disabled = busy || !it.cuts;
+    for (const b of p.querySelectorAll(".ceven")) b.disabled = busy || !evenCuts(Number(b.dataset.n), n);
+  };
+  const choose = (k) => {                            // and the focus on it
+    if (cutSel !== k) { cutSel = k; place(); }
+    w.querySelectorAll(".cut")[k].focus({ preventScroll: true });
+  };
+  const draw = () => {                               // as many handles as points
+    w.querySelectorAll(".cut").forEach((h) => h.remove());
+    points().forEach((_, k) => {
+      const h = document.createElement("div");
+      h.className = k ? "cut" : "cut first";
+      h.dataset.at = `cut${k}`;
+      h.setAttribute("role", "slider");
+      h.setAttribute("aria-label", `Slice ${k + 1} start`);
+      if (!k) h.setAttribute("aria-readonly", "true");
+      if (busy) h.setAttribute("aria-disabled", "true");
+      h.onfocus = () => { if (cutSel !== k) { cutSel = k; place(); } };
+      w.appendChild(h);
+    });
+    place();
+  };
+  const set = (c, sel, focus = true) => {            // other points (c), slice sel chosen
+    it.cuts = c;
+    cutSel = sel;
+    draw();
+    tell();
+    cutsChanged();
+    if (focus) choose(sel);
+  };
+  const move = (k, f) => {
+    const c = moveCut(it.cuts, k, f, n);
+    if (c[k] === it.cuts[k]) return;
+    it.cuts = c;
+    place();
+    cutsChanged();
+  };
+  const drop = (k) => { if (!off() && k > 0) set(removeCut(it.cuts, k), k - 1); };
+  // the pointer: within 12 px of a point (its handle) it is that point's, the nearest one's, or the chosen one's of
+  // several at one place; elsewhere a click adds one. press: where that click began
+  let press = null;
+  const across = (ev) => { const r = w.getBoundingClientRect(); return [ev.clientX - r.left, r.width]; };
+  const fracAt = (ev) => { const [x, wide] = across(ev); return x / wide * 65536; };
+  const near = (ev) => {
+    const [x, wide] = across(ev), d = points().map((f) => Math.abs(f / 65536 * wide - x)), k = d.indexOf(Math.min(...d));
+    return d[cutSel] <= 4 ? cutSel : d[k] <= 12 ? k : -1;
+  };
+  w.onmousedown = (ev) => ev.preventDefault();       // (the focus stays where the press put it)
+  w.onpointerdown = (ev) => {
+    if (off() || !ev.isPrimary || ev.button || ev.ctrlKey) return;
+    const k = near(ev), x0 = ev.clientX;
+    press = k < 0 ? x0 : null;
+    if (k < 0) return;
+    choose(k);
+    const h = w.querySelectorAll(".cut")[k];
+    if (!k || !h.isConnected) return;                // (the focus left a name just changed: render() made another panel)
+    const by = it.cuts[k] - fracAt(ev), me = cutDrag = {};   // (it doesn't jump to the pointer)
+    let moving = false;
+    h.onpointermove = (e) => {
+      if (cutDrag !== me || busy || e.pointerId !== ev.pointerId) return;
+      if (!(e.buttons & 1)) { h.onlostpointercapture(e); return; }
+      moving = moving || Math.abs(e.clientX - x0) > 2;   // (a press that shakes is no move)
+      if (moving) move(k, fracAt(e) + by);
+    };
+    h.onlostpointercapture = (e) => {                // (after it is let go, or canceled)
+      if (cutDrag !== me || e.pointerId !== ev.pointerId) return;
+      cutDrag = h.onpointermove = null;
+      if (moving) cutsChanged();
+    };
+    h.setPointerCapture(ev.pointerId);
+  };
+  w.onclick = (ev) => {
+    const from = press, h = ev.target.closest(".cut");
+    press = null;
+    if (off()) return;
+    if (from === null) {                             // (a press on a point; a screen reader's has no place)
+      if (!ev.detail && h) choose([...w.querySelectorAll(".cut")].indexOf(h));
+      return;
+    }
+    if (Math.abs(ev.clientX - from) > 4) return;
+    const f = fracAt(ev), c = addCut(it.cuts, f, n);
+    if (c) set(c, c.indexOf(Math.round(f)));
+    else msg("alert", points().length >= CUT_MAX ? `A sample has at most ${CUT_MAX} slices.` : "There is no room for a point there.");
+  };
+  w.onkeydown = (ev) => {
+    const k = [...w.querySelectorAll(".cut")].indexOf(ev.target), last = points().length - 1;
+    if (k < 0 || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    const ms = Math.max(1, 65.536 / secs) * (ev.shiftKey ? 10 : 1);
+    const step = { ArrowLeft: -ms, ArrowRight: ms }[ev.key], go = { ArrowUp: -1, ArrowDown: 1 }[ev.key];
+    const far = { Home: 0, End: 65536 }[ev.key], del = ev.key === "Delete" || ev.key === "Backspace";
+    if (!step && !go && far === undefined && !del) return;
+    ev.preventDefault();
+    if (off()) return;
+    if (go) choose(Math.max(0, Math.min(last, k + go)));
+    else if (del) { if (!ev.repeat) drop(k); }       // (held down, it removes one)
+    else if (k) move(k, step ? it.cuts[k] + step : far);
+  };
+  q(".cplay").onclick = () => { if (!busy) cutPlay(it); };
+  q(".cadd").onclick = () => { const c = !off() && halves(); if (c) set(c, cutSel + 1); };
+  q(".cdel").onclick = () => drop(cutSel);
+  q(".cclr").onclick = () => { if (!off()) set(null, 0); };
+  for (const b of p.querySelectorAll(".ceven"))
+    b.onclick = () => { const c = !off() && evenCuts(Number(b.dataset.n), n); if (c) set(c, 0, false); };
+  draw();
+  wave(q("canvas"), pic, "--wave");                 // (never the accent: that is the slice chosen)
+  return p;
+}
+
 // ---- files -> samples ------------------------------------------------------------------
 async function decode(file) {
   const buf = new Uint8Array(await file.arrayBuffer());
@@ -418,7 +653,10 @@ async function addFiles(list, at = -1) {
         file: f.name, isNew: true });
     } catch (_) { bad.push(f.name); }
   }
-  if (at >= 0 && got.length) items[at] = got[0];
+  if (at >= 0 && got.length) {
+    if (items[at] === cutIt) { cutIt = got[0]; cutSel = 0; }   // (the slice editor stays open, on the new audio)
+    items[at] = got[0];
+  }
   else items.push(...got);
   if (bad.length) fail(`Couldn't read ${bad.join(", ")}. Use WAV, AIFF, MP3 or FLAC files.`);
   else if (list.length > take.length) fail(`The FM-1 holds ${BANK_N} samples: ${list.length - take.length} not added.`);
@@ -449,7 +687,9 @@ async function addFactory() {
   if (fresh.length) { fail("Send or discard the new samples first, then add LOOM-8's sounds."); return; }
   const r = makeRoom([...kept, ...fset], f);
   if (!r) { fail("Your samples take too much room for LOOM-8's sounds, even at 11 kHz. Remove some first."); return; }
-  items = r.items.filter((it) => !isFactory(it));
+  const open = items.indexOf(cutIt);
+  items = r.items.filter((it) => !isFactory(it));    // (in their order; the slice editor stays with its own)
+  cutIt = open < 0 ? null : items[open];
   fset = r.items.filter(isFactory);
   roomNote = r.cap ? `To make room, ${r.changed.join(", ")} ${r.changed.length > 1 ? "are" : "is"} now at ` +
     `${r.cap / 1000 | 0} kHz (what is above ${r.cap / 2000 | 0} kHz goes). Send to apply, or Discard to keep them as they were.` : "";
@@ -541,7 +781,12 @@ async function readFromDevice() {
 $("connect").onclick = () => run(async () => { link = null; await readFromDevice(); });
 $("discard").onclick = () => run(readFromDevice);
 
-$("send").onclick = () => run(async () => {
+$("send").onclick = () => {                          // (the slice points may have changed since the last plan)
+  replan();
+  foot();
+  if (!$("send").disabled) run(sendAll);
+};
+async function sendAll() {
   const bar = $("progress");
   say(plan.img ? "Sending…" : "Erasing the samples…");
   bar.hidden = false;
@@ -552,7 +797,7 @@ $("send").onclick = () => run(async () => {
   await readAll();
   say(`Done: ${items.length} sample${items.length === 1 ? "" : "s"} on the FM-1` +
       (items.length ? `, user 1 to user ${items.length}` : "") + (fset.length ? `, and LOOM-8's sounds.` : "."));
-});
+}
 
 $("breaks").onclick = addBreaks;
 $("factory").onclick = factoryButton;
