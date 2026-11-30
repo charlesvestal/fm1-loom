@@ -10,6 +10,10 @@
 //   5. the factory set already there: nothing asked, nothing sent; "Cancel" before: the install stops (false)
 //   6. a bank from 0.18 (made for 216 KB) too full for 0.19's 200 KB, the set in it: asked; "Make room": the 32 kHz
 //      sample at 22 kHz, the set kept; "Install without my samples": the set alone
+//   8. a bank that can't be read (before, after or both): nothing is written, and it says so; a good read after a
+//      failed one, and a really empty bank, get the set
+//   9. readBank: only a count of 0 is an empty bank; every bank a LOOM-8 since 0.5 plays is read (version 2, 0.18's
+//      216 KB over its three windows, the same one seen by 0.19), and a damaged one is an error
 //   node tests/host/install_web.mjs [PYTHON]
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -20,7 +24,7 @@ const PORTS = strip(readFileSync("base/web/fm1ports.js", "utf8"));   // (inlined
 const LIB = strip(readFileSync("app/web/samples/loom_samples.js", "utf8"));
 const APP = new Function(PORTS + "\n" + LIB + "\n" + readFileSync("app/web/install_app.js", "utf8") + "\nreturn { before, after };")();
 const L = new Function(LIB + "\nreturn { BANK_HDR, BANK_SIZE, BLK, BLK_V2, HDR_USED, NFENT, E_FACTORY, userBank, " +
-  "pack7, unpack7, crc32, parseHeader, keptOf, isFactory, sampleBytes };")();
+  "pack7, unpack7, crc32, parseHeader, keptOf, isFactory, sampleBytes, readBank };")();
 
 // the factory set as the site publishes it (samples/factory.bin): fetch() answers it
 const FACTORY = new Uint8Array(execFileSync(PY, ["-c", `import sys; sys.path.insert(0, "tools")
@@ -37,6 +41,8 @@ class Fake {
   constructor(img) {
     this.bank = new Uint8Array(Math.max(L.BANK_SIZE, img ? img.length : 0)).fill(0xFF);   // (0.18's bank: 216 KB)
     if (img) this.bank.set(img);
+    this.cmds = [];                                  // every command of samples.c's it was sent
+    this.trouble = null;                             // what goes wrong with a read (see answer)
     this.quiet = false; this.sent = 0; this.open = false; this.hdr = null;
     const self = this;
     this.ears = new Set();
@@ -58,7 +64,22 @@ class Fake {
       setTimeout(() => this.input.onmidimessage({ data: Uint8Array.from([0xF0, 0x7D, 0x46, 0x4C, cmd, ...r, 0xF7]) }), 0);
   }
   answer(cmd, a) {
-    const off = (i) => a[i] | a[i + 1] << 7 | a[i + 2] << 14;
+    const off = (i) => a[i] | a[i + 1] << 7 | a[i + 2] << 14, t = this.trouble;
+    this.cmds.push(cmd);
+    if (cmd === 25 && t === "no ping") return null;
+    if (cmd === 15 && t === "info") return [2];
+    if (cmd === 15 && t === "count") return [2, 0, 0, 0, 0, this.count() + 1, 0, 0];
+    if (cmd === 17 && t) {
+      const o = off(1), n = a[4] | a[5] << 7, b = this.bank.slice(o, o + n);
+      if (t === "refused") return [0, ...a.slice(1, 4), 1];
+      if (t === "header" && !o) b[0] ^= 1;
+      if (t === "no samples" && !o) b[6] = 0;
+      if (t === "version" && !o) b[4] = 4;
+      if (t === "length" && !o) b[10] = 0x10;        // (1 MB)
+      if (t === "damaged" && o >= L.BANK_HDR) b[0] ^= 1;
+      return [0, ...a.slice(1, 4), 0, ...L.pack7(t === "short" && o >= L.BANK_HDR ? b.subarray(0, n - 8) : b)];
+    }
+    if (cmd === 14) { this.bank.fill(0xFF); return [0, 0]; }
     if (cmd === 25) return [0];
     if (cmd === 15) return [2, 0, 0, 0, 0, this.count(), 0, 0];
     if (cmd === 17) { const o = off(1), n = a[4] | a[5] << 7; return [0, ...a.slice(1, 4), 0, ...L.pack7(this.bank.subarray(o, o + n))]; }
@@ -150,6 +171,115 @@ console.log("installer: LOOM-8's sounds into the sample bank");
   const full = new Fake(oldBank([["big", 230000, 32000], ["small", 20000, 16000]]));
   const { st } = await run(full, "cancel");
   check("   \"Cancel\": before returns false (the install stops), nothing sent", st === false && full.sent === 0);
+}
+const WRITES = { 11: "BEGIN", 12: "WRITE", 16: "HDR", 13: "END", 14: "ERASE" };
+const wrote = (dev) => Object.entries(WRITES).map(([c, nm]) => [nm, dev.cmds.filter((x) => x === +c).length]).filter((x) => x[1])
+  .map(([nm, n]) => `${nm} x${n}`).join(", ");
+{ // 8. a bank that can't be read; before and after: what goes wrong then ("none": no LOOM-8 running; null: nothing)
+  const go = async (before, after, img = oldBank([["kick2", 9000, 22050], ["loop", 30000, 16000]]), mid = () => {}) => {
+    const dev = new Fake(img), u = ui("skip");
+    dev.quiet = before === "none";
+    dev.trouble = dev.quiet ? null : before;
+    let st = null, err = null;
+    try {
+      st = await APP.before(dev.midi, u);
+      dev.quiet = false;
+      dev.trouble = after;
+      mid(dev);
+      if (st !== false) await APP.after(dev.midi, u, st);
+    } catch (e) { err = e; }
+    return { dev, u, st, err, was: img };
+  };
+  const TOLD = /^LOOM-8 is installed\. .*couldn't be read.*left as they are.*samples page\.$/;
+  const untouched = (what, { dev, u, st, err, was }) => check(`8. ${what}: nothing is written, nothing asked, and it says why` +
+    (wrote(dev) ? ` (it sent ${wrote(dev)}; now ${L.keptOf(dev.image()).filter((x) => !L.isFactory(x)).length} of the user's samples)` : "") +
+    (err ? ` (${err.message})` : TOLD.test(u.said.at(-1)) ? "" : ` ("${u.said.at(-1)}")`),
+    !err && st !== false && !wrote(dev) && !u.asked.length && TOLD.test(u.said.at(-1)) && same(dev.bank.subarray(0, was.length), was));
+  const KINDS = ["refused", "short", "damaged", "header", "version", "no samples", "length", "info", "count"];
+  const none = await Promise.all(KINDS.map((k) => go("none", k))), both = await Promise.all(KINDS.map((k) => go(k, k)));   // (each its own FM-1)
+  KINDS.forEach((k, i) => untouched(`no LOOM-8 before, a read that fails after (${k})`, none[i]));
+  KINDS.forEach((k, i) => untouched(`a read that fails before and after (${k})`, both[i]));
+  {
+    // LOOM-8 answers when it has started, is away for the read, and is back for the write
+    const r = await go("none", null, undefined, (dev) => {
+      let mine = null, times = 0;
+      Object.defineProperty(dev.input, "onmidimessage", { get: () => mine, set(f) {
+        mine = f;
+        if (f === null && !times++) { dev.quiet = true; setTimeout(() => { dev.quiet = false; }, 2000); }
+      } });
+    });
+    untouched("no LOOM-8 before, and after, away just when it's to be read", r);
+  }
+  for (const [k, what] of [["refused", "a read that fails before"], ["no ping", "a LOOM-8 that answers its name but not its samples before"]]) {
+    const r = await go(k, null, oldBank([["kick2", 9000, 22050]]), (dev) => {
+      dev.count = () => 0;                           // (0.19's windows don't take a fuller bank from 0.18: it says none)
+    });
+    untouched(`${what}, then one that says it has none`, r);
+  }
+  for (const k of ["refused", "header", "damaged"]) {
+    const { dev, u, err, was } = await go(k, null), now = L.keptOf(dev.image()), old = L.keptOf(was);
+    check(`8. a read that fails before (${k}) and works after: the user's samples kept byte for byte, the set added`, !err && dev.sent === 1 &&
+      !u.asked.length && now.length === 2 + L.NFENT && now.slice(0, 2).every((x, i) => x.name === old[i].name && same(x.adpcm, old[i].adpcm)) &&
+      now.slice(2).every(L.isFactory) && u.said.at(-1) === "LOOM-8 is installed, with its sounds.");
+  }
+  for (const b of [null, "none"]) {
+    const { dev, u, err } = await go(b, null, null), now = L.keptOf(dev.image());
+    check(`8. a really empty bank (${b ? "no LOOM-8 before" : "read before"}): gets the set`, !err && dev.sent === 1 && now.length === L.NFENT &&
+      now.every(L.isFactory) && u.said.at(-1) === "LOOM-8 is installed, with its sounds.");
+  }
+}
+{ // 9. readBank
+  const read = async (dev) => {
+    const link = { req: async (cmd, a) => dev.answer(cmd, a), retry: async (cmd, a) => dev.answer(cmd, a) };
+    try { return { img: await L.readBank(link) }; } catch (e) { return { err: e.message }; }
+  };
+  // a LOOM-8's flash: the bank in its windows (dsp/sample.h SMP_REG*: the third only until 0.18), read through them as
+  // samples.c SMP_READ does, refused past the bank
+  const NEW = [[0xC1000, 0x1B000], [0xE5000, 0x17000]], OLD = [...NEW, [0x93000, 0x4000]];
+  class Flash extends Fake {
+    constructor(img, regs) {
+      super(null);
+      this.flash = new Uint8Array(0x100000).fill(0xFF);
+      this.size = regs.reduce((x, r) => x + r[1], 0);
+      this.at = (v) => { for (const [o, n] of regs) { if (v < n) return o + v; v -= n; } return -1; };
+      img.forEach((x, v) => { if (this.at(v) >= 0) this.flash[this.at(v)] = x; });
+      this.bank.set(img.subarray(0, Math.min(img.length, this.bank.length)));   // (count's header)
+    }
+    answer(cmd, a) {
+      if (cmd !== 17) return super.answer(cmd, a);
+      const o = a[1] | a[2] << 7 | a[3] << 14, n = Math.min(a[4] | a[5] << 7, this.size - o);
+      if (o >= this.size) return [0, ...a.slice(1, 4), 1];
+      return [0, ...a.slice(1, 4), 0, ...L.pack7(Uint8Array.from({ length: n }, (_, i) => this.flash[this.at(o + i)]))];
+    }
+  }
+  const lib = (from, to) => { const src = LIB.replace(from, to); if (src === LIB) throw new Error(`the library's line moved: ${from}`); return src; };
+  const three = "const REGIONS = [[0xC1000, 0x1B000], [0xE5000, 0x17000], [0x93000, 0x4000]];";
+  const two = "const REGIONS = [[0xC1000, 0x1B000], [0xE5000, 0x17000]];";
+  const as18 = (src) => new Function(src + "\nreturn { userBank };")().userBank;
+  const v3 = as18(lib(two, three));
+  const v2 = as18(lib(two, three).replace("const BLK = 128, BLK_V2 = 64;", "const BLK = 64, BLK_V2 = 64;").replace("BANK_VER = 3;", "BANK_VER = 2;"));
+  const smp = (name, n, rate = 22050) => ({ name, s: Int16Array.from({ length: n }, rnd), root: 60, loop: null, bars: 0, rate });
+  const big = (last) => [smp("a", 150000), smp("b", 150000), smp("c", last)], small = [smp("a", 20000), smp("b", 9000)];
+  const size = (img) => new DataView(img.buffer, img.byteOffset).getUint32(16, true);
+  for (const [what, img, regs] of [
+    ["0.5 to 0.7: version 2, small", v2(small), OLD],
+    ["0.5 to 0.7: version 2, in all three windows", v2(big(75000)), OLD],
+    ["0.8 to 0.18: version 3, in all three windows", v3(big(100000)), OLD],
+    ["0.8 to 0.18's version 3, small, on 0.19 (its header still says 216 KB)", v3(small), NEW],
+    ["0.5 to 0.7's version 2, small, on 0.19", v2(small), NEW],
+    ["0.19 and later", L.userBank(small), NEW]]) {
+    const { img: got, err } = await read(new Flash(img, regs));
+    check(`9. ${what}: read byte for byte (${Math.round(img.length / 1024)} KB, made for ${size(img) / 1024} KB)${err ? `: ${err}` : ""}`,
+      !!got && same(got, img) && (!what.includes("all three") || img.length > 0x32000) && L.keptOf(got).length === L.parseHeader(img).count);
+  }
+  const none = await read(new Fake(null));
+  check("9. a count of 0: an empty bank (null)", none.img === null);
+  for (const k of ["refused", "short", "damaged", "header", "version", "no samples", "length", "info", "count"]) {
+    const dev = new Fake(L.userBank(small));
+    dev.trouble = k;
+    const { img: got, err } = await read(dev);
+    check(`9. ${k}: an error, never an empty bank${err ? ` ("${err}")` : got === null ? " (null: empty)" : " (taken as good)"}`, !!err && err !== "short read" && /^[A-Z].*\.$/.test(err));
+  }
 }
 {
   // 0.18's bank: three windows (216 KB), its header made for them; the user's sample and the set, 211 KB in all
