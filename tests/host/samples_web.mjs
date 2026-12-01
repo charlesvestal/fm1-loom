@@ -351,8 +351,9 @@ sys.stdout.write(sio.user_bank([(p["name"], p["s"], p["root"], None, p["bars"], 
       for (let n = 0; n < 700 && okLen; n += n < 300 ? 7 : 41)
         if (L.resample(new Float64Array(n).fill(1), sr, to).length !== L.resampledLength(n, sr, to)) { okLen = false; console.log("  len", n, sr, to); }
     const pyLen = py("import sampleio as s\nprint([s.resampled_length(n, a, b) for n in (0, 1, 2, 100, 150, 1000, 4999) for a, b in ((22050, 16000), (48000, 11025), (16000, 16000))])");
-    check("resampledLength is resample()'s own length (short samples too), and sampleio.py's",
-      okLen && pyLen.trim() === JSON.stringify([0, 1, 2, 100, 150, 1000, 4999].flatMap((n) => [[22050, 16000], [48000, 11025], [16000, 16000]].map(([a, b]) => L.resampledLength(n, a, b)))).replace(/,/g, ", "));
+    if (!hasNumpy) console.log("  skip resampledLength against sampleio.py's (no numpy: its other path, checked by bank_test.py)");
+    check(`resampledLength is resample()'s own length (short samples too)${hasNumpy ? ", and sampleio.py's" : ""}`,
+      okLen && (!hasNumpy || pyLen.trim() === JSON.stringify([0, 1, 2, 100, 150, 1000, 4999].flatMap((n) => [[22050, 16000], [48000, 11025], [16000, 16000]].map(([a, b]) => L.resampledLength(n, a, b)))).replace(/,/g, ", ")));
   }
   // makeRoom: a sample whose slices would be too short at the new rate stays, never an error. The bank does not fit
   // beside a big sample of the factory set's (never made smaller), by less than the edge sample's saving
