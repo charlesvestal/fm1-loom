@@ -86,12 +86,12 @@ static unsigned edits, frames_heard;
 static unsigned n_job;
 
 static float gen(int i) { return (float)(20000.0 * sin(6.283185307179586 * (i % 256) / 256.0)); }
-static void seal(cuts_t *c)                      /* the checksum in the last byte (points of 31 slices at most) */
+static void seal(cuts_t *c)                      /* the checksum in slice 31's place (30 slices at most; the last is slice 1's) */
 {
     uint32_t h = 17;
-    for (int i = 0; i < 63; i++)
-        h = h * 31u + c->v[i];
-    c->v[63] = (uint8_t)(h >> 8);
+    for (int i = 0; i < 64; i++)
+        h = i == 61 ? h : h * 31u + c->v[i];
+    c->v[61] = (uint8_t)(h >> 8);
 }
 static uint32_t look(void)                       /* every track's points whole? -> a sum of them all */
 {
@@ -102,9 +102,9 @@ static uint32_t look(void)                       /* every track's points whole? 
     for (int t = 0; t < NT; t++) {
         const uint8_t *v = synth_cuts[t];
         uint32_t h = 17;
-        for (int i = 0; v && i < 63; i++)
-            h = h * 31u + v[i];
-        if (v && (v[63] != (uint8_t)(h >> 8) || v[0] < 2 || v[0] > 31))
+        for (int i = 0; v && i < 64; i++)
+            h = i == 61 ? h : h * 31u + v[i];
+        if (v && (v[61] != (uint8_t)(h >> 8) || v[0] < 2 || v[0] > 30))
             atomic_fetch_add(&torn, 1);
         all = all * 31u + (v ? h : 1u);
     }
@@ -253,7 +253,8 @@ int main(int argc, char **argv)
             cuts_edit(&c, CE_START, 0, 2 + (int)(r >> 20) % 29, sm->n);
             for (k = 0; k < 4; k++) {
                 cuts_t d = c;
-                if (cuts_edit(&d, CE_ADD + (int)(r >> (8 + k)) % 3, 1, (int)(r % 4001u) - 2000, sm->n) == CE_OK && d.v[0] < 32)
+                if (cuts_edit(&d, CE_ADD + (int)(r >> (8 + k)) % 3, (int)(r >> (14 + k)) & 1, (int)(r % 4001u) - 2000, sm->n) == CE_OK &&
+                    d.v[0] < 31)
                     c = d;
             }
             c.v[1] = smp_check(sm);

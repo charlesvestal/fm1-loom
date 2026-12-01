@@ -32,7 +32,9 @@ it goes away while it is open (SLICES turned, another engine or track), Engine i
   keep their notes, and their release must still end them whatever OCT did.
 - Notes from MIDI, the sequencer or step record do not select. Keys while a list, question or lock page is open act as
   they do there, and so do HOME, SAVE and SEQ held with the keys. In step record OCT keeps its own meaning.
-- KNOB 2 and 3 show "fixed" on slice 1, and turning them says so once. HOME + KNOB 2 or 3 puts the point back where
+- Slice 1's start moves too, from 0 to slice 2's: what is before it does not play (the user asked, 2026-12-01). It is not
+  removed. With 32 slices it is 0: KNOB 2 and 3 show "fixed", and turning them says so once. With it moved, 31 slices are
+  the most. HOME + KNOB 2 or 3 puts the point back where
   the points it was copied from had it, only when the slice count is the same and it fits between its neighbors. If
   not, nothing changes and the screen says so. HOME + KNOB 1 selects slice 1, and HOME + KNOB 4 is x1.
 - Adding and removing say the new count ("12 SLICES"). A slice too short to split, 32 slices, 2 slices and slice 1's
@@ -61,7 +63,7 @@ The first edit copies the points in effect (the sample's, or the 8 even ones) to
 the track's, and START FROM replaces them. Turning SLICES, choosing another sample, engine or preset, and SCRAMBLE leave
 them in the project unused.
 
-Step 1's rules hold: fractions of 65,536, the first 0, 2 to 32 slices, each at least 64 samples at the sample's stored
+Step 1's rules hold: fractions of 65,536, the first 0 (a track's may move), 2 to 32 slices, each at least 64 samples at the sample's stored
 rate. Moves stop at the neighbors by the same rule as `moveCut` (a point already as close as allowed stays), without
 64-bit multiplies. A split is at the middle of the fractions.
 
@@ -72,8 +74,8 @@ One lock lane (`lane_t`, 70 B, of the project's 96) for each track with points:
 - `trk` = `LANE_CUTS` + track, with `LANE_CUTS` 0x60 (past every track and the MOD lanes, 0x40..0x4D), `pat` 0, `param`
   `LANE_CUT` (past every parameter, and none of the note lanes'). One lane a track.
 - `val[0]`: the count, 2..32. `val[1]`: the sample's check, 8 bits. `val[2k], val[2k + 1]` for k = 1..31: slice k + 1's
-  start, little-endian, those past the count 0xFF. Slice 1's start is always 0, so its two bytes hold the count and
-  the check.
+  start, little-endian, those past the count 0xFF. Slice 1's two bytes hold the count and the check, so its start is in the last place
+  (`val[62], val[63]`) with 31 slices or fewer: 0xFFFF there, or 32 slices, is 0.
 - The check is a hash of the sample's name, length, rate, root and bars, so it survives the bank's order changing. It
   is not the audio, so two samples that match by chance (1 in 256 for unrelated ones), or a replacement with the same
   details, can share points. Points must still be valid for the new sample.

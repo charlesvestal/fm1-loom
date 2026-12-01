@@ -45,8 +45,6 @@ wait 900
 # what is refused says why and changes nothing
 cuts 3 remove 1
 expect cutedit first
-cuts 3 move 1 100
-expect cutedit first
 cuts 3 move 2 0
 expect cutedit same
 cuts 3 add 40
@@ -132,7 +130,8 @@ expect cut 3 3 8392
 cuts 3 add 2
 expect cuts 3 5
 cuts 3 move 2 40
-cuts 3 move 1 40
+cuts 3 remove 1
+expect cutedit first
 undo
 expect cut 3 2 4233
 expect cuts 3 5

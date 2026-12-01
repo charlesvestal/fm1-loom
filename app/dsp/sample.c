@@ -333,7 +333,14 @@ int smp_bank_crc(uint32_t len, uint32_t *crc)
 
 volatile uint16_t smp_gen;
 
-static uint32_t cut_f(const uint8_t *p, int k) { return k ? (uint32_t)p[2 * k] | (uint32_t)p[2 * k + 1] << 8 : 0u; }
+static uint32_t cut_f(const uint8_t *p, int k)   /* (slice 1's: sample.h cuts_t; a sample's own points begin with a 0) */
+{
+    uint32_t f;
+    if (!k && (!p[0] || p[0] >= SMP_NCUT))
+        return 0;
+    f = (uint32_t)p[k ? 2 * k : 2 * (int)SMP_NCUT - 2] | (uint32_t)p[k ? 2 * k + 1 : 2 * (int)SMP_NCUT - 1] << 8;
+    return !k && f == 0xFFFFu ? 0u : f;
+}
 uint32_t smp_cut_at(smp_pts_t pt, uint32_t n, int ns, int k)
 {
     uint32_t f;
@@ -346,9 +353,10 @@ uint32_t smp_cut_at(smp_pts_t pt, uint32_t n, int ns, int k)
 }
 int cuts_valid(smp_pts_t pt, uint32_t n)
 {
-    uint32_t a = 0, b;
+    uint32_t a, b;
     if (pt.n < 2u || pt.n > SMP_NCUT)
         return 0;
+    a = smp_cut_at(pt, n, 1, 0);
     for (int k = 1; k <= (int)pt.n; k++, a = b) {
         b = smp_cut_at(pt, n, 1, k);
         if (b < a + SMP_CUT_MIN)
@@ -381,7 +389,7 @@ static void cut_put(cuts_t *c, int k, uint32_t f)
 int cuts_edit(cuts_t *c, int what, int k, int d, uint32_t n)
 {
     int cnt = c->v[0], i;
-    int32_t f, to, gap;
+    int32_t f, to, gap, first = what == CE_START ? 0 : (int32_t)cut_f(c->v, 0);
     if (what == CE_START) {
         if (d < 2 || d > (int)SMP_NCUT)
             return CE_SAME;
@@ -394,12 +402,12 @@ int cuts_edit(cuts_t *c, int what, int k, int d, uint32_t n)
         f = (int32_t)cut_f(c->v, k);
         to = k + 1 < cnt ? (int32_t)cut_f(c->v, k + 1) : 65536;
         if (what == CE_ADD) {
-            if (cnt >= (int)SMP_NCUT)
+            if (cnt + (first != 0) >= (int)SMP_NCUT)   /* (the last one's place is taken) */
                 return CE_MAX;
             for (i = cnt++; i > k + 1; i--)
                 cut_put(c, i, cut_f(c->v, i - 1));
             cut_put(c, k + 1, (uint32_t)(f + to + 1) >> 1);
-        } else if (!k) {
+        } else if (!k && (what == CE_REMOVE || cnt >= (int)SMP_NCUT)) {
             return CE_FIRST;
         } else if (what == CE_REMOVE) {
             if (cnt <= 2)
@@ -410,19 +418,24 @@ int cuts_edit(cuts_t *c, int what, int k, int d, uint32_t n)
                                                   * cannot close it; where it is now always allowed) */
             gap = (int32_t)(((SMP_CUT_MIN + 1u) * 65536u + n - 1u) / n);
             to -= gap;
-            i = (int32_t)cut_f(c->v, k - 1) + gap;
+            i = k ? (int32_t)cut_f(c->v, k - 1) + gap : 0;
             to = to < f ? f : to;                /* the most it can be, and the least */
             i = i > f ? f : i;
             d = d > 65536 ? 65536 : d < -65536 ? -65536 : d;   /* (any int: no overflow) */
             to = f + d > to ? to : f + d < i ? i : f + d;
             if (to == f)
                 return CE_SAME;
-            cut_put(c, k, (uint32_t)to);
+            if (k)
+                cut_put(c, k, (uint32_t)to);
+            else
+                first = to;
         }
     }
     c->v[0] = (uint8_t)cnt;
     for (i = 2 * cnt; i < (int)sizeof c->v; i++)
         c->v[i] = 0xFFu;
+    if (first)
+        cut_put(c, (int)SMP_NCUT - 1, (uint32_t)first);
     return cuts_valid(smp_pts(0, c->v, CUTS_TRK), n) ? CE_OK : CE_SHORT;
 }
 

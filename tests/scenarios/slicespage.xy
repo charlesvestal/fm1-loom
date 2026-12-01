@@ -31,7 +31,7 @@ expect zoom 1
 said Slices, page 2 of 4
 shot slices_first.png
 where
-said slice 1 of 5, start fixed, fine fixed, zoom x1
+said slice 1 of 5, start 0.000 s, fine 0, zoom x1
 where
 wait 100
 said hold a key, OCT+ adds, OCT- removes. SELECT: page. PRESETS: slice.
@@ -73,7 +73,7 @@ expect midi_out 0
 expect par3.1 17
 expect lanes 0
 wait 500
-said start fixed
+said slice 1 of 5, start 0.000 s
 # ---- a key plays, and selects its slice: key 2 is G3, slice 3; key 11 is E4, 11 mod 5: slice 2
 key 2 down
 wait 40
@@ -293,28 +293,38 @@ release HOME
 wait 100
 said CAN'T RESET the count changed
 expect cut 3 3 2239
-# ---- slice 1: "fixed", said once till another slice is selected
+# ---- slice 1's start moves too (what is before it does not play), up to slice 2; a split keeps it, HOME + START puts it
+# at 0; OCT- and REMOVE POINT do not remove it
 turn K1 -2
 expect sel 1
+expect cut 3 1 0
 wait 500
 listen
-turn K2 1
-wait 100
-said SLICE 1 IS FIXED at the start
-turn K2 -2
-turn K3 3
+spin K2 1
+expect cut 3 1 128
+expect cut 3 2 2048
+wait 500
+shot slices_first_moved.png
+turn K3 4
+expect cut 3 1 129
+undo
+expect cut 3 1 0
+redo
+expect cut 3 1 129
+tap SEL
+row REMOVE POINT
+tap SEL
+wait 60
+said CAN'T REMOVE slice 1
+expect cuts 3 6
+expect cut 3 1 129
 press HOME
 turn K2 1
 release HOME
-wait 100
-unsaid FIXED at
+wait 60
+expect cut 3 1 0
 expect cut 3 2 2048
 expect page Slices
-turn K1 1
-turn K1 -1
-turn K3 1
-wait 100
-said SLICE 1 IS FIXED
 # ---- SEL: START FROM 4, 8, 16, 32; USE SAMPLE'S POINTS; each its own undo; the selection stays, or is the last there is
 tap SEL
 row START FROM
@@ -347,6 +357,11 @@ wait 60
 said 32 SLICES
 expect cuts 3 32
 expect cut 3 2 512
+turn K1 -31
+turn K2 1
+wait 60
+said SLICE 1 IS FIXED with 32 slices
+expect cut 3 1 0
 turn K1 31
 expect sel 32
 wait 100
@@ -710,7 +725,9 @@ row ADD POINT
 tap SEL
 expect cuts 3 6
 lanefill 0
-# ---- saved, and loaded after other edits
+# ---- saved, and loaded after other edits (slice 1's start too)
+cuts 3 move 1 1000
+expect cut 3 1 250
 expect sel 6
 tap SAVE
 wait 60
@@ -722,6 +739,7 @@ expect cuts 3 4
 reboot
 wait 400
 expect cuts 3 6
+expect cut 3 1 250
 expect cut 3 5 12672
 expect cutsrc 3 track
 expect cut 4 2 2048
@@ -738,3 +756,16 @@ turn K1 5
 expect sel 6
 shot slices_saved.png
 expect keysheld 0
+# ---- with slice 1 moved, 31 slices are the most: a 32nd changes nothing, and says what to do
+cuts 3 even 31
+cuts 3 move 1 500
+expect cut 3 1 125
+turn K1 -40
+turn K1 5
+tap SEL
+row ADD POINT
+tap SEL
+wait 60
+said NO ROOM reset slice 1 first
+expect cuts 3 31
+expect cut 3 1 125

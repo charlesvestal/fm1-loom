@@ -580,9 +580,11 @@ static int cuts_change(int trk, int what, int k, int d)
             return CE_SAME;
         c.v[0] = 0;
     } else {
-        smp_pts_t pt = engine_cuts_pts(trk, sm, 0);
+        int from;
+        smp_pts_t pt = engine_cuts_pts(trk, sm, &from);
+        memset(c.v, 0xFF, sizeof c.v);           /* (a track's whole: slice 1's start is in the last place) */
         if (pt.n)
-            memcpy(c.v, pt.p, 2u * pt.n);
+            memcpy(c.v, pt.p, from == CUTS_TRK ? sizeof c.v : 2u * pt.n);
         c.v[0] = (uint8_t)pt.n;
         if (!pt.n)                               /* (8 even ones, too short for some samples: cuts_edit then says so) */
             cuts_edit(&c, CE_START, 0, SL_NONE, sm->n);
@@ -639,7 +641,7 @@ static void sl_step(int d)                        /* KNOB 1, PRESETS: the next o
 static void sl_fixed(void)                        /* (once, till another slice is selected) */
 {
     if (!ui.sl_fixed)
-        say_no("SLICE 1 IS FIXED", "at the start");
+        say_no("SLICE 1 IS FIXED", "with 32 slices");
     ui.sl_fixed = 1;
 }
 /* an edit of the slice selected (cuts_change): the new count, or why nothing changed, said; 0: nothing to show (a move's
@@ -674,11 +676,12 @@ static int sl_edit(int what, int d)
         return what == CE_RESET;
     case CE_FIRST:
         if (what == CE_REMOVE)
-            ui.sl_fixed = 0;
-        sl_fixed();
+            say_no("CAN'T REMOVE", "slice 1");
+        else
+            sl_fixed();
         break;
     case CE_MIN: say_no("CAN'T REMOVE", "2 slices at least"); break;
-    case CE_MAX: say_no("NO ROOM", "32 slices at most"); break;
+    case CE_MAX: say_no("NO ROOM", v.n < (int)SMP_NCUT ? "reset slice 1 first" : "32 slices at most"); break;
     case CE_SHORT:
         if (what == CE_ADD && (v.pt.n || v.s->n >= SL_NONE * SMP_CUT_MIN))
             say_no("SLICE TOO SHORT", "to split");

@@ -71,6 +71,8 @@ static void vectors(const char *path)
         ng = parse(b2 + 1, g);
         put(&c, f, nf);
         w = !strcmp(op, "add") ? CE_ADD : !strcmp(op, "remove") ? CE_REMOVE : !strcmp(op, "move") ? CE_MOVE : CE_START;
+        if (w == CE_MOVE && !k)                  /* (the page's slice 1 stays at 0, a track's moves: below) */
+            continue;
         why = cuts_edit(&c, w, k, d, len);
         ok = (why == CE_OK) == (ng > 0);
         if (ok && ng) {
@@ -171,8 +173,45 @@ int main(int argc, char **argv)
     }
     f[0] = 0, f[1] = 32768;
     put(&c, f, 2);
-    check("slice 1 is neither moved nor removed", cuts_edit(&c, CE_MOVE, 0, 5, 4096) == CE_FIRST &&
-          cuts_edit(&c, CE_REMOVE, 0, 0, 4096) == CE_FIRST);
+    check("slice 1 is not removed", cuts_edit(&c, CE_REMOVE, 0, 0, 4096) == CE_FIRST);
+    {   /* slice 1's start: in the last slice's place, so with 31 slices at most */
+        smp_pts_t p = {c.v, 2};
+        static const uint8_t own[4] = {0, 0, 0, 0x80};
+        const smp_pts_t sp = {own, 2};
+        ok = smp_cut_at(p, 4096, 2, 0) == 0 && cuts_edit(&c, CE_MOVE, 0, 1600, 4096) == CE_OK;
+        check("slice 1's start moves", ok && smp_cut_at(p, 4096, 2, 0) == 100 && smp_cut_at(p, 4096, 2, 1) == 2048 && valid(&c, 4096));
+        ok = cuts_edit(&c, CE_MOVE, 1, -65536, 4096) == CE_OK && smp_cut_at(p, 4096, 2, 1) >= 164 && smp_cut_at(p, 4096, 2, 1) < 167;
+        check("slice 2's stops at it", ok && valid(&c, 4096));
+        put(&c, f, 2);
+        ok = cuts_edit(&c, CE_MOVE, 0, 65536, 4096) == CE_OK && smp_cut_at(p, 4096, 2, 0) <= 1984 && smp_cut_at(p, 4096, 2, 0) > 1980;
+        check("and it stops at slice 2's", ok && valid(&c, 4096) && cuts_edit(&c, CE_MOVE, 0, 9, 4096) == CE_SAME);
+        c.v[62] = 0, c.v[63] = 0x80;
+        check("one at slice 2's start or past it is not valid", !valid(&c, 4096));
+        put(&c, f, 2);
+        cuts_edit(&c, CE_MOVE, 0, 1600, 4096);
+        ok = cuts_edit(&c, CE_ADD, 0, 0, 4096) == CE_OK && smp_cut_at(p, 4096, 3, 0) == 100;
+        p.n = c.v[0];
+        ok &= smp_cut_at(p, 4096, 3, 1) == 1074 && cuts_edit(&c, CE_REMOVE, 1, 0, 4096) == CE_OK;
+        p.n = c.v[0];
+        check("a split and a removal keep it", ok && smp_cut_at(p, 4096, 2, 0) == 100 && smp_cut_at(p, 4096, 2, 1) == 2048);
+        ok = cuts_edit(&c, CE_MOVE, 0, -65536, 4096) == CE_OK && smp_cut_at(p, 4096, 2, 0) == 0 && c.v[62] == 0xFF && c.v[63] == 0xFF;
+        check("back at 0 it leaves its place free", ok);
+        ok = cuts_edit(&c, CE_START, 0, 31, 65536) == CE_OK && cuts_edit(&c, CE_MOVE, 0, 500, 65536) == CE_OK;
+        was = c;
+        ok &= cuts_edit(&c, CE_ADD, 5, 0, 65536) == CE_MAX && !memcmp(&c, &was, sizeof c);
+        check("moved, 31 slices are the most: a 32nd changes nothing", ok);
+        ok = cuts_edit(&c, CE_MOVE, 0, -500, 65536) == CE_OK && cuts_edit(&c, CE_ADD, 30, 0, 65536) == CE_OK && c.v[0] == 32;
+        p.n = 32;
+        check("back at 0, 32 again, and it is fixed", ok && smp_cut_at(p, 65536, 32, 0) == 0 &&
+              cuts_edit(&c, CE_MOVE, 0, 500, 65536) == CE_FIRST);
+        put(&c, f, 2);
+        cuts_edit(&c, CE_MOVE, 0, 1600, 4096);
+        ok = cuts_edit(&c, CE_START, 0, 8, 4096) == CE_OK;
+        p.n = 8;
+        check("START FROM puts it at 0", ok && smp_cut_at(p, 4096, 8, 0) == 0);
+        check("a sample's own is 0", smp_cut_at(sp, 4096, 2, 0) == 0 && cuts_valid(sp, 4096));
+    }
+    put(&c, f, 2);
     check("of two slices none is removed", cuts_edit(&c, CE_REMOVE, 1, 0, 4096) == CE_MIN);
     ok = cuts_edit(&c, CE_START, 0, 32, 4096) == CE_OK && c.v[0] == 32;
     check("32 slices is the most", ok && cuts_edit(&c, CE_ADD, 3, 0, 4096) == CE_MAX);

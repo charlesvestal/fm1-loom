@@ -307,7 +307,7 @@ wait 40
 expect sel 1
 tap OCT-
 wait 60
-said SLICE 1 IS FIXED at the start
+said CAN'T REMOVE slice 1
 expect cuts 3 2
 key 7 up
 wait 300

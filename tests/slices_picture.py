@@ -71,7 +71,7 @@ def look(name, large, pts, sel, zoom, play=None, wave=None):
         check(name, "lines besides the start", lines, [])
     elif min(b, W) - max(a, 0) > 0 and lines:
         check(name, "the position is in what plays", all(inside(x, a, b) for x in lines) and len(lines) == 1, True)
-    ticks = {x for x in cols[1:-1] if 0 <= x < W}
+    ticks = {x for x in cols[cols[0] <= 0:-1] if 0 <= x < W}              # (slice 1's too, when it starts late)
     seen = {x for x in range(W) if x not in tall and row[x] != mid[x] and mid[x] == bg and row[x] != bg or
             (x in ticks and x in tall)}
     check(name, "cuts at", sorted(seen), sorted(ticks))
@@ -98,8 +98,11 @@ def look(name, large, pts, sel, zoom, play=None, wave=None):
     for x in [*range(4, X0), *range(X0 + W, 236)]:   # nor at its sides, but the marks (7 rows, 4 columns)
         mark = X0 - 8 <= x < X0 - 4 or X0 + W + 4 <= x < X0 + W + 8
         check(name, "column %d" % x, {im.getpixel((x, y)) for y in range(wy, wy + wh) if not mark or abs(y - cy) > 3}, {bg})
+    if cols[0] > 20 and sel == 0 and not play:   # before slice 1, the wave is faint (it does not play)
+        ink = lambda x: im.getpixel((X0 + x, cy - 3))
+        check(name, "the wave before slice 1 is faint", sum(ink(cols[0] // 2)) < sum(ink(cols[0] + 4)), True)
     top = [im.getpixel((X0 + x, wy + 1)) for x in range(W)]               # the upper ticks, where no line or dot is
-    dot = start - 3 if sel is not None else 0
+    dot = start - 3 if sel is not None else cols[0] - 3
     over = set(tall) | set(range(max(0, min(dot, W - 6)), max(0, min(dot, W - 6)) + 6))
     check(name, "cuts above at", [x for x in range(W) if x not in over and top[x] != mid[x]], sorted(ticks - over))
     if wave and not large:                       # each column's height, where it is all one loudness (a few rows)
@@ -144,6 +147,11 @@ def main():
             for sel in sorted({0, 1, len(pts) // 2, len(pts) - 1}):
                 L += ["turn K1 -9"] * 4 + ["turn K1 %d" % sel] * (sel > 0) + ["expect sel %d" % (sel + 1)]
                 zooms(pts, sel)
+        # slice 1's start moved
+        L += ["cuts 3 even 4", "cuts 3 move 1 9000"] + ["turn K1 -9"] * 4
+        for sel in (0, 1):
+            L += ["turn K1 1"] * sel
+            zooms([9000, 16384, 32768, 49152], sel)
         # what plays, with edits under it: slice 7 (of 11; key 13 is F#4, the root C4: 6 over it) held
         L += ["cuts 3 clear", "wait 100"]
         for z, turns in ((1, []), (4, ["turn K4 2"]), (16, ["turn K4 4"])):

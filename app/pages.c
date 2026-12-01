@@ -2176,7 +2176,7 @@ static void sl_knobs(knob_t *k)
     kn(&k[0], NM[0], v.k + 1, 0);
     k[0].num = v.k;
     k[0].max = v.n - 1;
-    if (v.k) {
+    if (v.k || v.n < (int)SMP_NCUT) {
         uint32_t f = smp_cut_at(v.pt, 65536u, v.n, v.k);
         uint32_t ms = smp_cut_at(v.pt, v.s->n, v.n, v.k) * 1000u / v.s->rate;   /* (SMP_NMAX * 1000 fits) */
         e = num_s(ms / 1000u, t);
@@ -5575,7 +5575,9 @@ static void pic_slice(int32_t x0, int32_t y0, int32_t h, const uint8_t *p, const
     }
     text_r(x0 + w, y0 + 2, &FONT_XS, t, page || v->sl >= 0 ? K_TEXT : K_DIM);
     smp_columns(v->idx, sm, v->vw, v->vx);
-    if (v->sel >= 0) {
+    if (v->sel < 0)
+        sx = cx[0];
+    else {
         slv_tint(x0, wy, wh, cx[v->sel], cx[v->sel + 1], K_PANEL2);
         sx = cx[v->sel];
     }
@@ -5585,10 +5587,10 @@ static void pic_slice(int32_t x0, int32_t y0, int32_t h, const uint8_t *p, const
         while (x >= cx[k + 1])                       /* (k < ns: cx[ns] is w or more) */
             k++;
         int on = x >= v->a && x < v->b;
-        int32_t a = on ? v->a : cx[k], b = on ? v->b : cx[k + 1], in = (x - a) * 1000 < gate * (b - a);
+        int32_t a = on ? v->a : cx[k], b = on ? v->b : cx[k + 1], in = x >= a && (x - a) * 1000 < gate * (b - a);   /* (before slice 1: none) */
         smp_col(x0, x, cy, wh, !in ? K_FAINT : on ? K_NOW : K_DIM);
     }
-    for (int k = 1; k < v->ns; k++)                  /* the cuts: a gap through the wave, a tick above and below */
+    for (int k = cx[0] <= 0; k < v->ns; k++)         /* the cuts: a gap through the wave, a tick above and below */
         if (cx[k] >= 0 && cx[k] < w) {
             cv_rect(x0 + cx[k], wy, 1, wh, K_BG);
             cv_rect(x0 + cx[k], wy, 1, 3, K_LINE);

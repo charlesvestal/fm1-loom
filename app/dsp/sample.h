@@ -106,8 +106,8 @@ static inline const uint8_t *smp_cuts(const uint32_t *ck, uint32_t ncut)
 {
     return (const uint8_t *)ck - ((2u * ncut + 3u) & ~3u);
 }
-/* slice points as they play: slice k's start at p[2k], p[2k + 1] (slice 1's is 0, its two bytes not read), n of them;
- * n 0: none, even cuts */
+/* slice points as they play: slice k's start at p[2k], p[2k + 1], n of them (slice 1's: a sample's
+ * own is 0, a track's is in cuts_t's last place); n 0: none, even cuts */
 typedef struct { const uint8_t *p; uint32_t n; } smp_pts_t;
 /* where slice k of ns starts (k = ns: the end) in a length n, the sample's (s->n) or its picture's width: at its point
  * (read by the points' own count, whatever ns says), or even cuts. In 32 bits: floor(f * n / 65536) in two parts */
@@ -115,7 +115,8 @@ uint32_t smp_cut_at(smp_pts_t pt, uint32_t n, int ns, int k);
 int cuts_valid(smp_pts_t pt, uint32_t n);        /* 2..SMP_NCUT of them, each slice SMP_CUT_MIN samples or more */
 
 /* a track's own slice points (2026-11-30), in the project: a lane's values (pattern.h LANE_CUTS). v[0] the count, v[1]
- * the check of the sample they were made for (smp_check), then the starts as above, 0xFF past the last */
+ * the check of the sample they were made for (smp_check), then the starts as above, 0xFF past the last; slice
+ * 1's in the last place with 31 slices or fewer (0xFFFF there, or 32 slices: 0). What is before it does not play */
 typedef struct { uint8_t v[2 * SMP_NCUT]; } cuts_t;
 #define SMP_NMAX (2u * SMP_BANK_SIZE)            /* no sample is longer: points not valid for this are for none */
 uint8_t smp_check(const smp_t *s);               /* a hash of its name, length, rate, root and bars (projects hold it) */
@@ -147,7 +148,8 @@ static inline uint16_t smp_rev(int i) { (void)i; return smp_gen; }
  * one before (REMOVE), or all d even slices (START). CE_OK, or why not (c is then not to be used) */
 enum { CE_ADD = 1, CE_REMOVE, CE_MOVE, CE_START, CE_CLEAR, CE_RESET };   /* (CLEAR, RESET: ui.c cuts_change) */
 enum { CE_OK, CE_SAME, CE_FIRST, CE_MIN, CE_MAX, CE_SHORT, CE_NOSMP, CE_LANES, CE_COUNT, CE_ROOM };
-                                         /* nothing to change, slice 1, two slices, 32, too short; (ui.c) no sample, no
+                                         /* nothing to change, slice 1 (not removed; not moved with 32 slices), two
+                                          * slices, 32 (31 with slice 1 moved), too short; (ui.c) no sample, no
                                           * lane; RESET: another count than the points copied, no room there */
 int cuts_edit(cuts_t *c, int what, int k, int d, uint32_t n);
 
