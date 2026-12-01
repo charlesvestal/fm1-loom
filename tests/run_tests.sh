@@ -89,7 +89,8 @@ done
 # the WAV export page's render in the browser build: the fixture's backup (export_fixture.xy) restored, its song and a
 # scene played to their ends
 if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
-    run export-wasm node tests/host/export_wasm.mjs $B/emu/app.wasm $B/scenarios/export_fixture/export.bkp
+    run export-wasm node tests/host/export_wasm.mjs $B/emu/app.wasm $B/scenarios/export_fixture/export.bkp \
+        $B/scenarios/export_len/export_len.bkp
     # the page's worker code: the song to a WAV at the host's level; a backup with build/gen/user_bank.bin as its samples
     run export-web node tests/host/export_web.mjs $B/emu/app.wasm $B/scenarios/export_fixture build/gen/user_bank.bin "$PY"
 else
