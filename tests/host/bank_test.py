@@ -270,10 +270,18 @@ check("read: starts in another window than their checkpoints are dropped", sio.s
 # a sample made smaller keeps its points; one whose slices would get too short stays at its rate
 small = ls.at_rate_stored(sio.stored_of(img)[1], 11025)
 check("made smaller: the points kept, the rate changed", small[5] == 11025 and list(small[7]) == cuts5)
-check("the resampled length is the resampler's own, short samples too: 5 rate pairs, 150 lengths each",
-      all(len(sio.resample([float(i % 97) for i in range(n)], sr, to)) == sio.resampled_length(n, sr, to)
-          for n in list(range(2, 400, 7)) + list(range(400, 4000, 40))
-          for sr, to in ((22050, 16000), (22050, 11025), (32000, 11025), (16000, 11025), (48000, 11025))))
+def lengths_right():
+    return all(len(sio.resample([float(i % 97) for i in range(n)], sr, to)) == sio.resampled_length(n, sr, to)
+               for n in list(range(2, 400, 7)) + list(range(400, 4000, 40))
+               for sr, to in ((22050, 16000), (22050, 11025), (32000, 11025), (16000, 11025), (48000, 11025)))
+
+
+check("the resampled length is the resampler's own, short samples too: 5 rate pairs, 150 lengths each", lengths_right())
+had = {k: sys.modules.pop(k) for k in list(sys.modules) if k == "numpy"}
+sys.modules["numpy"] = None                        # (an import of it fails, as where it isn't installed)
+check("... and the resampler's without numpy", lengths_right())
+del sys.modules["numpy"]
+sys.modules.update(had)
 
 
 def edge(n0, rate, cu):

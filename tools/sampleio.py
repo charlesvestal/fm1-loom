@@ -304,12 +304,21 @@ def cuts_valid(cuts, n):
 
 
 def resampled_length(n, sr, to):
-    """the samples resample() makes of n samples at sr for the rate to (its numpy path, which loom_samples.js has
-    too: a sample shorter than the low-pass's kernel comes out as long as the kernel, numpy.convolve "same")"""
+    """the samples resample() makes of n samples at sr for the rate to: with numpy (which loom_samples.js does too) a
+    sample shorter than the low-pass's kernel comes out as long as the kernel (numpy.convolve "same"); without it,
+    counted as its loop steps"""
     if sr == to:
         return n
     if n <= 1:
         return 0
+    try:
+        import numpy  # noqa: F401
+    except ImportError:
+        step, p, k = sr / to, 0.0, 0
+        while p < n - 1:
+            p += step
+            k += 1
+        return k
     if to < sr:
         n = max(n, 2 * math.ceil(8.0 / (0.45 * to / sr)) + 1)
     return math.ceil((n - 1) * to / sr)

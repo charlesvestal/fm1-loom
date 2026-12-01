@@ -10,6 +10,7 @@ CC="${CC:-cc}"
 PY="${PYTHON:-python3}"
 mkdir -p build/gen build/host
 "$PY" tools/gen_wavetables.py build/gen/wavetables.h
+"$PY" tools/gen_presets.py build/gen/presets.h
 [ -f build/gen/samples.h ] || "$PY" tools/gen_samples.py build/gen/samples.h >/dev/null
 [ -f build/gen/breaks.bin ] || "$PY" tools/loom_samples.py build --no-factory build/gen/breaks.bin breaks >/dev/null
 build() {                                        # OUT TEST DSP FLAGS..

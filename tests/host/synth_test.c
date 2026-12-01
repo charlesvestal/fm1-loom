@@ -697,7 +697,7 @@ static void custom_slice_tests(void)
     static float ref[22050];
     const int root = 60;
     int n, m, k, ok, stop;
-    const smp_t *sm;
+    const smp_t *sm = 0;
     char num[16], unit[8];
     printf("-- custom slices\n");
     reset();
@@ -834,7 +834,7 @@ static void custom_slice_tests(void)
         for (k = 0; ok && k < 3; k++)
             ok = smp_cut_at(smp_pts(sm, 0, CUTS_SMP), sm->n, 3, k) == (uint32_t)((uint64_t)G[k] * len >> 16);
         check("200,001 samples: each point is floor(f * n / 65536), the last end n", ok && smp_cut_at(smp_pts(sm, 0, CUTS_SMP), sm->n, 3, 3) == len);
-        for (k = 3, stop = 1; k <= 33; k++)      /* (past its own count, whatever count the caller has: its end) */
+        for (k = 3, stop = sm != 0; stop && k <= 33; k++)   /* (past its own count, whatever count the caller has: its end) */
             stop &= smp_cut_at(smp_pts(sm, 0, CUTS_SMP), sm->n, 32, k) == len;
         check("a slice past the sample's own count starts at its end", stop);
         reset();
