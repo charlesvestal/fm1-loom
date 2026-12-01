@@ -1,0 +1,43 @@
+# a kit's key held as its track turns to a synth: let go, its MIDI note's off goes out and nothing stays held (also
+# the other way round, and back to the kit before it is let go)
+wait 300
+projnew
+expect trk 1
+expect par1.0 8
+tap EDIT
+key 3 down
+wait 60
+param 1 0 0
+wait 100
+key 3 up
+wait 1500
+expect keysheld 0
+key 5 down
+wait 60
+param 1 0 8
+wait 60
+key 5 up
+wait 1500
+expect keysheld 0
+key 3 down
+wait 60
+param 1 0 0
+wait 60
+param 1 0 8
+wait 60
+key 3 up
+wait 1500
+expect keysheld 0
+key 3 down
+key 6 down
+wait 60
+param 1 0 4
+wait 60
+key 5 down
+wait 60
+key 3 up
+key 6 up
+key 5 up
+wait 1500
+expect keysheld 0
+expect voices 0

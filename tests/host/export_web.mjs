@@ -119,6 +119,29 @@ check("level: the host's render within 1 dB", Math.abs(db) <= 1, `${db.toFixed(2
   check("stems: tracks that play sound in their files", lv.filter((x) => x > 1e-4).length >= 2, lv.map((x) => x.toExponential(1)).join(" "));
 }
 
+// custom slices, the sample's own points and a track's (tests/scenarios/export_slices.xy, build/gen/cuts_bank.bin): the
+// render is the host's, sample for sample but for rounding (even slices in their place are not)
+{
+  const sd = `${dir}/../export_slices`, sf = new Uint8Array(fs.readFileSync(`${sd}/export.bkp`));
+  const sb = new Uint8Array(fs.readFileSync("build/gen/cuts_bank.bin")), all = new Uint8Array(sf.length + 12 + sb.length);
+  const av = new DataView(all.buffer);
+  all.set(sf);
+  all.set([..."LSMP"].map((c) => c.charCodeAt(0)), sf.length);
+  av.setUint32(sf.length + 4, sb.length, true);
+  all.set(sb, sf.length + 8);
+  av.setUint32(sf.length + 8 + sb.length, crc32(sb), true);
+  await exportSetup(wasm, all);
+  const x = pcm(await exportRender({ slot: 0, scene: 0, loops: 2 })), y = pcm(new Uint8Array(fs.readFileSync(`${sd}/export_ref.wav`)));
+  const xi = first(x), yi = first(y), n = 4 * 88200 - 8820;
+  let best = 0;
+  for (let d = -256; d <= 256; d += 2) {
+    let xy = 0, xx = 0, yy = 0;
+    for (let i = 512; i < n; i++) { const p = x[xi + i + d] || 0, q = y[yi + i] || 0; xy += p * q; xx += p * p; yy += q * q; }
+    best = Math.max(best, xy / Math.sqrt(xx * yy || 1));
+  }
+  check("custom slices: the host's sound", best > 0.99, best.toFixed(4));
+}
+
 // "Read from the FM-1": the page's LIB as tools/make_pages.py makes it
 const lib = execFileSync(PY, ["-c", "import sys; sys.path.insert(0, 'tools'); import make_pages; sys.stdout.write(make_pages.export_lib())"],
   { encoding: "utf8", maxBuffer: 1 << 26 });

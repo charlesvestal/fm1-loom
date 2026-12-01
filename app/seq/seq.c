@@ -3188,8 +3188,10 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, int raw, const se
         rec_count_in(s, t, note, vel);
     } else if (!on)
         rec_key_off(s, t, note);      /* (a no-op unless the key was recorded) */
-    if (is_drum(s, t) && (on || !(pl->phys[note >> 5] >> (note & 31) & 1u))) {   /* a sound is held while its key is
-                                       * down (but a synth's key let go after its engine turned kit: below) */
+    if (on ? is_drum(s, t) : !(pl->phys[note >> 5] >> (note & 31) & 1u) &&
+                             (is_drum(s, t) || (note <= NDRUM && pl->drums_down >> (note - 1) & 1u))) {
+                                      /* a sound is held while its key is down, and let go as it was pressed: a kit's
+                                       * key after its engine turned synth here, a synth's after it turned kit below */
         if (note > NDRUM)
             return;
         if (on) {

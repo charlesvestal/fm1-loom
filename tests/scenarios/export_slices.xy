@@ -1,0 +1,50 @@
+# the WAV export's third fixture (tests/host/export_web.mjs): custom slices. Track 3 plays the sample's own points
+# ("cut": five uneven slices), track 4 points of its own on "plain" (from 4, slice 1 and slice 3 moved); two bars, saved
+# in slot 1 and backed up, then as the host plays them, for the page's render to be compared with
+wait 300
+master 4096
+load 0
+samples build/gen/cuts_bank.bin
+bpm 120
+param 3 0 7
+param 3 1 17
+param 3 2 4
+param 3 3 64
+param 3 4 127
+param 3 brain 0
+param 4 0 7
+param 4 1 18
+param 4 2 4
+param 4 3 64
+param 4 4 127
+param 4 brain 0
+cuts 4 even 4
+cuts 4 move 1 3000
+cuts 4 move 3 5000
+expect cutsrc 3 sample
+expect cutsrc 4 track
+expect cut 4 1 750
+notes 3 1 1 4 100 F3
+notes 3 1 5 4 100 G3
+notes 3 1 9 4 100 A3
+notes 4 1 13 4 100 F3
+notes 4 1 3 2 100 G3
+notes 4 1 7 2 100 F#3
+pat 3 1 16
+pat 4 1 16
+scenedef 1 1 1 1 1 1 1 1 1 1
+song 1:2
+songloop 0
+projsave 1
+backup out:export.bkp
+wav export_ref.wav
+tap HOME
+tap SEL
+row PLAY SONG
+tap SEL
+expect playing 1
+bars 2
+wait 200
+expect playing 0
+wait 1500
+wavstop

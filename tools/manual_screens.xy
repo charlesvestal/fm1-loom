@@ -401,8 +401,17 @@ tap EDIT
 param 3 0 7
 turn PRESET 1
 param 3 2 4
-wait 400
+wait 2500
 key w2 down
 wait 150
 shot custom_slices.png
+key w2 up
+# and the Slices page after it, the same key held (slice 5 is selected and plays)
+wait 1500
+turn SELECT 1
+expect page Slices
+key w2 down
+wait 150
+expect sel 5
+shot slices.png
 key w2 up
