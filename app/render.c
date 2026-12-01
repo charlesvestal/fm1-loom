@@ -19,15 +19,27 @@ uint32_t loom_render_scenes(void)                /* the scenes that exist: bit s
         m |= (uint32_t)(pats.scene[s].used != 0) << s;
     return m;
 }
-/* a pass of the scene in sixteenths: track 1's loop at its scale (seq.c bar_len_update; its TS_HALVES, half
- * sixteenths a step) */
+/* a pass of the scene in sixteenths: the longest loop, at its scale, of the tracks with notes in it that the scene
+ * does not mute (none: track 1's). Half sixteenths a step as seq.c's TS_HALVES */
 static uint32_t scene_six(int sc)
 {
     static const uint8_t HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};
-    const tpat_t *p = &pats.pat[0][pats.scene[sc].pat[0] % NPATT];
-    int f, e;
-    pat_loop(p, &f, &e);
-    return (uint32_t)(e - f) * HALVES[p->scale < NTS ? p->scale : TS_1] / 2u;
+    const scene_t *s = &pats.scene[sc];
+    uint32_t most = 0, first = 0;
+    for (int t = 0; t < NSEQT; t++) {
+        const tpat_t *p = &pats.pat[t][s->pat[t] % NPATT];
+        uint32_t len;
+        int f, e, notes = 0;
+        pat_loop(p, &f, &e);
+        len = (uint32_t)(e - f) * HALVES[p->scale < NTS ? p->scale : TS_1] / 2u;
+        if (!t)
+            first = len;
+        for (int k = f; k < e && !notes; k++)
+            notes = !step_empty(&p->st[k]);
+        if (notes && !(s->mute >> t & 1u) && len > most)
+            most = len;
+    }
+    return most ? most : first;
 }
 int loom_render_start(int scene, int loops)      /* scene < 0: the song once; else scene (0..) loops times. Its bars */
 {

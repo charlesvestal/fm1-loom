@@ -1,0 +1,32 @@
+# the WAV export's second fixture (tests/host/export_wasm.mjs): how long one play of a scene is, the longest of its
+# tracks that play. Scene 1: a bar on track 1, 64 steps at scale 2 (8 bars) on track 6, longer ones on track 3 (muted)
+# and on track 4 (no notes). Scene 2: nothing but track 1's empty bar. Scene 3: 48 steps (3 bars) on track 2, a bar on
+# track 1. Scene 4: 16 steps of the conductor, a beat each (4 bars), a bar on track 1
+wait 300
+bpm 120
+hits 1 1 1 x...x...x...x...
+pat 1 1 16
+pat 6 1 64 2
+notes 6 1 1 4 100 A2
+notes 6 1 60 4 100 C3
+pat 3 1 64 4
+notes 3 1 1 4 100 A2
+pat 4 1 64 8
+pat 1 2 16
+hits 1 3 1 x...x...x...x...
+pat 1 3 16
+pat 2 3 48
+notes 2 3 40 4 100 C3
+hits 1 4 1 x...x...x...x...
+pat 1 4 16
+pat 9 4 16 4
+notes 9 4 1 4 100 C3
+notes 9 4 9 4 100 F3
+scenedef 1 1 1 1 1 1 1 1 1 1
+scenemute 1 ..x.......
+scenedef 2 2 2 2 2 2 2 2 2 2
+scenedef 3 3 3 3 3 3 3 3 3 3
+scenedef 4 4 4 4 4 4 4 4 4 4
+projsave 1
+expect slot 1 1200 4
+backup out:export_len.bkp

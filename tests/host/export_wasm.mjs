@@ -50,4 +50,19 @@ check("scene 2 three times: 3 bars", bars === 3, bars);
 r = renderToEnd(30);
 check("scene 2 three times: 3 bars (6 s)", Math.abs(r.s - 6) <= 0.1, r.s.toFixed(3));
 check("scene 2: sound", r.peak > 0.01, r.peak.toFixed(4));
+
+// how long one play of a scene is: the longest of its tracks that play (tests/scenarios/export_len.xy)
+if (process.argv[4]) {
+  const f2 = fs.readFileSync(process.argv[4]);
+  new Uint8Array(mem.buffer, ex.loom_x_buf(), f2.length).set(f2);
+  check("lengths: restore", ex.loom_x_restore(f2.length) === 0, "");
+  for (const [what, scene, loops, want] of [["track 6's 64 steps at scale 2 (not track 1's bar, a muted or an empty track)", 0, 1, 8],
+      ["the same twice", 0, 2, 16], ["no notes: track 1's bar", 1, 1, 1], ["48 steps", 2, 1, 3], ["the conductor's 16 steps of a beat", 3, 1, 4]]) {
+    ex.loom_x_open(0);
+    const got = ex.loom_x_start(scene, loops);
+    check(`scene ${scene + 1}, ${what}: ${want} bars`, got === want, got);
+    r = renderToEnd(60);
+    check(`   ... ${want * 2} s`, Math.abs(r.s - want * 2) <= 0.1, r.s.toFixed(3));
+  }
+}
 process.exit(fails ? 1 : 0);
