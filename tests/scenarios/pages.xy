@@ -50,7 +50,11 @@ shot engine.png
 turn SELECT 1
 wait 40
 shot play.png
+# ENV: T3's Filter (ALGORITHM brought it from T1's Filter, so it is T3's last); again: Envelope
 tap ENV
+expect page Filter
+tap ENV
+expect page Envelope
 wait 40
 shot envelope.png
 turn SELECT 1
@@ -198,8 +202,11 @@ wait 40
 shot list_steps.png
 tap HOME
 expect page Steps
-# the aux tracks' pages
+# the aux tracks' pages (EDIT: T3's Sub, the page it had last; again: Engine)
 tap EDIT
+expect page Sub
+tap EDIT
+expect page Engine
 spin ALGO 6
 expect trk 9
 wait 40
@@ -257,3 +264,43 @@ expect par12.ctype 18
 expect par12.s1x1 12
 expect par12.camt 64
 expect trk 1
+# EDIT, ENV, FX and ARP open the page the track had open last (pressed on one of theirs: the first), each track its
+# own: T1's EDIT is on Engine (ALGORITHM past the MOD track came back to it), then on Sends (its kit's); T3 left FX
+# on Sends
+tap EDIT
+expect page Engine
+turn SELECT 2
+expect page Sends
+tap SEQ
+tap EDIT
+expect page Sends
+tap EDIT
+expect page Engine
+tap SEQ
+spin ALGO 2
+expect trk 3
+tap FX
+expect page Sends
+tap FX
+expect page Insert_1
+turn SELECT 3
+expect page Throws
+tap SEQ
+spin ALGO -2
+expect trk 1
+tap FX
+expect page Insert_1
+turn SELECT 1
+expect page Insert_2
+tap SEQ
+spin ALGO 2
+expect trk 3
+tap FX
+expect page Throws
+# ALGORITHM on a page keeps it (and it becomes that track's last)
+spin ALGO -2
+expect trk 1
+expect page Throws
+tap SEQ
+tap FX
+expect page Throws

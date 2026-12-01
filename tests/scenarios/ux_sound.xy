@@ -101,6 +101,9 @@ tap SEL
 wait 60
 shot d14_key_list.png
 tap HOME
+# FX: T1's Throws (ALGORITHM brought it from T2's); again: Insert 1
+tap FX
+expect page Throws
 tap FX
 expect page Insert_1
 wait 60

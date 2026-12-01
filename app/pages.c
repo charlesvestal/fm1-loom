@@ -409,6 +409,9 @@ static struct {
         struct { song_t song; scene_t scene[NSCENE]; wvpat_t weave[NPATT]; } a;
     } u;
 } undo LOOM_CR;
+/* a track's page last visited of EDIT's, ENV's, FX's and ARP's (the button opens it again; 0: none yet, the first;
+ * not kept over a power cycle): page_mem. In the cache RAM: the main loop's only, and SRAM has no room */
+static uint8_t trk_pg[NALLTRK][4] LOOM_CR;
 enum { CK_PAT, CK_BAR, CK_STEP };
 static const char *const RISE_NAME[NRISE] = {"off", "1 bar", "2 bars", "4 bars"};   /* a song slot's riser (seq.c) */
 static const char *const TAIL_NAME[NTAIL] = {"cut", "1 beat", "1 bar", "2 bars"};

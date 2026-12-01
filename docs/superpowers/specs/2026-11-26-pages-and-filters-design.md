@@ -15,7 +15,8 @@ The user's decisions, to build after the MOD track (they touch the same engine a
    out, LFO, Setup, Debug. FX = the track's own: Insert 1, Insert 2, Sends, Throws. On Sends, the SEL list jumps to
    FX I / FX II. The keys play the track you were on (as on every GLO page).
 5. **GLO remembers its page**: pressing GLO opens the GLO page last visited (not the first), "since it's different
-   from changing a track" (the user). FX keeps opening Insert 1.
+   from changing a track" (the user). FX keeps opening Insert 1. (2026-12-01, this fork: EDIT, ENV,
+   FX and ARP remember theirs too, per track, not over a power cycle; pressed on one of their pages, the first.)
 
 Manual, screen reader words, help cards and the screenshots follow; scenarios that walk GLO or FX with SELECT counts
 are updated.

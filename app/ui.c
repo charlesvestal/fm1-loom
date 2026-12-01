@@ -2391,6 +2391,19 @@ static void bt_midi_set(int on);
 static void list_sel(void);
 static int save_project(int slot);
 static void save_user_preset(int slot);
+/* the buttons whose pages a track remembers (EDIT, ENV, FX, ARP): trk_pg's index for a page group, -1 none */
+static int pg_mem(int g)
+{
+    const int b = g >= 0 && g < (int)NPAGE_BTN ? PAGE_BTN[g].btn : -1;
+    return b == B_EDIT ? 0 : b == B_ENV ? 1 : b == B_FX ? 2 : b == B_ARP ? 3 : -1;
+}
+/* after the input: the page shown, its track's last of its button's (however it got there: SELECT, ALGORITHM, a list) */
+static void page_mem(void)
+{
+    const int m = pg_mem(page_group(ui.page));
+    if (m >= 0 && !mod_sel() && grp_index(ui.page) >= 0)
+        trk_pg[sel_trk()][m] = ui.page;
+}
 static void page_button(int b)
 {
     if (mod_sel() && (b == B_SEQ || b == B_EDIT)) {   /* the MOD track: its one page (no sound to edit); leaving it
@@ -2413,10 +2426,15 @@ static void page_button(int b)
         say_no(b == B_ENV ? "NO ENVELOPE" : "NO LFO", "on a MIDI track");
     for (uint32_t i = 0; i < NPAGE_BTN; i++)
         if (PAGE_BTN[i].btn == b) {
-            const int on_glo = page_group(ui.page) == G_GLO;
+            const int on_glo = page_group(ui.page) == G_GLO, on_own = page_group(ui.page) == (int)i,
+                      m = pg_mem((int)i), last = m >= 0 ? trk_pg[sel_trk()][m] : 0;
             ui.page = (uint8_t)(b == B_HOME && ui.page == P_ARRANGE ? P_SONG : grp_page((int)i, 0));
             if (b == B_GLO && !on_glo && page_group(ui.glo_pg) == G_GLO && grp_index(ui.glo_pg) >= 0)
                 ui.page = ui.glo_pg;                 /* GLO: the page last visited (on a GLO page: Mix) */
+            if (last && !on_own && page_group(last) == (int)i && grp_index(last) >= 0)
+                ui.page = (uint8_t)last;             /* EDIT, ENV, FX, ARP: the track's page last visited (on one of
+                                                      * the button's pages: its first; a page the track no longer has,
+                                                      * another engine's: the first) */
             if (b == B_GLO)
                 ui.glo_pg = ui.page;
             ui.touched = -1;
@@ -6168,6 +6186,7 @@ void ui_init(void)
     memset(&ui, 0, sizeof ui);
     ui.bar_cut = 0xFF;
     memset(&lst, 0, sizeof lst);
+    memset(trk_pg, 0, sizeof trk_pg);
     ui.touched = -1;
     ui.solo_tap_trk = 0xFF;
     bt.want = (uint8_t)((proj.rsv[2] & BT_AUDIO_ON) != 0);   /* (Bluetooth audio as it was: on, the last device) */
@@ -6221,6 +6240,7 @@ void ui_frame(void)
 {
     input();
     sl_tick();
+    page_mem();
     tk_predict();
     bt_poll();
     if (ui.chordmode && (ui.page != P_STEPS || !is_seqt(sel_trk()) || is_drum(sel_trk()) ||
@@ -6264,6 +6284,7 @@ void ui_frame(void)
         pat_no_room = 0;
         say_no("NO ROOM", "the patterns are full");
     }
+    page_mem();
     if (seq.crop_dirty) {                        /* a queued loop reached its bar line */
         seq.crop_dirty = 0;
         mark_dirty();
@@ -6297,6 +6318,7 @@ void ui_input_only(void)
 {
     input();
     sl_tick();
+    page_mem();
     tk_predict();                                /* (what each key plays next: the tick's) */
 }
 void ui_redraw(void)                             /* every band drawn again at the next frame (their signatures forgotten) */

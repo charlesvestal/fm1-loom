@@ -223,6 +223,10 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | **PRESETS** | Steps to the next item of whatever the page shows: a preset, a drum key, an effect (it stops at the list's first and last), a pattern, a drum sound, a scene. On the MOD track's Lanes page, it steps the lane to its next shape. |
 | **KNOB 1–4** | Set the four values at the bottom of the screen. Hold **HOME** and turn one to put it back to its default (see below). |
 
+**EDIT**, **ENV**, **FX** and **ARP** open the page you had open last on that track (each track keeps its own); press the
+button again on one of its pages to go back to its first. **GLO** does the same for its pages, one for all tracks.
+LOOM-8 forgets them when it is switched off.
+
 Hold any button except **HOME** for a second to see a card that explains it. The two lines at the bottom of the screen always say
 what each control does on the page you're on.
 

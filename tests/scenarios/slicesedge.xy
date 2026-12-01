@@ -70,6 +70,8 @@ said step 1, Engine
 unsaid Slices
 key w0 up
 wait 800
+# (EDIT: T3's Slices, its page last visited; again: Engine)
+tap EDIT
 tap EDIT
 wait 1500
 listen
@@ -187,7 +189,7 @@ turn K1 1
 expect zoom 16
 tap SEQ
 tap EDIT
-turn SELECT 1
+expect page Slices
 expect zoom 16
 # ---- a missing sample, one under 128 samples: "-", edits refused; 200: shown, none can be made; 300: START FROM 4 first
 param 3 1 40

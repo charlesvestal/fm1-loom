@@ -48,8 +48,8 @@ turn ALGO -1
 wait 50
 tap HOME
 wait 50
+# (ENV: T2's Filter, its page last visited)
 tap ENV
-turn SELECT 1
 expect page Filter
 expect knobnum1 40
 expect knobtick1 0
@@ -69,9 +69,8 @@ wait 50
 expect mst.dfilt <36
 expect mst.dfilt >20
 expect mlive.dfilt -1
-# T2's cutoff on its Filter page: the same
+# T2's cutoff on its Filter page: the same (ENV opens it again)
 tap ENV
-turn SELECT 1
 expect page Filter
 spin K1 3
 wait 50

@@ -31,10 +31,8 @@ wait 900
 shot woven_held.png
 key w0 up
 wait 400
-# PLAYS on WEAVE: not named
+# PLAYS on WEAVE: not named (ARP opens Weave again, T2's ARP page last visited)
 tap ARP
-wait 100
-turn SELECT 1
 wait 100
 expect page Weave
 turn K4 1
@@ -49,8 +47,6 @@ unsaid woven T2
 # PLAYS always again, then no weave
 tap ARP
 wait 100
-turn SELECT 1
-wait 100
 expect page Weave
 turn K4 -1
 wait 2500
@@ -60,8 +56,6 @@ where
 wait 600
 said woven T2 P5
 tap ARP
-wait 100
-turn SELECT 1
 wait 100
 expect page Weave
 tapkey b1
