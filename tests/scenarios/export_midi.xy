@@ -1,0 +1,107 @@
+# the MIDI file's fixture (tests/host/export_web.mjs): a song of written notes, backed up, then played by the sequencer
+# with its MIDI notes out (midi_out.txt, which the file is compared with). No groove, chance, tricks, players or
+# conductor. T1 a kit (a step's sounds at two velocities, the snare's own), T2 chords over 12 steps (it carries on from
+# scene 1 to 2), T3 scale 2 with nudges both ways (its first step early) and long notes, T4 half sixteenths, nudged, at
+# a note length of 100 %, muted in scene 2, T5 a loop of steps 3 to 7 (of 16), another pattern in scene 2 and scene 3's
+# again its first (it starts again); scene 3 is scene 1's patterns with T3's other one
+wait 300
+load 0
+# slot 2: what a play may leave out, move or make more of, which the file has as it is written: a 1 % step and one on
+# pass 8 of 8, a ratchet, swing, an arp, the conductor in another key (and MIDI OUT off)
+projnew
+bpm 100
+groove swing
+param 2 0 0
+pat 2 1 16 1 50 99
+notes 2 1 1 1 100 C4
+notes 2 1 2 1 90 D4
+notes 2 1 5 1 80 E4 G4
+chance 2 1 1 1
+chance 2 1 2 8:8
+trick 2 1 5 multiply 4
+param 2 player 1
+param 2 brain 1
+param 2 chan 0
+hits 1 1 1 X...............
+chance 1 1 1 1
+pat 9 1 4 4
+notes 9 1 1 4 100 F#3 A#3 C#4
+projsave 2
+# slot 1
+projnew
+bpm 120
+groove swing
+param 2 0 0
+param 3 0 0
+param 4 0 0
+param 5 0 0
+param 2 brain 0
+param 3 brain 0
+param 4 brain 0
+param 5 brain 0
+hits 1 1 1 X...x...X...x...
+hits 1 1 2 ....o.......o...
+hits 1 1 5 ..x...x...x...x.
+rawlane 0 0 0xFF01 255 255 255 255 33 255 255 255 255 255 255 255 99
+pat 2 1 12
+notes 2 1 1 2 100 C4 E4 G4
+notes 2 1 6 1 64 A3
+notes 2 1 11 0 90 F4 A4
+pat 3 1 16 2 50
+notes 3 1 1 3 110 C3
+nudge 3 1 1 -6
+notes 3 1 5 6 70 D3
+nudge 3 1 5 7
+notes 3 1 9 0.5 80 E3
+nudge 3 1 9 -12
+notes 3 1 12 0 81 G3
+pat 3 2 8 1 50
+notes 3 2 1 1 60 C2
+notes 3 2 4 2 61 D2
+nudge 3 2 4 5
+pat 4 1 16 h 100
+notes 4 1 1 0 50 C5
+notes 4 1 3 0 51 D5
+nudge 4 1 3 5
+notes 4 1 8 1 52 E5
+nudge 4 1 8 -7
+notes 4 1 13 0.5 53 C5
+pat 5 1 16
+notes 5 1 3 1 70 G4
+notes 5 1 5 1 71 A4
+notes 5 1 7 2 72 B4
+notes 5 1 12 1 73 C6
+pat 5 2 10
+notes 5 2 1 1 74 C4
+notes 5 2 4 1 75 D4
+patloop 5 1 3 7
+scenedef 1 1 1 1 1 1 1 1 1 1
+scenedef 2 1 1 1 1 2 1 1 1 1
+scenedef 3 1 1 2 1 1 1 1 1 1
+scenemute 2 ...x......
+song 1:3 2:2 3:3
+# scene 2 mutes the kit's fifth sound
+scene 2
+tap SEQ
+tap HOME
+expect page Arrange
+key b0 down
+tapkey w4
+key b0 up
+wait 40
+expect kmute1 16
+scene 1
+wait 40
+expect kmute1 0
+songloop 0
+projsave 1
+backup out:export.bkp
+expect sendnotes 1
+tap HOME
+tap SEL
+row PLAY SONG
+tap SEL
+expect playing 1
+bars 8
+wait 1500
+expect playing 0

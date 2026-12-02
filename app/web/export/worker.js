@@ -2,11 +2,12 @@
 // The export page's Worker (a module worker): render.js away from the page, so the page stays responsive. Messages in:
 // {type: "setup", wasm, file} -> {type: "slots", slots} | {type: "error", message};
 // {type: "open", slot} -> {type: "opened", song, scenes}; {type: "render", pick} -> {type: "progress", p} ...,
-// then {type: "wav", bytes} (transferred: a WAV, or with pick.stems a zip of the master and the tracks' WAVs).
+// then {type: "wav", bytes} (transferred: a WAV, or with pick.stems a zip of the master, the tracks' WAVs and their
+// notes' MIDI file); {type: "midi", pick} -> {type: "mid", bytes} (transferred: a MIDI file; null without a note).
 // ./extras.js is written by tools/make_pages.py next to this file: a module whose default export returns the backup
 // page's EXTRAS (app/web/samples/loom_samples.js and app/web/backup/extras.js in one function, as the backup page has
 // them), for a backup's samples.
-import { exportSetup, exportOpen, exportRender, useExtras } from "./render.js";
+import { exportSetup, exportOpen, exportRender, exportMidi, useExtras } from "./render.js";
 import extras from "./extras.js";
 
 useExtras(extras);
@@ -20,6 +21,9 @@ self.onmessage = async (e) => {
     } else if (m.type === "render") {
       const bytes = await exportRender(m.pick, (p) => postMessage({ type: "progress", p }));
       postMessage({ type: "wav", bytes }, [bytes.buffer]);
+    } else if (m.type === "midi") {
+      const bytes = exportMidi(m.pick);
+      postMessage({ type: "mid", bytes }, bytes ? [bytes.buffer] : []);
     }
   } catch (err) {
     postMessage({ type: "error", message: err.message || String(err) });

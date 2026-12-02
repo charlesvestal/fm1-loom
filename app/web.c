@@ -43,6 +43,12 @@ WEB_EXPORT int loom_x_start(int scene, int loops)   /* scene < 0: the song; its 
     x_settle();
     return loom_render_start(scene, loops);
 }
+/* the MIDI file's notes (render.c render_midi): loom_x_midi_song sets what to write and gives its bars; then for each
+ * of its slots a track's notes, 12 bytes each at loom_x_midi_ev (at, len: u32, 384 a quarter; note, velocity) */
+WEB_EXPORT int loom_x_midi_song(int scene, int loops) { return render_song(scene, loops); }
+WEB_EXPORT int loom_x_midi_slots(void) { return pats.song.len; }
+WEB_EXPORT int loom_x_midi(int trk, int slot) { return render_midi(trk, slot); }
+WEB_EXPORT const void *loom_x_midi_ev(void) { return rm_ev; }
 WEB_EXPORT int loom_x_playing(void) { return loom_render_playing(); }
 
 /* stems: the USB audio input's track taps (engine.c TRK_TAP: tracks 1..8, each at its level, before its pan, without

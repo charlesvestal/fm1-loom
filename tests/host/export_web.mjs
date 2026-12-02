@@ -12,7 +12,7 @@ import os from "os";
 import path from "path";
 import { execFileSync } from "child_process";
 import { FakeFM1 } from "./fake_fm1.mjs";
-import { exportSetup, exportRender, exportSamples, useExtras } from "../../app/web/export/render.js";
+import { exportSetup, exportRender, exportSamples, exportMidi, midiFile, useExtras } from "../../app/web/export/render.js";
 const wasm = fs.readFileSync(process.argv[2]), dir = process.argv[3], bankPath = process.argv[4] || "build/gen/user_bank.bin";
 const PY = process.argv[5] || process.env.PYTHON || "python3";
 const file = new Uint8Array(fs.readFileSync(`${dir}/export.bkp`));
@@ -103,7 +103,8 @@ check("level: the host's render within 1 dB", Math.abs(db) <= 1, `${db.toFixed(2
     files.push({ name, data, crcOk: zv.getUint32(o + 16, true) === crc32(data) && zv.getUint32(at, true) === 0x04034B50 });
     o += 46 + nl + zv.getUint16(o + 30, true) + zv.getUint16(o + 32, true);
   }
-  check("stems: nine files, master.wav then T1..T8, their CRCs right", files.length === 9 && files[0].name === "master.wav" &&
+  const last = files.pop();                        // (the notes: checked below)
+  check("stems: nine WAVs, master.wav then T1..T8, then notes.mid, their CRCs right", last.name === "notes.mid" && last.crcOk && files.length === 9 && files[0].name === "master.wav" &&
         files.slice(1).every((f, i) => f.name.startsWith(`T${i + 1}`) && f.name.endsWith(".wav")) && files.every((f) => f.crcOk),
         files.map((f) => f.name).join(" "));
   const ch = (f) => new DataView(f.data.buffer, f.data.byteOffset).getUint16(22, true);
@@ -140,6 +141,96 @@ check("level: the host's render within 1 dB", Math.abs(db) <= 1, `${db.toFixed(2
     best = Math.max(best, xy / Math.sqrt(xx * yy || 1));
   }
   check("custom slices: the host's sound", best > 0.99, best.toFixed(4));
+}
+
+// the MIDI file (exportMidi): read by a reader of its own, then each note compared with what the sequencer sent as it
+// played the same song (tests/scenarios/export_midi.xy, its midi_out.txt: a block's time, to a few ms)
+function readMidi(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), id = (o) => String.fromCharCode(...b.subarray(o, o + 4));
+  const out = { ok: id(0) === "MThd" && v.getUint32(4) === 6, format: v.getUint16(8), ppq: v.getUint16(12), tracks: [] };
+  let o = 14;
+  for (let k = v.getUint16(10); k--;) {
+    const end = o + 8 + v.getUint32(o + 4), t = { name: "", tempo: 0, notes: [], len: 0, ended: false, hung: 0, bad: id(o) !== "MTrk" };
+    const on = new Map();
+    let at = 0;
+    const vlq = () => { let n = 0, c; do { c = b[o++]; n = n * 128 + (c & 127); } while (c & 128); return n; };
+    for (o += 8; o < end;) {
+      at += vlq();
+      const st = b[o++];
+      if (st === 0xFF) {
+        const type = b[o++], n = vlq();
+        if (type === 3) t.name = new TextDecoder().decode(b.subarray(o, o + n));
+        if (type === 0x51) t.tempo = b[o] << 16 | b[o + 1] << 8 | b[o + 2];
+        if (type === 0x2F) { t.ended = true; t.len = at; }
+        o += n;
+      } else if ((st & 0xE0) === 0x80) {
+        const note = b[o++], vel = b[o++];
+        if (st >> 4 === 9 && vel) { if (on.has(note)) t.bad = true; on.set(note, { ch: st & 15, note, vel, at }); }
+        else if (on.has(note)) { t.notes.push({ ...on.get(note), off: at }); on.delete(note); }
+        else t.bad = true;
+      } else { t.bad = true; break; }
+    }
+    t.hung = on.size;
+    t.bad ||= o !== end || !t.ended;
+    o = end;
+    out.tracks.push(t);
+  }
+  out.ok &&= o === b.length;
+  return out;
+}
+{
+  const md = `${dir}/../export_midi`;
+  await exportSetup(wasm, new Uint8Array(fs.readFileSync(`${md}/export.bkp`)));
+  const bytes = exportMidi({ slot: 0, scene: -1 }), m = readMidi(bytes), tr = m.tracks.slice(1);
+  check("MIDI: format 1, 384 a quarter, tempo 120, each track whole", m.ok && m.format === 1 && m.ppq === 384 && m.tracks[0].tempo === 500000 &&
+        m.tracks.every((t) => !t.bad && !t.hung && t.len === 8 * 4 * 384), `${bytes.length} B, ${m.tracks.length} tracks`);
+  check("MIDI: the five tracks with notes, named, each on its channel", tr.map((t) => t.name.slice(0, 7)).join() === "T1 kit,T2 knit,T3 knit,T4 knit,T5 knit" &&
+        tr.every((t, i) => t.notes.every((n) => n.ch === i)), tr.map((t) => `${t.name}: ${t.notes.length}`).join(", "));
+  const ms = (t) => t / 384 * 500, got = tr.flatMap((t) => t.notes).map((n) => ({ ...n, at: ms(n.at), off: ms(n.off) }));
+  const want = [], open = new Map();
+  let t0 = -1;
+  for (const l of fs.readFileSync(`${md}/midi_out.txt`, "utf8").split("\n")) {
+    const x = l.match(/^(\d+) ms: ([89])([0-9A-F]) ([0-9A-F]{2}) ([0-9A-F]{2})/);
+    if (!x) continue;
+    const at = Number(x[1]), key = x[3] + x[4], p = open.get(key);
+    if (x[2] === "9") { if (t0 < 0) t0 = at; const n = { ch: parseInt(x[3], 16), note: parseInt(x[4], 16), vel: parseInt(x[5], 16), at: at - t0, off: -1 }; want.push(n); open.set(key, n); }
+    else if (p) { p.off = at - t0; open.delete(key); }
+  }
+  const ord = (a, b) => a.ch - b.ch || a.note - b.note || a.at - b.at, TOL = 9;
+  got.sort(ord); want.sort(ord);
+  let badNotes = 0, worst = 0;
+  for (let i = 0; i < Math.max(got.length, want.length); i++) {
+    const g = got[i], w = want[i];
+    const ok = g && w && g.ch === w.ch && g.note === w.note && g.vel === w.vel && Math.abs(g.at - w.at) <= TOL && Math.abs(g.off - w.off) <= TOL;
+    if (ok) worst = Math.max(worst, Math.abs(g.at - w.at), Math.abs(g.off - w.off));
+    else if (badNotes++ < 6) console.log("   file", JSON.stringify(g), "played", JSON.stringify(w));
+  }
+  check("MIDI: every note is one the sequencer played (track, note, velocity, start, end), and none is missing",
+        !badNotes && got.length > 200, `${got.length} in the file, ${want.length} played, ${badNotes} differ, at most ${worst.toFixed(1)} ms apart`);
+  // one scene, twice: its own notes from the start
+  const one = readMidi(exportMidi({ slot: 0, scene: 1, loops: 2 }));
+  check("MIDI: a scene twice, its muted track and kit sound left out", one.ok && one.tracks.every((t) => !t.bad && !t.hung) &&
+        one.tracks.slice(1).map((t) => t.name.slice(0, 2)).join() === "T1,T2,T3,T5" && one.tracks[1].notes.length > 0 &&
+        one.tracks[1].notes.every((n) => n.note !== 39), one.tracks.slice(1).map((t) => `${t.name}: ${t.notes.length}`).join(", "));
+  // in the stems' zip, the same file
+  const zip = await exportRender({ slot: 0, scene: 1, loops: 2, stems: true }), solo = exportMidi({ slot: 0, scene: 1, loops: 2 });
+  const z = Buffer.from(zip), at = z.indexOf(Buffer.from("notes.mid")) + 9;
+  check("MIDI: notes.mid in the stems' zip is the same file", at > 9 && z.subarray(at, at + solo.length).equals(Buffer.from(solo)), `${solo.length} B`);
+  // the writer: a note again while it's on, twice at once, past the end, long times
+  const w = readMidi(midiFile([{ t: 3, name: "T4 x", notes: [{ at: 0, off: 900, note: 60, vel: 5 }, { at: 400, off: 500, note: 60, vel: 6 },
+    { at: 400, off: 700, note: 60, vel: 9 }, { at: 500000, off: 3000000, note: 61, vel: 127 }] }], 93.7, 3000000)).tracks;
+  check("MIDI: a note again ends the one before; at once, the louder stays, as long as the longer; long times",
+        JSON.stringify(w[1].notes.map((n) => [n.note, n.vel, n.at, n.off])) === "[[60,5,0,400],[60,9,400,700],[61,127,500000,3000000]]" &&
+        !w[1].bad && !w[1].hung && w[1].len === 3000000 && w[0].tempo === Math.round(60e6 / 93.7), JSON.stringify(w[1].notes.map((n) => [n.note, n.vel, n.at, n.off])));
+  // as written: whatever its chance, condition, tricks, swing, arp, the conductor and MIDI OUT would do
+  const raw = readMidi(exportMidi({ slot: 1, scene: 0, loops: 1 })).tracks;
+  check("MIDI: every written step as it is (a 1 % step, 8:8, a ratchet, swing, an arp, the conductor, MIDI OUT off)",
+        raw[0].tempo === 600000 && JSON.stringify(raw.slice(1).map((t) => t.notes.map((n) => [n.ch, n.note, n.vel, n.at, n.off]))) ===
+        "[[[0,36,127,0,48]],[[1,60,100,0,96],[1,62,90,96,192],[1,64,80,384,480],[1,67,80,384,480]]]",
+        JSON.stringify(raw.slice(1).map((t) => t.notes.map((n) => [n.ch, n.note, n.vel, n.at, n.off]))));
+  // no notes: none
+  await exportSetup(wasm, new Uint8Array(fs.readFileSync(`${dir}/../export_len/export_len.bkp`)));
+  check("MIDI: a scene without a note has no file", exportMidi({ slot: 0, scene: 1, loops: 1 }) === null, "");
 }
 
 // "Read from the FM-1": the page's LIB as tools/make_pages.py makes it

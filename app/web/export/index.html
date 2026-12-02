@@ -58,7 +58,7 @@
 <body>
 <main>
   <h1>Export</h1>
-  <p>Make a WAV file of a project's song, or of one of its scenes, or its stems: each track in a file of its own. Your browser plays it faster than real time, so you
+  <p>Make a WAV file of a project's song, or of one of its scenes, its stems (each track in a file of its own), or a MIDI file of its notes. Your browser plays it faster than real time, so you
     don't need the FM-1 for it.</p>
 
   <ol class="steps">
@@ -85,6 +85,7 @@
     <li><div class="row">
       <button id="go" aria-disabled="true">Export</button>
       <button id="stems" class="quiet" type="button" aria-disabled="true">Export stems</button>
+      <button id="mid" class="quiet" type="button" aria-disabled="true">Export MIDI</button>
       <progress id="bar" max="1" value="0" hidden aria-label="Export progress"></progress>
     </div></li>
   </ol>
@@ -100,7 +101,14 @@
     length, so they line up from the start. Each track's file is the track at its level, before its pan, with its own
     filter and inserts. Its sends to FX I and FX II, those effects, and the master's EQ, Master FX, filters, compressor
     and pump are only in master.wav. A track that is muted is silent in its file. These are the same as the tracks
-    LOOM-8 sends over USB audio.</p>
+    LOOM-8 sends over USB audio. The zip also has the notes, as notes.mid.</p>
+  <p class="small">Export MIDI saves the notes as you wrote them, as a MIDI file at the project's tempo with a track
+    for each of tracks 1 to 8 that has notes. It's ready right away, because nothing plays. It has each step's notes,
+    velocity, length and nudge. Patterns loop, scenes follow the song, and muted tracks and kit sounds are left out. Steps
+    with a chance or a condition are always there. Swing, arps and other players, the conductor, weaves, throws, step
+    tricks, locks and MOD are left out, so it can sound different from the audio. It starts at the same point and has
+    the same tempo, so it lines up with the stems. Kits use these notes for black keys 1 to 11: 36, 38, 42, 46, 39, 45,
+    50, 63, 70, 67 and 75. On a slice track, each note picks a slice.</p>
   <p class="small">Every voice sounds in the file, so a busy song can sound fuller than it does on the FM-1. The
     samples in the backup play too.</p>
   <p class="small">Reading from the FM-1 changes nothing on it, and LOOM-8 can keep playing. If you have changes
@@ -135,6 +143,7 @@ function slotText(s, i) {
 function setGo() {                                  // (aria-disabled: focus stays on it while it exports, or reads)
   $("go").setAttribute("aria-disabled", String(busy || !ready));
   $("stems").setAttribute("aria-disabled", String(busy || !ready));
+  $("mid").setAttribute("aria-disabled", String(busy || !ready));
   $("read").setAttribute("aria-disabled", String(busy));
 }
 function lock(on) {
@@ -240,21 +249,22 @@ async function openProject(slot) {
   ready = !!h;
 }
 
-async function exportIt(stems = false) {
+async function exportIt(stems = false, mid = false) {
   if (busy || !ready) return;
   const slot = Number($("proj").value), what = $("what").value;
   const pick = what === "song" ? { slot, scene: -1 } : { slot, scene: Number(what), loops: Number($("loops").value) };
   if (stems) pick.stems = true;
   const name = `loom-8-proj-${slot + 1}-` + (what === "song" ? "song" : `scene-${Number(what) + 1}`) +
-               (stems ? "-stems.zip" : ".wav");
+               (mid ? ".mid" : stems ? "-stems.zip" : ".wav");
   lock(true);
   const bar = $("bar");
-  bar.value = 0; bar.hidden = false;
+  bar.value = 0; bar.hidden = mid;                  // (a MIDI file is there at once)
   shown = { at: 0, pct: -100 };
   say("Exporting…");
   try {
-    const m = await ask({ type: "render", pick }, [], (p) => { bar.value = p; sayPct(p); });
-    const url = URL.createObjectURL(new Blob([m.bytes], { type: stems ? "application/zip" : "audio/wav" }));
+    const m = await ask({ type: mid ? "midi" : "render", pick }, [], (p) => { bar.value = p; sayPct(p); });
+    if (!m.bytes) { fail("There are no notes to export there. Muted tracks are left out."); return; }
+    const url = URL.createObjectURL(new Blob([m.bytes], { type: mid ? "audio/midi" : stems ? "application/zip" : "audio/wav" }));
     const a = document.createElement("a");
     a.href = url; a.download = name;
     document.body.append(a); a.click(); a.remove();
@@ -278,6 +288,7 @@ $("proj").onchange = async () => {
 $("what").onchange = () => lock(false);
 $("go").onclick = () => exportIt(false);
 $("stems").onclick = () => exportIt(true);
+$("mid").onclick = () => exportIt(false, true);
 $("read").onclick = readFM1;
 lock(false);
 </script>

@@ -1071,6 +1071,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *                                ENGINE, that engine's first, with a warning)
  *   pat T PAT LEN [SCALE [NLEN [GROOVE [SHAPE]]]]   a pattern's length, scale (sixteenths a step: h 1 2 3 4 5 6
  *                                8 16), note length %, groove amount, lock shape
+ *   patloop T PAT FROM TO        a pattern's loop: steps FROM to TO (from 1)
  *   hits T PAT SOUND STRING      a drum sound on the steps: one character a step from step 1 (| and spaces skip):
  *                                . or - none, x 100, X 127, o 80, g 45, 1..9 = 14..126; a step's other sounds stay
  *                                (a drum step has one velocity: the loudest written)
@@ -1852,6 +1853,12 @@ static int song_cmd(const char *cmd)
         if (l < 0)
             host_die("the lanes are full", "");
         pats.lane[l].val[s] = (uint8_t)value_of(t, p, w[5]);
+    } else if (!strcmp(cmd, "patloop")) {           /* patloop T PAT FROM TO */
+        tpat_t *tp = pat_or_die(w[1], w[2]);
+        if (n < 5 || atoi(w[3]) < 1 || atoi(w[4]) < atoi(w[3]) || atoi(w[4]) > NSTEP)
+            host_die("patloop T PAT FROM TO", "");
+        tp->lstart = (uint8_t)(atoi(w[3]) - 1);
+        tp->lend = (uint8_t)atoi(w[4]);
     } else if (!strcmp(cmd, "scenedef")) {          /* scenedef N P1 .. P10 */
         int sc = atoi(w[1]) - 1;
         if (sc < 0 || sc >= NSCENE)
