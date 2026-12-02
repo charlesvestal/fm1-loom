@@ -5253,7 +5253,7 @@ static const tp_info_t STRUM_P[4] = {{"roll", 0, 63, 30, PK_NUM, 0}, {"pattern",
 /* random: P1..P4 page 1 (TP_P1..TP_AP4 are contiguous); AP1..AP4 page 2 (seq.c rand_notes) */
 static const tp_info_t RAND_P[8] = {
     {"density", 0, 127, 64, PK_PCT, 0},   /* P1: chance a grid step sounds */
-    {"new tune", 0, 127, 32, PK_PCT, 0},  /* P2: chance the pitch phrase re-rolls each cycle */
+    {"new note", 0, 127, 32, PK_PCT, 0},  /* P2: chance the pitch phrase re-rolls each cycle */
     {"new beat", 0, 127, 32, PK_PCT, 0}, /* P3: chance the rhythm phrase re-rolls each cycle */
     {"oct down", 0, 3, 0, PK_NUM, 0},     /* P4: octaves below the step's (synth.h rand_oct_lo) */
     {"late %", 0, 127, 0, PK_PCT, 0},    /* AP1: chance the next step is pushed late */

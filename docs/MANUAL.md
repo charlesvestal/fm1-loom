@@ -1491,7 +1491,7 @@ Press **ARP** and turn **KNOB 1** to pick the player: off, arp, strum, hold or r
   step's own options apply to them as they do to a written note: ignore the progression, transpose only, or a move
   by the scale. The player's settings are spread over three pages:
   - **density** is the chance a step sounds.
-  - **new pitch** is the chance the notes change when a cycle ends. At 0 % the phrase repeats exactly, and at 100 %
+  - **new note** is the chance the notes change when a cycle ends. At 0 % the phrase repeats exactly, and at 100 %
     it changes every cycle.
   - **new beat** does the same for the rhythm: which steps sound, and their timing, velocity and length.
   - **late %** is the chance a step comes late, by a random amount up to half a step. At 0 % every step is on the
