@@ -79,8 +79,9 @@ enum { BS_MAJOR, BS_MINOR, BS_DORIAN, BS_MIXO, BS_LYDIAN, BS_PHRYGIAN, BS_HARM_M
        BS_CHROMATIC, NBS };
 extern const char *const BS_NAME[NBS];
 extern const uint16_t BRAIN_SCALE[NBS];
-int brain_shift(int note, int key, int scale, int degree, int mode);   /* the note moved `degree` scale steps
-                                                                        * (mode: TP_BRAIN 1 diatonic, 2 transpose) */
+int brain_shift(int note, int key, int scale, int degree, int mode, int snap);   /* the note moved `degree` scale
+                                               * steps (mode: TP_BRAIN 1 diatonic, 2 transpose); snap: diatonic at
+                                               * degree 0 puts the note in the scale too (the conductor's SNAP) */
 int scale_step(int note, int key, int scale, int steps);               /* a note `steps` degrees along the scale */
 int scale_snap(int note, int key, int scale);                          /* the nearest scale note (ties go down) */
 

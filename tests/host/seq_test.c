@@ -1127,17 +1127,33 @@ static void t_song_end(void)
 static void t_brain(void)
 {
     cur = "brain";
-    CHECK(brain_shift(60, 0, BS_MAJOR, 2, 1) == 64 && brain_shift(62, 0, BS_MAJOR, 2, 1) == 65 &&
-          brain_shift(64, 0, BS_MAJOR, 2, 1) == 67);
-    CHECK(brain_shift(60, 0, BS_MAJOR, 2, 2) == 64 && brain_shift(62, 0, BS_MAJOR, 2, 2) == 66);
-    CHECK(brain_shift(60, 0, BS_MAJOR, -1, 1) == 59 && brain_shift(60, 0, BS_MAJOR, 7, 1) == 72);
-    CHECK(brain_shift(61, 0, BS_MAJOR, 1, 1) == 62);          /* C# snaps to C first */
-    CHECK(brain_shift(60, 0, BS_MAJOR, 2, 0) == 60);
-    /* degree 0: diatonic still snaps to the scale, transpose leaves the note (issue #49) */
-    CHECK(brain_shift(61, 0, BS_MAJOR, 0, 1) == 60 && brain_shift(66, 9, BS_LYDIAN, 0, 1) == 66 &&
-          brain_shift(65, 9, BS_LYDIAN, 0, 1) == 64);
-    CHECK(brain_shift(61, 0, BS_MAJOR, 0, 2) == 61 && brain_shift(61, 0, BS_MAJOR, 0, 0) == 61);
+    CHECK(brain_shift(60, 0, BS_MAJOR, 2, 1, 0) == 64 && brain_shift(62, 0, BS_MAJOR, 2, 1, 0) == 65 &&
+          brain_shift(64, 0, BS_MAJOR, 2, 1, 0) == 67);
+    CHECK(brain_shift(60, 0, BS_MAJOR, 2, 2, 0) == 64 && brain_shift(62, 0, BS_MAJOR, 2, 2, 0) == 66);
+    CHECK(brain_shift(60, 0, BS_MAJOR, -1, 1, 0) == 59 && brain_shift(60, 0, BS_MAJOR, 7, 1, 0) == 72);
+    CHECK(brain_shift(61, 0, BS_MAJOR, 1, 1, 0) == 63);          /* C# keeps its sharp: D# */
+    CHECK(brain_shift(61, 0, BS_MAJOR, 1, 1, 1) == 62);          /* with SNAP it goes to C first: D */
+    CHECK(brain_shift(60, 0, BS_MAJOR, 2, 0, 0) == 60);
+    /* degree 0: the notes as played (C# stays C#), unless the conductor's SNAP is on: then diatonic puts them in the
+     * scale (issue #49); transpose and no leave them either way */
+    CHECK(brain_shift(61, 0, BS_MAJOR, 0, 1, 0) == 61 && brain_shift(65, 9, BS_LYDIAN, 0, 1, 0) == 65);
+    CHECK(brain_shift(61, 0, BS_MAJOR, 0, 1, 1) == 60 && brain_shift(66, 9, BS_LYDIAN, 0, 1, 1) == 66 &&
+          brain_shift(65, 9, BS_LYDIAN, 0, 1, 1) == 64);
+    CHECK(brain_shift(61, 0, BS_MAJOR, 0, 2, 1) == 61 && brain_shift(61, 0, BS_MAJOR, 0, 0, 1) == 61);
     CHECK(scale_step(60, 0, BS_CHROMATIC, 3) == 63 && scale_step(60, 9, BS_MINOR, 1) == 62);
+    /* in the sequence: a diatonic follower's C# step at degree 0 plays C#; with the conductor's SNAP on, C. A live key
+     * the same, and it records as pressed */
+    for (int sn = 0; sn < 2; sn++) {
+        reset();
+        note(0, 0, 61, 100);
+        par[0][TP_BRAIN] = 1;
+        par[AUX_BRAIN][TP_BSNAP] = (uint8_t)sn;
+        start();
+        run(L16);
+        CHECK(on_n(0)->a == (sn ? 60 : 61));
+        stop();
+    }
+    par[AUX_BRAIN][TP_BSNAP] = 0;
     /* the brain in the sequence: the BRAIN track's key sets the degree, routed tracks follow */
     reset();
     note(0, 0, 60, 100);

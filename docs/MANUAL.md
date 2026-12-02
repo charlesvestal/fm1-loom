@@ -76,7 +76,7 @@ keys 1 to 11.
    to **harmony**, and each note moves to the nearest note in the chord. With **ch. deg**, each note's place in
    the scale picks a note of the chord instead.
 
-   <img src="img/screen-conductor.png" width="240" alt="The conductor&#x27;s Engine page: C major, degree 0, the tracks that follow lit; knobs key, scale, link" title="The conductor"> <img src="img/screen-conductor-follow.png" width="240" alt="The conductor&#x27;s Follow page: chords from T3, its box in its color among the tracks that follow; T3&#x27;s notes set the chord" title="Chords from a track">
+   <img src="img/screen-conductor.png" width="240" alt="The conductor&#x27;s Engine page: C major, degree 0, the tracks that follow lit; knobs key, scale, link, snap" title="The conductor"> <img src="img/screen-conductor-follow.png" width="240" alt="The conductor&#x27;s Follow page: chords from T3, its box in its color among the tracks that follow; T3&#x27;s notes set the chord" title="Chords from a track">
 6. **Throws.** Press **FX** and turn **SELECT** to the last page, Throws. Hold a key in the lower octave to throw
    an effect on the drums: F3 mutes them, G3 stutters them, A3 repeats, B3 echoes, C4 builds, D4 plays four on
    the floor and E4 jumbles them. The upper octave does the same to the melodic tracks. Let go and the pattern
@@ -599,10 +599,14 @@ the same chord:
 
 | Mode | What it does with C♯ | C♯ sounds as |
 | --- | --- | --- |
-| diatonic | Moves down to C (when it's halfway, it goes down), then up one step of the scale. | D <!-- roll: 2 --> |
+| diatonic | Keeps it a semitone above C, the scale note it's nearest, and moves C up one step of the scale. | D♯ <!-- roll: 3 --> |
+| diatonic, SNAP on | Moves it down to C first (when it's halfway, it goes down), then up one step of the scale. | D <!-- roll: 2 --> |
 | transpose | Simply moves it up two semitones, so it can land outside the scale. | D♯ <!-- roll: 3 --> |
 | harmony | Moves it to the nearest note in the chord. | D <!-- roll: 2 --> |
 | ch. deg | Moves it to C, the 1st degree, so it gets the chord's 1st note. | D <!-- roll: 2 --> |
+
+Diatonic keeps the notes you play. At degree 0 a C♯ plays, records and plays back as C♯. To keep every note in the
+scale instead, turn on SNAP, **KNOB 4** on the conductor's Engine page. It's off in a new project.
 
 Harmony and ch. deg need a chord. Until the conductor has played one, they behave like diatonic. A step whose
 tonality is **ignore** follows nothing.
@@ -1589,8 +1593,8 @@ list can also insert the scene that is playing (INSERT SLOT), repeat the selecte
 Turn **ALGORITHM** past T8 to reach the aux tracks. Each one has its own page under **EDIT** and its own steps
 under **SEQ**.
 
-- **COND** is the conductor. Its knobs are key, scale and link. Link picks an instrument track that also plays
-  the conductor's keys. Play a chord on its keys and the tracks that follow move to it. Its steps hold the chords
+- **COND** is the conductor. Its knobs are key, scale, link and snap. Link picks an instrument track that also plays
+  the conductor's keys. Snap puts the notes of the tracks that follow diatonically in the scale; off, a note outside it keeps its sharp or flat. Play a chord on its keys and the tracks that follow move to it. Its steps hold the chords
   you played: press **SEQ** and a white key. Set the track scale to 4 so each step lasts a beat, or to 16 for a
   bar. Page 2 is the routing, where black keys 1 to 8 turn each track on or off. Its **SEL** list sets how each
   track follows:

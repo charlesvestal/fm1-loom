@@ -202,14 +202,19 @@ int scale_step(int note, int key, int scale, int steps)
 
 int scale_snap(int note, int key, int scale) { return scale_step(note, key, scale, 0); }
 
-int brain_shift(int note, int key, int scale, int degree, int mode)
+int brain_shift(int note, int key, int scale, int degree, int mode, int snap)
 {
     uint16_t mask;
     int d0;
     if (mode == 0)
         return note;
-    if (mode == 1)                            /* diatonic: always in the scale, degree 0 too (issue #49) */
-        return scale_step(note, key, scale, degree);
+    if (mode == 1) {                          /* diatonic: by the scale's steps. A note off the scale keeps its
+                                               * distance from its scale note (C# in C major, +1: D#), so what is
+                                               * played is what sounds at degree 0; the conductor's SNAP puts it in the
+                                               * scale instead (C# -> C, +1: D; issue #49) */
+        int in = scale_snap(note, key, scale);
+        return snap ? scale_step(in, key, scale, degree) : clamp_note(scale_step(in, key, scale, degree) + note - in);
+    }
     if (degree == 0)
         return note;
     mask = scale_mask(scale);
@@ -625,7 +630,7 @@ static int brain_note(const seq_t *s, int t, int note)
                                       : chord_deg(note, w, s->brain_key, s->brain_scale);
         mode = BM_DIATONIC;                           /* no chord yet: as before harmony */
     }
-    return brain_shift(note, s->brain_key, s->brain_scale, brain_deg(s), mode);
+    return brain_shift(note, s->brain_key, s->brain_scale, brain_deg(s), mode, s->par[AUX_BRAIN][TP_BSNAP] & 1);
 }
 
 /* the degree a chord root sets: its distance in scale degrees from the tonic in middle C's octave */
@@ -836,7 +841,7 @@ static int step_note(seq_t *s, int t, int note, int tv)
     if (tr->ramp_deg)
         note = scale_step(note, s->brain_key, s->brain_scale, tr->ramp_deg);
     if (tv == 1)                      /* transpose only: chromatic by the brain's degree (a routed track) */
-        note = brain_follows(s, t) ? brain_shift(note, s->brain_key, s->brain_scale, brain_deg(s), 2) : note;
+        note = brain_follows(s, t) ? brain_shift(note, s->brain_key, s->brain_scale, brain_deg(s), 2, 0) : note;
     else if (tv != 0)                 /* 0 = ignore the progression: this step sits out the brain */
         note = brain_note(s, t, note);
     if (tv >= 2)
