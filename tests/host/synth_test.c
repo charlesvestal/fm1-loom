@@ -3207,8 +3207,8 @@ int main(void)
         check("a drum key's default kit", p[TP_DRUM(0, DP_MODEL)] == DM_KICK && p[TP_DRUM(0, DP_VOLUME)] == 76);
         tp_text_par(TP_DRUM(0, DP_VOLUME), 76, p, num, unit);
         check("drum volume 76 is 0 dB", !strcmp(num, "0") && !strcmp(unit, "dB"));
-        check("a drum track's filter is dynamic", p[TP_FTYPE] == FT_DYNAMIC && !strcmp(tp_info(TP_CUT, EG_DRUMLINE)->name, "lowcut"));
-        check("a drum track's envelope is lag / attack / random / length", !strcmp(tp_info(TP_A, EG_DRUMLINE)->name, "lag"));
+        check("a drum track's filter is dynamic", p[TP_FTYPE] == FT_DYNAMIC && !strcmp(tp_info(TP_CUT, EG_DRUMLINE)->name, "low cut"));
+        check("a drum track's envelope is delay / attack / random / length", !strcmp(tp_info(TP_A, EG_DRUMLINE)->name, "delay"));
     }
     {
         uint8_t p[NTP];
@@ -3227,7 +3227,7 @@ int main(void)
         check("arp pattern 3 is bounce+", !strcmp(num, "bounce+"));
         p[TP_PLAYER] = PL_RAND;
         check("the random knobs follow the player",
-              !strcmp(tp_info_par(TP_P1, p)->name, "note %") && !strcmp(tp_info_par(TP_AP2, p)->name, "length") &&
+              !strcmp(tp_info_par(TP_P1, p)->name, "density") && !strcmp(tp_info_par(TP_AP2, p)->name, "length") &&
                   !strcmp(tp_info_par(TP_P4, p)->name, "oct down") && !strcmp(tp_info_par(TP_RUP, p)->name, "oct up"));
         check("the random octaves: down and up 0..3, 0 by default",
               tp_info_par(TP_P4, p)->lo == 0 && tp_info_par(TP_P4, p)->hi == 3 && tp_info_par(TP_P4, p)->def == 0 &&

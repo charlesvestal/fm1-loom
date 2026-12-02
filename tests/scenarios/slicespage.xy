@@ -34,7 +34,7 @@ where
 said slice 1 of 5, start 0.000 s, fine 0, zoom x1
 where
 wait 100
-said hold a key, OCT+ adds, OCT- removes. SELECT: page. PRESETS: slice.
+said hold a key, OCT+ splits, OCT- merges. SELECT: page. PRESETS: slice.
 turn SELECT 1
 expect page Play
 turn SELECT 1
@@ -262,7 +262,7 @@ press HOME
 turn K2 1
 release HOME
 wait 100
-said CAN'T RESET no room there
+said CAN'T RESET slices in the way
 expect cut 3 2 768
 expect sel 2
 undo
@@ -277,8 +277,8 @@ expect cut 3 2 2048
 tap SEL
 wait 300
 shot slices_list.png
-said Slices list. ADD POINT slice 2, action, 1 of 4
-row ADD POINT
+said Slices list. SPLIT SLICE slice 2, action, 1 of 4
+row SPLIT SLICE
 tap SEL
 wait 60
 said 6 SLICES
@@ -291,7 +291,7 @@ press HOME
 turn K2 1
 release HOME
 wait 100
-said CAN'T RESET the count changed
+said CAN'T RESET count changed
 expect cut 3 3 2239
 # ---- slice 1's start moves too (what is before it does not play), up to slice 2; a split keeps it, HOME + START puts it
 # at 0; OCT- and REMOVE POINT do not remove it
@@ -312,10 +312,10 @@ expect cut 3 1 0
 redo
 expect cut 3 1 129
 tap SEL
-row REMOVE POINT
+row MERGE SLICE
 tap SEL
 wait 60
-said CAN'T REMOVE slice 1
+said CAN'T MERGE slice 1
 expect cuts 3 6
 expect cut 3 1 129
 press HOME
@@ -327,7 +327,7 @@ expect cut 3 2 2048
 expect page Slices
 # ---- SEL: START FROM 4, 8, 16, 32; USE SAMPLE'S POINTS; each its own undo; the selection stays, or is the last there is
 tap SEL
-row START FROM
+row EVEN SLICES
 turn ALGO -1
 tap SEL
 wait 60
@@ -336,21 +336,21 @@ expect cuts 3 4
 expect cut 3 2 4096
 expect cutsrc 3 track
 tap SEL
-row START FROM
+row EVEN SLICES
 turn ALGO 1
 tap SEL
 wait 60
 expect cuts 3 8
 tap SEL
-row START FROM
+row EVEN SLICES
 turn ALGO 1
 wait 200
-said START FROM 16
+said EVEN SLICES 16
 tap SEL
 wait 60
 expect cuts 3 16
 tap SEL
-row START FROM
+row EVEN SLICES
 turn ALGO 5
 tap SEL
 wait 60
@@ -360,17 +360,17 @@ expect cut 3 2 512
 turn K1 -31
 turn K2 1
 wait 60
-said SLICE 1 IS FIXED with 32 slices
+said SLICE 1 CAN'T MOVE at 32 slices
 expect cut 3 1 0
 turn K1 31
 expect sel 32
 wait 100
 shot slices_32.png
 tap SEL
-row ADD POINT
+row SPLIT SLICE
 tap SEL
 wait 60
-said NO ROOM 32 slices at most
+said NO ROOM 32 slices is the limit
 expect cuts 3 32
 expect sel 32
 undo
@@ -380,7 +380,7 @@ redo
 expect cuts 3 32
 expect sel 32
 tap SEL
-row USE SAMPLE'S POINTS
+row USE SAMPLE'S SLICES
 tap SEL
 wait 60
 said 5 SLICES
@@ -391,17 +391,17 @@ expect lanes 0
 wait 500
 said slice 5 of 5
 tap SEL
-row USE SAMPLE'S POINTS
+row USE SAMPLE'S SLICES
 tap SEL
 wait 60
-said NOTHING EDITED
+said NOTHING TO RESET
 undo
 expect cuts 3 32
 redo
 expect cuts 3 5
 # START FROM has no points it copied: when its count is not the sample's, a reset says so
 tap SEL
-row START FROM
+row EVEN SLICES
 turn ALGO -5
 tap SEL
 turn K1 -9
@@ -413,12 +413,12 @@ press HOME
 turn K2 1
 release HOME
 wait 100
-said CAN'T RESET the count changed
+said CAN'T RESET count changed
 expect cut 3 2 4224
 # the count alone changed, by an undo: said too
 turn K1 -9
 tap SEL
-row START FROM
+row EVEN SLICES
 turn ALGO 1
 tap SEL
 wait 1500
@@ -434,12 +434,12 @@ release HOME
 wait 500
 said slice 1 of 8
 tap SEL
-row START FROM
+row EVEN SLICES
 turn ALGO -1
 tap SEL
 # ---- a key held + OCT: split, and join; it goes on from the one selected, the same key held
 tap SEL
-row USE SAMPLE'S POINTS
+row USE SAMPLE'S SLICES
 tap SEL
 wait 1500
 listen
@@ -697,7 +697,7 @@ turn ALGO -1
 # ---- no lane left: refused in the usual words, and nothing changes; with its own lane edits go on
 turn ALGO 1
 tap SEL
-row USE SAMPLE'S POINTS
+row USE SAMPLE'S SLICES
 tap SEL
 lanefill 96
 expect cutsrc 4 even
@@ -721,7 +721,7 @@ turn K1 9
 spin K2 1
 expect cut 3 5 12672
 tap SEL
-row ADD POINT
+row SPLIT SLICE
 tap SEL
 expect cuts 3 6
 lanefill 0
@@ -733,7 +733,7 @@ tap SAVE
 wait 60
 expect dirty 0
 tap SEL
-row START FROM
+row EVEN SLICES
 tap SEL
 expect cuts 3 4
 reboot
@@ -763,7 +763,7 @@ expect cut 3 1 125
 turn K1 -40
 turn K1 5
 tap SEL
-row ADD POINT
+row SPLIT SLICE
 tap SEL
 wait 60
 said NO ROOM reset slice 1 first

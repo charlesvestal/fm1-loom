@@ -226,7 +226,7 @@ static inline int rand_oct_lo(int v) { return v < 0 ? 0 : v > 3 ? 3 : v; }
 static inline int rand_oct_hi(int v) { return v < 0 ? 0 : v > 3 ? 3 : v; }
 /* how a track follows the conductor (TP_BRAIN): 0 and 1..2 are saved before harmony and keep their meaning;
  * 3 and 4 are appended (append only: a project stores the byte). 3 "harmony" takes each note to the nearest tone of
- * the active chord; 4 "ch. deg" takes the note's place in the scale to pick a chord tone. See seq.c brain_note */
+ * the active chord; 4 "degree" takes the note's place in the scale to pick a chord tone. See seq.c brain_note */
 enum { BM_NO, BM_DIATONIC, BM_TRANSPOSE, BM_HARMONY, BM_DEGREE, NBM };
 #define TP_DRUM(s, k) (TP_DRUM0 + (s) * DP_N + (k))
 #define DPX_N 4                                      /* knobs 5..8 of a key's model */

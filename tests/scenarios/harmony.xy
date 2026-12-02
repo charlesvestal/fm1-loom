@@ -4,7 +4,7 @@ turn ALGO 1
 expect trk 2
 knob 2 brain harmony
 expect par2.brain 3
-knob 3 brain ch._deg
+knob 3 brain degree
 expect par3.brain 4
 # a track's SEL list names the mode
 tap EDIT

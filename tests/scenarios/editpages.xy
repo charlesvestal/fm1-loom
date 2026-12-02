@@ -189,7 +189,7 @@ expect page Engine
 # a kit: Engine, Key (model, random, pan, volume), Sends (the key's)
 knob 3 engine kit
 turn SELECT 1
-expect page Key
+expect page Sound
 expect knobs d1.model d1.random d1.pan d1.volume
 turn SELECT 1
 expect page Sends

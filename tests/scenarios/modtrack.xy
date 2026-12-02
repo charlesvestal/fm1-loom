@@ -25,7 +25,7 @@ expect modsel 0
 shot mod_none.png
 tap SEL
 wait 100
-rowval NO MOD PATTERN = KNOB 1 picks one
+rowval NO MOD PATTERN YET = turn KNOB 1
 norow ADD LANE
 shot mod_none_list.png
 tap HOME
@@ -118,7 +118,7 @@ tap SEL
 wait 100
 expect rowval LANE_2 master_mix,_smooth
 rowval lanes = 
-rowval this lane: 2, master mix = 
+rowval lane 2, master mix = 
 rowval new lane = 
 shot mod_lanes.png
 # SEL on lane 1's row picks it (the list stays, its section renamed); ALGORITHM on lane 2's row changes nothing (the
@@ -128,7 +128,7 @@ tap SEL
 wait 100
 expect listopen 1
 expect modsel 1
-rowval this lane: 1, T2 cutoff = 
+rowval lane 1, T2 cutoff = 
 rowval SHAPE = smooth
 rowval TARGET TRACK = T2
 rowval TARGET PAGE = Filter
@@ -137,7 +137,7 @@ row LANE 2
 spin ALGO -1
 expect modglide 1 2 1
 expect modsel 1
-rowval this lane: 1, T2 cutoff = 
+rowval lane 1, T2 cutoff = 
 shot mod_sections.png
 row LANE 2
 tap SEL
@@ -162,7 +162,7 @@ spin ALGO -1
 said TARGET master melodic
 expect modlanes 1 2
 expect modval 1 mst melf 1 255
-rowval this lane: 2, master melodic = 
+rowval lane 2, master melodic = 
 spin ALGO 1
 said TARGET master mix
 rowval TARGET PAGE = Master filter
@@ -181,7 +181,7 @@ row TARGET KNOB
 spin ALGO 1
 spin ALGO 1
 rowval TARGET KNOB = mix
-rowval this lane: 2, master mix = 
+rowval lane 2, master mix = 
 expect modglide 1 2 0
 # LEARN TARGET: the next knob turned by hand is the lane's new target (GLO's Master filter: the melodic), the Lanes
 # page back; then the mix again the same way

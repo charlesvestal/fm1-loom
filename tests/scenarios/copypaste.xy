@@ -46,7 +46,7 @@ expect par1.d2.decay 40
 # KEY FILTER and KIT FILTER on every ENV page of a kit
 tap ENV
 tap SEL
-row KEY FILTER
+row SOUND FILTER
 turn ALGO -5
 turn ALGO 1
 expect par1.d2.ftype 1
@@ -54,7 +54,7 @@ row KIT FILTER
 tap HOME
 turn SELECT 3
 tap SEL
-row KEY FILTER
+row SOUND FILTER
 row KIT FILTER
 tap HOME
 # scene 1 copied, scene 2 (a copy, T2 on P3) gets scene 1 back

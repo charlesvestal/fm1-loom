@@ -28,7 +28,7 @@ tap GLO
 turn SELECT -2
 wait 100
 expect page Setup
-expect rowval LARGE_TYPE on:_reinstall
+expect rowval LARGE_TYPE on_(reinstall)
 shot large_missing.png
 spin ALGO 1
 wait 60

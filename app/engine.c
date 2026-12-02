@@ -1237,7 +1237,7 @@ static void fx_done(void)
 /* the sends' memory from the one pool, each block before their job (their effects as set: drain's). Whoever holds
  * memory keeps it (a track's slot, the master's, a send: none takes another's). FX I first, then FX II, each where it
  * is while its effect needs as much, else the first free run beside the others (send_fit); a send left without
- * memory is silent ("not playing: memory full"). Then the master's slot (fx.h master_need: its effect, tape's wow a
+ * memory is silent ("memory full, so it's silent"). Then the master's slot (fx.h master_need: its effect, tape's wow a
  * block) the same (none: it passes dry); the tracks' slots after both (synth.c ins_alloc). A project loaded
  * (engine_pool_fresh): every slot gives its memory back and takes it again in that order, a few blocks (the old
  * effects' last block fading out), so what fitted when it was saved fits again. Memory newly given is cleared a slice a
