@@ -3578,14 +3578,19 @@ static inline float pfs(const synth_t *s, int trk, int p, int dest, float off)  
         x = fm_clampf(x + off, 0.0f, 127.0f);
     return x;
 }
-static inline int slot_ef(const synth_t *s, int trk, int q)   /* a slot's effect, EF_OFF at mix 0 */
+const uint8_t (*synth_kpar)[NTP];
+static inline int PK(const synth_t *s, int trk, int p, int kit)   /* PS for a slot of a kit too (synth_kpar) */
 {
-    int ef = PS(s, trk, TP_SLOT[q][SL_EF]);
-    return ef < NEF && PS(s, trk, TP_SLOT[q][SL_MIX]) ? ef : EF_OFF;
+    return kit && synth_kpar ? synth_kpar[trk][p] : PS(s, trk, p);
+}
+static inline int slot_ef(const synth_t *s, int trk, int q, int kit)   /* a slot's effect, EF_OFF at mix 0 */
+{
+    int ef = PK(s, trk, TP_SLOT[q][SL_EF], kit);
+    return ef < NEF && PK(s, trk, TP_SLOT[q][SL_MIX], kit) ? ef : EF_OFF;
 }
 static inline int voice_ring(const synth_t *s, int trk)   /* the slot whose ring the voices run: 1 + q, 0 none */
 {
-    return slot_ef(s, trk, 0) == EF_RING ? 1 : slot_ef(s, trk, 1) == EF_RING ? 2 : 0;
+    return slot_ef(s, trk, 0, 0) == EF_RING ? 1 : slot_ef(s, trk, 1, 0) == EF_RING ? 2 : 0;
 }
 /* a voice's stage (c.cx[]) for the chunk from its slot's knobs, the LFO's offset on its first, and the note's frequency
  * (ring): the voices' ring; off its track's bus (a voice not grouped this block), slot 1's dirt or color as the
@@ -3596,7 +3601,7 @@ static void char_prep(synth_t *s, voice_t *v, int dest, float off, float gch)   
     int trk = v->trk, q = voice_ring(s, trk) - 1, type, mix, i, dry = 0;
     if (q < 0) {                                 /* (no ring: slot 1's, off the bus) */
         q = 0;
-        type = slot_ef(s, trk, 0);
+        type = slot_ef(s, trk, 0, 0);
         if (!efx_is_char(type) || s->grp[v->vi])
             type = EF_OFF;
     } else
@@ -4675,8 +4680,9 @@ static void bus_prepare(synth_t *s, uint32_t n)
             snd |= 1u << s->v[i].trk;
     for (i = 0; i < NTRK; i++) {
         trk_t *t = &s->t[i];
-        const int ef0 = slot_ef(s, i, 0), ef1 = slot_ef(s, i, 1);   /* (each slot's effect once: voice_ring's too) */
-        const int dest = t->ldest, kit = P(s, i, TP_ENGINE) == EG_DRUMLINE,
+        const int kit = P(s, i, TP_ENGINE) == EG_DRUMLINE;
+        const int ef0 = slot_ef(s, i, 0, kit), ef1 = slot_ef(s, i, 1, kit);   /* (each slot's effect once: voice_ring's too) */
+        const int dest = t->ldest,
                   vr = kit ? 0 : ef0 == EF_RING ? 1 : ef1 == EF_RING ? 2 : 0;
         float off = t->loff[last], g = groute >> i & 1 ? s->goff[last] : 0.0f, vol, lev, ct = 0.0f;
         int gd = g != 0.0f ? gp[TP_LDEST] % NGD : -1;
@@ -4685,7 +4691,7 @@ static void bus_prepare(synth_t *s, uint32_t n)
         for (int q = 0; q < 2; q++) {            /* (a kit's knobs as the engine has them: its LFOs write them) */
             efx_slot_t *sl = &t->sl[q];
             int ef = q + 1 == vr ? EF_OFF : q ? ef1 : ef0;   /* (the voices' ring: not here) */
-            const int md = PS(s, i, TP_SLOT[q][SL_X1]) & 127;
+            const int md = PK(s, i, TP_SLOT[q][SL_X1], kit) & 127;
             ef = efx_slot_want(sl, ef, ef == EF_REVERB && md < NRV ? md : 0);   /* (another while it plays: the old
                                                   * one a block more, to dry) */
             sl->ef = (uint8_t)ef;
@@ -4696,14 +4702,14 @@ static void bus_prepare(synth_t *s, uint32_t n)
             }
             for (int j = 0; !sl->fo && j < 3; j++) {
                 const int p = TP_SLOT[q][SL_K1 + j];
-                sl->k[j] = kit ? (float)(PS(s, i, p) & 127)
+                sl->k[j] = kit ? (float)(PK(s, i, p, 1) & 127)
                                : fm_clampf(pfs(s, i, p, dest, off) + (q == 0 && j == 0 && gd == GD_CHAR ? g : 0.0f), 0.0f,
                                            127.0f);
             }
             for (int j = 0; !sl->fo && j < 4; j++)
-                sl->xt[j] = (uint8_t)(PS(s, i, TP_SLOT[q][SL_X1 + j]) & 127);
+                sl->xt[j] = (uint8_t)(PK(s, i, TP_SLOT[q][SL_X1 + j], kit) & 127);
             if (!sl->fo)
-                sl->mix = (uint8_t)(PS(s, i, TP_SLOT[q][SL_MIX]) & 127);
+                sl->mix = (uint8_t)(PK(s, i, TP_SLOT[q][SL_MIX], kit) & 127);
             t->nbus++;
             t->nins = (uint8_t)(t->nins + !efx_is_char(ef));
             if (ef == EF_TAPE && !kit) {         /* (its wow on the voices' pitch) */

@@ -2011,6 +2011,7 @@ void engine_init(patterns_t *P, uint8_t (*par)[NTP])
     master_prof = &eng_pd[PD_MGROUPS];                    /* (the master's parts: the detail's) */
     master_clock = plat_cycles;
     synth_init(SY, par);
+    synth_kpar = (const uint8_t (*)[NTP])epar;            /* (a kit's slots follow its locks, MOD lanes and LFOs) */
     synth_split(SY, 2);                                   /* (a big bus track's voices on both cores: synth_bus_join below;
                                                            * the first core's pairs cleared after the drums) */
     tl = synth_kit_scratch(0);

@@ -131,6 +131,8 @@ run custom-slice-picture "$PY" tests/customslice_check.py "$B/scenarios/customsl
 # stored points say
 run slices-keys "$PY" tests/slices_keys.py $B/host/loom_host "$B/scenarios/slices_keys"
 run slices-picture "$PY" tests/slices_picture.py $B/host/loom_host "$B/scenarios/slices_picture"
+# a kit's inserts follow a MOD lane, a step's lock and the shared LFO
+run kit-slots "$PY" tests/kitslots.py $B/host/loom_host "$B/scenarios/kitslots"
 # every page, engine and type, through the layout audit (tools/layout_sweep.py)
 "$PY" tools/layout_sweep.py build/gen/layout_sweep.xy
 rm -rf "$B/scenarios/layout_sweep" && mkdir -p "$B/scenarios/layout_sweep"
