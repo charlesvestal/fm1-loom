@@ -170,7 +170,7 @@ static void kits_check(void)                      /* three kits sound at once (e
         if (n >> t & 1u) {
             char a[16];
             s_cat(s_cat(a, TRACK_NAME[t]), " SILENT");
-            say_no(a, "3 kits at most");
+            say_no(a, "only 3 kits play");
             break;
         }
 }
@@ -295,7 +295,7 @@ static void kit_sound_mute(int trk, int snd)     /* kit track trk's sound muted 
     int k = kit_slot(trk);
     uint16_t m;
     if (k < 0) {
-        say_no("NO SOUND MUTES", "the first four kits only");
+        say_no("NO SOUND MUTES", "only on the first four kits");
         return;
     }
     m = (uint16_t)(seq.kmute[k] ^ (1u << snd));
@@ -641,7 +641,7 @@ static void sl_step(int d)                        /* KNOB 1, PRESETS: the next o
 static void sl_fixed(void)                        /* (once, till another slice is selected) */
 {
     if (!ui.sl_fixed)
-        say_no("SLICE 1 IS FIXED", "with 32 slices");
+        say_no("SLICE 1 CAN'T MOVE", "at 32 slices");
     ui.sl_fixed = 1;
 }
 /* an edit of the slice selected (cuts_change): the new count, or why nothing changed, said; 0: nothing to show (a move's
@@ -672,21 +672,21 @@ static int sl_edit(int what, int d)
         return 1;
     case CE_SAME:
         if (what == CE_CLEAR)
-            say_no("NOTHING EDITED", 0);
+            say_no("NOTHING TO RESET", 0);
         return what == CE_RESET;
     case CE_FIRST:
         if (what == CE_REMOVE)
-            say_no("CAN'T REMOVE", "slice 1");
+            say_no("CAN'T MERGE", "slice 1");
         else
             sl_fixed();
         break;
-    case CE_MIN: say_no("CAN'T REMOVE", "2 slices at least"); break;
-    case CE_MAX: say_no("NO ROOM", v.n < (int)SMP_NCUT ? "reset slice 1 first" : "32 slices at most"); break;
+    case CE_MIN: say_no("CAN'T MERGE", "need 2 slices"); break;
+    case CE_MAX: say_no("NO ROOM", v.n < (int)SMP_NCUT ? "reset slice 1 first" : "32 slices is the limit"); break;
     case CE_SHORT:
         if (what == CE_ADD && (v.pt.n || v.s->n >= SL_NONE * SMP_CUT_MIN))
             say_no("SLICE TOO SHORT", "to split");
         else if (what != CE_START && v.s->n >= 4u * SMP_CUT_MIN)
-            say_no("TOO SHORT", "use START FROM 4");
+            say_no("TOO SHORT", "set EVEN SLICES to 4");
         else
             say_no("SAMPLE TOO SHORT", 0);
         break;
@@ -695,7 +695,7 @@ static int sl_edit(int what, int d)
                                                   * too long for the header, are in the picture) */
         break;
     case CE_LANES: say_no("NO LANE LEFT", "clear locks first"); break;
-    default: say_no("CAN'T RESET", why == CE_COUNT ? "the count changed" : "no room there"); break;
+    default: say_no("CAN'T RESET", why == CE_COUNT ? "count changed" : "slices in the way"); break;
     }
     return 0;
 }
@@ -875,7 +875,7 @@ static void play_press(void)
             ui.rec_latched = 1;
             ui.btn_used |= 1u << B_REC;
             rec_begin();
-            say("RECORDING", "latched");
+            say("RECORDING", "press REC to stop");
             return;
         }
         engine_transport(0);
@@ -901,9 +901,9 @@ static void play_press(void)
         seq.count_in = (uint8_t)(count_in() == CIN_NOTE ? 0 : count_in());
         rec_begin();
         if (count_in() == CIN_NOTE)
-            say("RECORDING", "on the first note");
+            say("RECORDING", "play a note to start");
         else
-            say(seq.count_in ? "COUNT-IN" : "RECORDING", seq.count_in ? "then recording" : "latched");
+            say(seq.count_in ? "COUNT-IN" : "RECORDING", seq.count_in ? "then recording" : "press REC to stop");
         engine_transport(3);
         return;
     }
@@ -935,7 +935,7 @@ static void rec_tap(void)                        /* REC released, unused, while 
     ui.rec_armed = (uint8_t)!ui.rec_armed;
     if (ui.rec_armed) {
         step_rec_start();
-        say("STEP RECORD", "play keys to write");
+        say("STEP RECORD", "play to add notes");
     } else
         say("RECORD OFF", 0);
 }
@@ -1017,7 +1017,7 @@ static void step_toggle(int i)
         uint8_t one = 0;
         if (trk == AUX_PUNCH) {
             if (!ui.rem_fx) {
-                say_no("NO EFFECT YET", "play a key on EDIT");
+                say_no("NO EFFECT YET", "choose one on EDIT first");
                 return;
             }
             one = ui.rem_fx;
@@ -1520,7 +1520,7 @@ static void scene_go(int n, int when)
         pats.scene_mod[n] = 0;                   /* (a new scene's MOD: none, "-") */
         mark_dirty();
         num_s((uint32_t)n + 1u, s_cat(t, "S"));
-        say("NEW", t);
+        say("NEW SCENE", t);
     }
     engine_scene(n, playing() ? when : SCENE_NOW);
     proj.scene = (uint8_t)n;
@@ -1860,7 +1860,7 @@ static void key_down(int k)
         int q = b < 4 ? TP_LX : TP_LX2, bit = 1 << (b & 3);
         uint8_t v = proj.trk[AUX_BRAIN].par[q];
         set_tp(AUX_BRAIN, q, (v & 15) ^ bit);
-        say(proj.trk[AUX_BRAIN].par[q] & bit ? "MOVES" : "LEAVES", TRACK_NAME[b]);
+        say(proj.trk[AUX_BRAIN].par[q] & bit ? "LFO ON" : "LFO OFF", TRACK_NAME[b]);
         return;
     }
     if (p == P_ARRANGE || p == P_SONG) {
@@ -1869,7 +1869,7 @@ static void key_down(int k)
                 song_t *sg = &pats.song;
                 int at = ui.name_slot < sg->len ? ui.name_slot + 1 : sg->len;   /* after the slot picked (or at the end) */
                 if (sg->len >= NSONG) {
-                    say_no("SONG FULL", "64 slots");
+                    say_no("SONG FULL", "64 slots at most");
                     return;
                 }
                 undo_arr();
@@ -1968,7 +1968,7 @@ static void key_down(int k)
             if (!st->len)
                 st->len = 4;
             ui.held_used = 1;
-            say(TRACK_NAME[b], m >> b & 1u ? "weaves here" : "not here");
+            say(TRACK_NAME[b], m >> b & 1u ? "added to step" : "removed from step");
             mark_dirty();
         }
         return;
@@ -2026,8 +2026,8 @@ static void key_down(int k)
                 }
             ui.kmode[k] = KM_STEPSOUND;
             ui.held_used = 1;
-            say(DL_SOUND_NAME[b], ui.held & (ui.held - 1u) ? (on ? "on the steps" : "off the steps")
-                                                              : on ? "on the step" : "off the step");
+            say(DL_SOUND_NAME[b], ui.held & (ui.held - 1u) ? (on ? "added to steps" : "removed from steps")
+                                                              : on ? "added to step" : "removed from step");
             mark_dirty();
             return;
         }
@@ -2087,7 +2087,7 @@ static void key_down(int k)
             trk_pat(t, wv_from(trk) - 1, wv_pat(trk));
             say("WOVEN IN", t);
         } else
-            say("NO WEAVE", TRACK_NAME[trk]);
+            say("WEAVE OFF", TRACK_NAME[trk]);
         return;
     }
     if (p == P_THROWS) {                         /* the throws' page: the keys fire them (punch_key) */
@@ -2103,7 +2103,7 @@ static void key_down(int k)
         if (b >= 0 && b < NTRK) {
             ui.kmode[k] = KM_ROUTE;
             set_tp(b, TP_BRAIN, proj.trk[b].par[TP_BRAIN] ? 0 : 1);
-            say(TRACK_NAME[b], proj.trk[b].par[TP_BRAIN] ? "follows" : "on its own");
+            say(TRACK_NAME[b], proj.trk[b].par[TP_BRAIN] ? "follows conductor" : "not following");
         }
         return;
     }
@@ -2815,7 +2815,7 @@ static void dl_cap_say(int trk, int q, int time, int fine)
     if (!h)
         return;
     dl_name(s_cat(t, "CAPPED AT "), fx_delay_div(time), h);
-    say_no(t, h > ht ? "FREE AN FX" : "SLOW TEMPO");
+    say_no(t, h > ht ? "REMOVE AN EFFECT" : "LOWER THE TEMPO");
 }
 static void slot_turn(int pg, int j, int32_t e)
 {
@@ -3042,7 +3042,7 @@ static void mod_knob(int k, int32_t e)
         hi = mod_hi(tg, p);
         if (!(seq.rec && playing())) {           /* (setting a value, not playing the parameter) */
             if ((st = mod_tap_step(l)) < 0) {
-                say_no("HOLD A STEP", "or tap one");
+                say_no("HOLD A STEP", "or tap one first");
                 return;
             }
             n = L->val[st] == LOCK_NONE ? mod_val(tg, p) : L->val[st];
@@ -3073,7 +3073,7 @@ static void mod_step_tap(int w)
     char a[16], t[32];
     lane_t *L;
     if (l < 0) {
-        say_no("NO LANE", "SEL to add one");
+        say_no("NO LANE", "press SEL to add one");
         return;
     }
     if (st >= pats.mod[mod_pat_now()].len)
@@ -3084,7 +3084,7 @@ static void mod_step_tap(int w)
     num_s((uint32_t)st + 1u, s_cat(a, "STEP "));
     if (L->val[st] != LOCK_NONE) {
         L->val[st] = LOCK_NONE;
-        say(a, "no value");
+        say(a, "value cleared");
     } else {
         knob_t kv0;
         memset(&kv0, 0, sizeof kv0);
@@ -3105,7 +3105,7 @@ static void mod_clear_held(void)                 /* SEL with steps held: their v
             pats.lane[l].val[step_shown(i) % NSTEP] = LOCK_NONE;
     ui.held_used = 1;
     mod_edited();
-    say("CLEARED", "the steps' values");
+    say("CLEARED", "step values");
 }
 static void mod_select_lane(int l)               /* lane l (a pool index) the one picked */
 {
@@ -3121,11 +3121,11 @@ static int mod_add(int tg, int p)
     const int l = mod_lane_add(pats.lane, mod_pat_now(), tg, p, LS_SMOOTH);   /* (a new lane: smooth) */
     char t[24];
     if (l == -2) {
-        say_no("EIGHT LANES", "a pattern has no more");
+        say_no("EIGHT LANES", "the most per pattern");
         return 0;
     }
     if (l < 0) {
-        say_no("LANES FULL", "locks and lanes: 96");
+        say_no("LANES FULL", "96 locks and lanes at most");
         return 0;
     }
     mod_select_lane(l);
@@ -3394,7 +3394,7 @@ static void presets(int32_t e)
                                                   * ease out, smooth) */
         const int l = mod_lane_now();
         if (l < 0)
-            say_no("NO LANE", mod_none() ? "KNOB 1 picks a pattern" : "SEL to add one");
+            say_no("NO LANE", mod_none() ? "turn KNOB 1 for a pattern" : "press SEL to add one");
         else
             mod_set_shape(l, (lane_shape(&pats.lane[l]) + (d < 0 ? NLS - 1 : 1)) % NLS);
         break;
@@ -3647,7 +3647,7 @@ static void list_change_do(int32_t e)
             theme_step(d);
             mark_dirty();
             break;
-        case A_LARGE_TYPE:                       /* ("on: reinstall" while L's data is missing: drawn from B) */
+        case A_LARGE_TYPE:                       /* ("on (reinstall)" while L's data is missing: drawn from B) */
             large_type_set(d > 0);
             mark_dirty();
             break;
@@ -3747,7 +3747,7 @@ static void list_change_do(int32_t e)
                 mark_dirty();
                 if (!playing() && proj_slot < NPROJ)
                     save_project(proj_slot);
-                say(d > 0 ? "CPU 396 MHz" : "CPU 360 MHz", (d > 0) == plat_cpu_396() ? "as now" : "after a restart");
+                say(d > 0 ? "CPU 396 MHz" : "CPU 360 MHz", (d > 0) == plat_cpu_396() ? "in use now" : "after a restart");
             }
             break;
         default: break;
@@ -3949,7 +3949,7 @@ static void weave_key(int k, int on)
         ui.wv_held &= (uint16_t)~m;
     seq.wv_live = (uint16_t)(ui.wv_held | ui.wv_latched);
     if (on && !wv_from(w))
-        say_no(TRACK_NAME[w], "set one on its ARP's Weave");
+        say_no(TRACK_NAME[w], "set Weave on the ARP page");
 }
 static void weave_set(int t, int from, int pat, int rule)
 {
@@ -4401,7 +4401,7 @@ static int save_project(int slot)
 {
     int rc;
     if (playing() && slot != proj_slot) {
-        say_no("STOP FIRST", "to change slots");
+        say_no("STOP FIRST", "to switch projects");
         return -1;
     }
     if (seq.rec || seq.rec_wait) {    /* a recording writes the patterns while they are packed: the copy would not match its CRC */
@@ -4612,7 +4612,7 @@ static void bt_row(void)                         /* a device's row, SEL (or SAVE
         if (btdev_save() == BTDEV_CONNECTING)
             say("CONNECTING", btdev_name());
         else
-            say_no("NO DEVICE", "look again");
+            say_no("NO DEVICE", "search again");
         return;
     }
     bt_keep(1);
@@ -4668,7 +4668,7 @@ static void bt_poll(void)
         else if (st == PLAT_BTA_REFUSED)
             say_no("BT AUDIO", "refused");
         else if (st == PLAT_BTA_FAILED && (bt_linking(bt.was) || bt.was == PLAT_BTA_STREAMING))
-            say_no("BT AUDIO", bt.was == PLAT_BTA_STREAMING ? "lost" : "no answer");
+            say_no("BT AUDIO", bt.was == PLAT_BTA_STREAMING ? "connection lost" : "no answer");
         bt.was = (uint8_t)st;
     }
     btdev_page(up == 2);                         /* the MIDI devices: looked for while their list is up */
@@ -4730,7 +4730,7 @@ static void action_run(int a)
     case A_MOD_ADD: {
         int pg, p = mod_pick_param(&pg);
         if (p < 0)
-            say_no("NO KNOB", "pick a page and a knob");
+            say_no("NO KNOB", "choose a page and a knob");
         else
             mod_add(mod_pick_tgt(), p);
         break;
@@ -4743,7 +4743,7 @@ static void action_run(int a)
     case A_MOD_LEARN: case A_MOD_TLEARN:          /* the next knob turned by hand: a new lane's target, or the
                                                   * lane picked's */
         ui.mod_learn = a == A_MOD_LEARN ? 1 : 2;
-        say("LEARN", "turn the knob, anywhere");
+        say("LEARN", "turn a knob on any page");
         break;
     case A_CLEAR_NOTES:
         if (sel_trk() == AUX_WEAVE) {            /* WEAVE: the scene's weave pattern, empty */
@@ -4828,7 +4828,7 @@ static void action_run(int a)
             return;
         }
         if (sg->len >= NSONG) {
-            say_no("SONG FULL", "64 slots");
+            say_no("SONG FULL", "64 slots at most");
             return;
         }
         undo_arr();
@@ -4898,7 +4898,7 @@ static void action_run(int a)
     case A_REMOVE_NOTE: act_remove_note(lst.sel); break;
     case A_INSERT_SLOT:
         if (sg->len >= NSONG) {
-            say_no("SONG FULL", "64 slots");
+            say_no("SONG FULL", "64 slots at most");
             return;
         }
         undo_arr();
@@ -4961,7 +4961,7 @@ static void action_run(int a)
             BTA(hangup)();                       /* (looking ends the link: the radio does one or the other) */
         BTA(on)(1);
         BTA(scan)(1);
-        say("LOOKING", "for headphones, speakers");
+        say("LOOKING", "for headphones or speakers");
         return;
     case A_BT_FORGET: {
         char q[32], nm[17];
@@ -5004,7 +5004,7 @@ static void save_key(int k)
         return;
     }
     if (w >= NPROJ) {
-        say_no("THREE SLOTS", "white keys 1 to 3");
+        say_no("THREE PROJECTS", "use white keys 1 to 3");
         return;
     }
     act_save_slot(w);
@@ -5867,25 +5867,25 @@ static void speak_dump(void)
 {
     static const char *const MSG[][2] = {
         {"SAVED", 0}, {"NOT SAVED", "flash error 7"}, {"UNDO", "T1 P1"}, {"REDO", "T1 P1"}, {"NOTHING TO UNDO", 0},
-        {"NOTHING TO REDO", 0}, {"COUNT-IN", "then recording"}, {"RECORDING", "latched"}, {"RECORDING", "on the first note"}, {"SOLO", "T1"}, {"PLAY FROM BAR", "2"},
+        {"NOTHING TO REDO", 0}, {"COUNT-IN", "then recording"}, {"RECORDING", "press REC to stop"}, {"RECORDING", "play a note to start"}, {"SOLO", "T1"}, {"PLAY FROM BAR", "2"},
         {"SOLO OFF", 0}, {"RECORDING", "play to start"},
-        {"RECORD OFF", 0}, {"STEP RECORD", "play keys to write"},
+        {"RECORD OFF", 0}, {"STEP RECORD", "play to add notes"},
         {"LENGTH", "to step 4"}, {"NUDGE", "+2"},
-        {"NO LANE LEFT", "clear locks first"}, {"LOCKS CLEARED", 0}, {"NEW", "S3"}, {"MUTED", "T1"}, {"UNMUTED", "T1"},
+        {"NO LANE LEFT", "clear locks first"}, {"LOCKS CLEARED", 0}, {"NEW SCENE", "S3"}, {"MUTED", "T1"}, {"UNMUTED", "T1"},
         {"INSERTED", "S2"}, {"T3", 0}, {"SOUND", "snare"}, {"KEY", "snare"}, {"SCALE", "1/2"}, {"BAR", "2"}, {"CURSOR", "5"},
         {"OCTAVE", "+1"}, {"PRESET", "U3 knit"}, {"EFFECT", "delay"}, {"CLEARED", "notes"}, {"COPIED", "pattern"},
         {"PASTED", "pattern"}, {"WOVEN", "copied rhythm"}, {"ROTATED", "forward"}, {"DUPLICATED", "bar"}, {"NO ROOM", "four bars at most"},
-        {"SCRAMBLED", 0}, {"PRESET SAVED", "U2"}, {"RESET", "knit"}, {"SONG FULL", "64 slots"}, {"NO SLOT HERE", 0},
+        {"SCRAMBLED", 0}, {"PRESET SAVED", "U2"}, {"RESET", "knit"}, {"SONG FULL", "64 slots at most"}, {"NO SLOT HERE", 0},
         {"NO SONG", "press a white key"}, {"LOADED", "slot 2"}, {"EMPTY SLOT", "defaults loaded"}, {"OLD FORMAT", "defaults loaded"},
-        {"NEW PROJECT", "unsaved"}, {"RANDOMIZED", "T2 to T8"}, {"SCENE IN USE", "pick another first"}, {"ALL NOTES OFF", 0},
-        {"STOP FIRST", "to change slots"}, {"THREE SLOTS", "white keys 1 to 3"}, {"ENGINE", "jacquard"}, {"LIST", "nothing here"},
-        {"DELETED", "slot"}, {"REMOVED", 0}, {"NO EFFECT YET", "play a key on EDIT"}, {"NO SEGMENT YET", "play a key on EDIT"},
-        {"snare", "on the step"}, {"snare", "off the step"}, {"T2", "follows"}, {"T2", "on its own"},
-        {"BT AUDIO", "refused"}, {"BT AUDIO", "lost"}, {"BT AUDIO", "no answer"}, {"CONNECTING", "Speaker"},
-        {"CONNECTED", 0}, {"NO ANSWER", 0}, {"DEVICE LOST", 0}, {"DISCONNECTED", 0}, {"FORGOTTEN", "Speaker"},
-        {"NO DEVICE", "computer connected"}, {"NO DEVICE", "look again"}, {"LOOKING", "for headphones, speakers"},
-        {"PIN", "0 4 2 6 1 3"}, {"BT MIDI", "on"}, {"BT MIDI", "off"}, {"BT MIDI OFF", "turn it on first"}, {"looking for devices...", 0}, {"pick one and press SEL", 0},
-        {"pick one and press SEL", 0}, {"none found. In pairing mode?", 0}, {"Press SEL to disconnect", 0},
+        {"NEW PROJECT", "unsaved"}, {"RANDOMIZED", "T2 to T8"}, {"SCENE IN USE", "choose another first"}, {"ALL NOTES OFF", 0},
+        {"STOP FIRST", "to switch projects"}, {"THREE PROJECTS", "use white keys 1 to 3"}, {"ENGINE", "jacquard"}, {"LIST", "nothing here"},
+        {"DELETED", "slot"}, {"REMOVED", 0}, {"NO EFFECT YET", "choose one on EDIT first"}, {"NO SEGMENT YET", "choose one on EDIT first"},
+        {"snare", "added to step"}, {"snare", "removed from step"}, {"T2", "follows conductor"}, {"T2", "not following"},
+        {"BT AUDIO", "refused"}, {"BT AUDIO", "connection lost"}, {"BT AUDIO", "no answer"}, {"CONNECTING", "Speaker"},
+        {"CONNECTED", 0}, {"NO ANSWER", 0}, {"CONNECTION LOST", 0}, {"DISCONNECTED", 0}, {"FORGOTTEN", "Speaker"},
+        {"NO DEVICE", "computer connected"}, {"NO DEVICE", "search again"}, {"LOOKING", "for headphones or speakers"},
+        {"PIN", "0 4 2 6 1 3"}, {"BT MIDI", "on"}, {"BT MIDI", "off"}, {"BT MIDI OFF", "turn it on first"}, {"looking for devices...", 0}, {"choose one and press SEL", 0},
+        {"choose one and press SEL", 0}, {"none found. Turn on pairing", 0}, {"Press SEL to disconnect", 0},
         {"connecting...", 0}, {"looking for MIDI devices...", 0}, {"none found yet. Is it on?", 0}};
     static const char *const ASK[] = {"CLEAR SCENE 3?", "REPLACE USER PRESET 2?", "REPLACE PROJECT 2?", "REPLACE KIT K2?",
                                       "LOSE UNSAVED CHANGES?", "NEW PROJECT?", "CLEAR THE SONG?",

@@ -2,7 +2,7 @@
 wait 300
 turn ALGO 1
 expect trk 2
-knob 2 player rand
+knob 2 player random
 expect par2.player 4
 tap ARP
 expect page Players

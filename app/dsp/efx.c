@@ -20,7 +20,7 @@ const char *const EFG_NAME[NEFG] = {"", "dirt", "color", "movement", "space"};
 enum { W_NONE, W_AMOUNT, W_TONE, W_DISTORT, W_FILTER, W_LEVEL, W_BIAS, W_WHICH, W_DEPTH, W_RATIO, W_PIVOT, W_TILT, W_RATE,
        W_BITS, W_SMOOTH, W_WIDTH, W_PAN, W_FREQ, W_FEEDBACK, W_VIBRATO, W_MODE, W_SENSE, W_RESO, W_DECAY, W_TIME,
        W_REPEATS, W_FINE, W_WOBBLE, W_SMEAR, W_SIZE, W_DAMP, W_TYPE, NW };
-static const char *const WORD[NW] = {"-", "amount", "tone", "distort", "filter", "level", "bias", "which", "depth", "ratio",
+static const char *const WORD[NW] = {"-", "amount", "tone", "distort", "filter", "level", "bias", "bits/rate", "depth", "ratio",
                                      "pivot", "tilt", "rate", "bits", "smooth", "width", "pan", "freq", "feedback",
                                      "vibrato", "mode", "sense", "reso", "decay", "time", "repeats", "fine", "wobble",
                                      "smear", "size", "damp", "type"};

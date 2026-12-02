@@ -34,7 +34,7 @@ shot proj_song.png
 # RANDOMIZE PRESETS (after NEW PROJECT on GLO's list), asked first: T2 a bass, mono (with the simulator's clock: voile's,
 # made mono); T3 polyphonic; T5 a lead (here an acid lead, mono by its nature, its mode left as it is)
 tap SEL
-row RANDOMIZE PRESETS
+row RANDOMIZE SOUNDS
 tap SEL
 wait 100
 shot proj_random_ask.png

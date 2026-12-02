@@ -17,7 +17,7 @@ wait 400
 said TEMPO
 tapkey w1
 wait 300
-said NEW S2
+said NEW SCENE S2
 tap SEQ
 wait 400
 tapkey w0

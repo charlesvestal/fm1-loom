@@ -395,7 +395,7 @@ projnew
 expect trk 1
 tap EDIT
 turn SELECT 1
-expect page Key
+expect page Sound
 tapkey b1
 wait 20
 ccreset
@@ -473,7 +473,7 @@ expect page Mix
 turn SELECT 8
 expect page Setup
 tap SEL
-row SCENES OUT
+row PROGRAM CHANGE OUT
 turn ALGO 1
 tap HOME
 turn SELECT -8

@@ -194,7 +194,7 @@ param 3 1 40
 wait 1500
 listen
 where
-said slice none, start none, fine none, zoom none. stopped, tempo 120, scene 1. empty: fill it on the samples page
+said slice none, start none, fine none, zoom none. stopped, tempo 120, scene 1. load a sample on the samples page
 expect sel 0
 shot missing.png
 spin K2 1
@@ -212,13 +212,13 @@ said NO SAMPLE
 expect cutlane 3 5
 key 2 up
 tap SEL
-row START FROM
+row EVEN SLICES
 tap SEL
 wait 60
 said NO SAMPLE
 # (its own points are the other sample's: they can still be removed only with it)
 tap SEL
-row USE SAMPLE'S POINTS
+row USE SAMPLE'S SLICES
 tap SEL
 wait 60
 said NO SAMPLE
@@ -247,7 +247,7 @@ spin K2 1
 wait 60
 said SAMPLE TOO SHORT
 tap SEL
-row START FROM
+row EVEN SLICES
 tap SEL
 wait 60
 said SAMPLE TOO SHORT
@@ -255,20 +255,20 @@ expect lanes 1
 param 3 1 19
 spin K2 1
 wait 60
-said TOO SHORT use START FROM 4
+said TOO SHORT set EVEN SLICES to 4
 tap SEL
-row ADD POINT
+row SPLIT SLICE
 tap SEL
 wait 60
-said TOO SHORT use START FROM 4
+said TOO SHORT set EVEN SLICES to 4
 tap SEL
-row START FROM
+row EVEN SLICES
 turn ALGO 1
 tap SEL
 wait 60
 said SAMPLE TOO SHORT
 tap SEL
-row START FROM
+row EVEN SLICES
 turn ALGO -1
 tap SEL
 wait 60
@@ -276,7 +276,7 @@ said 4 SLICES
 expect cuts 3 4
 expect cutsrc 3 track
 tap SEL
-row ADD POINT
+row SPLIT SLICE
 tap SEL
 wait 60
 said SLICE TOO SHORT to split
@@ -298,7 +298,7 @@ tap OCT-
 expect cuts 3 2
 tap OCT-
 wait 60
-said CAN'T REMOVE 2 slices at least
+said CAN'T MERGE need 2 slices
 expect cuts 3 2
 expect sel 2
 key 6 up
@@ -307,7 +307,7 @@ wait 40
 expect sel 1
 tap OCT-
 wait 60
-said CAN'T REMOVE slice 1
+said CAN'T MERGE slice 1
 expect cuts 3 2
 key 7 up
 wait 300

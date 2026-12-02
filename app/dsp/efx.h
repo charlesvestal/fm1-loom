@@ -43,7 +43,7 @@ float efx_lfo_hz(int v, float bpm);          /* an EK_SYNC knob (the LFO's rate)
  * A slot takes a contiguous run of blocks, first fit, when its effect needs memory (efx_need: by the effect, the
  * reverb's mode and the place: a send's chorus and lofi lines are longer, for its lag; a track's delay and reverb keep
  * their states at the start of theirs, efx_big_t), given back when the effect changes; a slot that finds none passes
- * dry ("not playing: memory full"). Whoever holds memory keeps it: a slot asking finds its run where no other holds
+ * dry ("memory full, so it's silent"). Whoever holds memory keeps it: a slot asking finds its run where no other holds
  * (the pages offer only what would: engine_fits). Those waiting: the sends first, then the master's slot (the
  * engine's, each block: efx_send_used), then the tracks in order, slot 1 then 2 (synth.c); a project loaded starts the
  * pool over in that order. 78 blocks (61 until 2026-11-25, the SRAM won back since): the

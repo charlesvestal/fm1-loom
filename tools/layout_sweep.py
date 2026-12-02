@@ -85,9 +85,9 @@ for smp, edits in ((20, ["", "cuts 3 add 1", "cuts 3 even 2", "cuts 3 even 32"])
         for sel in ("turn K1 1", "turn K1 3", "turn K1 40"):
             L += [x for z in range(5) for x in ("wait 40", "turn K4 1")] + [sel, "turn K4 -9", "wait 40"]
         L += ["key w4 down", "wait 60", "tap OCT+", "wait 60", "tap OCT-", "wait 60", "key w4 up", "turn K2 2", "wait 60",
-              "turn K1 -40", "tap SEL", "wait 60", "row REMOVE POINT", "tap SEL", "wait 60", "turn K3 1", "wait 60",
-              "press HOME", "turn K2 1", "wait 40", "release HOME", "tap SEL", "row USE SAMPLE'S POINTS", "tap SEL",
-              "wait 60", "tap SEL", "row USE SAMPLE'S POINTS", "tap SEL", "wait 60", "turn K1 1", "press HOME", "turn K2 1",
+              "turn K1 -40", "tap SEL", "wait 60", "row MERGE SLICE", "tap SEL", "wait 60", "turn K3 1", "wait 60",
+              "press HOME", "turn K2 1", "wait 40", "release HOME", "tap SEL", "row USE SAMPLE'S SLICES", "tap SEL",
+              "wait 60", "tap SEL", "row USE SAMPLE'S SLICES", "tap SEL", "wait 60", "turn K1 1", "press HOME", "turn K2 1",
               "wait 40", "release HOME"]
     for b in ("EDIT", "OCT+", "OCT-", "SEL", "SAVE"):
         L += [f"press {b}", "wait 1000", f"release {b}", "wait 40"]
