@@ -300,6 +300,8 @@ typedef struct {
     uint8_t countin_six;
     uint8_t bar_fresh;                /* the bar count just restarted: the next sixteenth is not a bar's end */
     uint16_t to_change;               /* sixteenths to the next scene change, this one counted (0 none): FILL, LAST */
+    volatile uint8_t rise_kind;       /* the riser (a song slot's RISE and TAIL): 0 none, 1 rising, 2 its tail */
+    volatile uint16_t rise_at, rise_len;   /* the sixteenths of it gone (this one's start) and its length */
     volatile uint8_t cl_on, cl_slot, cl_lead;   /* looping a change (seq_loop_change): on, the song's slot it goes
                                        * into, the bars before it */
     uint8_t cl_left;                  /* the loop's bar lines to come before it jumps back */

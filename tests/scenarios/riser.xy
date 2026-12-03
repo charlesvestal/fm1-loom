@@ -1,0 +1,37 @@
+# a riser into a song slot: RISER and RISER TAIL on HOME's list for the slot picked; the slot's tile marked. The song
+# S1 2 bars, S2 2 bars: a 1-bar riser into slot 2 rises through bar 2, its tail (a beat) at slot 2's start
+wait 300
+master 0
+bpm 120
+wait 50
+hits 1 1 1 x...x...x...x...
+scenedef 1 1 1 1 1 1 1 1 1 1
+scenedef 2 1 1 1 1 1 1 1 1 1
+song 1:2 2:2
+songloop 0
+tap HOME
+tap HOME
+expect page Song
+turn K1 1
+wait 50
+tap SEL
+row RISER
+turn ALGO 1
+wait 50
+shot riser_list.png
+row RISER TAIL
+turn ALGO 1
+tap SEL
+wait 50
+shot riser_tile.png
+turn K1 -1
+tap PLAY
+wait 100
+expect rise 0
+wait 2000
+expect rise 1
+wait 1950
+expect rise 2
+wait 600
+expect rise 0
+tap PLAY

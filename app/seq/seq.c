@@ -1756,6 +1756,48 @@ static uint32_t to_change(const seq_t *s)
     return 0;
 }
 
+/* the riser, once a sixteenth: rising into the nearest slot ahead with a RISE whose bars reach here, else the tail of
+ * the slot playing (from its start, if it has a riser) */
+static void riser_plan(seq_t *s)
+{
+    static const uint8_t RISE_SIX[NRISE] = {0, 16, 32, 64}, TAIL_SIX[NTAIL] = {0, 4, 16, 32};
+    const song_t *sg = &s->P->song;
+    int k, j, n;
+    uint32_t left, rep, gone;
+    s->rise_kind = 0;
+    if (!song_plays(s))
+        return;
+    k = s->song_pos < sg->len ? s->song_pos : 0;
+    rep = sg->slot[k].rep ? sg->slot[k].rep : 1u;
+    left = (s->song_rep > 1 ? s->song_rep - 1u : 0u) * 16u + 16u - (s->step_tick & 15u);   /* (to slot k's end, this one
+                                                                                             * counted) */
+    gone = rep * 16u > left ? rep * 16u - left : 0u;                  /* (since its start, before this one) */
+    for (j = k, n = 0; n < sg->len; n++) {
+        uint32_t len, r;
+        if (++j >= sg->len) {
+            if (!sg->loop)
+                break;
+            j = 0;
+        }
+        len = RISE_SIX[sg->slot[j].rise];
+        if (len && left <= len) {
+            s->rise_at = (uint16_t)(len - left);
+            s->rise_len = (uint16_t)len;
+            s->rise_kind = 1;
+            return;
+        }
+        r = sg->slot[j].rep ? sg->slot[j].rep : 1u;
+        if (left + r * 16u > 64u)
+            break;
+        left += r * 16u;
+    }
+    if (sg->slot[k].rise && gone < TAIL_SIX[slot_tail(&sg->slot[k])]) {
+        s->rise_at = (uint16_t)gone;
+        s->rise_len = TAIL_SIX[slot_tail(&sg->slot[k])];
+        s->rise_kind = 2;
+    }
+}
+
 /* looping a change: the slot the loop starts in and the bars already gone in it (*from, *bars_in); its length in bars
  * (0: nothing to loop). The lead-in counts back across slots (past the first: from the song's end, if it loops);
  * the bars after the change end with the song, if it ends first */
@@ -3612,6 +3654,7 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
     int t;
     s->playing = 0;
     s->cl_on = 0;
+    s->rise_kind = 0;
     s->count_in = 0;
     s->rec_wait = 0;
     for (t = 0; t < NSEQT; t++) {
@@ -3775,6 +3818,7 @@ static void six_tick(seq_t *s, const seq_sink_t *o)
         uint32_t tc = to_change(s);
         s->to_change = (uint16_t)(tc > 0xFFFFu ? 0xFFFFu : tc);
     }
+    riser_plan(s);
     mod_tick(s, s->step_tick && !(s->step_tick & 15u), o);
     s->bar_fresh = 0;
     s->bar16 = (uint8_t)(s->bar_six & 15);

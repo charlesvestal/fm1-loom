@@ -1560,6 +1560,76 @@ static void mst_finish(void)
     for (; mst_modm; mst_modm &= mst_modm - 1u)           /* and the MOD track's values */
         master_set(MST, __builtin_ctz(mst_modm), mst_modv[__builtin_ctz(mst_modm)]);
 }
+/* the riser (a song slot's RISE and TAIL, seq.c riser_plan): noise through a band-pass, rising evenly in dB (-40 to 0)
+ * and in pitch (250 Hz to 12 kHz) to the slot's start, then its tail falling to silence with the band closing; into the
+ * melodic bus (after its filter) and, rising with it, FX II. Its place in the rise or tail runs on by the samples and
+ * is held to the sequencer's sixteenth; the band's coefficients every 16 samples. A tail only after a rise */
+#define RS_LEVEL 0.35f                                    /* its top, into the melodic bus */
+#define RS_SEND 0.5f                                      /* into FX II at its top */
+static struct { float p, ic1, ic2, gain; uint32_t rnd; uint8_t kind; } rs;
+static void riser_run(float *l, float *r, float *snd, uint32_t n)
+{
+    int kind = seq.playing ? seq.rise_kind : 0;
+    uint32_t i, j;
+    float len = (float)(seq.rise_len ? seq.rise_len : 1u), six = 44100.0f * 15.0f / seq_tempo(&seq);
+    float lo = (float)seq.rise_at / len, hi = ((float)seq.rise_at + 1.0f) / len, dp = 1.0f / (six * len);
+    float ic1 = rs.ic1, ic2 = rs.ic2, gain = rs.gain;
+    uint32_t rnd = rs.rnd ? rs.rnd : 0x2545F491u;
+    if (kind == 2 && rs.kind == 0)                        /* (a tail with no rise before it: none) */
+        kind = 0;
+    if (!kind && gain < 1e-5f) {
+        rs.kind = 0;
+        rs.gain = 0.0f;
+        rs.ic1 = rs.ic2 = 0.0f;
+        return;
+    }
+    if (kind != rs.kind)                                  /* (a rise, or its tail, from its place now) */
+        rs.p = lo;
+    rs.kind = (uint8_t)kind;
+    for (i = 0; i < n; i += 16) {
+        uint32_t m = n - i < 16u ? n - i : 16u;
+        float p = rs.p, db, hz, g, k = 0.6f, a1, a2, a3, want, step, send;
+        if (p < lo) p = lo;
+        if (p > hi) p = hi;
+        if (p > 1.0f) p = 1.0f;
+        if (kind == 1) {
+            db = -40.0f + 40.0f * p;
+            hz = 250.0f * fm_exp2f(p * 5.585f);           /* (x48: 12 kHz) */
+            send = RS_SEND * p;
+        } else {
+            db = -60.0f * p;
+            hz = 12000.0f * fm_exp2f(-p * 5.585f);
+            send = RS_SEND * (1.0f - p);
+        }
+        want = kind ? RS_LEVEL * fm_db2lin(db) : 0.0f;
+        step = (want - gain) / (float)m;
+        g = fm_tanf(3.14159265f * hz / 44100.0f);
+        a1 = 1.0f / (1.0f + g * (g + k));
+        a2 = g * a1;
+        a3 = g * a2;
+        for (j = 0; j < m; j++) {
+            float x, v1, v2, v3, y;
+            rnd = rnd * 1664525u + 1013904223u;
+            x = (float)(int32_t)rnd * (1.0f / 2147483648.0f);
+            v3 = x - ic2;
+            v1 = a1 * ic1 + a2 * v3;
+            v2 = ic2 + a2 * ic1 + a3 * v3;
+            ic1 = 2.0f * v1 - ic1;
+            ic2 = 2.0f * v2 - ic2;
+            gain += step;
+            y = k * v1 * gain;                            /* (k: the band's peak at unity) */
+            l[i + j] += y;
+            r[i + j] += y;
+            snd[i + j] += y * send;
+        }
+        rs.p = p + dp * (float)m;
+    }
+    rs.ic1 = fm_flush(ic1);
+    rs.ic2 = fm_flush(ic2);
+    rs.gain = gain;
+    rs.rnd = rnd;
+}
+
 static void render_sub(uint32_t n, uint32_t at)
 {
     uint32_t arg = n & 0xFFu, pt, ps;
@@ -1669,6 +1739,8 @@ static void render_sub(uint32_t n, uint32_t at)
         add_in(s2, mix_r + at, n);
         PD_LAP(PD_MELF, ps);
     }
+    if (seq.rise_kind || rs.kind || rs.gain != 0.0f)
+        riser_run(mel_l, mel_r, s2, n);                   /* the riser: after the melodic filter, into FX II */
     for (t = 0; t < NTRK; t++)                            /* the synth's meters, into the common ones */
         if (!eng_drum[t]) {
             float v = (float)synth_peak[t] * (1.0f / 16383.5f);

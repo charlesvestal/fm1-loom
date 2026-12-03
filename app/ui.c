@@ -1894,6 +1894,8 @@ static void key_down(int k)
                     sg->slot[i] = sg->slot[i - 1];
                 sg->slot[at].scene = (uint8_t)(ui.scene_pg * 16 + w);
                 sg->slot[at].rep = at ? sg->slot[at - 1].rep : SONG_REP_DEF;   /* the slot before's bars (the first: 4) */
+                sg->slot[at].rise = 0;
+                slot_tail_set(&sg->slot[at], 0);
                 sg->len++;
                 song_edited(at, 1);
                 ui.name_slot = (uint8_t)at;              /* the knobs on the slot just added: its bars next */
@@ -3660,6 +3662,17 @@ static void list_change_do(int32_t e)
             proj.rsv[0] = (uint8_t)clampi(count_in() + d, 0, NCIN - 1);
             mark_dirty();
             break;
+        case A_RISE: case A_TAIL:                /* the slot picked's riser, its tail */
+            if (ui.name_slot < pats.song.len) {
+                song_slot_t *sl = &pats.song.slot[ui.name_slot];
+                undo_arr();
+                if (lst.row[lst.sel].id == A_RISE)
+                    sl->rise = (uint8_t)clampi(sl->rise + d, 0, NRISE - 1);
+                else
+                    slot_tail_set(sl, clampi(slot_tail(sl) + d, 0, NTAIL - 1));
+                mark_dirty();
+            }
+            break;
         case A_LOOP_LEAD:                        /* (2, 4, 8 bars; not saved) */
             loop_lead = (uint8_t)(d > 0 ? (loop_lead < 8 ? loop_lead * 2 : 8) : (loop_lead > 2 ? loop_lead / 2 : 2));
             break;
@@ -4917,7 +4930,7 @@ static void action_run(int a)
     case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_SCENES_OUT: case A_MIDI_CC: case A_USB_HOST:
     case A_KIT_FILTER:
     case A_CC_IN: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
-    case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD:
+    case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD: case A_RISE: case A_TAIL:
     case A_ME_TGT1: case A_ME_SUS1: case A_ME_LOOP1: case A_ME_TGT2: case A_ME_SUS2: case A_ME_LOOP2:
         return;   /* (ALGORITHM sets them; SEL
                                                                                     * leaves the list) */
@@ -4932,6 +4945,8 @@ static void action_run(int a)
             sg->slot[i] = sg->slot[i - 1];
         sg->slot[cur].scene = (uint8_t)cur_scene();
         sg->slot[cur].rep = cur ? sg->slot[cur - 1].rep : SONG_REP_DEF;
+        sg->slot[cur].rise = 0;
+        slot_tail_set(&sg->slot[cur], 0);
         sg->len++;
         song_edited(cur, 1);
         ui.name_slot = (uint8_t)cur;

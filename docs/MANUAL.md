@@ -1141,6 +1141,13 @@ hear each edit on the next time around. Notes still held end when the loop goes 
 on. To loop 2 or 8 bars before the change instead, set LOOP LEAD-IN in the **SEL** list. Before the first slot, the
 loop takes its bars from the end of the song if the song loops; if it doesn't, the loop plays only the first 2 bars.
 
+A slot can have a riser: noise that rises in pitch and level into the slot's first beat. Select the slot and set RISER
+in the **SEL** list to 1, 2 or 4 bars. RISER TAIL sets what happens after the change: the riser stops at once (cut),
+or falls away over a beat, a bar or 2 bars as its sound closes down. The riser also feeds FX II more and more as it
+rises, so set FX II to a reverb for it to wash out. A slot with a riser shows a small rising mark at its left. When
+two risers overlap, the one into the nearer slot plays. Risers play in the song, and in a loop of the change, so you
+can hear one as often as you like while you set it.
+
 ## The aux tracks
 
 Turn **ALGORITHM** past T8 to reach the aux tracks. Each one has its own page under **EDIT** and its own steps

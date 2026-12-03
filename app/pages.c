@@ -330,7 +330,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
        A_MOD_LANE, A_MOD_REMOVE, A_MOD_CLEAR, A_MOD_TRK, A_MOD_PG, A_MOD_KNOB, A_MOD_ADD, A_MOD_LEARN,
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
-       A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
+       A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, A_RISE, A_TAIL, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
                                                      * set as A_SLOT_X* are) */   /* (A_SLOT_X*: a slot page's
                                                      * extras; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
 static const char *const ACTION_NAME[NACTIONS] = {
@@ -347,7 +347,7 @@ static const char *const ACTION_NAME[NACTIONS] = {
     "MOD VIEW", "CPU", "PROJ 1", "PROJ 2", "PROJ 3", "LANE", "REMOVE LANE", "CLEAR LANE", "TRACK", "PAGE", "KNOB",
     "ADD LANE", "LEARN", "SHAPE", "TARGET TRACK", "TARGET PAGE", "TARGET KNOB", "LEARN TARGET", "FX I", "FX II", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
     "TARGET", "RELEASE", "LOOP", "TARGET", "RELEASE", "LOOP", "SPLIT SLICE", "MERGE SLICE", "EVEN SLICES",
-    "USE SAMPLE'S SLICES", "MIDI CHANNEL", "LOOP LEAD-IN"};
+    "USE SAMPLE'S SLICES", "MIDI CHANNEL", "LOOP LEAD-IN", "RISER", "RISER TAIL"};
 _Static_assert(NPROJ == 3, "GLO's list: an action a slot (A_PROJ1..A_PROJ3)");
 static const char *const CLEAR_WHAT[3] = {"notes", "locks", "notes and locks"};
 /* a pick ALGORITHM sets at once (a setting: SEL only leaves the list), as against a choice SEL then carries out */
@@ -362,7 +362,7 @@ static int pick_sets(int a)
     case A_SCENE_AT: case A_AUTOSAVE: case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_SCENES_OUT: case A_MIDI_CC:
     case A_USB_HOST: case A_KIT_FILTER: case A_CC_IN: case A_MOD_VIEW: case A_CPU:
     case A_MOD_TRK: case A_MOD_PG: case A_MOD_KNOB: case A_MOD_KIND: case A_MOD_TTRK: case A_MOD_TPG: case A_MOD_TKNOB:
-    case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD:
+    case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD: case A_RISE: case A_TAIL:
         return 1;
     default:
         return 0;
@@ -401,6 +401,8 @@ static struct {
     } u;
 } undo LOOM_CR;
 enum { CK_PAT, CK_BAR, CK_STEP };
+static const char *const RISE_NAME[NRISE] = {"off", "1 bar", "2 bars", "4 bars"};   /* a song slot's riser (seq.c) */
+static const char *const TAIL_NAME[NTAIL] = {"cut", "1 beat", "1 bar", "2 bars"};
 static uint8_t loop_lead = 4;                    /* LOOP LEAD-IN: the bars before the change a loop of it plays
                                                  * (SEQ + PLAY on Song; 2, 4 or 8; not saved) */
 static uint8_t clip_ok, clip_trk, clip_pat, clip_kind, clip_from;   /* COPY PATTERN / BAR / STEP: which (CK_*: the
@@ -3678,6 +3680,12 @@ static void list_home(int keep)
             list_add(ACTION_NAME[A_PLAY_SONG], 0, LK_ACTION, A_PLAY_SONG);
             list_add(ACTION_NAME[A_LOOP_LEAD], loop_lead == 2 ? "2 bars" : loop_lead == 8 ? "8 bars" : "4 bars", LK_PICK,
                      A_LOOP_LEAD);
+            if (ui.name_slot < pats.song.len) {      /* the slot picked: a riser into it, its tail after */
+                const song_slot_t *sl = &pats.song.slot[ui.name_slot];
+                list_add(ACTION_NAME[A_RISE], RISE_NAME[sl->rise], LK_PICK, A_RISE);
+                if (sl->rise)
+                    list_add(ACTION_NAME[A_TAIL], TAIL_NAME[slot_tail(sl)], LK_PICK, A_TAIL);
+            }
             list_add(ACTION_NAME[A_INSERT_SLOT], 0, LK_ACTION, A_INSERT_SLOT);
             list_add(ACTION_NAME[A_DUP_SLOT], 0, LK_ACTION, A_DUP_SLOT);
             list_add(ACTION_NAME[A_DELETE_SLOT], 0, LK_ACTION, A_DELETE_SLOT);
@@ -4358,7 +4366,7 @@ static void draw_song(void)
     h = hash_u(h, (uint32_t)fill | (uint32_t)ui.scene_pg << 16 | (uint32_t)(seq.cl_on && playing()) << 24 |
                       (uint32_t)seq.cl_slot << 25);
     for (int i = top; i < top + 16 && i < sg->len; i++)
-        h = hash_u(h, sg->slot[i].scene | (uint32_t)sg->slot[i].rep << 8);
+        h = hash_u(h, sg->slot[i].scene | (uint32_t)sg->slot[i].rep << 8 | (uint32_t)sg->slot[i].rise << 16);
     if (!begin_main(h))
         return;
     if (!sg->len) {
@@ -4385,6 +4393,9 @@ static void draw_song(void)
         }
         num_s((uint32_t)sg->slot[i].scene + 1u, s_cat(t, "S"));
         cv_text(x + 6, y + 3, &FONT_B, t, K_TEXT);
+        if (sg->slot[i].rise)                        /* a riser into it: a wedge rising to its left edge */
+            for (int c = 0; c < 5; c++)
+                cv_rect(x - 5 + c, y + 20 - (c * 2 + 2), 1, c * 2 + 2, K_NOW);
         num_s((uint32_t)sg->slot[i].rep, t);         /* its bars (the BARS knob names them) */
         text_r(x + 47, y + 4, &FONT_XS, t, on ? K_TEXT : K_DIM);
     }

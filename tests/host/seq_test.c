@@ -3395,6 +3395,51 @@ static void t_loop_change(void)
     printf("ok %s\n", cur);
 }
 
+/* the riser (riser_plan): a slot's RISE ends at its start, its TAIL runs from there; a rise reaches back across
+ * slots; none when nothing is ahead */
+static int rise_is(uint32_t six, int kind, int at, int len)
+{
+    run_to(T16(six) + L16 / 4);
+    return S.rise_kind == kind && (!kind || (S.rise_at == at && S.rise_len == len));
+}
+static void t_riser(void)
+{
+    cur = "riser";
+    reset();
+    P.scene[1].used = 1;
+    P.song.len = 3;
+    P.song.loop = 0;
+    P.song.slot[0].scene = 0;
+    P.song.slot[0].rep = 4;
+    P.song.slot[1].scene = 1;
+    P.song.slot[1].rep = 1;
+    P.song.slot[2].scene = 0;
+    P.song.slot[2].rep = 4;
+    P.song.slot[1].rise = 2;          /* 2 bars into slot 2, its tail a bar */
+    slot_tail_set(&P.song.slot[1], 2);
+    P.song.slot[2].rise = 3;          /* 4 bars into slot 3 (back across slot 2, into slot 1), its tail cut */
+    S.song_on = 1;
+    start();
+    CHECK(rise_is(0, 0, 0, 0) && rise_is(15, 0, 0, 0));
+    /* the rise into slot 3 reaches back 4 bars (slot 2 is one): from sixteenth 16; the nearer one, into slot 2,
+     * takes over at its own start */
+    CHECK(rise_is(16, 1, 0, 64) && rise_is(31, 1, 15, 64));
+    CHECK(rise_is(32, 1, 0, 32) && rise_is(63, 1, 31, 32));
+    /* slot 2 (a bar): its tail would run, but the rise into slot 3 goes on: the rise wins */
+    CHECK(rise_is(64, 1, 48, 64) && rise_is(79, 1, 63, 64));
+    CHECK(rise_is(80, 0, 0, 0) && rise_is(140, 0, 0, 0));   /* slot 3: cut, then nothing ahead (the song ends) */
+    stop();
+    CHECK(S.rise_kind == 0);
+    /* a tail: slot 2 longer now, a bar of tail from its start */
+    P.song.slot[1].rep = 8;
+    P.song.slot[2].rise = 0;
+    S.song_pos = 0;
+    start();
+    CHECK(rise_is(64, 2, 0, 16) && rise_is(79, 2, 15, 16) && rise_is(80, 0, 0, 0));
+    stop();
+    printf("ok %s\n", cur);
+}
+
 static void t_fill(void)
 {
     int n, i;
@@ -4277,6 +4322,7 @@ int main(void)
     t_cond();
     t_fill();
     t_loop_change();
+    t_riser();
     t_locks();
     t_kit11();
     t_hit_cond();

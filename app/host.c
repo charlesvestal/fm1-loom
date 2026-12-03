@@ -637,6 +637,8 @@ int app_expect(const char *what, int *got)
         *got = seq.song_pos + 1;
     else if (!strcmp(what, "chloop"))               /* a change looping (SEQ + PLAY on Song): its bars before, 0 none */
         *got = seq.cl_on ? seq.cl_lead : 0;
+    else if (!strcmp(what, "rise"))                 /* the riser now: 0 none, 1 rising, 2 its tail */
+        *got = seq.rise_kind;
     else if (!strcmp(what, "chleft"))               /* (its bar lines to come before it jumps back) */
         *got = seq.cl_left;
     else if (!strcmp(what, "used"))                 /* the scenes that exist: bit s-1 for scene s */
@@ -1988,8 +1990,21 @@ static int song_cmd(const char *cmd)
             if (sc < 0 || sc >= NSCENE || r < 1 || r > SONG_BARS)
                 host_die("a song slot is S:R (scene 1..32, 1..64 bars)", w[i]);
             pats.song.slot[pats.song.len].scene = (uint8_t)sc;
+            pats.song.slot[pats.song.len].rise = 0;
+            slot_tail_set(&pats.song.slot[pats.song.len], 0);
             pats.song.slot[pats.song.len++].rep = (uint8_t)r;
         }
+    } else if (!strcmp(cmd, "riser")) {             /* riser SLOT RISE TAIL: a riser into song slot SLOT (from 1): RISE
+                                                     * 0 off, 1, 2, 4 (bars); TAIL cut, beat, bar, 2bars */
+        static const char *const TN[NTAIL] = {"cut", "beat", "bar", "2bars"};
+        int k = n > 1 ? atoi(w[1]) - 1 : -1, b = n > 2 ? atoi(w[2]) : -1, tl = -1;
+        for (int i = 0; n > 3 && i < NTAIL; i++)
+            if (ieq(w[3], TN[i]))
+                tl = i;
+        if (n < 3 || k < 0 || k >= pats.song.len || (b != 0 && b != 1 && b != 2 && b != 4) || (n > 3 && tl < 0))
+            host_die("riser SLOT 0|1|2|4 [cut|beat|bar|2bars]", "");
+        pats.song.slot[k].rise = (uint8_t)(b == 4 ? 3 : b);
+        slot_tail_set(&pats.song.slot[k], tl < 0 ? 0 : tl);
     } else if (!strcmp(cmd, "songloop"))
         pats.song.loop = (uint8_t)(atoi(w[1]) != 0);
     else if (!strcmp(cmd, "mst")) {                 /* mst NAME VALUE (MN: the knobs, then pumpby, release, accent,

@@ -690,8 +690,6 @@ static void patterns_clamp(void)
     if (pats.song.len > NSONG)
         pats.song.len = NSONG;
     for (k = 0; k < NSONG; k++) {
-        if (pats.song.slot[k].scene >= NSCENE)
-            pats.song.slot[k].scene = 0;
         if (pats.song.slot[k].rep < 1)
             pats.song.slot[k].rep = 1;
         if (pats.song.slot[k].rep > SONG_BARS)

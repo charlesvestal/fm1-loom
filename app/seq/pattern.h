@@ -195,11 +195,20 @@ typedef struct {
     wv_step_t st[NSTEP];
 } wvpat_t;                            /* 18 bytes */
 
-typedef struct {
-    uint8_t scene;                    /* 0..15 */
-    uint8_t rep;                      /* 1..SONG_BARS bars (16 sixteenths each, whatever the patterns' lengths; a project
+typedef struct {                      /* (two bytes: the scene and the bars in their low bits, as saved before the riser;
+                                       * a project without one has the high bits 0) */
+    uint8_t scene : 5;                /* 0..NSCENE-1 */
+    uint8_t rise : 2;                 /* a riser into this slot: 0 off, 1 bar, 2 bars, 4 bars (RISE_BARS) */
+    uint8_t tail_hi : 1;              /* its tail after the slot's start (slot_tail): cut, 1 beat, 1 bar, 2 bars */
+    uint8_t rep : 7;                  /* 1..SONG_BARS bars (16 sixteenths each, whatever the patterns' lengths; a project
                                        * saved before counted track 1's spans: its value now reads as bars) */
+    uint8_t tail_lo : 1;
 } song_slot_t;
+_Static_assert(sizeof(song_slot_t) == 2, "a song slot is two bytes in the project");
+static inline int slot_tail(const song_slot_t *sl) { return sl->tail_hi << 1 | sl->tail_lo; }
+static inline void slot_tail_set(song_slot_t *sl, int v) { sl->tail_hi = (uint8_t)(v >> 1 & 1), sl->tail_lo = (uint8_t)(v & 1); }
+#define NRISE 4
+#define NTAIL 4
 
 typedef struct {
     uint8_t len;                      /* slots used, 0 = empty */
