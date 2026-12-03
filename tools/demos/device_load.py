@@ -15,14 +15,14 @@ What it does:
   4. for each group (tools/demos/device_projects.py's: A jungle garage hyperpop, B house pop hiphop, C stress ambient
      hiphop): uploads its
      sample bank (tools/loom_samples.py's upload, no question on the FM-1), restores its backup (fm1_backup.py),
-     then for each slot loads it (HOME, SEL: LOAD PROJECT N), goes to the Song page (HOME, SELECT), PLAY,
+     then for each slot loads it (GLO, SEL: PROJ N), goes to the Song page (HOME, SELECT), PLAY,
      and on Debug reads "audio load N percent, voices N[ of M][, saws N], peak N percent, guard trips N, dropouts
      N" every --every seconds (0.5) until it says "stopped"; the crash log after each song (a new record stops the
      run: the log is printed, --normal PKG flashed);
   5. a table per song: the load's mean and peak, the most voices, the fewest saws, guard trips and dropouts during
      the song, a crash, against the host's model of the same project (manifest.json's project_model); the
      readings to build/demos/device/load_<song>.csv, the table to build/demos/device/device_load.txt;
-  6. restores before.loom8, flashes --normal PKG (if given) and starts a NEW PROJECT.
+  6. restores before.loom8 and flashes --normal PKG (if given); the FM-1 is left on its own projects.
 --record: each song's USB audio recorded (sox, the FM-1 as a Mac audio input: FM1_AUDIO, default "LOOM-8 FM-1")
 with Setup's USB AUDIO full and MASTER at 0 (the speaker silent), into build/demos/device/rec_<song>.wav and scanned for breaks (tools/demos/glitch_scan.py). --quiet: nothing asked
 while a song plays (the Debug page read once it has played), as a player has it.
@@ -128,7 +128,7 @@ def release_all():
     time.sleep(0.2)
 
 
-GLO = ["Mix", "Master EQ", "Master color", "Master out", "LFO", "Setup", "Debug"]   # (Debug: a debug build's, as the DEVTEST one)
+GLO = ["Mix", "FX I", "FX II", "Master EQ", "Master FX", "Master filter", "Master out", "LFO", "Setup", "Debug"]   # (Debug: a debug build's, as the DEVTEST one)
 
 
 def glo(page):
@@ -138,7 +138,7 @@ def glo(page):
             break
         run("tap", "HOME" if (" list." in s or "?" in s) else "GLO", "wait", 400)
         s = where()
-    for _ in range(8):
+    for _ in range(len(GLO) + 2):
         if s.startswith(page + ","):
             return s
         m = re.search(r"page (\d) of \d", s)
@@ -211,10 +211,10 @@ def new_project():
     run("tap", "HOME", "wait", 300)
 
 
-def load_slot(slot, name):
-    """HOME's SEL list: SELECT to its LOAD PROJECT item, ALGO to "Proj <slot>", SEL; then (on Arrange) SELECT: the Song
-    page. (Projects have no names since format 10: a project is its slot, "Proj 2"; name is the song's, for the log)"""
-    arrange()
+def open_proj(n):
+    """GLO's SEL list: SELECT to its "PROJ n" row (the projects' rows come first), SEL (LOSE UNSAVED CHANGES?: yes);
+    back on the page when the load is done. The open one's row says "(OPEN)": nothing to do there (False)"""
+    glo("Mix")
     s = ""
     for _ in range(4):                       # (a tap can be missed: the list did not open)
         run("tap", "SEL", "wait", 500)
@@ -222,35 +222,41 @@ def load_slot(slot, name):
         if " list." in s:
             break
     else:
-        raise SystemExit(f"device_load: HOME's list did not open: {s!r}")
-    if "LOAD PROJECT" not in s:              # (the list keeps its place: from its top)
-        run("turn", "SELECT", -20, "wait", 300)   # (-30 in one turn is not taken)
+        raise SystemExit(f"device_load: GLO's list did not open: {s!r}")
+    for _ in range(12):                      # (to its top: a long turn is not all taken)
+        if re.search(r", 1 of \d+", s):
+            break
+        run("turn", "SELECT", -5, "wait", 250)
         s = where()
-    for _ in range(24):                      # to the LOAD PROJECT item
-        if "LOAD PROJECT" in s:
+    for _ in range(6):
+        if re.search(rf"\bPROJ {n}\b", s, re.I):
             break
         run("turn", "SELECT", 1, "wait", 200)
         s = where()
     else:
-        raise SystemExit(f"device_load: no LOAD PROJECT in HOME's list: {s!r}")
-    for _ in range(8):                       # its slot
-        m = re.search(r"LOAD PROJECT (?:Proj )?(\d)", s)
-        if m and int(m.group(1)) == slot:
-            break
-        run("turn", "ALGO", 1, "wait", 250)
-        s = where()
-    else:
-        raise SystemExit(f"device_load: LOAD PROJECT never showed slot {slot}: {s!r}")
+        raise SystemExit(f"device_load: no PROJ {n} in GLO's list: {s!r}")
+    if "open" in s.lower().split(f"proj {n}")[1][:10]:
+        run("tap", "HOME", "wait", 300)
+        return False
     run("tap", "SEL", "wait", 700)
     answer_yes()                             # LOSE UNSAVED CHANGES?
     s = where()
     for _ in range(12):                      # (a load takes a moment: the list stays up until it is done)
         if " list." not in s and "?" not in s:
-            break
+            return True
         time.sleep(0.5)
         s = where()
-    else:
-        raise SystemExit(f"device_load: the load did not finish: {s!r}")
+    raise SystemExit(f"device_load: the load did not finish: {s!r}")
+
+
+def load_slot(slot, name):
+    """the project in slot (GLO's list: PROJ <slot>; the open one: another first, so the load is fresh), then HOME to
+    Arrange and SELECT to the Song page. (Projects have no names: a project is its slot; name is the song's, for the
+    log)"""
+    if not open_proj(slot):
+        open_proj(3 if slot == 2 else 2)
+        open_proj(slot)
+    s = arrange()
     for _ in range(3):
         if s.startswith("Song,"):
             return s
@@ -577,11 +583,14 @@ def main():
                     for ln in res["log"]:
                         print("   ", ln)
                     raise RuntimeError("crash")
-    except RuntimeError:
+    except (RuntimeError, SystemExit) as e:        # (a crash, or a step that failed: the FM-1's own put back first)
         table(results, overhead)
+        if not a.no_keep and before.exists():
+            print("  the FM-1's own projects and presets put back")
+            restore(before)
         if a.normal:
             flash(a.normal)
-        raise SystemExit("device_load: stopped after a crash")
+        raise SystemExit("device_load: stopped after a crash" if isinstance(e, RuntimeError) else str(e))
     table(results, overhead)
     stop()
     if not a.no_keep and before.exists():
@@ -590,8 +599,8 @@ def main():
     if a.normal:
         flash(a.normal)
         print(f"  the FM-1 says: {hello_name()!r}")
-    new_project()
-    print("  left on a new project: " + where()[:80])
+    print("  left as it was: " + where()[:80])   # (no NEW PROJECT: with autosave it would save over the open slot,
+                                                 # the user's own project)
 
 
 if __name__ == "__main__":

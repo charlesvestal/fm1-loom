@@ -36,6 +36,7 @@ GROUPS = {"A": ["jungle", "garage", "hyperpop"], "B": ["house", "pop", "hiphop"]
           "M": ["house_m", "house_pad", "pop"]}       # (M: house's main scene alone, 8 bars: a quick check)
 # a song played otherwise: its setup, then these lines
 VARIANTS = {"house_m": ("house", ["song 4:8"])}       # the main scene (chord changes every bar, the busiest) for 8 bars
+VARIANTS["techno_rise"] = ("techno", ["riser 4 4 bar", "riser 5 2 2bars"])   # risers into the breakdown and main
 VARIANTS["house_pad"] = ("house_m", ["scenemute 4 xxx.xxxx"])   # the main scene's pad (T4) alone: knit's cost per
 NAMES_EXTRA = {"house_pad": "pad_alone"}                         # voice with little else in the cache
 # K: the main scene on three of the factory kits (tools/gen_kits.py: the new models under the busiest load)
@@ -107,26 +108,33 @@ def model(song):
     return next((parse_stats(ln) for ln in log.read_text().splitlines() if ln.startswith("stats:")), None)
 
 
-# (HOME's list: SELECT 8 rows down to LOAD PROJECT, after the scenes' and the song's rows)
+# (GLO's list: the projects' rows first, PROJ 1..3; then HOME twice: Arrange, Song)
+# (after the restore PROJ 1 is open: another one first, then the slot, so its load is fresh)
 PLAY_SONG = """master 4096
 samples {bank}
 restore {backup}
 expect restore_rc 0
 wait 300
 listen
-tap HOME
+tap GLO
 wait 300
 tap SEL
 wait 300
-turn SELECT 8
+row PROJ {other}
 wait 200
-said LOAD PROJECT
-turn ALGO {turns}
+tap SEL
+wait 500
+said LOADED slot {other}
+tap SEL
+wait 300
+row PROJ {slot}
 wait 200
 tap SEL
 wait 500
 said LOADED slot {slot}
-turn SELECT 1
+tap HOME
+wait 300
+tap HOME
 wait 300
 stats reset
 tap PLAY
@@ -142,7 +150,7 @@ def project_model(host, out, g, slot, bank, backup):
     """the host's model of what the FM-1 plays: the backup restored, the slot loaded from HOME's list (as
     device_load.py does it), its song from the Song page until it stops; no live gestures"""
     sp = out / f"play_{g}{slot}.xy"
-    sp.write_text(PLAY_SONG.format(bank=bank, backup=backup, turns=slot - 1, slot=slot, ms=150000))
+    sp.write_text(PLAY_SONG.format(bank=bank, backup=backup, other=3 if slot == 2 else 2, slot=slot, ms=240000))
     r = subprocess.run([str(host), str(sp), str(out / "play")], capture_output=True, text=True,
                        env={**__import__("os").environ, "LOOM_LOAD": "0"})
     log = r.stdout + r.stderr
