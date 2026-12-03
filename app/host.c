@@ -1808,11 +1808,18 @@ static int song_cmd(const char *cmd)
             pattern_woven(&out, a, kd, b, kd, r);
         }
         *d = out;
-    } else if (!strcmp(cmd, "chance")) {            /* chance T PAT S PCT|A:B */
+    } else if (!strcmp(cmd, "chance")) {            /* chance T PAT S PCT|A:B|FILL[PCT]|LAST[PCT]|NOTFILL */
         step_t *st = step_or_die(pat_or_die(w[1], w[2]), w[3]);
         if (n < 5)
-            host_die("chance T PAT S PCT|A:B", "");
-        if (strchr(w[4], ':')) {
+            host_die("chance T PAT S PCT|A:B|FILL[PCT]|LAST[PCT]|NOTFILL", "");
+        if (!strcmp(w[4], "NOTFILL"))
+            k = COND_NFILL;
+        else if (!strncmp(w[4], "FILL", 4) || !strncmp(w[4], "LAST", 4)) {
+            int pc = w[4][4] ? atoi(w[4] + 4) : 100;
+            if (pc != 100 && pc != 75 && pc != 50 && pc != 25)
+                host_die("FILL / LAST: 100, 75, 50 or 25", w[4]);
+            k = (w[4][0] == 'F' ? COND_FILL : COND_LAST) + (100 - pc) / 25;
+        } else if (strchr(w[4], ':')) {
             int A = atoi(w[4]), B = atoi(strchr(w[4], ':') + 1), a2, b2;
             for (k = 0; k < COND_NAB; k++) {
                 cond_ab(k, &a2, &b2);

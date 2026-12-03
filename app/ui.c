@@ -1219,15 +1219,15 @@ static void step_knob(int k, int32_t e)          /* k 4: the nudge (OCT-/OCT+) *
                 if (mine)
                     hit_get(trk, cur_pat(trk), sh, ui.dsound % NDRUM, &h);
                 c = mine ? h.cond : st->cond;
-                c = c < COND_AB ? c + (int)e : COND_AB + clampi(c - COND_AB + (int)e, -1, COND_NAB);
+                c = c < COND_AB ? c + (int)e : COND_AB + clampi(c - COND_AB + (int)e, -1, COND_END - COND_AB);
                 if (c < 0)
                     c = 0;
                 if (c >= 100 && c < COND_AB)
                     c = COND_AB;
                 if (c == COND_AB - 1 && e < 0)
                     c = 99;
-                if (c >= COND_AB + COND_NAB)
-                    c = COND_AB + COND_NAB - 1;
+                if (c >= COND_END)
+                    c = COND_END - 1;
                 if (!mine)
                     st->cond = (uint8_t)c;
                 else if (r == HIT_OK) {

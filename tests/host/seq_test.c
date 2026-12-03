@@ -3298,6 +3298,139 @@ static void kit_reset(void)
     par[0][TP_ENGINE] = EG_DRUMLINE;
 }
 
+/* FILL, LAST, NOT FILL: the bar before a scene change (the song's, a cue), the pattern's last pass before it */
+static int ons_in(int trk, int note, uint32_t a, uint32_t b)   /* track trk's notes (0: any) in sixteenths [a, b) */
+{
+    int i, n = 0;
+    for (i = 0; i < nev; i++)
+        n += ev[i].kind == E_ON && ev[i].trk == trk && (!note || ev[i].a == note) &&
+             ev[i].t + L16 / 2 >= T16(a) && ev[i].t + L16 / 2 < T16(b);
+    return n;
+}
+static void t_fill(void)
+{
+    int n, i;
+    cur = "fill";
+    /* the song: scene 0 for two bars and one more (the same scene: no change), then scene 1. NOT FILL plays bars
+     * 1 and 2, FILL bar 3 alone; track 2's 2-bar pattern plays LAST on its second pass (bar 3, cut short) */
+    reset();
+    note(0, 0, 60, 100);
+    st(0, 0)->cond = COND_NFILL;
+    note(0, 12, 62, 100);
+    st(0, 12)->cond = COND_FILL;
+    P.pat[1][0].len = 32;
+    note(1, 0, 50, 100);
+    st(1, 0)->cond = COND_LAST;
+    note(1, 16, 51, 100);
+    st(1, 16)->cond = COND_LAST;
+    P.scene[1].used = 1;
+    P.scene[1].pat[0] = 1;
+    P.scene[1].pat[1] = 1;
+    P.song.len = 3;
+    P.song.loop = 1;
+    P.song.slot[0].scene = 0;
+    P.song.slot[0].rep = 2;
+    P.song.slot[1].scene = 0;
+    P.song.slot[1].rep = 1;
+    P.song.slot[2].scene = 1;
+    P.song.slot[2].rep = 1;
+    S.song_on = 1;
+    start();
+    run_to(T16(48) - L16 / 2);
+    CHECK(ons_in(0, 60, 0, 48) == 2 && ons_in(0, 60, 32, 48) == 0);
+    CHECK(ons_in(0, 62, 0, 48) == 1 && ons_in(0, 62, 44, 45) == 1);
+    CHECK(ons_in(1, 0, 0, 48) == 1 && ons_in(1, 50, 32, 33) == 1);
+    /* the song's loop back to scene 0 is a change too: bar 4 (scene 1, empty) is its fill bar; bar 5 is scene 0's
+     * first again */
+    run_to(T16(80) - L16 / 2);
+    CHECK(ons_in(0, 60, 64, 80) == 1);
+    stop();
+    /* a scene cued to the bar line: FILL from the cue to the bar line (step 5 is before it, step 13 after) */
+    reset();
+    note(0, 4, 60, 100);
+    st(0, 4)->cond = COND_FILL;
+    note(0, 12, 62, 100);
+    st(0, 12)->cond = COND_FILL;
+    P.scene[1].used = 1;
+    P.scene[1].pat[0] = 1;
+    start();
+    run_to(T16(6) + L16 / 2);
+    seq_cue_scene(&S, 1, 0);
+    run_to(T16(16) - L16 / 2);
+    CHECK(ons_in(0, 60, 0, 16) == 0 && ons_in(0, 62, 12, 13) == 1);
+    stop();
+    /* cued to the pattern's end (32 steps): the last 16 sixteenths */
+    reset();
+    P.pat[0][0].len = 32;
+    note(0, 8, 60, 100);
+    st(0, 8)->cond = COND_FILL;
+    note(0, 24, 62, 100);
+    st(0, 24)->cond = COND_FILL;
+    P.scene[1].used = 1;
+    P.scene[1].pat[0] = 1;
+    start();
+    run_to(T16(2) + L16 / 2);
+    seq_cue_scene(&S, 1, 1);
+    run_to(T16(32) - L16 / 2);
+    CHECK(ons_in(0, 60, 0, 32) == 0 && ons_in(0, 62, 24, 25) == 1);
+    stop();
+    /* no change coming: FILL and LAST never, NOT FILL always */
+    reset();
+    note(0, 0, 60, 100);
+    st(0, 0)->cond = COND_FILL;
+    note(0, 4, 61, 100);
+    st(0, 4)->cond = COND_LAST;
+    note(0, 8, 62, 100);
+    st(0, 8)->cond = COND_NFILL;
+    start();
+    run_to(T16(64) - L16 / 2);
+    CHECK(ons_in(0, 60, 0, 64) == 0 && ons_in(0, 61, 0, 64) == 0 && ons_in(0, 62, 0, 64) == 4);
+    stop();
+    /* FILL 50 %: a change every bar (two scenes on the same pattern), about half of them */
+    reset();
+    note(0, 0, 60, 100);
+    st(0, 0)->cond = COND_FILL + 2;
+    P.scene[1].used = 1;
+    P.song.len = 2;
+    P.song.loop = 1;
+    P.song.slot[0].scene = 0;
+    P.song.slot[0].rep = 1;
+    P.song.slot[1].scene = 1;
+    P.song.slot[1].rep = 1;
+    S.song_on = 1;
+    start();
+    for (n = 0, i = 0; i < 300; i++) {           /* (a bar at a time: the log would fill) */
+        run_to(T16(16 * i + 16) - L16 / 2);
+        n += ons_in(0, 60, 16 * (uint32_t)i, 16 * (uint32_t)i + 16);
+        nev = 0;
+    }
+    CHECK(n > 110 && n < 190);
+    stop();
+    printf("ok %s\n", cur);
+}
+/* a kit sound's own FILL: the hat only in the bar before the change, the kick every bar */
+static void t_hit_fill(void)
+{
+    cur = "hit fill";
+    kit_reset();
+    note(0, 12, 1, 100);
+    note(0, 12, 3, 100);
+    hit_set(0, 12, 3, COND_FILL, 0, 0, 0, 0);
+    P.scene[1].used = 1;
+    P.song.len = 2;
+    P.song.loop = 1;
+    P.song.slot[0].scene = 0;
+    P.song.slot[0].rep = 2;
+    P.song.slot[1].scene = 1;
+    P.song.slot[1].rep = 2;
+    S.song_on = 1;
+    start();
+    run_to(T16(64) - L16 / 2);
+    CHECK(hits_of(1, 0, ~0u) == 4 && hits_of(3, 0, ~0u) == 2);
+    CHECK(hits_of(3, T16(28) - L16 / 2, T16(29)) == 1 && hits_of(3, T16(60) - L16 / 2, T16(61)) == 1);
+    printf("ok %s\n", cur);
+}
+
 static void t_hit_cond(void)
 {
     int i, together = 1;
@@ -4054,9 +4187,11 @@ int main(void)
     t_skip();
     t_components();
     t_cond();
+    t_fill();
     t_locks();
     t_kit11();
     t_hit_cond();
+    t_hit_fill();
     t_hit_flam();
     t_hit_multiply();
     t_hit_pulse();

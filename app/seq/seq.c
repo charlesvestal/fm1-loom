@@ -1155,10 +1155,12 @@ static void fire_aux(seq_t *s, int t, const step_t *st, int p, uint32_t L, const
     }
 }
 
-/* a step's (or a kit hit's) condition c: does it play on this pass? */
+/* a step's (or a kit hit's) condition c: does it play on this pass? FILL: the change is within 16 sixteenths;
+ * LAST: it comes before the track's pass ends (the steps left in its loop, on its scale) */
 static int cond_plays(seq_t *s, int t, int c)
 {
     seq_trk_t *tr = &s->t[t];
+    uint32_t left = s->to_change;
     if (c > 0 && c < COND_AB) {
         if (rng_next(&tr->rng) % 100u >= (uint32_t)c)
             return 0;
@@ -1167,6 +1169,19 @@ static int cond_plays(seq_t *s, int t, int c)
         cond_ab(c - COND_AB, &a, &b);
         if ((int)(tr->pass % (uint32_t)b) != a - 1)
             return 0;
+    } else if (c == COND_NFILL) {
+        return !left || left > 16u;
+    } else if (c >= COND_FILL && c < COND_NFILL) {
+        uint32_t span = 16u;
+        if (c >= COND_LAST) {
+            int f, e;
+            pat_loop(tpat(s, t), &f, &e);
+            span = ((uint32_t)(tr->pos < e ? e - tr->pos : 1) * tr->grid_h + 1u) / 2u;
+        }
+        if (!left || left > span)
+            return 0;
+        if ((c - COND_FILL) & 3)
+            return rng_next(&tr->rng) % 100u < 100u - 25u * (uint32_t)((c - COND_FILL) & 3);
     }
     return 1;
 }
@@ -1713,6 +1728,33 @@ static void scene_read(seq_t *s, int k, uint8_t *next)
 }
 
 static int song_plays(const seq_t *s) { return s->song_on && s->P->song.len > 0; }
+
+/* sixteenths to the next scene change, the one starting now counted (0: none known). The song's: the end of the
+ * slots playing this scene (a slot with the same scene after it carries on; the song's end, unlooped, is one); a
+ * scene cued: its bar line, or track 1's span's end */
+static uint32_t to_change(const seq_t *s)
+{
+    uint32_t in_bar = 16u - (s->step_tick & 15u);
+    if (song_plays(s)) {
+        const song_t *sg = &s->P->song;
+        int k = s->song_pos < sg->len ? s->song_pos : 0, n, sc = sg->slot[k].scene;
+        uint32_t left = (s->song_rep > 1 ? s->song_rep - 1u : 0u) * 16u + in_bar;
+        for (n = 0; n < sg->len; n++) {
+            if (++k >= sg->len) {
+                if (!sg->loop)
+                    return left;
+                k = 0;
+            }
+            if (sg->slot[k].scene != sc)
+                return left;
+            left += (sg->slot[k].rep ? sg->slot[k].rep : 1u) * 16u;
+        }
+        return 0;
+    }
+    if (s->cue < NSCENE && s->cue != s->scene)
+        return !s->cue_end ? in_bar : s->bar_len > s->bar_six ? s->bar_len - s->bar_six : 1u;
+    return 0;
+}
 
 /* the start, or the bar's end: the song, a cued scene or cued patterns decide each track's next
  * pattern. Returns the tracks whose pattern changed (bit t); *end = the song (its loop off) is over */
@@ -3657,6 +3699,10 @@ static void six_tick(seq_t *s, const seq_sink_t *o)
         }
         if (ch)
             restart(s, ch);
+    }
+    {
+        uint32_t tc = to_change(s);
+        s->to_change = (uint16_t)(tc > 0xFFFFu ? 0xFFFFu : tc);
     }
     mod_tick(s, s->step_tick && !(s->step_tick & 15u), o);
     s->bar_fresh = 0;

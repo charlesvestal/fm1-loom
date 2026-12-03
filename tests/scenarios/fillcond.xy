@@ -1,0 +1,38 @@
+# FILL, LAST and NOT FILL: past the A:B cycles on a held step's KNOB 3 (FILL, then 75, 50, 25 %; LAST the same; NOT
+# FILL last, where it stops). The step's cell marks F, L, or a crossed F where the chance's % would be
+wait 300
+expect trk 1
+hits 1 1 1 x...x...x...
+hits 1 1 2 x.......x...
+tapkey b1
+wait 40
+key w0 down
+wait 40
+turn K3 135
+wait 20
+expect kcond1.1.1.2 135
+shot fill_knob.png
+turn K3 6
+wait 20
+expect kcond1.1.1.2 141
+shot fill_last50.png
+turn K3 2
+wait 20
+expect kcond1.1.1.2 143
+turn K3 5
+wait 20
+expect kcond1.1.1.2 143
+shot fill_notfill.png
+turn K3 -1
+wait 20
+expect kcond1.1.1.2 142
+key w0 up
+wait 20
+chance 1 1 5 FILL 1
+chance 1 1 9 LAST50 1
+chance 1 1 1 NOTFILL 2
+wait 20
+expect kcond1.1.5.1 135
+expect kcond1.1.9.1 141
+expect kcond1.1.1.2 143
+shot fill_cells.png

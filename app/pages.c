@@ -1786,7 +1786,13 @@ static void cond_text(int c, char *t)
         s_cat(t, "always");
     else if (c < COND_AB)
         s_cat(num_s((uint32_t)c, t), "%");
-    else {
+    else if (c == COND_NFILL)
+        s_cat(t, "NOT FILL");
+    else if (c >= COND_FILL) {
+        t = s_cat(t, c < COND_LAST ? "FILL" : "LAST");
+        if ((c - COND_FILL) & 3)
+            s_cat(num_s(100u - 25u * (uint32_t)((c - COND_FILL) & 3), s_cat(t, " ")), "%");
+    } else {
         int a, b;
         cond_ab(c - COND_AB, &a, &b);
         num_s((uint32_t)b, s_cat(num_s((uint32_t)a, t), ":"));
@@ -1865,11 +1871,12 @@ static void hit_marks(int trk, int pt, int s, const step_t *st, hit_t *h)
     }
     for (; m; m &= m - 1u) {
         hit_get(trk, pt, s, __builtin_ctz(m), &o);
-        cond |= o.cond;
+        if (!cond)
+            cond = o.cond;
         if (!h->comp && !h->comp2)
             h->comp = o.comp, h->cval = o.cval, h->comp2 = o.comp2, h->cval2 = o.cval2;
     }
-    h->cond = (uint8_t)(cond ? 1 : 0);
+    h->cond = (uint8_t)cond;          /* the first sound's with one (its mark) */
 }
 static int hit_same(const hit_t *a, const hit_t *b)
 {
@@ -4708,14 +4715,19 @@ static void draw_steps_as(void)
                 s_cat(e, COMP_GLYPH[hm.comp2 % NSC]);
             text_r(x + ST_CW - 6, y + ST_MK, &FONT_XS, g, fg);
         }
-        if (hm.cond) {                              /* a small percent sign (5 x 7): the font's is too wide beside two letters */
-            static const uint8_t PCT[7] = {0x19, 0x1A, 0x02, 0x04, 0x08, 0x0B, 0x13};
+        if (hm.cond) {                              /* a small percent sign (5 x 7): the font's is too wide beside two
+                                                     * letters; F a fill, L a last pass, a crossed F not the fill */
+            static const uint8_t MK[4][7] = {{0x19, 0x1A, 0x02, 0x04, 0x08, 0x0B, 0x13},
+                                             {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10},
+                                             {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F},
+                                             {0x1F, 0x11, 0x12, 0x1E, 0x18, 0x10, 0x10}};
+            int mk = hm.cond == COND_NFILL ? 3 : hm.cond >= COND_LAST ? 2 : hm.cond >= COND_FILL ? 1 : 0;
             for (int r = 0; r < 7; r++)
                 for (int b = 0; b < 5; b++)
-                    if (PCT[r] >> (4 - b) & 1u)
+                    if (MK[mk][r] >> (4 - b) & 1u)
                         cv_rect(x + 3 + b, y + ST_MK + 4 + r, 1, 1, bg == K_NOW ? K_BG : K_DIM);
 #ifdef GFX_AUDIT
-            ga_text("%", x + 3, y + ST_MK + 4 + cv_oy, x + 7, y + ST_MK + 10 + cv_oy, 0);   /* audited as a label */
+            ga_text(mk == 0 ? "%" : mk == 2 ? "L" : "F", x + 3, y + ST_MK + 4 + cv_oy, x + 7, y + ST_MK + 10 + cv_oy, 0);   /* audited as a label */
 #endif
         }
         if (step_has_lock(pats.lane, trk, pt, s))

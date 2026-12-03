@@ -145,7 +145,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | change a step's chord | Hold the step and tap **SEQ**, then play the chord. You can let go of the step. Tap **SEQ** again when you're done. <!-- hint: press SEQ; white 5 --> |
 | add a trick | Hold the step and press **ARP**. Turn **KNOB 1** to choose the first trick (pulse, hold, ratchet, velocity, ramp up, ramp down, random, glide, bend, tonality, jump, cycle lock, cycle trick, cycle step, flam), and turn **KNOB 2** to set its value. Use **KNOB 3** and **KNOB 4** the same way for the second trick. Turn a trick back to "-" to remove it. <!-- hint: press ARP; turn KNOB 1, KNOB 2; white 5 --> |
 | set a cycle's pattern | Keep turning its value past "random". The same cycles come around again, first set to "not on the last pass" and then to "only the first". |
-| give a step a chance | Hold the step and turn **KNOB 3**. Keep turning past 99 % for the A:B cycles. <!-- hint: turn KNOB 3; white 5 --> |
+| give a step a chance | Hold the step and turn **KNOB 3**. Keep turning past 99 % for the A:B cycles, then FILL, LAST and NOT FILL. <!-- hint: turn KNOB 3; white 5 --> |
 | give one drum sound a chance or a trick | On a drum track, each sound on a step has its own chance and tricks. Hold the step and turn **PRESETS** until the header names the sound, then turn **KNOB 3** or press **ARP**. The step's other sounds keep theirs. <!-- hint: turn PRESETS, KNOB 3; white 5 --> |
 | lock a knob on a step | Hold the step, press **EDIT**, **ENV**, **FX** or **LFO**, and turn a knob. To clear a lock, hold **SEL** and turn that knob. The step's **SEL** list also has CLEAR LOCKS. <!-- hint: press EDIT; turn KNOB 1; white 5 --> |
 | open a filter over 32 bars | Turn **ALGORITHM** to MOD and press **SEQ**. Turn **KNOB 1** to P1 so the scene plays it. Press **SEL**, choose the track, page and knob (here T2, Filter, cutoff), then choose ADD LANE. Turn **KNOB 3** to 16 so each step lasts a bar, and turn **KNOB 2** to 32. Tap step 1. Then press **OCT+** to see step 29's bar, hold step 29 and turn **KNOB 4** up. For details, see [The MOD track](#the-mod-track). <!-- hint: turn ALGORITHM, KNOB 4; press SEQ, SEL; white 1 --> |
@@ -340,6 +340,18 @@ happen either, and that includes a jump. A jump with a 25 % chance jumps about o
 stay, starts the pattern around again, so the A:B cycles, the cycle tricks and the ramps keep counting inside the loop it
 makes.
 
+Past the A:B cycles, **KNOB 3** has three conditions for scene changes. A FILL step plays only in the bar before the
+scene changes, so you can write a snare roll into the next scene. A LAST step plays only on the pattern's last time
+around before the change. On a one-bar pattern, LAST and FILL are the same. On a four-bar pattern, LAST plays in all
+four bars before the change. A NOT FILL step plays in every bar but the one before the change, so the kick can drop
+out ahead of the drop. FILL and LAST also come at 75 %, 50 % and 25 %, so each change comes out a little different.
+On a drum track, each sound can have its own, as it has its own chance.
+
+A change is the song moving to another scene, or a scene you cue on Arrange while LOOM-8 plays. In the song, a slot
+with the same scene as the one before it isn't a change, and the end of a song that doesn't loop is one. When you cue
+a scene for the next bar line, the rest of the bar you are in is the fill. When no change is coming, FILL and LAST
+steps don't play and NOT FILL steps always do.
+
 A cell shows its note, two notes one above the other, or the first note and how many more there are ("+2"). A
 chord shows its name with its bass note underneath. If the name is too long for the cell, it is shortened: CM7
 for maj7, C+ for aug, Co for dim, and Cs2 and Cs4 for the sus chords. If it is still too long (C#M7, Ebm7), the root
@@ -347,7 +359,7 @@ goes above its quality. An effect on the throw track shows three letters (PAN) a
 drum track, every sound on the step has a tick, and the tick of the sound shown is bright, so you can see the
 whole beat while you edit one sound. A bar along the bottom of the cells shows how far a long note reaches, and an
 arrow at its end means the note carries on. The tricks' letters sit at the bottom right. A percent sign marks a
-chance, and a red dot marks locks. On a drum step, the percent sign means one of its sounds has a chance. The
+chance, F a FILL step, L a LAST step and a crossed F a NOT FILL step, and a red dot marks locks. On a drum step, the percent sign means one of its sounds has a chance. The
 letters show the tricks of the sound on screen, or of another sound when that one has none.
 
 ### Locks

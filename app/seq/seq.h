@@ -299,6 +299,7 @@ typedef struct {
     uint8_t bar16;                    /* the sixteenth of the bar, 0..15 */
     uint8_t countin_six;
     uint8_t bar_fresh;                /* the bar count just restarted: the next sixteenth is not a bar's end */
+    uint16_t to_change;               /* sixteenths to the next scene change, this one counted (0 none): FILL, LAST */
     uint8_t ext_six;                  /* external clock: ticks into the sixteenth */
     uint8_t brain_seen[4];            /* the BRAIN track's E1..E4 last read */
     uint32_t punch_sent_d, punch_sent_m;
