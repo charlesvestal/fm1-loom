@@ -1146,8 +1146,10 @@ int project_load(int slot)
                 if (!proj.trk[t].par[TP_CHAN])
                     proj.trk[t].par[TP_CHAN] = 1;
         }
-        for (int t = 0; t < NTRK; t++)                /* (before C3 a track held its channel, 1-16: now MIDI OUT on) */
-            if (proj.trk[t].par[TP_CHAN])
+        for (int t = 0; t < NTRK; t++)                /* TP_CHAN: MIDI OUT in bit 0, the channel above it (tp_midi_ch,
+                                                       * format 36 on); before 36 only on or off (a number there is
+                                                       * from before C3, when it held the channel: on, its own) */
+            if (proj.trk[t].par[TP_CHAN] > TP_CHAN_MAX || (load_format < 36u && proj.trk[t].par[TP_CHAN]))
                 proj.trk[t].par[TP_CHAN] = 1;
         stored_known[OBJ_PROJ(slot, 0)] = 1;
     } else {

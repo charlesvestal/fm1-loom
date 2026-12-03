@@ -100,10 +100,12 @@ void engine_scene(int scene, int when);                  /* a scene: now (seq_se
  * type is not dynamic), and sets perf_t.hp for the synth's sake. */
 #define PUNCH_HP 90
 
-/* MIDI's fixed channels (from 0): tracks 1-8 on 0-7, FX I and FX II on 8 and 9, the master and the scenes on 10;
- * 11-15 the track playing (eng_midi_trk, the main loop's inst_trk()) */
+/* MIDI's channels (from 0): each track on its own (TP_CHAN, tp_midi_ch: T1 on 0 ... T8 on 7 unless set); FX I and
+ * FX II on 8 and 9, the master and the scenes on 10, while no track is set to them; any other channel no track is
+ * set to plays the track playing (eng_midi_trk, the main loop's inst_trk()) */
 enum { CH_FX1 = NTRK, CH_FX2, CH_MASTER };
-extern volatile uint8_t eng_midi_trk;                    /* channels 12-16's track: set once a frame (ui_frame,
+int engine_ch_tracks(int ch);                            /* the tracks a channel plays (bit t), 0 none */
+extern volatile uint8_t eng_midi_trk;                    /* the unset channels' track: set once a frame (ui_frame,
                                                           * before cc_in_drain) from inst_trk() */
 
 /* state for the screen (written by the interrupt) */

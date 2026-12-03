@@ -142,7 +142,8 @@ enum {
     TP_LEVEL, TP_PAN,                               /* Mix */
     TP_BRAIN,                                       /* follows the brain: BM_* (0 no, 1 diatonic, 2 transpose only,
                                                      * 3 harmony, 4 chord degree) */
-    TP_CHAN,                                        /* MIDI OUT: 0 off, 1 on (on the track's own channel) */
+    TP_CHAN,                                        /* MIDI: bit 0 MIDI OUT on; bits 1..5 the channel + 1, 0 the
+                                                     * track's own (T1 on 1 ... T8 on 8): tp_midi_ch */
     TP_DRUM0,                                       /* the drum kit: NDRUM keys * DP_N */
     TP_DRUMX0 = TP_DRUM0 + 11 * DP_N,               /* the keys' second page of model knobs (a model with eight:
                                                      * drumline.h DM_KNOB2): NDRUM keys * DPX_N; after the
@@ -519,6 +520,14 @@ extern volatile uint32_t synth_prof[2][NENGINE + 1];
 extern volatile uint32_t synth_vworst[3];
 extern volatile uint32_t synth_vblk[NVOICE];
 extern volatile uint8_t synth_vinfo[NVOICE];
+/* a track's MIDI channel (0..15) from its TP_CHAN: notes and CCs go out on it, and come in on it */
+#define TP_CHAN_MAX 33                                   /* (channel 16, on) */
+static inline int tp_midi_ch(const uint8_t *par, int t)
+{
+    int c = par[TP_CHAN] >> 1;
+    return (c ? c - 1 : t) & 15;
+}
+
 #ifdef PLAT_HOST
 extern uint16_t synth_host_solo;              /* the host's stems (host.c LOOM_SOLO): bits 0-7 tracks, 8 / 9 FX I / II */
 #endif

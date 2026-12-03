@@ -227,6 +227,7 @@ typedef struct {                      /* a player (per track; the arp's clock ru
     uint32_t sroll_tag;               /* TAG_STEP | the step's: a note's tag adds its index */
     uint32_t sent[4];                 /* the MIDI notes on out on the track's channel (bit note): their offs follow
                                        * them, MIDI OUT turned off meanwhile or not */
+    uint8_t sent_ch;                  /* the channel they went out on (a channel changed: they end there first) */
 } player_t;
 
 typedef struct {

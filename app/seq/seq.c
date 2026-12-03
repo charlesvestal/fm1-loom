@@ -409,12 +409,20 @@ static int groove_vel(seq_t *s, int t, int p, int vel)
 /* ------------------------------------------------------------ MIDI notes --- */
 /* a note on out on the track's channel, with MIDI OUT on (NOTES and the track's; a MIDI track's always: its notes
  * sound nowhere else), unless a key from MIDI in (or its player) is playing it: s->quiet */
+static void midi_off(seq_t *s, int t, int note, const seq_sink_t *o);
 static void midi_on(seq_t *s, int t, int note, int vel, const seq_sink_t *o)
 {
     uint32_t *w, b = 1u << (note & 31);
+    int ch;
     if (t >= NTRK || s->quiet ||
-        (s->par[t][TP_ENGINE] != EG_MIDI && (!s->send_notes || !s->par[t][TP_CHAN])))
+        (s->par[t][TP_ENGINE] != EG_MIDI && (!s->send_notes || !(s->par[t][TP_CHAN] & 1u))))
         return;
+    ch = tp_midi_ch(s->par[t], t);
+    if (ch != s->player[t].sent_ch) {            /* another channel now: what is still on ends on the old one */
+        for (int i = 0; i < 128; i++)
+            midi_off(s, t, i, o);
+        s->player[t].sent_ch = (uint8_t)ch;
+    }
     for (int i = 0; i < SEQ_PENDING; i++) {      /* the same note's off pending: it no longer ends the new one */
         seq_off_t *e = &s->t[t].off[i];
         if (e->used && e->kind == OFF_NOTE && e->note == note)
@@ -423,9 +431,9 @@ static void midi_on(seq_t *s, int t, int note, int vel, const seq_sink_t *o)
     w = &s->player[t].sent[note >> 5 & 3];
     if (*w & b)                                  /* still on out there (a key, a step, a ratchet): off first, so a
                                                   * receiver hears two notes and each on has its off */
-        midi(o, (uint8_t)(0x80 | (t & 15)), (uint8_t)note, 0);
+        midi(o, (uint8_t)(0x80 | ch), (uint8_t)note, 0);
     *w |= b;
-    midi(o, (uint8_t)(0x90 | (t & 15)), (uint8_t)note, (uint8_t)vel);
+    midi(o, (uint8_t)(0x90 | ch), (uint8_t)note, (uint8_t)vel);
 }
 
 /* its off: if its on went out (whatever MIDI OUT says now: a receiver never keeps a note hanging) */
@@ -437,7 +445,7 @@ static void midi_off(seq_t *s, int t, int note, const seq_sink_t *o)
     w = &s->player[t].sent[note >> 5 & 3];
     if (*w & b) {
         *w &= ~b;
-        midi(o, (uint8_t)(0x80 | (t & 15)), (uint8_t)note, 0);
+        midi(o, (uint8_t)(0x80 | s->player[t].sent_ch), (uint8_t)note, 0);
     }
 }
 
@@ -3768,6 +3776,7 @@ void seq_init(seq_t *s, patterns_t *P, uint8_t (*par)[NTP_ALL])
     for (t = 0; t < NTRK; t++) {
         s->player[t].arp_to_next = NEVER;
         s->player[t].arp_to_off = NEVER;
+        s->player[t].sent_ch = (uint8_t)t;
         s->player[t].roll_to_next = NEVER;
         s->player[t].sroll_to_next = NEVER;
         s->player[t].sq_to_off = NEVER;

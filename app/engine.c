@@ -727,7 +727,7 @@ static void midi_knob_cc(int trk, int param, int val)
     if (midi_cc_sent[trk][k] == (uint8_t)(val > 127 ? 127 : val))
         return;
     midi_cc_sent[trk][k] = (uint8_t)(val > 127 ? 127 : val);
-    ENG_MIDI_OUT(0x0Bu | (uint32_t)(0xB0 | trk) << 8 | (uint32_t)(epar[trk][midi_cc_par(k)] % NMIDI_CC) << 16 |
+    ENG_MIDI_OUT(0x0Bu | (uint32_t)(0xB0 | tp_midi_ch(epar[trk], trk)) << 8 | (uint32_t)(epar[trk][midi_cc_par(k)] % NMIDI_CC) << 16 |
                  (uint32_t)midi_cc_sent[trk][k] << 24);
 }
 static void midi_cc_forget(int trk)                      /* (a load, an engine change: the next move always goes out) */
@@ -739,8 +739,11 @@ static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 {
     uint32_t cin = st >= 0xF0 ? 0x0Fu : (uint32_t)(st >> 4);
     (void)x;
-    if ((st & 0xF0) == 0x90 && d2 && (st & 15) < NTRK)
-        eng_midi_hit[st & 15] = 255;                  /* (a MIDI track's picture: its port lights) */
+    if ((st & 0xF0) == 0x90 && d2)                   /* (a MIDI track's picture: its port lights; every track on
+                                                      * the channel) */
+        for (int t = 0; t < NTRK; t++)
+            if (tp_midi_ch(epar[t], t) == (st & 15))
+                eng_midi_hit[t] = 255;
     ENG_MIDI_OUT(cin | ((uint32_t)st << 8) | ((uint32_t)d1 << 16) | ((uint32_t)d2 << 24));
 }
 static void s_step(void *x, int trk, int step)
@@ -968,16 +971,20 @@ static void perf_tick(uint32_t n)
 }
 
 /* ---------------------------------------------------------------- MIDI in --- */
-volatile uint8_t eng_midi_trk;                      /* channels 12-16's track (the main loop's inst_trk(), set once a
+volatile uint8_t eng_midi_trk;                      /* the unset channels' track (the main loop's inst_trk(), set once a
                                                     * frame before cc_in_drain): the keys' instrument, not trk_sel */
-static int midi_track(int ch)                      /* the track a channel plays: 1-8 theirs, 12-16 the one playing
-                                                    * (T1 until the first UI frame); FX and the master none (-1) */
+int engine_ch_tracks(int ch)                        /* the tracks a channel plays (bit t): those set to it; else none
+                                                    * on FX I's, FX II's and the master's (9, 10, 11); else the one
+                                                    * playing (T1 until the first UI frame). The interrupt's and the
+                                                    * main loop's (midicc.c) */
 {
-    if (ch < NTRK)
-        return ch;
-    if (ch <= CH_MASTER)
-        return -1;
-    return eng_midi_trk % NTRK;
+    int m = 0;
+    for (int t = 0; t < NTRK; t++)
+        if (tp_midi_ch(epar[t], t) == ch)
+            m |= 1 << t;
+    if (m || (ch >= CH_FX1 && ch <= CH_MASTER))
+        return m;
+    return 1 << (eng_midi_trk % NTRK);
 }
 static void midi_in(uint32_t pkt)
 {
@@ -995,22 +1002,26 @@ static void midi_in(uint32_t pkt)
     if (ty == 0x90 && d2 == 0)
         ty = 0x80;
     if (ty == 0x90 || ty == 0x80) {
-        int t = midi_track(ch);
-        if (ch == CH_MASTER) {                      /* the master's channel: notes pick scenes (midicc.c) */
+        int m = engine_ch_tracks(ch);
+        if (!m && ch == CH_MASTER) {                /* the master's channel: notes pick scenes (midicc.c) */
             if (ty == 0x90)
                 ccq_put(pkt);
-        } else if (t >= 0) {                        /* played and recorded, not sent back out (seq_key_midi) */
-            seq_key_midi(&seq, t, d1, ty == 0x90, d2);
-            if (t == eng_midi_trk)                  /* the track on the screen: the main loop's key too (midicc.c key_midi:
-                                                     * step record, chord mode, the notes a step writes) */
+        } else {                                    /* played and recorded on every track on the channel, not sent
+                                                     * back out (seq_key_midi) */
+            for (int t = 0; t < NTRK; t++)
+                if (m >> t & 1)
+                    seq_key_midi(&seq, t, d1, ty == 0x90, d2);
+            if (m >> eng_midi_trk & 1)              /* the track on the screen: the main loop's key too (midicc.c
+                                                     * key_midi: step record, chord mode, the notes a step writes) */
                 ccq_put(pkt);
         }
     } else if (ty == 0xB0 || ty == 0xC0) {          /* CCs and Program Change: the main loop's (midicc.c) */
         ccq_put(pkt);
-    } else if (ty == 0xE0) {                        /* pitch bend: +-2 semitones onto the track's bend */
-        int t = midi_track(ch);
-        if (t >= 0)
-            bend_c[t] = (int16_t)((((int)d2 << 7 | d1) - 8192) * 200 / 8192);
+    } else if (ty == 0xE0) {                        /* pitch bend: +-2 semitones onto the tracks' bend */
+        int m = engine_ch_tracks(ch);
+        for (int t = 0; t < NTRK; t++)
+            if (m >> t & 1)
+                bend_c[t] = (int16_t)((((int)d2 << 7 | d1) - 8192) * 200 / 8192);
     }
 }
 

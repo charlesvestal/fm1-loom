@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* LOOM-8's MIDI CC map: a CC on channel 1-8 (a track), 12-16 (the instrument track selected, inst_trk), 9 / 10
- * (FX I / II) or 11 (the master) sets a parameter as its knob would, scaled onto the parameter's range; a track's CC
+/* LOOM-8's MIDI CC map: a CC on a track's channel (its own, 1-8, unless set: engine_ch_tracks), 9 / 10 (FX I / II)
+ * or 11 (the master) while no track is set to them, or any other channel (the instrument track selected, inst_trk)
+ * sets a parameter as its knob would, scaled onto the parameter's range; a track's CC
  * is also recorded into its own lane while recording. Channel 11's Program Change and notes 36-67 pick scenes 1-32.
  * The other way: a mapped value changed by hand (a knob, a SEL list row) goes out as its CC, with CC OUT on; a scene
  * change as its Program Change, with SCENES OUT on. The packets come from engine.c's ring (raw, from the interrupt),
@@ -166,7 +167,7 @@ enum { MD_SREC = 1, MD_CHORD = 2, MD_MEM = 4 };   /* what counted the note down 
 static uint8_t md[128];
 static void key_midi(int ch, int note, int on, int vel)
 {
-    int trk = sel_trk(), t = ch < NTRK ? ch : ch > CH_MASTER ? inst_trk() : -1;
+    int trk = sel_trk(), t = engine_ch_tracks(ch) >> trk & 1 ? trk : -1;
     int srec = ui.rec_armed && !playing(), cmode = ui.chordmode && ui.page == P_STEPS && !is_drum(trk);
     uint8_t *m = &md[note & 127];
     if (!on) {                                     /* a release: let go from whatever counted it */
@@ -207,13 +208,14 @@ static void cc_in(uint32_t pkt)
 {
     int st = (int)(pkt >> 8 & 0xFFu), ch = st & 15, ty = st & 0xF0, d1 = (int)(pkt >> 16 & 0x7Fu),
         v = (int)(pkt >> 24 & 0x7Fu);
+    int m = engine_ch_tracks(ch);              /* (0: FX I's, FX II's or the master's) */
     if (ty == 0xC0) {                         /* Program Change: on the master's channel, the scene */
-        if (ch == CH_MASTER)
+        if (!m && ch == CH_MASTER)
             cc_scene(d1);
         return;
     }
     if (ty == 0x90 || ty == 0x80) {
-        if (ch == CH_MASTER) {                /* the master's channel's notes 36-67: scenes 1-32 */
+        if (!m && ch == CH_MASTER) {                /* the master's channel's notes 36-67: scenes 1-32 */
             if (ty == 0x90 && v && d1 >= 36 && d1 <= 67)
                 cc_scene(d1 - 36);
         } else                                /* a track's note: the main loop's key (step record, chord mode, the
@@ -224,7 +226,11 @@ static void cc_in(uint32_t pkt)
     if (ty != 0xB0)
         return;
     cc_rel = (proj.rsv[3] & CC_IN_ENDLESS) != 0;   /* (a turn of nothing: cc_par, cc_master, cc_kit_send) */
-    if (ch == CH_MASTER) {
+    if (m) {
+        for (int t = 0; t < NTRK; t++)
+            if (m >> t & 1)
+                cc_track(t, d1, v);
+    } else if (ch == CH_MASTER) {
         for (uint32_t i = 0; i < sizeof CC_MST / sizeof CC_MST[0]; i++)
             if (CC_MST[i].cc == d1)
                 cc_master(CC_MST[i].m, v);
@@ -233,8 +239,7 @@ static void cc_in(uint32_t pkt)
         for (uint32_t i = 0; i < sizeof CC_FX / sizeof CC_FX[0]; i++)
             if (CC_FX[i].cc == d1 && !(CC_FX[i].fx1 && ft != AUX_FX1))
                 cc_par(ft, CC_FX[i].par, v);
-    } else
-        cc_track(ch < NTRK ? ch : inst_trk(), d1, v);
+    }
 }
 static void cc_in_drain(void)                 /* the main loop: what MIDI in brought since the last frame */
 {
@@ -287,9 +292,9 @@ static void cc_out_param(int t, int p)        /* set_tp: a track's parameter cha
 {
     int cc = cc_hand ? cc_of(t, p) : -1, ch;
     const tp_info_t *in;
-    if (cc < 0 || (t < NTRK && !proj.trk[t].par[TP_CHAN]))
+    if (cc < 0 || (t < NTRK && !(proj.trk[t].par[TP_CHAN] & 1u)))
         return;
-    ch = t < NTRK ? t : t == AUX_FX1 ? CH_FX1 : CH_FX2;
+    ch = t < NTRK ? tp_midi_ch(proj.trk[t].par, t) : t == AUX_FX1 ? CH_FX1 : CH_FX2;
     in = tp_info_par(p, proj.trk[t].par);
     cc_send(0xB0 | ch, cc, is_aux(t) ? proj.trk[t].par[p]
                                      : in->hi > 127 ? (proj.trk[t].par[p] > 127 ? 127 : proj.trk[t].par[p])
@@ -314,8 +319,8 @@ static void cc_out_mutes(void)
         d = 0;
     cc_mute_sent = m;
     for (int t = 0; t < NTRK && d; t++)
-        if ((d >> t & 1u) && proj.trk[t].par[TP_CHAN])
-            cc_send(0xB0 | t, 9, (m >> t & 1u) ? 127 : 0);
+        if ((d >> t & 1u) && (proj.trk[t].par[TP_CHAN] & 1u))
+            cc_send(0xB0 | tp_midi_ch(proj.trk[t].par, t), 9, (m >> t & 1u) ? 127 : 0);
 }
 static void cc_out_scene(int n)               /* ui_frame: the scene playing changed */
 {

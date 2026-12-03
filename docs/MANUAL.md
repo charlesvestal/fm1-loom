@@ -437,7 +437,7 @@ To keep a weave, press **SEL** on the Weave page and choose KEEP AS PATTERN. It 
   nearest step and replaces the chord that was there. On the Bar page, set the conductor's scale to 4, so that a
   step is a beat.
 - To change the record settings, hold **REC** while stopped (or on Steps and Bar) and turn the knobs. Set CLICK to off, while recording, or on. Set COUNT to a count-in of off, 1 or 2 bars, or to "first note", which waits for your first note. Use QUANT to set how far notes are pulled onto the steps. Set MODE to overdub, which adds to the pattern, or to replace, which clears the steps the playhead passes as you record over them. Holding **REC** to turn them changes nothing else.
-- To record step by step, tap **REC** while stopped. On Steps, the keys become a keyboard, and a red cursor marks the step they write, starting after the pattern's last note. Play a key, or several keys together, to write the step. The cursor moves on when you let go. Press **OCT+** to skip a step or **OCT−** to go back one, leaving the steps as they are. To clear steps, hold **REC** and press **OCT+** to clear the step and move on, leaving a rest, or press **OCT−** to go back and clear the step before, like backspace. On a drum track, the sound is added to the step. A MIDI keyboard (USB, Bluetooth or the jack) writes steps the same way when it plays the track on the screen, on the track's own channel or on 12 to 16. Notes held together make a chord, and the first note's velocity becomes the step's. The notes you hold on it also become what a step tap writes next, with no need to hold **SEQ**. When you're writing a chord into a held step (hold a step and tap **SEQ**), they write that step. Tap **REC** again to stop. Step recording works on the sound pages too, with a strip of the bar along the bottom of the screen.
+- To record step by step, tap **REC** while stopped. On Steps, the keys become a keyboard, and a red cursor marks the step they write, starting after the pattern's last note. Play a key, or several keys together, to write the step. The cursor moves on when you let go. Press **OCT+** to skip a step or **OCT−** to go back one, leaving the steps as they are. To clear steps, hold **REC** and press **OCT+** to clear the step and move on, leaving a rest, or press **OCT−** to go back and clear the step before, like backspace. On a drum track, the sound is added to the step. A MIDI keyboard (USB, Bluetooth or the jack) writes steps the same way when it plays the track on the screen, on the track's channel or on a channel no track is set to. Notes held together make a chord, and the first note's velocity becomes the step's. The notes you hold on it also become what a step tap writes next, with no need to hold **SEQ**. When you're writing a chord into a held step (hold a step and tap **SEQ**), they write that step. Tap **REC** again to stop. Step recording works on the sound pages too, with a strip of the bar along the bottom of the screen.
 - Throws you hold while you record are written into the THROW track's pattern.
 
 <img src="img/screen-step-record.png" width="240" alt="REC tapped on Steps: the red cursor waits on the step after the last note" title="Step record armed">
@@ -927,7 +927,7 @@ flute glow, brass haze, vinyl dust, hit stutter, thick cloud, backwards and bowl
 
 Use the **midi** engine to play an outside synth instead of one of LOOM-8's own sounds. The track makes no sound
 on the FM-1. Its notes from the keys, the steps, the arp and strums go out over USB and Bluetooth on the track's
-own channel: T1 on channel 1, up to T8 on channel 8. They go out whether or not the track's MIDI OUT is on.
+channel, set by MIDI CHANNEL on its **SEL** list. They go out whether or not the track's MIDI OUT is on.
 
 It has eight knobs, four on the Engine page and four more on Engine 2. To reach Engine 2, press **EDIT** and turn **SELECT**. Each knob sends a CC on the track's channel whenever it moves, whether you turn it, a step's lock moves it, or recorded motion plays it back. The picture shows all eight as bars, with the current page's four bright and each one's CC number under it. To change which CC a knob sends, press **SEL** and set KNOB 1 CC to KNOB 8 CC (0 to 119). They start as 74, 71, 73 and 72, which are cutoff, resonance, attack and release on most synths. The next four are 1, 75, 91 and 93: mod wheel, decay, reverb and chorus.
 
@@ -1296,7 +1296,7 @@ Use Setup's **CLOCK** knob to decide who keeps time:
 
 A project from 0.7 or older opens on send if it sent the clock, and on internal if it didn't.
 
-Each track has its own channel. T1 to T8 are on channels 1 to 8, FX I on 9, FX II on 10, and the master and the scenes on 11. Notes on channels 12 to 16 play whichever instrument track is selected. If the conductor or the throws track is selected, those notes play the last instrument track you had selected. LOOM-8 never sends on 12 to 16. Notes on 9 and 10 do nothing. Pitch bend on a track's channel (or on 12 to 16) bends that track up to 2 semitones either way.
+Each track has its own channel. T1 to T8 start on channels 1 to 8. To put a track on another channel, use MIDI CHANNEL on the track's **SEL** list (**EDIT**). The track sends its notes and CCs on that channel, and notes and CCs that come in on it play the track. Several tracks can share a channel: they all send on it, and a note that comes in plays them all. FX I is on 9, FX II on 10, and the master and the scenes on 11, as long as no track is set to that channel. Notes on any channel that no track is set to (12 to 16 to start with) play whichever instrument track is selected. If the conductor or the throws track is selected, those notes play the last instrument track you had selected. Notes on 9 and 10 do nothing while FX I and FX II have them. Pitch bend on a track's channel (or on a channel no track is set to) bends that track up to 2 semitones either way.
 
 You can also record LOOM-8 on a computer over USB, where it appears as an audio input with ten channels at 44.1 kHz. Channels 1 and 2 carry the master, as you hear it. Channels 3 to 10 carry tracks 1 to 8, one track each, so you can record every track on its own. Each track's channel has the track at its level, before its pan, with its own filter and inserts. The send effects and the master's EQ, Master FX, filters, compressor and pump are only on channels 1 and 2. A track muted on Arrange or at the mixer is silent on its channel. To set the level of all ten, use USB audio on Setup's **SEL** list. With **follows volume**, MASTER sets it. With **full level**, the speaker follows MASTER and the recording stays at full level. With **stereo**, the master is recorded at full level, as with **full level**, and channels 3 to 10 are silent. Use **stereo** when you only record the master, because sending the tracks takes some of LOOM-8's time, which a busy song may need.
 
@@ -1308,17 +1308,18 @@ converts, but what you hear through it can distort. The recording itself stays c
 
 The TRS jack is a MIDI input. Notes, CCs, Program Change, and MIDI clock with start and stop all work from it, just as over USB. Only SysEx doesn't. The FM-1 has no MIDI out jack, so LOOM-8 sends only over USB and Bluetooth.
 
-Each track's **SEL** list on **EDIT** has MIDI OUT. With it on, the track's notes go out on its own channel, as
-long as Setup's NOTES is on too. MIDI OUT is on in a new project. A project from an older version that had a MIDI
-channel number set opens with MIDI OUT on.
+Each track's **SEL** list on **EDIT** has MIDI OUT and MIDI CHANNEL. With MIDI OUT on, the track's notes go out on
+its channel, as long as Setup's NOTES is on too. MIDI OUT is on in a new project. To play an outside synth that
+listens on a fixed channel, set the track's MIDI CHANNEL to that channel. If a note is still sounding when you change
+the channel, it ends on the old one.
 
 Notes that come in play the track, and record, but LOOM-8 doesn't send them back out. It doesn't send the arp or
 strum they start either, so a DAW that sends them back doesn't cause a loop. The keys you play on LOOM-8 and the
 sequencer's notes do go out. A track's arp, strum or hold follows the last key that played it. So if a note from
 your DAW joins an arp you're holding on LOOM-8, the arp stays off MIDI out until you play a key on LOOM-8 again.
 
-A CC moves the matching knob or switch, scaled to its range. On channels 12 to 16, it moves the knob or switch of
-the selected instrument track.
+A CC moves the matching knob or switch, scaled to its range. On a channel no track is set to, it moves the knob or
+switch of the selected instrument track.
 
 | CC | Synth track | Kit track |
 | --- | --- | --- |
