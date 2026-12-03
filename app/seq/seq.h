@@ -300,6 +300,9 @@ typedef struct {
     uint8_t countin_six;
     uint8_t bar_fresh;                /* the bar count just restarted: the next sixteenth is not a bar's end */
     uint16_t to_change;               /* sixteenths to the next scene change, this one counted (0 none): FILL, LAST */
+    volatile uint8_t cl_on, cl_slot, cl_lead;   /* looping a change (seq_loop_change): on, the song's slot it goes
+                                       * into, the bars before it */
+    uint8_t cl_left;                  /* the loop's bar lines to come before it jumps back */
     uint8_t ext_six;                  /* external clock: ticks into the sixteenth */
     uint8_t brain_seen[4];            /* the BRAIN track's E1..E4 last read */
     uint32_t punch_sent_d, punch_sent_m;
@@ -348,6 +351,10 @@ void seq_start(seq_t *s, int from_start);
 void seq_start_at(seq_t *s, int trk, int step);   /* from the top, but from track trk's step (0..): every track from
                                                   * the step it would be on then, in its loop */
 void seq_stop(seq_t *s);
+/* looping a change: the song from lead bars (2 / 4 / 8) before slot k's start to CL_AFTER bars after it, again and
+ * again (each pass a start from there: the notes held end, the effects' tails ring on); seq_stop ends it */
+#define CL_AFTER 2
+void seq_loop_change(seq_t *s, int k, int lead);
 void seq_continue(seq_t *s);
 void seq_ext_clock(seq_t *s);                  /* one 24-ppqn tick */
 void seq_cue_scene(seq_t *s, int scene, int at_end);   /* at the next bar line, or at the end of track 1's

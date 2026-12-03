@@ -1756,6 +1756,45 @@ static uint32_t to_change(const seq_t *s)
     return 0;
 }
 
+/* looping a change: the slot the loop starts in and the bars already gone in it (*from, *bars_in); its length in bars
+ * (0: nothing to loop). The lead-in counts back across slots (past the first: from the song's end, if it loops);
+ * the bars after the change end with the song, if it ends first */
+static int cl_plan(const seq_t *s, int *from, int *bars_in)
+{
+    const song_t *sg = &s->P->song;
+    int k = s->cl_slot, need = s->cl_lead, i = k, n, after = 0;
+    if (k >= sg->len)
+        return 0;
+    *from = k;
+    *bars_in = 0;
+    for (n = 0; need > 0 && n < sg->len; n++) {
+        int r;
+        if (--i < 0) {
+            if (!sg->loop)
+                break;
+            i = sg->len - 1;
+        }
+        if (i == k)
+            break;
+        r = sg->slot[i].rep ? sg->slot[i].rep : 1;
+        *from = i;
+        if (r >= need) {
+            *bars_in = r - need;
+            need = 0;
+        } else
+            need -= r;
+    }
+    n = s->cl_lead - need;            /* (the lead-in there is) */
+    for (i = k, need = CL_AFTER; need > 0 && i < sg->len; i++) {
+        int r = sg->slot[i].rep ? sg->slot[i].rep : 1;
+        after += r < need ? r : need;
+        need -= r;
+    }
+    if (need > 0 && sg->loop)
+        after += need;
+    return n + after;
+}
+
 /* the start, or the bar's end: the song, a cued scene or cued patterns decide each track's next
  * pattern. Returns the tracks whose pattern changed (bit t); *end = the song (its loop off) is over */
 static uint32_t bar_end(seq_t *s, int start, const seq_sink_t *o, int *end)
@@ -3508,14 +3547,26 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
 {
     int t;
     if (from_top) {
-        int at = s->req_at, end = 0;
+        int at = s->req_at, end = 0, bars_in = 0;
+        if (s->cl_on) {               /* looping a change: from its start (the slot, the bars gone in it) */
+            int f, n = song_plays(s) ? cl_plan(s, &f, &bars_in) : 0;
+            if (n > 0) {
+                s->song_pos = (uint8_t)f;
+                s->cl_left = (uint8_t)n;
+                at = 0;
+            } else
+                s->cl_on = 0, bars_in = 0;
+        }
         bar_end(s, 1, o, &end);
+        if (bars_in)
+            s->song_rep = (uint8_t)(s->song_rep - bars_in);
         for (t = 0; t < NSEQT; t++)
             track_reset(s, t);
         s->req_at = 0;
-        if (at > 0) {                 /* from a page: each track from the step it would be on, that many steps of the
-                                       * track asked for in (its scale: others at other speeds, at the same time) */
-            int32_t h = (int32_t)at * ts_halves(tpat(s, s->req_at_trk % NSEQT));
+        if (at > 0 || bars_in > 0) {  /* from a page: each track from the step it would be on, that many steps of the
+                                       * track asked for in (its scale: others at other speeds, at the same time); a
+                                       * loop, that many bars into its slot */
+            int32_t h = bars_in ? (int32_t)bars_in * 32 : (int32_t)at * ts_halves(tpat(s, s->req_at_trk % NSEQT));
             for (t = 0; t < NSEQT; t++) {
                 const tpat_t *tp = tpat(s, t);
                 int f, e, p = (int)(h / ts_halves(tp)) % pat_len(tp);
@@ -3551,7 +3602,7 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
             s->six_to_next = NEVER;
     } else {
         tracks_go(s);
-        if (!s->ext && s->clock == SEQ_CLK_SEND)
+        if (!s->ext && s->clock == SEQ_CLK_SEND && from_top != 2)   /* (a loop's jump: the clock runs on) */
             midi(o, from_top ? 0xFA : 0xFB, 0, 0);
     }
 }
@@ -3560,6 +3611,7 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
 {
     int t;
     s->playing = 0;
+    s->cl_on = 0;
     s->count_in = 0;
     s->rec_wait = 0;
     for (t = 0; t < NSEQT; t++) {
@@ -3670,6 +3722,25 @@ static void six_tick(seq_t *s, const seq_sink_t *o)
         if (!s->ext && s->clock == SEQ_CLK_SEND)
             midi(o, 0xFA, 0, 0);
     }
+    if (s->cl_on && s->step_tick && !(s->step_tick & 15u) && !s->bar_fresh && (s->cl_left <= 1 || !song_plays(s))) {
+        int t;                        /* looping a change: its last bar is over, back to its start (the notes
+                                       * held end; the tails ring on) */
+        for (t = 0; t < NSEQT; t++) {
+            seq_trk_t *tr = &s->t[t];
+            cancel_offs(s, t, o);
+            tr->loop_on = 0;
+            tr->fill_on = 0;
+            kit_rt_clear(s, t);
+        }
+        do_start(s, 2, o);
+        if (s->playing) {
+            s->six_to_next = carry;
+            six_tick(s, o);           /* (this sixteenth, from the loop's start: bar_fresh, no jump again) */
+        }
+        return;
+    }
+    if (s->cl_on && s->step_tick && !(s->step_tick & 15u) && !s->bar_fresh)
+        s->cl_left--;
     if (s->bar_six >= s->bar_len)
         s->bar_six = 0;
     {
@@ -4122,6 +4193,15 @@ void seq_start(seq_t *s, int from_start)
         s->req_start = 1;
     else
         s->req_cont = 1;
+}
+void seq_loop_change(seq_t *s, int k, int lead)
+{
+    s->cl_slot = (uint8_t)(k < 0 ? 0 : k);
+    s->cl_lead = (uint8_t)(lead < 1 ? 1 : lead);
+    s->cl_on = 1;
+    s->song_on = 1;
+    s->req_at = 0;
+    s->req_start = 1;
 }
 void seq_stop(seq_t *s)
 {

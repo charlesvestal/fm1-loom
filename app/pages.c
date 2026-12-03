@@ -330,7 +330,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
        A_MOD_LANE, A_MOD_REMOVE, A_MOD_CLEAR, A_MOD_TRK, A_MOD_PG, A_MOD_KNOB, A_MOD_ADD, A_MOD_LEARN,
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
-       A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
+       A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
                                                      * set as A_SLOT_X* are) */   /* (A_SLOT_X*: a slot page's
                                                      * extras; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
 static const char *const ACTION_NAME[NACTIONS] = {
@@ -347,7 +347,7 @@ static const char *const ACTION_NAME[NACTIONS] = {
     "MOD VIEW", "CPU", "PROJ 1", "PROJ 2", "PROJ 3", "LANE", "REMOVE LANE", "CLEAR LANE", "TRACK", "PAGE", "KNOB",
     "ADD LANE", "LEARN", "SHAPE", "TARGET TRACK", "TARGET PAGE", "TARGET KNOB", "LEARN TARGET", "FX I", "FX II", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
     "TARGET", "RELEASE", "LOOP", "TARGET", "RELEASE", "LOOP", "SPLIT SLICE", "MERGE SLICE", "EVEN SLICES",
-    "USE SAMPLE'S SLICES", "MIDI CHANNEL"};
+    "USE SAMPLE'S SLICES", "MIDI CHANNEL", "LOOP LEAD-IN"};
 _Static_assert(NPROJ == 3, "GLO's list: an action a slot (A_PROJ1..A_PROJ3)");
 static const char *const CLEAR_WHAT[3] = {"notes", "locks", "notes and locks"};
 /* a pick ALGORITHM sets at once (a setting: SEL only leaves the list), as against a choice SEL then carries out */
@@ -362,7 +362,7 @@ static int pick_sets(int a)
     case A_SCENE_AT: case A_AUTOSAVE: case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_SCENES_OUT: case A_MIDI_CC:
     case A_USB_HOST: case A_KIT_FILTER: case A_CC_IN: case A_MOD_VIEW: case A_CPU:
     case A_MOD_TRK: case A_MOD_PG: case A_MOD_KNOB: case A_MOD_KIND: case A_MOD_TTRK: case A_MOD_TPG: case A_MOD_TKNOB:
-    case A_K1LEVEL: case A_KSWTO:
+    case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD:
         return 1;
     default:
         return 0;
@@ -401,6 +401,8 @@ static struct {
     } u;
 } undo LOOM_CR;
 enum { CK_PAT, CK_BAR, CK_STEP };
+static uint8_t loop_lead = 4;                    /* LOOP LEAD-IN: the bars before the change a loop of it plays
+                                                 * (SEQ + PLAY on Song; 2, 4 or 8; not saved) */
 static uint8_t clip_ok, clip_trk, clip_pat, clip_kind, clip_from;   /* COPY PATTERN / BAR / STEP: which (CK_*: the
                                                  * bar's or the step's first step), read at PASTE (no copy kept: the
                                                  * pool is short) */
@@ -3287,7 +3289,7 @@ static const struct { uint8_t btn; uint64_t pages; const char *title, *l1, *l2; 
     {B_SAVE, PG_ANY, "Save", "Tap to save now. LOOM-8 also saves when stopped and quiet.", "Hold SAVE and press white key 1 to 3 to save to that project."},
     {B_REC, PG_ANY, "Recording", "When stopped, tap REC and play keys to write steps.",
      "Hold REC and play to record live, or turn knobs to set it up."},
-    {B_PLAY, PG(P_SONG), "Play", "Press to play the song from the chosen slot. Press again to stop.", "To play from the start, press SEL and choose PLAY SONG."},
+    {B_PLAY, PG(P_SONG), "Play", "Press to play the song from the chosen slot. Press again to stop.", "Hold SEQ and press PLAY to loop the change into the slot."},
     {B_PLAY, PG_ANY, "Play", "Press to start or stop. Press twice quickly to play from the top.", "Hold HOME and press PLAY to redo."},
     {B_OCTDN, PG_STEPS, "Bar", "Navigate to previous bar. Hold a step and tap to nudge earlier.",
      "In step record, press to go back."},
@@ -3674,6 +3676,8 @@ static void list_home(int keep)
         if ((i == 0) == (keep == P_SONG)) {
             list_head("song");
             list_add(ACTION_NAME[A_PLAY_SONG], 0, LK_ACTION, A_PLAY_SONG);
+            list_add(ACTION_NAME[A_LOOP_LEAD], loop_lead == 2 ? "2 bars" : loop_lead == 8 ? "8 bars" : "4 bars", LK_PICK,
+                     A_LOOP_LEAD);
             list_add(ACTION_NAME[A_INSERT_SLOT], 0, LK_ACTION, A_INSERT_SLOT);
             list_add(ACTION_NAME[A_DUP_SLOT], 0, LK_ACTION, A_DUP_SLOT);
             list_add(ACTION_NAME[A_DELETE_SLOT], 0, LK_ACTION, A_DELETE_SLOT);
@@ -4351,7 +4355,8 @@ static void draw_song(void)
         int32_t six = (int32_t)(reps - (left > reps ? reps : left)) * 16 + (int32_t)(seq.bar16 & 15u);
         fill = six * 48 / (reps * 16);
     }
-    h = hash_u(h, (uint32_t)fill | (uint32_t)ui.scene_pg << 16);
+    h = hash_u(h, (uint32_t)fill | (uint32_t)ui.scene_pg << 16 | (uint32_t)(seq.cl_on && playing()) << 24 |
+                      (uint32_t)seq.cl_slot << 25);
     for (int i = top; i < top + 16 && i < sg->len; i++)
         h = hash_u(h, sg->slot[i].scene | (uint32_t)sg->slot[i].rep << 8);
     if (!begin_main(h))
@@ -4386,6 +4391,15 @@ static void draw_song(void)
     if (sg->len >= 16) {
         num_s((uint32_t)sg->len, s_cat(num_s((uint32_t)top + 1u, s_cat(t, "slots ")), " to "));
         text_r(232, 112, &FONT_XS, t, K_DIM);
+    }
+    if (seq.cl_on && playing() && seq.cl_slot < sg->len) {   /* a change looping (SEQ + PLAY): into which slot, under
+                                                              * the slots shown (four rows: no room, the header said it) */
+        int rows = ((sg->len - top < 16 ? sg->len - top : 15) / 4) + 1;
+        int32_t y = (int32_t)MAIN_H - (int32_t)FONT_XS.h;
+        if (y >= 6 + (rows - 1) * 27 + 22 + 2) {
+            num_s((uint32_t)seq.cl_slot + 1u, s_cat(t, "looping into slot "));
+            cv_text(8, y, &FONT_XS, t, K_NOW);
+        }
     }
     main_blit();
 }

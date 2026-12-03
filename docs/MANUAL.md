@@ -205,11 +205,11 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 
 | Control | What it does |
 | --- | --- |
-| **PLAY** | Starts and stops. Every track starts from step 1. To start from the bar on screen instead, hold **SEQ** on Steps or Bar and press **PLAY**. If you change a track's scale or length, it stays in time with the others. On the Song page, it plays the song from the selected slot. Hold **REC** and press **PLAY** to record live. |
+| **PLAY** | Starts and stops. Every track starts from step 1. To start from the bar on screen instead, hold **SEQ** on Steps or Bar and press **PLAY**. If you change a track's scale or length, it stays in time with the others. On the Song page, it plays the song from the selected slot; hold **SEQ** and press **PLAY** there to loop the change into it. Hold **REC** and press **PLAY** to record live. |
 | **REC** | While it plays, hold **REC** to record for as long as you hold it. On a sound page, the knobs you turn are recorded too. While stopped, tap it to start step recording. Hold it while stopped (or on Steps) to set up recording with the knobs: click, count-in, quantize and mode. |
 | **SEL** | Opens a list of this page's settings and actions. Hold a step and press it to see the step's notes. When LOOM-8 asks a question, **SEL** means yes. |
 | **HOME** | Opens Arrange. On Arrange, it opens the Song page. Hold it as a shift key. With **HOME** held, **REC** undoes, **PLAY** redoes, **PRESETS** changes scenes, and turning a knob puts it back to its default. On Arrange, holding **HOME** and turning **KNOB 1** sets the tempo in tenths instead. When LOOM-8 asks a question, **HOME** means no. |
-| **SEQ** | Opens Steps. Page 2 is Bar. On the MOD track, it opens Lanes. Hold it on Steps to play the track on the keys and set what a step writes. While you hold it, **PRESETS** changes the track's sound, and **OCT−** / **OCT+** move the whole pattern an octave. Hold it on Bar and press black keys 1 to 4 to jump to a bar or loop bars. Hold it on Steps or Bar and press **PLAY** to start from the bar on screen. |
+| **SEQ** | Opens Steps. Page 2 is Bar. On the MOD track, it opens Lanes. Hold it on Steps to play the track on the keys and set what a step writes. While you hold it, **PRESETS** changes the track's sound, and **OCT−** / **OCT+** move the whole pattern an octave. Hold it on Bar and press black keys 1 to 4 to jump to a bar or loop bars. Hold it on Steps or Bar and press **PLAY** to start from the bar on screen. On the Song page, it loops the change into the selected slot. |
 | **EDIT** | Opens Engine. The pages go from the sound to how it plays. On most engines, page 2 is Play (mode, glide, bend and octave) and page 3 is Play 2 (low cut and volume). On rayon, tulle and acid, page 2 is Sub, with the engine's second set of knobs. Lace has Exciter there, and tartan has Voices. Play and Play 2 come next. Rayon has its Ops page after Sub, tulle its Grain page and tartan its Morph page. A MIDI track, and a kit key whose model has eight knobs, have Engine 2. On knit, the pages are Engine, Osc 2, Mod, Levels, Play and Play 2. A sample track in a loop mode has its Loop page second. On a drum track, page 2 holds the key's model, random, pan and volume, and page 3 its sends. On the conductor, the pages are its key, the routing and Follow. |
 | **ENV** | Opens Envelope, then Filter, then the filter's envelope. Acid has only Envelope and Filter, and a MIDI track has none. On a drum track, the pages are the key's Envelope (attack, hold, decay, delay) and Filter, then Kit env (delay, attack, random, length) and Kit filter. |
 | **FX** | Opens Insert 1, then Insert 2, which hold the track's two effects. Next come Sends, where you set the track's sends to FX I and FX II, and then Throws. The two send effects themselves are on **GLO**. |
@@ -350,7 +350,8 @@ On a drum track, each sound can have its own, as it has its own chance.
 A change is the song moving to another scene, or a scene you cue on Arrange while LOOM-8 plays. In the song, a slot
 with the same scene as the one before it isn't a change, and the end of a song that doesn't loop is one. When you cue
 a scene for the next bar line, the rest of the bar you are in is the fill. When no change is coming, FILL and LAST
-steps don't play and NOT FILL steps always do.
+steps don't play and NOT FILL steps always do. To hear a fill again and again while you write it, loop the change on
+the Song page. For details, see [Scenes and the song](#arrange-scenes-and-the-song).
 
 A cell shows its note, two notes one above the other, or the first note and how many more there are ("+2"). A
 chord shows its name with its bass note underneath. If the name is too long for the cell, it is shortened: CM7
@@ -1132,6 +1133,13 @@ plays four.
 The MOD track follows the song's scenes too. If a slot's scene plays a different MOD pattern, that pattern starts from step 1, and if it plays the same one, the pattern carries on. So a sweep can span a 32-bar slot and go on through the next.
 
 Press **PLAY** on the Song page to play the song from the selected slot. To play it from the top, choose PLAY SONG in the **SEL** list. As the song plays, a bar along the bottom of the playing slot fills up over its bars. In the **SEL** list you can also insert the scene that is playing (INSERT SLOT), repeat the selected slot right after itself (DUPLICATE SLOT), delete a slot or clear the song.
+
+To work on a change, loop it. Select the slot the change goes into, hold **SEQ** and press **PLAY**. LOOM-8 plays the
+4 bars before that slot and its first 2 bars, then goes back and plays them again until you press **PLAY**. Every track
+starts where it would be in the song, so fills, LAST steps and throws come out as they will in the song, and you
+hear each edit on the next time around. Notes still held end when the loop goes back, and the effects' tails ring
+on. To loop 2 or 8 bars before the change instead, set LOOP LEAD-IN in the **SEL** list. Before the first slot, the
+loop takes its bars from the end of the song if the song loops; if it doesn't, the loop plays only the first 2 bars.
 
 ## The aux tracks
 

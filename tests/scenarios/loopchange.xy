@@ -1,0 +1,65 @@
+# looping a change: SEQ + PLAY on Song plays the bars before the slot picked (LOOP LEAD-IN, 4) and its first 2, then
+# again. The song S1 4 bars, S2 2, S3 4; the loop into slot 3 starts 2 bars into slot 1 and comes round every 6 bars
+wait 300
+master 0
+bpm 120
+wait 50
+hits 1 1 1 x...x...x...x...
+scenedef 1 1 1 1 1 1 1 1 1 1
+scenedef 2 1 1 1 1 1 1 1 1 1
+scenedef 3 1 1 1 1 1 1 1 1 1
+song 1:4 2:2 3:4
+songloop 0
+tap HOME
+tap HOME
+expect page Song
+turn K1 2
+wait 50
+shot loop_pick.png
+press SEQ
+tap PLAY
+release SEQ
+wait 100
+expect playing 1
+expect chloop 4
+expect page Song
+shot loop_start.png
+expect songpos 1
+bars 2.5
+expect songpos 2
+bars 2
+expect songpos 3
+bars 1.75
+expect songpos 1
+expect chloop 4
+bars 6
+expect songpos 1
+expect playing 1
+tap PLAY
+wait 50
+expect playing 0
+expect chloop 0
+# the lead-in on HOME's list: 2 bars (S2's), the loop 4 bars
+tap SEL
+row LOOP LEAD-IN
+turn ALGO -1
+wait 50
+shot loop_lead.png
+tap SEL
+press SEQ
+tap PLAY
+release SEQ
+wait 100
+expect chloop 2
+expect songpos 2
+bars 2.5
+expect songpos 3
+bars 1.75
+expect songpos 2
+tap PLAY
+# PLAY alone afterwards: the song from the slot picked, no loop
+tap PLAY
+wait 100
+expect chloop 0
+expect songpos 3
+tap PLAY

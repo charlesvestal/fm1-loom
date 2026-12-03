@@ -882,6 +882,21 @@ static void play_press(void)
         rec_off();
         return;
     }
+    if (ui.page == P_SONG && (ui.btn >> B_SEQ & 1u) && !rec_down) {   /* SEQ + PLAY on Song: loop the change into the
+                                                                       * slot picked */
+        char t[24];
+        int k;
+        ui.btn_used |= 1u << B_SEQ;
+        if (!pats.song.len) {
+            say_no("NO SONG", "press a white key");
+            return;
+        }
+        k = ui.name_slot < pats.song.len ? ui.name_slot : 0;
+        seq_loop_change(&seq, k, loop_lead);
+        num_s((uint32_t)pats.song.slot[k].scene % NSCENE + 1u, s_cat(num_s((uint32_t)loop_lead, t), " bars into S"));
+        say("LOOPING", t);
+        return;
+    }
     if (ui.page == P_SONG) {
         if (!pats.song.len) {
             say_no("NO SONG", "press a white key");
@@ -1502,6 +1517,8 @@ static void song_edited(int at, int added)
     const song_t *sg = &pats.song;
     if (!seq.song_on || !playing())
         return;
+    if (seq.cl_on && (added ? at <= seq.cl_slot : at < seq.cl_slot))   /* (a loop of a change: the same slot's) */
+        seq.cl_slot = (uint8_t)(seq.cl_slot + (added ? 1 : -1));
     if (added ? at <= seq.song_pos : at < seq.song_pos)
         seq.song_pos = (uint8_t)(seq.song_pos + (added ? 1 : -1));
     else if (!added && at == seq.song_pos && at < sg->len)
@@ -3643,6 +3660,9 @@ static void list_change_do(int32_t e)
             proj.rsv[0] = (uint8_t)clampi(count_in() + d, 0, NCIN - 1);
             mark_dirty();
             break;
+        case A_LOOP_LEAD:                        /* (2, 4, 8 bars; not saved) */
+            loop_lead = (uint8_t)(d > 0 ? (loop_lead < 8 ? loop_lead * 2 : 8) : (loop_lead > 2 ? loop_lead / 2 : 2));
+            break;
         case A_THEME:
             theme_step(d);
             mark_dirty();
@@ -4897,7 +4917,7 @@ static void action_run(int a)
     case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_SCENES_OUT: case A_MIDI_CC: case A_USB_HOST:
     case A_KIT_FILTER:
     case A_CC_IN: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
-    case A_K1LEVEL: case A_KSWTO:
+    case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD:
     case A_ME_TGT1: case A_ME_SUS1: case A_ME_LOOP1: case A_ME_TGT2: case A_ME_SUS2: case A_ME_LOOP2:
         return;   /* (ALGORITHM sets them; SEL
                                                                                     * leaves the list) */

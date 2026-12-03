@@ -3307,6 +3307,94 @@ static int ons_in(int trk, int note, uint32_t a, uint32_t b)   /* track trk's no
              ev[i].t + L16 / 2 >= T16(a) && ev[i].t + L16 / 2 < T16(b);
     return n;
 }
+/* looping a change (seq_loop_change): the song from LEAD bars before a slot to 2 bars after it, again and again.
+ * Scenes 0, 1, 2 play notes 60, 61, 62 on each bar's step 1; track 2's 2-bar pattern (70, 71) in scene 0 only */
+static int bars_ok(const int *want, int n)       /* track 1's note on each bar's first sixteenth */
+{
+    int b;
+    for (b = 0; b < n; b++)
+        if (ons_in(0, want[b], (uint32_t)b * 16u, (uint32_t)b * 16u + 1u) != 1 || ons_in(0, 0, (uint32_t)b * 16u,
+                                                                                    (uint32_t)b * 16u + 16u) != 1)
+            return 0;
+    return 1;
+}
+static void loop_song(int loop)
+{
+    int k;
+    reset();
+    for (k = 0; k < 3; k++) {
+        P.pat[0][k].st[0].note[0] = (uint8_t)(60 + k);
+        P.pat[0][k].st[0].vel = 100;
+        P.scene[k].used = 1;
+        P.scene[k].pat[0] = (uint8_t)k;
+        P.scene[k].pat[1] = (uint8_t)(k ? 3 : 0);
+    }
+    P.pat[1][0].len = 32;
+    note(1, 0, 70, 100);
+    note(1, 16, 71, 100);
+    P.song.len = 3;
+    P.song.loop = (uint8_t)loop;
+    P.song.slot[0].scene = 0;
+    P.song.slot[0].rep = 4;
+    P.song.slot[1].scene = 1;
+    P.song.slot[1].rep = 2;
+    P.song.slot[2].scene = 2;
+    P.song.slot[2].rep = 4;
+}
+static void loop_go(int k, int lead)
+{
+    now = 0;
+    seq_loop_change(&S, k, lead);
+    seq_advance(&S, 0, &sink);
+}
+static void t_loop_change(void)
+{
+    static const int A[18] = {60, 60, 61, 61, 62, 62, 60, 60, 61, 61, 62, 62, 60, 60, 61, 61, 62, 62};
+    static const int B[8] = {60, 60, 60, 60, 60, 60, 60, 60};
+    static const int C[8] = {62, 62, 60, 60, 62, 62, 60, 60};
+    static const int D[16] = {60, 60, 60, 60, 61, 61, 62, 62, 60, 60, 60, 60, 61, 61, 62, 62};
+    cur = "loop change";
+    /* into slot 3 (scene 2), 4 bars before: scene 0's last 2 bars, scene 1's 2, scene 2's first 2; each pass the
+     * same, track 2 where it would be (its 2-bar pattern from its third bar: 70, then 71) */
+    loop_song(0);
+    loop_go(2, 4);
+    run_to(T16(18 * 16) - L16 / 2);
+    CHECK(bars_ok(A, 18));
+    CHECK(ons_in(1, 70, 0, 1) == 1 && ons_in(1, 71, 16, 17) == 1 && ons_in(1, 70, 96, 97) == 1 &&
+          ons_in(1, 71, 112, 113) == 1 && ons_in(1, 0, 32, 96) == 0);
+    CHECK(S.cl_on && S.song_on);
+    stop();
+    CHECK(!S.cl_on);
+    /* the first slot of a song that ends: no lead-in, its first 2 bars over and over (track 2 from its step 1) */
+    loop_song(0);
+    loop_go(0, 4);
+    run_to(T16(8 * 16) - L16 / 2);
+    CHECK(bars_ok(B, 8));
+    CHECK(ons_in(1, 70, 0, 1) == 1 && ons_in(1, 71, 16, 17) == 1 && ons_in(1, 70, 32, 33) == 1);
+    stop();
+    /* the first slot of a looping song: the lead-in from its end (scene 2's last 2 bars) */
+    loop_song(1);
+    loop_go(0, 2);
+    run_to(T16(8 * 16) - L16 / 2);
+    CHECK(bars_ok(C, 8));
+    stop();
+    /* 8 bars asked, 6 there (the song's start): from its top */
+    loop_song(0);
+    loop_go(2, 8);
+    run_to(T16(16 * 16) - L16 / 2);
+    CHECK(bars_ok(D, 16));
+    stop();
+    /* a plain start after it: the song from its top, no loop */
+    loop_song(0);
+    S.song_on = 1;
+    S.song_pos = 0;
+    start();
+    run_to(T16(12 * 16) - L16 / 2);
+    CHECK(!S.cl_on && ons_in(0, 61, 64, 96) == 2 && ons_in(0, 62, 96, 192) == 4 && ons_in(0, 60, 96, 192) == 0);
+    stop();
+    printf("ok %s\n", cur);
+}
+
 static void t_fill(void)
 {
     int n, i;
@@ -4188,6 +4276,7 @@ int main(void)
     t_components();
     t_cond();
     t_fill();
+    t_loop_change();
     t_locks();
     t_kit11();
     t_hit_cond();

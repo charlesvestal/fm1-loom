@@ -23,7 +23,7 @@
  *                                upload would leave it (empty at boot)
  *   upload FILE                  an upload's SysEx frames (tools/loom_samples.py syx), each through samples.c as from
  *                                USB; a frame not answered, or answered with an error, fails the run
- *   expect WHAT VALUE            besides fm1-base's: playing, scene, mute (the tracks' bits), songpos, used (the scenes' bits), voices, drumhits (the kit's hits),
+ *   expect WHAT VALUE            besides fm1-base's: playing, scene, mute (the tracks' bits), songpos, chloop, used (the scenes' bits), voices, drumhits (the kit's hits),
  *                                guard, cores, dirty, ask, mem (the last save's
  *                                share of a project slot, %), model_avg /
  *                                model_peak (the last meter's, %), tempo, trk, user / userbytes / rateN (the user bank's
@@ -635,6 +635,10 @@ int app_expect(const char *what, int *got)
         *got = seq.kmute[(what[5] ? atoi(what + 5) - 1 : 0) & (NKITM - 1)];
     else if (!strcmp(what, "songpos"))              /* the song slot playing, from 1 */
         *got = seq.song_pos + 1;
+    else if (!strcmp(what, "chloop"))               /* a change looping (SEQ + PLAY on Song): its bars before, 0 none */
+        *got = seq.cl_on ? seq.cl_lead : 0;
+    else if (!strcmp(what, "chleft"))               /* (its bar lines to come before it jumps back) */
+        *got = seq.cl_left;
     else if (!strcmp(what, "used"))                 /* the scenes that exist: bit s-1 for scene s */
         for (int i = *got = 0; i < NSCENE; i++)
             *got |= pats.scene[i].used << i;
@@ -2019,17 +2023,25 @@ static int song_cmd(const char *cmd)
         engine_punch(fx, !strcmp(w[2], "on"), n > 4 ? atoi(w[4]) - 1 : -1);
         run_ms(1);
     } else if (!strcmp(cmd, "bars")) {              /* on the sequencer's sixteenths while it plays: no drift */
-        static uint32_t mark;
+        static uint32_t mark, base, last;           /* (base: the sixteenths before a loop's jumps back, which start
+                                                     * step_tick again: the count goes on across them) */
         uint32_t six = (uint32_t)(atof(w[1]) * 16.0 + 0.5), guard = 0;
         if (!seq.playing) {
             run_ms((uint32_t)(atof(w[1]) * 240000.0 / seq_tempo(&seq) + 0.5));
-            mark = 0;
+            mark = base = last = 0;
         } else {
-            if (seq.step_tick + 1u < mark)          /* (started again) */
-                mark = 0;
+            if (seq.step_tick < last && seq.cl_on)
+                base += last + 1u;
+            else if (seq.step_tick < last || base + seq.step_tick + 1u < mark)   /* (started again) */
+                mark = base = 0;
+            last = seq.step_tick;
             mark += six;
-            while (seq.playing && seq.step_tick < mark && guard++ < 600000u)
+            while (seq.playing && base + seq.step_tick < mark && guard++ < 600000u) {
                 run_ms(1);
+                if (seq.step_tick < last && seq.cl_on)   /* (the loop's jump: its tick 0 is the one after last) */
+                    base += last + 1u;
+                last = seq.step_tick;
+            }
         }
     }
     else if (!strcmp(cmd, "work"))                     /* work: the blocks' work since the last (LOOM_WORK=1) */
