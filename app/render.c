@@ -97,7 +97,7 @@ static int render_midi(int t, int k)
     if (t < 0 || t >= NTRK || k < 0 || k >= sg->len)
         return 0;
     for (int i = 0; i <= k; i++) {                   /* where its pattern started */
-        sc = &pats.scene[sg->slot[i].scene < NSCENE ? sg->slot[i].scene : 0];
+        sc = &pats.scene[sg->slot[i].scene];
         if (i)
             at += (sg->slot[i - 1].rep ? sg->slot[i - 1].rep : 1u) * 16u * RM_SIX;
         f = sc->pat[t] < NPATT ? sc->pat[t] : 0;

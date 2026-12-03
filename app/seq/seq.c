@@ -1865,7 +1865,7 @@ static uint32_t bar_end(seq_t *s, int start, const seq_sink_t *o, int *end)
             s->song_rep = sg->slot[k].rep ? sg->slot[k].rep : 1;
         }
         s->song_pos = (uint8_t)k;
-        scene_now = sg->slot[k].scene < NSCENE ? sg->slot[k].scene : 0;
+        scene_now = sg->slot[k].scene;               /* (5 bits: always a scene) */
         s->cue = 0xFF;
     } else if (s->cue < NSCENE) {
         scene_now = s->cue;
