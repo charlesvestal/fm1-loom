@@ -180,7 +180,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | set the click, count-in, quantize | While stopped, hold **REC** and turn the knobs to set CLICK, COUNT, QUANT and MODE (overdub, replace or extend). |
 | record step by step | While stopped, on Steps, tap **REC**. The red cursor starts after the last note. Each note or chord you play is written there, and the cursor moves on. Press **OCT+** to skip a step and **OCT−** to go back. Hold **REC** and press **OCT+** to clear a step and move on, or **OCT−** to go back and clear one. Tap **REC** again to finish. |
 | undo | Hold **HOME** and press **REC**. Hold **HOME** and press **PLAY** to redo. |
-| set the tempo | Press **HOME** and turn **KNOB 1**. To set tenths, hold **HOME** and turn it. On any page, you can also hold **HOME** and turn **SELECT**. |
+| set the tempo | Press **HOME** and turn **KNOB 1**. To set tenths, hold **HOME** and turn it. On any page, you can also hold **HOME** and turn **SELECT**. You can also set it on GLO's Setup list: press **GLO**, turn **SELECT** to Setup, press **SEL**, choose TEMPO under VERSION and turn **ALGORITHM**. |
 | use a throw | Press **FX** and turn **SELECT** to Throws. Hold a key in the lower octave for the drums, or in the upper octave for the melodic tracks. To record throws into the THROW track, hold **REC** while it plays. <!-- hint: press FX; turn SELECT; white 1-16 --> |
 | make a new scene | Press **HOME** and press an empty white key. It becomes a copy of the scene that is playing. Press **OCT+** to put scenes 17 to 32 on the white keys. <!-- hint: press HOME; white 2 --> |
 | clear a scene | On Arrange, hold the scene's white key for about a second. LOOM-8 asks first. |

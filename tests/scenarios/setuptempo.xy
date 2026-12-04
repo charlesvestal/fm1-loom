@@ -1,0 +1,19 @@
+# GLO's Setup list has the tempo, second after VERSION (a tester looked for it there first, 2026-12-04): ALGORITHM
+# sets whole BPM, as HOME's KNOB 1 does
+wait 300
+bpm 120
+tap GLO
+turn SELECT 8
+expect page Setup
+tap SEL
+row TEMPO
+wait 50
+shot setup_tempo.png
+turn ALGO 5
+wait 50
+expect tempo 125
+shot setup_tempo2.png
+turn ALGO -10
+wait 50
+expect tempo 115
+tap HOME
