@@ -318,7 +318,8 @@ typedef struct {
     uint8_t ext_len0, ext_trk, ext_pat;   /* the pattern grown: its length before (0: none grown), its track, pattern */
     volatile uint8_t rec_auto;        /* the UI's MODE auto: a take that starts on an empty pattern extends it (ext_ok,
                                        * set when the take starts); on one with notes, it overdubs */
-    uint8_t ext_ok;
+    uint8_t ext_ok, ext_noted;        /* (ext_noted: a note recorded into rec_target in this take: only then does a
+                                       * pattern grow, it loops at its length till you play) */
     uint32_t rec_written[NSEQT][2];   /* steps written since the playhead last passed them */
     uint32_t rec_age[8];
     /* the weave (pattern.h weave_step): a track weaving plays its pattern crossed with wv_from's pattern wv_pat by

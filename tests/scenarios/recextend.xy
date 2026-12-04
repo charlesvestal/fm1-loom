@@ -98,3 +98,26 @@ wait 4500
 expect plen5 32
 tap PLAY
 expect plen5 32
+# a take with no note yet goes round at the pattern's length (it grew from the first bar: the user, 2026-12-04): auto on
+# an empty pattern (T6) for two bars with nothing played stays 16, then a note in its second pass and one past its end
+# grow it from there
+turn ALGO 1
+expect trk 6
+tap EDIT
+press REC
+tap PLAY
+release REC
+wait 4300
+expect plen6 16
+key 3 down
+wait 100
+key 3 up
+wait 1900
+expect plen6 32
+key 5 down
+wait 100
+key 5 up
+wait 300
+tap PLAY
+wait 100
+expect plen6 32

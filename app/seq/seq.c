@@ -2056,7 +2056,8 @@ static int next_pos(seq_t *s, int t, int *wrapped, int commit)
         *wrapped = n <= p;
         return n;
     }
-    if ((s->rec_extend || s->ext_ok) && s->rec && s->playing && !s->count_in && !s->rec_wait && t == s->rec_target &&
+    if ((s->rec_extend || s->ext_ok) && s->ext_noted && s->rec && s->playing && !s->count_in && !s->rec_wait &&
+        t == s->rec_target &&
         !(t < NTRK && tr->loop_on)) {                 /* extend: at the pattern's end (not a crop of it) a bar more */
         tpat_t *tp = tpat(s, t);
         int f, e;
@@ -3143,6 +3144,8 @@ static void phys_set(uint32_t *phys, uint8_t *nphys, int note, int on)
 static void rec_key_on(seq_t *s, int t, int note, int vel)
 {
     tpat_t *tp = tpat(s, t);
+    if (t == s->rec_target)
+        s->ext_noted = 1;              /* (the take has a note: from here a pattern may grow, extend and auto) */
     seq_trk_t *tr = &s->t[t];
     uint32_t L = tr->step_q8 ? tr->step_q8 : seq_step_q8(s, t);
     int p = tr->pos, i, q = tp->quant > 100 ? 100 : tp->quant;
@@ -3245,6 +3248,8 @@ static void tracks_go(seq_t *s)
 static void rec_step1(seq_t *s, int t, int note, int vel, int nudge)   /* the note onto step 1, sounding once */
 {
     tpat_t *tp = tpat(s, t);
+    if (t == s->rec_target)
+        s->ext_noted = 1;              /* (the take has a note: rec_key_on) */
     step_t *st = &tp->st[0];
     int i;
     if (is_drum(s, t)) {
@@ -4400,6 +4405,7 @@ void seq_rec(seq_t *s, int on)
         s->ext_ok = (uint8_t)(s->rec_auto && empty);
     } else
         s->ext_ok = 0;
+    s->ext_noted = 0;
     if (!on)
         ext_trim(s);
 }
