@@ -1,5 +1,5 @@
 # DELETE BAR (SEL on Steps, under the bar's rows): the bar shown taken out, the bars after it moved up with their locks,
-# the pattern a bar shorter; from the middle, the end and the start, down to one bar (the user, 2026-12-04). T2: five
+# the pattern a bar shorter; from the middle, the end and the start; the last bar cleared instead (the user, 2026-12-04). T2: five
 # bars (80 steps: its last bar on the second page), a note on each bar's step 1 (60, 62, 64, 65, 67), a lock on bar 3
 wait 300
 turn ALGO 1
@@ -72,11 +72,14 @@ tap SEL
 wait 50
 expect plen2 16
 expect note 2 1 1 65
-# one bar: no more
+# one bar: cleared instead (notes and locks), still a bar long
+lock 2 1 5 cut 70
 listen
 tap SEL
 row DELETE BAR
 tap SEL
 wait 50
-said CAN'T DELETE
+said CLEARED bar 1
 expect plen2 16
+expect note 2 1 1 0
+expect lock 2 1 5 cut 255

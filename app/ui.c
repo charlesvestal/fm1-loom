@@ -4203,7 +4203,7 @@ static void act_dup_bar(void)
     say("DUPLICATED", "bar");
 }
 /* DELETE BAR: the bar shown taken out, the steps after it (and their locks) moved up a bar, the pattern a bar shorter;
- * from its end, its middle or its start, down to one bar (the user, 2026-12-04) */
+ * from its end, its middle or its start; the last bar left is cleared instead (the user, 2026-12-04) */
 static void act_del_bar(void)
 {
     int trk = sel_trk(), pt = cur_pat(trk), len, from, n, np = 0;
@@ -4214,8 +4214,9 @@ static void act_del_bar(void)
         return;
     len = tp_len(tp);
     from = ui.bar * 16;
-    if (len <= 16) {
-        say_no("CAN'T DELETE", "one bar at least");
+    if (len <= 16) {                                 /* (one bar: cleared, its notes and locks: the user wants it gone) */
+        ui.bar = 0;
+        act_clear_bar();
         return;
     }
     if (from >= len) {

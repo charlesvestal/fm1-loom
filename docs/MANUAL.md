@@ -400,8 +400,8 @@ Press **SEL** on either page for the actions. The pattern's actions come first, 
   becomes 32, so you can vary its second half.
 - For the bar shown, there are **COPY BAR**, **PASTE** (the bar, or locks only), **CLEAR BAR**, which clears its
   notes and locks, **DUPLICATE BAR**, which copies it into the next bar, and **DELETE BAR**, which takes the bar
-  out and moves the bars after it up, with their locks, so the pattern is a bar shorter. It works on any bar, down to
-  a pattern of one bar.
+  out and moves the bars after it up, with their locks, so the pattern is a bar shorter. It works on any bar. On a
+  pattern of one bar, it clears the bar instead.
 
 Every list opens on the row you used last, until you switch the FM-1 off.
 
