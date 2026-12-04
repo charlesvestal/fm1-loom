@@ -2995,6 +2995,17 @@ void synth_note_on(synth_t *s, int trk, int note, int vel, int glide_ms, uint32_
                 acid_note(v, note, vel, (was_held && !was_rel) || glide_ms > 0);
             return;
         }
+        if (v && v->trk == trk && v->steal_phase == 1) {   /* its voice still fading out what it took over: the note
+                                                  * it starts is this one (a second voice took it, and the first,
+                                                  * its steal done, held its note for good: every chord on a mono
+                                                  * track under the load guard's steals, 2026-12-04) */
+            v->pend_note = (uint8_t)note;
+            v->pend_vel = (uint8_t)vel;
+            v->pend_tag = tag;
+            v->pend_glide = (int16_t)(glide_ms > 32767 ? 32767 : glide_ms);
+            v->pend_held = 1;
+            return;
+        }
         i = find_voice(s, trk);
         t->mono_voice = (int8_t)i;
         voice_take(s, i, trk, note, vel, glide_ms, tag);

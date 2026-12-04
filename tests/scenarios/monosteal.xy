@@ -1,0 +1,140 @@
+# a mono track's chords while voices are stolen: a note arriving while its voice still fades out what it took over is
+# the note that voice starts, never a second voice (that one, its steal done, held its note for good: a tester's T5,
+# knit mono, two-note chords, every time it played on the FM-1, 2026-12-04). The load guard's steals, made here by
+# "load": T5 holds one voice at most, and none between its chords and after the stop
+wait 300
+bpm 120
+master 0
+notes 2 1 1 16 100 C3 E3 G3 B3
+notes 3 1 1 16 100 C4 E4 G4 B4
+param 5 vmode 1
+notes 5 1 1 2 127 C3 E3
+notes 5 1 4 2 127 C3 E3
+notes 5 1 7 2 127 C3 E3
+notes 5 1 10 2 127 C3 E3
+notes 5 1 13 2 127 C3 E3
+load 92
+tap PLAY
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+wait 33
+expect held5 <2
+tap PLAY
+wait 200
+expect held5 0
