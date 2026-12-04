@@ -1,13 +1,18 @@
-# a track picked from another's later bar opens on a bar its own pattern has: T1 at 32 steps on bar 2, then T2 (16
-# steps) shows bar 1, and a step tapped there is step 1, the pattern still 16 long (it opened on bar 2 and the tap
-# made it 32: a tester's T2, 2026-12-04). A track as long keeps the bar
+# a track picked shows a bar its own pattern has, and the bar chosen is kept for the tracks that have it: T1 and T3 at
+# 32 steps, T2 at 16. From T1's bar 2, T2 shows bar 1 (it showed steps 17-32, and a tap there made it 32: a tester's
+# T2, 2026-12-04), a step tapped there is step 1, and T3 shows bar 2 again; back through T2 to T1, bar 2 still. A bar
+# moved on the shorter track is the one chosen from then on
 wait 300
 tap SEQ
 wait 50
 expect trk 1
 turn K2 16
+turn ALGO 2
+turn K2 16
+turn ALGO -2
 wait 50
 expect plen1 32
+expect plen3 32
 tap OCT+
 wait 50
 expect bar 2
@@ -15,24 +20,25 @@ turn ALGO 1
 wait 50
 expect trk 2
 expect bar 1
-expect plen2 16
 tapkey w0
 wait 50
 expect plen2 16
+turn ALGO 1
+wait 50
+expect trk 3
+expect bar 2
+turn ALGO -1
+wait 50
+expect bar 1
 turn ALGO -1
 wait 50
 expect trk 1
+expect bar 2
+turn ALGO 1
+tap OCT-
+wait 50
 expect bar 1
-# a track as long keeps the bar: T2 at 32 too, then from T1's bar 2 to T2's bar 2
-turn ALGO 1
-turn K2 16
-wait 50
-expect plen2 32
-turn ALGO -1
-tap OCT+
-wait 50
-expect bar 2
 turn ALGO 1
 wait 50
-expect trk 2
-expect bar 2
+expect trk 3
+expect bar 1

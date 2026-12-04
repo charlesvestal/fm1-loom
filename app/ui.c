@@ -1618,10 +1618,16 @@ static void track_select(int t)
             ui.page = (uint8_t)grp_page(g, 0);
     }
     ui.touched = -1;
-    if (is_seqt(t) && ui.bar * 16 >= tpat(t)->len)  /* the bar shown inside the new track's pattern (its last): one
-                                                 * past its end wrote steps there and made it longer, unasked (a
-                                                 * tester's T2 grew to 32 from T1's bar 2, 2026-12-04) */
-        ui.bar = (uint8_t)((tpat(t)->len - 1) / 16);
+    if (ui.bar != ui.bar_cut)                    /* the bar shown inside the new track's pattern: past its end, a tap
+                                                 * wrote a step there and made it longer, unasked (a tester's T2 grew
+                                                 * to 32 from T1's bar 2, 2026-12-04). The bar chosen is kept, so a
+                                                 * longer track further on shows it again (bar 2 of T3 and T5, past a
+                                                 * 16-step T4); moved on the shorter one, the bar moved there counts */
+        ui.bar_want = ui.bar;
+    ui.bar_cut = 0xFF;
+    ui.bar = ui.bar_want;
+    if (is_seqt(t) && ui.bar * 16 >= tpat(t)->len)
+        ui.bar = ui.bar_cut = (uint8_t)((tpat(t)->len - 1) / 16);
     if (ui.rec_armed)
         step_rec_start();
     if (ui.dsound >= DL_NSOUND)
@@ -1754,6 +1760,7 @@ static void bar_key(int k, int b)
     ui.kmode[k] = KM_BARK;
     if (b * 16 >= len)
         return;
+    ui.bar_cut = 0xFF;
     barkeys_dn |= (uint8_t)(1 << b);
     ui.bar = (uint8_t)b;
     for (int i = 0; i < NBAR; i++)
@@ -2495,6 +2502,7 @@ static void button_up(int b)
         }
         if ((steps_page(ui.page) && !(ui.btn >> B_SEQ & 1u)) || (ui.page == P_WEAVE && wv_from(sel_trk())) ||
             ui.page == P_MOD) {
+            ui.bar_cut = 0xFF;                   /* (a bar pressed for is the one chosen: track_select) */
             ui.bar = (uint8_t)clampi(ui.bar + d, 0, ui.page == P_MOD ? (pats.mod[mod_pat_now()].len - 1) / 16 : NBAR - 1);   /* (SEQ held: the keyboard's octave, below; Weave:
                                                                   * the bar its rows show) */
             num_s((uint32_t)ui.bar + 1u, t);
@@ -6037,6 +6045,7 @@ static void speak_dump(void)
 void ui_init(void)
 {
     memset(&ui, 0, sizeof ui);
+    ui.bar_cut = 0xFF;
     memset(&lst, 0, sizeof lst);
     ui.touched = -1;
     ui.solo_tap_trk = 0xFF;
