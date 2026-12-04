@@ -1,11 +1,12 @@
-# the Bar page writes steps as Steps does: a kit's white keys toggle steps (on the bar OCT picks), a black key picks
-# the sound, a held step takes black keys as its sounds and ARP its tricks (the sound shown's); a synth track's black keys stay the scale,
-# its white keys write the notes played last, a held step's second white key its length
+# SEQ's second page of knobs (Steps 2: QUANT, GATE, SHAPE; the Bar page's view gone 2026-12-04) writes steps as Steps
+# does: a kit's white keys toggle steps (on the bar OCT picks), a black key picks the sound, a held step takes black keys
+# as its sounds and ARP its tricks (the sound shown's); a synth track's white keys write the notes played last, a held
+# step's second white key its length
 wait 300
 expect trk 1
 tap SEQ
 turn SELECT 1
-expect page Bar
+expect page Steps_2
 tapkey w0
 expect note 1 1 1 1
 tapkey b1
@@ -38,7 +39,7 @@ expect trk 3
 tapkey 0
 tap SEQ
 turn SELECT 1
-expect page Bar
+expect page Steps_2
 tapkey w1
 expect note 3 1 2 60
 key w4 down
@@ -46,6 +47,6 @@ wait 60
 tapkey w6
 key w4 up
 tapkey b1
-expect page Bar
+expect page Steps_2
 wait 40
 shot bar_synth.png

@@ -1793,10 +1793,6 @@ static void keyboard_down(int k)
         }
     }
 }
-/* the Bar page, SEQ held: black keys 1-4 are the bars. One jumps there at the next bar line (and plays on through the
- * pattern), two held loop that range, one tapped twice loops that bar; all queued for the bar line while playing */
-#define BAR_TAP_MS 350
-static uint8_t barkeys_dn;
 /* LENGTH turned by e: a step at a time to 64, then a bar (16) at a time to 256 */
 static int len_turn(int n, int e)
 {
@@ -1813,49 +1809,6 @@ static int bar_last(void)
         return NBAR - 1;                         /* (the WEAVE track: 64 steps) */
     int n = (tp_len(tpat(sel_trk())) + 15) / 16;
     return n < NBAR ? NBAR - 1 : n < NSTEP / 16 ? n : NSTEP / 16 - 1;
-}
-static void bar_key(int k, int b)                /* b: black key 1-4, a bar of the four shown (ui.bar's group) */
-{
-    tpat_t *tp = tpat(sel_trk());
-    int len = tp_len(tp), others = barkeys_dn & ~(1 << b), lo = b, hi = b, go, from, to, g = ui.bar / NBAR * NBAR;
-    static int8_t tap_b = -1;
-    static uint32_t tap_t;
-    uint32_t now = plat_ms();
-    char t[16], *e;
-    ui.kmode[k] = KM_BARK;
-    if ((g + b) * 16 >= len)
-        return;
-    ui.bar_cut = 0xFF;
-    barkeys_dn |= (uint8_t)(1 << b);
-    ui.bar = (uint8_t)(g + b);
-    for (int i = 0; i < NBAR; i++)
-        if (others >> i & 1 && (g + i) * 16 < len) {
-            lo = i < lo ? i : lo;
-            hi = i > hi ? i : hi;
-        }
-    undo_keep();
-    if (lo != hi || (tap_b == b && now - tap_t < BAR_TAP_MS)) {
-        from = (g + lo) * 16;
-        to = (g + hi + 1) * 16 < len ? (g + hi + 1) * 16 : len;
-        go = from;
-        tap_b = -1;
-        if (from == 0 && to == len)
-            to = 0;
-        e = num_s((uint32_t)(g + lo) + 1u, t);
-        if (hi != lo)
-            e = num_s((uint32_t)(g + hi) + 1u, s_cat(e, "-"));
-        say(hi != lo ? "LOOP BARS" : "LOOP BAR", t);
-    } else {
-        from = to = 0;
-        go = (g + b) * 16;
-        tap_b = (int8_t)b;
-        tap_t = now;
-        num_s((uint32_t)(g + b) + 1u, t);
-        say("JUMP TO BAR", t);
-    }
-    seq_bar_go(&seq, sel_trk(), go, from, to);
-    if (!playing())
-        mark_dirty();
 }
 static void ask_end(int yes);
 static void act_clear_scene(void);
@@ -2006,23 +1959,6 @@ static void key_down(int k)
         }
         return;
     }
-    if (p == P_BAR && b >= 0 && b < NBAR && is_seqt(trk) && (ui.btn >> B_SEQ & 1u) && !ui.held && !ui.rec_armed &&
-        !seq.rec && !seq.rec_wait) {             /* Bar, SEQ held: black keys 1-4 jump to a bar, or loop it (bar_key) */
-        bar_key(k, b);
-        return;
-    }
-    if (p == P_BAR && b >= 0 && is_seqt(trk) && !is_drum(trk) && !(ui.btn >> B_SEQ & 1u) && !ui.rec_armed &&
-        !seq.rec && !seq.rec_wait) {             /* Bar: a synth track's black keys its step's scale (a kit's: its
-                                                  * sounds, as on Steps; the rest as on Steps, below) */
-        if (b < 9) {
-            undo_keep();
-            tpat(trk)->scale = BAR_SCALE_KEY[b];
-            ui.kmode[k] = KM_SCALE;
-            say("SCALE", TS_NAME[BAR_SCALE_KEY[b]]);
-            mark_dirty();
-        }
-        return;
-    }
     if (p == P_MOD) {                            /* the MOD page: white keys its steps (held: KNOB 4 their value) */
         if (w >= 0) {
             ui.kmode[k] = KM_STEP;
@@ -2037,7 +1973,7 @@ static void key_down(int k)
         }
         return;
     }
-    if (p == P_STEPS && trk == AUX_WEAVE) {      /* WEAVE's steps: a tap adds the tracks last woven, again clears;
+    if (steps_page(p) && trk == AUX_WEAVE) {      /* WEAVE's steps: a tap adds the tracks last woven, again clears;
                                                   * held: black keys 1-10 its tracks, a later white key its end */
         wvpat_t *wp = &pats.weave[pats.scene[cur_scene()].weave % NPATT];
         if (w >= 0 && ui.wv_step >= WV_NSTEP) {
@@ -2253,13 +2189,7 @@ static int key_plays(int k, int *tr, int *nt)
             return 0;
         if (p == P_ARRANGE || p == P_SONG || p == P_MOD || p == P_WEAVE || p == P_THROWS)
             return 0;
-        if (p == P_BAR && b >= 0 && b < NBAR && is_seqt(trk) && (ui.btn >> B_SEQ & 1u) && !ui.held && !ui.rec_armed &&
-            !seq.rec && !seq.rec_wait)
-            return 0;
-        if (p == P_BAR && b >= 0 && is_seqt(trk) && !is_drum(trk) && !(ui.btn >> B_SEQ & 1u) && !ui.rec_armed &&
-            !seq.rec && !seq.rec_wait)
-            return 0;
-        if (p == P_STEPS && trk == AUX_WEAVE)
+        if (steps_page(p) && trk == AUX_WEAVE)
             return 0;
         if (steps_page(p)) {
             if (!is_seqt(trk) || (p == P_STEPS && ui.chordmode && !is_drum(trk)) || !recording)
@@ -2303,12 +2233,6 @@ static void key_up(int k)
             set_mute(b, !(seq.mute >> b & 1u));
             say(seq.mute >> b & 1u ? "MUTED" : "UNMUTED", TRACK_NAME[b]);
         }
-        break;
-    }
-    case KM_BARK: {
-        int b = ordinal(BLACK_K, 11, k);
-        if (b >= 0)
-            barkeys_dn &= (uint8_t)~(1 << b);
         break;
     }
     case KM_PLAY:

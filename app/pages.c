@@ -110,7 +110,7 @@ static uint16_t col_mix(uint16_t a, uint16_t b, uint32_t s)   /* a moved s/16 of
 enum { P_ARRANGE, P_SONG, P_STEPS, P_BAR, P_ENGINE, P_PLAY, P_PLAY2, P_SUB, P_OSC2, P_KMOD, P_ENV, P_FILTER, P_ENV2, P_KITF, P_MENV1, P_MENV2, P_CHARACTER, P_INSERT, P_SENDS,
        P_FX1, P_FX2, P_THROWS, P_LFO, P_LFO2, P_PLAYERS, P_PLAYERS2, P_PLAYERS3, P_WEAVE, P_MIX, P_MASTER, P_MASTER2, P_MFILT, P_MASTER3, P_GLFO, P_SETUP,
        P_STATUS, P_MOD, NPAGES };   /* (P_MOD: the MOD track's one page, SEQ's when it is picked) */
-static const char *const PAGE_NAME[NPAGES] = {"Arrange", "Song", "Steps", "Bar", "Engine", "Play", "Play 2", "Sub", "Osc 2", "Mod",
+static const char *const PAGE_NAME[NPAGES] = {"Arrange", "Song", "Steps", "Steps 2", "Engine", "Play", "Play 2", "Sub", "Osc 2", "Mod",
                                               "Envelope",
                                               "Filter", "Filter env", "Kit filter", "Mod env 1", "Mod env 2", "Insert 1", "Insert 2", "Sends", "FX I",
                                               "FX II", "Throws", "LFO", "LFO 2", "Players", "Players 2", "Hold", "Weave", "Mix",
@@ -194,7 +194,6 @@ static const char *const TON_VAL[10] = {"ignore", "transpose", "oct up", "5th up
                                         "snap 33%", "snap 66%", "snap 100%"};
 static const char *const JUMP_MOVE[6] = {"forward", "back", "fwd or back", "stay", "align", "random"};   /* 4..9 */
 static const char *const TS_NAME[NTS] = {"1/2", "1", "2", "3", "4", "5", "6", "8", "16"};
-static const uint8_t BAR_SCALE_KEY[9] = {TS_1, TS_2, TS_3, TS_4, TS_5, TS_6, TS_8, TS_16, TS_HALF};   /* Bar's black keys */
 static const char *const LIGHTS_NAME[3] = {"off", "on", "keys"};
 /* Setup's CLOCK: the knob's order (internal, receive, send) and the stored SEQ_CLK_* (0, 1 were off, on) */
 static const char *const CLOCK_NAME[SEQ_NCLK] = {"internal", "receive", "send"};
@@ -2342,7 +2341,7 @@ static void page_knobs(knob_t *k)
         kn(&k[0], "QUANT", tp->quant, 100);
         e = num_s(tp->nlen, t);
         s_cat(e, "%");
-        kv(&k[1], "LENGTH", t, tp->nlen, 100);
+        kv(&k[1], "GATE", t, tp->nlen, 100);   /* (the note length of steps with none of their own) */
         kn(&k[2], "GROOVE", tp->groove, 0);
         kn(&k[3], "SHAPE", tp->shape, 100);
         break;
@@ -2915,7 +2914,7 @@ static void page_footer(char *t)
         s_cat(t, "WHITE add scene|PLAY song|OCT 1-16, 17-32");
         break;
     case P_STEPS: case P_BAR:
-        if (trk == AUX_WEAVE && ui.page == P_STEPS)
+        if (trk == AUX_WEAVE && steps_page(ui.page))
             s_cat(t, ui.wv_step < WV_NSTEP ? "BLACK 1-10 choose tracks|WHITE set end" : "WHITE tap to add, again to clear");
         else if (!is_seqt(trk))
             s_cat(t, "ALGO choose another track");
@@ -2937,18 +2936,16 @@ static void page_footer(char *t)
             s_cat(t, "KEYS write|OCT move|REC+OCT clear|REC done");
         else if (seq.rec || seq.rec_wait)
             s_cat(t, "KEYS record|REC stop");
-        else if (ui.btn >> B_SEQ & 1u && ui.page == P_BAR)
-            s_cat(t, "BLACK 1-4 jump|hold two to loop|tap twice to loop one");
         else if (ui.btn >> B_SEQ & 1u)
             s_cat(t, is_drum(trk) ? "KEYS choose sound" : "KEYS choose notes|OCT shift octave");
-        else if (ui.page == P_STEPS && tp_len(tpat(trk)) > 16)   /* a longer pattern: its other bars (a tester looked
+        else if (steps_page(ui.page) && tp_len(tpat(trk)) > 16)   /* a longer pattern: its other bars (a tester looked
                                                       * in SEL's list for the second) */
             s_cat(t, is_drum(trk) ? "WHITE steps|BLACK sound|OCT bars|SEQ hold to choose sound"
                                   : "WHITE steps|OCT bars|SEQ hold to choose notes");
         else if (is_drum(trk))
-            s_cat(t, ui.page == P_BAR ? "WHITE steps|BLACK sound|SEQ hold for bars" : "WHITE steps|BLACK sound|SEQ hold to choose sound");
+            s_cat(t, "WHITE steps|BLACK sound|SEQ hold to choose sound");
         else
-            s_cat(t, ui.page == P_BAR ? "WHITE steps|BLACK scale|SEQ hold for bars" : "WHITE steps|SEQ hold to choose notes");
+            s_cat(t, "WHITE steps|SEQ hold to choose notes");
         break;
     case P_MIX:
         for (int i = 0; i < NKEYS; i++)             /* a kit's black key held: its keys' audio on the white keys */
@@ -3299,8 +3296,6 @@ static void draw_footer_as(void)
                   PG(P_MENV1) | PG(P_MENV2) | PG_SLICES | \
                   PG(P_CHARACTER) | PG(P_INSERT) | PG(P_LFO) | PG(P_LFO2))
 static const struct { uint8_t btn; uint64_t pages; const char *title, *l1, *l2; } CARD[] = {
-    {B_SEQ, PG(P_BAR), "Bars", "Hold SEQ and press black key 1-4 to jump to that bar.",
-     "Hold two to loop them. Tap one twice to loop it."},
     {B_SEQ, PG(P_MOD), "MOD lanes", "Each lane moves a knob over the pattern's steps. Tap a step for",
      "a value, or hold it and turn KNOB 4. SEL adds lanes, ALGO switches."},
     {B_SEQ, PG_ANY, "Steps", "The white keys are the bar's 16 steps. Hold SEQ and play notes,",
@@ -3987,7 +3982,7 @@ static void list_build(void)
     if (keep == P_MOD) {
         list_mod();
         knobs = 0;
-    } else if (keep == P_STEPS && trk == AUX_WEAVE) {     /* WEAVE: its pattern cleared */
+    } else if (steps_page(keep) && trk == AUX_WEAVE) {     /* WEAVE: its pattern cleared */
         list_add(ACTION_NAME[A_CLEAR_NOTES], 0, LK_ACTION, A_CLEAR_NOTES);
     } else if (steps_page(keep)) {
         if (is_seqt(trk))
@@ -4847,69 +4842,6 @@ static void draw_steps_as(void)
     }
 }
 
-static void draw_bar(void)
-{
-    int trk = sel_trk();
-    const tpat_t *tp = tpat(trk);
-    uint32_t h = hash_u(hash_u(2166136261u, 0xBAu), (uint32_t)trk | (uint32_t)cur_pat(trk) << 4 | (uint32_t)tp_len(tp) << 8 |
-                                          (uint32_t)tp->scale << 16 | (uint32_t)eng_step[trk] << 20 | (uint32_t)playing() << 28);
-    char t[48], *e;
-    h = hash_u(h, (uint32_t)(tp->groove + 100) | (uint32_t)proj.groove << 8 | (uint32_t)tp->quant << 16 |
-                      (uint32_t)ui.bar << 24 | (uint32_t)is_drum(trk) << 28);
-    h = hash_u(h, (uint32_t)tp->lstart | (uint32_t)tp->lend << 8 | (uint32_t)seq.t[trk].bq_go << 16 | (uint32_t)seq.t[trk].bq_f << 24);
-    h = hash_u(h, seq.t[trk].bq_e);
-    if (!begin_main(h))
-        return;
-    if (!is_seqt(trk)) {
-        text_c(120, 50, &FONT_S, "No steps on this track", K_DIM);
-        main_blit();
-        return;
-    }
-    static const char *const STEP_FRAC[NTS] = {"1/32", "1/16", "1/8", "3/16", "1/4", "5/16", "3/8", "1/2", "1 bar"};
-    e = num_s((uint32_t)tp_len(tp), s_cat(t, "Length: "));
-    e = s_cat(e, tp_len(tp) == 1 ? " step" : " steps");
-    e = s_cat(e, "   Step: ");
-    s_cat(e, STEP_FRAC[tp->scale % NTS]);
-    cv_text(12, LY(6, 2), LY(&FONT_S, &FONT_XS), t, K_TEXT);
-    {
-        int nb = (tp_len(tp) + 15) / 16, ph = eng_step[trk], lf, le, go = seq.t[trk].bq_go, pf = seq.t[trk].bq_f, pe = seq.t[trk].bq_e;
-        pat_loop(tp, &lf, &le);
-        const int g = ui.bar / NBAR * NBAR;          /* (the four bars of the group shown) */
-        for (int b = g; b < g + NBAR; b++) {
-            int32_t x = 12 + (b - g) * 56, w = 50;
-            int steps = tp_len(tp) - b * 16, in = b < nb && b * 16 < le && b * 16 + 16 > lf;
-            steps = steps > 16 ? 16 : steps < 0 ? 0 : steps;
-            int out = b < nb && (lf > 0 || le < tp_len(tp)) && !in;   /* (a cropped loop: the bars outside it sit back) */
-            if (in && (lf > 0 || le < tp_len(tp)))              /* the loop: a bar under its bars */
-                cv_rect(x, LY(79, 65), w, 3, K_NOW);
-            if (go != 0xFF && (pf > 0 || pe > 0)) {          /* a loop waiting for the bar line: its bars outlined */
-                if (b * 16 < (pe ? pe : tp_len(tp)) && b * 16 + 16 > pf && b < nb)
-                    cv_frame(x, LY(78, 64), w, 5, 2, K_TEXT, K_BG);
-            } else if (go != 0xFF && go / 16 == b)           /* a jump waiting for the bar line */
-                cv_frame(x + w / 2 - 4, LY(78, 64), 8, 5, 2, K_TEXT, K_BG);
-            if (b == ui.bar)                         /* the bar the white keys write (OCT- OCT+ pick it) */
-                cv_round(x - 2, LY(32, 24), w + 4, LY(44, 38), 7, K_TEXT);
-            cv_round(x, LY(34, 26), w, LY(40, 34), 5, b < nb && !out ? K_PANEL2 : K_PANEL);
-            if (steps < 16 && steps > 0)
-                cv_round(x + w * steps / 16, LY(34, 26), w - w * steps / 16, LY(40, 34), 5, K_PANEL);
-            if (playing() && ph / 16 == b)
-                cv_round(x + 2 + 46 * (ph % 16) / 16, LY(64, 51), 4, 8, 2, K_NOW);   /* (below the number) */
-            num_s((uint32_t)b + 1u, t);
-            text_c(x + w / 2, LY(46, 31), &FONT_B, t, b < nb && !out ? K_TEXT : b < nb ? K_DIM : K_FAINT);
-        }
-    }
-    e = s_cat(s_cat(t, "Groove "), GR_NAME[proj.groove % NGROOVE]);
-    e = s_cat(e, " ");
-    if (tp->groove > 0)
-        e = s_cat(e, "+");
-    e = num_i(tp->groove, e);
-    e = num_s((uint32_t)tp->quant, s_cat(e, ", quantize "));
-    s_cat(e, "%");
-    cv_text(12, LY(86, MAIN_H - 27), F_CAP, t, K_DIM);
-    cv_text(12, LY(100, MAIN_H - 15), F_CAP, is_drum(trk) ? "white keys for steps, black keys for sounds"
-                                            : "black keys set scale 1 2 3 4 5 6 8 16 1/2", K_DIM);
-    main_blit();
-}
 
 /* the engines' pictures */
 /* the engines' pictures: each follows its four knobs (p[TP_E1..E4], 0..127), redrawn as they turn */
@@ -8026,7 +7958,7 @@ static void draw_main(int trk)
     switch (ui.page) {
     case P_ARRANGE: draw_arrange(); break;
     case P_SONG: draw_song(); break;
-    case P_STEPS:
+    case P_STEPS: case P_BAR:                        /* (P_BAR: SEQ's second page of knobs, the same steps; 2026-12-04) */
         if (ui.chordmode && is_seqt(trk) && !is_drum(trk))
             if (ui.chord_pool)
                 draw_step_pool();
@@ -8035,7 +7967,6 @@ static void draw_main(int trk)
         else
             draw_steps();
         break;
-    case P_BAR: draw_bar(); break;
     case P_CHARACTER: case P_INSERT: case P_FX1: case P_FX2: draw_slot(ui.page); break;
     case P_SENDS: draw_sends(); break;
     case P_ENGINE: case P_PLAY: case P_PLAY2: case P_SUB: case P_OSC2: case P_KMOD: case P_ENV: case P_ENV2: case P_KITF:

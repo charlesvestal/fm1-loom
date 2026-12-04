@@ -623,6 +623,8 @@ static void patterns_clamp(void)
                 tp_len_set(tp, 16);
             if (tp->scale >= NTS)
                 tp->scale = TS_1;
+            tp->lstart = tp->lend = 0;                    /* (a loop of bars: the Bar page's, gone 2026-12-04; nothing
+                                                           * sets or clears one now, so none is kept) */
             if (tp->groove < -99 || tp->groove > 99)      /* the track's groove amount */
                 tp->groove = 0;
             if (tp->nlen > 100)                           /* the note length, % of a step */

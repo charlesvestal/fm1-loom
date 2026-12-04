@@ -49,7 +49,7 @@ key w0 up
 wait 30
 turn SELECT 1
 wait 60
-expect page Bar
+expect page Steps_2
 turn SELECT -1
 wait 60
 expect page Steps
