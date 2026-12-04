@@ -7020,6 +7020,9 @@ static void draw_sends(void)                         /* the instrument's two sen
         if (v > 0)
             cv_round(92, y + 3, v < 8 ? 8 : v, 8, 4, K_NOW);
     }
+    if (!LARGE && MAIN_H - 17 >= 96)                 /* (the effects are shared: a tester looked for them here,
+                                                      * 2026-12-04; where there is room under FX II) */
+        cv_text(12, MAIN_H - 17, &FONT_XS, "Set up FX I and FX II on GLO", K_DIM);
     main_blit();
 }
 /* an LFO shape at phase ph (0..1), -1..1: 0 sine, 1 saw (falling), 2 exponential, 3 square, 4 blip, 5 ramp (rising) */
