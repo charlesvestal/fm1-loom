@@ -9,7 +9,7 @@ expect trk 2
 tap EDIT
 wait 50
 press REC
-turn K4 2
+turn K4 3
 wait 50
 expect page Engine
 release REC
@@ -67,3 +67,34 @@ wait 4500
 expect plen3 16
 tap PLAY
 expect plen3 16
+# auto (MODE's first, the default): a take on an empty pattern (T5) extends it, cut to its last bar with notes; a
+# second take on it, now with notes, goes round at that length
+press REC
+turn K4 -3
+release REC
+turn ALGO 2
+expect trk 5
+tap EDIT
+press REC
+tap PLAY
+release REC
+wait 300
+key 2 down
+wait 100
+key 2 up
+wait 1900
+key 4 down
+wait 100
+key 4 up
+wait 300
+expect plen5 32
+tap PLAY
+wait 100
+expect plen5 32
+press REC
+tap PLAY
+release REC
+wait 4500
+expect plen5 32
+tap PLAY
+expect plen5 32

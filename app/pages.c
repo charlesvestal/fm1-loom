@@ -63,6 +63,7 @@ static const theme_t *theme = &THEMES[THEME_BW];
 #define CC_IN_ENDLESS 1u                               /* proj.rsv[3]: CCs in from endless encoders, each a turn
                                                         * (midicc.c cc_delta; absolute by default) */
 #define REC_EXTEND 32u                                 /* proj.rsv[3]: REC's MODE extend (rsv[2] bit 0 replace; seq.rec_extend) */
+#define REC_OVERDUB 64u                                /* proj.rsv[3]: REC's MODE overdub (none of the three: auto) */
 #define MOD_VIEW_OFF 2u                                /* proj.rsv[3]: no MOD VIEW (on by default, old FM-1s too) */
 #define K_BG theme->bg
 #define K_PANEL theme->panel
@@ -777,14 +778,19 @@ static step_t *chord_step(int t, int i)              /* chord mode's held cell i
     return &pats.pat[is_seqt(t) ? t : 0][ui.chord_pat % NPATT].st[(ui.chord_bar * 16 + i) % NSTEP];
 }
 static int home_held(void) { return ui.btn >> B_HOME & 1u; }
-/* REC's MODE: 0 overdub, 1 replace (proj.rsv[2] bit 0), 2 extend (rsv[3] REC_EXTEND): seq.rec_replace, rec_extend */
-static int rec_mode(void) { return proj.rsv[2] & 1u ? 1 : proj.rsv[3] & REC_EXTEND ? 2 : 0; }
+/* REC's MODE: 0 auto (no bit: a project saved before it was there opens in it), 1 overdub (proj.rsv[3] REC_OVERDUB),
+ * 2 replace (rsv[2] bit 0), 3 extend (rsv[3] REC_EXTEND): seq.rec_auto, rec_replace, rec_extend */
+static int rec_mode(void)
+{
+    return proj.rsv[2] & 1u ? 2 : proj.rsv[3] & REC_EXTEND ? 3 : proj.rsv[3] & REC_OVERDUB ? 1 : 0;
+}
 static void rec_mode_set(int m)
 {
-    proj.rsv[2] = (uint8_t)((proj.rsv[2] & ~1u) | (m == 1));   /* (bit 1: SCENES_AT_END) */
-    proj.rsv[3] = (uint8_t)(m == 2 ? proj.rsv[3] | REC_EXTEND : proj.rsv[3] & ~REC_EXTEND);
-    seq.rec_replace = (uint8_t)(m == 1);
-    seq.rec_extend = (uint8_t)(m == 2);
+    proj.rsv[2] = (uint8_t)((proj.rsv[2] & ~1u) | (m == 2));   /* (bit 1: SCENES_AT_END) */
+    proj.rsv[3] = (uint8_t)((proj.rsv[3] & ~(REC_EXTEND | REC_OVERDUB)) | (m == 3 ? REC_EXTEND : m == 1 ? REC_OVERDUB : 0));
+    seq.rec_auto = (uint8_t)(m == 0);
+    seq.rec_replace = (uint8_t)(m == 2);
+    seq.rec_extend = (uint8_t)(m == 3);
 }
 /* REC held: its knobs are the record settings while stopped and on Steps and Bar; on a sound page while playing,
  * the page's own, recorded as they turn (a punch-in of motion, as the keys punch in notes) */
@@ -2229,12 +2235,12 @@ static void page_knobs(knob_t *k)
         k[i].live = -1;
     if (rec_settings()) {                            /* REC held: the record settings */
         static const char *const CIN[NCIN] = {"off", "1 bar", "2 bars", "first note"};
-        static const char *const MODE[3] = {"overdub", "replace", "extend"};
+        static const char *const MODE[4] = {"auto", "overdub", "replace", "extend"};
         kname(&k[0], "CLICK", METRO_NAME, proj.metronome, 3);
         kname(&k[1], "COUNT", CIN, proj.rsv[0] < NCIN ? proj.rsv[0] : 0, NCIN);
         if (is_seqt(trk))
             kn(&k[2], "QUANT", tp->quant, 100);
-        kname(&k[3], "MODE", MODE, rec_mode(), 3);
+        kname(&k[3], "MODE", MODE, rec_mode(), 4);
         return;
     }
     if (ui.lockpg) {

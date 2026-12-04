@@ -2056,7 +2056,7 @@ static int next_pos(seq_t *s, int t, int *wrapped, int commit)
         *wrapped = n <= p;
         return n;
     }
-    if (s->rec_extend && s->rec && s->playing && !s->count_in && !s->rec_wait && t == s->rec_target &&
+    if ((s->rec_extend || s->ext_ok) && s->rec && s->playing && !s->count_in && !s->rec_wait && t == s->rec_target &&
         !(t < NTRK && tr->loop_on)) {                 /* extend: at the pattern's end (not a crop of it) a bar more */
         tpat_t *tp = tpat(s, t);
         int f, e;
@@ -4392,6 +4392,14 @@ void seq_rec(seq_t *s, int on)
 {
     s->rec = (uint8_t)(on != 0);
     s->rec_wait = (uint8_t)(on == 2 && !s->playing);
+    if (on) {                                         /* auto: a take on an empty pattern finds its length */
+        const tpat_t *tp = s->rec_target < NSEQT ? tpat(s, s->rec_target) : 0;
+        int empty = tp != 0;
+        for (int i = 0; empty && i < NSTEP; i++)
+            empty = step_empty(&tp->st[i]);
+        s->ext_ok = (uint8_t)(s->rec_auto && empty);
+    } else
+        s->ext_ok = 0;
     if (!on)
         ext_trim(s);
 }

@@ -1004,7 +1004,7 @@ static void rec_knob(int k, int32_t e)
             return;
         tpat(trk)->quant = (uint8_t)clampi(tpat(trk)->quant + e, 0, 100);
     } else {
-        rec_mode_set(clampi(rec_mode() + (e > 0 ? 1 : -1), 0, 2));
+        rec_mode_set(clampi(rec_mode() + (e > 0 ? 1 : -1), 0, 3));
     }
     mark_dirty();
 }
@@ -6161,8 +6161,9 @@ void ui_frame(void)
         mark_dirty();
     }
     seq.rec_target = (uint8_t)(sel_trk() == AUX_BRAIN ? AUX_BRAIN : inst_trk());   /* where live recording writes */
-    seq.rec_replace = (uint8_t)(rec_mode() == 1);
-    seq.rec_extend = (uint8_t)(rec_mode() == 2);
+    seq.rec_auto = (uint8_t)(rec_mode() == 0);
+    seq.rec_replace = (uint8_t)(rec_mode() == 2);
+    seq.rec_extend = (uint8_t)(rec_mode() == 3);
     ink_follow();
     if (ui.wv_latched && !proj.trk[AUX_WEAVE].par[TP_E1]) {   /* latch off: the latched weaves end */
         ui.wv_latched = 0;
