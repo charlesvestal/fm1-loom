@@ -1566,7 +1566,7 @@ static void mod_plan(seq_t *s, int i, uint32_t el, const seq_sink_t *o)
         return;
     for (int g = 0; g < NQUART; g++)                /* (its pages' lanes: the first is l) */
         sib[g] = g * PAGE_STEPS < len ? mod_lane_pg(s->P->lane, k, g * PAGE_STEPS) : -1;
-#define MV(x) (sib[(x) / PAGE_STEPS] < 0 ? LOCK_NONE : s->P->lane[sib[(x) / PAGE_STEPS]].val[LV(x)])
+#define MV(x) (sib[(x) / PAGE_STEPS] < 0 ? (int)LOCK_NONE : (int)s->P->lane[sib[(x) / PAGE_STEPS]].val[LV(x)])
     for (pv = p; pv >= 0 && MV(pv) == LOCK_NONE; pv--)
         ;
     for (q = p + 1; q < len && MV(q) == LOCK_NONE; q++)   /* its next value in this pass */
