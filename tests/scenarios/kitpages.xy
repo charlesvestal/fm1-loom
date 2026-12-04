@@ -1,0 +1,48 @@
+# a kit's black keys the same on every page where they are its keys (the user, 2026-12-04): while the pattern plays,
+# a black key picks the key and plays it on ENV, LFO, ARP and FX as on Steps and EDIT (kitpick.xy); with SEQ held it
+# picks it without a sound, and SEQ's release stays on the page
+wait 300
+expect trk 1
+tap PLAY
+wait 200
+tap ENV
+wait 30
+tapkey b1
+wait 20
+expect drumhits 1
+press SEQ
+tapkey b3
+release SEQ
+wait 20
+expect drumhits 1
+expect page Envelope
+tap LFO
+wait 30
+tapkey b1
+wait 20
+expect drumhits 2
+press SEQ
+tapkey b3
+release SEQ
+wait 20
+expect drumhits 2
+tap ARP
+wait 30
+tapkey b1
+wait 20
+expect drumhits 3
+press SEQ
+tapkey b3
+release SEQ
+wait 20
+expect drumhits 3
+tap FX
+wait 30
+tapkey b1
+wait 20
+expect drumhits 4
+press SEQ
+tapkey b3
+release SEQ
+wait 20
+expect drumhits 4
