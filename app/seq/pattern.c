@@ -166,7 +166,7 @@ int mod_lane_add(lane_t *L, int pat, int tgt, int param, int shape)
         return k;
     if (mod_lanes(L, pat, ix) >= NMODL)
         return -2;
-    return lane_alloc(L, (int)LANE_MOD + tgt, pat | lane_shape_bits(shape), param);
+    return lane_alloc(L, (int)LANE_MOD + tgt, pat | lane_shape_bits(shape), param, 0);
 }
 
 int mod_lane_retarget(lane_t *L, int k, int tgt, int param)
@@ -181,27 +181,27 @@ int mod_lane_retarget(lane_t *L, int k, int tgt, int param)
     L[k].param = (uint16_t)param;
     L[k].gen++;
     __asm__ volatile("" ::: "memory");
-    L[k].used = 1;
+    L[k].used = 1;                    /* (a MOD lane: the first page's) */
     lane_epoch++;
     return k;
 }
 
 /* ----------------------------------------------------------------- lanes --- */
-int lane_find(const lane_t *L, int trk, int pat, int param)
+int lane_find(const lane_t *L, int trk, int pat, int param, int step)
 {
     int k;
     for (k = 0; k < NLANE; k++)
-        if (L[k].used && L[k].trk == trk && L[k].pat == pat && L[k].param == param)
+        if (lane_on(&L[k], step) && L[k].trk == trk && L[k].pat == pat && L[k].param == param)
             return k;
     return -1;
 }
 
 volatile uint16_t lane_epoch;
 
-int lane_alloc(lane_t *L, int trk, int pat, int param)
+int lane_alloc(lane_t *L, int trk, int pat, int param, int step)
 {
     int k, i;
-    k = lane_find(L, trk, pat, param);
+    k = lane_find(L, trk, pat, param, step);
     if (k >= 0)
         return k;
     for (k = 0; k < NLANE; k++)
@@ -212,11 +212,11 @@ int lane_alloc(lane_t *L, int trk, int pat, int param)
     L[k].trk = (uint8_t)trk;
     L[k].pat = (uint8_t)pat;
     L[k].param = (uint16_t)param;
-    for (i = 0; i < NSTEP; i++)
+    for (i = 0; i < PAGE_STEPS; i++)
         L[k].val[i] = LOCK_NONE;
     L[k].gen++;                       /* the interrupt sees a new generation: a fresh runtime */
     __asm__ volatile("" ::: "memory");
-    L[k].used = 1;
+    L[k].used = (uint8_t)(1u + (unsigned)step / PAGE_STEPS % NQUART);
     lane_epoch++;
     return k;
 }
@@ -240,10 +240,10 @@ int lane_count(const lane_t *L)
 int step_has_lock(const lane_t *L, int trk, int pat, int step)
 {
     int k;
-    if (step < 0 || step >= NSTEP)
+    if (step < 0 || step >= NQUART * PAGE_STEPS)
         return 0;
     for (k = 0; k < NLANE; k++)
-        if (L[k].used && L[k].trk == trk && L[k].pat == pat && !lane_is_note(L[k].param) && L[k].val[step] != LOCK_NONE)
+        if (lane_on(&L[k], step) && L[k].trk == trk && L[k].pat == pat && !lane_is_note(L[k].param) && L[k].val[LV(step)] != LOCK_NONE)
             return 1;
     return 0;
 }
@@ -251,45 +251,45 @@ int step_has_lock(const lane_t *L, int trk, int pat, int step)
 int step_tune(const lane_t *L, int trk, int pat, int step)
 {
     int k;
-    if (step < 0 || step >= NSTEP)
+    if (step < 0 || step >= NQUART * PAGE_STEPS)
         return 0;
     for (k = 0; k < NLANE; k++)
-        if (L[k].used && L[k].param == LANE_TUNE && L[k].trk == trk && L[k].pat == pat)
-            return L[k].val[step] == LOCK_NONE ? 0 : (int)L[k].val[step] - TUNE_0;
+        if (lane_on(&L[k], step) && L[k].param == LANE_TUNE && L[k].trk == trk && L[k].pat == pat)
+            return L[k].val[LV(step)] == LOCK_NONE ? 0 : (int)L[k].val[LV(step)] - TUNE_0;
     return 0;
 }
 
 int step_tune_own(const lane_t *L, int trk, int pat, int step, int sound)
 {
     int k;
-    if (step < 0 || step >= NSTEP)
+    if (step < 0 || step >= NQUART * PAGE_STEPS)
         return LOCK_NONE;
     for (k = 0; k < NLANE; k++)
-        if (L[k].used && L[k].param == LANE_TUNE0 + (unsigned)sound && L[k].trk == trk && L[k].pat == pat)
-            return L[k].val[step];
+        if (lane_on(&L[k], step) && L[k].param == LANE_TUNE0 + (unsigned)sound && L[k].trk == trk && L[k].pat == pat)
+            return L[k].val[LV(step)];
     return LOCK_NONE;
 }
 
 int step_vel(const lane_t *L, int trk, int pat, int step, int sound)
 {
     int k;
-    if (step < 0 || step >= NSTEP)
+    if (step < 0 || step >= NQUART * PAGE_STEPS)
         return 0;
     for (k = 0; k < NLANE; k++)
-        if (L[k].used && L[k].param == LANE_VEL0 + (unsigned)sound && L[k].trk == trk && L[k].pat == pat)
-            return L[k].val[step] == LOCK_NONE ? 0 : L[k].val[step];
+        if (lane_on(&L[k], step) && L[k].param == LANE_VEL0 + (unsigned)sound && L[k].trk == trk && L[k].pat == pat)
+            return L[k].val[LV(step)] == LOCK_NONE ? 0 : L[k].val[LV(step)];
     return 0;
 }
 
 const hit_t *step_hit(const patterns_t *P, int trk, int pat, int step, int sound)
 {
     int k;
-    if (step < 0 || step >= NSTEP || sound < 0 || sound >= NDRUM)
+    if (step < 0 || step >= NQUART * PAGE_STEPS || sound < 0 || sound >= NDRUM)
         return 0;
     for (k = 0; k < NLANE; k++) {
         const lane_t *l = &P->lane[k];
-        if (l->used && l->param == LANE_HIT0 + (unsigned)sound && l->trk == trk && l->pat == pat)
-            return l->val[step] < NHIT && !hit_plain(&P->hit[l->val[step]]) ? &P->hit[l->val[step]] : 0;
+        if (lane_on(l, step) && l->param == LANE_HIT0 + (unsigned)sound && l->trk == trk && l->pat == pat)
+            return l->val[LV(step)] < NHIT && !hit_plain(&P->hit[l->val[LV(step)]]) ? &P->hit[l->val[LV(step)]] : 0;
     }
     return 0;
 }
@@ -298,20 +298,20 @@ const hit_t *step_hit(const patterns_t *P, int trk, int pat, int step, int sound
  * pattern, not a per-step lane) */
 uint16_t lane_pool_get(const lane_t *L, int trk, int pat)
 {
-    int k = lane_find(L, trk, pat, LANE_POOL);
+    int k = lane_find(L, trk, pat, LANE_POOL, 0);
     return k < 0 ? 0u : (uint16_t)(L[k].val[0] | (uint16_t)(L[k].val[1] & 0x0Fu) << 8);
 }
 
 int lane_pool_set(lane_t *L, int trk, int pat, uint16_t mask)
 {
-    int k = lane_find(L, trk, pat, LANE_POOL);
+    int k = lane_find(L, trk, pat, LANE_POOL, 0);
     mask &= 0x0FFFu;
     if (!mask) {                      /* an empty pool: no lane at all */
         if (k >= 0)
             lane_clear(L, k);
         return 0;
     }
-    if (k < 0 && (k = lane_alloc(L, trk, pat, LANE_POOL)) < 0)
+    if (k < 0 && (k = lane_alloc(L, trk, pat, LANE_POOL, 0)) < 0)
         return -1;
     L[k].val[0] = (uint8_t)mask;
     L[k].val[1] = (uint8_t)(mask >> 8);
@@ -330,11 +330,11 @@ void lane_pool_free(lane_t *L, int trk)
 void step_clear_locks(lane_t *L, int trk, int pat, int step)
 {
     int k;
-    if (step < 0 || step >= NSTEP)
+    if (step < 0 || step >= NQUART * PAGE_STEPS)
         return;
     for (k = 0; k < NLANE; k++)
-        if (L[k].used && L[k].trk == trk && L[k].pat == pat && !lane_is_note(L[k].param))
-            L[k].val[step] = LOCK_NONE;
+        if (lane_on(&L[k], step) && L[k].trk == trk && L[k].pat == pat && !lane_is_note(L[k].param))
+            L[k].val[LV(step)] = LOCK_NONE;
 }
 
 void pattern_clear_locks(lane_t *L, int trk, int pat)

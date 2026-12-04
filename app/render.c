@@ -130,9 +130,9 @@ static int render_midi(int t, int k)
             if (!note || note > 127 || n >= (int)(sizeof rm_ev / sizeof rm_ev[0]))
                 continue;
             if (kit) {                               /* a sound's own velocity */
-                const int l = lane_find(pats.lane, t, pat, LANE_VEL0 + i);
-                if (l >= 0 && pats.lane[l].val[q] != LOCK_NONE)
-                    v = pats.lane[l].val[q];
+                const int l = lane_find(pats.lane, t, pat, LANE_VEL0 + i, q);
+                if (l >= 0 && pats.lane[l].val[LV(q)] != LOCK_NONE)
+                    v = pats.lane[l].val[LV(q)];
             }
             rm_ev[n].at = on;
             rm_ev[n].len = len ? len : 1u;

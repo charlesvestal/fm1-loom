@@ -161,11 +161,16 @@ static inline int lane_is_note(unsigned param)   /* a lane of notes, not locks (
 #define TUNE_0 64
 #define TUNE_MAX 24
 typedef struct {
-    uint8_t used, gen;                /* gen: bumped when the slot is reused (the interrupt resets its runtime) */
+    uint8_t used, gen;                /* used: 0 free, else 1 + the page of the pattern's steps it holds (lane_page: a lane
+                                       * covers 64 steps, a pattern's steps 64 .. 127 another lane, format 37; before: 1);
+                                       * gen: bumped when the slot is reused (the interrupt resets its runtime) */
     uint8_t trk, pat;                 /* the track and pattern */
     uint16_t param;                   /* the parameter (synth.h TP_*: past a byte, the kit's keys), or LANE_TUNE */
     uint8_t val[NSTEP];
 } lane_t;                             /* 70 bytes */
+static inline int lane_page(const lane_t *l) { return (int)((l->used - 1u) & (NQUART - 1u)); }
+static inline int lane_on(const lane_t *l, int step) { return l->used && lane_page(l) == (int)((unsigned)step / PAGE_STEPS % NQUART); }
+#define LV(step) ((unsigned)(step) % PAGE_STEPS)   /* a step's place in its lane's val[] */
 
 typedef struct {
     uint8_t pat[NSEQT];               /* each sequenced track's pattern */
@@ -329,8 +334,10 @@ int mod_lane_retarget(lane_t *L, int k, int tgt, int param);
 void pattern_init(tpat_t *p);         /* empty, 16 steps, scale 1, no groove, note length half a step */
 void patterns_init(patterns_t *P);    /* everything empty, scene 1 used with pattern 1 on every track */
 /* lanes */
-int lane_find(const lane_t *L, int trk, int pat, int param);     /* lane index, -1 */
-int lane_alloc(lane_t *L, int trk, int pat, int param);          /* -1 = full */
+/* the lane holding step's values (its page: step / 64; its value then val[LV(step)]), -1 none. A lane of no steps (a
+ * random pattern's pool, a MOD lane, slice points) is the first page's: step 0 */
+int lane_find(const lane_t *L, int trk, int pat, int param, int step);
+int lane_alloc(lane_t *L, int trk, int pat, int param, int step);   /* -1 = full */
 void lane_clear(lane_t *L, int k);
 int lane_count(const lane_t *L);
 int step_has_lock(const lane_t *L, int trk, int pat, int step);

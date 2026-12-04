@@ -237,7 +237,7 @@ int main(int argc, char **argv)
             engine_cuts_refs(0);
             memset(pats.lane, 0xA5, sizeof pats.lane);
             patterns_init(&pats);
-            k = (unsigned)lane_alloc(pats.lane, (int)LANE_CUTS + t, 0, LANE_CUT);
+            k = (unsigned)lane_alloc(pats.lane, (int)LANE_CUTS + t, 0, LANE_CUT, 0);
             c.v[0] = 0;
             cuts_edit(&c, CE_START, 0, 8, sm->n);
             c.v[1] = smp_check(sm);
@@ -248,8 +248,8 @@ int main(int argc, char **argv)
             c.v[0] = 0;
             engine_cuts_set(t, &c);
             for (k = 0; k < NSTEP; k++)          /* (its lane's place taken by a lock, written as a step's is) */
-                pats.lane[lane_alloc(pats.lane, 0, 1, TP_CUT)].val[k] = (uint8_t)r;
-            lane_clear(pats.lane, lane_find(pats.lane, 0, 1, TP_CUT));
+                pats.lane[lane_alloc(pats.lane, 0, 1, TP_CUT, 0)].val[k] = (uint8_t)r;
+            lane_clear(pats.lane, lane_find(pats.lane, 0, 1, TP_CUT, 0));
         } else {
             c.v[0] = 0;
             cuts_edit(&c, CE_START, 0, 2 + (int)(r >> 20) % 29, sm->n);

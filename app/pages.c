@@ -1968,35 +1968,35 @@ static int hit_put(int trk, int pt, int s, int snd, const hit_t *h)
             return HIT_NO_ROOM;
         for (; m; m &= m - 1u)
             if (!step_hit(&pats, trk, pt, s, __builtin_ctz(m))) {
-                if ((ln = lane_alloc(pats.lane, trk, pt, (int)(LANE_HIT0 + (unsigned)__builtin_ctz(m)))) < 0)
+                if ((ln = lane_alloc(pats.lane, trk, pt, (int)(LANE_HIT0 + (unsigned)__builtin_ctz(m)), s)) < 0)
                     return HIT_NO_LANE;
-                pats.lane[ln].val[s] = (uint8_t)k;
+                pats.lane[ln].val[LV(s)] = (uint8_t)k;
             }
         st->comp = st->comp2 = SC_NONE;           /* (every sound has it now: the step's own goes) */
         st->cval = st->cval2 = 0;
         st->cond = 0;
     }
-    ln = lane_find(pats.lane, trk, pt, (int)(LANE_HIT0 + (unsigned)snd));
+    ln = lane_find(pats.lane, trk, pt, (int)(LANE_HIT0 + (unsigned)snd), s);
     if (hit_plain(h)) {
         if (ln >= 0) {
-            pats.lane[ln].val[s] = LOCK_NONE;
+            pats.lane[ln].val[LV(s)] = LOCK_NONE;
             lane_drop_empty(ln);
         }
         return HIT_OK;
     }
     if ((k = hit_intern(h)) < 0)
         return HIT_NO_ROOM;
-    if (ln < 0 && (ln = lane_alloc(pats.lane, trk, pt, (int)(LANE_HIT0 + (unsigned)snd))) < 0)
+    if (ln < 0 && (ln = lane_alloc(pats.lane, trk, pt, (int)(LANE_HIT0 + (unsigned)snd), s)) < 0)
         return HIT_NO_LANE;
-    pats.lane[ln].val[s] = (uint8_t)k;
+    pats.lane[ln].val[LV(s)] = (uint8_t)k;
     return HIT_OK;
 }
 static void hit_sound_off(int trk, int pt, int s, int snd)   /* a sound taken off a step: its settings and pitch there go */
 {
     for (int i = 0; i < 2; i++) {
-        int ln = lane_find(pats.lane, trk, pt, (int)((i ? LANE_TUNE0 : LANE_HIT0) + (unsigned)snd));
+        int ln = lane_find(pats.lane, trk, pt, (int)((i ? LANE_TUNE0 : LANE_HIT0) + (unsigned)snd), s);
         if (ln >= 0) {
-            pats.lane[ln].val[s] = LOCK_NONE;
+            pats.lane[ln].val[LV(s)] = LOCK_NONE;
             lane_drop_empty(ln);
         }
     }
@@ -2067,11 +2067,11 @@ static void lock_knobs(knob_t *k)
         ktp(&k[i], trk, p);
         if (!k[i].name)
             continue;
-        ln = lane_find(pats.lane, trk, cur_pat(trk), p);
-        if (ln < 0 || pats.lane[ln].val[step] == LOCK_NONE)
+        ln = lane_find(pats.lane, trk, cur_pat(trk), p, step);
+        if (ln < 0 || pats.lane[ln].val[LV(step)] == LOCK_NONE)
             kv(&k[i], k[i].name, "-", 0, 0);
         else
-            ktp_val(&k[i], trk, p, pats.lane[ln].val[step]);
+            ktp_val(&k[i], trk, p, pats.lane[ln].val[LV(step)]);
     }
 }
 /* an FX track's effect (its slot 1's), and how the screen names it: "chorus", or "reverb hall" */

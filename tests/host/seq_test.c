@@ -818,7 +818,7 @@ static void t_skip(void)
     note(0, 0, 60, 100);
     st(0, 0)->comp = SC_SKIP_LOCK;
     st(0, 0)->cval = SK_VAL(1, 0);
-    k = lane_alloc(P.lane, 0, 0, TP_CUT);
+    k = lane_alloc(P.lane, 0, 0, TP_CUT, 0);
     P.lane[k].val[0] = 40;
     start();
     run(4 * L16 - L16 / 2);
@@ -981,8 +981,8 @@ static void t_locks(void)
     reset();
     note(0, 0, 60, 100);
     note(0, 2, 62, 100);
-    k = lane_alloc(P.lane, 0, 0, TP_CUT);
-    CHECK(k >= 0 && lane_find(P.lane, 0, 0, TP_CUT) == k && lane_count(P.lane) == 1);
+    k = lane_alloc(P.lane, 0, 0, TP_CUT, 0);
+    CHECK(k >= 0 && lane_find(P.lane, 0, 0, TP_CUT, 0) == k && lane_count(P.lane) == 1);
     P.lane[k].val[0] = 10;
     P.lane[k].val[2] = 50;
     CHECK(step_has_lock(P.lane, 0, 0, 2) && !step_has_lock(P.lane, 0, 0, 1));
@@ -2378,7 +2378,7 @@ static void t_kit11(void)            /* a kit step holds all eleven sounds, and 
     CHECK(!kit_has(st(0, 0), 11) && kit_has(st(0, 0), 10) && st(0, 0)->note[2] == 0 && st(0, 0)->note[3] == 0);
     {                                             /* a sound's own velocity (LANE_VEL0 + k): the snare at 50, the rest
                                                    * the step's 100; the scene's kit mutes: the hat silent */
-        int ln = lane_alloc(P.lane, 0, 0, (int)(LANE_VEL0 + 1u));
+        int ln = lane_alloc(P.lane, 0, 0, (int)(LANE_VEL0 + 1u), 0);
         P.lane[ln].val[0] = 50;
         S.kmute[0] = 1u << 2;
         nev = 0;
@@ -2391,7 +2391,7 @@ static void t_kit11(void)            /* a kit step holds all eleven sounds, and 
     }
     {                                             /* a sound's own pitch (LANE_TUNE0 + k): the snare 5 down, the rest
                                                    * the step's 3 up (fm1-loom#43) */
-        int ln = lane_alloc(P.lane, 0, 0, (int)LANE_TUNE), lo = lane_alloc(P.lane, 0, 0, (int)(LANE_TUNE0 + 1u));
+        int ln = lane_alloc(P.lane, 0, 0, (int)LANE_TUNE, 0), lo = lane_alloc(P.lane, 0, 0, (int)(LANE_TUNE0 + 1u), 0);
         P.lane[ln].val[0] = TUNE_0 + 3;
         P.lane[lo].val[0] = TUNE_0 - 5;
         nev = 0;
@@ -2542,7 +2542,7 @@ static void t_record(void)
     CHECK(st(0, 2)->note[0] == 62 && st(0, 2)->nudge == 7);
     /* a knob while recording: a lock on the playing step */
     seq_rec_knob(&S, 0, TP_RES, 77);
-    CHECK(lane_find(P.lane, 0, 0, TP_RES) >= 0 && P.lane[lane_find(P.lane, 0, 0, TP_RES)].val[2] == 77);
+    CHECK(lane_find(P.lane, 0, 0, TP_RES, 0) >= 0 && P.lane[lane_find(P.lane, 0, 0, TP_RES, 0)].val[2] == 77);
     /* step record */
     stop();
     CHECK(seq_step_rec(&S, 0, 5, 72, 100) == 1 && st(0, 5)->note[0] == 72);
@@ -3269,7 +3269,7 @@ static void t_cue_scene(void)
 static int nhit_used;
 static void hit_set(int trk, int step, int sound, int cond, int comp, int cval, int comp2, int cval2)
 {
-    int ln = lane_alloc(P.lane, trk, 0, (int)(LANE_HIT0 + (unsigned)(sound - 1)));
+    int ln = lane_alloc(P.lane, trk, 0, (int)(LANE_HIT0 + (unsigned)(sound - 1)), 0);
     hit_t *h = &P.hit[nhit_used];
     h->cond = (uint8_t)cond;
     h->comp = (uint8_t)comp;
@@ -3723,8 +3723,8 @@ static void t_hit_rec(void)                       /* a sound recorded back onto 
     P.pat[0][0].len = 4;
     note(0, 0, 3, 100);                           /* the hat on step 1; the kick taken off it, its flam and velocity left */
     hit_set(0, 0, 1, 0, SC_FLAM, 3, 0, 0);
-    lh = lane_find(P.lane, 0, 0, (int)LANE_HIT0);
-    lv = lane_alloc(P.lane, 0, 0, (int)LANE_VEL0);
+    lh = lane_find(P.lane, 0, 0, (int)LANE_HIT0, 0);
+    lv = lane_alloc(P.lane, 0, 0, (int)LANE_VEL0, 0);
     P.lane[lv].val[0] = 30;
     hit_set(0, 0, 2, 0, SC_FLAM, 3, 0, 0);        /* the snare's (not on the step either), left alone */
     S.rec = 1;
@@ -3847,7 +3847,7 @@ static void t_slice_custom_lanes(void)
         reset();                                 /* a pattern's lanes: a ramp 0 to 20 and back */
         par[0][TP_ENGINE] = e ? EG_KNIT : EG_SLICE;
         P.pat[0][0].shape = 100;
-        k = lane_alloc(P.lane, 0, 0, TP_E2);
+        k = lane_alloc(P.lane, 0, 0, TP_E2, 0);
         P.lane[k].val[0] = 0;
         P.lane[k].val[8] = 20;
         start();
@@ -3864,7 +3864,7 @@ static void t_slice_custom_lanes(void)
         reset();                                 /* a ramp that ends on custom's lock: it arrives there, not before */
         par[0][TP_ENGINE] = e ? EG_KNIT : EG_SLICE;
         P.pat[0][0].shape = 100;
-        k = lane_alloc(P.lane, 0, 0, TP_E2);
+        k = lane_alloc(P.lane, 0, 0, TP_E2, 0);
         P.lane[k].val[0] = 0;
         P.lane[k].val[8] = SL_CUSTOM;
         st(0, 8)->comp = SC_SKIP_LOCK;           /* (its locks skipped on the first pass: the ramp's end sends it) */
@@ -3878,7 +3878,7 @@ static void t_slice_custom_lanes(void)
         reset();                                 /* custom's own lock, shaped: as it was */
         par[0][TP_ENGINE] = e ? EG_KNIT : EG_SLICE;
         P.pat[0][0].shape = 100;
-        k = lane_alloc(P.lane, 0, 0, TP_E2);
+        k = lane_alloc(P.lane, 0, 0, TP_E2, 0);
         P.lane[k].val[0] = SL_CUSTOM;
         P.lane[k].val[8] = 0;
         start();
@@ -3895,7 +3895,7 @@ static void t_slice_custom_lanes(void)
  * from a lock to points and back, with another generation and (a project loaded) with the same one */
 static int cuts_lane(int trk, uint8_t v)
 {
-    int k = lane_alloc(P.lane, (int)LANE_CUTS + trk, 0, LANE_CUT);
+    int k = lane_alloc(P.lane, (int)LANE_CUTS + trk, 0, LANE_CUT, 0);
     for (int i = 0; i < NSTEP; i++)
         P.lane[k].val[i] = (uint8_t)(v + i);
     return k;
@@ -3916,7 +3916,7 @@ static void t_cuts_lanes(void)
     reset();
     for (k = 0; k < NTRK; k++)
         CHECK(cuts_lane(k, (uint8_t)k) == k && lane_is_cuts(&P.lane[k]) && !lane_is_mod(&P.lane[k]));
-    CHECK(lane_count(P.lane) == NTRK && lane_alloc(P.lane, (int)LANE_CUTS + 3, 0, LANE_CUT) == 3);
+    CHECK(lane_count(P.lane) == NTRK && lane_alloc(P.lane, (int)LANE_CUTS + 3, 0, LANE_CUT, 0) == 3);
     P.lane[NTRK].trk = LANE_CUTS + NTRK;         /* past the tracks, another pattern, another parameter: none */
     P.lane[NTRK].param = LANE_CUT;
     CHECK(!lane_is_cuts(&P.lane[NTRK]));
@@ -3935,7 +3935,7 @@ static void t_cuts_lanes(void)
                           !step_hit(&P, t, pt, s, snd));
                 step_clear_locks(P.lane, t, pt, s);
             }
-            CHECK(!lane_pool_get(P.lane, t, pt) && lane_find(P.lane, t, pt, LANE_CUT) < 0);
+            CHECK(!lane_pool_get(P.lane, t, pt) && lane_find(P.lane, t, pt, LANE_CUT, 0) < 0);
             pattern_clear_locks(P.lane, t, pt);
             lane_pool_set(P.lane, t, pt, 0);
             lane_pool_free(P.lane, t);
@@ -3946,8 +3946,8 @@ static void t_cuts_lanes(void)
         }
     CHECK(!memcmp(was, P.lane, sizeof was));
     for (k = 8; k < NLANE; k++)
-        lane_alloc(P.lane, 0, k & 7, k);
-    CHECK(lane_count(P.lane) == NLANE && lane_alloc(P.lane, 1, 0, TP_CUT) < 0);
+        lane_alloc(P.lane, 0, k & 7, k, 0);
+    CHECK(lane_count(P.lane) == NLANE && lane_alloc(P.lane, 1, 0, TP_CUT, 0) < 0);
     patterns_init(&P);
     CHECK(!lane_count(P.lane));
 
@@ -3958,7 +3958,7 @@ static void t_cuts_lanes(void)
         st(k, 0)->vel = 100;
     }
     P.pat[0][0].shape = 100;
-    k = lane_alloc(P.lane, 0, 0, TP_CUT);
+    k = lane_alloc(P.lane, 0, 0, TP_CUT, 0);
     P.lane[k].val[0] = 30;
     P.lane[k].val[8] = 90;
     k = mod_lane(0, 4, TS_16, 1, 1, TP_RES, 1);
@@ -3982,7 +3982,7 @@ static void t_cuts_lanes(void)
                                                   * blocks, 1 replaced with the same generation (a project loaded) */
         for (int how = 0; how < 2; how++) {      /* 0 found while playing, 1 at the stop */
             reset();
-            k = lane_alloc(P.lane, 2, 0, TP_CUT);
+            k = lane_alloc(P.lane, 2, 0, TP_CUT, 0);
             P.lane[k].val[0] = 30;
             st(2, 0)->note[0] = 60;
             st(2, 0)->vel = 100;
@@ -4001,7 +4001,7 @@ static void t_cuts_lanes(void)
             if (!how) {                          /* and back: the slot's new lock plays */
                 n = P.lane[k].gen;
                 lane_clear(P.lane, k);
-                CHECK(lane_alloc(P.lane, 2, 0, TP_RES) == k && P.lane[k].gen != (uint8_t)n);
+                CHECK(lane_alloc(P.lane, 2, 0, TP_RES, 0) == k && P.lane[k].gen != (uint8_t)n);
                 P.lane[k].val[0] = 44;
                 mrun(BAR);
                 CHECK(lock_val(2, TP_RES, now) == 44 && !far_locks());
@@ -4067,7 +4067,7 @@ static void t_mod_over_lock(void)
     reset();
     for (int i = 0; i < 16; i++)
         note(0, i, 60, 100);
-    l = lane_alloc(P.lane, 0, 0, TP_CUT);                  /* the pattern's own lock on every step: 10 */
+    l = lane_alloc(P.lane, 0, 0, TP_CUT, 0);                  /* the pattern's own lock on every step: 10 */
     for (int i = 0; i < 16; i++)
         P.lane[l].val[i] = 10;
     k = mod_lane(0, 4, TS_4, 0, 0, TP_CUT, 0);

@@ -439,9 +439,9 @@ static void steps_print(int t, int p)
         if (!l->used || l->trk != t - 1 || l->pat != p - 1)
             continue;
         printf("    lane %d param %d:", k, l->param);
-        for (s = 0; s < NSTEP; s++)
+        for (s = 0; s < PAGE_STEPS; s++)
             if (l->val[s] != LOCK_NONE)
-                printf(" %d=%d", s + 1, l->val[s]);
+                printf(" %d=%d", lane_page(l) * PAGE_STEPS + s + 1, l->val[s]);
         printf("\n");
     }
 }
@@ -786,7 +786,7 @@ static void cuts_sweep(void)
             }
             if (is_seqt(trk)) {                     /* (something to copy and clear: a note and a lock here and there) */
                 for (int p = 0; p < 2; p++) {
-                    k = lane_alloc(pats.lane, trk, (pt + p) % NPATT, TP_CUT + p);
+                    k = lane_alloc(pats.lane, trk, (pt + p) % NPATT, TP_CUT + p, 2);
                     if (k >= 0)
                         pats.lane[k].val[2] = 40, locks++;
                     pat_stw(&pats, &pats.pat[trk][(pt + p) % NPATT], 2)->note[0] = 60;
@@ -981,9 +981,10 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         char t[16] = {0}, pt[16] = {0}, pn[24] = {0}, nv[16] = {0};
         int ln, got = 0;
         sscanf(plat_host_line, "%*s %*s %15s %15s %23s %15s", t, pt, pn, nv);
-        ln = lane_find(pats.lane, atoi(t) - 1, atoi(pt) - 1, param_of(pn));
-        for (int i = 0; ln >= 0 && i < NSTEP; i++)
-            got += pats.lane[ln].val[i] != LOCK_NONE;
+        for (int q = 0; q < NQUART; q++)        /* (every page's lane) */
+            if ((ln = lane_find(pats.lane, atoi(t) - 1, atoi(pt) - 1, param_of(pn), q * PAGE_STEPS)) >= 0)
+                for (int i = 0; i < PAGE_STEPS; i++)
+                    got += pats.lane[ln].val[i] != LOCK_NONE;
         if ((atoi(nv) == 0) != (got == 0) || (atoi(nv) > 0 && got < atoi(nv))) {
             printf("FAIL expect lane %s %s %s >= %s, got %d\n", t, pt, pn, nv, got);
             host_fails++;
@@ -993,8 +994,9 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         char t[16] = {0}, pt[16] = {0}, st[16] = {0}, pn[24] = {0}, v[16] = {0};
         int ln, got;
         sscanf(plat_host_line, "%*s %*s %15s %15s %15s %23s %15s", t, pt, st, pn, v);
-        ln = lane_find(pats.lane, atoi(t) - 1, atoi(pt) - 1, param_of(pn));
-        got = ln >= 0 && atoi(st) >= 1 && atoi(st) <= NSTEP ? pats.lane[ln].val[atoi(st) - 1] : -1;
+        ln = atoi(st) >= 1 && atoi(st) <= NQUART * PAGE_STEPS ? lane_find(pats.lane, atoi(t) - 1, atoi(pt) - 1, param_of(pn),
+                                                                         atoi(st) - 1) : -1;
+        got = ln >= 0 ? pats.lane[ln].val[LV(atoi(st) - 1)] : -1;
         if (got != atoi(v)) {
             printf("FAIL expect lock %s %s %s %s = %s, got %d\n", t, pt, st, pn, v, got);
             host_fails++;
@@ -1912,12 +1914,10 @@ static int song_cmd(const char *cmd)
         p = param_of(w[4]);
         if (p < 0 || p >= NTP)
             host_die("no parameter", w[4]);
-        l = lane_find(pats.lane, t, atoi(w[2]) - 1, p);
-        if (l < 0)
-            l = lane_alloc(pats.lane, t, atoi(w[2]) - 1, p);
+        l = lane_alloc(pats.lane, t, atoi(w[2]) - 1, p, s);
         if (l < 0)
             host_die("the lanes are full", "");
-        pats.lane[l].val[s] = (uint8_t)value_of(t, p, w[5]);
+        pats.lane[l].val[LV(s)] = (uint8_t)value_of(t, p, w[5]);
     } else if (!strcmp(cmd, "patloop")) {           /* patloop T PAT FROM TO */
         tpat_t *tp = pat_or_die(w[1], w[2]);
         if (n < 5 || atoi(w[3]) < 1 || atoi(w[4]) < atoi(w[3]) || atoi(w[4]) > NSTEP)
@@ -1997,7 +1997,7 @@ static int song_cmd(const char *cmd)
             if (pats.lane[k].used && pats.lane[k].trk == NTRK - 1 && pats.lane[k].pat == NPATT - 1)
                 lane_clear(pats.lane, k);
         for (k = 0; want && lane_count(pats.lane) < want && k < NTP; k++)
-            lane_alloc(pats.lane, NTRK - 1, NPATT - 1, k);
+            lane_alloc(pats.lane, NTRK - 1, NPATT - 1, k, 0);
     } else if (!strcmp(cmd, "cutsweep")) {
         cuts_sweep();
     } else if (!strcmp(cmd, "undo") || !strcmp(cmd, "redo")) {

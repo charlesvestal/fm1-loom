@@ -530,14 +530,14 @@ static void lanes_set(int trk, int pt, const lane_t *src, int n)   /* a pattern'
         if (pats.lane[k].used && pats.lane[k].trk == trk && pats.lane[k].pat == pt) {
             int keep = 0;
             for (int i = 0; i < n; i++)
-                keep |= src[i].param == pats.lane[k].param;
+                keep |= src[i].param == pats.lane[k].param && lane_page(&src[i]) == lane_page(&pats.lane[k]);
             if (!keep)
                 lane_clear(pats.lane, k);
         }
     for (int i = 0; i < n; i++) {
-        int k = lane_alloc(pats.lane, trk, pt, src[i].param);
+        int k = lane_alloc(pats.lane, trk, pt, src[i].param, lane_page(&src[i]) * PAGE_STEPS);
         if (k >= 0)
-            memcpy(pats.lane[k].val, src[i].val, NSTEP);
+            memcpy(pats.lane[k].val, src[i].val, PAGE_STEPS);
     }
 }
 static void undo_pat(int trk, int pt, uint32_t ms)
@@ -1176,27 +1176,27 @@ static void trick_knob(int k, int32_t e)
 static void kit_pitch(int trk, int s, int e)
 {
     step_t *st = pat_stw(&pats, tpat(trk), s);
-    int snd = ui.dsound % NDRUM, pt = cur_pat(trk), on = lane_find(pats.lane, trk, pt, (int)(LANE_TUNE0 + (unsigned)snd));
-    int ln = lane_find(pats.lane, trk, pt, LANE_TUNE), step = ln >= 0 && pats.lane[ln].val[s] != LOCK_NONE ?
-                                                                pats.lane[ln].val[s] : TUNE_0;
-    int own = on >= 0 ? pats.lane[on].val[s] : LOCK_NONE, v = clampi((own != LOCK_NONE ? own : step) + e,
+    int snd = ui.dsound % NDRUM, pt = cur_pat(trk), on = lane_find(pats.lane, trk, pt, (int)(LANE_TUNE0 + (unsigned)snd), s);
+    int ln = lane_find(pats.lane, trk, pt, LANE_TUNE, s), step = ln >= 0 && pats.lane[ln].val[LV(s)] != LOCK_NONE ?
+                                                                   pats.lane[ln].val[LV(s)] : TUNE_0;
+    int own = on >= 0 ? pats.lane[on].val[LV(s)] : LOCK_NONE, v = clampi((own != LOCK_NONE ? own : step) + e,
                                                                       TUNE_0 - TUNE_MAX, TUNE_0 + TUNE_MAX);
     int alone = !kit_has(st, snd + 1) || __builtin_popcount(kit_mask(st)) < 2;
     if (on >= 0 && (alone || v == step)) {
-        pats.lane[on].val[s] = LOCK_NONE;
+        pats.lane[on].val[LV(s)] = LOCK_NONE;
         lane_drop_empty(on);
     }
     if (!alone && v == step)
         return;
-    if (alone ? ln < 0 && v != TUNE_0 && (ln = lane_alloc(pats.lane, trk, pt, LANE_TUNE)) < 0 :
-                on < 0 && (on = lane_alloc(pats.lane, trk, pt, (int)(LANE_TUNE0 + (unsigned)snd))) < 0) {
+    if (alone ? ln < 0 && v != TUNE_0 && (ln = lane_alloc(pats.lane, trk, pt, LANE_TUNE, s)) < 0 :
+                on < 0 && (on = lane_alloc(pats.lane, trk, pt, (int)(LANE_TUNE0 + (unsigned)snd), s)) < 0) {
         say_no("NO LANE LEFT", "clear locks first");
         return;
     }
     if (alone && ln >= 0)
-        pats.lane[ln].val[s] = (uint8_t)(v == TUNE_0 ? LOCK_NONE : v);
+        pats.lane[ln].val[LV(s)] = (uint8_t)(v == TUNE_0 ? LOCK_NONE : v);
     else if (!alone)
-        pats.lane[on].val[s] = (uint8_t)v;
+        pats.lane[on].val[LV(s)] = (uint8_t)v;
 }
 /* KNOB 4 on a held step: its pitch. A synth step's notes move together by semitones (a chord keeps its shape, and
  * stops at the keyboard's ends); a kit's, the sound shown's (kit_pitch) */
@@ -1219,27 +1219,27 @@ static void step_pitch(int trk, int s, int e)
 static void kit_vel(int trk, int s, int e)
 {
     step_t *st = pat_stw(&pats, tpat(trk), s);
-    int snd = ui.dsound % NDRUM, pt = cur_pat(trk), ln = lane_find(pats.lane, trk, pt, (int)(LANE_VEL0 + (unsigned)snd));
-    int own = ln >= 0 ? pats.lane[ln].val[s] : LOCK_NONE, v;
+    int snd = ui.dsound % NDRUM, pt = cur_pat(trk), ln = lane_find(pats.lane, trk, pt, (int)(LANE_VEL0 + (unsigned)snd), s);
+    int own = ln >= 0 ? pats.lane[ln].val[LV(s)] : LOCK_NONE, v;
     if (!kit_has(st, snd + 1) || __builtin_popcount(kit_mask(st)) < 2) {
         st->vel = (uint8_t)clampi((own != LOCK_NONE ? own : st->vel) + e, 1, 127);
         if (ln >= 0)
-            pats.lane[ln].val[s] = LOCK_NONE;
+            pats.lane[ln].val[LV(s)] = LOCK_NONE;
         return;
     }
     v = clampi((own != LOCK_NONE ? own : st->vel) + e, 1, 127);
     if (v == st->vel) {
         if (ln >= 0)
-            pats.lane[ln].val[s] = LOCK_NONE;
+            pats.lane[ln].val[LV(s)] = LOCK_NONE;
         return;
     }
     if (ln < 0)
-        ln = lane_alloc(pats.lane, trk, pt, (int)(LANE_VEL0 + (unsigned)snd));
+        ln = lane_alloc(pats.lane, trk, pt, (int)(LANE_VEL0 + (unsigned)snd), s);
     if (ln < 0) {
         say_no("NO LANE LEFT", "clear locks first");
         return;
     }
-    pats.lane[ln].val[s] = (uint8_t)v;
+    pats.lane[ln].val[LV(s)] = (uint8_t)v;
 }
 static void step_knob(int k, int32_t e)          /* k 4: the nudge (OCT-/OCT+) */
 {
@@ -1309,16 +1309,16 @@ static void lock_knob(int k, int32_t e)
         return;
     in = tp_info_par(p, proj.trk[trk].par);
     undo_keep();
-    ln = lane_find(pats.lane, trk, pt, p);
+    ln = lane_find(pats.lane, trk, pt, p, step_shown(0));   /* (the steps held: the bar shown's, one page) */
     if (ln < 0)
-        ln = lane_alloc(pats.lane, trk, pt, p);
+        ln = lane_alloc(pats.lane, trk, pt, p, step_shown(0));
     if (ln < 0) {
         say_no("NO LANE LEFT", "clear locks first");
         return;
     }
     for (int i = 0; i < 16; i++)
         if (ui.held >> i & 1u) {
-            int s = step_shown(i), v = pats.lane[ln].val[s];
+            int s = step_shown(i), v = pats.lane[ln].val[LV(s)];
             if (is_drum(trk) && !steps_page(ui.page)) {   /* (a kit's EDIT pages: the key shown put on the step) */
                 step_t *st = pat_stw(&pats, tpat(trk), s);
                 if (!kit_has(st, ui.dsound + 1)) {
@@ -1329,7 +1329,7 @@ static void lock_knob(int k, int32_t e)
             }
             if (v == LOCK_NONE)
                 v = proj.trk[trk].par[p];
-            pats.lane[ln].val[s] = (uint8_t)clampi(v + e, in->lo, in->hi);
+            pats.lane[ln].val[LV(s)] = (uint8_t)clampi(v + e, in->lo, in->hi);
         }
     ui.held_used = 1;
     touch(k);
@@ -3231,7 +3231,9 @@ static void knob_clear(int k)
     p = ui.held && ui.lockpg ? tp_page_param(ui.lockpg - 1, k, trk) : tp_page_param(ui.page, k, trk);
     if (p < 0)
         return;
-    ln = lane_find(pats.lane, trk, pt, p);
+    ln = lane_find(pats.lane, trk, pt, p, step_shown(0));
+    for (int q = 0; q < NQUART && ln < 0 && !ui.held; q++)
+        ln = lane_find(pats.lane, trk, pt, p, q * PAGE_STEPS);   /* (none held: the lane on any page) */
     if (ln < 0) {
         say_no("NO AUTOMATION", tp_info_par(p, proj.trk[trk].par)->name);
         return;
@@ -3240,12 +3242,14 @@ static void knob_clear(int k)
     if (ui.held) {
         for (int i = 0; i < 16; i++)
             if (ui.held >> i & 1u) {
-                n += pats.lane[ln].val[step_shown(i)] != LOCK_NONE;
-                pats.lane[ln].val[step_shown(i)] = LOCK_NONE;
+                n += pats.lane[ln].val[LV(step_shown(i))] != LOCK_NONE;
+                pats.lane[ln].val[LV(step_shown(i))] = LOCK_NONE;
             }
         ui.held_used = 1;
     } else {
-        lane_clear(pats.lane, ln);
+        for (int q = 0; q < NQUART; q++)          /* (its lane on every page) */
+            if ((ln = lane_find(pats.lane, trk, pt, p, q * PAGE_STEPS)) >= 0)
+                lane_clear(pats.lane, ln);
         n = 1;
     }
     mark_dirty();
@@ -3895,9 +3899,9 @@ static void act_paste_pat(void)
             lane_clear(pats.lane, k);
     for (int k = 0; k < NLANE; k++)
         if (pats.lane[k].used && pats.lane[k].trk == clip_trk && pats.lane[k].pat == clip_pat) {
-            int d = lane_alloc(pats.lane, trk, pt, pats.lane[k].param);
+            int d = lane_alloc(pats.lane, trk, pt, pats.lane[k].param, lane_page(&pats.lane[k]) * PAGE_STEPS);
             if (d >= 0)
-                memcpy(pats.lane[d].val, pats.lane[k].val, NSTEP);
+                memcpy(pats.lane[d].val, pats.lane[k].val, PAGE_STEPS);
             else
                 full = 1;
         }
@@ -3920,8 +3924,8 @@ static int paste_steps(int trk, int pt, int at, int from, int n, int locks_only)
         if (l->used && l->trk == trk && l->pat == pt && !lane_is_pool(l->param) &&
             !(locks_only && lane_is_note(l->param)))
             for (int i = 0; i < n && at + i < NSTEP; i++)
-                if (!(clip_trk == trk && clip_pat == pt && at + i >= from && at + i < from + n))
-                    l->val[at + i] = LOCK_NONE;
+                if (lane_on(l, at + i) && !(clip_trk == trk && clip_pat == pt && at + i >= from && at + i < from + n))
+                    l->val[LV(at + i)] = LOCK_NONE;
     }
     for (int k = 0; k < NLANE; k++) {
         const lane_t *l = &pats.lane[k];
@@ -3929,13 +3933,16 @@ static int paste_steps(int trk, int pt, int at, int from, int n, int locks_only)
         if (!l->used || l->trk != clip_trk || l->pat != clip_pat || lane_is_pool(l->param) ||
             (locks_only && lane_is_note(l->param)))
             continue;
-        d = lane_alloc(pats.lane, trk, pt, l->param);
-        if (d < 0) {
-            ok = 0;
-            continue;
+        for (int i = 0; i < n && at + i < NSTEP && from + i < NSTEP; i++) {
+            if (!lane_on(l, from + i))
+                continue;
+            d = lane_alloc(pats.lane, trk, pt, l->param, at + i);   /* (the lane of the step's page) */
+            if (d < 0) {
+                ok = 0;
+                break;
+            }
+            pats.lane[d].val[LV(at + i)] = l->val[LV(from + i)];
         }
-        for (int i = 0; i < n && at + i < NSTEP && from + i < NSTEP; i++)
-            pats.lane[d].val[at + i] = l->val[from + i];
     }
     if (!locks_only)
         for (int i = 0; i < n && at + i < NSTEP && from + i < NSTEP; i++)
@@ -4091,9 +4098,9 @@ static void act_copy_empty(void)
             lane_clear(pats.lane, k);
     for (int k = 0; k < NLANE; k++)
         if (pats.lane[k].used && pats.lane[k].trk == trk && pats.lane[k].pat == from) {
-            int d = lane_alloc(pats.lane, trk, to, pats.lane[k].param);
+            int d = lane_alloc(pats.lane, trk, to, pats.lane[k].param, lane_page(&pats.lane[k]) * PAGE_STEPS);
             if (d >= 0)
-                memcpy(pats.lane[d].val, pats.lane[k].val, NSTEP);
+                memcpy(pats.lane[d].val, pats.lane[k].val, PAGE_STEPS);
             else
                 full = 1;
         }
@@ -4116,9 +4123,10 @@ static void act_clear_bar(void)
         pat_stw(&pats, tp, i)->vel = 100;
     }
     for (int k = 0; k < NLANE; k++)
-        if (pats.lane[k].used && pats.lane[k].trk == trk && pats.lane[k].pat == pt && !lane_is_pool(pats.lane[k].param))
+        if (lane_on(&pats.lane[k], b * 16) && pats.lane[k].trk == trk && pats.lane[k].pat == pt &&
+            !lane_is_pool(pats.lane[k].param))
             for (int i = b * 16; i < b * 16 + 16; i++)
-                pats.lane[k].val[i] = LOCK_NONE;
+                pats.lane[k].val[LV(i)] = LOCK_NONE;
     mark_dirty();
     num_s((uint32_t)b + 1u, s_cat(t, "bar "));
     say("CLEARED", t);
@@ -4227,8 +4235,11 @@ static void act_double(void)                     /* the pattern twice as long, p
         *pat_stw(&pats, tp, n + i) = *pat_st(&pats, tp, i);
     for (int k = 0; k < NLANE; k++)
         if (pats.lane[k].used && pats.lane[k].trk == trk && pats.lane[k].pat == pt && !lane_is_pool(pats.lane[k].param))
-            for (int i = 0; i < n; i++)
-                pats.lane[k].val[n + i] = pats.lane[k].val[i];
+            for (int i = 0; i < n; i++) {
+                int d;
+                if (lane_on(&pats.lane[k], i) && (d = lane_alloc(pats.lane, trk, pt, pats.lane[k].param, n + i)) >= 0)
+                    pats.lane[d].val[LV(n + i)] = pats.lane[k].val[LV(i)];   /* (the lane of the copy's page) */
+            }
     tp->len = (uint8_t)(n * 2);
     mark_dirty();
     {
