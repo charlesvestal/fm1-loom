@@ -504,6 +504,8 @@ static int undo_run(int kind, int trk, int n, int pt, uint32_t ms)   /* 1: the s
         undo.t = now;
         return 1;
     }
+    for (int q = 0; q < NQUART; q++)
+        pat_held[q] = 0;                         /* (the last stage's pages of steps 64..255 free again) */
     undo.kind = (uint8_t)kind;
     undo.trk = (uint8_t)trk;
     undo.n = (uint8_t)n;
@@ -549,6 +551,17 @@ static void undo_pat(int trk, int pt, uint32_t ms)
     undo.u.p.pat.pg[0] = (uint8_t)pat_has(tp, 0);
     for (int i = 0; i < PAGE_STEPS; i++)
         undo.u.p.st[i] = *pat_st(&pats, tp, i);
+    for (int q = 1; q < NQUART; q++)              /* steps 64..255: a copy of each page in a page of the pool */
+        if (tp->pg[q]) {
+            int g = pat_hold(&pats, q);
+            if (g < 0) {                          /* (no page free: no undo for this edit) */
+                undo.valid = 0;
+                for (int j = 0; j < NQUART; j++)
+                    pat_held[j] = 0;
+                return;
+            }
+            pats.page[g] = pats.page[tp->pg[q] - 1];
+        }
     undo.nl = (uint8_t)lanes_get(trk, pt, undo.u.p.lane, UNDO_LANES);   /* (-1 = 255: the locks stay out of it) */
 }
 static void undo_keep(void)
@@ -801,7 +814,12 @@ static void do_undo(int redo)
             undo.u.p.st[i] = st;
         }
         if (!undo.u.p.pat.pg[0])
-            pat_free(tp);
+            tp->pg[0] = 0;
+        for (int q = 1; q < NQUART; q++) {         /* steps 64..255: the held pages and the pattern's swap places */
+            uint8_t g = tp->pg[q];
+            tp->pg[q] = pat_held[q];
+            pat_held[q] = g;
+        }
         undo.u.p.pat = tmp;
         undo.u.p.pat.pg[0] = (uint8_t)had;
         if (undo.nl != 0xFFu) {
@@ -1077,8 +1095,8 @@ static void step_toggle(int i)
         st->vel = 100;
         step_say(s, 0);
     }
-    if (s >= tpat(trk)->len)
-        tpat(trk)->len = (uint8_t)(s + 1);
+    if (s >= tp_len(tpat(trk)))
+        tp_len_set(tpat(trk), (s + 1));
     mark_dirty();
 }
 static void step_length_to(int j)
@@ -1099,13 +1117,14 @@ static void step_length_to(int j)
  * forward, back, fwd/back, stay, align, random (4..9) */
 static int jump_turn(int v, int d, int len)
 {
-    int beats = (len + 3) / 4, pos = v < 4 ? v : v >= 10 ? v - 6 : 16 + v - 4, n = pos;
+    enum { NB = NSTEP / 4 };                     /* the knob: the beats 1..64 (those the pattern has), then the moves */
+    int beats = (len + 3) / 4, pos = v < 4 ? v : v >= 10 ? v - 6 : NB + v - 4, n = pos;
     do
         n += d;
-    while (n >= beats && n < 16 && n >= 0 && n <= 21);
-    if (n < 0 || n > 21)
+    while (n >= beats && n < NB && n >= 0 && n <= NB + 5);
+    if (n < 0 || n > NB + 5)
         return v;
-    return n < 4 ? n : n < 16 ? n + 6 : n - 16 + 4;
+    return n < 4 ? n : n < NB ? n + 6 : n - NB + 4;
 }
 /* a step held + ARP: its tricks on the knobs, on every step held: KNOB 1 / 3 the first / second trick (none, then
  * SC_*), KNOB 2 / 4 its value (0..8 = 1..9, 9 = random; the skips: their cycle 1..9 or random, in each of their
@@ -1151,7 +1170,7 @@ static void trick_knob(int k, int32_t e)
                 *val = v;
                 *kind = (uint8_t)c;
             } else if (c == SC_JUMP) {           /* the beats the pattern has (to 1, 5 ..), then the moves */
-                int v = jump_turn(*val, d, tpat(trk)->len);
+                int v = jump_turn(*val, d, tp_len(tpat(trk)));
                 *kind = SC_NONE;
                 *val = (uint8_t)v;
                 *kind = (uint8_t)c;
@@ -1253,7 +1272,7 @@ static void step_knob(int k, int32_t e)          /* k 4: the nudge (OCT-/OCT+) *
             else if (k == 0)
                 st->vel = (uint8_t)clampi(st->vel + e, 1, 127);
             else if (k == 1)
-                st->len = (uint8_t)clampi(st->len + e, 0, step_len_code(tpat(trk)->len * 4));   /* (the pattern's
+                st->len = (uint8_t)clampi(st->len + e, 0, step_len_code(tp_len(tpat(trk)) * 4));   /* (the pattern's
                                                                                                 * length at most) */
             else if (k == 2) {                   /* the chance: a kit's sound shown's own (hit_edits) */
                 int sh = step_shown(i), mine = hit_edits(trk, sh), c;
@@ -1356,10 +1375,10 @@ static void step_rec_start(void)
     if (!is_seqt(trk))
         return;
     tp = tpat(trk);
-    for (int i = 0; i < tp->len; i++)
+    for (int i = 0; i < tp_len(tp); i++)
         if (!step_empty(pat_st(&pats, tp, i)))
             last = i;
-    if (last >= 0 && last < tp->len - 1)
+    if (last >= 0 && last < tp_len(tp) - 1)
         ui.cursor = (uint8_t)(last + 1);
     ui.bar = (uint8_t)(ui.cursor / 16);
 }
@@ -1372,7 +1391,7 @@ static void step_rec_key(int v)
     step_t *st;
     if (!is_seqt(trk) || v <= 0 || v > 255)
         return;
-    if (ui.cursor >= tpat(trk)->len)
+    if (ui.cursor >= tp_len(tpat(trk)))
         ui.cursor = 0;
     st = pat_stw(&pats, tpat(trk), ui.cursor);
     undo_keep();
@@ -1406,7 +1425,7 @@ static void step_rec_move(int d)                  /* the cursor a step on (a res
     char t[16];
     if (!is_seqt(trk))
         return;
-    len = tpat(trk)->len ? tpat(trk)->len : 1;
+    len = tp_len(tpat(trk)) ? tp_len(tpat(trk)) : 1;
     ui.cursor = (uint8_t)((ui.cursor + d + len) % len);
     ui.bar = (uint8_t)(ui.cursor / 16);
     if (ann_on()) {
@@ -1655,8 +1674,8 @@ static void track_select(int t)
         ui.bar_want = ui.bar;
     ui.bar_cut = 0xFF;
     ui.bar = ui.bar_want;
-    if (is_seqt(t) && ui.bar * 16 >= tpat(t)->len)
-        ui.bar = ui.bar_cut = (uint8_t)((tpat(t)->len - 1) / 16);
+    if (is_seqt(t) && ui.bar * 16 >= tp_len(tpat(t)))
+        ui.bar = ui.bar_cut = (uint8_t)((tp_len(tpat(t)) - 1) / 16);
     if (ui.rec_armed)
         step_rec_start();
     if (ui.dsound >= DL_NSOUND)
@@ -1778,43 +1797,60 @@ static void keyboard_down(int k)
  * pattern), two held loop that range, one tapped twice loops that bar; all queued for the bar line while playing */
 #define BAR_TAP_MS 350
 static uint8_t barkeys_dn;
-static void bar_key(int k, int b)
+/* LENGTH turned by e: a step at a time to 64, then a bar (16) at a time to 256 */
+static int len_turn(int n, int e)
+{
+    for (; e > 0; e--)
+        n += n >= 64 ? 16 - n % 16 : 1;
+    for (; e < 0; e++)
+        n -= n > 64 ? (n % 16 ? n % 16 : 16) : 1;
+    return clampi(n, 1, NSTEP);
+}
+/* the last bar OCT reaches: the first four bars always, else one past the pattern's (to write one more), 16 at most */
+static int bar_last(void)
+{
+    if (!is_seqt(sel_trk()))
+        return NBAR - 1;                         /* (the WEAVE track: 64 steps) */
+    int n = (tp_len(tpat(sel_trk())) + 15) / 16;
+    return n < NBAR ? NBAR - 1 : n < NSTEP / 16 ? n : NSTEP / 16 - 1;
+}
+static void bar_key(int k, int b)                /* b: black key 1-4, a bar of the four shown (ui.bar's group) */
 {
     tpat_t *tp = tpat(sel_trk());
-    int len = tp->len < 1 ? 1 : tp->len > NSTEP ? NSTEP : tp->len, others = barkeys_dn & ~(1 << b), lo = b, hi = b, go, from, to;
+    int len = tp_len(tp), others = barkeys_dn & ~(1 << b), lo = b, hi = b, go, from, to, g = ui.bar / NBAR * NBAR;
     static int8_t tap_b = -1;
     static uint32_t tap_t;
     uint32_t now = plat_ms();
     char t[16], *e;
     ui.kmode[k] = KM_BARK;
-    if (b * 16 >= len)
+    if ((g + b) * 16 >= len)
         return;
     ui.bar_cut = 0xFF;
     barkeys_dn |= (uint8_t)(1 << b);
-    ui.bar = (uint8_t)b;
+    ui.bar = (uint8_t)(g + b);
     for (int i = 0; i < NBAR; i++)
-        if (others >> i & 1 && i * 16 < len) {
+        if (others >> i & 1 && (g + i) * 16 < len) {
             lo = i < lo ? i : lo;
             hi = i > hi ? i : hi;
         }
     undo_keep();
     if (lo != hi || (tap_b == b && now - tap_t < BAR_TAP_MS)) {
-        from = lo * 16;
-        to = (hi + 1) * 16 < len ? (hi + 1) * 16 : len;
+        from = (g + lo) * 16;
+        to = (g + hi + 1) * 16 < len ? (g + hi + 1) * 16 : len;
         go = from;
         tap_b = -1;
         if (from == 0 && to == len)
             to = 0;
-        e = num_s((uint32_t)lo + 1u, t);
+        e = num_s((uint32_t)(g + lo) + 1u, t);
         if (hi != lo)
-            e = num_s((uint32_t)hi + 1u, s_cat(e, "-"));
+            e = num_s((uint32_t)(g + hi) + 1u, s_cat(e, "-"));
         say(hi != lo ? "LOOP BARS" : "LOOP BAR", t);
     } else {
         from = to = 0;
-        go = b * 16;
+        go = (g + b) * 16;
         tap_b = (int8_t)b;
         tap_t = now;
-        num_s((uint32_t)b + 1u, t);
+        num_s((uint32_t)(g + b) + 1u, t);
         say("JUMP TO BAR", t);
     }
     seq_bar_go(&seq, sel_trk(), go, from, to);
@@ -2004,20 +2040,20 @@ static void key_down(int k)
     if (p == P_STEPS && trk == AUX_WEAVE) {      /* WEAVE's steps: a tap adds the tracks last woven, again clears;
                                                   * held: black keys 1-10 its tracks, a later white key its end */
         wvpat_t *wp = &pats.weave[pats.scene[cur_scene()].weave % NPATT];
-        if (w >= 0 && ui.wv_step >= NSTEP) {
+        if (w >= 0 && ui.wv_step >= WV_NSTEP) {
             ui.kmode[k] = KM_STEP;
-            ui.wv_step = (uint8_t)(ui.bar * 16 + w);
+            ui.wv_step = (uint8_t)(ui.bar % NBAR * 16 + w);
             ui.held_used = 0;
         } else if (w >= 0) {
-            int s = ui.bar * 16 + w, l = s - ui.wv_step + 1;
+            int s = ui.bar % NBAR * 16 + w, l = s - ui.wv_step + 1;
             ui.kmode[k] = KM_IDLE;
             if (l > 0) {
                 undo_arr();
-                wp->st[ui.wv_step].len = (uint8_t)(l > NSTEP ? NSTEP : l);
+                wp->st[ui.wv_step].len = (uint8_t)(l > WV_NSTEP ? WV_NSTEP : l);
                 ui.held_used = 1;
                 mark_dirty();
             }
-        } else if (b >= 0 && b < NSEQT && ui.wv_step < NSTEP) {
+        } else if (b >= 0 && b < NSEQT && ui.wv_step < WV_NSTEP) {
             wv_step_t *st = &wp->st[ui.wv_step];
             uint32_t m = wv_mask(st) ^ 1u << b;
             undo_arr();
@@ -2307,7 +2343,7 @@ static void key_up(int k)
         }
         if (sel_trk() == AUX_WEAVE) {            /* WEAVE's step let go: a tap adds or clears */
             wvpat_t *wp = &pats.weave[pats.scene[cur_scene()].weave % NPATT];
-            int s = ui.bar * 16 + w;
+            int s = ui.bar % NBAR * 16 + w;
             if (s == ui.wv_step && !ui.held_used && plat_ms() - ui.key_t[k] < STEP_TAP_MS) {
                 wv_step_t *st = &wp->st[s];
                 uint32_t m;
@@ -2542,7 +2578,8 @@ static void button_up(int b)
         if ((steps_page(ui.page) && !(ui.btn >> B_SEQ & 1u)) || (ui.page == P_WEAVE && wv_from(sel_trk())) ||
             ui.page == P_MOD) {
             ui.bar_cut = 0xFF;                   /* (a bar pressed for is the one chosen: track_select) */
-            ui.bar = (uint8_t)clampi(ui.bar + d, 0, ui.page == P_MOD ? (pats.mod[mod_pat_now()].len - 1) / 16 : NBAR - 1);   /* (SEQ held: the keyboard's octave, below; Weave:
+            ui.bar = (uint8_t)clampi(ui.bar + d, 0, ui.page == P_MOD ? (md_len(&pats.mod[mod_pat_now()]) - 1) / 16 :
+                                   ui.page == P_WEAVE ? NBAR - 1 : bar_last());   /* (SEQ held: the keyboard's octave, below; Weave:
                                                                   * the bar its rows show) */
             num_s((uint32_t)ui.bar + 1u, t);
             say("BAR", t);
@@ -2713,11 +2750,11 @@ static void steps_knob(int k, int32_t e)
         if (k == 0) {
             sc->weave = (uint8_t)clampi(sc->weave % NPATT + d, 0, NPATT - 1);
             seq.wv_ppat = sc->weave;
-        } else if (k == 1 && ui.wv_step < NSTEP && wv_mask(&wp->st[ui.wv_step])) {
+        } else if (k == 1 && ui.wv_step < WV_NSTEP && wv_mask(&wp->st[ui.wv_step])) {
             wp->st[ui.wv_step].len = (uint8_t)clampi(wp->st[ui.wv_step].len + d, 1, wp->len);
             ui.held_used = 1;
         } else if (k == 1)
-            wp->len = (uint8_t)clampi(wp->len + d * 16, 16, NSTEP);
+            wp->len = (uint8_t)clampi(wp->len + d * 16, 16, WV_NSTEP);
         mark_dirty();
         return;
     }
@@ -2729,9 +2766,9 @@ static void steps_knob(int k, int32_t e)
     }
     undo_keep();
     if (k == 1) {
-        tp->len = (uint8_t)clampi(tp->len + e, 1, NSTEP);
-        if (ui.bar * 16 >= tp->len)
-            ui.bar = (uint8_t)((tp->len - 1) / 16);
+        tp_len_set(tp, len_turn(tp_len(tp), e));
+        if (ui.bar * 16 >= tp_len(tp))
+            ui.bar = (uint8_t)((tp_len(tp) - 1) / 16);
     } else if (k == 2)
         tp->scale = (uint8_t)clampi(tp->scale + e, 0, NTS - 1);
     else
@@ -3000,9 +3037,12 @@ static int mod_retarget(int l, int tg, int p)
     const int lo = mod_lo(tg, p), hi = mod_hi(tg, p);
     if (mod_lane_retarget(pats.lane, l, tg, p) < 0)
         return 0;
-    for (int i = 0; i < NSTEP; i++)
-        if (pats.lane[l].val[i] != LOCK_NONE)
-            pats.lane[l].val[i] = (uint8_t)clampi(pats.lane[l].val[i], lo, hi);
+    for (int q = 0; q < NQUART; q++) {           /* (every page's lane of it) */
+        const int j = mod_lane_pg(pats.lane, l, q * PAGE_STEPS);
+        for (int i = 0; j >= 0 && i < PAGE_STEPS; i++)
+            if (pats.lane[j].val[i] != LOCK_NONE)
+                pats.lane[j].val[i] = (uint8_t)clampi(pats.lane[j].val[i], lo, hi);
+    }
     mod_edited();
     mod_tgt_name(tg, p, t);
     say("TARGET", t);
@@ -3069,8 +3109,14 @@ static void mod_knob(int k, int32_t e)
         hi = mod_hi(tg, p);
         for (int i = 0; i < 16; i++)
             if (ui.held >> i & 1u) {
-                int st = step_shown(i) % NSTEP, v = L->val[st] == LOCK_NONE ? mod_val(tg, p) : L->val[st];
-                L->val[st] = (uint8_t)clampi(v + (hi < 16 ? (e > 0 ? 1 : -1) : (int)e), lo, hi);
+                const int st = step_shown(i), j = mod_lane_pgw(pats.lane, l, st);   /* (its page's lane) */
+                int v;
+                if (j < 0) {
+                    say_no("NO LANE LEFT", "clear locks first");
+                    break;
+                }
+                v = pats.lane[j].val[LV(st)] == LOCK_NONE ? mod_val(tg, p) : pats.lane[j].val[LV(st)];
+                pats.lane[j].val[LV(st)] = (uint8_t)clampi(v + (hi < 16 ? (e > 0 ? 1 : -1) : (int)e), lo, hi);
             }
         ui.held_used = 1;
         mod_edited();
@@ -3091,9 +3137,9 @@ static void mod_knob(int k, int32_t e)
         break;
     }
     case 1:
-        mp->len = (uint8_t)clampi(mp->len + e, 1, NSTEP);
-        if (ui.bar * 16 >= mp->len)
-            ui.bar = (uint8_t)((mp->len - 1) / 16);
+        md_len_set(mp, len_turn(md_len(mp), e));
+        if (ui.bar * 16 >= md_len(mp))
+            ui.bar = (uint8_t)((md_len(mp) - 1) / 16);
         seq.mod_edit = 1;
         break;
     case 2:
@@ -3115,8 +3161,13 @@ static void mod_knob(int k, int32_t e)
                 say_no("HOLD A STEP", "or tap one first");
                 return;
             }
-            n = L->val[st] == LOCK_NONE ? mod_val(tg, p) : L->val[st];
-            L->val[st] = (uint8_t)clampi(n + (hi < 16 ? (e > 0 ? 1 : -1) : (int)e), mod_lo(tg, p), hi);
+            const int j = mod_lane_pgw(pats.lane, l, st);
+            if (j < 0) {
+                say_no("NO LANE LEFT", "clear locks first");
+                return;
+            }
+            n = pats.lane[j].val[LV(st)] == LOCK_NONE ? mod_val(tg, p) : pats.lane[j].val[LV(st)];
+            pats.lane[j].val[LV(st)] = (uint8_t)clampi(n + (hi < 16 ? (e > 0 ? 1 : -1) : (int)e), mod_lo(tg, p), hi);
             mod_edited();
             return;
         }
@@ -3126,8 +3177,9 @@ static void mod_knob(int k, int32_t e)
             master_to(p, n);
         else
             set_tp(tg, p, n);
-        if (seq.rec && playing() && seq.mod_pat == pt && seq.mod_pos < NSTEP) {   /* REC: written as it turns */
-            L->val[seq.mod_pos] = (uint8_t)n;
+        if (seq.rec && playing() && seq.mod_pat == pt && mod_lane_pgw(pats.lane, l, seq.mod_pos) >= 0) {   /* REC:
+                                                  * written as it turns */
+            pats.lane[mod_lane_pgw(pats.lane, l, seq.mod_pos)].val[LV(seq.mod_pos)] = (uint8_t)n;
             seq.mod_edit = 1;
         } else
             return;
@@ -3146,20 +3198,25 @@ static void mod_step_tap(int w)
         say_no("NO LANE", "press SEL to add one");
         return;
     }
-    if (st >= pats.mod[mod_pat_now()].len)
+    if (st >= md_len(&pats.mod[mod_pat_now()]))
         return;
     L = &pats.lane[l];
-    ui.mod_tap = (uint8_t)(st + 1);              /* (KNOB 4 sets its value from here: mod_knob) */
+    ui.mod_tap = (uint16_t)(st + 1);             /* (KNOB 4 sets its value from here: mod_knob) */
     ui.mod_tap_l = (uint8_t)(l + 1);
     num_s((uint32_t)st + 1u, s_cat(a, "STEP "));
-    if (L->val[st] != LOCK_NONE) {
-        L->val[st] = LOCK_NONE;
+    if (mod_val_at(pats.lane, l, st) != LOCK_NONE) {
+        pats.lane[mod_lane_pg(pats.lane, l, st)].val[LV(st)] = LOCK_NONE;
         say(a, "value cleared");
     } else {
         knob_t kv0;
+        const int j = mod_lane_pgw(pats.lane, l, st);
+        if (j < 0) {
+            say_no("NO LANE LEFT", "clear locks first");
+            return;
+        }
         memset(&kv0, 0, sizeof kv0);
-        L->val[st] = (uint8_t)mod_val(lane_mod_tgt(L), L->param);
-        mod_knob_v(&kv0, lane_mod_tgt(L), L->param, L->val[st]);
+        pats.lane[j].val[LV(st)] = (uint8_t)mod_val(lane_mod_tgt(L), L->param);
+        mod_knob_v(&kv0, lane_mod_tgt(L), L->param, pats.lane[j].val[LV(st)]);
         s_cat(s_cat(s_cat(t, kv0.name ? kv0.name : ""), " "), kv0.val);
         say(a, t);
     }
@@ -3171,8 +3228,8 @@ static void mod_clear_held(void)                 /* SEL with steps held: their v
     if (l < 0)
         return;
     for (int i = 0; i < 16; i++)
-        if (ui.held >> i & 1u)
-            pats.lane[l].val[step_shown(i) % NSTEP] = LOCK_NONE;
+        if (ui.held >> i & 1u && mod_val_at(pats.lane, l, step_shown(i)) != LOCK_NONE)
+            pats.lane[mod_lane_pg(pats.lane, l, step_shown(i))].val[LV(step_shown(i))] = LOCK_NONE;
     ui.held_used = 1;
     mod_edited();
     say("CLEARED", "step values");
@@ -3968,8 +4025,8 @@ static void act_paste(int locks_only)
     } else if (clip_kind == CK_BAR) {
         tpat_t *tp = tpat(trk);
         ok = paste_steps(trk, pt, ui.bar * 16, clip_from, 16, locks_only);
-        if (!locks_only && tp->len < (ui.bar + 1) * 16)
-            tp->len = (uint8_t)((ui.bar + 1) * 16);
+        if (!locks_only && tp_len(tp) < (ui.bar + 1) * 16)
+            tp_len_set(tp, ((ui.bar + 1) * 16));
     } else
         ok = paste_steps(trk, pt, 0, 0, NSTEP, 1);
     mark_dirty();
@@ -3981,7 +4038,7 @@ static void act_paste(int locks_only)
 static void act_rotate(int d)
 {
     tpat_t *tp = tpat(sel_trk());
-    int trk = sel_trk(), pt = cur_pat(trk), n = tp->len;
+    int trk = sel_trk(), pt = cur_pat(trk), n = tp_len(tp);
     step_t keep;
     if (n < 2)
         return;
@@ -4114,7 +4171,7 @@ static void act_copy_empty(void)
 /* CLEAR BAR: the bar shown, its notes and locks (the pattern keeps its length) */
 static void act_clear_bar(void)
 {
-    int trk = sel_trk(), pt = cur_pat(trk), b = ui.bar % NBAR;
+    int trk = sel_trk(), pt = cur_pat(trk), b = ui.bar % (NSTEP / 16);
     tpat_t *tp = tpat(trk);
     char t[8];
     undo_keep();
@@ -4208,15 +4265,15 @@ static void act_dup_bar(void)
 {
     tpat_t *tp = tpat(sel_trk());
     int b = ui.bar;
-    if (b >= NBAR - 1) {
-        say_no("NO ROOM", "four bars at most");
+    if (b >= NSTEP / 16 - 1) {
+        say_no("NO ROOM", "16 bars at most");
         return;
     }
     undo_keep();
     for (int i = 0; i < 16; i++)
         *pat_stw(&pats, tp, (b + 1) * 16 + i) = *pat_st(&pats, tp, b * 16 + i);
-    if (tp->len < (b + 2) * 16)
-        tp->len = (uint8_t)((b + 2) * 16);
+    if (tp_len(tp) < (b + 2) * 16)
+        tp_len_set(tp, ((b + 2) * 16));
     ui.bar = (uint8_t)(b + 1);
     mark_dirty();
     say("DUPLICATED", "bar");
@@ -4225,9 +4282,9 @@ static void act_double(void)                     /* the pattern twice as long, p
 {
     int trk = sel_trk(), pt = cur_pat(trk);
     tpat_t *tp = tpat(trk);
-    int n = tp->len < 1 ? 1 : tp->len;
+    int n = tp_len(tp) < 1 ? 1 : tp_len(tp);
     if (n * 2 > NSTEP) {
-        say_no("NO ROOM", "64 steps at most");
+        say_no("NO ROOM", "256 steps at most");
         return;
     }
     undo_keep();
@@ -4240,7 +4297,7 @@ static void act_double(void)                     /* the pattern twice as long, p
                 if (lane_on(&pats.lane[k], i) && (d = lane_alloc(pats.lane, trk, pt, pats.lane[k].param, n + i)) >= 0)
                     pats.lane[d].val[LV(n + i)] = pats.lane[k].val[LV(i)];   /* (the lane of the copy's page) */
             }
-    tp->len = (uint8_t)(n * 2);
+    tp_len_set(tp, (n * 2));
     mark_dirty();
     {
         char t[16];
@@ -4536,6 +4593,8 @@ static void after_load(void)
     engine_tempo(proj.tempo_x10);
     engine_groove(proj.groove);
     undo.valid = 0;
+    for (int q = 0; q < NQUART; q++)
+        pat_held[q] = 0;
     ui.held = 0;
     ui.trickpg = 0;
     ui.lockpg = 0;
@@ -4795,12 +4854,9 @@ static void action_run(int a)
         if (l < 0)
             break;
         mod_tgt_name(lane_mod_tgt(&pats.lane[l]), pats.lane[l].param, t);
-        if (a == A_MOD_REMOVE) {
-            lane_clear(pats.lane, l);
-            if (ui.mod_lane)
-                ui.mod_lane--;
-        } else
-            memset(pats.lane[l].val, LOCK_NONE, NSTEP);
+        mod_lane_drop(pats.lane, l, a == A_MOD_CLEAR);   /* (every page's lane of it) */
+        if (a == A_MOD_REMOVE && ui.mod_lane)
+            ui.mod_lane--;
         mod_edited();
         say(a == A_MOD_REMOVE ? "REMOVED" : "CLEARED", t);
         break;
@@ -5294,7 +5350,7 @@ static void leds(void)
             int ph = eng_step[trk];
             for (i = 0; i < 16; i++) {
                 int s = ui.bar * 16 + (int)i;
-                if ((steps_page(ui.page) ? step_on(pat_st(&pats, tp, s), trk) : kit_has(pat_st(&pats, tp, s), ui.dsound + 1)) && s < tp->len)
+                if ((steps_page(ui.page) ? step_on(pat_st(&pats, tp, s), trk) : kit_has(pat_st(&pats, tp, s), ui.dsound + 1)) && s < tp_len(tp))
                     mid |= 1u << WHITE_K[i];         /* (the steps with notes: the mid level, brighter than the glow; a
                                                       * kit's EDIT pages: the steps of the key shown) */
                 if (playing() && s == ph)
@@ -5304,10 +5360,10 @@ static void leds(void)
                 k |= 1u << BLACK_K[ui.dsound % 11];
             k |= ui.keys;
         } else if (ui.page == P_MOD) {           /* the MOD page: the steps the lane picked has a value on, the playhead */
-            const int l = mod_lane_now(), pt = mod_pat_now(), len = pats.mod[pt].len;
+            const int l = mod_lane_now(), pt = mod_pat_now(), len = md_len(&pats.mod[pt]);
             for (i = 0; i < 16; i++) {
                 int st = ui.bar * 16 + (int)i;
-                if (l >= 0 && st < len && pats.lane[l].val[st] != LOCK_NONE)
+                if (l >= 0 && st < len && mod_val_at(pats.lane, l, st) != LOCK_NONE)
                     mid |= 1u << WHITE_K[i];
                 if (playing() && seq.mod_pat == pt && st == seq.mod_pos)
                     k |= 1u << WHITE_K[i];
@@ -5592,7 +5648,7 @@ static void sp_main(void)
         const tpat_t *tp = tpat(trk);
         int n = 0;
         sp_cat("steps on: ");
-        for (int s = 0; s < tp->len; s++)
+        for (int s = 0; s < tp_len(tp); s++)
             if (step_on(pat_st(&pats, tp, s), trk) && n < 16) {
                 if (n++)
                     sp_cat(", ");
@@ -5613,8 +5669,8 @@ static void sp_main(void)
         sp_cat(", ");
         sp_cat(LANE_SHAPE_NAME[lane_shape(&pats.lane[l])]);
         sp_cat(", values on: ");
-        for (int s = 0; s < pats.mod[mod_pat_now()].len; s++)
-            if (pats.lane[l].val[s] != LOCK_NONE && n < 16) {
+        for (int s = 0; s < md_len(&pats.mod[mod_pat_now()]); s++)
+            if (n < 16 && mod_val_at(pats.lane, l, s) != LOCK_NONE) {
                 if (n++)
                     sp_cat(", ");
                 sp_int(s + 1);
@@ -6163,12 +6219,16 @@ void ui_frame(void)
         ui.scene_pg = (uint8_t)(cur_scene() / 16);   /* (the keys follow the scene playing to its page) */
         proj.trk[AUX_BRAIN].par[TP_E2] = pats.scene[cur_scene()].brain_key % 12u;
         proj.trk[AUX_BRAIN].par[TP_E3] = pats.scene[cur_scene()].brain_scale % NBS;
-        if (ui.bar * 16 >= tpat(sel_trk())->len)
+        if (ui.bar * 16 >= tp_len(tpat(sel_trk())))
             ui.bar = 0;
     }
     eng_midi_trk = (uint8_t)inst_trk();          /* channels 12-16's track, for midi_track() in the interrupt */
     cc_in_drain();                               /* MIDI in: the CC map, the scenes (midicc.c) */
     sl_tick();                                   /* (a Program Change may have taken the Slices page away) */
+    if (pat_no_room) {                           /* a step written with no page free (pattern.c pat_stw): it went nowhere */
+        pat_no_room = 0;
+        say_no("NO ROOM", "the patterns are full");
+    }
     if (seq.crop_dirty) {                        /* a queued loop reached its bar line */
         seq.crop_dirty = 0;
         mark_dirty();

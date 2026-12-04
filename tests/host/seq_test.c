@@ -286,7 +286,7 @@ static void t_groove(void)
     reset();
     S.groove_type = GR_DRUNK;
     P.pat[0][0].groove = 99;
-    P.pat[0][0].len = 1;
+    tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 60, 100);
     start();
     run(40 * L16);
@@ -345,12 +345,93 @@ static void t_length(void)
     printf("ok %s\n", cur);
 }
 
+/* patterns past 64 steps (format 37): their steps on pages from the pool, a page for each quarter with steps; locks on
+ * pages too (a lane each), handed on at a page's end; a full pool, and a page past a pattern's length taken back */
+static void t_pages(void)
+{
+    ev_t *on, *lk;
+    tpat_t *tp = &P.pat[0][0];
+    int k, i, n20 = 0, n90 = 0, nfree = 0;
+    cur = "pages";
+    reset();
+    tp_len_set(tp, 256);
+    CHECK(tp_len(tp) == 256 && tp->nst == 0);
+    note(0, 0, 60, 100);
+    note(0, 10, 61, 100);
+    note(0, 100, 62, 100);
+    note(0, 200, 63, 100);
+    note(0, 255, 64, 100);
+    CHECK(pat_pages_free(&P) == NPAGE - 3 && pat_has(tp, 0) && pat_has(tp, 64) && !pat_has(tp, 128) && pat_has(tp, 192));
+    k = lane_alloc(P.lane, 0, 0, TP_CUT, 10);    /* a lock on step 11 (page 1) and one on step 201 (page 4) */
+    P.lane[k].val[LV(10)] = 20;
+    k = lane_alloc(P.lane, 0, 0, TP_CUT, 200);
+    P.lane[k].val[LV(200)] = 90;
+    CHECK(lane_count(P.lane) == 2 && step_has_lock(P.lane, 0, 0, 200) && !step_has_lock(P.lane, 0, 0, 72) &&
+          lane_find(P.lane, 0, 0, TP_CUT, 200) == k && lane_find(P.lane, 0, 0, TP_CUT, 130) < 0);
+    start();
+    run(257 * L16);
+    CHECK(count(E_ON, 0) == 6);
+    on = on_n(2);
+    CHECK(on && on->a == 62 && near(on->t, 100 * L16 + 50, 4));
+    on = on_n(4);
+    CHECK(on && on->a == 64 && near(on->t, 255 * L16 + 127, 4));
+    on = on_n(5);                                /* round to step 1 */
+    CHECK(on && on->a == 60 && near(on->t, 256 * L16 + 128, 4));
+    for (i = 0; i < nev; i++) {
+        lk = &ev[i];
+        if (lk->kind != E_LOCK || lk->a != TP_CUT)
+            continue;
+        n20 += lk->b == 20 && near(lk->t, 10 * L16 + 5, 2);
+        n90 += lk->b == 90 && near(lk->t, 200 * L16 + 100, 2);
+        nfree += lk->b == LOCK_NONE;             /* (steps 101 and 256 play unlocked: the knob's value back) */
+    }
+    CHECK(n20 == 1 && n90 == 1 && nfree == 2);
+    stop();
+    /* a jump to beat 51 (step 201): value 56 */
+    reset();
+    tp_len_set(tp, 256);
+    note(0, 0, 60, 100);
+    st(0, 0)->comp = SC_JUMP;
+    st(0, 0)->cval = 56;
+    note(0, 200, 70, 100);
+    start();
+    run(3 * L16);
+    on = on_n(1);
+    CHECK(on && on->a == 70 && near(on->t, L16, 4));
+    stop();
+    /* a copy: its own pages; freeing the first leaves it whole */
+    reset();
+    tp_len_set(&P.pat[1][0], 192);
+    pat_stw(&P, &P.pat[1][0], 150)->note[0] = 70;
+    CHECK(pat_copy(&P, &P.pat[1][1], &P.pat[1][0]) == 0 && tp_len(&P.pat[1][1]) == 192 &&
+          pat_st(&P, &P.pat[1][1], 150)->note[0] == 70 && P.pat[1][1].pg[2] && P.pat[1][1].pg[2] != P.pat[1][0].pg[2]);
+    pat_free(&P.pat[1][0]);
+    CHECK(pat_st(&P, &P.pat[1][1], 150)->note[0] == 70 && step_empty(pat_st(&P, &P.pat[1][0], 150)) &&
+          pat_pages_free(&P) == NPAGE - 1);
+    /* the pool full: a write goes nowhere (pat_no_room) till a page past some pattern's length can be taken back */
+    reset();
+    for (k = 0; k < NSEQT * NPATT - 1; k++)
+        pat_stw(&P, &P.pat[k / NPATT][k % NPATT], 0)->note[0] = 60;
+    tp_len_set(&P.pat[9][7], 128);
+    pat_stw(&P, &P.pat[9][7], 70)->note[0] = 61;
+    CHECK(pat_pages_free(&P) == 0 && !pat_no_room);
+    pat_stw(&P, tp, 64)->note[0] = 62;
+    CHECK(pat_no_room && !pat_has(tp, 64) && step_empty(pat_st(&P, tp, 64)));
+    pat_no_room = 0;
+    tp_len_set(&P.pat[9][7], 64);                /* its second page past its length: kept, till needed */
+    CHECK(pat_has(&P.pat[9][7], 70));
+    pat_stw(&P, tp, 64)->note[0] = 62;
+    CHECK(!pat_no_room && pat_has(tp, 64) && !pat_has(&P.pat[9][7], 70) && pat_st(&P, tp, 64)->note[0] == 62 &&
+          step_empty(pat_st(&P, tp, 70)));
+    printf("ok %s\n", cur);
+}
+
 static void t_long_page(void)          /* a note held past its page: step 16 to 20 of a 32-step pattern */
 {
     ev_t *on;
     cur = "long_page";
     reset();
-    P.pat[0][0].len = 32;
+    tp_len_set(&P.pat[0][0], 32);
     note(0, 15, 60, 100);
     st(0, 15)->len = 20;              /* five steps */
     start();
@@ -359,10 +440,13 @@ static void t_long_page(void)          /* a note held past its page: step 16 to 
     CHECK(on && near(on->t, 15 * L16 + 7, 4));
     CHECK(off_of(on) && near(off_of(on)->t, 20 * L16 + 10, 6));
     /* longer than sixteen steps (whole steps past them), and round from the pattern's end to its start */
-    CHECK(step_len_q(step_len_code(20 * 4)) == 80 && step_len_code(64 * 4) == LEN_MAX && step_len_q(LEN_MAX) == 256);
+    CHECK(step_len_q(step_len_code(20 * 4)) == 80 && step_len_code(64 * 4) == 112 && step_len_q(112) == 256);
+    /* past 64 steps, whole beats up to 256 (format 37): 65 steps round up to 68, 256 is the longest */
+    CHECK(step_len_q(step_len_code(65 * 4)) == 68 * 4 && step_len_code(256 * 4) == LEN_MAX && step_len_q(LEN_MAX) == 1024);
+    CHECK(step_len_code(2000 * 4) == LEN_MAX && step_len_q(step_len_code(200 * 4)) == 200 * 4);
     stop();
     reset();
-    P.pat[0][0].len = 32;
+    tp_len_set(&P.pat[0][0], 32);
     note(0, 0, 60, 100);
     st(0, 0)->len = (uint8_t)step_len_code(20 * 4);
     note(0, 28, 62, 100);
@@ -509,7 +593,7 @@ static void t_ramp(void)
 {
     cur = "ramp";
     reset();
-    P.pat[0][0].len = 1;
+    tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 60, 100);
     st(0, 0)->comp = SC_RAMP_UP;
     st(0, 0)->cval = 3;               /* five iterations over an octave: degrees 0 1 2 4 5, then back */
@@ -518,7 +602,7 @@ static void t_ramp(void)
     CHECK(on_n(0)->a == 60 && on_n(1)->a == 62 && on_n(2)->a == 64 && on_n(3)->a == 67 && on_n(4)->a == 69 &&
           on_n(5)->a == 60 && on_n(6)->a == 62);
     reset();
-    P.pat[0][0].len = 1;
+    tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 60, 100);
     st(0, 0)->comp = SC_RAMP_UP;
     st(0, 0)->cval = 0;               /* two iterations: the tonic and the middle of the octave */
@@ -526,7 +610,7 @@ static void t_ramp(void)
     run(3 * L16);
     CHECK(on_n(0)->a == 60 && on_n(1)->a == 65 && on_n(2)->a == 60);
     reset();
-    P.pat[0][0].len = 1;
+    tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 60, 100);
     st(0, 0)->comp = SC_RAMP_DOWN;
     st(0, 0)->cval = 5;               /* two iterations over three octaves: 0 and -10 degrees */
@@ -541,7 +625,7 @@ static void t_random(void)
     int i, spread = 0;
     cur = "random";
     reset();
-    P.pat[0][0].len = 1;
+    tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 60, 100);
     st(0, 0)->comp = SC_RANDOM;
     st(0, 0)->cval = 2;               /* one of four positions within the octave */
@@ -612,7 +696,7 @@ static void t_loop(void)
     int i;
     cur = "loop";
     reset();
-    P.pat[0][0].len = 64;
+    tp_len_set(&P.pat[0][0], 64);
     for (i = 0; i < 64; i++)
         note(0, i, 30 + i, 100);
     P.pat[0][0].lstart = 48;                         /* bar 4 */
@@ -630,7 +714,7 @@ static void t_loop(void)
     CHECK(on_n(0)->a == 30 + 8 && on_n(3)->a == 30 + 11 && on_n(4)->a == 30 + 8 && on_n(9)->a == 30 + 9);
     /* a bar jump queued while playing: at the next bar line (every 16 steps) it jumps and sets the loop */
     reset();
-    P.pat[0][0].len = 64;
+    tp_len_set(&P.pat[0][0], 64);
     for (i = 0; i < 64; i++)
         note(0, i, 30 + i, 100);
     start();
@@ -641,7 +725,7 @@ static void t_loop(void)
     CHECK(P.pat[0][0].lstart == 48 && S.crop_dirty);
     /* one bar key: jump to that bar at the bar line and play on through the pattern, the loop cleared */
     reset();
-    P.pat[0][0].len = 64;
+    tp_len_set(&P.pat[0][0], 64);
     for (i = 0; i < 64; i++)
         note(0, i, 30 + i, 100);
     P.pat[0][0].lstart = 16;
@@ -694,7 +778,7 @@ static void t_jump(void)
     CHECK(on_n(2)->a == 63 && on_n(3)->a == 64);
     /* a four-bar pattern: the beats past step 16 (values 10..21: to 17 .. 61) */
     reset();
-    P.pat[0][0].len = 64;
+    tp_len_set(&P.pat[0][0], 64);
     for (i = 0; i < 64; i++)
         note(0, i, 30 + i, 100);
     st(0, 1)->comp = SC_JUMP;
@@ -726,7 +810,7 @@ static void t_jump_chance(void)
     static const int want_sk[] = {60, 60, 61, 62, 63, 60, 60, 61, 62, 63};
     cur = "jump chance";
     reset();
-    P.pat[0][0].len = 4;              /* empty steps (a jump works on one): the log keeps only the steps */
+    tp_len_set(&P.pat[0][0], 4);              /* empty steps (a jump works on one): the log keeps only the steps */
     st(0, 1)->comp = SC_JUMP;
     st(0, 1)->cval = 5;               /* one back */
     st(0, 1)->cond = 25;
@@ -747,7 +831,7 @@ static void t_jump_chance(void)
     /* a condition inside the loop: step 2 plays (and jumps back) on the first of every two passes */
     stop();
     reset();
-    P.pat[0][0].len = 4;
+    tp_len_set(&P.pat[0][0], 4);
     for (i = 0; i < 4; i++)
         note(0, i, 60 + i, 100);
     st(0, 1)->comp = SC_JUMP;
@@ -761,7 +845,7 @@ static void t_jump_chance(void)
     /* skip trigger inside a stay loop: step 1 stays twice in every three passes, then the pattern goes on */
     stop();
     reset();
-    P.pat[0][0].len = 4;
+    tp_len_set(&P.pat[0][0], 4);
     for (i = 0; i < 4; i++)
         note(0, i, 60 + i, 100);
     st(0, 0)->comp = SC_JUMP;
@@ -781,7 +865,7 @@ static void t_skip(void)
     int k;
     cur = "skip";
     reset();
-    P.pat[0][0].len = 1;
+    tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 60, 100);
     st(0, 0)->comp = SC_SKIP;
     st(0, 0)->cval = SK_VAL(1, 0);    /* a cycle of two, playing on its last pass: every second pass */
@@ -814,7 +898,7 @@ static void t_skip(void)
     CHECK(count(E_ON, 0) > 5 && count(E_ON, 0) < 55);
     /* skip the parameter lock: the lock is applied on the cycle's last pass only; the note plays every pass */
     reset();
-    P.pat[0][0].len = 1;
+    tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 60, 100);
     st(0, 0)->comp = SC_SKIP_LOCK;
     st(0, 0)->cval = SK_VAL(1, 0);
@@ -825,7 +909,7 @@ static void t_skip(void)
     CHECK(count(E_ON, 0) == 4 && count(E_LOCK, 0) == 1 && near(nth(E_LOCK, 0, 0)->t, L16, 1));
     /* skip the step component: the velocity component in comp2 runs on the cycle's last pass only */
     reset();
-    P.pat[0][0].len = 1;
+    tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 60, 100);
     st(0, 0)->comp = SC_SKIP_COMP;
     st(0, 0)->cval = SK_VAL(1, 0);
@@ -896,7 +980,7 @@ static void t_components(void)
     CHECK(on_n(0)->a == 60);
     /* quantize: 100 % snaps C# to C (ties go down), 33 % some of the time */
     reset();
-    P.pat[0][0].len = 1;
+    tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 61, 100);
     st(0, 0)->comp = SC_TONALITY;
     st(0, 0)->cval = 9;
@@ -935,7 +1019,7 @@ static void t_cond(void)
 {
     cur = "cond";
     reset();
-    P.pat[0][0].len = 1;
+    tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 60, 100);
     st(0, 0)->cond = 0;
     start();
@@ -1073,10 +1157,10 @@ static void t_song_bars(void)
 {
     cur = "song-bars";
     reset();
-    P.pat[0][0].len = 64;
+    tp_len_set(&P.pat[0][0], 64);
     note(0, 0, 60, 100);
     note(0, 32, 61, 100);             /* bar 3 of track 1's pattern: never reached */
-    P.pat[1][0].len = 64;
+    tp_len_set(&P.pat[1][0], 64);
     note(1, 0, 40, 100);
     note(1, 16, 41, 100);
     note(1, 32, 42, 100);
@@ -1737,7 +1821,7 @@ static void t_random_player(void)     /* the random player: the grid's active sl
     par[0][TP_P2] = par[0][TP_P3] = 0;            /* the phrase locked */
     par[0][TP_P4] = 0;              /* the step's own octave */
     par[0][TP_AP2] = 8;
-    P.pat[0][0].len = 8;
+    tp_len_set(&P.pat[0][0], 8);
     lane_pool_set(P.lane, 0, 0, 1u << 0);         /* C only */
     start();
     run(7 * L16 + 100);
@@ -1751,7 +1835,7 @@ static void t_random_player(void)     /* the random player: the grid's active sl
     par[0][TP_P4] = 0;
     par[0][TP_P1] = 127;
     par[0][TP_AP2] = 8;
-    P.pat[0][0].len = 8;
+    tp_len_set(&P.pat[0][0], 8);
     lane_pool_set(P.lane, 0, 0, 1u << 0);
     st(0, 1)->note[0] = 60;
     st(0, 1)->vel = 100;
@@ -1767,7 +1851,7 @@ static void t_random_player(void)     /* the random player: the grid's active sl
     par[0][TP_P4] = 0;
     par[0][TP_P1] = 127;
     par[0][TP_AP2] = 8;
-    P.pat[0][0].len = 8;
+    tp_len_set(&P.pat[0][0], 8);
     lane_pool_set(P.lane, 0, 0, 0x0FFFu);
     start();
     run(15 * L16 + 100);
@@ -1784,7 +1868,7 @@ static void t_random_player(void)     /* the random player: the grid's active sl
     par[0][TP_P1] = 127;
     par[0][TP_P2] = 127;
     par[0][TP_AP2] = 8;
-    P.pat[0][0].len = 8;
+    tp_len_set(&P.pat[0][0], 8);
     lane_pool_set(P.lane, 0, 0, 0x0FFFu);
     start();
     run(15 * L16 + 100);
@@ -2055,7 +2139,7 @@ static void t_loop_release(void)
                 uint32_t punch_at = (uint32_t)(3 * c + 5) * L16 + 10u, hold = (uint32_t)(5 + 2 * h) * L16 / 2u + 40u * (uint32_t)h;
                 reset();
                 for (i = 0; i < 2; i++) {
-                    P.pat[i][0].len = (uint8_t)cfg[c].len;
+                    tp_len_set(&P.pat[i][0], cfg[c].len);
                     P.pat[i][0].scale = (uint8_t)cfg[c].scale;
                 }
                 start();
@@ -2078,7 +2162,7 @@ static void t_loop_release(void)
         reset();
         S.loop_free = 1;
         for (i = 0; i < 2; i++)
-            P.pat[i][0].len = 16;
+            tp_len_set(&P.pat[i][0], 16);
         start();
         run_to(5u * L16 + 10u);
         seq_punch_key(&S, PX_MEL + PX_STUTTER, 1, 0);
@@ -3082,7 +3166,7 @@ static void t_pattern_helpers(void)
     CHECK(a == 1 && b == 3);
     cond_ab(COND_NAB - 1, &a, &b);
     CHECK(a == 8 && b == 8);
-    CHECK(P.pat[AUX_BRAIN][0].scale == TS_4 && P.pat[0][0].len == 16 && P.scene[0].used);
+    CHECK(P.pat[AUX_BRAIN][0].scale == TS_4 && tp_len(&P.pat[0][0]) == 16 && P.scene[0].used);
     printf("ok %s\n", cur);
 }
 
@@ -3092,27 +3176,27 @@ static void t_weave(void)
     cur = "weave";
     pattern_init(a);
     pattern_init(b);
-    a->len = 32;                                    /* a: notes 60 on steps 1, 5, 9 ... over two bars */
+    tp_len_set(a, 32);                                    /* a: notes 60 on steps 1, 5, 9 ... over two bars */
     for (int i = 0; i < 32; i += 4)
         pat_stw(&P, a, i)->note[0] = 60, pat_stw(&P, a, i)->vel = 90;
     a->scale = TS_2;
-    b->len = 16;                                    /* b: 72, 74, 76 on steps 3, 4, 8 of one bar */
+    tp_len_set(b, 16);                                    /* b: 72, 74, 76 on steps 3, 4, 8 of one bar */
     pat_stw(&P, b, 2)->note[0] = 72, pat_stw(&P, b, 3)->note[0] = 74, pat_stw(&P, b, 7)->note[0] = 76;
     pat_stw(&P, b, 2)->vel = pat_stw(&P, b, 3)->vel = pat_stw(&P, b, 7)->vel = 50;
     pattern_woven(&P, o, a, WK_MEL, b, WK_MEL, WV_BARS);   /* bar 1 a's, bar 2 b's */
-    CHECK(o->len == 32 && o->scale == TS_2);
+    CHECK(tp_len(o) == 32 && o->scale == TS_2);
     CHECK(pat_st(&P, o, 0)->note[0] == 60 && pat_st(&P, o, 4)->note[0] == 60 && pat_st(&P, o, 2)->note[0] == 0);
     CHECK(pat_st(&P, o, 16)->note[0] == 0 && pat_st(&P, o, 18)->note[0] == 72 && pat_st(&P, o, 23)->note[0] == 76 && pat_st(&P, o, 20)->note[0] == 0);
     pattern_woven(&P, o, b, WK_MEL, a, WK_MEL, WV_BARS);   /* b (one bar) twice as long: bar 1 b's, bar 2 a's */
-    CHECK(o->len == 32 && pat_st(&P, o, 2)->note[0] == 72 && pat_st(&P, o, 16)->note[0] == 60 && pat_st(&P, o, 18)->note[0] == 0);
+    CHECK(tp_len(o) == 32 && pat_st(&P, o, 2)->note[0] == 72 && pat_st(&P, o, 16)->note[0] == 60 && pat_st(&P, o, 18)->note[0] == 0);
     pattern_woven(&P, o, a, WK_MEL, b, WK_MEL, WV_STEPS);  /* odd steps a's, even b's */
     CHECK(pat_st(&P, o, 0)->note[0] == 60 && pat_st(&P, o, 2)->note[0] == 0 && pat_st(&P, o, 3)->note[0] == 74 && pat_st(&P, o, 7)->note[0] == 76);
     CHECK(pat_st(&P, o, 19)->note[0] == 74);                 /* b looped: step 20 is b's step 4 */
     pattern_woven(&P, o, a, WK_MEL, b, WK_MEL, WV_RHYTHM); /* a's hits, b's notes in turn, a's velocity */
-    CHECK(o->len == 32 && pat_st(&P, o, 0)->note[0] == 72 && pat_st(&P, o, 4)->note[0] == 74 && pat_st(&P, o, 8)->note[0] == 76);
+    CHECK(tp_len(o) == 32 && pat_st(&P, o, 0)->note[0] == 72 && pat_st(&P, o, 4)->note[0] == 74 && pat_st(&P, o, 8)->note[0] == 76);
     CHECK(pat_st(&P, o, 12)->note[0] == 72 && pat_st(&P, o, 0)->vel == 90 && pat_st(&P, o, 1)->note[0] == 0);
     pattern_woven(&P, o, a, WK_MEL, b, WK_MEL, WV_NOTES);  /* b's hits (looped to 32), a's notes; a's settings */
-    CHECK(o->len == 32 && o->scale == TS_2 && pat_st(&P, o, 2)->note[0] == 60 && pat_st(&P, o, 3)->note[0] == 60);
+    CHECK(tp_len(o) == 32 && o->scale == TS_2 && pat_st(&P, o, 2)->note[0] == 60 && pat_st(&P, o, 3)->note[0] == 60);
     CHECK(pat_st(&P, o, 2)->vel == 50 && pat_st(&P, o, 0)->note[0] == 0 && pat_st(&P, o, 18)->note[0] == 60);
     {   /* live: the weave carries on across passes: a one-bar a by bars plays b on its second pass */
         step_t w;
@@ -3182,7 +3266,7 @@ static void t_phase(void)
     e = step_after(1, t0);                       /* the other track never moved: with it */
     CHECK(e && near(e->t, T16(16), 3) && e->a == 0);
     run_to(T16(17) + 2500);
-    P.pat[0][0].len = 12;                        /* a shorter pattern at ~17.5: at 18, where 12 steps would be */
+    tp_len_set(&P.pat[0][0], 12);                        /* a shorter pattern at ~17.5: at 18, where 12 steps would be */
     t0 = now;
     run(2 * L16);
     e = step_after(0, t0);
@@ -3206,7 +3290,7 @@ static void t_cue_bar(void)
     ev_t *e;
     cur = "cue-bar";
     reset();
-    P.pat[0][0].len = 64;                        /* track 1: four bars */
+    tp_len_set(&P.pat[0][0], 64);                        /* track 1: four bars */
     for (int i = 0; i < 16; i++)
         note(1, i, 60, 100);
     pat_stw(&P, &P.pat[1][1], 0)->note[0] = 72, pat_stw(&P, &P.pat[1][1], 0)->vel = 100;   /* track 2, pattern 2: one note on step 1 */
@@ -3228,8 +3312,8 @@ static void t_cue_scene(void)
 {
     cur = "cue-scene";
     reset();
-    P.pat[0][0].len = 32;                        /* track 1: two bars, in both scenes */
-    P.pat[0][1].len = 32;
+    tp_len_set(&P.pat[0][0], 32);                        /* track 1: two bars, in both scenes */
+    tp_len_set(&P.pat[0][1], 32);
     note(0, 0, 60, 100);
     pat_stw(&P, &P.pat[0][1], 0)->note[0] = 72, pat_stw(&P, &P.pat[0][1], 0)->vel = 100;
     P.scene[1].used = 1;
@@ -3331,7 +3415,7 @@ static void loop_song(int loop)
         P.scene[k].pat[0] = (uint8_t)k;
         P.scene[k].pat[1] = (uint8_t)(k ? 3 : 0);
     }
-    P.pat[1][0].len = 32;
+    tp_len_set(&P.pat[1][0], 32);
     note(1, 0, 70, 100);
     note(1, 16, 71, 100);
     P.song.len = 3;
@@ -3453,7 +3537,7 @@ static void t_fill(void)
     st(0, 0)->cond = COND_NFILL;
     note(0, 12, 62, 100);
     st(0, 12)->cond = COND_FILL;
-    P.pat[1][0].len = 32;
+    tp_len_set(&P.pat[1][0], 32);
     note(1, 0, 50, 100);
     st(1, 0)->cond = COND_LAST;
     note(1, 16, 51, 100);
@@ -3496,7 +3580,7 @@ static void t_fill(void)
     stop();
     /* cued to the pattern's end (32 steps): the last 16 sixteenths */
     reset();
-    P.pat[0][0].len = 32;
+    tp_len_set(&P.pat[0][0], 32);
     note(0, 8, 60, 100);
     st(0, 8)->cond = COND_FILL;
     note(0, 24, 62, 100);
@@ -3571,7 +3655,7 @@ static void t_hit_cond(void)
     int i, together = 1;
     cur = "hit cond";
     kit_reset();
-    P.pat[0][0].len = 1;
+    tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 1, 100);                           /* the kick on 1:2, the hat always */
     note(0, 0, 3, 100);
     hit_set(0, 0, 1, COND_AB + 0, 0, 0, 0, 0);
@@ -3582,7 +3666,7 @@ static void t_hit_cond(void)
     /* a chance on the hat alone, the kick plain: the kick every pass, the hat about half */
     stop();
     kit_reset();
-    P.pat[0][0].len = 1;
+    tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 1, 100);
     note(0, 0, 3, 100);
     hit_set(0, 0, 3, 50, 0, 0, 0, 0);
@@ -3592,7 +3676,7 @@ static void t_hit_cond(void)
     /* the step's own chance (no hit of its own): its sounds together, as before */
     stop();
     kit_reset();
-    P.pat[0][0].len = 1;
+    tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 1, 100);
     note(0, 0, 3, 100);
     st(0, 0)->cond = 50;
@@ -3606,7 +3690,7 @@ static void t_hit_cond(void)
     /* a sound with its own beside the step's chance: the step's leaves it alone */
     stop();
     kit_reset();
-    P.pat[0][0].len = 1;
+    tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 1, 100);
     note(0, 0, 3, 100);
     st(0, 0)->cond = COND_AB + 1;                 /* 2:2: the hat on the second of two */
@@ -3617,7 +3701,7 @@ static void t_hit_cond(void)
     /* a skip trigger of its own */
     stop();
     kit_reset();
-    P.pat[0][0].len = 1;
+    tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 1, 100);
     note(0, 0, 3, 100);
     hit_set(0, 0, 3, 0, SC_SKIP, SK_VAL(2, 0), 0, 0);   /* the hat every third pass */
@@ -3701,7 +3785,7 @@ static void t_hit_velocity(void)                  /* a velocity trick on the kic
     /* the jump on a hit: when the hit plays (its 1:2), the track jumps */
     stop();
     kit_reset();
-    P.pat[0][0].len = 4;
+    tp_len_set(&P.pat[0][0], 4);
     note(0, 0, 3, 100);
     note(0, 1, 1, 100);
     note(0, 1, 3, 100);
@@ -3720,7 +3804,7 @@ static void t_hit_rec(void)                       /* a sound recorded back onto 
     int lh, lv;
     cur = "hit rec";
     kit_reset();
-    P.pat[0][0].len = 4;
+    tp_len_set(&P.pat[0][0], 4);
     note(0, 0, 3, 100);                           /* the hat on step 1; the kick taken off it, its flam and velocity left */
     hit_set(0, 0, 1, 0, SC_FLAM, 3, 0, 0);
     lh = lane_find(P.lane, 0, 0, (int)LANE_HIT0, 0);
@@ -3780,13 +3864,43 @@ static void mrun_to(uint32_t t) { mrun(t > now ? t - now : 0); }
 static int mod_lane(int pat, int len, int scale, int sc, int tgt, int param, int glide)
 {
     int k;
-    P.mod[pat].len = (uint8_t)len;
+    md_len_set(&P.mod[pat], len);
     P.mod[pat].scale = (uint8_t)scale;
     P.scene_mod[sc] = (uint8_t)(pat + 1);
     k = mod_lane_add(P.lane, pat, tgt, param, glide);
     if (k < 0)
         fail("mod_lane_add");
     return k;
+}
+/* a MOD pattern past 64 steps (format 37): its values past step 64 in its later pages' lanes; a glide across a page */
+static void t_mod_pages(void)
+{
+    int k, j;
+    cur = "mod pages";
+    reset();
+    par[0][TP_CUT] = 64;
+    k = mod_lane(0, 256, TS_1, 0, 0, TP_CUT, 1);     /* 256 sixteenths: 20 on step 1, 100 on step 129, 40 on 201 */
+    P.lane[k].val[0] = 20;
+    j = mod_lane_pgw(P.lane, k, 128);
+    CHECK(j >= 0 && j != k && lane_page(&P.lane[j]) == 2 && mod_lane_pgw(P.lane, k, 150) == j);
+    P.lane[j].val[LV(128)] = 100;
+    P.lane[mod_lane_pgw(P.lane, k, 200)].val[LV(200)] = 40;
+    {
+        uint8_t ix[NMODL];
+        CHECK(mod_lanes(P.lane, 0, ix) == 1 && ix[0] == k && mod_val_at(P.lane, k, 128) == 100 &&
+              mod_val_at(P.lane, k, 64) == LOCK_NONE && lane_count(P.lane) == 3);
+    }
+    start();
+    mrun(257 * L16 + 100);
+    CHECK(lock_val(0, TP_CUT, 0) == 20);
+    CHECK(abs(lock_val(0, TP_CUT, 64 * L16 + 32) - 60) <= 1);   /* half way to step 129 (across the second page) */
+    CHECK(lock_val(0, TP_CUT, 128 * L16 + 100) == 100);
+    CHECK(lock_val(0, TP_CUT, 200 * L16 + 150) == 40);
+    CHECK(lock_val(0, TP_CUT, 256 * L16 + 200) == 20);          /* the next pass */
+    stop();
+    mod_lane_drop(P.lane, k, 0);                                /* removed: every page's lane */
+    CHECK(lane_count(P.lane) == 0);
+    printf("ok %s\n", cur);
 }
 static void t_mod_glide(void)
 {
@@ -3896,7 +4010,7 @@ static void t_slice_custom_lanes(void)
 static int cuts_lane(int trk, uint8_t v)
 {
     int k = lane_alloc(P.lane, (int)LANE_CUTS + trk, 0, LANE_CUT, 0);
-    for (int i = 0; i < NSTEP; i++)
+    for (int i = 0; i < PAGE_STEPS; i++)
         P.lane[k].val[i] = (uint8_t)(v + i);
     return k;
 }
@@ -4282,6 +4396,7 @@ static void t_mod_master(void)
 int main(void)
 {
     t_mod_glide();
+    t_mod_pages();
     t_slice_custom_lanes();
     t_cuts_lanes();
     t_mod_step();
@@ -4304,6 +4419,7 @@ int main(void)
     t_groove();
     t_length();
     t_long_page();
+    t_pages();
     t_chord();
     t_pulse();
     t_pulse_kit();

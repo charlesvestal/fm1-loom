@@ -38,7 +38,7 @@ int engine_cuts_set(int trk, const cuts_t *c)
     const int on = c->v[0] != 0;
     int k = cuts_lane(trk);
     uint32_t f;
-    _Static_assert(sizeof c->v == NSTEP, "a track's points fill a lane");
+    _Static_assert(sizeof c->v == PAGE_STEPS, "a track's points fill a lane");
     if (k < 0) {
         if (!on)
             return 0;
@@ -47,7 +47,7 @@ int engine_cuts_set(int trk, const cuts_t *c)
     }
     f = plat_lock();
     if (on)
-        memcpy(pats.lane[k].val, c->v, NSTEP);
+        memcpy(pats.lane[k].val, c->v, PAGE_STEPS);
     synth_cuts[trk] = on ? pats.lane[k].val : 0;
     plat_unlock(f);
     if (!on)

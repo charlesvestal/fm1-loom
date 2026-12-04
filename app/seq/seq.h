@@ -122,7 +122,7 @@ enum { OFF_NOTE, OFF_PUNCH, OFF_DRUM };
 typedef struct {                      /* one track's runtime (interrupt only) */
     uint8_t pos;                      /* the step playing */
     uint8_t started;
-    uint8_t grid_h, grid_len;         /* the scale (half-sixteenths a step) and length it last stepped with */
+    uint8_t grid_h, grid_len;         /* the scale (half-sixteenths a step) and length - 1 it last stepped with */
     uint32_t origin_h8;               /* when its step 1 began: half-sixteenths since start, Q8 (the phase) */
     uint8_t stall;                    /* pulse / hold: steps it still covers (the playhead goes on, in time) */
     uint8_t ratchet, ratchets;        /* multiply: hits done, hits wanted */
@@ -130,10 +130,12 @@ typedef struct {                      /* one track's runtime (interrupt only) */
     uint16_t pass;                    /* passes of the pattern since start (conditions, skips, ramps) */
     /* random (PL_RAND), interrupt only: the phrase seeds, re-rolled at a generator cycle's wrap, and the
      * pool lane's cache (pattern.h LANE_POOL) */
+    uint16_t jump_to;                 /* the jump component's next step, 0xFFFF none (a step to 255) */
     uint32_t st_seed_pit, st_seed_rh;
     uint16_t st_cycle, st_pool_epoch;
     uint8_t st_cyc, st_step, st_pool_lane;   /* the generator step, the step firing (ratchets reuse it), cached lane */
     uint8_t st_cover, st_last_note, st_last_vel;   /* a pulse's covered steps repeat the note that fired */
+    uint16_t start_at;                /* the first step after a start from a page (seq_start_at): step + 1, 0 none */
     uint32_t st_last_len;
     uint32_t to_next;                 /* samples to the next step, Q8 */
     uint32_t step_q8;                 /* the current step's length (ratchets, bends) */
@@ -147,12 +149,11 @@ typedef struct {                      /* one track's runtime (interrupt only) */
     uint8_t act[NSC];                 /* the step's components in force: act[SC_x] = value + 1, 0 = absent */
     uint8_t loop_on;                  /* a punch loop runs: steps loop_from .. loop_from + loop_span - 1 */
     uint8_t loop_from, loop_span;
+    uint16_t skip_pos;                /* the step the skips are for, 0xFFFF none */
     uint16_t loop_pass, loop_grid_pass;   /* at the punch-in: the pass count, and the grid's pass (loop_release) */
     uint16_t echo_gain;               /* the loop's velocity, Q8 (echo: x 0.7 a pass) */
     uint8_t stall_kind;               /* SC_PULSE or SC_HOLD while stall > 0 */
     uint8_t stall_p;                  /* the trick's step (a pulse plays it again) */
-    uint8_t jump_to;                  /* the jump component's next step, 0xFF none */
-    uint8_t start_at;                 /* the first step after a start from a page (seq_start_at): step + 1, 0 none */
     volatile uint8_t bq_go, bq_f, bq_e;   /* a bar jump / loop queued for the next bar line: go to step bq_go (0xFF none), the loop bq_f .. bq_e (0 = all) */
     uint8_t nlast;                    /* notes in last_note[] */
     uint8_t last_step;                /* the step last_note[] came from */
@@ -166,7 +167,6 @@ typedef struct {                      /* one track's runtime (interrupt only) */
     uint8_t skip_note[SN];            /* notes live recording put on step skip_pos just before it plays (the key already sounded them):
                                        * that step does not sound them again */
     uint16_t skip_kit;                /* a kit's sounds (bit k: sound k + 1), the same */
-    uint8_t skip_pos;                 /* the step the skips are for, 0xFF none */
     uint8_t bend_last_set;
     int16_t bend_last;                /* cents last sent */
     int16_t bend_amp;                 /* random 2: the amplitude rolled */
@@ -320,7 +320,8 @@ typedef struct {
                                        * set when the take starts); on one with notes, it overdubs */
     uint8_t ext_ok, ext_noted;        /* (ext_noted: a note recorded into rec_target in this take: only then does a
                                        * pattern grow, it loops at its length till you play) */
-    uint32_t rec_written[NSEQT][2];   /* steps written since the playhead last passed them */
+    uint32_t rec_written[NSEQT][2];   /* steps written since the playhead last passed them (by step mod 64: a step 64 on
+                                       * shares a bit, at most kept a pass longer)  */
     uint32_t rec_age[8];
     /* the weave (pattern.h weave_step): a track weaving plays its pattern crossed with wv_from's pattern wv_pat by
      * wv_rule; it weaves while its bit is in wv_live (the WEAVE page's keys, held or latched) or wv_rec (the WEAVE

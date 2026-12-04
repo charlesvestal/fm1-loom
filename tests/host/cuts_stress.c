@@ -242,12 +242,12 @@ int main(int argc, char **argv)
             cuts_edit(&c, CE_START, 0, 8, sm->n);
             c.v[1] = smp_check(sm);
             seal(&c);
-            memcpy(pats.lane[k].val, c.v, NSTEP);
+            memcpy(pats.lane[k].val, c.v, PAGE_STEPS);
             engine_cuts_refs(1);
         } else if (r >> 29 == 0) {
             c.v[0] = 0;
             engine_cuts_set(t, &c);
-            for (k = 0; k < NSTEP; k++)          /* (its lane's place taken by a lock, written as a step's is) */
+            for (k = 0; k < PAGE_STEPS; k++)          /* (its lane's place taken by a lock, written as a step's is) */
                 pats.lane[lane_alloc(pats.lane, 0, 1, TP_CUT, 0)].val[k] = (uint8_t)r;
             lane_clear(pats.lane, lane_find(pats.lane, 0, 1, TP_CUT, 0));
         } else {

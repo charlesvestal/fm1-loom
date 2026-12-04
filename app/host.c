@@ -419,8 +419,8 @@ static void steps_print(int t, int p)
         printf("steps: no track %d pattern %d\n", t, p);
         return;
     }
-    printf("  track %d pattern %d: %d steps, scale %d, nlen %d\n", t, p, tp->len, tp->scale, tp->nlen);
-    for (s = 0; s < tp->len; s++) {
+    printf("  track %d pattern %d: %d steps, scale %d, nlen %d\n", t, p, tp_len(tp), tp->scale, tp->nlen);
+    for (s = 0; s < tp_len(tp); s++) {
         const step_t *st = pat_st(&pats, tp, s);
         if (step_empty(st) && !st->comp && !st->comp2 && !st->cond)
             continue;
@@ -562,7 +562,7 @@ int app_expect(const char *what, int *got)
         int t = atoi(what + 4) - 1;
         if (t < 0 || t >= NSEQT)
             return 0;
-        *got = tpat(t)->len;
+        *got = tp_len(tpat(t));
     } else if (!strcmp(what, "pat2"))               /* track 2's pattern in the scene playing, from 1 */
         *got = pats.scene[seq.scene % NSCENE].pat[1] + 1;
     else if (!strncmp(what, "spat", 4) && strchr(what, '.')) {   /* spatS.T: scene S's pattern for track T, both
@@ -790,7 +790,7 @@ static void cuts_sweep(void)
                     if (k >= 0)
                         pats.lane[k].val[2] = 40, locks++;
                     pat_stw(&pats, &pats.pat[trk][(pt + p) % NPATT], 2)->note[0] = 60;
-                    pats.pat[trk][(pt + p) % NPATT].len = 16;
+                    tp_len_set(&pats.pat[trk][(pt + p) % NPATT], 16);
                 }
                 ui.held = lap ? 4u : 0u;
             }
@@ -962,7 +962,16 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         } else
             printf("  ok %s %s %s %s%s%s == %d\n", what, t, pt, st, at ? " " : "", at ? i : "", got);
     } else if (!strcmp(what, "pagesfree")) {       /* expect pagesfree N: the step pages no pattern holds */
-        host_fails += expect_val("pages free", pat_pages_free(&pats), a);
+        int f = expect_val("pages free", pat_pages_free(&pats), a);
+        for (int k = 0; f && k < NSEQT * NPATT; k++)  /* (who holds them) */
+            for (int q = 0; q < NQUART; q++)
+                if (pats.pat[k / NPATT][k % NPATT].pg[q])
+                    printf("    T%d P%d quarter %d: page %d\n", k / NPATT + 1, k % NPATT + 1, q + 1,
+                           pats.pat[k / NPATT][k % NPATT].pg[q]);
+        for (int q = 0; f && q < NQUART; q++)
+            if (pat_held[q])
+                printf("    held %d: page %d\n", q + 1, pat_held[q]);
+        host_fails += f;
     } else if (!strcmp(what, "pool")) {            /* expect pool T PAT MASK: a random pattern's pitch-class pool */
         char t[16], pt[16], v[16];
         int got;
@@ -1009,7 +1018,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         sscanf(plat_host_line, "%*s %*s %15s %15s %23s %15s %15s", pt, tw, pn, st, v);
         mod_target(tw, pn, &tg, &pm);
         ln = mod_lane_find(pats.lane, atoi(pt) - 1, tg, pm);
-        got = ln >= 0 && atoi(st) >= 1 && atoi(st) <= NSTEP ? pats.lane[ln].val[atoi(st) - 1] : -1;
+        got = ln >= 0 && atoi(st) >= 1 && atoi(st) <= MOD_STEPS ? mod_val_at(pats.lane, ln, atoi(st) - 1) : -1;
         if (got != atoi(v)) {
             printf("FAIL expect modval %s %s %s %s = %s, got %d\n", pt, tw, pn, st, v, got);
             host_fails++;
@@ -1033,8 +1042,8 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         sscanf(plat_host_line, "%*s %*s %15s %15s %23s %15s", pt, tw, pn, v);
         mod_target(tw, pn, &tg, &pm);
         if ((ln = mod_lane_find(pats.lane, atoi(pt) - 1, tg, pm)) >= 0)
-            for (int i = got = 0; i < NSTEP; i++)
-                got += pats.lane[ln].val[i] != LOCK_NONE;
+            for (int i = got = 0; i < MOD_STEPS; i++)
+                got += mod_val_at(pats.lane, ln, i) != LOCK_NONE;
         host_fails += expect_val(what, got, v);
     } else if (!strcmp(what, "modlanes")) {        /* expect modlanes PAT N: the lanes of MOD pattern PAT */
         uint8_t ix[NMODL];
@@ -1052,7 +1061,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         char pt[16] = {0}, st[16] = {0}, m[16] = {0}, l[16] = {0};
         const wv_step_t *w;
         sscanf(plat_host_line, "%*s %*s %15s %15s %15s %15s", pt, st, m, l);
-        w = &pats.weave[(atoi(pt) - 1) & (NPATT - 1)].st[(atoi(st) - 1) & (NSTEP - 1)];
+        w = &pats.weave[(atoi(pt) - 1) & (NPATT - 1)].st[(atoi(st) - 1) & (WV_NSTEP - 1)];
         if (wv_mask(w) != (uint32_t)strtol(m, 0, 0) || w->len != atoi(l)) {
             printf("FAIL expect weave %s %s == %s %s, got 0x%03x %d\n", pt, st, m, l, (unsigned)wv_mask(w), w->len);
             host_fails++;
@@ -1736,7 +1745,7 @@ static int song_cmd(const char *cmd)
         tpat_t *tp = pat_or_die(w[1], w[2]);
         if (n < 4)
             host_die("pat T PAT LEN ...", "");
-        tp->len = (uint8_t)(atoi(w[3]) < 1 ? 1 : atoi(w[3]) > NSTEP ? NSTEP : atoi(w[3]));
+        tp_len_set(tp, (atoi(w[3]) < 1 ? 1 : atoi(w[3]) > NSTEP ? NSTEP : atoi(w[3])));
         if (n > 4) {
             for (k = 0; k < NTS && strcmp(w[4], SC[k]); k++)
                 ;
@@ -1839,7 +1848,7 @@ static int song_cmd(const char *cmd)
         int p = atoi(w[1]) - 1, s = atoi(w[2]) - 1;
         uint32_t m = 0;
         char b[32], *q;
-        if (n < 5 || p < 0 || p >= NPATT || s < 0 || s >= NSTEP || atoi(w[4]) < 1 || atoi(w[4]) > NSTEP)
+        if (n < 5 || p < 0 || p >= NPATT || s < 0 || s >= WV_NSTEP || atoi(w[4]) < 1 || atoi(w[4]) > WV_NSTEP)
             host_die("wvstep PAT S TRACKS LEN", "");
         snprintf(b, sizeof b, "%s", w[3]);
         for (q = strtok(b, ","); q; q = strtok(0, ","))
@@ -1956,9 +1965,9 @@ static int song_cmd(const char *cmd)
     } else if (!strcmp(cmd, "modpat")) {            /* modpat PAT LEN [SCALE] */
         static const char *const SC[NTS] = {"h", "1", "2", "3", "4", "5", "6", "8", "16"};
         int pt = atoi(w[1]) - 1;
-        if (n < 3 || pt < 0 || pt >= NPATT || atoi(w[2]) < 1 || atoi(w[2]) > NSTEP)
+        if (n < 3 || pt < 0 || pt >= NPATT || atoi(w[2]) < 1 || atoi(w[2]) > MOD_STEPS)
             host_die("modpat PAT LEN [SCALE]", "");
-        pats.mod[pt].len = (uint8_t)atoi(w[2]);
+        md_len_set(&pats.mod[pt], atoi(w[2]));
         if (n > 3) {
             for (k = TS_1; k < NTS && strcmp(w[3], SC[k]); k++)
                 ;
@@ -1986,7 +1995,7 @@ static int song_cmd(const char *cmd)
         l->trk = (uint8_t)strtol(w[1], 0, 0);
         l->pat = (uint8_t)strtol(w[2], 0, 0);
         l->param = (uint16_t)strtol(w[3], 0, 0);
-        for (k = 0; k < NSTEP; k++)
+        for (k = 0; k < PAGE_STEPS; k++)
             l->val[k] = k + 4 < n ? (uint8_t)strtol(w[k + 4], 0, 0) : LOCK_NONE;
         l->gen++;
         l->used = 1;
@@ -2030,9 +2039,12 @@ static int song_cmd(const char *cmd)
             host_die("no such MOD lane (modlane first)", plat_host_line);
         for (int i = 4; i + 1 < n; i += 2) {
             int st = atoi(w[i]) - 1;
-            if (st < 0 || st >= NSTEP)
+            if (st < 0 || st >= MOD_STEPS)
                 host_die("no step", w[i]);
-            pats.lane[l].val[st] = !strcmp(w[i + 1], "-") ? LOCK_NONE
+            const int j = mod_lane_pgw(pats.lane, l, st);   /* (its page's lane) */
+            if (j < 0)
+                host_die("the lanes are full", "");
+            pats.lane[j].val[LV(st)] = !strcmp(w[i + 1], "-") ? LOCK_NONE
                                  : (uint8_t)(tg == MODT_MST ? mst_value(pm, w[i + 1]) : value_of(tg, pm, w[i + 1]));
         }
     } else if (!strcmp(cmd, "song")) {              /* song S:R ... */
@@ -2313,7 +2325,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     else if (!strcmp(cmd, "weavesteps")) {          /* weavesteps PAT: the WEAVE track's pattern: each step's tracks, length */
         const wvpat_t *wp = &pats.weave[(atoi(a) - 1) & (NPATT - 1)];
         printf("  weave pattern %d: %d sixteenths\n", atoi(a), wp->len);
-        for (int s2 = 0; s2 < NSTEP; s2++)
+        for (int s2 = 0; s2 < WV_NSTEP; s2++)
             if (wv_mask(&wp->st[s2]))
                 printf("    %2d: tracks 0x%03x len %d\n", s2 + 1, (unsigned)wv_mask(&wp->st[s2]), wp->st[s2].len);
     }

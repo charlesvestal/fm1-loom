@@ -19,7 +19,9 @@ REVIEWED = {
     "app/seq/pattern.c": {
         "patterns_init": 1, "mod_lanes": 1, "mod_lane_find": 1, "lane_find": 1, "lane_alloc": 2, "lane_clear": 1,
         "lane_count": 1, "step_has_lock": 1, "step_tune": 1, "step_tune_own": 1, "step_vel": 1, "step_hit": 1,
-        "lane_pool_free": 1, "step_clear_locks": 1, "pattern_clear_locks": 1},
+        "lane_pool_free": 1, "step_clear_locks": 1, "pattern_clear_locks": 1,
+        "pat_page_new": 1,                                        # (a page taken back: its track 0..9's locks, never cuts)
+        "mod_lane_pg": 2, "mod_lane_pgw": 1, "mod_lane_drop": 1},  # (a MOD lane's pages: its target's trk, never cuts')
     "app/seq/pattern.h": {"": 2},                                 # (its #define, patterns_t)
     "app/seq/seq.c": {
         "": 1,                                                    # (LANE_W)

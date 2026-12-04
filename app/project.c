@@ -215,7 +215,7 @@ static void old_slots(uint8_t *p, float bpm)       /* a track's character and in
 static void old_slot_lane(lane_t *L, uint8_t it, float bpm)
 {
     int j = L->param == TP_I1 ? 0 : L->param == TP_I2 ? 1 : L->param == TP_I3 ? 2 : -1, i;
-    for (i = 0; i < NSTEP; i++) {
+    for (i = 0; i < PAGE_STEPS; i++) {
         uint8_t v = L->val[i], k[3], o[SL_N];
         if (v == LOCK_NONE)
             continue;
@@ -605,6 +605,8 @@ static void patterns_clamp(void)
 {
     uint32_t cuts = 0, pg_seen[3] = {0, 0, 0};       /* the tracks with slice points (bits); the pages named */
     int t, p, k;
+    for (k = 0; k < NQUART; k++)                      /* (the undo's pages: another project's) */
+        pat_held[k] = 0;
     for (t = 0; t < NSEQT; t++)                       /* a page past the pool, or named twice: none */
         for (p = 0; p < NPATT; p++)
             for (k = 0; k < NQUART; k++) {
@@ -617,8 +619,8 @@ static void patterns_clamp(void)
     for (t = 0; t < NSEQT; t++)
         for (p = 0; p < NPATT; p++) {
             tpat_t *tp = &pats.pat[t][p];
-            if (tp->len < 1 || tp->len > NSTEP)
-                tp->len = 16;
+            if (tp_len(tp) < 1 || tp_len(tp) > NSTEP)
+                tp_len_set(tp, 16);
             if (tp->scale >= NTS)
                 tp->scale = TS_1;
             if (tp->groove < -99 || tp->groove > 99)      /* the track's groove amount */
@@ -657,7 +659,7 @@ static void patterns_clamp(void)
             if ((tg == MODT_MST ? l->param >= NMS : l->param >= NTP) || (l->pat & ~(LANE_GLIDE | LANE_SHAPE | 7u)))
                 l->used = 0;
             else
-                for (st = 0; st < NSTEP; st++) {
+                for (st = 0; st < PAGE_STEPS; st++) {
                     int hi = tg == MODT_MST ? master_max(l->param) : lane_top(tg, l->param);
                     if (l->val[st] != LOCK_NONE && l->val[st] > hi)
                         l->val[st] = (uint8_t)hi;
@@ -667,14 +669,14 @@ static void patterns_clamp(void)
         if (l->used && (l->trk >= NALLTRK || l->pat >= NPATT || (l->param >= NTP && !lane_is_note(l->param))))
             l->used = 0;                  /* (a drum step's tune lane is no parameter: kept; it was dropped before 10) */
         if (l->used && lane_is_hit(l->param))                   /* a kit hit's settings: an index into pats.hit */
-            for (int st = 0; st < NSTEP; st++)
+            for (int st = 0; st < PAGE_STEPS; st++)
                 if (l->val[st] >= NHIT)
                     l->val[st] = LOCK_NONE;
         if (l->used && !lane_is_note(l->param)) {                /* a value past the parameter's range would reach the voices unclamped */
             const tp_info_t *i = tp_info_par(l->param, proj.trk[l->trk].par);
             int st;
             if (i)
-                for (st = 0; st < NSTEP; st++)
+                for (st = 0; st < PAGE_STEPS; st++)
                     if (l->val[st] != LOCK_NONE && l->val[st] > i->hi)
                         l->val[st] = (uint8_t)lane_top(l->trk, l->param);   /* (slices past custom: 32) */
         }
@@ -699,8 +701,8 @@ static void patterns_clamp(void)
             sc->brain_key = 0;
     }
     for (k = 0; k < NPATT; k++) {                     /* the MOD track: 1..64 steps, a sixteenth .. a bar each */
-        if (pats.mod[k].len < 1 || pats.mod[k].len > NSTEP)
-            pats.mod[k].len = 16;
+        if (md_len(&pats.mod[k]) < 1 || md_len(&pats.mod[k]) > MOD_STEPS)
+            md_len_set(&pats.mod[k], 16);
         if (pats.mod[k].scale < TS_1 || pats.mod[k].scale >= NTS)
             pats.mod[k].scale = TS_1;
     }
@@ -1250,14 +1252,14 @@ int project_load(int slot)
             lane_t *L = &pats.lane[k];
             const int t = L->trk >= LANE_MOD && L->trk <= LANE_MOD + MODT_MST ? L->trk - (int)LANE_MOD : L->trk;
             if (L->used && L->param < NTP && dl_time(t, L->param))
-                for (int i = 0; i < NSTEP; i++)
+                for (int i = 0; i < PAGE_STEPS; i++)
                     L->val[i] = L->val[i] == LOCK_NONE ? L->val[i] : dl_old(L->val[i]);
         }
     if (load_format < 33u)                            /* (the arp speeds' locks and motion too: above) */
         for (int k = 0; k < NLANE; k++) {
             lane_t *L = &pats.lane[k];
             if (L->used && L->param == TP_P1 && L->trk < NTRK && proj.trk[L->trk].par[TP_PLAYER] % NPL == PL_ARP)
-                for (int i = 0; i < NSTEP; i++)
+                for (int i = 0; i < PAGE_STEPS; i++)
                     L->val[i] = arp_up(load_format < 21u ? old_arp(L->val[i]) : L->val[i]);
         }
     if (load_format < 30u) {                          /* (the master color: its slot, the catalog's tape and sampler;

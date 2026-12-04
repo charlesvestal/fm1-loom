@@ -240,7 +240,7 @@ static void midi(const seq_sink_t *o, uint8_t st, uint8_t d1, uint8_t d2)
 }
 
 static tpat_t *tpat(const seq_t *s, int t) { return &s->P->pat[t][s->ppat[t] < NPATT ? s->ppat[t] : 0]; }
-static int pat_len(const tpat_t *p) { return p->len < 1 ? 1 : p->len > NSTEP ? NSTEP : p->len; }
+static int pat_len(const tpat_t *p) { return tp_len(p) < 1 ? 1 : tp_len(p) > NSTEP ? NSTEP : tp_len(p); }
 /* the pattern's loop (a crop of it: pat_loop): its steps, and the one after p (wrapping at the loop's end) */
 static int loop_len(const tpat_t *p)
 {
@@ -977,7 +977,7 @@ static void skip_clear(seq_trk_t *tr)
     for (int i = 0; i < SN; i++)
         tr->skip_note[i] = 0;
     tr->skip_kit = 0;
-    tr->skip_pos = 0xFF;
+    tr->skip_pos = 0xFFFF;
 }
 static int skip_has(const seq_trk_t *tr, int p, int note)
 {
@@ -992,7 +992,7 @@ static void skip_add(seq_trk_t *tr, int pos, int note, int kit)
 {
     if (tr->skip_pos != pos)
         skip_clear(tr);
-    tr->skip_pos = (uint8_t)pos;
+    tr->skip_pos = (uint16_t)pos;
     if (kit) {
         tr->skip_kit |= (uint16_t)(1u << (note - 1));
         return;
@@ -1551,16 +1551,19 @@ static void mod_read(seq_t *s, int np, const seq_sink_t *o)
 static void mod_plan(seq_t *s, int i, uint32_t el, const seq_sink_t *o)
 {
     const modpat_t *mp = &s->P->mod[s->mod_pat % NPATT];
-    const int p = s->mod_pos, len = mp->len < 1 ? 1 : mp->len > NSTEP ? NSTEP : mp->len, k = s->mod_lane[i];
+    const int p = s->mod_pos, len = md_len(mp) < 1 ? 1 : md_len(mp) > MOD_STEPS ? MOD_STEPS : md_len(mp), k = s->mod_lane[i];
     const lane_t *l = &s->P->lane[k];
     lane_rt_t *r = &s->lrt[k];
     uint32_t L = (six_q8(s) >> 8) * (uint32_t)mod_scale_six(mp->scale), left;   /* a step, samples */
-    int pv, q, gl, v;
+    int pv, q, gl, v, sib[NQUART];
     if (!l->used || r->gen != l->gen || p >= len)
         return;
-    for (pv = p; pv >= 0 && l->val[pv] == LOCK_NONE; pv--)
+    for (int g = 0; g < NQUART; g++)                /* (its pages' lanes: the first is l) */
+        sib[g] = g * PAGE_STEPS < len ? mod_lane_pg(s->P->lane, k, g * PAGE_STEPS) : -1;
+#define MV(x) (sib[(x) / PAGE_STEPS] < 0 ? LOCK_NONE : s->P->lane[sib[(x) / PAGE_STEPS]].val[LV(x)])
+    for (pv = p; pv >= 0 && MV(pv) == LOCK_NONE; pv--)
         ;
-    for (q = p + 1; q < len && l->val[q] == LOCK_NONE; q++)   /* its next value in this pass */
+    for (q = p + 1; q < len && MV(q) == LOCK_NONE; q++)   /* its next value in this pass */
         ;
     gl = lane_glide(l) && q < len;
     if (pv < 0 && !gl) {              /* (a step lane before its first value) */
@@ -1568,7 +1571,7 @@ static void mod_plan(seq_t *s, int i, uint32_t el, const seq_sink_t *o)
             mod_let_go(s, i, o);
         return;
     }
-    v = gl && (pv < p || el) ? mod_now(s, i) : l->val[pv];
+    v = gl && (pv < p || el) ? mod_now(s, i) : MV(pv);
     if (!(s->mod_own >> i & 1u)) {
         s->mod_own |= (uint8_t)(1u << i);   /* (it holds it from here: sent, whatever was there) */
         r->applied = LOCK_NONE;
@@ -1577,10 +1580,11 @@ static void mod_plan(seq_t *s, int i, uint32_t el, const seq_sink_t *o)
     lock_put(s, l->trk, l, r, v, o);
     left = L * (uint32_t)(q - p);
     left = left > el + 1u ? left - el : 1u;
-    if (!gl || l->val[q] == v)
+    if (!gl || MV(q) == v)
         return;
     r->from = (uint8_t)v;
-    r->to = l->val[q];
+    r->to = (uint8_t)MV(q);
+#undef MV
     r->len = left;
     r->hold = 0;
     r->age = 0u - adv_k;              /* (locks_tick adds this call's stretch, which ended here: from 0) */
@@ -1592,7 +1596,7 @@ static void mod_step(seq_t *s, const seq_sink_t *o)
 {
     for (int i = 0; i < s->mod_n; i++) {
         const lane_t *l = &s->P->lane[s->mod_lane[i]];
-        if (l->val[s->mod_pos % NSTEP] != LOCK_NONE)
+        if (mod_val_at(s->P->lane, s->mod_lane[i], s->mod_pos) != LOCK_NONE)
             s->mod_held &= (uint8_t)~(1u << i);
         else if (s->mod_pos || !lane_glide(l) || (s->mod_held >> i & 1u))
             continue;
@@ -1625,8 +1629,8 @@ static void mod_tick(seq_t *s, int line, const seq_sink_t *o)
     }
     if (s->mod_pat >= NPATT)
         return;
-    len = s->P->mod[s->mod_pat].len;
-    if (s->mod_pos >= (len < 1 ? 1 : len > NSTEP ? NSTEP : len))
+    len = md_len(&s->P->mod[s->mod_pat]);
+    if (s->mod_pos >= (len < 1 ? 1 : len > MOD_STEPS ? MOD_STEPS : len))
         s->mod_pos = 0;
     if (!(s->mute >> MOD_BIT & 1u))
         mod_step(s, o);
@@ -1980,10 +1984,10 @@ static void resync(seq_t *s, int t)
     seq_trk_t *tr = &s->t[t];
     const tpat_t *tp = tpat(s, t);
     uint32_t h = (uint32_t)ts_halves(tp), len = (uint32_t)loop_len(tp), d = h << 8, e, g, rem, k;
-    if (!tr->started || !tr->grid_h || (tr->grid_h == h && tr->grid_len == len))
+    if (!tr->started || !tr->grid_h || (tr->grid_h == h && tr->grid_len == len - 1u))
         return;
     tr->grid_h = (uint8_t)h;
-    tr->grid_len = (uint8_t)len;
+    tr->grid_len = (uint8_t)(len - 1u);
     if (s->ext || tr->to_next == NEVER)
         return;
     e = now_h8(s) - tr->origin_h8;
@@ -1994,7 +1998,7 @@ static void resync(seq_t *s, int t)
     kit_rt_clear(s, t);
     tr->loop_on = 0;
     tr->off_q8 = 0;
-    tr->jump_to = (uint8_t)(loop_from(tp) + k % len);
+    tr->jump_to = (uint16_t)(loop_from(tp) + k % len);
     {   /* timed from the next sixteenth, whose time is exact (a track's step 1 is always on a sixteenth) */
         uint32_t target = tr->origin_h8 + k * d, b6 = s->step_tick << 9, half = six_q8(s) >> 1;
         if (target >= b6)
@@ -2028,7 +2032,7 @@ static void track_reset(seq_t *s, int t)
     tr->stall = 0;
     tr->ratchet = tr->ratchets = 0;
     kit_rt_clear(s, t);
-    tr->jump_to = 0xFF;
+    tr->jump_to = 0xFFFF;
     tr->bq_go = 0xFF;
     tr->loop_on = 0;
     tr->ramp_deg = 0;
@@ -2079,15 +2083,15 @@ static int next_pos(seq_t *s, int t, int *wrapped, int commit)
                 s->crop_dirty = 1;
             tp->lstart = tr->bq_f;
             tp->lend = tr->bq_e;
-            tr->grid_len = (uint8_t)loop_len(tp);
+            tr->grid_len = (uint8_t)(loop_len(tp) - 1);
             tr->bq_go = 0xFF;
-            tr->jump_to = 0xFF;
+            tr->jump_to = 0xFFFF;
             return n;
         }
     }
-    if (tr->jump_to != 0xFF) {
+    if (tr->jump_to != 0xFFFF) {
         n = tr->jump_to % len;
-        tr->jump_to = 0xFF;
+        tr->jump_to = 0xFFFF;
         *wrapped = n <= p;
         return n;
     }
@@ -2104,7 +2108,7 @@ static int next_pos(seq_t *s, int t, int *wrapped, int commit)
                     s->ext_trk = (uint8_t)t;
                     s->ext_pat = s->ppat[t];
                 }
-                tp->len = (uint8_t)(len / 16 * 16 + 16 > NSTEP ? NSTEP : len / 16 * 16 + 16);
+                tp_len_set(tp, (len / 16 * 16 + 16 > NSTEP ? NSTEP : len / 16 * 16 + 16));
             }
             return p + 1;
         }
@@ -2142,7 +2146,7 @@ static void jump_set(seq_t *s, int t, int cv, int p)
     }
     default: n = from + (cv - 6) * 4; break;                         /* 10..21: to 17, 21 .. 61 */
     }
-    tr->jump_to = (uint8_t)(from + (((n - from) % len) + len) % len);
+    tr->jump_to = (uint16_t)(from + (((n - from) % len) + len) % len);
 }
 
 /* a sound recorded onto a kit step it was not on: none of the settings it had there before it was taken off (its own
@@ -2417,13 +2421,13 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
     }
     tp = tpat(s, t);
     if (s->rec && s->playing && !s->count_in && s->rec_replace && t == s->rec_target &&
-        !(s->rec_written[t][p >> 5] >> (p & 31) & 1u) && pat_has(&s->P->pat[t][s->ppat[t] % NPATT], p)) {
+        !(s->rec_written[t][p >> 5 & 1] >> (p & 31) & 1u) && pat_has(&s->P->pat[t][s->ppat[t] % NPATT], p)) {
         step_t *cl = pat_stw(s->P, &s->P->pat[t][s->ppat[t] % NPATT], p);   /* replace: what the playhead passes goes, but
                                                       * not what was just played (no page: nothing there to clear) */
         for (int j = 0; j < SN; j++)
             cl->note[j] = 0;
     }
-    s->rec_written[t][p >> 5] &= ~(1u << (p & 31));
+    s->rec_written[t][p >> 5 & 1] &= ~(1u << (p & 31));
     if (cover && !drum) {             /* the step's own notes give way: a pulse plays the trick's step again, a hold
                                        * lets its note ring on */
         rep = tr->stall_kind == SC_PULSE;
@@ -2438,7 +2442,7 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
         skip_clear(tr);
     tr->pos = (uint8_t)p;
     tr->grid_h = (uint8_t)ts_halves(tp);
-    tr->grid_len = (uint8_t)loop_len(tp);
+    tr->grid_len = (uint8_t)(loop_len(tp) - 1);
     tr->age = 0;
     L = seq_step_q8(s, t);
     tr->step_q8 = L;
@@ -2530,7 +2534,7 @@ next:
     /* the next step: its grid plus its offset, less this step's */
     off = tr->off_q8;
     {
-        uint8_t save_j = tr->jump_to;
+        uint16_t save_j = tr->jump_to;
         np = next_pos(s, t, &dummy, 0);  /* a peek: undo what it may have changed */
         tr->jump_to = save_j;
     }
@@ -3206,11 +3210,11 @@ static void rec_key_on(seq_t *s, int t, int note, int vel)
     ticks = ticks * (100 - q) / 100;
     ticks = ticks < -12 ? -12 : ticks > 12 ? 12 : ticks;
     st = pat_stw(s->P, tp, p);
-    if (!(s->rec_written[t][p >> 5] >> (p & 31) & 1u) && (t == AUX_BRAIN || (s->rec_replace && t == s->rec_target))) {
+    if (!(s->rec_written[t][p >> 5 & 1] >> (p & 31) & 1u) && (t == AUX_BRAIN || (s->rec_replace && t == s->rec_target))) {
         for (i = 0; i < SN; i++)      /* a new chord on the conductor (or replace): the step's old notes go */
             st->note[i] = 0;
     }
-    s->rec_written[t][p >> 5] |= 1u << (p & 31);
+    s->rec_written[t][p >> 5 & 1] |= 1u << (p & 31);
     if (early && t < NTRK)            /* (the key sounds now: the step, still to come, leaves it out) */
         skip_add(tr, p, note, is_drum(s, t));
     if (is_drum(s, t)) {
@@ -3253,7 +3257,7 @@ static void rec_key_off(seq_t *s, int t, int note)
     for (i = 0; i < 8; i++) {
         if (s->rec_note[i] != note || s->rec_trk[i] != t)
             continue;
-        if (s->rec_step[i] < NSTEP) {
+        {                                         /* (rec_step: a step 0..255, always one) */
             tpat_t *tp = tpat(s, t);
             step_t *st = pat_stw(s->P, tp, s->rec_step[i]);
             uint32_t L = s->t[t].step_q8 ? s->t[t].step_q8 : seq_step_q8(s, t);
@@ -3606,7 +3610,7 @@ static void loop_release(seq_t *s, int t)
     if (at <= tr->pos && pass)                    /* (the step after wraps: the pass counts on its own) */
         pass--;
     tr->pass = (uint16_t)pass;
-    tr->jump_to = (uint8_t)at;
+    tr->jump_to = (uint16_t)at;
 }
 
 /* the punch state: the engine's masks, and the loops and fills starting or ending on each track */
@@ -3694,7 +3698,7 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
                 pat_loop(tp, &f, &e);
                 if (p < f || p >= e)
                     p = f + (p - f + (e - f) * NSTEP) % (e - f);
-                s->t[t].start_at = (uint8_t)(p + 1);
+                s->t[t].start_at = (uint16_t)(p + 1);
             }
         }
         s->bar_six = 0;
@@ -3743,8 +3747,8 @@ static void ext_trim(seq_t *s)
     keep = (last / 16 + 1) * 16;
     if (keep < s->ext_len0)
         keep = s->ext_len0;
-    if (keep < tp->len)
-        tp->len = (uint8_t)keep;
+    if (keep < tp_len(tp))
+        tp_len_set(tp, keep);
     s->ext_len0 = 0;
 }
 
@@ -3807,7 +3811,7 @@ static void stop_now(seq_t *s, const seq_sink_t *o)
 static void weave_tick(seq_t *s)
 {
     wvpat_t *wp = &s->P->weave[s->wv_ppat % NPATT];
-    int len = wp->len < 1 ? 16 : wp->len > NSTEP ? NSTEP : wp->len, pos = (int)(s->step_tick % (uint32_t)len), t;
+    int len = wp->len < 1 ? 16 : wp->len > WV_NSTEP ? WV_NSTEP : wp->len, pos = (int)(s->step_tick % (uint32_t)len), t;
     wv_step_t *st = &wp->st[pos];
     uint32_t m = wv_mask(st), rec = 0;
     int writing = s->rec && s->playing && !s->count_in && !s->rec_wait;
@@ -3822,7 +3826,7 @@ static void weave_tick(seq_t *s)
         if (s->wv_left[t])
             rec |= 1u << t;
         if (writing && (s->wv_live >> t & 1u)) {
-            if (s->wv_rec_at[t] >= NSTEP) {
+            if (s->wv_rec_at[t] >= WV_NSTEP) {
                 s->wv_rec_at[t] = (uint8_t)pos;
                 m |= 1u << t;
                 st->m1 = (uint8_t)(m >> 8);
@@ -4028,7 +4032,7 @@ void seq_init(seq_t *s, patterns_t *P, uint8_t (*par)[NTP_ALL])
         tr->to_next = NEVER;
         tr->sub_to_next = NEVER;
         tr->st_pool_lane = 0xFF;
-        tr->jump_to = 0xFF;
+        tr->jump_to = 0xFFFF;
         tr->bq_go = 0xFF;
         s->ppat[t] = P->scene[0].pat[t] < NPATT ? P->scene[0].pat[t] : 0;
         s->pcue[t] = 0xFF;

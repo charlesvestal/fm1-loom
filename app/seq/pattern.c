@@ -22,9 +22,13 @@ _Static_assert(sizeof(tpat_t) == TPAT_SET + NQUART && sizeof(page_t) == PAGE_STE
 volatile uint8_t pat_no_room;
 static step_t scratch;                /* pat_stw's step with no room: written, never read back */
 
-static void pages_used(const patterns_t *P, uint32_t *used)   /* a bit a page some pattern names */
+uint8_t pat_held[NQUART];
+static void pages_used(const patterns_t *P, uint32_t *used)   /* a bit a page some pattern (or the undo) names */
 {
     used[0] = used[1] = used[2] = 0;
+    for (int q = 0; q < NQUART; q++)
+        if (pat_held[q] && pat_held[q] <= NPAGE)
+            used[(pat_held[q] - 1) / 32] |= 1u << ((pat_held[q] - 1) % 32);
     for (int k = 0; k < NSEQT * NPATT; k++) {
         const tpat_t *tp = &P->pat[k / NPATT][k % NPATT];
         for (int q = 0; q < NQUART; q++) {
@@ -56,6 +60,19 @@ static step_t *pat_page_new(patterns_t *P, tpat_t *tp, int i)
     pages_used(P, used);
     for (g = 0; g < NPAGE && (used[g / 32] >> (g % 32) & 1u); g++)
         ;
+    for (int k = 0; k < NSEQT * NPATT && g >= NPAGE; k++) {   /* none free: a page wholly past its pattern's length (the
+                                                      * steps a shorter LENGTH kept), with its locks */
+        tpat_t *o = &P->pat[k / NPATT][k % NPATT];
+        for (int r = NQUART - 1; r > 0 && g >= NPAGE; r--)
+            if (o->pg[r] && r * PAGE_STEPS >= tp_len(o)) {
+                g = o->pg[r] - 1;
+                o->pg[r] = 0;
+                for (int j = 0; j < NLANE; j++)
+                    if (P->lane[j].used && lane_page(&P->lane[j]) == r && P->lane[j].trk == k / NPATT &&
+                        P->lane[j].pat == k % NPATT)
+                        lane_clear(P->lane, j);
+            }
+    }
     if (g >= NPAGE) {
         pat_unlock(f);
         pat_no_room = 1;
@@ -66,6 +83,18 @@ static step_t *pat_page_new(patterns_t *P, tpat_t *tp, int i)
     tp->pg[q] = (uint8_t)(g + 1);     /* (after its steps are clear: the interrupt may read it from here) */
     pat_unlock(f);
     return &P->page[g].st[(unsigned)i % PAGE_STEPS];
+}
+int pat_hold(patterns_t *P, int q)
+{
+    uint32_t used[3], f = pat_lock();
+    int g;
+    pages_used(P, used);
+    for (g = 0; g < NPAGE && (used[g / 32] >> (g % 32) & 1u); g++)
+        ;
+    if (g < NPAGE)
+        pat_held[q % NQUART] = (uint8_t)(g + 1);   /* (named before the lock goes: the interrupt's take passes it by) */
+    pat_unlock(f);
+    return g < NPAGE ? g : -1;
 }
 step_t *pat_stw(patterns_t *P, tpat_t *tp, int i)
 {
@@ -105,7 +134,7 @@ int pat_copy(patterns_t *P, tpat_t *dst, const tpat_t *src)
 void pattern_init(tpat_t *p)
 {
     zero(p, sizeof *p);
-    p->len = 16;
+    tp_len_set(p, 16);
     p->scale = TS_1;
     p->groove = 0;                    /* no groove amount */
     p->quant = 100;
@@ -117,6 +146,7 @@ void patterns_init(patterns_t *P)
 {
     int t, k;
     zero(P, sizeof *P);
+    zero(pat_held, sizeof pat_held);
     for (t = 0; t < NSEQT; t++)
         for (k = 0; k < NPATT; k++) {
             pattern_init(&P->pat[t][k]);
@@ -137,7 +167,7 @@ void patterns_init(patterns_t *P)
 void modpats_init(patterns_t *P)
 {
     for (int k = 0; k < NPATT; k++) {
-        P->mod[k].len = 16;
+        md_len_set(&P->mod[k], 16);
         P->mod[k].scale = TS_1;
     }
     zero(P->scene_mod, sizeof P->scene_mod);
@@ -146,7 +176,7 @@ int mod_lanes(const lane_t *L, int pat, uint8_t *out)
 {
     int n = 0;
     for (int k = 0; k < NLANE && n < NMODL; k++)
-        if (L[k].used && lane_is_mod(&L[k]) && lane_mod_pat(&L[k]) == pat)
+        if (L[k].used && lane_is_mod(&L[k]) && lane_mod_pat(&L[k]) == pat && !lane_page(&L[k]))
             out[n++] = (uint8_t)k;
     return n;
 }
@@ -154,9 +184,37 @@ int mod_lane_find(const lane_t *L, int pat, int tgt, int param)
 {
     for (int k = 0; k < NLANE; k++)
         if (L[k].used && lane_is_mod(&L[k]) && lane_mod_pat(&L[k]) == pat && lane_mod_tgt(&L[k]) == tgt &&
-            L[k].param == param)
+            L[k].param == param && !lane_page(&L[k]))
             return k;
     return -1;
+}
+int mod_lane_pg(const lane_t *L, int k, int step)
+{
+    if (k < 0 || k >= NLANE || (unsigned)step < PAGE_STEPS)
+        return k;
+    for (int j = 0; j < NLANE; j++)
+        if (lane_on(&L[j], step) && L[j].trk == L[k].trk && lane_mod_pat(&L[j]) == lane_mod_pat(&L[k]) &&
+            L[j].param == L[k].param)
+            return j;
+    return -1;
+}
+int mod_lane_pgw(lane_t *L, int k, int step)
+{
+    int j = mod_lane_pg(L, k, step);
+    return j >= 0 || k < 0 || k >= NLANE ? j : lane_alloc(L, L[k].trk, L[k].pat, L[k].param, step);
+}
+void mod_lane_drop(lane_t *L, int k, int wipe)
+{
+    for (int q = NQUART - 1; q >= 0 && k >= 0 && k < NLANE; q--) {   /* (the first page's last: it names the rest) */
+        int j = mod_lane_pg(L, k, q * PAGE_STEPS);
+        if (j < 0)
+            continue;
+        if (wipe)
+            for (int i = 0; i < PAGE_STEPS; i++)
+                L[j].val[i] = LOCK_NONE;
+        else
+            lane_clear(L, j);
+    }
 }
 int mod_lane_add(lane_t *L, int pat, int tgt, int param, int shape)
 {
@@ -174,6 +232,17 @@ int mod_lane_retarget(lane_t *L, int k, int tgt, int param)
     const int o = mod_lane_find(L, lane_mod_pat(&L[k]), tgt, param);
     if (o >= 0)
         return o == k ? k : -1;
+    for (int q = 1; q < NQUART; q++) {           /* its later pages' lanes first, while they still match it */
+        int j = mod_lane_pg(L, k, q * PAGE_STEPS);
+        if (j >= 0) {
+            L[j].used = 0;
+            lane_epoch++;
+            L[j].trk = (uint8_t)((int)LANE_MOD + tgt);
+            L[j].param = (uint16_t)param;
+            L[j].gen++;
+            L[j].used = (uint8_t)(1 + q);
+        }
+    }
     L[k].used = 0;                    /* (gone for the interrupt while it changes) */
     lane_epoch++;
     __asm__ volatile("" ::: "memory");
@@ -431,7 +500,7 @@ int kit_first(const step_t *st)
 }
 
 /* ----------------------------------------------------------------- weave --- */
-static int pat_n(const tpat_t *p) { return p->len < 1 ? 1 : p->len > NSTEP ? NSTEP : p->len; }
+static int pat_n(const tpat_t *p) { return tp_len(p) < 1 ? 1 : tp_len(p) > NSTEP ? NSTEP : tp_len(p); }
 static int onsets(const patterns_t *P, const tpat_t *p, int upto)     /* the steps with notes before step upto */
 {
     int n = 0;
@@ -519,7 +588,7 @@ void pattern_woven(patterns_t *P, tpat_t *out, const tpat_t *a, int ak, const tp
         len = len * 2 > NSTEP ? NSTEP : len * 2;
     for (unsigned k = 0; k < TPAT_SET; k++)      /* a's settings (out keeps its own pages) */
         ((uint8_t *)out)[k] = ((const uint8_t *)a)[k];
-    out->len = (uint8_t)len;
+    tp_len_set(out, len);
     for (int i = 0; i < NSTEP; i++) {
         if (i < len)
             weave_step(P, a, ak, b, bk, rule, (uint32_t)i, pat_stw(P, out, i));

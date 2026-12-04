@@ -1,0 +1,68 @@
+# patterns past 64 steps (format 37): LENGTH turns a step at a time to 64, then a bar at a time to 256; OCT goes on
+# past bar 4 (the bars shown four at a time: 9-12 on bar 10); a step on bar 10 (its page taken then), its undo and redo
+# (steps 129-192: the undo keeps them on a page of the pool), and the pattern saved and loaded
+wait 300
+tap SEQ
+wait 50
+turn ALGO 1
+wait 50
+expect trk 2
+turn K2 48
+wait 20
+expect plen2 64
+turn K2 2
+wait 20
+expect plen2 96
+turn K2 20
+wait 20
+expect plen2 256
+turn K2 -1
+wait 20
+expect plen2 240
+turn K2 1
+wait 20
+expect plen2 256
+expect pagesfree 80
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+wait 50
+expect bar 10
+shot bar10.png
+turn SELECT 1
+wait 50
+shot bars9to12.png
+turn SELECT -1
+wait 50
+tapkey w4
+wait 50
+expect note 2 1 149 60
+expect pagesfree 78
+# (the page the step took, and the undo's copy of it)
+undo
+wait 50
+expect note 2 1 149 0
+redo
+wait 50
+expect note 2 1 149 60
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+wait 50
+expect bar 16
+projsave 1 longpat
+reboot
+wait 400
+expect plen2 256
+expect note 2 1 149 60
+expect pagesfree 79

@@ -301,8 +301,9 @@ static struct {
     uint32_t sig[6];
     uint8_t mod_pat;                                 /* the MOD page: the pattern it edits when the scene has none */
     uint8_t mod_lane;                                /* the lane picked (ALGORITHM), of the pattern's */
-    uint8_t mod_tap, mod_tap_l;                      /* the step last tapped + 1 (KNOB 4 sets its value with no step
+    uint16_t mod_tap;                                /* the step last tapped + 1 (KNOB 4 sets its value with no step
                                                       * held: mod_tap_step) and its lane (a pool index + 1) */
+    uint8_t mod_tap_l;
     uint8_t mod_learn;                               /* LEARN armed: the next knob turned by hand is a new lane's
                                                       * target (1), the lane picked's new one (2) */
     uint8_t mpick_t, mpick_p, mpick_k;               /* its SEL list's ADD LANE: the track (T1-T8, FX I, FX II, the
@@ -1582,7 +1583,7 @@ static int mod_lanes_now(uint8_t *ix) { return mod_none() ? 0 : mod_lanes(pats.l
 static int mod_tap_step(int l)
 {
     const int st = ui.mod_tap - 1;
-    return l >= 0 && ui.mod_tap && ui.mod_tap_l == l + 1 && st < pats.mod[mod_pat_now()].len ? st : -1;
+    return l >= 0 && ui.mod_tap && ui.mod_tap_l == l + 1 && st < md_len(&pats.mod[mod_pat_now()]) ? st : -1;
 }
 static int mod_lane_now(void)                        /* the lane picked: its pool index, -1 none */
 {
@@ -1913,13 +1914,13 @@ static void hits_gc(void)
     uint64_t used = 0;
     for (int k = 0; k < NLANE; k++)
         if (pats.lane[k].used && lane_is_hit(pats.lane[k].param))
-            for (int i = 0; i < NSTEP; i++)
+            for (int i = 0; i < PAGE_STEPS; i++)
                 if (pats.lane[k].val[i] < NHIT)
                     used |= 1ull << pats.lane[k].val[i];
     if (undo.valid && undo.kind == U_PAT && undo.nl != 0xFFu)
         for (int k = 0; k < undo.nl && k < UNDO_LANES; k++)
             if (lane_is_hit(undo.u.p.lane[k].param))
-                for (int i = 0; i < NSTEP; i++)
+                for (int i = 0; i < PAGE_STEPS; i++)
                     if (undo.u.p.lane[k].val[i] < NHIT)
                         used |= 1ull << undo.u.p.lane[k].val[i];
     for (int k = 0; k < NHIT; k++)
@@ -1948,7 +1949,7 @@ static int hit_intern(const hit_t *h)
 }
 static void lane_drop_empty(int ln)              /* a lane with no step left on it goes (the lanes are few) */
 {
-    for (int i = 0; i < NSTEP; i++)
+    for (int i = 0; i < PAGE_STEPS; i++)
         if (pats.lane[ln].val[i] != LOCK_NONE)
             return;
     lane_clear(pats.lane, ln);
@@ -2015,7 +2016,7 @@ static void step_knobs(knob_t *k)
         kn(&k[0], "VELOCITY", st->vel, 127);
     t[0] = 0;
     step_len_text(st->len, t, tp->nlen);
-    kv(&k[1], "LENGTH", t, st->len, step_len_code(tp->len * 4));
+    kv(&k[1], "LENGTH", t, st->len, step_len_code(tp_len(tp) * 4));
     t[0] = 0;
     {
         hit_t h;
@@ -2149,7 +2150,7 @@ static void mod_knobs(knob_t *k)
     if (ui.held) {
         if (l >= 0) {
             const lane_t *L = &pats.lane[l];
-            const int tg = lane_mod_tgt(L), v = L->val[step_shown(ui.held_first) % NSTEP];
+            const int tg = lane_mod_tgt(L), v = mod_val_at(pats.lane, l, step_shown(ui.held_first));
             mod_knob_v(&k[3], tg, L->param, v == LOCK_NONE ? mod_val(tg, L->param) : v);
             if (v == LOCK_NONE)
                 kv(&k[3], k[3].name, "-", 0, 0);
@@ -2164,13 +2165,13 @@ static void mod_knobs(knob_t *k)
     }
     if (!sm)                                         /* (none: KNOB 1 alone) */
         return;
-    kn(&k[1], "LENGTH", mp->len, NSTEP);
+    kn(&k[1], "LENGTH", md_len(mp), MOD_STEPS);
     kname(&k[2], "SCALE", TS_NAME, mp->scale, NTS);
     if (l >= 0 && !(seq.rec && playing())) {         /* KNOB 4 sets the lane's value on the step last tapped ("-" none
                                                       * there; "STEP -": none tapped) */
         static char sn[10];
         const lane_t *L = &pats.lane[l];
-        const int tg = lane_mod_tgt(L), st = mod_tap_step(l), v = st < 0 ? LOCK_NONE : L->val[st];
+        const int tg = lane_mod_tgt(L), st = mod_tap_step(l), v = st < 0 ? LOCK_NONE : mod_val_at(pats.lane, l, st);
         mod_knob_v(&k[3], tg, L->param, v == LOCK_NONE ? mod_val(tg, L->param) : v);
         sn[0] = 0;
         if (st < 0)
@@ -2316,10 +2317,10 @@ static void page_knobs(knob_t *k)
         if (trk == AUX_WEAVE) {                      /* its pattern (the scene's) and length; a step held: the step's */
             const wvpat_t *wp = &pats.weave[pats.scene[cur_scene()].weave % NPATT];
             kn(&k[0], "PATTERN", pats.scene[cur_scene()].weave % NPATT + 1, NPATT);
-            if (ui.wv_step < NSTEP)
-                kn(&k[1], "STEP LEN", wp->st[ui.wv_step].len ? wp->st[ui.wv_step].len : 1, NSTEP);
+            if (ui.wv_step < WV_NSTEP)
+                kn(&k[1], "STEP LEN", wp->st[ui.wv_step].len ? wp->st[ui.wv_step].len : 1, WV_NSTEP);
             else
-                kn(&k[1], "LENGTH", wp->len, NSTEP);
+                kn(&k[1], "LENGTH", wp->len, WV_NSTEP);
             break;
         }
         if (!is_seqt(trk))
@@ -2331,7 +2332,7 @@ static void page_knobs(knob_t *k)
             kv(&k[0], "NEXT", c, seq.pcue[trk] + 1, NPATT);
         } else
             kn(&k[0], "PATTERN", cur_pat(trk) + 1, NPATT);
-        kn(&k[1], "LENGTH", tp->len, NSTEP);
+        kn(&k[1], "LENGTH", tp_len(tp), NSTEP);
         kname(&k[2], "SCALE", TS_NAME, tp->scale, NTS);
         kn(&k[3], "GROOVE", tp->groove, 0);
         break;
@@ -2745,7 +2746,7 @@ static void draw_tag(void)
     if (st) {                                        /* large type, Steps: the sound and the bars here */
         const tpat_t *tp = tpat(sel_trk());
         steps_head(sel_trk(), nm, hd);
-        nb = (tp->len + 15) / 16;
+        nb = (tp_len(tp) + 15) / 16;
         pb = playing() ? eng_step[sel_trk()] / 16 : -1;
         h = hash_s(hash_s(hash_u(h, (uint32_t)nb | (uint32_t)(pb + 1) << 8 | (uint32_t)ui.bar << 16), nm), hd);
     }
@@ -2785,7 +2786,8 @@ static void draw_tag(void)
         return;
     }
     if (st) {
-        for (int b = NBAR - 1; b >= 0; b--) {        /* the bars, right to left before the dots */
+        const int g = ui.bar / NBAR * NBAR;          /* (the four bars of the group shown: 1-4, 5-8 ..) */
+        for (int b = g + NBAR - 1; b >= g; b--) {    /* the bars, right to left before the dots */
             uint16_t c = b < nb ? K_DIM : K_LINE, f = b == pb ? K_NOW : c;
             char q[4];
             r -= 20;
@@ -2914,7 +2916,7 @@ static void page_footer(char *t)
         break;
     case P_STEPS: case P_BAR:
         if (trk == AUX_WEAVE && ui.page == P_STEPS)
-            s_cat(t, ui.wv_step < NSTEP ? "BLACK 1-10 choose tracks|WHITE set end" : "WHITE tap to add, again to clear");
+            s_cat(t, ui.wv_step < WV_NSTEP ? "BLACK 1-10 choose tracks|WHITE set end" : "WHITE tap to add, again to clear");
         else if (!is_seqt(trk))
             s_cat(t, "ALGO choose another track");
         else if (ui.lockpg)
@@ -2939,7 +2941,7 @@ static void page_footer(char *t)
             s_cat(t, "BLACK 1-4 jump|hold two to loop|tap twice to loop one");
         else if (ui.btn >> B_SEQ & 1u)
             s_cat(t, is_drum(trk) ? "KEYS choose sound" : "KEYS choose notes|OCT shift octave");
-        else if (ui.page == P_STEPS && tpat(trk)->len > 16)   /* a longer pattern: its other bars (a tester looked
+        else if (ui.page == P_STEPS && tp_len(tpat(trk)) > 16)   /* a longer pattern: its other bars (a tester looked
                                                       * in SEL's list for the second) */
             s_cat(t, is_drum(trk) ? "WHITE steps|BLACK sound|OCT bars|SEQ hold to choose sound"
                                   : "WHITE steps|OCT bars|SEQ hold to choose notes");
@@ -4241,7 +4243,7 @@ static void arrange_large(const int *mh, const int *amh)
 {
     for (int tr = 0; tr < NSEQT; tr++) {
         int32_t cw = 44, ch = 38, x = 2 + (tr % 5) * (cw + 4), y = 2 + (tr / 5) * (ch + 4);
-        int muted = seq.mute >> tr & 1u, pt = seq.ppat[tr] % NPATT, len = tpat(tr)->len, pos = eng_step[tr], lf, le;
+        int muted = seq.mute >> tr & 1u, pt = seq.ppat[tr] % NPATT, len = tp_len(tpat(tr)), pos = eng_step[tr], lf, le;
         int m = tr < NTRK ? mh[tr] : amh[tr - NTRK];
         uint16_t ink = muted ? K_FAINT : trk_ink(tr);
         char nm[8], t[12];
@@ -4309,7 +4311,7 @@ static void draw_arrange(void)
     char t[16];
     for (int tr = 0; tr < NSEQT; tr++)
         h = hash_u(h, (uint32_t)seq.ppat[tr] | (uint32_t)eng_step[tr] << 8 | (uint32_t)(seq.mute >> tr & 1u) << 16 |
-                          (uint32_t)tpat(tr)->len << 20 | (uint32_t)tpat(tr)->lstart << 24 | (uint32_t)tpat(tr)->lend << 16);
+                          (uint32_t)tp_len(tpat(tr)) << 20 | (uint32_t)tpat(tr)->lstart << 24 | (uint32_t)tpat(tr)->lend << 16);
     for (int i = 0; i < NSCENE; i++)
         h = hash_u(h, pats.scene[i].used);
     h = hash_u(h, (uint32_t)pats.scene_mod[sc] | (uint32_t)seq.mod_pos << 8 | (uint32_t)seq.mod_pat << 16 |
@@ -4323,7 +4325,7 @@ static void draw_arrange(void)
     }
     for (int tr = 0; tr < NSEQT; tr++) {
         int32_t y = 2 + tr * 10 + (tr >= NTRK ? 4 : 0);
-        int muted = seq.mute >> tr & 1u, pt = seq.ppat[tr] % NPATT, len = tpat(tr)->len, pos = eng_step[tr];
+        int muted = seq.mute >> tr & 1u, pt = seq.ppat[tr] % NPATT, len = tp_len(tpat(tr)), pos = eng_step[tr];
         uint16_t ink = muted ? K_FAINT : K_DIM;
         char nm[8];
         if (tr < NTRK)
@@ -4365,7 +4367,7 @@ static void draw_arrange(void)
     {                                                /* the MOD track: the scene's MOD pattern ("-" none), its step */
         const int32_t y = 2 + NSEQT * 10 + 4;
         const int muted = seq.mute >> MOD_BIT & 1u, m = pats.scene_mod[sc] % (NPATT + 1);
-        const int ml = m ? pats.mod[m - 1].len : 0;
+        const int ml = m ? md_len(&pats.mod[m - 1]) : 0;
         text_r(22, y - 3, &FONT_XS, "MD", mod_sel() ? K_TEXT : muted ? K_FAINT : K_DIM);
         if (m) {                                     /* (the whole pattern across the row, as a track's) */
             num_s((uint32_t)m, s_cat(t, "P"));
@@ -4547,7 +4549,7 @@ static void draw_weave_steps(void)
     uint32_t h = hash_u(hash_u(2166136261u, 0x5Bu), (uint32_t)ui.bar | (uint32_t)(pos + 1) << 4 | (uint32_t)ui.wv_step << 12 |
                                           (uint32_t)len << 20);
     char t[24];
-    for (int i = 0; i < NSTEP; i++)
+    for (int i = 0; i < WV_NSTEP; i++)
         h = hash_u(h, wv_mask(&wp->st[i]) | (uint32_t)wp->st[i].len << 16);
     if (!begin_main(h))
         return;
@@ -4555,7 +4557,7 @@ static void draw_weave_steps(void)
     if (!LARGE)                           /* (large type: the cells from the top; the knob says the pattern) */
         cv_text(ST_X + 2, 0, &FONT_XS, t, K_TEXT);
     for (int i = 0; i < 16; i++) {
-        int s = ui.bar * 16 + i, in = s < len;
+        int s = ui.bar % NBAR * 16 + i, in = s < len;   /* (its 64 steps: the bar of the four) */
         const wv_step_t *w = &wp->st[s];
         uint32_t m = wv_mask(w);
         int32_t x = ST_X + (i % 8) * ST_CW, y = ST_Y + (i / 8) * (ST_CH + 4);
@@ -4669,19 +4671,20 @@ static void draw_steps_as(void)
             text_fit(x, 0, &FONT_XS, t, (nm[0] ? 168 : 232) - x, K_DIM);
     }
     if (!LARGE) {
-        int nb = (tp->len + 15) / 16, pb = ph / 16;
-        for (int b = 0; b < NBAR; b++) {
-            int32_t x = 176 + b * 14;
+        int nb = (tp_len(tp) + 15) / 16, pb = ph / 16;
+        const int g = ui.bar / NBAR * NBAR;
+        for (int b = g; b < g + NBAR; b++) {
+            int32_t x = 175 + (b - g) * 15;          /* (14 wide: two digits from bar 10) */
             uint16_t c = b < nb ? K_DIM : K_LINE;
-            cv_round(x - 1, 0, 12, 15, 4, b == pb && playing() ? K_NOW : c);
+            cv_round(x - 1, 0, 14, 15, 4, b == pb && playing() ? K_NOW : c);
             if (b == ui.bar)
-                cv_frame(x - 1, 0, 12, 15, 4, K_SEL, b == pb && playing() ? K_NOW : c);
+                cv_frame(x - 1, 0, 14, 15, 4, K_SEL, b == pb && playing() ? K_NOW : c);
             num_s((uint32_t)b + 1u, t);
-            text_c(x + 5, cap_y(0, 15, &FONT_XS), &FONT_XS, t, b == ui.bar || (b == pb && playing()) ? K_BG : K_TEXT);
+            text_c(x + 6, cap_y(0, 15, &FONT_XS), &FONT_XS, t, b == ui.bar || (b == pb && playing()) ? K_BG : K_TEXT);
         }
     }
     for (int i = 0; i < 16; i++) {
-        int s = ui.bar * 16 + i, in = s < tp->len, held = ui.held >> i & 1u, on, implicit;
+        int s = ui.bar * 16 + i, in = s < tp_len(tp), held = ui.held >> i & 1u, on, implicit;
         const step_t *st = pat_st(&pats, tp, s);
         int32_t x = ST_X + (i % 8) * ST_CW, y = ST_Y + (i / 8) * (ST_CH + 4);
         uint16_t bg, fg;
@@ -4813,7 +4816,7 @@ static void draw_steps_as(void)
     }
     {   /* lengths: a bar from a step across the steps its note covers, past the bar and round from the pattern's end
          * to its start; an arrow where it goes on onto another bar (or round), one in where it came from one */
-        int plen = tp->len < 1 ? 1 : tp->len > NSTEP ? NSTEP : tp->len, b0 = ui.bar * 16;
+        int plen = tp_len(tp) < 1 ? 1 : tp_len(tp) > NSTEP ? NSTEP : tp_len(tp), b0 = ui.bar * 16;
         for (int s0 = 0; s0 < plen; s0++) {
             const step_t *st = pat_st(&pats, tp, s0);
             int c = step_cover(st);
@@ -4848,7 +4851,7 @@ static void draw_bar(void)
 {
     int trk = sel_trk();
     const tpat_t *tp = tpat(trk);
-    uint32_t h = hash_u(hash_u(2166136261u, 0xBAu), (uint32_t)trk | (uint32_t)cur_pat(trk) << 4 | (uint32_t)tp->len << 8 |
+    uint32_t h = hash_u(hash_u(2166136261u, 0xBAu), (uint32_t)trk | (uint32_t)cur_pat(trk) << 4 | (uint32_t)tp_len(tp) << 8 |
                                           (uint32_t)tp->scale << 16 | (uint32_t)eng_step[trk] << 20 | (uint32_t)playing() << 28);
     char t[48], *e;
     h = hash_u(h, (uint32_t)(tp->groove + 100) | (uint32_t)proj.groove << 8 | (uint32_t)tp->quant << 16 |
@@ -4863,23 +4866,24 @@ static void draw_bar(void)
         return;
     }
     static const char *const STEP_FRAC[NTS] = {"1/32", "1/16", "1/8", "3/16", "1/4", "5/16", "3/8", "1/2", "1 bar"};
-    e = num_s((uint32_t)tp->len, s_cat(t, "Length: "));
-    e = s_cat(e, tp->len == 1 ? " step" : " steps");
+    e = num_s((uint32_t)tp_len(tp), s_cat(t, "Length: "));
+    e = s_cat(e, tp_len(tp) == 1 ? " step" : " steps");
     e = s_cat(e, "   Step: ");
     s_cat(e, STEP_FRAC[tp->scale % NTS]);
     cv_text(12, LY(6, 2), LY(&FONT_S, &FONT_XS), t, K_TEXT);
     {
-        int nb = (tp->len + 15) / 16, ph = eng_step[trk], lf, le, go = seq.t[trk].bq_go, pf = seq.t[trk].bq_f, pe = seq.t[trk].bq_e;
+        int nb = (tp_len(tp) + 15) / 16, ph = eng_step[trk], lf, le, go = seq.t[trk].bq_go, pf = seq.t[trk].bq_f, pe = seq.t[trk].bq_e;
         pat_loop(tp, &lf, &le);
-        for (int b = 0; b < NBAR; b++) {
-            int32_t x = 12 + b * 56, w = 50;
-            int steps = tp->len - b * 16, in = b < nb && b * 16 < le && b * 16 + 16 > lf;
+        const int g = ui.bar / NBAR * NBAR;          /* (the four bars of the group shown) */
+        for (int b = g; b < g + NBAR; b++) {
+            int32_t x = 12 + (b - g) * 56, w = 50;
+            int steps = tp_len(tp) - b * 16, in = b < nb && b * 16 < le && b * 16 + 16 > lf;
             steps = steps > 16 ? 16 : steps < 0 ? 0 : steps;
-            int out = b < nb && (lf > 0 || le < tp->len) && !in;   /* (a cropped loop: the bars outside it sit back) */
-            if (in && (lf > 0 || le < tp->len))              /* the loop: a bar under its bars */
+            int out = b < nb && (lf > 0 || le < tp_len(tp)) && !in;   /* (a cropped loop: the bars outside it sit back) */
+            if (in && (lf > 0 || le < tp_len(tp)))              /* the loop: a bar under its bars */
                 cv_rect(x, LY(79, 65), w, 3, K_NOW);
             if (go != 0xFF && (pf > 0 || pe > 0)) {          /* a loop waiting for the bar line: its bars outlined */
-                if (b * 16 < (pe ? pe : tp->len) && b * 16 + 16 > pf && b < nb)
+                if (b * 16 < (pe ? pe : tp_len(tp)) && b * 16 + 16 > pf && b < nb)
                     cv_frame(x, LY(78, 64), w, 5, 2, K_TEXT, K_BG);
             } else if (go != 0xFF && go / 16 == b)           /* a jump waiting for the bar line */
                 cv_frame(x + w / 2 - 4, LY(78, 64), 8, 5, 2, K_TEXT, K_BG);
@@ -7675,7 +7679,7 @@ static void draw_rec_strip(void)
     for (int i = 0; i < 16; i++) {
         int st = b * 16 + i;
         int32_t x = 8 + i * 14;
-        uint16_t c = st >= tp->len ? K_BG : !step_empty(pat_st(&pats, tp, st)) ? K_TINT : K_PANEL;   /* (as Steps draws them) */
+        uint16_t c = st >= tp_len(tp) ? K_BG : !step_empty(pat_st(&pats, tp, st)) ? K_TINT : K_PANEL;   /* (as Steps draws them) */
         cv_round(x, 3, 12, 11, 2, c);
         if (st == ui.cursor)
             cv_frame(x - 1, 2, 14, 13, 3, K_REC, c);
@@ -7712,10 +7716,10 @@ static void weave_row(int32_t y, const char *label, uint16_t lc, const tpat_t *p
         int32_t x = 54 + j * 11;
         int i = bar * 16 + j;
         step_t w;
-        const step_t *st = &w, *own = pat_st(&pats, a, i % (a->len ? a->len : 1));
+        const step_t *st = &w, *own = pat_st(&pats, a, i % (tp_len(a) ? tp_len(a) : 1));
         uint16_t c;
         if (p)
-            st = pat_st(&pats, p, i % (p->len ? p->len : 1));
+            st = pat_st(&pats, p, i % (tp_len(p) ? tp_len(p) : 1));
         else
             weave_step(&pats, a, ka, b, kb, rule, (uint32_t)i, &w);
         c = step_empty(st) ? K_PANEL : p ? (p == a ? ca : cb) : memcmp(&w, own, sizeof w) ? cb : ca;
@@ -7759,7 +7763,7 @@ static void draw_weave(void)
     {
         const tpat_t *a = tpat(trk), *b = &pats.pat[f - 1][wv_pat(trk)];
         uint16_t ca = trk_ink(trk), cb = f - 1 == trk || trk_ink(f - 1) == ca ? K_TEXT : trk_ink(f - 1);
-        int ka = wv_kind(trk), kb = wv_kind(f - 1), la = a->len > b->len ? a->len : b->len;
+        int ka = wv_kind(trk), kb = wv_kind(f - 1), la = tp_len(a) > tp_len(b) ? tp_len(a) : tp_len(b);
         int nb = (la + 15) / 16, bar = ui.bar < nb ? ui.bar : nb - 1;
         /* (large type: the rows 12 apart in the shorter band, the status line under them) */
         weave_row(LY(44, 20), an, K_DIM, a, a, b, ka, kb, r, ca, cb, bar);
@@ -7818,44 +7822,44 @@ static void draw_weave_play(void)
 }
 /* the MOD page: the lane picked as it plays over the pattern's steps (a glide's line, a step's stairs; its values dots,
  * the held step outlined, the keys' 16 steps shaded, the playhead), its name and kind above, the pattern below */
-static void mod_curve(const lane_t *L, int len, int v0, int16_t *out)   /* each step's value as it plays (-1 none) */
+static void mod_curve(const lane_t *L, const uint8_t *val, int len, int v0, int16_t *out)   /* each step's value as it plays (-1 none) */
 {
     int last = -1, lv = v0;
     for (int s = 0, q; s < len; s++) {
-        if (L->val[s] != LOCK_NONE) {
-            out[s] = (int16_t)(lv = L->val[s]);
+        if (val[s] != LOCK_NONE) {
+            out[s] = (int16_t)(lv = val[s]);
             last = s;
             continue;
         }
-        for (q = s + 1; q < len && L->val[q] == LOCK_NONE; q++)
+        for (q = s + 1; q < len && val[q] == LOCK_NONE; q++)
             ;
         if (!lane_glide(L) || q >= len)              /* a step lane, or past the last value: held (none before) */
             out[s] = (int16_t)(last >= 0 ? lv : -1);
         else if (last < 0)                           /* moving to the first value, from where the target is */
-            out[s] = (int16_t)(v0 + (int)((float)(L->val[q] - v0) * lane_curve(lane_shape(L), (float)s / (float)q)));
+            out[s] = (int16_t)(v0 + (int)((float)(val[q] - v0) * lane_curve(lane_shape(L), (float)s / (float)q)));
         else
-            out[s] = (int16_t)(lv + (int)((float)(L->val[q] - lv) * lane_curve(lane_shape(L), (float)(s - last) /
+            out[s] = (int16_t)(lv + (int)((float)(val[q] - lv) * lane_curve(lane_shape(L), (float)(s - last) /
                                                                                    (float)(q - last))));
     }
 }
 /* a moving lane's value at p (steps, a step's centre at its index: between them, in its shape; mod_curve's) */
-static float mod_curve_at(const lane_t *L, int len, int v0, float p)
+static float mod_curve_at(const lane_t *L, const uint8_t *val, int len, int v0, float p)
 {
     int a, q, la;
     float va;
     if (p < 0.0f)
         p = 0.0f;
     a = (int)p;
-    for (la = a; la >= 0 && L->val[la] == LOCK_NONE; la--)
+    for (la = a; la >= 0 && val[la] == LOCK_NONE; la--)
         ;
-    for (q = a + 1; q < len && L->val[q] == LOCK_NONE; q++)
+    for (q = a + 1; q < len && val[q] == LOCK_NONE; q++)
         ;
-    va = la >= 0 ? (float)L->val[la] : (float)v0;
+    va = la >= 0 ? (float)val[la] : (float)v0;
     if (q >= len)                                    /* (past the last value: held) */
         return va;
     if (la < 0)
         la = 0;
-    return va + ((float)L->val[q] - va) * lane_curve(lane_shape(L), (p - (float)la) / (float)(q - la));
+    return va + ((float)val[q] - va) * lane_curve(lane_shape(L), (p - (float)la) / (float)(q - la));
 }
 /* the pattern's length in bars ("32 bars", "1 bar"), else beats ("3 beats"), else sixteenths */
 static void mod_len_text(int six, char *t)
@@ -7886,22 +7890,24 @@ static void draw_mod(void)
     uint8_t ix[NMODL];
     const int pt = mod_pat_now(), n = mod_lanes_now(ix), l = mod_lane_now();
     const modpat_t *mp = &pats.mod[pt];
-    const int len = mp->len < 1 ? 1 : mp->len > NSTEP ? NSTEP : mp->len, pos = playing() && seq.mod_pat == pt ? seq.mod_pos : -1;
+    const int len = md_len(mp) < 1 ? 1 : md_len(mp) > MOD_STEPS ? MOD_STEPS : md_len(mp), pos = playing() && seq.mod_pat == pt ? seq.mod_pos : -1;
     const int six = mod_scale_six(mp->scale);
     const lane_t *L = l >= 0 ? &pats.lane[l] : 0;
     const int tg = L ? lane_mod_tgt(L) : 0, v0 = L ? mod_val(tg, L->param) : 0;
     const int32_t gx = 8, gw = 224, gy = LY(20, 18), fy = MAIN_H - F_CAP->h - 1, gh = fy - gy - 7;
     uint32_t h = hash_u(hash_u(2166136261u, 0x4Du), (uint32_t)pt | (uint32_t)(l + 1) << 4 | (uint32_t)len << 12 |
                                           (uint32_t)(pos + 1) << 20 | (uint32_t)ui.bar << 28);
-    int16_t cv[NSTEP];
+    int16_t cv[MOD_STEPS];
+    uint8_t mv[MOD_STEPS];                           /* (the lane's values, its pages' lanes together) */
     char t[40];
+    for (int i = 0; i < MOD_STEPS; i++)
+        mv[i] = L ? (uint8_t)mod_val_at(pats.lane, l, i) : LOCK_NONE;
     h = hash_u(h, (uint32_t)ui.held | (uint32_t)n << 16 | (uint32_t)v0 << 20 | (uint32_t)mp->scale << 28);
     h = hash_u(h, (uint32_t)ui.mod_tap | (uint32_t)ui.mod_tap_l << 8);
     h = hash_u(h, (uint32_t)pats.scene_mod[cur_scene()] | (uint32_t)(L ? L->pat : 0) << 8 | (uint32_t)ui.mod_learn << 16 |
                       (uint32_t)ui.mod_lane << 24);
-    for (int i = 0; L && i < NSTEP; i += 4)
-        h = hash_u(h, (uint32_t)L->val[i] | (uint32_t)L->val[i + 1] << 8 | (uint32_t)L->val[i + 2] << 16 |
-                          (uint32_t)L->val[i + 3] << 24);
+    for (int i = 0; L && i < MOD_STEPS; i += 4)
+        h = hash_u(h, (uint32_t)mv[i] | (uint32_t)mv[i + 1] << 8 | (uint32_t)mv[i + 2] << 16 | (uint32_t)mv[i + 3] << 24);
     if (!begin_main(h))
         return;
     if (mod_none()) {                                /* the scene plays none: what to do */
@@ -7935,7 +7941,7 @@ static void draw_mod(void)
         int b0 = ui.bar * 16 < len ? ui.bar * 16 : 0, b1 = b0 + 16 < len ? b0 + 16 : len;
         cv_rect(gx + gw * b0 / len, gy + gh + 5, gw * b1 / len - gw * b0 / len, 2, K_DIM);
     }
-    mod_curve(L, len, v0, cv);
+    mod_curve(L, mv, len, v0, cv);
     {
         const int lo = mod_lo(tg, L->param), hi = mod_hi(tg, L->param), span = hi > lo ? hi - lo : 1;
         float px = -1.0f, py = 0.0f;
@@ -7951,7 +7957,7 @@ static void draw_mod(void)
                     float qx = px, qy = py;
                     for (float sx = px + 2.0f; qx < x; sx += 2.0f) {
                         const float ex = sx < x ? sx : x, p = (ex - (float)gx) * (float)len / (float)gw - 0.5f;
-                        const float ey = ex < x ? (float)(gy + gh) - (fm_clampf(mod_curve_at(L, len, v0, p), (float)lo,
+                        const float ey = ex < x ? (float)(gy + gh) - (fm_clampf(mod_curve_at(L, mv, len, v0, p), (float)lo,
                                                                                 (float)hi) - (float)lo) * (float)gh /
                                                                        (float)span
                                                 : y;
@@ -7974,9 +7980,9 @@ static void draw_mod(void)
             const int32_t x0 = gx + gw * s / len, x1 = gx + gw * (s + 1) / len;
             if (s / 16 == ui.bar && (ui.held ? ui.held >> (s % 16) & 1u : s == mod_tap_step(l)))
                 cv_frame(x0, gy - 3, x1 - x0 > 3 ? x1 - x0 : 3, gh + 6, 1, K_SEL, K_BG);
-            if (L->val[s] != LOCK_NONE)
+            if (mv[s] != LOCK_NONE)
                 cv_dotf((float)gx + ((float)s + 0.5f) * (float)gw / (float)len,
-                        (float)(gy + gh) - (float)(clampi(L->val[s], lo, hi) - lo) * (float)gh / (float)span,
+                        (float)(gy + gh) - (float)(clampi(mv[s], lo, hi) - lo) * (float)gh / (float)span,
                         len > 32 ? 1.6f : 2.4f, K_TEXT);
         }
     }
