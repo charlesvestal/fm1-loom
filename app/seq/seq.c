@@ -3438,6 +3438,26 @@ static void keys_all_off(seq_t *s, int t, const seq_sink_t *o)
     pl->nsroll = 0;
     pl->sroll_to_next = NEVER;
 }
+/* the keys held on track t let go as if lifted (a track left, a USB keyboard gone; KQ_LETGO): a held arp plays on,
+ * and an arp on the steps; the rest end as a key's release ends them (keys_all_off, the transport's stop, ended every
+ * arp: a tester's, at a turn of ALGORITHM, 2026-12-04) */
+static void keys_let_go(seq_t *s, int t, const seq_sink_t *o)
+{
+    player_t *pl = &s->player[t];
+    for (int i = 0; i < NDRUM; i++)
+        if (pl->drums_down >> i & 1u) {
+            if (o->drum_off)
+                o->drum_off(o->ctx, t, i);
+            midi_off(s, t, GM_DRUM[i], o);
+        }
+    pl->drums_down = 0;
+    for (int n = 1; n < 128; n++)
+        if (pl->phys[n >> 5] >> (n & 31) & 1u)
+            key_in(s, t, n, 0, 1, 0, o);
+    for (int w = 0; w < 4; w++)
+        pl->phys[w] = 0;
+    pl->nphys = 0;
+}
 
 /* a key on the BRAIN track: the keys held are the chord (the lowest its root); the link track plays the key as
  * pressed */
@@ -3481,7 +3501,7 @@ static void punch_in(seq_t *s, int fx, int on, int tgt)
 }
 
 /* the main loop's keys, played here */
-enum { KQ_KEY, KQ_ALLOFF, KQ_BRAIN, KQ_PUNCH, KQ_MIDI, KQ_FLUSH };
+enum { KQ_KEY, KQ_ALLOFF, KQ_BRAIN, KQ_PUNCH, KQ_MIDI, KQ_FLUSH, KQ_LETGO };
 static void key_queue(seq_t *s, int kind, int trk, int note, int on, int vel)
 {
     uint8_t w = s->kq_w, n = (uint8_t)((w + 1) & 31);
@@ -3508,6 +3528,7 @@ static void keys_play(seq_t *s, const seq_sink_t *o)
             s->quiet = 0;
             break;
         case KQ_ALLOFF: if (trk < NTRK) keys_all_off(s, trk, o); break;
+        case KQ_LETGO: if (trk < NTRK) keys_let_go(s, trk, o); break;
         case KQ_BRAIN: brain_key_in(s, note, on, o); break;
         case KQ_PUNCH: punch_in(s, note, on, trk == 15 ? -1 : trk); break;
         case KQ_FLUSH: midi_flush(s, o); break;
@@ -4341,6 +4362,7 @@ void seq_cue_pattern(seq_t *s, int trk, int pat)
 void seq_key(seq_t *s, int trk, int note, int on, int vel) { key_queue(s, KQ_KEY, trk, note, on, vel); }
 void seq_key_midi(seq_t *s, int trk, int note, int on, int vel) { key_queue(s, KQ_MIDI, trk, note, on, vel); }
 void seq_key_all_off(seq_t *s, int trk) { key_queue(s, KQ_ALLOFF, trk, 0, 0, 0); }
+void seq_keys_let_go(seq_t *s, int trk) { key_queue(s, KQ_LETGO, trk, 0, 0, 0); }
 void seq_midi_notes_off(seq_t *s) { key_queue(s, KQ_FLUSH, 0, 0, 0, 0); }
 void seq_brain_key(seq_t *s, int note, int on) { key_queue(s, KQ_BRAIN, AUX_BRAIN, note, on, 0); }
 

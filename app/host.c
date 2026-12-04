@@ -653,6 +653,10 @@ int app_expect(const char *what, int *got)
             *got |= pats.scene[i].used << i;
     else if (!strcmp(what, "voices"))
         *got = eng_voices;
+    else if (!strncmp(what, "held", 4) && isnum(what + 4) && atoi(what + 4) >= 1 && atoi(what + 4) <= NTRK) {
+        *got = synth_held_trk(SY, atoi(what + 4) - 1);   /* heldT: track T's synth voices held (synth.c) */
+    } else if (!strncmp(what, "arp", 3) && isnum(what + 3) && atoi(what + 3) >= 1 && atoi(what + 3) <= NTRK)
+        *got = seq.player[atoi(what + 3) - 1].nheld;   /* arpT: the notes track T's arp holds (0: none, it stopped) */
     else if (!strcmp(what, "drumhits"))             /* the kit's hits so far (sequenced and played) */
         *got = (int)host_drum_hits;
     else if (!strcmp(what, "kitsilent"))            /* the kit tracks with no drum unit: bit t-1 for track t */

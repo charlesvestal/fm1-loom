@@ -409,6 +409,9 @@ void synth_tempo(synth_t *s, float bpm);
 /* notes: tag identifies a note for its off (the sequencer uses the step, the keys the key) */
 void synth_note_on(synth_t *s, int trk, int note, int vel, int glide_ms, uint32_t tag);
 void synth_note_off(synth_t *s, int trk, uint32_t tag);
+#ifdef PLAT_HOST
+int synth_held_trk(const synth_t *s, int trk);
+#endif
 void synth_all_off(synth_t *s, int trk);            /* -1: every track (panic) */
 void synth_cut(synth_t *s);                         /* every voice silent at once, its state cleared (the engine's
                                                      * recovery from a NaN in the mix) */

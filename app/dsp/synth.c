@@ -3088,6 +3088,18 @@ void synth_cut(synth_t *s)
         eng_init(v);                             /* (o[]: the engine's state; a crossfade's cache free) */
     }
 }
+#ifdef PLAT_HOST
+int synth_held_trk(const synth_t *s, int trk)    /* (the simulator's heldT) track trk's voices held: a key or a step
+                                                  * down, or waiting to be once a steal ends */
+{
+    int n = 0;
+    for (int i = 0; i < NVOICE; i++) {
+        const voice_t *v = &s->v[i];
+        n += v->trk == trk && v_sounding(v) && (v->steal_phase == 1 ? v->pend_held : v->held);
+    }
+    return n;
+}
+#endif
 void synth_all_off(synth_t *s, int trk)
 {
     int i;

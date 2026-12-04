@@ -1,0 +1,45 @@
+# a track left with ALGORITHM lets its keys go as if they were lifted: a held (latched) arp plays on (it stopped: a
+# tester's, 2026-12-04), an arp whose keys were still down stops as at their release, and a note held on a track with
+# no player ends (nothing stuck)
+wait 300
+bpm 120
+turn ALGO 1
+expect trk 2
+param 2 player 1
+param 2 p4 1
+tap EDIT
+tap PLAY
+wait 200
+key w0 down
+key w2 down
+wait 300
+key w0 up
+key w2 up
+wait 200
+expect arp2 2
+turn ALGO 1
+expect trk 3
+wait 500
+expect arp2 2
+# hold off: the arp's keys still down when the track is left, so it stops
+turn ALGO -1
+expect trk 2
+param 2 p4 0
+wait 100
+key w4 down
+wait 300
+expect arp2 1
+turn ALGO 1
+wait 100
+expect arp2 0
+key w4 up
+# T3, no player: a note held when the track is left ends
+key w0 down
+wait 100
+turn ALGO 1
+expect trk 4
+wait 300
+key w0 up
+wait 300
+expect keysheld 0
+tap PLAY
