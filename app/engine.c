@@ -943,13 +943,15 @@ static void perf_tick(uint32_t n)
     vib = fm_sin_turns(vib_ph);
     for (t = 0; t < NTRK; t++) {
         perf_t *p = synth_perf(SY, t);
-        int drum = eng_drum[t], slice = epar[t][TP_ENGINE] == EG_SLICE, perc = drum || slice;
+        int drum = eng_drum[t], slice = epar[t][TP_ENGINE] == EG_SLICE, perc = drum || seq_is_perc(&seq, t);
         uint32_t m = perc ? punch_d : punch_m;
         int mute = (int)((m >> PX_MUTE) & 1u), pan_on = (int)((m >> PX_PAN) & 1u);
         int filt = (int)((m >> PX_WARBLE) & 1u), tail = (int)((m >> PX_RING) & 1u), pan;
-        int up = slice && (seq_punch_mask(&seq, t) >> PX_OCTAVE & 1u);   /* a slice track's octave: up, as the
-                                                                         * drums (its note picks the slice) */
-        p->pitch_c = (int16_t)(bend_c[t] + (up ? 1200 : 0) +
+        int oct = !drum && (perc || slice) && (seq_punch_mask(&seq, t) >> PX_OCTAVE & 1u);   /* the octave by its
+                                                                 * pitch: a drums group track up, as the drums; a slice
+                                                                 * track in the melodic group down (its note picks the
+                                                                 * slice: never moved) */
+        p->pitch_c = (int16_t)(bend_c[t] + (oct ? (perc ? 1200 : -1200) : 0) +
                                (filt ? (int)(vib * (perc ? PUNCH_VIB_DRUM : PUNCH_VIB_MEL)) : 0));
         p->cut = 0;
         p->hp = (uint8_t)(drum && filt ? PUNCH_HP : 0);
@@ -1463,6 +1465,9 @@ static void metro_tick(uint32_t n)
 /* the drum tracks (the first core's: render_sub), each kit's pair into perc and its sends into d1, d2 (s1, s2: the
  * voices come after; this stretch's master output while the melodic filter runs, the voices' sends filtered apart);
  * the drums' filter on them all (master_group_filter: the pair and the sends, as one); the metronome after it */
+static int8_t dg_ord[NVOICE];                      /* the drums group's synth voices this stretch (render_sub), on the
+                                                    * first core before the drums' filter: a slice track's break */
+static int dg_n;
 static void render_drums(uint32_t n, float *d1, float *d2)
 {
     int t;
@@ -1504,6 +1509,8 @@ static void render_drums(uint32_t n, float *d1, float *d2)
         meter(t, tl, tr, g * gl, g * gr, n);
         eng_prof_drum[t] += plat_cycles() - pt1;
     }
+    for (int k = 0; k < dg_n; k++)                        /* the drums group's synth tracks, into the drums' sum */
+        synth_render_on(SY, 0, dg_ord[k], dg_ord[k] + 1, perc_l, perc_r, d1, d2, n);
     if (master_group_on(MST, MF_DRUMS)) {
         PROF_T(pg);
         DSP_FAR(master_group_filter)(MST, MF_DRUMS, perc_l, perc_r, d1, d2, n);
@@ -1649,9 +1656,24 @@ static void render_sub(uint32_t n, uint32_t at)
 #endif
     synth_conductor(seq.brain_key, BRAIN_SCALE[seq.brain_scale % NBS], seq.brain_chord);   /* (tartan's in key and
                                                            * conductor chords) */
-    synth_prepare(SY, n);                                 /* the shared per-chunk values, before either core renders */
-    ws_n = synth_order(SY, ws_ord);
-    synth_idle(SY, ws_ord, ws_n, n);                      /* (the silent voices: moved on here, not taken) */
+    {
+        uint32_t dm = 0;                                  /* the synth tracks in the drums group (seq: a slice track's) */
+        for (t = 0; t < NTRK; t++)
+            dm |= (uint32_t)(!eng_drum[t] && seq_is_perc(&seq, t)) << t;
+        synth_drum_tracks(SY, dm);
+        synth_prepare(SY, n);                             /* the shared per-chunk values, before either core renders */
+        ws_n = synth_order(SY, ws_ord);
+        synth_idle(SY, ws_ord, ws_n, n);                  /* (the silent voices: moved on here, not taken) */
+        dg_n = 0;
+        for (i = k = 0; i < ws_n; i++) {                  /* the drums group's out of the cores' queue: the first core's */
+            const int vt = synth_voice_trk(SY, ws_ord[i]);
+            if (vt >= 0 && vt < NTRK && (dm >> vt & 1u))
+                dg_ord[dg_n++] = ws_ord[i];
+            else
+                ws_ord[k++] = ws_ord[i];
+        }
+        ws_n = k;
+    }
     ws_a = ws_b = 0;
     plat_cpu2_sync();
     c2_chained = 0;

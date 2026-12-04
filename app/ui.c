@@ -3335,7 +3335,7 @@ static void knob_do(int k, int32_t e)
                   k == 1 ? clampi(wv_pat(trk) + (e > 0 ? 1 : -1), 0, NPATT - 1) : -1,
                   k == 2 ? clampi(wv_rule(trk) + (e > 0 ? 1 : -1), 0, NWV - 1) : -1);
         if (k == 3 && wv_from(trk)) {            /* PLAYS: always, or only on the WEAVE track */
-            proj.trk[trk].rsv[3] = e > 0 ? 1 : 0;
+            proj.trk[trk].rsv[3] = (uint8_t)((proj.trk[trk].rsv[3] & ~1u) | (e > 0));
             weave_set(trk, -1, -1, -1);          /* (applied, marked unsaved) */
         }
         return;
@@ -3361,6 +3361,15 @@ static void knob_do(int k, int32_t e)
     }
     if (is_aux(trk) && ui.page != P_MIX) {
         aux_knob(trk, k, e);
+        return;
+    }
+    if (ui.page == P_PLAY2 && k == 0 && grp_knob(trk)) {   /* GROUP: drums or melodic (trk_drums) */
+        const int d = e > 0;
+        if (d != trk_drums(trk)) {
+            proj.trk[trk].rsv[3] = (uint8_t)((proj.trk[trk].rsv[3] & ~(3u << GRP_SHIFT)) | (d ? 1u : 2u) << GRP_SHIFT);
+            say("GROUP", d ? "drums" : "melodic");
+            mark_dirty();
+        }
         return;
     }
     p = tp_page_param(ui.page, k, trk);
@@ -6209,6 +6218,8 @@ void ui_frame(void)
         ui.bar = ui.bar_want = (uint8_t)(eng_step[sel_trk()] / 16);
         ui.bar_cut = 0xFF;
     }
+    for (int t = 0; t < NTRK; t++)               /* each synth track's group for the sequencer and the engine */
+        seq.t[t].perc = (uint8_t)(proj.trk[t].rsv[3] >> GRP_SHIFT & 3u);
     if (pat_no_room) {                           /* a step written with no page free (pattern.c pat_stw): it went nowhere */
         pat_no_room = 0;
         say_no("NO ROOM", "the patterns are full");

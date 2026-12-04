@@ -3902,6 +3902,22 @@ static void t_mod_pages(void)
     CHECK(lane_count(P.lane) == 0);
     printf("ok %s\n", cur);
 }
+/* a track's group (Play 2's GROUP, seq_trk_t perc): a kit drums; a slice track drums by its engine; set, either way */
+static void t_groups(void)
+{
+    cur = "groups";
+    reset();
+    par[1][TP_ENGINE] = EG_SLICE;
+    par[2][TP_ENGINE] = EG_DRUMLINE;
+    CHECK(!seq_is_perc(&S, 0) && seq_is_perc(&S, 1) && seq_is_perc(&S, 2));
+    CHECK(punch_group_of(&S, 1) == 0 && punch_group_of(&S, 0) == 1);
+    S.t[1].perc = 2;                                 /* the slice track melodic, a knit drums */
+    S.t[0].perc = 1;
+    CHECK(seq_is_perc(&S, 0) && !seq_is_perc(&S, 1) && punch_group_of(&S, 1) == 1);
+    S.t[2].perc = 2;                                 /* (a kit stays drums) */
+    CHECK(seq_is_perc(&S, 2));
+    printf("ok %s\n", cur);
+}
 static void t_mod_glide(void)
 {
     int k;
@@ -4396,6 +4412,7 @@ static void t_mod_master(void)
 int main(void)
 {
     t_mod_glide();
+    t_groups();
     t_mod_pages();
     t_slice_custom_lanes();
     t_cuts_lanes();

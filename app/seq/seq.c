@@ -287,10 +287,15 @@ static const step_t *weave_at(seq_t *s, int t, const tpat_t *tp, int p)
 }
 static int is_drum(const seq_t *s, int t) { return t < NTRK && s->par[t][TP_ENGINE] == EG_DRUMLINE; }
 static int is_slice(const seq_t *s, int t) { return t < NTRK && s->par[t][TP_ENGINE] == EG_SLICE; }
-/* a percussive track for the throws: the kit, or a slice track (a break's parts). A slice track plays notes (a
- * note picks a slice) but takes the drums' throws: their octave, the drum fills on its own slices (fill_slices),
- * an octave up (the engine raises its pitch: the note would pick another slice) */
-static int is_perc(const seq_t *s, int t) { return is_drum(s, t) || is_slice(s, t); }
+/* a percussive track for the throws: the kit, or a synth track in the drums group (Play 2's GROUP; a slice track's
+ * default: a break's parts). It plays notes (a slice track's pick slices) but takes the drums' throws: their octave
+ * (the engine raises its pitch: a note moved would pick another slice), the drum fills (a slice track's on its own
+ * slices: fill_slices) */
+static int is_perc(const seq_t *s, int t)
+{
+    return is_drum(s, t) || (t < NTRK && (s->t[t].perc == 1 || (s->t[t].perc != 2 && is_slice(s, t))));
+}
+int seq_is_perc(const seq_t *s, int trk) { return is_perc(s, trk); }
 static int ts_halves(const tpat_t *p) { return TS_HALVES[p->scale < NTS ? p->scale : TS_1]; }
 
 float seq_tempo(const seq_t *s) { return s->ext ? s->ext_bpm : s->bpm; }
@@ -854,7 +859,8 @@ static int step_note(seq_t *s, int t, int note, int tv)
         note = brain_note(s, t, note);
     if (tv >= 2)
         note = tonal(s, t, note, tv);
-    if (fx_on(s, t, PX_OCTAVE) && !is_slice(s, t))   /* (a slice track: up, the engine's pitch) */
+    if (fx_on(s, t, PX_OCTAVE) && !is_slice(s, t) && !is_perc(s, t))   /* (a slice track, a drums group track: the
+                                                      * engine's pitch: up in the drums, a slice track down in the melodic) */
         note -= 12;
     return clamp_note(note);
 }
@@ -3655,7 +3661,7 @@ static void punch_update(seq_t *s, const seq_sink_t *o)
         }
         if (fl) {
             int kind = fx_on(s, t, PX_BUILD) ? 1 : fx_on(s, t, PX_FLOOR) ? 2 : 3;
-            if (!tr->fill_on && is_slice(s, t))
+            if (!tr->fill_on && is_slice(s, t) && is_perc(s, t))   /* (a slice track in the melodic group: its notes) */
                 fill_slices(s, t);
             else if (!tr->fill_on && !is_drum(s, t))
                 fill_collect(s, t);

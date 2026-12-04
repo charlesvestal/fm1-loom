@@ -81,13 +81,13 @@ tap HOME
 param 3 2 3
 tap SEL
 wait 400
-said , 1 of 19
+said , 1 of 20
 tap HOME
 param 3 2 4
 wait 20
 tap SEL
 wait 400
-said , 1 of 19
+said , 1 of 20
 tap HOME
 # ---- gone under the user: SLICES (undone here), another engine with a page in its place, another track
 param 3 2 3
