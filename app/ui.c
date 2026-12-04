@@ -1618,6 +1618,10 @@ static void track_select(int t)
             ui.page = (uint8_t)grp_page(g, 0);
     }
     ui.touched = -1;
+    if (is_seqt(t) && ui.bar * 16 >= tpat(t)->len)  /* the bar shown inside the new track's pattern (its last): one
+                                                 * past its end wrote steps there and made it longer, unasked (a
+                                                 * tester's T2 grew to 32 from T1's bar 2, 2026-12-04) */
+        ui.bar = (uint8_t)((tpat(t)->len - 1) / 16);
     if (ui.rec_armed)
         step_rec_start();
     if (ui.dsound >= DL_NSOUND)

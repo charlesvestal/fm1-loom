@@ -556,7 +556,14 @@ int app_expect(const char *what, int *got)
         *got = seq.send_notes;
     else if (!strcmp(what, "clock"))                /* Setup's CLOCK: SEQ_CLK_* (0 internal, 1 send, 2 receive) */
         *got = seq.clock;
-    else if (!strcmp(what, "pat2"))                 /* track 2's pattern in the scene playing, from 1 */
+    else if (!strcmp(what, "bar"))                  /* the bar Steps shows, from 1 */
+        *got = ui.bar + 1;
+    else if (!strncmp(what, "plen", 4) && isnum(what + 4)) {   /* plenT: track T's pattern's length in steps */
+        int t = atoi(what + 4) - 1;
+        if (t < 0 || t >= NSEQT)
+            return 0;
+        *got = tpat(t)->len;
+    } else if (!strcmp(what, "pat2"))               /* track 2's pattern in the scene playing, from 1 */
         *got = pats.scene[seq.scene % NSCENE].pat[1] + 1;
     else if (!strncmp(what, "spat", 4) && strchr(what, '.')) {   /* spatS.T: scene S's pattern for track T, both
                                                      * from 1 */
