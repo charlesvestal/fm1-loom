@@ -5,17 +5,18 @@ heat 96 and ecstasy 121 a bar each; choke two bars at 138: labelled 69, half-tim
 dust comes from tape (the rules: tools/presets/knit.py)."""
 from lib import P, smp
 
-# its sound in a new project: the classic break in eight, as it was played
-P("breaks", "loop", "slice", knobs=dict(sample=smp("classic"), slices=1, pitch=64, gate=127), volume=118,
+# its sound in a new project: the classic break in eight, as it was played. The loops play mono, each slice
+# cutting the last (poly let full-gate slices pile up: a tester's "messy", 2026-12-04)
+P("breaks", "loop", "slice", knobs=dict(sample=smp("classic"), slices=1, pitch=64, gate=127), mode="mono", volume=118,
   filter=("lp12", 127, 0, 64, 0), fx1=("tape", 20, 80, 127), genres=("lofi", "house", "dnb"))
 # heat: tight and bright, for house and garage
-P("heat", "loop", "slice", knobs=dict(sample=smp("heat"), slices=1, pitch=64, gate=127), volume=118,
+P("heat", "loop", "slice", knobs=dict(sample=smp("heat"), slices=1, pitch=64, gate=127), mode="mono", volume=118,
   filter=("lp12", 127, 0, 64, 0), genres=("house", "garage"))
 # choke: slow and heavy, the lo-fi loop, deep in the tape
-P("choke", "loop", "slice", knobs=dict(sample=smp("choke"), slices=1, pitch=64, gate=127), volume=120,
+P("choke", "loop", "slice", knobs=dict(sample=smp("choke"), slices=1, pitch=64, gate=127), mode="mono", volume=120,
   filter=("lp12", 96, 0, 64, 0), fx1=("tape", 60, 50, 127), genres=("lofi",))
 # ecstasy: four to the floor's cousin, open hats
-P("ecstasy", "loop", "slice", knobs=dict(sample=smp("ecstasy"), slices=1, pitch=64, gate=127), volume=118,
+P("ecstasy", "loop", "slice", knobs=dict(sample=smp("ecstasy"), slices=1, pitch=64, gate=127), mode="mono", volume=118,
   filter=("lp12", 127, 0, 64, 0), genres=("house",))
 # the jungle chop: classic in sixteenths, a little driven, each slice cutting the last
 P("jungle", "loop", "slice", knobs=dict(sample=smp("classic"), slices=2, pitch=64, gate=116), mode="mono", volume=124,
@@ -27,10 +28,10 @@ P("roller", "loop", "slice", knobs=dict(sample=smp("choke"), slices=2, pitch=64,
 P("two step", "loop", "slice", knobs=dict(sample=smp("choke"), slices=2, pitch=64, gate=88), mode="mono", volume=120,
   filter=("lp12", 120, 0, 64, 0), sends=(15, 0), genres=("garage",))
 # the dusty loop: ecstasy three semitones down, dull, wobbling tape
-P("dusty loop", "loop", "slice", knobs=dict(sample=smp("ecstasy"), slices=1, pitch=61, gate=127), volume=127,
+P("dusty loop", "loop", "slice", knobs=dict(sample=smp("ecstasy"), slices=1, pitch=61, gate=127), mode="mono", volume=127,
   filter=("lp12", 90, 0, 64, 0), fx1=("tape", 80, 40, 127), genres=("lofi",))
 # the half-time break: classic an octave down, dark, for the slow half of a DnB tune
-P("half time", "loop", "slice", knobs=dict(sample=smp("classic"), slices=1, pitch=52, gate=127), volume=124,
+P("half time", "loop", "slice", knobs=dict(sample=smp("classic"), slices=1, pitch=52, gate=127), mode="mono", volume=124,
   filter=("lp24", 90, 5, 64, 0), fx1=("tape", 40, 60, 127), genres=("dnb", "lofi"))
 # the hits: classic's eighths one at a time, short, to play as a kit
 P("hits", "drum", "slice", knobs=dict(sample=smp("classic"), slices=1, pitch=64, gate=48), volume=124,

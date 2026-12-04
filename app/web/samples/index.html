@@ -325,6 +325,7 @@ function foot() {
     : `${items.filter((x) => !isWt(x)).length} sample${items.filter((x) => !isWt(x)).length === 1 ? "" : "s"}` +
       (items.some(isWt) ? `, ${items.filter(isWt).length} wavetable${items.filter(isWt).length === 1 ? "" : "s"}` : "") +
       `, ${KB(plan.used)} of ${KB(BANK_MAX_DATA)}` +
+      (fset.length ? " (LOOM-8's own sounds take 86 KB of it)" : "") +   // (a tester took a full bank for a bad install)
       (plan.chose && items.some((it) => !it.adpcm && !it.rate) ? `; new samples at ${(plan.chose / 1000).toFixed(plan.chose % 1000 ? 1 : 0)} kHz.` : ".");
   const ch = readOk && changed();
   $("send").disabled = busy || !ch;

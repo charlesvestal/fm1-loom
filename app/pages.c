@@ -2660,8 +2660,10 @@ static void page_tag(char *t)
         if (ui.lockpg) {
             int lp = ui.lockpg - 1;
             e = num_s((uint32_t)step_shown(ui.held_first) + 1u, s_cat(t + s_len(t), ">step "));
-            if (is_drum(sel_trk()) && (lp == P_ENGINE || lp == P_PLAY || lp == P_ENV || lp == P_FILTER))
-                e = s_cat(s_cat(e, ">"), DL_SOUND_NAME[ui.dsound % DL_NSOUND]);   /* the key the locks reach */
+            if (is_drum(sel_trk()) && (lp == P_ENGINE || lp == P_SUB || lp == P_PLAY || lp == P_PLAY2 || lp == P_ENV ||
+                                       lp == P_FILTER || lp == P_SENDS))
+                e = s_cat(s_cat(e, ">"), DL_SOUND_NAME[ui.dsound % DL_NSOUND]);   /* the key the locks reach (its
+                                                      * sends too: on a step with two sounds, PRESETS picks) */
             s_cat(s_cat(e, ">"), page_name_of(lp, sel_trk()));
         } else if (ui.held & (ui.held - 1u))     /* several held: how many (the knobs show the first's values) */
             s_cat(num_s((uint32_t)__builtin_popcount(ui.held), s_cat(t + s_len(t), ">")), " steps");
@@ -2679,7 +2681,9 @@ static void page_tag(char *t)
                                              : DL_SOUND_NAME[ui.dsound % DL_NSOUND]);
         break;
     case P_SENDS:
-        s_cat(s_cat(t, TRACK_NAME[inst_trk()]), ">sends");
+        e = s_cat(s_cat(t, TRACK_NAME[inst_trk()]), ">sends");
+        if (is_drum(inst_trk()))                     /* a kit's sends are its keys': the one shown */
+            s_cat(s_cat(e, ">"), DL_SOUND_NAME[ui.dsound % DL_NSOUND]);
         break;
     case P_CHARACTER: case P_INSERT: case P_FX1: case P_FX2: case P_MASTER2: {   /* T2>drive, FX II>reverb>hall */
         uint8_t mp[NTP];
@@ -2826,11 +2830,12 @@ static void page_footer(char *t)
         return;
     }
     if (rec_settings()) {                            /* REC held: its knobs, and step record */
-        s_cat(t, playing() ? "KNOBS set up recording|KEYS record" : "KNOBS set up recording|PLAY record");
+        s_cat(t, playing() ? "KNOBS set up recording|KEYS record|PLAY keep recording"   /* (REC + PLAY: it stays on) */
+                           : "KNOBS set up recording|PLAY record");
         return;
     }
     if ((ui.btn >> B_REC & 1u) && !home_held()) {   /* (playing, a sound page: the knobs record) */
-        s_cat(t, "KNOBS record motion|KEYS record notes");
+        s_cat(t, "KNOBS record motion|KEYS notes|PLAY keep recording");
         return;
     }
     if (ui.card) {
@@ -2904,6 +2909,10 @@ static void page_footer(char *t)
             s_cat(t, "BLACK 1-4 jump|hold two to loop|tap twice to loop one");
         else if (ui.btn >> B_SEQ & 1u)
             s_cat(t, is_drum(trk) ? "KEYS choose sound" : "KEYS choose notes|OCT shift octave");
+        else if (ui.page == P_STEPS && tpat(trk)->len > 16)   /* a longer pattern: its other bars (a tester looked
+                                                      * in SEL's list for the second) */
+            s_cat(t, is_drum(trk) ? "WHITE steps|BLACK sound|OCT bars|SEQ hold to choose sound"
+                                  : "WHITE steps|OCT bars|SEQ hold to choose notes");
         else if (is_drum(trk))
             s_cat(t, ui.page == P_BAR ? "WHITE steps|BLACK sound|SEQ hold for bars" : "WHITE steps|BLACK sound|SEQ hold to choose sound");
         else
