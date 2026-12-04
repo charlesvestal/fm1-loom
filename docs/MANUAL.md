@@ -23,6 +23,7 @@ To see it played first, watch the [LOOM-8 video](https://www.youtube.com/watch?v
 - [Saving](#saving)
 - [Export a song](#export-a-song)
 - [Page by page](#page-by-page)
+- [Questions](#questions)
 - [Troubleshooting](#troubleshooting)
 - [Screen reader](#screen-reader)
 
@@ -1493,6 +1494,44 @@ The aux tracks have their own **EDIT** pages:
 - WEAVE has latch.
 - MOD has its Lanes page on **SEQ** and **EDIT** alike.
 - FX I and FX II have the effect's three knobs and the return. Page 2 has hp, lp and the send to FX II.
+
+## Questions
+
+### Is there a chord or scale mode?
+
+Yes, the conductor. Turn **ALGORITHM** to COND to set the song's key and scale and play its chords, and the tracks that follow it move with them. The strum player builds a chord in the key from one key, and tartan's "in key" chords follow the scale. For details, see [Following the conductor](#following-the-conductor).
+
+### Can the arp play the chords I write on steps?
+
+Yes. With the arp on, a step's notes play as an arpeggio for as long as the step lasts. Give the step a longer length for more notes. For details, see [Players](#players).
+
+### Does live recording quantize?
+
+Yes. Hold **REC** while stopped and turn **KNOB 3** (QUANT) to set how far notes are pulled onto the steps, from 0 to 100 %.
+
+### Can it record knob movements?
+
+Yes. While it plays, hold **REC** on a sound page and turn a knob. The motion is recorded for as long as you hold **REC**. To move a knob over many bars instead, use a lane on the MOD track.
+
+### Is there sidechain?
+
+Yes, the pump. Press **GLO**, turn **SELECT** to Master out and turn **KNOB 4**. The whole mix ducks with the kick. Press **SEL** to choose what drives it and how fast it comes back.
+
+### Can I use my own drum samples?
+
+Yes. Use Make a kit on [the samples page](https://charlesvestal.github.io/fm1-loom/samples/) to put your samples on a kit's black keys and save it as a user kit. You can also set any kit key's model to sample and choose a sample there.
+
+### Can I control LOOM-8 from a MIDI controller?
+
+Yes. Notes and CCs come in over USB, Bluetooth and the TRS jack. Each track listens on its own channel (T1 to T8 start on channels 1 to 8), and a CC moves the matching knob. For details, see MIDI in [Mix and master](#mix-and-master).
+
+### Where is the tempo?
+
+Press **HOME** and turn **KNOB 1**. You can also hold **HOME** and turn **SELECT** on any page, or set TEMPO on GLO's Setup list.
+
+### Is LOOM-8 the same as Loom FM-1?
+
+No. Loom FM-1 is a different firmware by another author, with a similar name. LOOM-8 is this one, by Charles Vestal, and its card on The Firmware Hub says LOOM-8.
 
 ## Troubleshooting
 
