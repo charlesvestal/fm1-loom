@@ -2898,8 +2898,9 @@ static void page_footer(char *t)
                 s_cat(t, ui.knote[i] & 0x80 ? "WHITE mute a sound|let go when done" : "WHITE mute a sound|let go to mute the kit");
                 return;
             }
-        s_cat(t, proj.rsv[2] & SCENES_AT_END ? "WHITE cue scene at pattern end|BLACK mute|OCT 1-16, 17-32"
-                                             : "WHITE cue scene, tap twice to jump|BLACK mute|OCT 1-16, 17-32");
+        s_cat(s_cat(t, proj.rsv[2] & SCENES_AT_END ? "WHITE cue scene at pattern end|BLACK mute|ALGO track|OCT "
+                                                   : "WHITE cue scene, tap twice to jump|BLACK mute|ALGO track|OCT "),
+              ui.scene_pg ? "1-16" : "17-32");          /* (the scenes OCT puts on the keys) */
         break;
     case P_SONG:
         s_cat(t, "WHITE add scene|PLAY song|OCT 1-16, 17-32");
@@ -3035,6 +3036,8 @@ static void enc_line(char *t)
         s_cat(t, n > 1 ? "SELECT page|ALGO change engine" : "ALGO change engine");
         return;
     }
+    if (p == P_ARRANGE)                              /* (ALGO track: with its own hints, page_footer) */
+        return;
     if (n > 1)                        /* SELECT names what it turns to where that is the point of the page */
         e = s_cat(t, p == P_CHARACTER ? "SELECT insert 2" : p == P_INSERT ? "SELECT sends" : p == P_SENDS ? "SELECT throws" : p == P_ENV ? "SELECT filter"
                      : p == P_LFO ? "SELECT more knobs" : "SELECT page");
@@ -4279,7 +4282,7 @@ static void draw_arrange(void)
     uint32_t h = hash_u(hash_u(2166136261u, 0xA0u), (uint32_t)sc | (uint32_t)cue << 8 | (uint32_t)playing() << 16 |
                                           (uint32_t)sel_trk() << 20 | (uint32_t)seq.cue_end << 24 |
                                           (uint32_t)ui.scene_pg << 25);
-    h = hash_u(h, (uint32_t)(left + 1) | (uint32_t)(is_seqt(sel_trk()) ? cur_pat(sel_trk()) : 0) << 16);
+    h = hash_u(h, (uint32_t)(left + 1));
     for (int k = 0; k < NKITM; k++)
         h = hash_u(h, seq.kmute[k]);
     a_last = now;
@@ -4327,8 +4330,8 @@ static void draw_arrange(void)
             cv_rect(4, y + 5 - AR_MH, 3, AR_MH, muted ? K_FAINT : trk_ink(tr));
         num_s((uint32_t)pt + 1u, s_cat(t, "P"));
         text_c(37, y - 3, &FONT_XS, t, muted ? K_FAINT : trk_ink(tr));
-        cv_rect(52, y + 3, 88, 2, K_PANEL2);         /* (88 px: "mute" fits before the rule at 168) */
-        int lf, le, bw = 88 * len / NSTEP;
+        cv_rect(52, y + 3, 84, 2, K_PANEL2);         /* (84 px: "mute" fits before the rule at 168) */
+        int lf, le, bw = 84 * len / NSTEP;
         pat_loop(tpat(tr), &lf, &le);
         if (len > 0 && len <= NSTEP) {
             if (lf == 0 && le == len)
@@ -4340,16 +4343,16 @@ static void draw_arrange(void)
         }
         if (playing() && !muted && len > 0) {
             if (lf == 0 && le == len)
-                cv_round(52 + 86 * (pos % len) / (len > 1 ? len - 1 : 1), y + 1, 3, 6, 1, trk_ink(tr));
+                cv_round(52 + 82 * (pos % len) / (len > 1 ? len - 1 : 1), y + 1, 3, 6, 1, trk_ink(tr));
             else                                     /* (inside the loop, repeating) */
                 cv_round(52 + (bw - 3) * (pos % len) / (len > 1 ? len - 1 : 1), y + 1, 3, 6, 1, trk_ink(tr));
         }
         if (muted)
-            cv_text(140, y - 3, &FONT_XS, "mute", K_DIM);
+            cv_text(140, y - 5, &FONT_XS, "mute", K_DIM);   /* (centred on its row's line) */
         else if (tr < NTRK && kit_slot(tr) >= 0 && seq.kmute[kit_slot(tr)]) {   /* its sounds the scene mutes: how many */
             char ko[12];
             s_cat(num_s((uint32_t)__builtin_popcount(seq.kmute[kit_slot(tr)]), ko), " off");
-            cv_text(140, y - 3, &FONT_XS, ko, K_DIM);
+            cv_text(140, y - 5, &FONT_XS, ko, K_DIM);
         }
     }
     {                                                /* the MOD track: the scene's MOD pattern ("-" none), its step */
@@ -4360,33 +4363,18 @@ static void draw_arrange(void)
         if (m) {                                     /* (the whole pattern across the row, as a track's) */
             num_s((uint32_t)m, s_cat(t, "P"));
             text_c(37, y - 3, &FONT_XS, t, muted ? K_FAINT : theme->aux);
-            cv_rect(52, y + 3, 88, 2, muted ? K_LINE : K_DIM);
+            cv_rect(52, y + 3, 84, 2, muted ? K_LINE : K_DIM);
             if (playing() && !muted && seq.mod_pat == m - 1 && ml > 0)
-                cv_round(52 + 86 * (seq.mod_pos % ml) / (ml > 1 ? ml - 1 : 1), y + 1, 3, 6, 1, theme->aux);
+                cv_round(52 + 82 * (seq.mod_pos % ml) / (ml > 1 ? ml - 1 : 1), y + 1, 3, 6, 1, theme->aux);
         } else
             text_c(37, y - 3, &FONT_XS, "-", K_FAINT);
         if (muted)
-            cv_text(140, y - 3, &FONT_XS, "mute", K_DIM);
+            cv_text(140, y - 5, &FONT_XS, "mute", K_DIM);   /* (centred on its row's line) */
     }
-    cv_rect(164, 4, 1, 112, K_LINE);
-    {                                                /* the track ALGORITHM picks, in its ink, and the pattern it
-                                                      * plays here, after ALGORITHM's oval (a tester couldn't make out
-                                                      * a row's P2, 2026-12-04) */
-        const int st = mod_sel() ? AUX_MOD : sel_trk();
-        const int pn = st == AUX_MOD ? pats.scene_mod[sc] % (NPATT + 1) : is_seqt(st) ? cur_pat(st) + 1 : 0;
-        const char *nm = st == AUX_MOD ? "MD" : st == AUX_BRAIN ? "CO" : st == AUX_PUNCH ? "TH" : TRACK_NAME[st % NALLTRK];
-        int32_t x = 167 + bot_part(167, 2, "ALGO", 4, &FONT_XS, 1) + 3;
-        s_cat(s_cat(t, nm), " ");                    /* its name and pattern on a chip in its ink */
-        if (pn)
-            num_s((uint32_t)pn, s_cat(t + s_len(t), "P"));
-        else
-            s_cat(t + s_len(t), "-");
-        cv_round(x, 2, text_w(&FONT_XS, t) + 8, BOT_PH, 3, trk_ink(st < NTRK ? st : -1));
-        cv_text(x + 4, cap_y(2, BOT_PH, &FONT_XS), &FONT_XS, t, K_BG);
-    }
-    text_c(204, 17, &FONT_XS, cue == 0xFF || cue == sc ? "scene" : seq.cue_end ? "at the end" : "next bar", K_DIM);
+    cv_rect(168, 4, 1, 112, K_LINE);
+    text_c(204, 8, &FONT_XS, cue == 0xFF || cue == sc ? "scene" : seq.cue_end ? "at the end" : "next bar", K_DIM);
     num_s((uint32_t)sc + 1u, t);
-    text_c(204, 27, &FONT_L, t, playing() ? K_NOW : K_TEXT);
+    text_c(204, 24, &FONT_L, t, playing() ? K_NOW : K_TEXT);
     if (cue != 0xFF && cue != sc) {
         num_s((uint32_t)cue + 1u, t);
         text_c(204, 62, &FONT_B, t, K_TEXT);
