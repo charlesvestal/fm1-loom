@@ -1760,10 +1760,10 @@ static void keyboard_down(int k)
     }
     if (is_aux(trk))
         trk = inst_trk();                        /* FX tracks: the keys audition the instrument selected last */
-    if (b >= 0 && is_drum(trk) && playing() && !srec && !seq.rec && !seq.rec_wait && !steps_page(ui.page) &&
-        !page_btn_held(PAGE_BTN[page_group(ui.page)].btn)) {
-        ui.kmode[k] = KM_IDLE;                   /* playing: a black key on a kit's page picks the key it edits,
-                                                  * without a preview over the beat (white keys still play it) */
+    if (b >= 0 && is_drum(trk) && (ui.btn >> B_SEQ & 1u) && !srec && !seq.rec && !seq.rec_wait && !steps_page(ui.page)) {
+        ui.kmode[k] = KM_IDLE;                   /* a kit's page, SEQ held: a black key picks the key it edits without a
+                                                  * sound (as on Steps; alone it picks and plays it, playing too) */
+        ui.btn_used |= 1u << B_SEQ;              /* (SEQ's release then stays on this page) */
         ui.dsound = (uint8_t)(key_sound(k) - 1);
         say("KEY", DL_SOUND_NAME[ui.dsound]);
         return;
@@ -1777,7 +1777,8 @@ static void keyboard_down(int k)
         chord_add(note);
         if (is_drum(trk)) {                      /* a drum key: its sound is the one shown (Steps with SEQ held; a
                                                   * black key on the sound pages picks the key the knobs edit) */
-            if ((steps_page(ui.page) || b >= 0) && ui.dsound != note - 1) {
+            if ((steps_page(ui.page) || b >= 0) && ui.dsound != note - 1) {   /* (a black key on a kit's page picks
+                                                  * the key it edits and plays it, playing too: as on Steps, 2026-12-04) */
                 ui.dsound = (uint8_t)(note - 1);
                 if (!steps_page(ui.page) || !playing())
                     say("KEY", DL_SOUND_NAME[ui.dsound]);
@@ -2214,9 +2215,8 @@ static int key_plays(int k, int *tr, int *nt)
         return 0;
     if (is_aux(trk))
         trk = inst_trk();
-    if (b >= 0 && is_drum(trk) && playing() && !seq.rec && !seq.rec_wait && !steps_page(ui.page) &&
-        !page_btn_held(PAGE_BTN[page_group(ui.page)].btn))
-        return 0;
+    if (b >= 0 && is_drum(trk) && (ui.btn >> B_SEQ & 1u) && !seq.rec && !seq.rec_wait && !steps_page(ui.page))
+        return 0;                                /* (a kit's page, SEQ held: a black key picks, silent: keyboard_down) */
     *tr = trk;
     *nt = is_drum(trk) ? key_sound(k) : key_note(k);
     return 1;

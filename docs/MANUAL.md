@@ -133,7 +133,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | write a beat | Press **SEQ**. On a drum track, press black key 1 for the kick, then press white keys 1, 5, 9 and 13. Black key 2 is the snare. <!-- hint: press SEQ; black 1; white 1,5,9,13 --> |
 | write a note | On Steps, hold **SEQ** and play the note. Let go and press a white key to put the note on that step. <!-- hint: hold SEQ; white 3 --> |
 | write a chord | On Steps, hold **SEQ** and hold the notes together. Let go and press a step. <!-- hint: hold SEQ; white 3,5,7 --> |
-| choose a drum sound | On a drum track's Steps page, press the sound's black key. You hear it, while it plays too. To choose it without hearing it, hold **SEQ** and press the black key. On the **EDIT** pages, press the sound's black key. <!-- hint: press SEQ; black 1 --> |
+| choose a drum sound | On a drum track's Steps page or its **EDIT** pages, press the sound's black key. You hear it, while it plays too. To choose it without hearing it, hold **SEQ** and press the black key. <!-- hint: press SEQ; black 1 --> |
 | see a step | On Steps, hold its white key. The knobs show its velocity, length, chance and pitch. <!-- hint: white 5 --> |
 | make a note longer | Hold its step and press a later white key. A bar under the cells shows how far a note reaches. <!-- hint: white 1,5 --> |
 | nudge a step | Hold its step and press **OCT−** or **OCT+**. <!-- hint: press OCT−, OCT+; white 5 --> |

@@ -1,6 +1,6 @@
-# a kit's key picked while playing: Steps' black key picks and sounds it (a tester wanted to hear the sounds while it
-# played, 2026-12-04), and with SEQ held picks it without a sound; a sound page's black key picks it without a
-# preview over the beat; stopped, the same keys sound it. On EDIT's pages a white key writes the key shown on its step (tests/scenarios/kitedit.xy);
+# a kit's key picked while playing: a black key picks and sounds it, on Steps and on the sound pages alike (a tester
+# wanted to hear the sounds while it played; the user, 2026-12-04), and with SEQ held picks it without a sound (on a
+# sound page SEQ's release then stays there); stopped, the same keys sound it. On EDIT's pages a white key writes the key shown on its step (tests/scenarios/kitedit.xy);
 # with EDIT held it plays, while playing too
 wait 300
 expect trk 1
@@ -19,20 +19,29 @@ expect par1.d5.model 3
 tap EDIT
 tapkey b2
 wait 20
-expect drumhits 1
+expect drumhits 2
 key w3 down
 wait 20
 key w3 up
-expect drumhits 1
+expect drumhits 2
 expect note 1 1 4 3
+listen
+press SEQ
+tapkey b6
+release SEQ
+wait 20
+said KEY
+expect drumhits 2
+expect page Engine
+tapkey b2
 press EDIT
 key w3 down
 wait 20
 key w3 up
 release EDIT
-expect drumhits 2
+expect drumhits 4
 tap PLAY
 wait 300
 tapkey b3
 wait 20
-expect drumhits 3
+expect drumhits 5
