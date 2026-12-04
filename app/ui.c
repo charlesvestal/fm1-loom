@@ -2016,6 +2016,13 @@ static void key_down(int k)
                 step_chord_key(note);
             return;
         }
+        if (b >= 0 && is_drum(trk) && !ui.held && (ui.btn >> B_SEQ & 1u) && !ui.rec_armed && !seq.rec && !seq.rec_wait) {
+            ui.kmode[k] = KM_IDLE;               /* a kit, SEQ held: a black key picks its sound without a sound (the
+                                                  * keys' other way round: below, a black key alone plays it) */
+            ui.dsound = (uint8_t)b;
+            say("SOUND", DL_SOUND_NAME[ui.dsound]);
+            return;
+        }
         if ((ui.btn >> B_SEQ & 1u) || ui.rec_armed || seq.rec || seq.rec_wait) {   /* a keyboard: SEQ held, recording */
             keyboard_down(k);
             return;
@@ -2060,13 +2067,13 @@ static void key_down(int k)
             mark_dirty();
             return;
         }
-        if (b >= 0 && is_drum(trk) && !ui.held) {   /* a drum track: pick (and hear, stopped) the sound */
-            ui.kmode[k] = playing() ? KM_IDLE : KM_SOUND;   /* (playing: a pick only, no preview over the beat,
-                                                              * and no note-off at its release) */
+        if (b >= 0 && is_drum(trk) && !ui.held) {   /* a drum track: pick and hear the sound, playing too (a tester
+                                                  * couldn't preview while it played, 2026-12-04; SEQ held: a pick
+                                                  * alone, above) */
+            ui.kmode[k] = KM_SOUND;
             ui.dsound = (uint8_t)b;
             ui.knote[k] = (uint8_t)(b + 1);
-            if (!playing())
-                engine_key(trk, b + 1, 1, 127);
+            engine_key(trk, b + 1, 1, 127);
             return;
         }
         ui.kmode[k] = KM_IDLE;                   /* (the other tracks' black keys: nothing, ALGORITHM picks a track) */
@@ -2191,6 +2198,9 @@ static int key_plays(int k, int *tr, int *nt)
         if (steps_page(p)) {
             if (!is_seqt(trk) || (p == P_STEPS && ui.chordmode && !is_drum(trk)) || !recording)
                 return 0;
+            if (b >= 0 && is_drum(trk) && (ui.btn >> B_SEQ & 1u) && !ui.held && !ui.rec_armed && !seq.rec &&
+                !seq.rec_wait)
+                return 0;                        /* (a kit, SEQ held: a black key picks its sound, silent: key_down) */
         } else if (p == P_MIX) {
             if (b >= 0 || (w >= 0 && mix_kit_hold() >= 0))
                 return 0;
