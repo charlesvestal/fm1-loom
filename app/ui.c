@@ -55,6 +55,21 @@ static void say_as(const char *a, const char *b, uint32_t flags)
                     break;
                 }
             }
+        ui.undo_tip = 0;
+        if (ui.msg_kind != AL_UNDO && ui.msg_kind != AL_REDO) {   /* an edit undo takes back: the footer says how,
+                                                      * a while */
+            static const char *const UNDOABLE[] = {"CLEARED", "PASTED", "ROTATED", "DUPLICATED", "DOUBLED", "REMOVED",
+                                                   "SCRAMBLED", "RESET", "DELETED", "INSERTED", "SHIFTED", "WOVEN"};
+            for (uint32_t k = 0; k < sizeof UNDOABLE / sizeof UNDOABLE[0]; k++) {
+                const char *p = UNDOABLE[k], *q = m;
+                while (*p && *p == *q)
+                    p++, q++;
+                if (!*p) {
+                    ui.undo_tip = plat_ms() + 3500u;
+                    break;
+                }
+            }
+        }
     }
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
     if (!LARGE && 8 + text_w(&FONT_B, ui.msg[0]) + 8 + text_w(&FONT_B, ui.msg[1]) > 232) {   /* (large type: the

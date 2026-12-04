@@ -1,0 +1,15 @@
+# after an edit that undo can take back, the footer says HOME+REC undo for a while (a tester never found the undo,
+# 2026-12-04): CLEAR NOTES on Steps, then the usual hints again; undo brings the notes back
+wait 300
+hits 1 1 1 x...x...x...x...
+tap SEQ
+tap SEL
+row CLEAR
+tap SEL
+wait 100
+shot undotip.png
+undo
+wait 50
+expect note 1 1 1 1
+wait 4000
+shot undotip_gone.png

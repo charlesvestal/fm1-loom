@@ -223,6 +223,8 @@ static struct {
     uint32_t act_t;
     char msg[2][32];                             /* (the second part up to 31: "set Weave on the ARP page") */
     uint32_t msg_until;
+    uint32_t undo_tip;                               /* the footer says HOME+REC undo till then (an edit undo can take
+                                                      * back: ui.c say_as; a tester never found the undo, 2026-12-04) */
     uint8_t msg_kind, msg_no;
     int8_t touched;
     uint32_t touch_until;
@@ -2871,6 +2873,10 @@ static void page_footer(char *t)
         s_cat(t, k == LK_ACTION ? "SEL confirm|HOME back"                       /* (the menu's rules: an action, a */
                : k == LK_PICK && !pick_sets(lst.row[lst.sel].id) ? "ALGO set|SEL confirm|HOME back"   /* choice, a */
                : "ALGO change|SEL back");                /* setting or a knob's row) */
+        return;
+    }
+    if (ui.undo_tip && (int32_t)(ui.undo_tip - plat_ms()) > 0 && !ui.btn && !ui.held && !lst.open) {
+        s_cat(t, "HOME+REC undo");
         return;
     }
     if (!ui.any_btn && ui.page == P_STEPS && !ui.held && !ui.chordmode) {
