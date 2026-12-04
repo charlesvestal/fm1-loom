@@ -167,6 +167,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | make a WAV of a song | Save a backup, then open it on <https://charlesvestal.github.io/fm1-loom/export/>. Choose the project and its song or a scene, and press Export. |
 | make a MIDI file of a song or a scene | Open the backup on the same page, choose the project and its song or a scene, and press Export MIDI. |
 | get the breaks back (0.7 on) | On the samples page, press Add the breaks, then Send. |
+| make a kit from my own samples | Open <https://charlesvestal.github.io/fm1-loom/samples/> in Chrome or Edge with the FM-1 connected by USB, and press Connect. Under Make a kit, give each black key a drum model, a sample or a new file, name the kit and press Save the kit. Then, on a kit track, press **EDIT**, press **SEL** and choose the kit on the KIT row. |
 | chop a break | On a synth track, press **SEL** and set ENGINE to slice. Each key plays one slice of the break, starting with F3. Write them on the steps in any order. To load your own break, run `tools/loom_samples.py load "amen.wav@2"`. The @2 says the loop is 2 bars long. |
 | change the filter | Press **ENV** and turn **SELECT** to Filter. Turn **PRESETS** to change the filter type. |
 | put an effect on a track | Press **FX** to open Insert 1. Turn **SELECT** once for Insert 2. Turn **PRESETS** to step to the next effect, or press **SEL** and choose one from the list. Use the knobs to set its three values and the mix. For details, see [Effects](#effects). |
@@ -774,6 +775,11 @@ Since 0.7, the four breaks aren't in the firmware either. To add them, press **A
 page, then Send, or run `tools/loom_samples.py load breaks`. They take 92 KB. They keep their own places on the
 sample knob, so the slice presets and your projects find them by name. Until you add them, the breaks are silent
 and the picture says "add the breaks on the samples page".
+
+To build a kit from your own samples, use **Make a kit** on the samples page. Give each black key a drum model, one
+of the samples in the bank or a new file, then name the kit and save it to a user kit, K1 to K8. The page sends any
+new samples first. The rest of the kit, such as each key's tuning, envelope and filter, comes from the kit you start
+from, so shape it on the FM-1 afterwards and save it again.
 
 The **sample** engine plays a sample at the pitch of the note. The sample's root note plays it at its own rate, and an octave up plays it twice as fast. These are its knobs:
 

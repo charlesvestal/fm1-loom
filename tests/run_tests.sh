@@ -133,6 +133,9 @@ run slices-keys "$PY" tests/slices_keys.py $B/host/loom_host "$B/scenarios/slice
 run slices-picture "$PY" tests/slices_picture.py $B/host/loom_host "$B/scenarios/slices_picture"
 # a kit's inserts follow a MOD lane, a step's lock and the shared LFO
 run kit-slots "$PY" tests/kitslots.py $B/host/loom_host "$B/scenarios/kitslots"
+# the samples page's kit maker (app/web/samples/kit.js): its data is this build's, and a kit it makes loads as made
+command -v node >/dev/null && run kit-web node tests/host/kit_web.mjs $B/host/loom_host
+command -v node >/dev/null && run kit-page node tests/host/kit_page.mjs "$PY"   # (its page in Chrome: skipped without Playwright)
 # every page, engine and type, through the layout audit (tools/layout_sweep.py)
 "$PY" tools/layout_sweep.py build/gen/layout_sweep.xy
 rm -rf "$B/scenarios/layout_sweep" && mkdir -p "$B/scenarios/layout_sweep"

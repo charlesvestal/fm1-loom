@@ -44,10 +44,12 @@ import make_pages as m, gen_samples, sampleio
 d = Path("app/web/samples")
 page = (d / "index.html").read_text(encoding="utf-8")
 assert page.count("/*LIB*/") == 1
-lib = m.base_site.ports_js() + "\\n" + m.strip_module((d / "loom_samples.js").read_text(encoding="utf-8"))
+lib = m.base_site.ports_js() + "\\n" + m.strip_module((d / "loom_samples.js").read_text(encoding="utf-8")) + "\\n" + "\\n".join(
+    m.strip_module(Path("app/web", f).read_text(encoding="utf-8")) for f in ("presets/presets.js", "samples/kit.js"))
 out = Path("build/slices_page/samples")
 (out / "index.html").write_text(m.dress(page.replace("/*LIB*/", lib), "samples/"), encoding="utf-8")
 (out / "factory.bin").write_bytes(sampleio.user_bank(gen_samples.factory_set()))
+(out / "kitdata.json").write_bytes((d / "kitdata.json").read_bytes())
 `], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
 
 const HOOK = `
@@ -86,7 +88,7 @@ const HOOK = `
     time() { const t = performance.now(); replan(); foot(); return performance.now() - t; } };
 }`;
 const END = "\nrender();\n</script>";
-const TYPES = { ".html": "text/html; charset=utf-8", ".bin": "application/octet-stream" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".bin": "application/octet-stream", ".json": "application/json" };
 const built = readFileSync(join(OUT, "samples/index.html"), "utf8");
 if (built.split(END).length !== 2) { console.log("  FAIL the hook's place is in the page once"); process.exit(1); }
 if (built.includes("__t")) { console.log("  FAIL the page itself has no hook"); process.exit(1); }

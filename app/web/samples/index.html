@@ -90,6 +90,17 @@
   progress { width: 100%; height: 6px; accent-color: var(--accent); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   input[type=file] { display: none; }
+  h2 { font: 700 1.3rem 'Barlow Semi Condensed', sans-serif; margin: 2rem 0 .5rem; }
+  #kit { border-top: 1px solid var(--rule); margin: 0 0 12px; }
+  .key { display: grid; grid-template-columns: 4.2em minmax(0, 1fr); gap: 2px 12px; align-items: center; padding: 8px 0;
+         border-bottom: 1px solid var(--rule); }
+  .key.over { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .key .num { font: 700 1.05rem "Barlow Semi Condensed", sans-serif; color: var(--muted); }
+  .key.changed .num { color: var(--accent); }
+  .key .top { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+  .key select { max-width: 100%; }
+  .key .facts { color: var(--muted); font-size: 14px; }
+  .key .facts.bad { color: var(--bad); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -147,12 +158,28 @@
   <progress id="progress" max="100" value="0" hidden aria-label="Progress"></progress>
   <input type="file" id="files" multiple accept="audio/*,.wav,.aif,.aiff,.mp3,.flac,.m4a,.ogg,.loom8" aria-label="Samples to add" tabindex="-1">
 
-  <h2 style="font: 700 1.3rem 'Barlow Semi Condensed', sans-serif; margin: 2rem 0 .5rem">The breaks</h2>
+  <h2 id="kith">Make a kit</h2>
+  <p class="small">Build a drum kit for a kit track: give each black key a drum model, one of the samples above, or a new
+    file. Then name it and save it to one of the FM-1's user kits, K1 to K8. On the FM-1, load it on a kit track: press
+    <b>EDIT</b>, press <b>SEL</b> and choose it on the KIT row. The rest of the kit (each key's tuning, envelope, filter
+    and level) comes from the kit you start from, and you shape it on the FM-1.</p>
+  <div class="bar">
+    <label class="q">Start from <select id="kitfrom" disabled></select></label>
+    <label class="q">Name <input type="text" id="kitname" maxlength="11" spellcheck="false" disabled></label>
+  </div>
+  <div id="kit"><div class="empty">Connect to make a kit.</div></div>
+  <div class="bar">
+    <label class="q">Save to <select id="kitslot" disabled></select></label>
+    <button id="kitsend" disabled>Save the kit</button>
+  </div>
+  <input type="file" id="kitfile" accept="audio/*,.wav,.aif,.aiff,.mp3,.flac,.m4a,.ogg" aria-label="A sample for the key" tabindex="-1">
+
+  <h2>The breaks</h2>
   <p class="small">Since LOOM-8 0.7 its four breaks are no longer built into the firmware, to make room for new sounds.
     "Add the breaks" puts them in your bank, then "Send to the FM-1". The slice engine's presets and your projects find
     them there by name, whatever their place in the list. Without them, those presets are silent and the screen says
     "install the breaks". The breaks are free loops posted by u/FCTRYBEATS, with permission to use them in any project.</p>
-  <h2 style="font: 700 1.3rem 'Barlow Semi Condensed', sans-serif; margin: 2rem 0 .5rem">How samples play</h2>
+  <h2>How samples play</h2>
   <p class="small"><b>Root</b> is the note that plays a sample at its own pitch on a synth track (a note in the file's
     name sets it: "piano_C4.wav"). <b>Loop</b> says the file is a loop of that many bars, for the slice engine: it then
     plays at the song's tempo, slice 1 on the lowest key. A loop stored in a WAV file is kept for the sample
@@ -297,6 +324,7 @@ function render(focus = null) {
     if (it === cutIt) r.appendChild(cutPanel(it, i));
   });
   foot();
+  kitRender();
   if (focus) {                                       // the focused control went with its row: the same one there
     const rows = list.querySelectorAll(".smp");
     const row = rows[Math.min(focus.row ?? 0, rows.length - 1)];
@@ -845,7 +873,8 @@ async function readFromDevice() {
   await readAll();
   $("connect").textContent = "Read again";
   say(`Read ${items.length} sample${items.length === 1 ? "" : "s"} from the FM-1.`);
-}
+  try { kitErr = ""; await kitConnect(); } catch (e) { kitErr = e.message || String(e); kitRender(); }   // (the kit
+}                                                    // maker's own trouble stays in its box)
 $("connect").onclick = () => run(readFromDevice);
 $("discard").onclick = () => run(readFromDevice);
 
@@ -875,15 +904,181 @@ async function sendAll() {
       "this page open, check the cable" : "The samples may not all be erased. Check the cable"}, and press Send to the FM-1 again.`);
   } finally { bar.hidden = true; }
   say("Reading back…");
+  const at = keys.map((st) => (st.kind === "user" ? ownSamples().indexOf(st.it) : -1));   // (the kit's keys: by place,
   try { await readAll(); } catch (e) {
     const back = img ? "read them back" : "check";
     const why = /stopped answering/.test(e.message) ? `the FM-1 stopped answering before the page could ${back}` :
       /damaged/.test(e.message) ? `the page couldn't ${back} because they arrived damaged` : `the page couldn't ${back}`;
     throw new Error(`The samples were ${img ? "sent" : "erased"}, but ${why}. Check the cable, then press ${$("connect").textContent}.`);
   }
+  keys.forEach((st, k) => { const it = at[k] >= 0 && ownSamples()[at[k]]; if (it) st.it = it; });   // which a send keeps)
   say(`Done: ${items.length} sample${items.length === 1 ? "" : "s"} on the FM-1` +
       (items.length ? `, user 1 to user ${items.length}` : "") + (fset.length ? `, and LOOM-8's sounds.` : "."));
 }
+
+// ---- the kit maker (kit.js): a kit to start from, each black key's model or sample, saved to a user kit on the FM-1.
+// keys[k]: {kind: "model", m} | {kind: "fact", s} (a factory sample's number) | {kind: "user", it} (one of items) |
+// {kind: "lost", s} (a sample number the list no longer has); changed: the keys set here (the others keep the start's
+// knobs as they were)
+let K = null, kitBase = null, kitNames = [], keys = [], kitChanged = new Set(), kitFileKey = -1, kitErr = "";
+// the kit data, fetched as the page opens (never in a read: a slow network holds nothing up); its maker starts once
+// both it and a read are there
+fetch("kitdata.json").then((r) => { if (!r.ok) throw new Error(`the kit data didn't load (HTTP ${r.status}). Reload the page.`); return r.json(); })
+  .then((d) => { K = d; if (readOk && link && !busy) run(kitConnect); else kitRender(); })
+  .catch((e) => { kitErr = e.message || String(e); kitRender(); });
+const ownSamples = () => items.filter((x) => !isWt(x));
+function keysFrom(img) {                             // what each key of an image plays, in the page's terms
+  kitChanged = new Set();
+  keys = K.keys.map((_, k) => {
+    const v = keyOf(K, img, k);
+    if (v.model !== K.sample_model) return { kind: "model", m: v.model };
+    const s = v.k[0];
+    if (s < K.nfact) return { kind: "fact", s };
+    const it = ownSamples()[s - K.nfact];
+    return it ? { kind: "user", it } : { kind: "lost", s };
+  });
+}
+function kitStart(img, name) {
+  kitBase = img;
+  keysFrom(img);
+  $("kitname").value = name;
+  kitRender();
+}
+async function kitConnect() {                       // after a read (and the data): the user kits' names, a start
+  if (!K || !readOk || !link) return;
+  kitNames = await readKitNames(link);
+  const from = $("kitfrom"), keep = from.value;
+  from.textContent = "";
+  const grp = (label, opts) => {
+    const g = document.createElement("optgroup");
+    g.label = label;
+    for (const [v, t] of opts) g.appendChild(new Option(t, v));
+    from.appendChild(g);
+  };
+  grp("LOOM-8's kits", K.kits.map((kt, i) => [`f${i}`, kt.name]));
+  const used = kitNames.map((n, i) => [i, n]).filter(([, n]) => n);
+  if (used.length) grp("Your kits on the FM-1", used.map(([i, n]) => [`u${i}`, `K${i + 1} ${n}`]));
+  from.value = [...from.options].some((o) => o.value === keep) ? keep : "f0";
+  const slot = $("kitslot"), skeep = slot.value;
+  slot.textContent = "";
+  kitNames.forEach((n, i) => slot.appendChild(new Option(`K${i + 1}${n ? ` (replaces ${n})` : " (empty)"}`, i)));
+  const empty = kitNames.findIndex((n) => !n);
+  slot.value = skeep !== "" && skeep < kitNames.length ? skeep : String(empty < 0 ? 0 : empty);
+  if (!kitBase) kitStart(Uint8Array.from(K.kits[0].img), "My kit");
+  else kitRender();
+}
+async function kitFrom() {
+  const v = $("kitfrom").value;
+  if (v[0] === "f") { const kt = K.kits[Number(v.slice(1))]; kitStart(Uint8Array.from(kt.img), kt.name); say(`Starting from ${kt.name}.`); return; }
+  const slot = Number(v.slice(1)), img = await getKit(K, link, slot);
+  if (!img) { fail(`K${slot + 1} was saved by an older LOOM-8, so this page can't start from it. Load it on the FM-1 and save it again first.`); return; }
+  kitStart(img, kitNameOf(K, img));
+  say(`Starting from K${slot + 1}, ${kitNameOf(K, img)}.`);
+}
+function keyValue(st) {
+  return st.kind === "model" ? `m${st.m}` : st.kind === "fact" ? `f${st.s}` : st.kind === "user" ? `u${ownSamples().indexOf(st.it)}` : "lost";
+}
+function keyFacts(st) {                              // a note beside the choice: what it is, or why it won't play
+  if (st.kind === "fact" && !fset.length && !items.some((x) => x.name === K.samples[st.s]))
+    return ["not in the bank: add LOOM-8's sounds above", true];
+  if (st.kind === "lost") return [st.s >= K.nfact ? `user ${st.s + 1 - K.nfact} isn't in the list` : "its sample isn't in the list", true];
+  if (st.kind === "user" && !items.includes(st.it)) return ["removed from the list", true];
+  if (st.kind === "user" && st.it.isNew) return ["new: sent with the samples", false];
+  if (st.kind === "model") return [K.models[st.m].knobs.filter(Boolean).join(", "), false];
+  return ["", false];
+}
+function kitRender() {
+  const box = $("kit"), on = !!(K && kitBase && readOk && link);
+  for (const id of ["kitfrom", "kitname", "kitslot", "kitsend"]) $(id).disabled = !on || busy;
+  if (!on) {
+    const e = document.createElement("div");
+    e.className = "empty";
+    e.textContent = kitErr ? `The kit maker couldn't start: ${kitErr}` : readOk ? "Getting the kits…" : "Connect to make a kit.";
+    box.replaceChildren(e);
+    return;
+  }
+  for (const st of keys)                             // (a user sample removed: the key says so until it's set again)
+    if (st.kind === "user" && !items.includes(st.it)) { st.kind = "lost"; st.s = -1; }
+  const had = document.activeElement && document.activeElement.closest(".key") ? document.activeElement.dataset.k : null;
+  box.textContent = "";
+  const own = ownSamples();
+  K.keys.forEach((nm, k) => {
+    const st = keys[k], r = document.createElement("div");
+    r.className = kitChanged.has(k) ? "key changed" : "key";
+    r.innerHTML = `<div class="num">${k + 1}</div><div class="top"><select data-k="${k}" aria-label="Black key ${k + 1} (${nm})"></select>
+      <button class="link" data-k="${k}" aria-label="A new sample for black key ${k + 1}">new sample…</button>
+      <span class="facts"></span></div>`;
+    const sel = r.querySelector("select"), grp = (label, opts) => {
+      if (!opts.length) return;
+      const g = document.createElement("optgroup");
+      g.label = label;
+      for (const [v, t] of opts) g.appendChild(new Option(t, v));
+      sel.appendChild(g);
+    };
+    grp("Drum models", K.models.map((md, m) => [`m${m}`, md.name]).filter((_, m) => m !== K.sample_model));
+    grp("LOOM-8's sounds", K.samples.map((n, i) => [`f${i}`, n]));
+    grp("Your samples", own.map((x, i) => [`u${i}`, `user ${i + 1}: ${x.name}`]));
+    if (st.kind === "lost") sel.appendChild(new Option("(a sample that isn't there)", "lost"));
+    sel.value = keyValue(st);
+    sel.onchange = () => {
+      const v = sel.value, n = Number(v.slice(1));
+      keys[k] = v[0] === "m" ? { kind: "model", m: n } : v[0] === "f" ? { kind: "fact", s: n } : { kind: "user", it: own[n] };
+      kitChanged.add(k);
+      kitRender();
+    };
+    r.querySelector("button").onclick = () => { kitFileKey = k; $("kitfile").click(); };
+    const [t, bad] = keyFacts(st), f = r.querySelector(".facts");
+    f.textContent = t;
+    if (bad) f.classList.add("bad");
+    r.ondragover = (ev) => { if (readOk && !busy) { ev.preventDefault(); ev.stopPropagation(); r.classList.add("over"); } };
+    r.ondragleave = () => r.classList.remove("over");
+    r.ondrop = (ev) => { ev.preventDefault(); ev.stopPropagation(); r.classList.remove("over"); kitFile(k, ev.dataTransfer.files[0]); };
+    for (const c of r.querySelectorAll("select, button")) c.disabled = busy;
+    box.appendChild(r);
+  });
+  if (had !== null) { const el = box.querySelector(`select[data-k="${had}"]`); if (el) el.focus({ preventScroll: true }); }
+}
+async function kitFile(k, f) {                       // a file for key k: added to the list like any other, then on the key
+  if (!f) return;
+  const before = new Set(items);
+  await addFiles([f]);
+  const it = items.find((x) => !before.has(x));
+  if (!it) return;                                   // (addFiles said why)
+  keys[k] = { kind: "user", it };
+  kitChanged.add(k);
+  kitRender();
+  say(`${it.name} added as user ${ownSamples().indexOf(it) + 1} and put on black key ${k + 1}. Save the kit to send both.`);
+}
+function kitImage() {                                // the kit to save: the start, its keys set here, user samples' numbers now
+  let img = setName(K, kitBase, $("kitname").value || "My kit");
+  keys.forEach((st, k) => {
+    if (st.kind === "lost") throw new Error(`Black key ${k + 1}'s sample isn't in the list. Choose another sound for it.`);
+    const s = st.kind === "fact" ? st.s : st.kind === "user" ? userIndex(K, items, st.it, isWt) : -1;
+    if (kitChanged.has(k)) img = st.kind === "model" ? setModel(K, img, k, st.m) : setSample(K, img, k, s);
+    else if (st.kind === "user") img[K.keys_at + k * K.dp_n + K.dp.k1] = s;   // (the list's order may have moved it)
+  });
+  return img;
+}
+async function kitSave() {
+  const slot = Number($("kitslot").value), img = kitImage(), name = kitNameOf(K, img);
+  replan();
+  if (plan && plan.err) throw new Error("The samples don't fit, so nothing was sent. " + $("room").textContent);
+  if (changed()) await sendAll();                    // (the samples first: the kit's numbers are the list's order)
+  if (unsure || !link) { link = null; link = await connect(); }
+  say(`Saving ${name} to K${slot + 1}…`);
+  const rc = await putKit(K, link, slot, img);
+  if (rc) throw new Error(`The FM-1 didn't save the kit: ${PUT_RC[rc] || `error ${rc}`}.`);
+  kitNames = await readKitNames(link);
+  await kitConnect();
+  $("kitslot").value = String(slot);
+  kitBase = img;
+  keysFrom(img);
+  kitRender();
+  say(`Saved ${name} to K${slot + 1}. On a kit track, press EDIT, press SEL and choose it on the KIT row.`);
+}
+$("kitfrom").onchange = () => run(kitFrom);
+$("kitsend").onclick = () => run(kitSave);
+$("kitfile").onchange = (ev) => { const f = ev.target.files[0]; ev.target.value = ""; kitFile(kitFileKey, f); };
 
 $("breaks").onclick = addBreaks;
 $("factory").onclick = factoryButton;

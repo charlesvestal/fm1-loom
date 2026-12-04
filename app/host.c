@@ -1093,6 +1093,8 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *   chance T PAT S PCT|A:B [SOUND]   the step's condition; SOUND (a kit, 1..11): that sound's own
  *   nudge T PAT S TICKS          -12..12 (24 a step)
  *   lock T PAT S PARAM VALUE     a parameter lock on the step (PARAM / VALUE as knob)
+ *   kitdata FILE                 the samples page's kit maker's data as JSON: a kit's layout, the models, the factory
+ *                                kits' images, the factory samples' names (app/web/samples/kitdata.json)
  *   scenedef N P1 .. P10         scene N's pattern for tracks 1-8, COND, THROW (1-based; 0 = pattern 1); used
  *   scenemute N MASK             scene N's mutes: a character a track 1-8, COND, THROW (an 11th: MOD): x muted, . not
  *   scenemod N PAT|-             scene N's MOD pattern (1..8), or none
@@ -1614,6 +1616,45 @@ static int song_cmd(const char *cmd)
             fwrite(&fmt, 4, 1, f);
             fwrite(&up, sizeof up, 1, f);
         }
+        fclose(f);
+    } else if (!strcmp(cmd, "kitdata")) {           /* kitdata FILE: what the samples page's kit maker needs, as JSON
+                                                     * (app/web/samples/kitdata.json): a kit's layout (KIT_PUT's image),
+                                                     * the models (names, knobs, defaults), the factory kits' images
+                                                     * (kit_factory), the factory samples' names; tests/run_tests.sh
+                                                     * checks the committed one is this build's */
+        FILE *f = fopen(w[1], "w");
+        uint8_t img[KIT_LEN];
+        const int keys = NAME_LEN + NTP_SOUND;
+        if (!f)
+            host_die("cannot write", w[1]);
+        fprintf(f, "{\"format\": %u, \"kit_len\": %d, \"name_len\": %d, \"keys_at\": %d, \"dp_n\": %d, \"x_at\": %d, "
+                   "\"dpx_n\": %d,\n \"dp\": {\"model\": %d, \"k1\": %d, \"random\": %d, \"pan\": %d, \"volume\": %d, "
+                   "\"mode\": %d, \"decay\": %d},\n \"sample_model\": %d, \"nfact\": %d, \"nuser\": %d,\n \"keys\": [",
+                PRESETS_FORMAT, KIT_LEN, NAME_LEN, keys, DP_N, keys + (TP_DRUMX0 - TP_DRUM0), DPX_N, DP_MODEL, DP_K1,
+                DP_RANDOM, DP_PAN, DP_VOLUME, DP_MODE, DP_DECAY, DM_SAMPLE, smp_factory(), SMP_NUSER);
+        for (int k = 0; k < DL_NSOUND; k++)
+            fprintf(f, "%s\"%s\"", k ? ", " : "", DL_SOUND_NAME[k]);
+        fprintf(f, "],\n \"models\": [");
+        for (int m = 0; m < NDM; m++) {
+            fprintf(f, "%s\n  {\"name\": \"%s\", \"knobs\": [", m ? "," : "", DM_NAME[m]);
+            for (int j = 0; j < 4; j++)
+                fprintf(f, "%s\"%s\"", j ? ", " : "", DM_KNOB[m][j] ? DM_KNOB[m][j] : "");
+            fprintf(f, "], \"def\": [%d, %d, %d, %d], \"def2\": [%d, %d, %d, %d]}", DM_DEFAULT[m][0], DM_DEFAULT[m][1],
+                    DM_DEFAULT[m][2], DM_DEFAULT[m][3], DM_DEFAULT2[m][0], DM_DEFAULT2[m][1], DM_DEFAULT2[m][2],
+                    DM_DEFAULT2[m][3]);
+        }
+        fprintf(f, "],\n \"samples\": [");
+        for (int i = 0; i < smp_factory(); i++)
+            fprintf(f, "%s\"%s\"", i ? ", " : "", smp_name(i));
+        fprintf(f, "],\n \"kits\": [");
+        for (int k = 0; k <= NGKITS; k++) {
+            kit_factory(k, img);
+            fprintf(f, "%s\n  {\"name\": \"%s\", \"img\": [", k ? "," : "", kit_name(k));
+            for (int i = 0; i < KIT_LEN; i++)
+                fprintf(f, "%s%d", i ? "," : "", img[i]);
+            fprintf(f, "]}");
+        }
+        fprintf(f, "]}\n");
         fclose(f);
     } else if (!strcmp(cmd, "sysexfile")) {         /* sysexfile FILE: each F0 .. F7 frame of a .syx as from USB (smp_frame);
                                                      * "sysex: CMD rc R" for each answer (a preset pack's USER_PUT) */

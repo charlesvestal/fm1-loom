@@ -322,7 +322,10 @@ def main(pkg, version, out):
     slib = (base_site.ports_js() + "\n" +
             strip_module((SRC / "app" / "web" / "samples" / "loom_samples.js").read_text(encoding="utf-8")))
     (out / "samples").mkdir()
-    (out / "samples" / "index.html").write_text(spage.replace("/*LIB*/", slib), encoding="utf-8")
+    (out / "samples" / "index.html").write_text(spage.replace("/*LIB*/", slib + "\n" + "\n".join(   # (the kit maker:
+        strip_module((SRC / "app" / "web" / f).read_text(encoding="utf-8"))       # presets.js's kit messages, kit.js)
+        for f in ("presets/presets.js", "samples/kit.js"))), encoding="utf-8")
+    shutil.copy(SRC / "app" / "web" / "samples" / "kitdata.json", out / "samples" / "kitdata.json")
     # the presets page (app/web/presets/): preset packs into U1 .. U64, through the samples page's Link
     ppage = (SRC / "app" / "web" / "presets" / "index.html").read_text(encoding="utf-8")
     if ppage.count("/*LIB*/") != 1:
