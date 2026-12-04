@@ -2881,6 +2881,10 @@ static void page_footer(char *t)
         s_cat(t, ui.page == P_ARRANGE ? "REC undo|PLAY redo|KNOB 1 fine tempo" : "REC undo|PLAY redo|KNOBS reset");
         return;
     }
+    if ((ui.btn >> B_EDIT & 1u) && PAGE_BTN[page_group(ui.page)].btn == B_EDIT && !is_aux(trk)) {
+        s_cat(t, "KEYS play");                       /* (EDIT held on its pages: ALGORITHM turns the engine, enc_line) */
+        return;
+    }
     switch (ui.page) {
     case P_ARRANGE:
         for (int i = 0; i < NKEYS; i++)             /* a kit's black key held: its sounds' mutes on the white keys */
@@ -3018,6 +3022,11 @@ static void enc_line(char *t)
         return;
     if (home_held()) {
         s_cat(t, ui.page == P_ARRANGE ? "SELECT tempo|PRESET scene|KNOB 1 fine tempo" : "SELECT tempo|PRESET scene|KNOBS reset");
+        return;
+    }
+    if ((ui.btn >> B_EDIT & 1u) && PAGE_BTN[g].btn == B_EDIT && !is_aux(trk)) {   /* EDIT held: ALGORITHM turns the
+                                                      * engine (ui.c; a tester didn't find it, 2026-12-04) */
+        s_cat(t, n > 1 ? "SELECT page|ALGO change engine" : "ALGO change engine");
         return;
     }
     if (n > 1)                        /* SELECT names what it turns to where that is the point of the page */
