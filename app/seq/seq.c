@@ -2056,6 +2056,23 @@ static int next_pos(seq_t *s, int t, int *wrapped, int commit)
         *wrapped = n <= p;
         return n;
     }
+    if (s->rec_extend && s->rec && s->playing && !s->count_in && !s->rec_wait && t == s->rec_target &&
+        !(t < NTRK && tr->loop_on)) {                 /* extend: at the pattern's end (not a crop of it) a bar more */
+        tpat_t *tp = tpat(s, t);
+        int f, e;
+        pat_loop(tp, &f, &e);
+        if (f == 0 && e == len && p + 1 == len && len < NSTEP) {
+            if (commit) {
+                if (!s->ext_len0) {
+                    s->ext_len0 = (uint8_t)len;
+                    s->ext_trk = (uint8_t)t;
+                    s->ext_pat = s->ppat[t];
+                }
+                tp->len = (uint8_t)(len / 16 * 16 + 16 > NSTEP ? NSTEP : len / 16 * 16 + 16);
+            }
+            return p + 1;
+        }
+    }
     if (t < NTRK && tr->loop_on) {
         int from = tr->loop_from % len, end = from + (tr->loop_span ? tr->loop_span : 1);
         n = p + 1;
@@ -3649,10 +3666,31 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
     }
 }
 
+/* a take that extended (rec_extend) ends, with REC or the transport: the pattern cut back to its last bar with notes,
+ * never below the length it had before */
+static void ext_trim(seq_t *s)
+{
+    tpat_t *tp;
+    int last = -1, keep;
+    if (!s->ext_len0)
+        return;
+    tp = &s->P->pat[s->ext_trk % NSEQT][s->ext_pat % NPATT];
+    for (int i = 0; i < pat_len(tp); i++)
+        if (!step_empty(&tp->st[i]))
+            last = i;
+    keep = (last / 16 + 1) * 16;
+    if (keep < s->ext_len0)
+        keep = s->ext_len0;
+    if (keep < tp->len)
+        tp->len = (uint8_t)keep;
+    s->ext_len0 = 0;
+}
+
 static void do_stop(seq_t *s, const seq_sink_t *o)
 {
     int t;
     s->playing = 0;
+    ext_trim(s);
     s->cl_on = 0;
     s->rise_kind = 0;
     s->count_in = 0;
@@ -4332,6 +4370,8 @@ void seq_rec(seq_t *s, int on)
 {
     s->rec = (uint8_t)(on != 0);
     s->rec_wait = (uint8_t)(on == 2 && !s->playing);
+    if (!on)
+        ext_trim(s);
 }
 
 int seq_rec_pos(const seq_t *s, int trk)

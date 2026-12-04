@@ -312,6 +312,10 @@ typedef struct {
     volatile uint8_t rec_replace;     /* live record replaces: the steps the playhead passes on rec_target are
                                        * cleared, unless written in this pass (the UI's MODE) */
     volatile uint8_t rec_target;      /* the track the keys record into (the UI's) */
+    volatile uint8_t rec_extend;      /* live record extends (the UI's MODE): rec_target's pattern, at its end, grows a bar
+                                       * instead of going round (up to 64 steps); when the take ends it is cut back to
+                                       * its last bar with notes, never below the length it had (seq_rec) */
+    uint8_t ext_len0, ext_trk, ext_pat;   /* the pattern grown: its length before (0: none grown), its track, pattern */
     uint32_t rec_written[NSEQT][2];   /* steps written since the playhead last passed them */
     uint32_t rec_age[8];
     /* the weave (pattern.h weave_step): a track weaving plays its pattern crossed with wv_from's pattern wv_pat by

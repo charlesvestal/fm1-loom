@@ -1,0 +1,69 @@
+# REC's MODE extend: recording past a pattern's end grows it a bar at a time (a tester played on past the end and
+# lost it, 2026-12-04). T2 at 16 steps, 120 BPM (a bar 2 s): a note in each of three bars leaves it 48 long; a take
+# with notes in bar 1 only grows while it plays and is cut back to 16 when it ends; overdub leaves the length alone
+wait 300
+bpm 120
+master 0
+turn ALGO 1
+expect trk 2
+tap EDIT
+wait 50
+press REC
+turn K4 2
+wait 50
+expect page Engine
+release REC
+wait 50
+expect plen2 16
+press REC
+tap PLAY
+release REC
+expect playing 1
+wait 300
+key 5 down
+wait 100
+key 5 up
+wait 1900
+key 7 down
+wait 100
+key 7 up
+wait 1900
+key 9 down
+wait 100
+key 9 up
+wait 300
+expect plen2 48
+tap PLAY
+wait 100
+expect playing 0
+expect plen2 48
+expect note 2 1 4 58
+expect note 2 1 20 60
+expect note 2 1 36 62
+# notes in bar 1 only (on T3): grown to 48 while it plays, cut back to 16 when it ends
+turn ALGO 1
+expect trk 3
+tap EDIT
+press REC
+tap PLAY
+release REC
+wait 300
+key 4 down
+wait 100
+key 4 up
+wait 4500
+expect plen3 48
+tap PLAY
+wait 100
+expect plen3 16
+# overdub: the playhead goes round, the pattern stays 16
+press REC
+turn K4 -2
+release REC
+press REC
+tap PLAY
+release REC
+wait 4500
+expect plen3 16
+tap PLAY
+expect plen3 16
