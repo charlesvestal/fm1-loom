@@ -1,0 +1,29 @@
+# live recording: the bar shown follows the playhead (the user, 2026-12-04). REC held on T2's empty 16-step pattern
+# (MODE auto), a note in bar 1: the pattern grows a bar at a time and Steps shows each bar as the playhead reaches it;
+# stopped, the bar stays where it was
+wait 300
+bpm 120
+master 0
+turn ALGO 1
+expect trk 2
+tap SEQ
+wait 50
+expect bar 1
+tap PLAY
+wait 200
+press REC
+wait 100
+key 5 down
+wait 100
+key 5 up
+wait 1900
+expect plen2 32
+expect bar 2
+wait 2000
+expect bar 3
+release REC
+wait 2100
+expect bar 3
+tap PLAY
+wait 100
+expect bar 3

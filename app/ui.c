@@ -6149,6 +6149,12 @@ void ui_frame(void)
     eng_midi_trk = (uint8_t)inst_trk();          /* channels 12-16's track, for midi_track() in the interrupt */
     cc_in_drain();                               /* MIDI in: the CC map, the scenes (midicc.c) */
     sl_tick();                                   /* (a Program Change may have taken the Slices page away) */
+    if (seq.rec && playing() && steps_page(ui.page) && is_seqt(sel_trk()) && !ui.held &&
+        eng_step[sel_trk()] / 16 != ui.bar) {    /* live recording: the bar shown follows the playhead (the user,
+                                                  * 2026-12-04: a take that grows the pattern shows its new bars) */
+        ui.bar = ui.bar_want = (uint8_t)(eng_step[sel_trk()] / 16);
+        ui.bar_cut = 0xFF;
+    }
     if (pat_no_room) {                           /* a step written with no page free (pattern.c pat_stw): it went nowhere */
         pat_no_room = 0;
         say_no("NO ROOM", "the patterns are full");
