@@ -30,7 +30,8 @@ REVIEWED = {
     "app/seq/seq.h": {"": 1},                                     # (the lanes' runtime)
     "app/ui.c": {
         "lanes_get": 1, "lanes_set": 1, "act_clear_notes": 1, "act_paste_pat": 2, "paste_steps": 2, "act_rotate": 1,
-        "act_copy_empty": 2, "act_clear_bar": 1, "act_double": 1},
+        "act_copy_empty": 2, "act_clear_bar": 1, "act_double": 1,
+        "act_del_bar": 2},                                        # (a pattern's lanes: its track 0..9's, never cuts)
 }
 
 

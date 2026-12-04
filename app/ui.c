@@ -4202,6 +4202,58 @@ static void act_dup_bar(void)
     mark_dirty();
     say("DUPLICATED", "bar");
 }
+/* DELETE BAR: the bar shown taken out, the steps after it (and their locks) moved up a bar, the pattern a bar shorter;
+ * from its end, its middle or its start, down to one bar (the user, 2026-12-04) */
+static void act_del_bar(void)
+{
+    int trk = sel_trk(), pt = cur_pat(trk), len, from, n, np = 0;
+    tpat_t *tp = tpat(trk);
+    uint16_t par[NLANE];                             /* (each parameter with a lane in the pattern, once) */
+    char t[8];
+    if (!is_seqt(trk))
+        return;
+    len = tp_len(tp);
+    from = ui.bar * 16;
+    if (len <= 16) {
+        say_no("CAN'T DELETE", "one bar at least");
+        return;
+    }
+    if (from >= len) {
+        say_no("NO BAR HERE", "past the pattern's end");
+        return;
+    }
+    n = len - from < 16 ? len - from : 16;          /* (a last bar shorter than 16 steps: what it has) */
+    undo_keep();
+    for (int i = from; i < len; i++)
+        if (i + n < len)
+            *pat_stw(&pats, tp, i) = *pat_st(&pats, tp, i + n);
+        else if (pat_has(tp, i))
+            memset(pat_stw(&pats, tp, i), 0, sizeof(step_t));
+    for (int k = 0; k < NLANE; k++) {
+        const lane_t *l = &pats.lane[k];
+        int seen = 0;
+        if (!l->used || l->trk != trk || l->pat != pt || lane_is_pool(l->param))
+            continue;
+        for (int j = 0; j < np && !seen; j++)
+            seen = par[j] == l->param;
+        if (!seen)
+            par[np++] = l->param;
+    }
+    for (int j = 0; j < np; j++)                     /* each parameter's values moved up the same, across its pages */
+        for (int i = from; i < len; i++) {
+            int s = i + n < len ? lane_find(pats.lane, trk, pt, par[j], i + n) : -1, d;
+            int v = s >= 0 ? pats.lane[s].val[LV(i + n)] : LOCK_NONE;
+            d = v != LOCK_NONE ? lane_alloc(pats.lane, trk, pt, par[j], i) : lane_find(pats.lane, trk, pt, par[j], i);
+            if (d >= 0)
+                pats.lane[d].val[LV(i)] = (uint8_t)v;
+        }
+    tp_len_set(tp, len - n);
+    if (ui.bar * 16 >= len - n)
+        ui.bar = (uint8_t)((len - n - 1) / 16);
+    mark_dirty();
+    num_s((uint32_t)from / 16u + 1u, s_cat(t, "bar "));
+    say("DELETED", t);
+}
 static void act_double(void)                     /* the pattern twice as long, played twice (its locks too) */
 {
     int trk = sel_trk(), pt = cur_pat(trk);
@@ -4914,6 +4966,7 @@ static void action_run(int a)
     case A_CLEAR_BAR: act_clear_bar(); break;
     case A_ROT_BACK: act_rotate(-1); say("ROTATED", "back"); break;
     case A_DUP_BAR: act_dup_bar(); break;
+    case A_DEL_BAR: act_del_bar(); break;
     case A_DOUBLE: act_double(); break;
     case A_ENGINE: {                             /* another engine: its first sound */
         int f = preset_first(ui.pick_engine);

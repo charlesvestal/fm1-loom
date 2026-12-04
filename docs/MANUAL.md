@@ -399,7 +399,9 @@ Press **SEL** on either page for the actions. The pattern's actions come first, 
 - **DOUBLE PATTERN** makes the pattern twice as long, and it plays itself twice, locks included. A 16-step pattern
   becomes 32, so you can vary its second half.
 - For the bar shown, there are **COPY BAR**, **PASTE** (the bar, or locks only), **CLEAR BAR**, which clears its
-  notes and locks, and **DUPLICATE BAR**, which copies it into the next bar.
+  notes and locks, **DUPLICATE BAR**, which copies it into the next bar, and **DELETE BAR**, which takes the bar
+  out and moves the bars after it up, with their locks, so the pattern is a bar shorter. It works on any bar, down to
+  a pattern of one bar.
 
 Every list opens on the row you used last, until you switch the FM-1 off.
 

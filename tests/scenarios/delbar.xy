@@ -1,0 +1,82 @@
+# DELETE BAR (SEL on Steps, under the bar's rows): the bar shown taken out, the bars after it moved up with their locks,
+# the pattern a bar shorter; from the middle, the end and the start, down to one bar (the user, 2026-12-04). T2: five
+# bars (80 steps: its last bar on the second page), a note on each bar's step 1 (60, 62, 64, 65, 67), a lock on bar 3
+wait 300
+turn ALGO 1
+expect trk 2
+pat 2 1 80
+step 2 1 1 60 100
+step 2 1 17 62 100
+step 2 1 33 64 100
+step 2 1 49 65 100
+step 2 1 65 67 100
+lock 2 1 35 cut 40
+tap SEQ
+wait 50
+expect plen2 80
+# the middle: bar 2 out, bars 3-5 move up (bar 3's note and lock to bar 2)
+tap OCT+
+wait 50
+expect bar 2
+listen
+tap SEL
+row DELETE BAR
+tap SEL
+wait 50
+said DELETED bar 2
+expect plen2 64
+expect note 2 1 1 60
+expect note 2 1 17 64
+expect lock 2 1 19 cut 40
+expect note 2 1 33 65
+expect note 2 1 49 67
+expect note 2 1 65 0
+# its undo: as it was, and again
+undo
+wait 50
+expect plen2 80
+expect note 2 1 17 62
+expect note 2 1 65 67
+redo
+wait 50
+expect plen2 64
+expect note 2 1 49 67
+# the end: the last bar (bar 4 now) out
+tap OCT+
+tap OCT+
+wait 50
+expect bar 4
+tap SEL
+row DELETE BAR
+tap SEL
+wait 50
+expect plen2 48
+expect bar 3
+expect note 2 1 33 65
+# the start: bar 1 out, the rest move up
+tap OCT-
+tap OCT-
+wait 50
+expect bar 1
+tap SEL
+row DELETE BAR
+tap SEL
+wait 50
+expect plen2 32
+expect note 2 1 1 64
+expect lock 2 1 3 cut 40
+expect note 2 1 17 65
+tap SEL
+row DELETE BAR
+tap SEL
+wait 50
+expect plen2 16
+expect note 2 1 1 65
+# one bar: no more
+listen
+tap SEL
+row DELETE BAR
+tap SEL
+wait 50
+said CAN'T DELETE
+expect plen2 16
