@@ -34,8 +34,8 @@ P("dusty loop", "loop", "slice", knobs=dict(sample=smp("ecstasy"), slices=1, pit
 P("half time", "loop", "slice", knobs=dict(sample=smp("classic"), slices=1, pitch=52, gate=127), mode="mono", volume=124,
   filter=("lp24", 90, 5, 64, 0), fx1=("tape", 40, 60, 127), genres=("dnb", "lofi"))
 # the hits: classic's eighths one at a time, short, to play as a kit
-P("hits", "drum", "slice", knobs=dict(sample=smp("classic"), slices=1, pitch=64, gate=48), volume=124,
+P("hits", "drum", "slice", knobs=dict(sample=smp("classic"), slices=1, pitch=64, gate=48), mode="mono", volume=124,
   filter=("lp12", 127, 0, 64, 0), genres=("lofi", "dnb"))
 # ghost notes: classic's sixteenths, soft and short, under another beat
-P("ghosts", "drum", "slice", knobs=dict(sample=smp("classic"), slices=2, pitch=64, gate=40), volume=124,
+P("ghosts", "drum", "slice", knobs=dict(sample=smp("classic"), slices=2, pitch=64, gate=40), mode="mono", volume=124,
   filter=("lp12", 100, 0, 64, 0), genres=("garage", "house"))

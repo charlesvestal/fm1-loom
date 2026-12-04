@@ -5887,6 +5887,9 @@ void sound_default(uint8_t *par, int engine)
     }
     if (engine == EG_DRUMLINE)
         par[TP_FTYPE] = FT_DYNAMIC;
+    if (engine == EG_SLICE)                      /* each slice cuts the last, as in the break (poly piled them up:
+                                                  * the user, 2026-12-04) */
+        par[TP_VMODE] = VM_MONO;
     par[TP_O2FINE] = 64;
     par[TP_RUP] = 0;
     par[TP_O2WAVE] = O2W_SAME;

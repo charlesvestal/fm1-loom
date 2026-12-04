@@ -851,7 +851,7 @@ How notes overlap depends on the play mode:
   beginning.
 - In legato mode, a new note moves to the same position in the new slice, so the time keeps running.
 
-The loop presets play in mono, so each slice cuts off the one before, as in the break itself.
+The slice engine plays in mono, so each slice cuts off the one before, as in the break itself. Set the Play page's mode to poly to let slices overlap.
 
 After that, the envelopes, filter, inserts and LFO shape the sound as they do for any engine. The presets keep
 the filter's key tracking at 0, so every slice sounds alike. A slice always plays to its gate, however short the

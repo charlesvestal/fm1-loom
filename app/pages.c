@@ -4345,11 +4345,11 @@ static void draw_arrange(void)
                 cv_round(52 + (bw - 3) * (pos % len) / (len > 1 ? len - 1 : 1), y + 1, 3, 6, 1, trk_ink(tr));
         }
         if (muted)
-            cv_text(144, y - 3, &FONT_XS, "mute", K_DIM);
+            cv_text(140, y - 3, &FONT_XS, "mute", K_DIM);
         else if (tr < NTRK && kit_slot(tr) >= 0 && seq.kmute[kit_slot(tr)]) {   /* its sounds the scene mutes: how many */
             char ko[12];
             s_cat(num_s((uint32_t)__builtin_popcount(seq.kmute[kit_slot(tr)]), ko), " off");
-            cv_text(144, y - 3, &FONT_XS, ko, K_DIM);
+            cv_text(140, y - 3, &FONT_XS, ko, K_DIM);
         }
     }
     {                                                /* the MOD track: the scene's MOD pattern ("-" none), its step */
@@ -4366,25 +4366,27 @@ static void draw_arrange(void)
         } else
             text_c(37, y - 3, &FONT_XS, "-", K_FAINT);
         if (muted)
-            cv_text(144, y - 3, &FONT_XS, "mute", K_DIM);
+            cv_text(140, y - 3, &FONT_XS, "mute", K_DIM);
     }
-    cv_rect(168, 4, 1, 112, K_LINE);
-    {                                                /* the track ALGORITHM picked, as a chip in its ink, and the pattern
-                                                      * it plays here (a tester couldn't make out the rows' P2, 2026-12-04) */
+    cv_rect(164, 4, 1, 112, K_LINE);
+    {                                                /* the track ALGORITHM picks, in its ink, and the pattern it
+                                                      * plays here, after ALGORITHM's oval (a tester couldn't make out
+                                                      * a row's P2, 2026-12-04) */
         const int st = mod_sel() ? AUX_MOD : sel_trk();
         const int pn = st == AUX_MOD ? pats.scene_mod[sc] % (NPATT + 1) : is_seqt(st) ? cur_pat(st) + 1 : 0;
-        cv_round(173, 3, 40, 15, 4, trk_ink(st < NTRK ? st : -1));
-        text_c(193, 4, &FONT_XS, st == AUX_MOD ? "MOD" : TRACK_NAME[st % NALLTRK], K_BG);
-        text_c(204, 18, &FONT_XS, "ALGO track", K_FAINT);   /* (Arrange's hints have no room for it) */
+        const char *nm = st == AUX_MOD ? "MD" : st == AUX_BRAIN ? "CO" : st == AUX_PUNCH ? "TH" : TRACK_NAME[st % NALLTRK];
+        int32_t x = 167 + bot_part(167, 2, "ALGO", 4, &FONT_XS, 1) + 3;
+        s_cat(s_cat(t, nm), " ");                    /* its name and pattern on a chip in its ink */
         if (pn)
-            s_cat(num_s((uint32_t)pn, s_cat(t, "P")), "");
+            num_s((uint32_t)pn, s_cat(t + s_len(t), "P"));
         else
-            s_cat(t, "-");
-        text_c(225, 2, &FONT_S, t, K_TEXT);
+            s_cat(t + s_len(t), "-");
+        cv_round(x, 2, text_w(&FONT_XS, t) + 8, BOT_PH, 3, trk_ink(st < NTRK ? st : -1));
+        cv_text(x + 4, cap_y(2, BOT_PH, &FONT_XS), &FONT_XS, t, K_BG);
     }
-    text_c(204, 33, &FONT_XS, cue == 0xFF || cue == sc ? "scene" : seq.cue_end ? "at the end" : "next bar", K_DIM);
+    text_c(204, 17, &FONT_XS, cue == 0xFF || cue == sc ? "scene" : seq.cue_end ? "at the end" : "next bar", K_DIM);
     num_s((uint32_t)sc + 1u, t);
-    text_c(204, 44, &FONT_B, t, playing() ? K_NOW : K_TEXT);
+    text_c(204, 27, &FONT_L, t, playing() ? K_NOW : K_TEXT);
     if (cue != 0xFF && cue != sc) {
         num_s((uint32_t)cue + 1u, t);
         text_c(204, 62, &FONT_B, t, K_TEXT);
