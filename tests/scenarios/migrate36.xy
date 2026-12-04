@@ -1,0 +1,26 @@
+# a format 36 project (tests/fixtures/make_v36.xy: each pattern its own 64 steps) onto pages (format 37): the notes,
+# a chord, a lock, the last pattern of the last track (page 80) where they were; a page only for the patterns with
+# steps; saved again as format 37 and loaded the same
+storeload tests/fixtures/store_v36.bin
+reboot
+wait 400
+expect tempo 97
+expect note 2 1 1 60
+expect note 2 1 64 67
+expect stepvel 2 1 64 90
+expect note 2 3 5 62
+expect lock 2 3 5 e1 30
+expect noteat 3 2 9 3 67
+expect note 8 8 16 70
+expect note 10 8 1 2
+expect note 2 2 1 0
+expect note 2 1 5 0
+expect pagesfree 75
+projsave 1 v36_test
+reboot
+wait 400
+expect note 2 1 64 67
+expect noteat 3 2 9 3 67
+expect note 10 8 1 2
+expect lock 2 3 5 e1 30
+expect pagesfree 75

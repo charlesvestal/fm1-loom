@@ -2382,8 +2382,9 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
     }
     tp = tpat(s, t);
     if (s->rec && s->playing && !s->count_in && s->rec_replace && t == s->rec_target &&
-        !(s->rec_written[t][p >> 5] >> (p & 31) & 1u)) {
-        step_t *cl = pat_stw(s->P, &s->P->pat[t][s->ppat[t] % NPATT], p);   /* replace: what the playhead passes goes, but not what was just played */
+        !(s->rec_written[t][p >> 5] >> (p & 31) & 1u) && pat_has(&s->P->pat[t][s->ppat[t] % NPATT], p)) {
+        step_t *cl = pat_stw(s->P, &s->P->pat[t][s->ppat[t] % NPATT], p);   /* replace: what the playhead passes goes, but
+                                                      * not what was just played (no page: nothing there to clear) */
         for (int j = 0; j < SN; j++)
             cl->note[j] = 0;
     }

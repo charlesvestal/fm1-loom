@@ -961,6 +961,8 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             host_fails++;
         } else
             printf("  ok %s %s %s %s%s%s == %d\n", what, t, pt, st, at ? " " : "", at ? i : "", got);
+    } else if (!strcmp(what, "pagesfree")) {       /* expect pagesfree N: the step pages no pattern holds */
+        host_fails += expect_val("pages free", pat_pages_free(&pats), a);
     } else if (!strcmp(what, "pool")) {            /* expect pool T PAT MASK: a random pattern's pitch-class pool */
         char t[16], pt[16], v[16];
         int got;
@@ -1853,19 +1855,17 @@ static int song_cmd(const char *cmd)
         pats.scene[sc].weave = (uint8_t)(atoi(w[2]) - 1);
     } else if (!strcmp(cmd, "weave")) {             /* weave T DST A B RULE: pattern DST = A woven with B */
         static const char *const RN[NWV] = {"bars", "steps", "rhythm", "pitch"};
-        static tpat_t out;
         tpat_t *d = pat_or_die(w[1], w[2]), *a = pat_or_die(w[1], w[3]), *b = pat_or_die(w[1], w[4]);
         int r = -1;
         for (k = 0; k < NWV; k++)
             if (n > 5 && ieq(w[5], RN[k]))
                 r = k;
-        if (r < 0)
-            host_die("weave T DST A B bars|steps|rhythm|pitch", "");
+        if (r < 0 || d == a || d == b)
+            host_die("weave T DST A B bars|steps|rhythm|pitch (DST another pattern)", "");
         {
             int tk = atoi(w[1]) - 1, kd = tk == AUX_PUNCH ? WK_FX : host_kit(tk) ? WK_KIT : WK_MEL;
-            pattern_woven(&pats, &out, a, kd, b, kd, r);
+            pattern_woven(&pats, d, a, kd, b, kd, r);
         }
-        *d = out;
     } else if (!strcmp(cmd, "chance")) {            /* chance T PAT S PCT|A:B|FILL[PCT]|LAST[PCT]|NOTFILL */
         step_t *st = step_or_die(pat_or_die(w[1], w[2]), w[3]);
         if (n < 5)

@@ -544,7 +544,11 @@ static void undo_pat(int trk, int pt, uint32_t ms)
 {
     if (!is_seqt(trk) || undo_run(U_PAT, trk, 0, pt, ms))
         return;
-    undo.u.p.pat = pats.pat[trk][pt];
+    const tpat_t *tp = &pats.pat[trk][pt];
+    undo.u.p.pat = *tp;
+    undo.u.p.pat.pg[0] = (uint8_t)pat_has(tp, 0);
+    for (int i = 0; i < PAGE_STEPS; i++)
+        undo.u.p.st[i] = *pat_st(&pats, tp, i);
     undo.nl = (uint8_t)lanes_get(trk, pt, undo.u.p.lane, UNDO_LANES);   /* (-1 = 255: the locks stay out of it) */
 }
 static void undo_keep(void)
@@ -786,9 +790,20 @@ static void do_undo(int redo)
     }
     switch (undo.kind) {
     case U_PAT: {
-        tpat_t tmp = pats.pat[undo.trk][undo.pt];
-        pats.pat[undo.trk][undo.pt] = undo.u.p.pat;
+        tpat_t *tp = &pats.pat[undo.trk][undo.pt], tmp = *tp;
+        int had = pat_has(tp, 0);
+        for (unsigned k = 0; k < TPAT_SET; k++)    /* (the settings, the pattern keeping its pages) */
+            ((uint8_t *)tp)[k] = ((const uint8_t *)&undo.u.p.pat)[k];
+        for (int i = 0; i < PAGE_STEPS; i++) {     /* the steps swapped */
+            step_t st = *pat_st(&pats, tp, i);
+            if (undo.u.p.pat.pg[0])
+                *pat_stw(&pats, tp, i) = undo.u.p.st[i];
+            undo.u.p.st[i] = st;
+        }
+        if (!undo.u.p.pat.pg[0])
+            pat_free(tp);
         undo.u.p.pat = tmp;
+        undo.u.p.pat.pg[0] = (uint8_t)had;
         if (undo.nl != 0xFFu) {
             lane_t cur[UNDO_LANES];
             int cn = lanes_get(undo.trk, undo.pt, cur, UNDO_LANES);
@@ -3845,10 +3860,7 @@ static void act_clear_notes(void)
 {
     tpat_t *tp = tpat(sel_trk());
     undo_keep();
-    for (int i = 0; i < NSTEP; i++) {
-        memset(pat_stw(&pats, tp, i), 0, sizeof(step_t));
-        pat_stw(&pats, tp, i)->vel = 100;
-    }
+    pat_free(tp);                                  /* (its steps empty: no pages) */
     for (int k = 0; k < NLANE; k++)                /* (a kit's steps' notes: their tunes, their sounds' velocities) */
         if (pats.lane[k].used && pats.lane[k].trk == sel_trk() && pats.lane[k].pat == cur_pat(sel_trk()) &&
             lane_is_note(pats.lane[k].param))
@@ -3876,7 +3888,8 @@ static void act_paste_pat(void)
         return;
     }
     undo_keep();
-    pats.pat[trk][pt] = pats.pat[clip_trk][clip_pat];
+    if (pat_copy(&pats, &pats.pat[trk][pt], &pats.pat[clip_trk][clip_pat]))
+        pat_no_room = 1;
     for (int k = 0; k < NLANE; k++)
         if (pats.lane[k].used && pats.lane[k].trk == trk && pats.lane[k].pat == pt)
             lane_clear(pats.lane, k);
@@ -4044,15 +4057,6 @@ static void weave_set(int t, int from, int pat, int rule)
 /* SEL on Weave: KEEP AS PATTERN, the weave written whole into the track's first empty pattern */
 static void act_keep_weave(void)
 {
-#ifdef PLAT_HOST
-    static tpat_t out_buf;
-    tpat_t *const out = &out_buf;
-#else
-    /* the weave made in the screen's canvas, as lz.c's hash heads: nothing reads it between frames (every page fills it
-     * before it sends it), once its last transfer is done (lcd_sync, below) */
-    _Static_assert(sizeof(tpat_t) <= sizeof cv_px, "a pattern fits the canvas");
-    tpat_t *const out = (tpat_t *)(void *)cv_px;
-#endif
     int trk = sel_trk(), f = wv_from(trk), to = pat_first_empty(trk);
     char t[8];
     if (!f)
@@ -4062,11 +4066,8 @@ static void act_keep_weave(void)
         return;
     }
     undo_pat(trk, to, UNDO_RUN_MS);
-#ifndef PLAT_HOST
-    lcd_sync();
-#endif
-    pattern_woven(&pats, out, tpat(trk), wv_kind(trk), &pats.pat[f - 1][wv_pat(trk)], wv_kind(f - 1), wv_rule(trk));
-    pats.pat[trk][to] = *out;
+    pattern_woven(&pats, &pats.pat[trk][to], tpat(trk), wv_kind(trk), &pats.pat[f - 1][wv_pat(trk)], wv_kind(f - 1),
+                  wv_rule(trk));   /* (straight into the empty pattern: neither of the two it weaves) */
     mark_dirty();
     num_s((uint32_t)to + 1u, s_cat(t, "P"));
     say("KEPT AS", t);
@@ -4083,7 +4084,8 @@ static void act_copy_empty(void)
         return;
     }
     undo_arr();
-    pats.pat[trk][to] = pats.pat[trk][from];
+    if (pat_copy(&pats, &pats.pat[trk][to], &pats.pat[trk][from]))
+        pat_no_room = 1;
     for (int k = 0; k < NLANE; k++)
         if (pats.lane[k].used && pats.lane[k].trk == trk && pats.lane[k].pat == to)
             lane_clear(pats.lane, k);
@@ -4109,7 +4111,7 @@ static void act_clear_bar(void)
     tpat_t *tp = tpat(trk);
     char t[8];
     undo_keep();
-    for (int i = b * 16; i < b * 16 + 16; i++) {
+    for (int i = b * 16; i < b * 16 + 16 && pat_has(tp, i); i++) {
         memset(pat_stw(&pats, tp, i), 0, sizeof(step_t));
         pat_stw(&pats, tp, i)->vel = 100;
     }

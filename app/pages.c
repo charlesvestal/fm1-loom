@@ -398,7 +398,8 @@ static struct {
     uint8_t valid, redo, kind, trk, n, pt, nl, rsv;
     uint32_t t;
     union {
-        struct { tpat_t pat; lane_t lane[UNDO_LANES]; } p;
+        struct { tpat_t pat; step_t st[PAGE_STEPS]; lane_t lane[UNDO_LANES]; } p;   /* (pat's settings; its steps
+                                                      * in st: pat.pg[0] 1 if it had them, pg[1..] unused) */
         trk_t s[NTRK - 1];
         struct { trk_t s; cuts_t cut; } sc;          /* U_CUTS: cut, a track's points (v[0] 0: none). PASTE SOUND's
                                                       * U_SOUND (nl 1): its sound and them */

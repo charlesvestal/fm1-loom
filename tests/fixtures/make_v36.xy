@@ -1,0 +1,14 @@
+# a format 36 project (each pattern its own 64 steps): saved by that build (d0f9f79), for the pages' migration's test
+# (tests/scenarios/migrate36.xy). Run by a format 36 build: its loom_host tests/fixtures/make_v36.xy OUT
+wait 300
+bpm 97
+step 2 1 1 60 100
+step 2 1 64 67 90
+step 2 3 5 62 80
+chord 3 2 9 8 60 64 67
+step 8 8 16 70 70
+step 10 8 1 2 100
+lock 2 3 5 e1 30
+wait 40
+projsave 1 v36_test
+storesave tests/fixtures/store_v36.bin

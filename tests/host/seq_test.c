@@ -19,6 +19,8 @@ typedef struct {
 static ev_t ev[NEV];
 static int nev;
 static uint32_t now;
+uint32_t pat_lock(void) { return 0; }   /* (pattern.c's page lock: no interrupt here) */
+void pat_unlock(uint32_t f) { (void)f; }
 static patterns_t P;
 static uint8_t par[NALLTRK][NTP];
 static seq_t S;
@@ -114,7 +116,7 @@ static void stop(void)
 }
 #define L16 5512u                     /* a sixteenth at 120 BPM: 5512.5 samples */
 static int near(uint32_t t, uint32_t want, uint32_t tol) { return t + tol >= want && t <= want + tol; }
-static step_t *st(int trk, int step) { return &P.pat[trk][0].st[step]; }
+static step_t *st(int trk, int step) { return pat_stw(&P, &P.pat[trk][0], step); }
 static void note(int trk, int step, int n, int vel)   /* (a kit track's: sound n added to the step's) */
 {
     if (trk < NTRK && par[trk][TP_ENGINE] == EG_DRUMLINE)
@@ -1003,7 +1005,7 @@ static void t_locks(void)
     CHECK(count(E_LOCK, 0) == 3 && nth(E_LOCK, 0, 1)->b == 50 && nth(E_LOCK, 0, 2)->b == LOCK_NONE &&
           near(nth(E_LOCK, 0, 2)->t, 5 * L16 + 1, 1));
     stop();
-    memset(&P.pat[0][0].st[5], 0, sizeof P.pat[0][0].st[5]);
+    memset(pat_stw(&P, &P.pat[0][0], 5), 0, sizeof *pat_stw(&P, &P.pat[0][0], 5));
     /* shape: the value walks from 10 to 50 across the two steps (once a block, at its start: as the engine calls) */
     P.pat[0][0].shape = 100;
     nev = 0;
@@ -1025,8 +1027,8 @@ static void t_scene(void)
     cur = "scene";
     reset();
     note(0, 0, 60, 100);
-    P.pat[0][1].st[0].note[0] = 72;
-    P.pat[0][1].st[0].vel = 100;
+    pat_stw(&P, &P.pat[0][1], 0)->note[0] = 72;
+    pat_stw(&P, &P.pat[0][1], 0)->vel = 100;
     P.scene[1].used = 1;
     P.scene[1].pat[0] = 1;
     start();
@@ -1049,8 +1051,8 @@ static void t_song(void)
     note(0, 0, 60, 100);
     P.scene[1].used = 1;
     P.scene[1].pat[0] = 1;
-    P.pat[0][1].st[0].note[0] = 72;
-    P.pat[0][1].st[0].vel = 100;
+    pat_stw(&P, &P.pat[0][1], 0)->note[0] = 72;
+    pat_stw(&P, &P.pat[0][1], 0)->vel = 100;
     P.song.len = 2;
     P.song.loop = 1;
     P.song.slot[0].scene = 0;
@@ -1080,8 +1082,8 @@ static void t_song_bars(void)
     note(1, 32, 42, 100);
     P.scene[1].used = 1;
     P.scene[1].pat[0] = 1;
-    P.pat[0][1].st[0].note[0] = 72;
-    P.pat[0][1].st[0].vel = 100;
+    pat_stw(&P, &P.pat[0][1], 0)->note[0] = 72;
+    pat_stw(&P, &P.pat[0][1], 0)->vel = 100;
     P.song.len = 2;
     P.song.loop = 1;
     P.song.slot[0].scene = 0;
@@ -1165,17 +1167,17 @@ static void t_brain(void)
     CHECK(on_n(0)->a == 60 && on_n(1)->a == 64);
     CHECK(nth(E_ON, 1, 1)->a == 60);  /* not routed */
     /* a brain step: a chord whose lowest note is A3 (57), two degrees under C: the C goes to A */
-    P.pat[AUX_BRAIN][0].st[0].note[0] = 60;
-    P.pat[AUX_BRAIN][0].st[0].note[1] = 57;
-    P.pat[AUX_BRAIN][0].st[0].note[2] = 64;
-    P.pat[AUX_BRAIN][0].st[0].vel = 100;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = 60;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[1] = 57;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[2] = 64;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->vel = 100;
     stop();
     nev = 0;
     start();
     run(L16);
     CHECK(on_n(0)->a == 57);
     /* a chord on the brain's keys: the lowest key held is the root */
-    P.pat[AUX_BRAIN][0].st[0].note[0] = P.pat[AUX_BRAIN][0].st[0].note[1] = P.pat[AUX_BRAIN][0].st[0].note[2] = 0;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[1] = pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[2] = 0;
     stop();
     nev = 0;
     seq_brain_key(&S, 64, 0);         /* the E from above goes */
@@ -1206,7 +1208,7 @@ static void t_brain(void)
     P.scene[1].brain_deg = (uint8_t)(int8_t)4;
     P.scene[1].brain_key = 0;
     P.scene[1].brain_scale = BS_MAJOR;
-    P.pat[AUX_BRAIN][0].st[0].note[0] = 0;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = 0;
     seq_set_scene(&S, 1);
     run(17 * L16);
     CHECK(on_n(1)->a == 67);
@@ -1236,8 +1238,8 @@ static void t_follow(void)             /* the conductor's FOLLOW track: its lowe
     /* the conductor's own steps give way to the FOLLOW track */
     stop();
     nev = 0;
-    P.pat[AUX_BRAIN][0].st[0].note[0] = 62;
-    P.pat[AUX_BRAIN][0].st[0].vel = 100;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = 62;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->vel = 100;
     st(2, 0)->note[0] = 60;           /* C: degree 0 */
     st(2, 0)->note[1] = st(2, 0)->note[2] = 0;
     start();
@@ -1255,7 +1257,7 @@ static void t_follow(void)             /* the conductor's FOLLOW track: its lowe
     CHECK(on_n(0)->a == 57);
     seq_key(&S, 2, 69, 0, 0);
     par[AUX_BRAIN][TP_E1] = 0;
-    P.pat[AUX_BRAIN][0].st[0].note[0] = 0;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = 0;
     printf("ok %s\n", cur);
 }
 
@@ -1264,10 +1266,10 @@ static void t_harmony(void)            /* harmony: the conductor's chord sets th
     cur = "harmony";
     /* the conductor's step holds a C major triad; "harmony" takes each note to the nearest tone */
     reset();
-    P.pat[AUX_BRAIN][0].st[0].note[0] = 60;
-    P.pat[AUX_BRAIN][0].st[0].note[1] = 64;
-    P.pat[AUX_BRAIN][0].st[0].note[2] = 67;
-    P.pat[AUX_BRAIN][0].st[0].vel = 100;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = 60;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[1] = 64;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[2] = 67;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->vel = 100;
     par[0][TP_BRAIN] = BM_HARMONY;
     note(0, 0, 61, 100);              /* C#: up to C */
     note(0, 1, 62, 100);              /* D: a tie between C and E, down */
@@ -1282,10 +1284,10 @@ static void t_harmony(void)            /* harmony: the conductor's chord sets th
     stop();
     /* "chord deg": the note's place in the scale picks a chord tone (C E G, cycled) */
     reset();
-    P.pat[AUX_BRAIN][0].st[0].note[0] = 60;
-    P.pat[AUX_BRAIN][0].st[0].note[1] = 64;
-    P.pat[AUX_BRAIN][0].st[0].note[2] = 67;
-    P.pat[AUX_BRAIN][0].st[0].vel = 100;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = 60;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[1] = 64;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[2] = 67;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->vel = 100;
     par[0][TP_BRAIN] = BM_DEGREE;
     note(0, 0, 60, 100);              /* C: the root */
     note(0, 1, 62, 100);              /* D: the third */
@@ -1301,8 +1303,8 @@ static void t_harmony(void)            /* harmony: the conductor's chord sets th
     stop();
     /* a lone conductor note is its diatonic triad (G: G B D) */
     reset();
-    P.pat[AUX_BRAIN][0].st[0].note[0] = 67;
-    P.pat[AUX_BRAIN][0].st[0].vel = 100;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = 67;
+    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->vel = 100;
     par[0][TP_BRAIN] = BM_HARMONY;
     note(0, 0, 62, 100);              /* D: the triad's fifth an octave down */
     start();
@@ -2457,9 +2459,9 @@ static void t_ghost(void)
     reset();
     note(0, 0, 60, 100);
     note(0, 1, 60, 100);
-    P.pat[AUX_PUNCH][0].st[1].note[0] = 1 + PX_MEL + PX_MUTE;
-    P.pat[AUX_PUNCH][0].st[1].vel = 100;
-    P.pat[AUX_PUNCH][0].st[1].len = 4;
+    pat_stw(&P, &P.pat[AUX_PUNCH][0], 1)->note[0] = 1 + PX_MEL + PX_MUTE;
+    pat_stw(&P, &P.pat[AUX_PUNCH][0], 1)->vel = 100;
+    pat_stw(&P, &P.pat[AUX_PUNCH][0], 1)->len = 4;
     start();
     run(2 * L16 + 100);
     CHECK(count(E_ON, 0) == 1 && count(E_GHOST, 0) == 1);
@@ -2473,15 +2475,15 @@ static void t_punch_seq(void)
     note(0, 0, 60, 100);
     note(0, 1, 60, 100);
     note(0, 2, 60, 100);
-    P.pat[AUX_PUNCH][0].st[1].note[0] = 1 + PX_MEL + PX_MUTE;   /* the melodic duck on step 2, a step long */
-    P.pat[AUX_PUNCH][0].st[1].vel = 100;
-    P.pat[AUX_PUNCH][0].st[1].len = 4;
+    pat_stw(&P, &P.pat[AUX_PUNCH][0], 1)->note[0] = 1 + PX_MEL + PX_MUTE;   /* the melodic duck on step 2, a step long */
+    pat_stw(&P, &P.pat[AUX_PUNCH][0], 1)->vel = 100;
+    pat_stw(&P, &P.pat[AUX_PUNCH][0], 1)->len = 4;
     start();
     run(3 * L16);
     CHECK(count(E_ON, 0) == 2 && near(on_n(1)->t, 2 * L16 + 1, 2));
     CHECK(nth(E_PUNCH, -1, 0) && nth(E_PUNCH, -1, 0)->b == (1 << PX_MUTE) && nth(E_PUNCH, -1, 1)->b == 0);
     /* an invalid value (an idle bit) does nothing */
-    P.pat[AUX_PUNCH][0].st[1].note[0] = 1 + 13;
+    pat_stw(&P, &P.pat[AUX_PUNCH][0], 1)->note[0] = 1 + 13;
     stop();
     nev = 0;
     start();
@@ -2496,7 +2498,7 @@ static void t_punch_seq(void)
     run(2 * L16);
     seq_punch_key(&S, PX_MEL + PX_STUTTER, 0, -1);
     run(10);
-    CHECK(P.pat[AUX_PUNCH][0].st[4].note[0] == 1 + PX_MEL + PX_STUTTER && P.pat[AUX_PUNCH][0].st[4].len == 8);
+    CHECK(pat_st(&P, &P.pat[AUX_PUNCH][0], 4)->note[0] == 1 + PX_MEL + PX_STUTTER && pat_st(&P, &P.pat[AUX_PUNCH][0], 4)->len == 8);
     /* a per-track one records the same way, in the track's octave */
     par[1][TP_ENGINE] = EG_DRUMLINE;
     run_to(8 * L16 + 10);
@@ -2504,7 +2506,7 @@ static void t_punch_seq(void)
     run(L16);
     seq_punch_key(&S, PX_MEL + PX_BUILD, 0, 1);
     run(10);
-    CHECK(P.pat[AUX_PUNCH][0].st[8].note[0] == 1 + PX_BUILD && P.pat[AUX_PUNCH][0].st[8].len == 4);
+    CHECK(pat_st(&P, &P.pat[AUX_PUNCH][0], 8)->note[0] == 1 + PX_BUILD && pat_st(&P, &P.pat[AUX_PUNCH][0], 8)->len == 4);
     printf("ok %s\n", cur);
 }
 
@@ -3049,9 +3051,9 @@ static void t_aux_tracks(void)
     reset();
     note(0, 0, 60, 100);
     note(0, 1, 60, 100);
-    P.pat[AUX_PUNCH][0].st[1].note[0] = 1 + PX_MEL + PX_MUTE;   /* the melodic duck on step 2, a step long */
-    P.pat[AUX_PUNCH][0].st[1].vel = 100;
-    P.pat[AUX_PUNCH][0].st[1].len = 4;
+    pat_stw(&P, &P.pat[AUX_PUNCH][0], 1)->note[0] = 1 + PX_MEL + PX_MUTE;   /* the melodic duck on step 2, a step long */
+    pat_stw(&P, &P.pat[AUX_PUNCH][0], 1)->vel = 100;
+    pat_stw(&P, &P.pat[AUX_PUNCH][0], 1)->len = 4;
     start();
     run(3 * L16);
     CHECK(count(E_ON, 0) == 1);       /* step 2 muted by the sequenced FX */
@@ -3086,58 +3088,58 @@ static void t_pattern_helpers(void)
 
 static void t_weave(void)
 {
-    static tpat_t a, b, o;
+    tpat_t *a = &P.pat[0][4], *b = &P.pat[0][5], *o = &P.pat[0][6];   /* (in the store: their steps on its pages) */
     cur = "weave";
-    pattern_init(&a);
-    pattern_init(&b);
-    a.len = 32;                                    /* a: notes 60 on steps 1, 5, 9 ... over two bars */
+    pattern_init(a);
+    pattern_init(b);
+    a->len = 32;                                    /* a: notes 60 on steps 1, 5, 9 ... over two bars */
     for (int i = 0; i < 32; i += 4)
-        a.st[i].note[0] = 60, a.st[i].vel = 90;
-    a.scale = TS_2;
-    b.len = 16;                                    /* b: 72, 74, 76 on steps 3, 4, 8 of one bar */
-    b.st[2].note[0] = 72, b.st[3].note[0] = 74, b.st[7].note[0] = 76;
-    b.st[2].vel = b.st[3].vel = b.st[7].vel = 50;
-    pattern_woven(&P, &o, &a, WK_MEL, &b, WK_MEL, WV_BARS);   /* bar 1 a's, bar 2 b's */
-    CHECK(o.len == 32 && o.scale == TS_2);
-    CHECK(o.st[0].note[0] == 60 && o.st[4].note[0] == 60 && o.st[2].note[0] == 0);
-    CHECK(o.st[16].note[0] == 0 && o.st[18].note[0] == 72 && o.st[23].note[0] == 76 && o.st[20].note[0] == 0);
-    pattern_woven(&P, &o, &b, WK_MEL, &a, WK_MEL, WV_BARS);   /* b (one bar) twice as long: bar 1 b's, bar 2 a's */
-    CHECK(o.len == 32 && o.st[2].note[0] == 72 && o.st[16].note[0] == 60 && o.st[18].note[0] == 0);
-    pattern_woven(&P, &o, &a, WK_MEL, &b, WK_MEL, WV_STEPS);  /* odd steps a's, even b's */
-    CHECK(o.st[0].note[0] == 60 && o.st[2].note[0] == 0 && o.st[3].note[0] == 74 && o.st[7].note[0] == 76);
-    CHECK(o.st[19].note[0] == 74);                 /* b looped: step 20 is b's step 4 */
-    pattern_woven(&P, &o, &a, WK_MEL, &b, WK_MEL, WV_RHYTHM); /* a's hits, b's notes in turn, a's velocity */
-    CHECK(o.len == 32 && o.st[0].note[0] == 72 && o.st[4].note[0] == 74 && o.st[8].note[0] == 76);
-    CHECK(o.st[12].note[0] == 72 && o.st[0].vel == 90 && o.st[1].note[0] == 0);
-    pattern_woven(&P, &o, &a, WK_MEL, &b, WK_MEL, WV_NOTES);  /* b's hits (looped to 32), a's notes; a's settings */
-    CHECK(o.len == 32 && o.scale == TS_2 && o.st[2].note[0] == 60 && o.st[3].note[0] == 60);
-    CHECK(o.st[2].vel == 50 && o.st[0].note[0] == 0 && o.st[18].note[0] == 60);
+        pat_stw(&P, a, i)->note[0] = 60, pat_stw(&P, a, i)->vel = 90;
+    a->scale = TS_2;
+    b->len = 16;                                    /* b: 72, 74, 76 on steps 3, 4, 8 of one bar */
+    pat_stw(&P, b, 2)->note[0] = 72, pat_stw(&P, b, 3)->note[0] = 74, pat_stw(&P, b, 7)->note[0] = 76;
+    pat_stw(&P, b, 2)->vel = pat_stw(&P, b, 3)->vel = pat_stw(&P, b, 7)->vel = 50;
+    pattern_woven(&P, o, a, WK_MEL, b, WK_MEL, WV_BARS);   /* bar 1 a's, bar 2 b's */
+    CHECK(o->len == 32 && o->scale == TS_2);
+    CHECK(pat_st(&P, o, 0)->note[0] == 60 && pat_st(&P, o, 4)->note[0] == 60 && pat_st(&P, o, 2)->note[0] == 0);
+    CHECK(pat_st(&P, o, 16)->note[0] == 0 && pat_st(&P, o, 18)->note[0] == 72 && pat_st(&P, o, 23)->note[0] == 76 && pat_st(&P, o, 20)->note[0] == 0);
+    pattern_woven(&P, o, b, WK_MEL, a, WK_MEL, WV_BARS);   /* b (one bar) twice as long: bar 1 b's, bar 2 a's */
+    CHECK(o->len == 32 && pat_st(&P, o, 2)->note[0] == 72 && pat_st(&P, o, 16)->note[0] == 60 && pat_st(&P, o, 18)->note[0] == 0);
+    pattern_woven(&P, o, a, WK_MEL, b, WK_MEL, WV_STEPS);  /* odd steps a's, even b's */
+    CHECK(pat_st(&P, o, 0)->note[0] == 60 && pat_st(&P, o, 2)->note[0] == 0 && pat_st(&P, o, 3)->note[0] == 74 && pat_st(&P, o, 7)->note[0] == 76);
+    CHECK(pat_st(&P, o, 19)->note[0] == 74);                 /* b looped: step 20 is b's step 4 */
+    pattern_woven(&P, o, a, WK_MEL, b, WK_MEL, WV_RHYTHM); /* a's hits, b's notes in turn, a's velocity */
+    CHECK(o->len == 32 && pat_st(&P, o, 0)->note[0] == 72 && pat_st(&P, o, 4)->note[0] == 74 && pat_st(&P, o, 8)->note[0] == 76);
+    CHECK(pat_st(&P, o, 12)->note[0] == 72 && pat_st(&P, o, 0)->vel == 90 && pat_st(&P, o, 1)->note[0] == 0);
+    pattern_woven(&P, o, a, WK_MEL, b, WK_MEL, WV_NOTES);  /* b's hits (looped to 32), a's notes; a's settings */
+    CHECK(o->len == 32 && o->scale == TS_2 && pat_st(&P, o, 2)->note[0] == 60 && pat_st(&P, o, 3)->note[0] == 60);
+    CHECK(pat_st(&P, o, 2)->vel == 50 && pat_st(&P, o, 0)->note[0] == 0 && pat_st(&P, o, 18)->note[0] == 60);
     {   /* live: the weave carries on across passes: a one-bar a by bars plays b on its second pass */
         step_t w;
-        weave_step(&P, &b, WK_MEL, &a, WK_MEL, WV_BARS, 16 + 2, &w);
+        weave_step(&P, b, WK_MEL, a, WK_MEL, WV_BARS, 16 + 2, &w);
         CHECK(w.note[0] == 0);
-        weave_step(&P, &b, WK_MEL, &a, WK_MEL, WV_BARS, 2, &w);
+        weave_step(&P, b, WK_MEL, a, WK_MEL, WV_BARS, 2, &w);
         CHECK(w.note[0] == 72);
-        weave_step(&P, &b, WK_MEL, &a, WK_MEL, WV_RHYTHM, 16 + 2, &w);   /* b's 4th hit (pass 2's first) a's 4th note */
+        weave_step(&P, b, WK_MEL, a, WK_MEL, WV_RHYTHM, 16 + 2, &w);   /* b's 4th hit (pass 2's first) a's 4th note */
         CHECK(w.note[0] == 60);
     }
     {   /* across kinds: a kit's sounds on a melodic rhythm as the pentatonic ladder; notes onto a kit as sounds */
-        static tpat_t k;
+        tpat_t *k = &P.pat[0][7];
         step_t w;
-        pattern_init(&k);
-        kit_add(&k.st[0], 1);
-        kit_add(&k.st[4], 3);
-        k.st[0].vel = k.st[4].vel = 100;
-        weave_step(&P, &a, WK_MEL, &k, WK_KIT, WV_RHYTHM, 4, &w);   /* a's 2nd hit: the kit's 2nd (sound 3): F3 */
+        pattern_init(k);
+        kit_add(pat_stw(&P, k, 0), 1);
+        kit_add(pat_stw(&P, k, 4), 3);
+        pat_stw(&P, k, 0)->vel = pat_stw(&P, k, 4)->vel = 100;
+        weave_step(&P, a, WK_MEL, k, WK_KIT, WV_RHYTHM, 4, &w);   /* a's 2nd hit: the kit's 2nd (sound 3): F3 */
         CHECK(w.note[0] == 53 && w.vel == 90);
-        weave_step(&P, &k, WK_KIT, &a, WK_MEL, WV_RHYTHM, 0, &w);   /* the kit's 1st hit: a's 1st note (60) as a sound */
+        weave_step(&P, k, WK_KIT, a, WK_MEL, WV_RHYTHM, 0, &w);   /* the kit's 1st hit: a's 1st note (60) as a sound */
         CHECK(kit_mask(&w) == 1u << (60 % NDRUM) && w.note[2] == 0);
-        weave_step(&P, &a, WK_MEL, &k, WK_FX, WV_STEPS, 1, &w);     /* a throw's step onto notes: nothing taken */
+        weave_step(&P, a, WK_MEL, k, WK_FX, WV_STEPS, 1, &w);     /* a throw's step onto notes: nothing taken */
         CHECK(step_empty(&w));
     }
-    pattern_init(&b);                              /* no notes to take: the rhythm stays as it was */
-    pattern_woven(&P, &o, &a, WK_MEL, &b, WK_MEL, WV_RHYTHM);
-    CHECK(o.st[0].note[0] == 60 && o.st[4].note[0] == 60);
+    pattern_init(b);                              /* no notes to take: the rhythm stays as it was */
+    pattern_woven(&P, o, a, WK_MEL, b, WK_MEL, WV_RHYTHM);
+    CHECK(pat_st(&P, o, 0)->note[0] == 60 && pat_st(&P, o, 4)->note[0] == 60);
     printf("ok %s\n", cur);
 }
 
@@ -3207,7 +3209,7 @@ static void t_cue_bar(void)
     P.pat[0][0].len = 64;                        /* track 1: four bars */
     for (int i = 0; i < 16; i++)
         note(1, i, 60, 100);
-    P.pat[1][1].st[0].note[0] = 72, P.pat[1][1].st[0].vel = 100;   /* track 2, pattern 2: one note on step 1 */
+    pat_stw(&P, &P.pat[1][1], 0)->note[0] = 72, pat_stw(&P, &P.pat[1][1], 0)->vel = 100;   /* track 2, pattern 2: one note on step 1 */
     start();
     run_to(T16(5) + 100);
     seq_cue_pattern(&S, 1, 1);
@@ -3229,7 +3231,7 @@ static void t_cue_scene(void)
     P.pat[0][0].len = 32;                        /* track 1: two bars, in both scenes */
     P.pat[0][1].len = 32;
     note(0, 0, 60, 100);
-    P.pat[0][1].st[0].note[0] = 72, P.pat[0][1].st[0].vel = 100;
+    pat_stw(&P, &P.pat[0][1], 0)->note[0] = 72, pat_stw(&P, &P.pat[0][1], 0)->vel = 100;
     P.scene[1].used = 1;
     P.scene[1].pat[0] = 1;
     P.scene[2].used = 1;
@@ -3323,8 +3325,8 @@ static void loop_song(int loop)
     int k;
     reset();
     for (k = 0; k < 3; k++) {
-        P.pat[0][k].st[0].note[0] = (uint8_t)(60 + k);
-        P.pat[0][k].st[0].vel = 100;
+        pat_stw(&P, &P.pat[0][k], 0)->note[0] = (uint8_t)(60 + k);
+        pat_stw(&P, &P.pat[0][k], 0)->vel = 100;
         P.scene[k].used = 1;
         P.scene[k].pat[0] = (uint8_t)k;
         P.scene[k].pat[1] = (uint8_t)(k ? 3 : 0);

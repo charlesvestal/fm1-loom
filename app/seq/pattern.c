@@ -16,6 +16,92 @@ static void zero(void *p, uint32_t n)
         *b++ = 0;
 }
 
+/* ----------------------------------------------------------------- pages --- */
+const step_t STEP_NONE;
+_Static_assert(sizeof(tpat_t) == TPAT_SET + NQUART && sizeof(page_t) == PAGE_STEPS * sizeof(step_t), "a pattern's settings, then its pages");
+volatile uint8_t pat_no_room;
+static step_t scratch;                /* pat_stw's step with no room: written, never read back */
+
+static void pages_used(const patterns_t *P, uint32_t *used)   /* a bit a page some pattern names */
+{
+    used[0] = used[1] = used[2] = 0;
+    for (int k = 0; k < NSEQT * NPATT; k++) {
+        const tpat_t *tp = &P->pat[k / NPATT][k % NPATT];
+        for (int q = 0; q < NQUART; q++) {
+            unsigned g = tp->pg[q];
+            if (g && g <= NPAGE)
+                used[(g - 1) / 32] |= 1u << ((g - 1) % 32);
+        }
+    }
+}
+int pat_pages_free(const patterns_t *P)
+{
+    uint32_t used[3];
+    int n = 0;
+    pages_used(P, used);
+    for (int g = 0; g < NPAGE; g++)
+        n += !(used[g / 32] >> (g % 32) & 1u);
+    return n;
+}
+static step_t *pat_page_new(patterns_t *P, tpat_t *tp, int i)
+{
+    uint32_t used[3], f = pat_lock();
+    int q = (int)((unsigned)i / PAGE_STEPS % NQUART), g;
+    step_t *st;
+    if (tp->pg[q] && tp->pg[q] <= NPAGE) {   /* (taken meanwhile: the interrupt's recording) */
+        st = &P->page[tp->pg[q] - 1].st[(unsigned)i % PAGE_STEPS];
+        pat_unlock(f);
+        return st;
+    }
+    pages_used(P, used);
+    for (g = 0; g < NPAGE && (used[g / 32] >> (g % 32) & 1u); g++)
+        ;
+    if (g >= NPAGE) {
+        pat_unlock(f);
+        pat_no_room = 1;
+        zero(&scratch, sizeof scratch);
+        return &scratch;
+    }
+    zero(&P->page[g], sizeof P->page[g]);
+    tp->pg[q] = (uint8_t)(g + 1);     /* (after its steps are clear: the interrupt may read it from here) */
+    pat_unlock(f);
+    return &P->page[g].st[(unsigned)i % PAGE_STEPS];
+}
+step_t *pat_stw(patterns_t *P, tpat_t *tp, int i)
+{
+    unsigned g = tp->pg[(unsigned)i / PAGE_STEPS % NQUART];
+    return g ? &P->page[g - 1].st[(unsigned)i % PAGE_STEPS] : pat_page_new(P, tp, i);
+}
+void pat_free(tpat_t *tp)
+{
+    for (int q = 0; q < NQUART; q++)
+        tp->pg[q] = 0;
+}
+int pat_copy(patterns_t *P, tpat_t *dst, const tpat_t *src)
+{
+    int r = 0;
+    if (dst == src)
+        return 0;
+    for (unsigned k = 0; k < TPAT_SET; k++)
+        ((uint8_t *)dst)[k] = ((const uint8_t *)src)[k];
+    for (int q = 0; q < NQUART; q++) {
+        unsigned g = src->pg[q];
+        if (!g || g > NPAGE) {
+            dst->pg[q] = 0;
+            continue;
+        }
+        step_t *d = pat_stw(P, dst, q * PAGE_STEPS);
+        if (d == &scratch) {
+            r = -1;
+            continue;
+        }
+        const step_t *s = P->page[g - 1].st;
+        for (int k = 0; k < PAGE_STEPS; k++)
+            d[k] = s[k];              /* (d: the first step of dst's page, the page's steps after it) */
+    }
+    return r;
+}
+
 void pattern_init(tpat_t *p)
 {
     zero(p, sizeof *p);
@@ -431,12 +517,13 @@ void pattern_woven(patterns_t *P, tpat_t *out, const tpat_t *a, int ak, const tp
     int la = pat_n(a), lb = pat_n(b), len = la > lb ? la : lb;
     if (rule == WV_BARS && len < 32)             /* (the bars in turn need two of them) */
         len = len * 2 > NSTEP ? NSTEP : len * 2;
-    *out = *a;
+    for (unsigned k = 0; k < TPAT_SET; k++)      /* a's settings (out keeps its own pages) */
+        ((uint8_t *)out)[k] = ((const uint8_t *)a)[k];
     out->len = (uint8_t)len;
     for (int i = 0; i < NSTEP; i++) {
         if (i < len)
             weave_step(P, a, ak, b, bk, rule, (uint32_t)i, pat_stw(P, out, i));
-        else
+        else if (pat_has(out, i))
             zero(pat_stw(P, out, i), sizeof(step_t));
     }
 }

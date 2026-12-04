@@ -25,6 +25,8 @@
 settings_t proj;
 uint8_t proj_par[NALLTRK][NTP] PLAT_POOL;
 patterns_t pats PLAT_POOL;
+uint32_t pat_lock(void) { return plat_lock(); }   /* (pattern.c's page allocator: the interrupt's recording takes pages too) */
+void pat_unlock(uint32_t f) { plat_unlock(f); }
 char user_name[NUSER_PRESETS][NAME_LEN];     /* the user presets' names ("" none) and engines, in RAM; the presets
                                                   * in the flash (OBJ_UP0, OBJ_UP1: user_preset_get) */
 uint8_t user_engine[NUSER_PRESETS];
@@ -44,6 +46,13 @@ uint8_t proj_slot;
 #define RAW_LEN10 (RAW_LEN17 - sizeof pats.scene + NSCENE10 * sizeof(scene10_t))
 /* format 11: 32 scenes of scene11_t (one kit mute mask for every kit) */
 #define RAW_LEN11 (RAW_LEN17 - sizeof pats.scene + NSCENE * sizeof(scene11_t))
+/* before format 37 every pattern held its 64 steps (776 bytes: the steps, then the settings): the store then was this
+ * one's less the page lists (every older length above, less PAT_GROW). load_stream moves it to pages (pages_from_old) */
+#define OLD_TPAT 776u
+#define OLD_PATS ((uint32_t)NSEQT * NPATT * OLD_TPAT)
+#define PAT_GROW ((uint32_t)offsetof(patterns_t, weave) - OLD_PATS)
+typedef char pats_then[(offsetof(patterns_t, page) == sizeof pats.pat && sizeof pats.page == NPAGE * 768u &&
+                        PAT_GROW == NSEQT * NPATT * NQUART && TPAT_SET == 8u) ? 1 : -1];
 typedef char scene_sizes[(sizeof(scene10_t) == 18 && sizeof(scene11_t) == 20 && sizeof(scene_t) == 26) ? 1 : -1];
 typedef char songs_apart[(NSCENE10 * sizeof(scene10_t) + sizeof(song_t) <= NSCENE * sizeof(scene_t) &&
                           NSCENE * sizeof(scene11_t) + sizeof(song_t) <= NSCENE * sizeof(scene_t)) ? 1 : -1];   /* (an
@@ -594,8 +603,17 @@ static int lane_top(int trk, int p)
  * clamped, so a stray value never reaches past an array */
 static void patterns_clamp(void)
 {
-    uint32_t cuts = 0;                                /* the tracks with slice points (bits) */
+    uint32_t cuts = 0, pg_seen[3] = {0, 0, 0};       /* the tracks with slice points (bits); the pages named */
     int t, p, k;
+    for (t = 0; t < NSEQT; t++)                       /* a page past the pool, or named twice: none */
+        for (p = 0; p < NPATT; p++)
+            for (k = 0; k < NQUART; k++) {
+                uint8_t *g = &pats.pat[t][p].pg[k];
+                if (*g > NPAGE || (*g && (pg_seen[(*g - 1) / 32] >> ((*g - 1) % 32) & 1u)))
+                    *g = 0;
+                else if (*g)
+                    pg_seen[(*g - 1) / 32] |= 1u << ((*g - 1) % 32);
+            }
     for (t = 0; t < NSEQT; t++)
         for (p = 0; p < NPATT; p++) {
             tpat_t *tp = &pats.pat[t][p];
@@ -610,6 +628,8 @@ static void patterns_clamp(void)
             if (tp->quant > 100)
                 tp->quant = 100;
             for (k = 0; k < NSTEP; k++) {
+                if (!pat_has(tp, k))
+                    continue;
                 step_t *s = pat_stw(&pats, tp, k);
                 if (t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_DRUMLINE)
                     kit_set(s, kit_mask(s));              /* a kit step: its sounds' bits only */
@@ -902,6 +922,43 @@ static void migrate_old(int fmt)
         memset(&pats.scene[on], 0, (NSCENE - on) * sizeof pats.scene[0]);
 }
 
+/* a byte copy that may overlap (no memmove in the firmware) */
+static void move_bytes(uint8_t *d, const uint8_t *s, uint32_t n)
+{
+    if (d < s)
+        while (n--)
+            *d++ = *s++;
+    else
+        for (d += n, s += n; n--;)
+            *--d = *--s;
+}
+/* a store of before format 37 (len bytes in pats, its patterns 776 bytes each) to pages: pattern k's steps onto page k
+ * (its first quarter; steps with no notes or tricks anywhere: no page), its settings into its header, the rest of the
+ * store PAT_GROW further on. io_buf (its stream read) keeps the settings meanwhile */
+static void pages_from_old(uint32_t len)
+{
+    uint8_t *raw = (uint8_t *)&pats;
+    move_bytes(raw + OLD_PATS + PAT_GROW, raw + OLD_PATS, len - OLD_PATS);
+    for (uint32_t k = 0; k < NSEQT * NPATT; k++)
+        for (uint32_t i = 0; i < TPAT_SET; i++)
+            io_buf[k * TPAT_SET + i] = raw[k * OLD_TPAT + 768u + i];
+    for (int k = NSEQT * NPATT - 1; k >= 0; k--)  /* (from the last: each page lands past what is still to move) */
+        move_bytes((uint8_t *)pats.page[k].st, raw + (uint32_t)k * OLD_TPAT, 768u);
+    for (int k = 0; k < NSEQT * NPATT; k++) {
+        tpat_t *tp = &pats.pat[k / NPATT][k % NPATT];
+        int any = 0;
+        for (uint32_t i = 0; i < TPAT_SET; i++)
+            ((uint8_t *)tp)[i] = io_buf[(uint32_t)k * TPAT_SET + i];
+        for (int i = 0; i < PAGE_STEPS && !any; i++) {
+            const step_t *st = &pats.page[k].st[i];
+            any = !step_empty(st) || st->comp || st->comp2 || st->cond;
+        }
+        for (int q = 0; q < NQUART; q++)
+            tp->pg[q] = 0;
+        tp->pg[0] = (uint8_t)(any ? k + 1 : 0);
+    }
+}
+
 /* 0 = loaded; -1 = not there or not good (pats then holds garbage). An older format's (load_format) as it was
  * saved, then migrated */
 static int load_stream(int n, uint32_t prev)
@@ -910,14 +967,21 @@ static int load_stream(int n, uint32_t prev)
     uint32_t crc = get32(io_buf + 8), plen = get32(io_buf + 12), len = get32(io_buf + 4);
     st_in_t s = {0, n, STREAM_HDR, plen, prev};
     lz_src_t src = {st_get, &s};
-    if (n < (int)STREAM_HDR || (len != RAW_LEN && len != RAW_LEN31 && len != RAW_LEN17 && len != RAW_LEN10 && len != RAW_LEN11) ||
-        plen > STREAM_CAP)
+    uint32_t then = len + PAT_GROW;                /* (a store of before format 37: its length now) */
+    if (n < (int)STREAM_HDR || (len != RAW_LEN && then != RAW_LEN && then != RAW_LEN31 && then != RAW_LEN17 &&
+                                then != RAW_LEN10 && then != RAW_LEN11) || plen > STREAM_CAP)
         return -1;                                /* (its own length says its format: settings saved alone, as
                                                    * this format's, before a power cut beside format 10's patterns) */
     stored_known[stream_obj[0]] = !(prev & 1u);
     stored_hash[stream_obj[0]] = hash_of(io_buf, (uint32_t)n);
     if (lz_decompress(&src, raw, len) || crc32_of(raw, len) != crc)
         return -1;
+    if (len != RAW_LEN) {                         /* (before format 37: to pages) */
+        pages_from_old(len);
+        len = then;
+        if (load_format > 36u)
+            load_format = 36u;
+    }
     if (len != RAW_LEN)                           /* (an older store: no MOD track) */
         modpats_init(&pats);
     if (len != RAW_LEN && len != RAW_LEN31)       /* (an older one: no hit settings) */

@@ -26,7 +26,7 @@ backup_holds = "the three projects, the user presets and the samples"
 emu = ["backup"]                # the emulator's Save backup and Load backup (base/web/emu/parts/backup.js): the export page takes its file
 words = "words.tsv"
 boot_pack = true               # .ram_text and .data LZMA-packed in the image, unpacked at boot (Melodee's: ~9 KB of flash)
-pool_spare = 1984              # the SRAM's margin (fm1-base insists on 8 KB): spent on mirroring (2026-11-05), the 10-channel USB audio (11-06) and 64 B to fm1-base 7337375 (11-19)
+pool_spare = 1664              # the SRAM's margin (fm1-base insists on 8 KB): spent on mirroring (2026-11-05), the 10-channel USB audio (11-06), 64 B to fm1-base 7337375 (11-19) and 320 B to the patterns' page lists (format 37, 2026-12-04)
 ram_layout = "packed"            # one SRAM budget (the RAM code's unused 12 KB): the USB audio input's 10-channel ring
 audio_ahead = true             # each half rendered aside a block ahead (fm1-base FM1B_AUDIO_AHEAD): a render may take two halves
                                # without a dropout (a busy song with the ten USB channels and a clock in), for 5.8 ms more latency; 2 KiB of RAM

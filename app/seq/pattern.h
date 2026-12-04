@@ -102,8 +102,16 @@ enum { GR_SWING, GR_LILT, GR_WEAVE, GR_STRETCH, GR_DRUNK, GR_JITTER, GR_ACCENT, 
        GR_SWAY, GR_SWELL, NGROOVE };
 extern const char *const GR_NAME[NGROOVE];   /* "swing", "lilt", .. */
 
+/* a pattern's steps come from the project's pool of pages (patterns_t page[]), 64 steps a page, a page for each quarter
+ * of the pattern that has steps written (pg[]: the page + 1, 0 none: a zeroed pattern holds none). A page belongs to
+ * one pattern; one no pattern names is free (pat_page_new finds them). Steps only through pat_st / pat_stw */
+#define PAGE_STEPS 64
+#define NQUART 4                      /* pages a pattern may hold: 256 steps */
 typedef struct {
-    step_t st[NSTEP];
+    step_t st[PAGE_STEPS];
+} page_t;                             /* 768 bytes */
+#define NPAGE (NSEQT * NPATT)         /* 80: as many as the patterns (a 64-step store each before format 37) */
+typedef struct {
     uint8_t len;                      /* steps 1..64 */
     uint8_t scale;                    /* TS_* */
     int8_t groove;                    /* this track's groove amount -99..99 (the type is the project's) */
@@ -112,7 +120,9 @@ typedef struct {
     uint8_t shape;                    /* lock smoothing 0..100 */
     uint8_t lstart;                   /* the loop: the first step it plays, 0-based (0 = the first) */
     uint8_t lend;                     /* and where it ends: the last step + 1 (0 = the pattern's end) */
-} tpat_t;                             /* 776 bytes */
+    uint8_t pg[NQUART];               /* its pages, + 1 (0: none, its steps empty); the interrupt reads them as bytes */
+} tpat_t;                             /* 12 bytes (format 37; before: 64 steps of its own then these settings, 776) */
+#define TPAT_SET 8u                   /* the settings, before pg (what a pattern copies besides its steps) */
 /* the loop the pattern plays, cropped to its length: steps from .. to - 1 (a pattern never plays outside it) */
 static inline void pat_loop(const tpat_t *p, int *from, int *to)
 {
@@ -274,6 +284,7 @@ static inline uint8_t lane_shape_bits(int sh)  /* a shape's bits in pat */
 /* the whole pattern store: the project's (in the pool) */
 typedef struct {
     tpat_t pat[NSEQT][NPATT];
+    page_t page[NPAGE];               /* the patterns' steps (format 37 on) */
     wvpat_t weave[NPATT];             /* the WEAVE track's patterns */
     lane_t lane[NLANE];
     scene_t scene[NSCENE];
@@ -282,13 +293,28 @@ typedef struct {
     modpat_t mod[NPATT];              /* the MOD track's patterns (format 32 on; an older store: empty, 16 steps) */
     uint8_t scene_mod[NSCENE];        /* each scene's MOD pattern + 1, 0 none ("-": a new scene's) */
 } patterns_t;
-/* a track pattern's steps, only ever through these (they move to a pool of 64-step pages: docs/superpowers/
- * 2026-12-04-variable-patterns-plan.md). pat_st reads step i of tp (one of P's patterns); pat_stw is for writing it.
- * The pointer is good for the steps after it to the end of its page (PAGE_STEPS: up to step i | 63), so a bar copies
- * whole */
-#define PAGE_STEPS 64
-static inline const step_t *pat_st(const patterns_t *P, const tpat_t *tp, int i) { (void)P; return &tp->st[i]; }
-static inline step_t *pat_stw(patterns_t *P, tpat_t *tp, int i) { (void)P; return &tp->st[i]; }
+/* a track pattern's steps, only ever through these. pat_st reads step i of tp (one of P's patterns): a quarter with
+ * no page reads as empty steps (STEP_NONE). pat_stw is for writing it: a quarter with no page takes a free one
+ * (zeroed, under plat_lock: the interrupt's live recording takes them too); with none free, a scratch step whose writes
+ * go nowhere, and pat_no_room set (the UI says so). Each pointer is good for that one step */
+extern const step_t STEP_NONE;
+extern volatile uint8_t pat_no_room;
+static inline int pat_has(const tpat_t *tp, int i) { return tp->pg[(unsigned)i / PAGE_STEPS % NQUART] != 0; }
+static inline const step_t *pat_st(const patterns_t *P, const tpat_t *tp, int i)   /* (pg[] past the pool never: the
+                                                      * load clamps it, project.c patterns_clamp) */
+{
+    unsigned g = tp->pg[(unsigned)i / PAGE_STEPS % NQUART];
+    return g ? &P->page[g - 1].st[(unsigned)i % PAGE_STEPS] : &STEP_NONE;
+}
+step_t *pat_stw(patterns_t *P, tpat_t *tp, int i);
+void pat_free(tpat_t *tp);                                  /* its pages free, its steps empty (settings kept) */
+/* dst becomes a copy of src: settings and steps, on pages of its own (0; -1: the pool ran short, the steps that had no
+ * page left empty). The caller moves the locks */
+int pat_copy(patterns_t *P, tpat_t *dst, const tpat_t *src);
+int pat_pages_free(const patterns_t *P);                    /* the pool's free pages */
+/* the lock the page allocator takes (the app's plat_lock; a test's own) */
+uint32_t pat_lock(void);
+void pat_unlock(uint32_t f);
 void modpats_init(patterns_t *P);     /* the MOD track empty: 16 steps a sixteenth, no scene playing one */
 /* a MOD pattern's lanes (up to NMODL, in the pool's order): their indexes into out, the count */
 int mod_lanes(const lane_t *L, int pat, uint8_t *out);

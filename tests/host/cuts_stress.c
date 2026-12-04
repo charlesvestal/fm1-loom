@@ -35,6 +35,8 @@ void engine_cuts_get(int trk, cuts_t *c);
 int engine_cuts_set(int trk, const cuts_t *c);
 void engine_cuts_refs(int on);
 
+uint32_t pat_lock(void) { return 0; }   /* (pattern.c's page lock: no interrupt here) */
+void pat_unlock(uint32_t f) { (void)f; }
 static patterns_t pats;
 static pthread_mutex_t irq = PTHREAD_MUTEX_INITIALIZER;
 static atomic_int waiting;                       /* an edit waits (relaxed: it orders nothing, so it hides no race) */
