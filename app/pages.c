@@ -2276,7 +2276,7 @@ static void page_knobs(knob_t *k)
             char c[8], *ce;
             kn(&k[2], "AMOUNT", tp->groove, 0);
             pn[0] = 0;
-            if (s_len(TRACK_NAME[trk]) > 4)
+            if (s_len(TRACK_NAME[trk]) > 3)      /* (COND PAT did not fit: the chip names the track) */
                 s_cat(pn, "PATTERN");
             else
                 s_cat(s_cat(pn, TRACK_NAME[trk]), " PAT");
@@ -3032,7 +3032,7 @@ static void enc_line(char *t)
     if (n > 1)                        /* SELECT names what it turns to where that is the point of the page */
         e = s_cat(t, p == P_CHARACTER ? "SELECT insert 2" : p == P_INSERT ? "SELECT sends" : p == P_SENDS ? "SELECT throws" : p == P_ENV ? "SELECT filter"
                      : p == P_LFO ? "SELECT more knobs" : "SELECT page");
-    if (p != P_ARRANGE && p != P_SONG && p != P_THROWS && p < P_MASTER && !sl_page())   /* (Slices: no room) */
+    if (p != P_SONG && p != P_THROWS && p < P_MASTER && !sl_page())   /* (Slices: no room; Arrange: its chip) */
         e = s_cat(e, *t ? "|ALGO track" : "ALGO track");
     if (p == P_MOD)
         e = s_cat(e, *t ? "|ALGO lane, track" : "ALGO next lane or track");
@@ -4273,7 +4273,7 @@ static void draw_arrange(void)
     uint32_t h = hash_u(hash_u(2166136261u, 0xA0u), (uint32_t)sc | (uint32_t)cue << 8 | (uint32_t)playing() << 16 |
                                           (uint32_t)sel_trk() << 20 | (uint32_t)seq.cue_end << 24 |
                                           (uint32_t)ui.scene_pg << 25);
-    h = hash_u(h, (uint32_t)(left + 1));
+    h = hash_u(h, (uint32_t)(left + 1) | (uint32_t)(is_seqt(sel_trk()) ? cur_pat(sel_trk()) : 0) << 16);
     for (int k = 0; k < NKITM; k++)
         h = hash_u(h, seq.kmute[k]);
     a_last = now;
@@ -4363,9 +4363,22 @@ static void draw_arrange(void)
             cv_text(144, y - 3, &FONT_XS, "mute", K_DIM);
     }
     cv_rect(168, 4, 1, 112, K_LINE);
-    text_c(204, 8, &FONT_XS, cue == 0xFF || cue == sc ? "scene" : seq.cue_end ? "at the end" : "next bar", K_DIM);
+    {                                                /* the track ALGORITHM picked, as a chip in its ink, and the pattern
+                                                      * it plays here (a tester couldn't make out the rows' P2, 2026-12-04) */
+        const int st = mod_sel() ? AUX_MOD : sel_trk();
+        const int pn = st == AUX_MOD ? pats.scene_mod[sc] % (NPATT + 1) : is_seqt(st) ? cur_pat(st) + 1 : 0;
+        cv_round(173, 3, 40, 15, 4, trk_ink(st < NTRK ? st : -1));
+        text_c(193, 4, &FONT_XS, st == AUX_MOD ? "MOD" : TRACK_NAME[st % NALLTRK], K_BG);
+        text_c(204, 18, &FONT_XS, "ALGO track", K_FAINT);   /* (Arrange's hints have no room for it) */
+        if (pn)
+            s_cat(num_s((uint32_t)pn, s_cat(t, "P")), "");
+        else
+            s_cat(t, "-");
+        text_c(225, 2, &FONT_S, t, K_TEXT);
+    }
+    text_c(204, 33, &FONT_XS, cue == 0xFF || cue == sc ? "scene" : seq.cue_end ? "at the end" : "next bar", K_DIM);
     num_s((uint32_t)sc + 1u, t);
-    text_c(204, 24, &FONT_L, t, playing() ? K_NOW : K_TEXT);
+    text_c(204, 44, &FONT_B, t, playing() ? K_NOW : K_TEXT);
     if (cue != 0xFF && cue != sc) {
         num_s((uint32_t)cue + 1u, t);
         text_c(204, 62, &FONT_B, t, K_TEXT);
