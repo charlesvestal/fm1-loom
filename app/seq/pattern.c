@@ -346,22 +346,22 @@ int kit_first(const step_t *st)
 
 /* ----------------------------------------------------------------- weave --- */
 static int pat_n(const tpat_t *p) { return p->len < 1 ? 1 : p->len > NSTEP ? NSTEP : p->len; }
-static int onsets(const tpat_t *p, int upto)     /* the steps with notes before step upto */
+static int onsets(const patterns_t *P, const tpat_t *p, int upto)     /* the steps with notes before step upto */
 {
     int n = 0;
     for (int i = 0; i < upto && i < NSTEP; i++)
-        n += !step_empty(&p->st[i]);
+        n += !step_empty(pat_st(P, p, i));
     return n;
 }
-static const step_t *onset_at(const tpat_t *p, int k)   /* the k-th step with notes, cycled (0: none) */
+static const step_t *onset_at(const patterns_t *P, const tpat_t *p, int k)   /* the k-th step with notes, cycled (0: none) */
 {
-    int len = pat_n(p), n = onsets(p, len);
+    int len = pat_n(p), n = onsets(P, p, len);
     if (!n)
         return 0;
     k %= n;
     for (int i = 0; i < len; i++)
-        if (!step_empty(&p->st[i]) && k-- == 0)
-            return &p->st[i];
+        if (!step_empty(pat_st(P, p, i)) && k-- == 0)
+            return pat_st(P, p, i);
     return 0;
 }
 /* notes from a step of kind fk onto a step of kind tk (WK_*): a kit's sounds as notes on a pentatonic ladder from C3
@@ -395,38 +395,38 @@ static int notes_cross(const step_t *from, int fk, int tk, step_t *out)
         return m != 0;
     }
 }
-void weave_step(const tpat_t *a, int ak, const tpat_t *b, int bk, int rule, uint32_t pos, step_t *out)
+void weave_step(const patterns_t *P, const tpat_t *a, int ak, const tpat_t *b, int bk, int rule, uint32_t pos, step_t *out)
 {
     int la = pat_n(a), lb = pat_n(b), ia = (int)(pos % (uint32_t)la), ib = (int)(pos % (uint32_t)lb);
     const step_t *n;
     switch (rule) {
     case WV_BARS:                     /* the bars in turn, counted from the start: A's, B's, A's ... */
     case WV_STEPS:                    /* the steps in turn */
-        *out = a->st[ia];
+        *out = *pat_st(P, a, ia);
         if (rule == WV_BARS ? (pos / 16u) & 1u : pos & 1u) {
             step_t keep = *out;
-            *out = b->st[ib];         /* B's step, its notes as A's kind (none to take: A's step stays) */
-            if (!step_empty(&b->st[ib]) && !notes_cross(&b->st[ib], bk, ak, out))
+            *out = *pat_st(P, b, ib);         /* B's step, its notes as A's kind (none to take: A's step stays) */
+            if (!step_empty(pat_st(P, b, ib)) && !notes_cross(pat_st(P, b, ib), bk, ak, out))
                 *out = keep;
         }
         break;
     case WV_RHYTHM:                   /* A's step (its rhythm, velocity, tricks) with B's next notes */
-        *out = a->st[ia];
-        if (!step_empty(out) && (n = onset_at(b, (int)(pos / (uint32_t)la) * onsets(a, la) + onsets(a, ia))))
+        *out = *pat_st(P, a, ia);
+        if (!step_empty(out) && (n = onset_at(P, b, (int)(pos / (uint32_t)la) * onsets(P, a, la) + onsets(P, a, ia))))
             notes_cross(n, bk, ak, out);
         break;
     default:                          /* WV_NOTES: B's step (its rhythm) with A's next notes */
-        *out = b->st[ib];
+        *out = *pat_st(P, b, ib);
         if (step_empty(out))
             break;
-        if (!(n = onset_at(a, (int)(pos / (uint32_t)lb) * onsets(b, lb) + onsets(b, ib))) || !notes_cross(n, ak, ak, out))
-            if (!notes_cross(&b->st[ib], bk, ak, out))
-                *out = a->st[ia];     /* (nothing either way: A's step) */
+        if (!(n = onset_at(P, a, (int)(pos / (uint32_t)lb) * onsets(P, b, lb) + onsets(P, b, ib))) || !notes_cross(n, ak, ak, out))
+            if (!notes_cross(pat_st(P, b, ib), bk, ak, out))
+                *out = *pat_st(P, a, ia);     /* (nothing either way: A's step) */
         break;
     }
 }
 
-void pattern_woven(tpat_t *out, const tpat_t *a, int ak, const tpat_t *b, int bk, int rule)
+void pattern_woven(patterns_t *P, tpat_t *out, const tpat_t *a, int ak, const tpat_t *b, int bk, int rule)
 {
     int la = pat_n(a), lb = pat_n(b), len = la > lb ? la : lb;
     if (rule == WV_BARS && len < 32)             /* (the bars in turn need two of them) */
@@ -435,8 +435,8 @@ void pattern_woven(tpat_t *out, const tpat_t *a, int ak, const tpat_t *b, int bk
     out->len = (uint8_t)len;
     for (int i = 0; i < NSTEP; i++) {
         if (i < len)
-            weave_step(a, ak, b, bk, rule, (uint32_t)i, &out->st[i]);
+            weave_step(P, a, ak, b, bk, rule, (uint32_t)i, pat_stw(P, out, i));
         else
-            zero(&out->st[i], sizeof out->st[i]);
+            zero(pat_stw(P, out, i), sizeof(step_t));
     }
 }

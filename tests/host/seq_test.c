@@ -3097,28 +3097,28 @@ static void t_weave(void)
     b.len = 16;                                    /* b: 72, 74, 76 on steps 3, 4, 8 of one bar */
     b.st[2].note[0] = 72, b.st[3].note[0] = 74, b.st[7].note[0] = 76;
     b.st[2].vel = b.st[3].vel = b.st[7].vel = 50;
-    pattern_woven(&o, &a, WK_MEL, &b, WK_MEL, WV_BARS);   /* bar 1 a's, bar 2 b's */
+    pattern_woven(&P, &o, &a, WK_MEL, &b, WK_MEL, WV_BARS);   /* bar 1 a's, bar 2 b's */
     CHECK(o.len == 32 && o.scale == TS_2);
     CHECK(o.st[0].note[0] == 60 && o.st[4].note[0] == 60 && o.st[2].note[0] == 0);
     CHECK(o.st[16].note[0] == 0 && o.st[18].note[0] == 72 && o.st[23].note[0] == 76 && o.st[20].note[0] == 0);
-    pattern_woven(&o, &b, WK_MEL, &a, WK_MEL, WV_BARS);   /* b (one bar) twice as long: bar 1 b's, bar 2 a's */
+    pattern_woven(&P, &o, &b, WK_MEL, &a, WK_MEL, WV_BARS);   /* b (one bar) twice as long: bar 1 b's, bar 2 a's */
     CHECK(o.len == 32 && o.st[2].note[0] == 72 && o.st[16].note[0] == 60 && o.st[18].note[0] == 0);
-    pattern_woven(&o, &a, WK_MEL, &b, WK_MEL, WV_STEPS);  /* odd steps a's, even b's */
+    pattern_woven(&P, &o, &a, WK_MEL, &b, WK_MEL, WV_STEPS);  /* odd steps a's, even b's */
     CHECK(o.st[0].note[0] == 60 && o.st[2].note[0] == 0 && o.st[3].note[0] == 74 && o.st[7].note[0] == 76);
     CHECK(o.st[19].note[0] == 74);                 /* b looped: step 20 is b's step 4 */
-    pattern_woven(&o, &a, WK_MEL, &b, WK_MEL, WV_RHYTHM); /* a's hits, b's notes in turn, a's velocity */
+    pattern_woven(&P, &o, &a, WK_MEL, &b, WK_MEL, WV_RHYTHM); /* a's hits, b's notes in turn, a's velocity */
     CHECK(o.len == 32 && o.st[0].note[0] == 72 && o.st[4].note[0] == 74 && o.st[8].note[0] == 76);
     CHECK(o.st[12].note[0] == 72 && o.st[0].vel == 90 && o.st[1].note[0] == 0);
-    pattern_woven(&o, &a, WK_MEL, &b, WK_MEL, WV_NOTES);  /* b's hits (looped to 32), a's notes; a's settings */
+    pattern_woven(&P, &o, &a, WK_MEL, &b, WK_MEL, WV_NOTES);  /* b's hits (looped to 32), a's notes; a's settings */
     CHECK(o.len == 32 && o.scale == TS_2 && o.st[2].note[0] == 60 && o.st[3].note[0] == 60);
     CHECK(o.st[2].vel == 50 && o.st[0].note[0] == 0 && o.st[18].note[0] == 60);
     {   /* live: the weave carries on across passes: a one-bar a by bars plays b on its second pass */
         step_t w;
-        weave_step(&b, WK_MEL, &a, WK_MEL, WV_BARS, 16 + 2, &w);
+        weave_step(&P, &b, WK_MEL, &a, WK_MEL, WV_BARS, 16 + 2, &w);
         CHECK(w.note[0] == 0);
-        weave_step(&b, WK_MEL, &a, WK_MEL, WV_BARS, 2, &w);
+        weave_step(&P, &b, WK_MEL, &a, WK_MEL, WV_BARS, 2, &w);
         CHECK(w.note[0] == 72);
-        weave_step(&b, WK_MEL, &a, WK_MEL, WV_RHYTHM, 16 + 2, &w);   /* b's 4th hit (pass 2's first) a's 4th note */
+        weave_step(&P, &b, WK_MEL, &a, WK_MEL, WV_RHYTHM, 16 + 2, &w);   /* b's 4th hit (pass 2's first) a's 4th note */
         CHECK(w.note[0] == 60);
     }
     {   /* across kinds: a kit's sounds on a melodic rhythm as the pentatonic ladder; notes onto a kit as sounds */
@@ -3128,15 +3128,15 @@ static void t_weave(void)
         kit_add(&k.st[0], 1);
         kit_add(&k.st[4], 3);
         k.st[0].vel = k.st[4].vel = 100;
-        weave_step(&a, WK_MEL, &k, WK_KIT, WV_RHYTHM, 4, &w);   /* a's 2nd hit: the kit's 2nd (sound 3): F3 */
+        weave_step(&P, &a, WK_MEL, &k, WK_KIT, WV_RHYTHM, 4, &w);   /* a's 2nd hit: the kit's 2nd (sound 3): F3 */
         CHECK(w.note[0] == 53 && w.vel == 90);
-        weave_step(&k, WK_KIT, &a, WK_MEL, WV_RHYTHM, 0, &w);   /* the kit's 1st hit: a's 1st note (60) as a sound */
+        weave_step(&P, &k, WK_KIT, &a, WK_MEL, WV_RHYTHM, 0, &w);   /* the kit's 1st hit: a's 1st note (60) as a sound */
         CHECK(kit_mask(&w) == 1u << (60 % NDRUM) && w.note[2] == 0);
-        weave_step(&a, WK_MEL, &k, WK_FX, WV_STEPS, 1, &w);     /* a throw's step onto notes: nothing taken */
+        weave_step(&P, &a, WK_MEL, &k, WK_FX, WV_STEPS, 1, &w);     /* a throw's step onto notes: nothing taken */
         CHECK(step_empty(&w));
     }
     pattern_init(&b);                              /* no notes to take: the rhythm stays as it was */
-    pattern_woven(&o, &a, WK_MEL, &b, WK_MEL, WV_RHYTHM);
+    pattern_woven(&P, &o, &a, WK_MEL, &b, WK_MEL, WV_RHYTHM);
     CHECK(o.st[0].note[0] == 60 && o.st[4].note[0] == 60);
     printf("ok %s\n", cur);
 }

@@ -421,7 +421,7 @@ static void steps_print(int t, int p)
     }
     printf("  track %d pattern %d: %d steps, scale %d, nlen %d\n", t, p, tp->len, tp->scale, tp->nlen);
     for (s = 0; s < tp->len; s++) {
-        const step_t *st = &tp->st[s];
+        const step_t *st = pat_st(&pats, tp, s);
         if (step_empty(st) && !st->comp && !st->comp2 && !st->cond)
             continue;
         printf("    %2d:", s + 1);
@@ -789,7 +789,7 @@ static void cuts_sweep(void)
                     k = lane_alloc(pats.lane, trk, (pt + p) % NPATT, TP_CUT + p);
                     if (k >= 0)
                         pats.lane[k].val[2] = 40, locks++;
-                    pats.pat[trk][(pt + p) % NPATT].st[2].note[0] = 60;
+                    pat_stw(&pats, &pats.pat[trk][(pt + p) % NPATT], 2)->note[0] = 60;
                     pats.pat[trk][(pt + p) % NPATT].len = 16;
                 }
                 ui.held = lap ? 4u : 0u;
@@ -891,9 +891,9 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             host_fails++;
             return 1;
         }
-        printf("  comp %s step %s: %d/%d and %d/%d\n", a, b, tp->st[s].comp, tp->st[s].cval, tp->st[s].comp2,
-               tp->st[s].cval2);
-        host_fails += expect_val(what, tp->st[s].comp, c);
+        printf("  comp %s step %s: %d/%d and %d/%d\n", a, b, pat_st(&pats, tp, s)->comp, pat_st(&pats, tp, s)->cval, pat_st(&pats, tp, s)->comp2,
+               pat_st(&pats, tp, s)->cval2);
+        host_fails += expect_val(what, pat_st(&pats, tp, s)->comp, c);
     } else if (!strcmp(what, "slen")) {             /* expect slen T S VALUE: step S's length code on the playing pattern (0 = the pattern's) */
         tpat_t *tp = pat_of(atoi(a), 0);
         int s = atoi(b) - 1;
@@ -902,7 +902,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             host_fails++;
             return 1;
         }
-        host_fails += expect_val(what, tp->st[s].len, c);
+        host_fails += expect_val(what, pat_st(&pats, tp, s)->len, c);
     } else if (!strcmp(what, "loop")) {             /* expect loop T FROM TO: the loop of track T's playing pattern (1-based steps) */
         tpat_t *tp = pat_of(atoi(a), 0);
         int f, e;
@@ -923,7 +923,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             host_fails++;
             return 1;
         }
-        host_fails += expect_val(what, tp->st[s].cval, c);
+        host_fails += expect_val(what, pat_st(&pats, tp, s)->cval, c);
     } else if (!strcmp(what, "note")) {             /* expect note T PAT S VALUE: five words */
         char t[16], pt[16], st[16], v[16];
         tpat_t *tp;
@@ -935,7 +935,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         }
         tp = pat_of(atoi(t), atoi(pt));
         s = atoi(st) - 1;
-        got = !tp || s < 0 || s >= NSTEP ? -1 : host_kit(atoi(t) - 1) ? kit_first(&tp->st[s]) : tp->st[s].note[0];
+        got = !tp || s < 0 || s >= NSTEP ? -1 : host_kit(atoi(t) - 1) ? kit_first(pat_st(&pats, tp, s)) : pat_st(&pats, tp, s)->note[0];
         if (got != atoi(v)) {
             printf("FAIL expect note %s %s %s == %s, got %d\n", t, pt, st, v, got);
             host_fails++;
@@ -955,7 +955,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         tp = pat_of(atoi(t), atoi(pt));
         s = atoi(st) - 1;
         k = at ? atoi(i) - 1 : 0;
-        got = !tp || s < 0 || s >= NSTEP || k < 0 || k >= SN ? -1 : at ? tp->st[s].note[k] : tp->st[s].vel;
+        got = !tp || s < 0 || s >= NSTEP || k < 0 || k >= SN ? -1 : at ? pat_st(&pats, tp, s)->note[k] : pat_st(&pats, tp, s)->vel;
         if (got != atoi(v)) {
             printf("FAIL expect %s %s %s %s%s%s == %s, got %d\n", what, t, pt, st, at ? " " : "", at ? i : "", v, got);
             host_fails++;
@@ -1302,7 +1302,7 @@ static step_t *step_or_die(tpat_t *tp, const char *s)
     int k = atoi(s) - 1;
     if (k < 0 || k >= NSTEP)
         host_die("no step", s);
-    return &tp->st[k];
+    return pat_stw(&pats, tp, k);
 }
 
 /* the peaks, every simulated millisecond: the voices, and the load the FM-1's Status page would show, by a model
@@ -1760,7 +1760,7 @@ static int song_cmd(const char *cmd)
                     continue;
                 if (s >= NSTEP)
                     host_die("more than 64 steps", w[i]);
-                st = &tp->st[s++];
+                st = pat_stw(&pats, tp, s++);
                 if (!vel)
                     continue;
                 kit_add(st, snd);
@@ -1863,7 +1863,7 @@ static int song_cmd(const char *cmd)
             host_die("weave T DST A B bars|steps|rhythm|pitch", "");
         {
             int tk = atoi(w[1]) - 1, kd = tk == AUX_PUNCH ? WK_FX : host_kit(tk) ? WK_KIT : WK_MEL;
-            pattern_woven(&out, a, kd, b, kd, r);
+            pattern_woven(&pats, &out, a, kd, b, kd, r);
         }
         *d = out;
     } else if (!strcmp(cmd, "chance")) {            /* chance T PAT S PCT|A:B|FILL[PCT]|LAST[PCT]|NOTFILL */
@@ -2328,15 +2328,15 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             exit(2);
         }
         if (note <= 0) {
-            memset(&tp->st[s], 0, sizeof tp->st[s]);
+            memset(pat_stw(&pats, tp, s), 0, sizeof(step_t));
         } else {
             uint8_t n1 = (uint8_t)note;
             if (host_kit(atoi(a) - 1)) {             /* a kit track: the sound note on the step, alone */
-                kit_set(&tp->st[s], 0);
-                kit_add(&tp->st[s], note);
-                tp->st[s].vel = (uint8_t)vel;
+                kit_set(pat_stw(&pats, tp, s), 0);
+                kit_add(pat_stw(&pats, tp, s), note);
+                pat_stw(&pats, tp, s)->vel = (uint8_t)vel;
             } else
-                step_set_notes(&tp->st[s], &n1, 1, vel);
+                step_set_notes(pat_stw(&pats, tp, s), &n1, 1, vel);
         }
     } else if (!strcmp(cmd, "chord")) {             /* chord T PAT S LEN N1 N2 [N3 [N4]]: notes on one step */
         char w[4][16] = {{0}};
@@ -2351,8 +2351,8 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             printf("no step %s %s %s\n", a, b, c);
             exit(2);
         }
-        step_set_notes(&tp->st[s], notes, n, 90);
-        tp->st[s].len = (uint8_t)atoi(d);
+        step_set_notes(pat_stw(&pats, tp, s), notes, n, 90);
+        pat_stw(&pats, tp, s)->len = (uint8_t)atoi(d);
     } else if (!strcmp(cmd, "scene"))
         engine_scene((atoi(a) - 1) & (NSCENE - 1), 0);
     else if (!strcmp(cmd, "punch")) {               /* punch KEY on|off: through the key's punch bit, on the group */

@@ -200,7 +200,7 @@ static void key_midi(int ch, int note, int on, int vel)
         *m |= MD_SREC;
         step_rec_key(note);
         if (ui.srec_down == 1 && vel)              /* (the chord's first note: its velocity is the step's) */
-            tpat(trk)->st[ui.cursor].vel = (uint8_t)vel;
+            pat_stw(&pats, tpat(trk), ui.cursor)->vel = (uint8_t)vel;
     }
 }
 

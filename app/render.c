@@ -35,7 +35,7 @@ static uint32_t scene_six(int sc)
         if (!t)
             first = len;
         for (int k = f; k < e && !notes; k++)
-            notes = !step_empty(&p->st[k]);
+            notes = !step_empty(pat_st(&pats, p, k));
         if (notes && !(s->mute >> t & 1u) && len > most)
             most = len;
     }
@@ -119,7 +119,7 @@ static int render_midi(int t, int k)
     for (uint32_t j = (at - from) / step; from + j * step < to + step; j++) {   /* (a nudge: half a step at most. A step
                                                   * is the slot's it sounds in, as one early before a new pattern) */
         const int q = f + (int)(j % (uint32_t)(e - f));
-        const step_t *st = &p->st[q];
+        const step_t *st = pat_st(&pats, p, q);
         const int32_t nd = (int32_t)(step / 24u) * st->nudge / (step == RM_SIX / 2u ? 2 : 1);
         const uint32_t on = from + j * step + (uint32_t)(j || nd > 0 ? nd : 0);   /* (the first can't start early) */
         if (step_empty(st) || on < at || on >= to)

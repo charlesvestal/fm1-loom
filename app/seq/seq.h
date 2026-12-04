@@ -435,15 +435,16 @@ void step_set_notes(step_t *st, const uint8_t *notes, int n, int vel);
 void step_toggle_note(step_t *st, int note);
 int step_empty(const step_t *st);
 /* a random track's active slots: the steps holding a note or a trick; when none is set, every step plays */
-static inline int step_slot_set(const tpat_t *p, int s)
+static inline int step_slot_set(const patterns_t *P, const tpat_t *p, int s)
 {
-    return !step_empty(&p->st[s]) || p->st[s].comp || p->st[s].comp2 || p->st[s].cond;
+    const step_t *st = pat_st(P, p, s);
+    return !step_empty(st) || st->comp || st->comp2 || st->cond;
 }
-static inline int step_slot_on(const tpat_t *p, int s)
+static inline int step_slot_on(const patterns_t *P, const tpat_t *p, int s)
 {
     int from, to, any = 0;
     pat_loop(p, &from, &to);
     for (int i = from; i < to && !any; i++)
-        any = step_slot_set(p, i);
-    return !any || step_slot_set(p, s);
+        any = step_slot_set(P, p, i);
+    return !any || step_slot_set(P, p, s);
 }

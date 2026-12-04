@@ -282,6 +282,13 @@ typedef struct {
     modpat_t mod[NPATT];              /* the MOD track's patterns (format 32 on; an older store: empty, 16 steps) */
     uint8_t scene_mod[NSCENE];        /* each scene's MOD pattern + 1, 0 none ("-": a new scene's) */
 } patterns_t;
+/* a track pattern's steps, only ever through these (they move to a pool of 64-step pages: docs/superpowers/
+ * 2026-12-04-variable-patterns-plan.md). pat_st reads step i of tp (one of P's patterns); pat_stw is for writing it.
+ * The pointer is good for the steps after it to the end of its page (PAGE_STEPS: up to step i | 63), so a bar copies
+ * whole */
+#define PAGE_STEPS 64
+static inline const step_t *pat_st(const patterns_t *P, const tpat_t *tp, int i) { (void)P; return &tp->st[i]; }
+static inline step_t *pat_stw(patterns_t *P, tpat_t *tp, int i) { (void)P; return &tp->st[i]; }
 void modpats_init(patterns_t *P);     /* the MOD track empty: 16 steps a sixteenth, no scene playing one */
 /* a MOD pattern's lanes (up to NMODL, in the pool's order): their indexes into out, the count */
 int mod_lanes(const lane_t *L, int pat, uint8_t *out);
@@ -321,7 +328,7 @@ enum { WV_BARS, WV_STEPS, WV_RHYTHM, WV_NOTES, NWV };
 enum { WK_MEL, WK_KIT, WK_FX };       /* a track's kind of steps: notes (synths, the conductor), a kit's sounds, throws */
 /* ak / bk: a's and b's kinds; notes cross between them (pattern.c notes_cross: a kit's sounds as a pentatonic ladder
  * from C3, notes as sounds by note mod 11, throws only with throws) */
-void weave_step(const tpat_t *a, int ak, const tpat_t *b, int bk, int rule, uint32_t pos, step_t *out);
+void weave_step(const patterns_t *P, const tpat_t *a, int ak, const tpat_t *b, int bk, int rule, uint32_t pos, step_t *out);
 /* the weave written whole into out (KEEP AS PATTERN): a's settings, the longer one's length (by bars: two bars at
  * least), each step weave_step's from the start */
-void pattern_woven(tpat_t *out, const tpat_t *a, int ak, const tpat_t *b, int bk, int rule);
+void pattern_woven(patterns_t *P, tpat_t *out, const tpat_t *a, int ak, const tpat_t *b, int bk, int rule);

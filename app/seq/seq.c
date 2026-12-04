@@ -279,9 +279,9 @@ static const step_t *weave_at(seq_t *s, int t, const tpat_t *tp, int p)
     int f = s->wv_from[t] - 1, wp = s->wv_pat[t] % NPATT;
     tr->wv_on = 0;
     if (!((s->wv_live | s->wv_rec | s->wv_always) >> t & 1u) || f < 0 || f >= NSEQT || (f == t && wp == s->ppat[t]))
-        return &tp->st[p];
+        return pat_st(s->P, tp, p);
     tr->wv_on = 1;
-    weave_step(tp, step_kind(s, t), &s->P->pat[f][wp], step_kind(s, f), s->wv_rule[t] % NWV,
+    weave_step(s->P, tp, step_kind(s, t), &s->P->pat[f][wp], step_kind(s, f), s->wv_rule[t] % NWV,
                (uint32_t)tr->pass * (uint32_t)loop_len(tp) + (uint32_t)(p > loop_from(tp) ? p - loop_from(tp) : 0), &tr->wv_st);
     return &tr->wv_st;
 }
@@ -377,7 +377,7 @@ static int groove_roll(seq_t *s, int t, int range)   /* -range .. range */
 static int32_t step_off(seq_t *s, int t, int p, uint32_t L)
 {
     const tpat_t *tp = tpat(s, t);
-    const step_t *st = &tp->st[p];
+    const step_t *st = pat_st(s->P, tp, p);
     int32_t off = (int32_t)(L / PPS) * st->nudge;
     int six, amt, g = s->groove_type < NGROOVE ? s->groove_type : 0, tk;
     if (ts_halves(tp) == 1)
@@ -1318,7 +1318,7 @@ static void apply_locks(seq_t *s, int t, int p, uint32_t L, const seq_sink_t *o)
         }
         v = l->val[p];
         if (v == LOCK_NONE) {
-            if (!tp->shape && !step_empty(&tp->st[p]))
+            if (!tp->shape && !step_empty(pat_st(s->P, tp, p)))
                 lock_put(s, t, l, r, LOCK_NONE, o);   /* a step that plays, unlocked: the knob's value */
             continue;                 /* (shape: holds, or keeps ramping toward the next lock) */
         }
@@ -2383,7 +2383,7 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
     tp = tpat(s, t);
     if (s->rec && s->playing && !s->count_in && s->rec_replace && t == s->rec_target &&
         !(s->rec_written[t][p >> 5] >> (p & 31) & 1u)) {
-        step_t *cl = &s->P->pat[t][s->ppat[t] % NPATT].st[p];   /* replace: what the playhead passes goes, but not what was just played */
+        step_t *cl = pat_stw(s->P, &s->P->pat[t][s->ppat[t] % NPATT], p);   /* replace: what the playhead passes goes, but not what was just played */
         for (int j = 0; j < SN; j++)
             cl->note[j] = 0;
     }
@@ -2435,7 +2435,7 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
     if (retrig && trig_ok)
         happens = cond_plays(s, t, st->cond);
     plays = happens && !(s->mute >> t & 1u) && !punch_muted(s, t) && !tr->fill_on &&
-            (rnd ? step_slot_on(tp, cover ? lp : p) : !step_empty(st));
+            (rnd ? step_slot_on(s->P, tp, cover ? lp : p) : !step_empty(st));
     if (happens && !plays && !drum && t == brain_src(s))
         brain_set_near_notes(s, st->note, SN);   /* (a FOLLOW track muted still sets the chords) */
     if (happens && !rep && tr->act[SC_JUMP])
@@ -2518,7 +2518,7 @@ next:
 static void fire_sub(seq_t *s, int t, const seq_sink_t *o)
 {
     seq_trk_t *tr = &s->t[t];
-    const step_t *st = tr->wv_on ? &tr->wv_st : &tpat(s, t)->st[tr->pos];
+    const step_t *st = tr->wv_on ? &tr->wv_st : pat_st(s->P, tpat(s, t), tr->pos);
     uint32_t carry = tr->sub_to_next < SEQ_DUE ? tr->sub_to_next : 0;
     if (t < NTRK && is_drum(s, t)) {  /* a kit: the sounds whose ratchet is due, each by its own count */
         uint32_t due = 0, m;
@@ -2555,7 +2555,7 @@ static void fill_collect(seq_t *s, int t)
     tr->nfill = 0;
     for (p = 0; p < len; p++)
         for (i = 0; i < SN; i++) {
-            int n = tp->st[p].note[i];
+            int n = pat_st(s->P, tp, p)->note[i];
             if (!n)
                 continue;
             for (j = 0; j < tr->nfill && tr->fill_notes[j] < n; j++)
@@ -2592,7 +2592,7 @@ static void fill_slices(seq_t *s, int t)
         if (got[k])
             continue;
         for (i = 0; i < SN; i++)
-            if ((n = tp->st[p].note[i]) && (!lo || n < lo))
+            if ((n = pat_st(s->P, tp, p)->note[i]) && (!lo || n < lo))
                 lo = n;
         got[k] = (uint8_t)lo;
     }
@@ -3169,7 +3169,7 @@ static void rec_key_on(seq_t *s, int t, int note, int vel)
     ticks = age * PPS / (int32_t)L;
     ticks = ticks * (100 - q) / 100;
     ticks = ticks < -12 ? -12 : ticks > 12 ? 12 : ticks;
-    st = &tp->st[p];
+    st = pat_stw(s->P, tp, p);
     if (!(s->rec_written[t][p >> 5] >> (p & 31) & 1u) && (t == AUX_BRAIN || (s->rec_replace && t == s->rec_target))) {
         for (i = 0; i < SN; i++)      /* a new chord on the conductor (or replace): the step's old notes go */
             st->note[i] = 0;
@@ -3219,7 +3219,7 @@ static void rec_key_off(seq_t *s, int t, int note)
             continue;
         if (s->rec_step[i] < NSTEP) {
             tpat_t *tp = tpat(s, t);
-            step_t *st = &tp->st[s->rec_step[i]];
+            step_t *st = pat_stw(s->P, tp, s->rec_step[i]);
             uint32_t L = s->t[t].step_q8 ? s->t[t].step_q8 : seq_step_q8(s, t);
             int len = (int)((s->rec_age[i] + L / 8u) / (L / 4u)), most = pat_len(tp) * 4;   /* quarter steps, rounded */
             len = step_len_code(len > most ? most : len);   /* (as long as the pattern at most) */
@@ -3250,7 +3250,7 @@ static void rec_step1(seq_t *s, int t, int note, int vel, int nudge)   /* the no
     tpat_t *tp = tpat(s, t);
     if (t == s->rec_target)
         s->ext_noted = 1;              /* (the take has a note: rec_key_on) */
-    step_t *st = &tp->st[0];
+    step_t *st = pat_stw(s->P, tp, 0);
     int i;
     if (is_drum(s, t)) {
         if (step_empty(st)) {
@@ -3319,7 +3319,7 @@ static void rec_count_in(seq_t *s, int t, int note, int vel)
         return;
     if (s->rec_replace && t == s->rec_target && !(s->rec_written[t][0] & 1u)) {   /* replace: step 1's old notes go */
         for (int i = 0; i < SN; i++)
-            tp->st[0].note[i] = 0;
+            pat_stw(s->P, tp, 0)->note[i] = 0;
     }
     s->rec_written[t][0] |= 1u;
     ticks = -(int32_t)(left * PPS / L);
@@ -3702,7 +3702,7 @@ static void ext_trim(seq_t *s)
         return;
     tp = &s->P->pat[s->ext_trk % NSEQT][s->ext_pat % NPATT];
     for (int i = 0; i < pat_len(tp); i++)
-        if (!step_empty(&tp->st[i]))
+        if (!step_empty(pat_st(s->P, tp, i)))
             last = i;
     keep = (last / 16 + 1) * 16;
     if (keep < s->ext_len0)
@@ -4401,7 +4401,7 @@ void seq_rec(seq_t *s, int on)
         const tpat_t *tp = s->rec_target < NSEQT ? tpat(s, s->rec_target) : 0;
         int empty = tp != 0;
         for (int i = 0; empty && i < NSTEP; i++)
-            empty = step_empty(&tp->st[i]);
+            empty = step_empty(pat_st(s->P, tp, i));
         s->ext_ok = (uint8_t)(s->rec_auto && empty);
     } else
         s->ext_ok = 0;
@@ -4446,7 +4446,7 @@ int seq_step_rec(seq_t *s, int trk, int step, int note, int vel)
     int i;
     if (trk < 0 || trk >= NSEQT || step < 0 || step >= NSTEP || note < 1 || note > 127)
         return 0;
-    st = &tpat(s, trk)->st[step];
+    st = pat_stw(s->P, tpat(s, trk), step);
     if (is_drum(s, trk)) {
         if (step_empty(st)) {
             st->vel = (uint8_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel);
@@ -4480,7 +4480,7 @@ int seq_step_add_notes(seq_t *s, int trk, int step, const uint8_t *notes, int n,
     int i, k = 0;
     if (trk < 0 || trk >= NSEQT || step < 0 || step >= NSTEP)
         return 0;
-    st = &tpat(s, trk)->st[step];
+    st = pat_stw(s->P, tpat(s, trk), step);
     for (i = 0; i < n; i++)
         if (is_drum(s, trk))
             kit_toggle(st, notes[i]);

@@ -610,7 +610,7 @@ static void patterns_clamp(void)
             if (tp->quant > 100)
                 tp->quant = 100;
             for (k = 0; k < NSTEP; k++) {
-                step_t *s = &tp->st[k];
+                step_t *s = pat_stw(&pats, tp, k);
                 if (t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_DRUMLINE)
                     kit_set(s, kit_mask(s));              /* a kit step: its sounds' bits only */
                 if (s->comp >= NSC)
