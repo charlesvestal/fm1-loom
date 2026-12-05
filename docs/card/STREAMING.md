@@ -106,6 +106,22 @@ The pump serves a stream already dry last (card.c urgent): before that, past the
 ran dry and all of them did (6 voices: 446 KB/s moved). With 16 KB rings the pool (70 blocks, 24 held by the
 default sends) had room for 5. A restart after an install by fm1_install.py found the card each time here.
 
+**Packed copies** (cse_load's codec: `/LOOM8/PACK/NAME_HASH.L8S`, 16-bit or IMA ADPCM, each ADPCM sector with its own
+decoder states). Packing a 60 s stereo 16/44 WAV as ADPCM took 32 s on the FM-1 (blocking: a progress screen
+needed). ADPCM stereo voices, 8 KB rings of decoded frames:
+
+| Voices | moved | dry |
+| --- | --- | --- |
+| 4 | 155 KB/s | 0 |
+| 6 | 257 KB/s | 0 |
+| 8 | 330 KB/s | 0 |
+| 10 | 384 KB/s | 49k frames |
+| 12 | 339 KB/s | 697k frames |
+
+Far below the card's speed: an 8 KB ring of decoded frames holds 4 ADPCM sectors, so each read is 1 to 4 sectors and
+its command's cost rules (550 reads a second at 8 voices). Rings that hold the ADPCM itself (decoded as the voice
+plays) would hold 4 times as long and read 4 times as much at once.
+
 Next (the user, 2026-12-05: all of them): reads in SPI1's interrupt (`sd_read_ahead`), so the card streams while the
 main loop draws; packed samples on the card, lossless and 4:1 ADPCM, chosen per sample.
 
