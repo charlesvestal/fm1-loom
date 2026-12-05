@@ -156,7 +156,7 @@ static void render_block(void)
         voice_t *v = &vo[i];
         if (v->every_ms && ms >= v->next_ms) {
             v->dry_all += v->st.dry;
-            cs_start(&v->st, v->src, v->head, v->head_n, v->at, v->src->frames, v->src->ls, v->src->le);
+            cs_start(&v->st, v->src, v->head, 0u, v->head_n, v->at, v->src->frames, v->src->ls, v->src->le);
             v->pos = v->at;
             v->fr = 0.0f;
             v->on = 1;
@@ -340,7 +340,7 @@ static voice_t *voice(int slot, const cs_src_t *s, const int16_t *ref, float inc
     v->head_n = head_ns[s - srcs];
     v->ref = ref;
     v->inc = inc;
-    cs_start(&v->st, s, v->head, v->head_n, 0, s->frames, s->ls, s->le);
+    cs_start(&v->st, s, v->head, 0u, v->head_n, 0, s->frames, s->ls, s->le);
     v->on = 1;
     return v;
 }
@@ -574,7 +574,7 @@ static void checks(void)
             {                                    /* (no ring: the head alone) */
                 cs_stream_t st;
                 memset(&st, 0, sizeof st);
-                cs_start(&st, s, heads[0], n, 0, s->frames, 0, 0);
+                cs_start(&st, s, heads[0], 0u, n, 0, s->frames, 0, 0);
                 uint32_t pos = 0, done = 0;
                 float fr = 0.0f, l[64], r[64];
                 while (pos + 1u < n) {
@@ -591,6 +591,58 @@ static void checks(void)
             printf("  head %s %s: %u frames, window %u wrong, played %u wrong\n", dd4 ? "dd4" : "16-bit",
                    ch == 2 ? "stereo" : "mono", n, bad, badp);
             CHECK(bad == 0 && badp == 0);
+        }
+    }
+    /* a slice: the stream from a frame mid-file, its start a short copy kept from there (h0: DD4 from its sector's
+     * start), the rest from the card, read a window at a time (cs_win, as smp_fill does); then with no copy kept (the
+     * card's from the first frame: dry until it comes) */
+    {
+        static int16_t ref[100000], dec[100000], seg[8192];
+        static uint8_t work[2560] __attribute__((aligned(4)));
+        for (int u = 0; u < 4; u++) {
+            const int dd4 = u & 1, kept = u < 2;
+            const char *path = dd4 ? "SL.L8S" : "SL.WAV";
+            uint32_t sz, bad = 0, checked = 0;
+            uint8_t *w = make_wav(CS_S16, 2, 44100, 40000, 0, 0, 0, ref, &sz, 0);
+            CHECK(write_file("SL.WAV", w, sz) == 0);
+            free(w);
+            cs_src_t *s = &srcs[0];
+            FIL f;
+            if (dd4 && u == 1)
+                CHECK(cs_pack("SL.WAV", "SL.L8S", L8S_DD4, work) == 0);
+            CHECK(cs_open(path, s, &f) == 0 && cs_read(&f, s, 0, s->frames, dec) == 0);
+            const uint32_t a = 21000u & ~31u, h0 = dd4 ? a / s->fps * s->fps : a;
+            uint32_t hn = a - h0 + 1764u;
+            if (dd4)
+                hn = (hn + s->fps - 1u) / s->fps * s->fps;
+            CHECK(cs_head_get(&f, s, dd4 ? h0 / s->fps * 512u : h0 * 4u, cs_head_bytes(s, hn), seg) == 0);
+            f_close(&f);
+            model_reset();
+            card.bps = 20000000u; card.cmd_us = 10;
+            voice_t *v = &vo[nvo++];
+            memset(v, 0, sizeof *v);
+            v->st.ring = rings[0];
+            v->st.cap = s->fmt == CS_DD4 ? cs_cap_of(s, 4096u * 4u) : 4096u;
+            cs_start(&v->st, s, kept ? seg : 0, h0, kept ? hn : 0, a, s->frames, 0, 0);
+            if (dd4)
+                cs_tiles(&v->st)->b.gen = v->st.gen - 1u;
+            v->st.fps = 44100.0f;
+            cs_stream_t *ps[1] = {&v->st};
+#if FM1B_SD_AHEAD
+            rs_instant = 1;
+#endif
+            for (uint32_t w0 = a; w0 + 33u < s->frames; w0 += 32u) {
+                int16_t o[33];
+                if (kept || w0 > a + 2048u)
+                    cs_pump(ps, 1, CS_BOUNCE);   /* (no copy kept: the first frames read late) */
+                cs_win(&v->st, w0, o);
+                for (uint32_t k = 0; k < 32u; k++, checked++)
+                    bad += o[k] != (int16_t)((dec[(w0 + k) * 2] + dec[(w0 + k) * 2 + 1]) >> 1);
+            }
+            printf("  slice from %u %s, %s: %u frames, %u wrong, %u dry\n", a, dd4 ? "dd4" : "16-bit",
+                   kept ? "its start kept" : "nothing kept", checked, bad, v->st.dry);
+            CHECK(kept ? bad == 0 && v->st.dry == 0 : v->st.dry > 0 && bad >= v->st.dry);
+            CHECK(checked > 18000);
         }
     }
     /* fragments: two files written in turns are in pieces; few pieces play, too many are refused */

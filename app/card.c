@@ -343,12 +343,21 @@ uint32_t cs_head_frames(const cs_src_t *s, uint32_t bytes)
 
 int cs_head_get(FIL *f, const cs_src_t *s, uint32_t off, uint32_t n, void *out)
 {
-    if (s->fmt == CS_DD4) {                  /* (its sectors as they are; past the file's end, zeros) */
-        UINT got = 0;
-        if (f_lseek(f, s->data + off) != FR_OK || f_read(f, out, n, &got) != FR_OK)
+    if (s->fmt == CS_DD4) {                  /* (its sectors as they are, through cs_buf: main RAM; past the file's end,
+                                              * zeros) */
+        uint8_t *o = (uint8_t *)out;
+        if (f_lseek(f, s->data + off) != FR_OK)
             return CS_E_IO;
-        for (uint8_t *o = (uint8_t *)out + got; got < n; got++)
-            *o++ = 0;
+        while (n) {
+            const uint32_t k = n < sizeof cs_buf ? n : (uint32_t)sizeof cs_buf;
+            UINT got = 0;
+            if (f_read(f, cs_buf, k, &got) != FR_OK)
+                return CS_E_IO;
+            memcpy(o, cs_buf, got);
+            memset(o + got, 0, k - got);
+            o += k;
+            n -= k;
+        }
         return 0;
     }
     const uint32_t bpf2 = 2u * s->ch;
@@ -425,8 +434,8 @@ static int cs_lba(const cs_src_t *s, uint32_t fsec, uint32_t *lba, uint32_t *roo
 /* the frame after `at` that the card must give: past the head (a start in it), else at */
 static uint32_t past_head(const cs_stream_t *st, uint32_t at)
 {
-    uint32_t h = st->head_n < cs_way_end(st) ? st->head_n : cs_way_end(st);
-    if (at < h && (st->le == CS_NO_LOOP || h <= st->le))
+    uint32_t h = st->h0 + st->head_n < cs_way_end(st) ? st->h0 + st->head_n : cs_way_end(st);
+    if (at >= st->h0 && at < h && (st->le == CS_NO_LOOP || h <= st->le))
         return h;
     return at;
 }
@@ -444,15 +453,13 @@ static int plan(cs_stream_t *st, uint32_t kmax, uint32_t *lba, cs_plan_t *pl)
 {
     uint32_t f0 = plat_lock();
     const cs_src_t *s = st->src;
-    const uint32_t gen = st->gen, rd = st->rd, base = st->base, cap = st->cap;
+    const uint32_t gen = st->gen, rd = st->rd, cap = st->cap;
     uint32_t hi = st->hi;
     plat_unlock(f0);
     if (!s)
         return 0;
     if (st->p_gen != gen || st->p_at != hi || rd > hi) {   /* a new start, or the voice ran past: begin again here */
-        uint32_t at = hi > rd ? hi : rd;
-        if (at == base)
-            at = past_head(st, at);
+        uint32_t at = past_head(st, hi > rd ? hi : rd);   /* (what the head holds the card need not give) */
         if (at != hi) {
             f0 = plat_lock();
             if (st->gen == gen && st->hi == hi)
@@ -748,9 +755,13 @@ float cs_lead(cs_stream_t *const *st, int n)
     float best = 1e9f;
     for (int i = 0; i < n; i++) {
         const cs_stream_t *t = st[i];
-        if (!t->src || t->hi >= cs_way_end(t))
-            continue;
-        const uint32_t ahead = t->hi > t->rd ? t->hi - t->rd : 0u;
+        if (!t->src || !t->cap || t->hi >= cs_way_end(t))
+            continue;                    /* (no ring: nothing the card could bring in time) */
+        uint32_t top = t->hi;
+        const uint32_t he = t->h0 + t->head_n;
+        if (t->rd >= t->h0 && t->rd < he && he > top)
+            top = he;                    /* (the head's frames too) */
+        const uint32_t ahead = top > t->rd ? top - t->rd : 0u;
         const float left = (float)ahead / (t->fps > 1.0f ? t->fps : 1.0f);
         if (left < best)
             best = left;

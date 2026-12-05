@@ -2,8 +2,8 @@
 /* LOOM-8 card streams, the audio render's side (cstream.h): a voice's frames from the head or the ring. */
 #include "cstream.h"
 
-void cs_start(cs_stream_t *st, const cs_src_t *src, const int16_t *head, uint32_t head_n, uint32_t at, uint32_t end,
-              uint32_t ls, uint32_t le)
+void cs_start(cs_stream_t *st, const cs_src_t *src, const int16_t *head, uint32_t h0, uint32_t head_n, uint32_t at,
+              uint32_t end, uint32_t ls, uint32_t le)
 {
     st->src = 0;                          /* (the pump sees no source while the rest changes) */
     st->gen++;
@@ -11,9 +11,12 @@ void cs_start(cs_stream_t *st, const cs_src_t *src, const int16_t *head, uint32_
         end = src->frames;
     if (!(ls < le && le <= src->frames))
         ls = le = CS_NO_LOOP;
-    if (head_n > src->frames)
-        head_n = src->frames;
+    if (h0 > src->frames)
+        h0 = src->frames;
+    if (head_n > src->frames - h0)
+        head_n = src->frames - h0;
     st->head = head;
+    st->h0 = h0;
     st->head_n = head ? head_n : 0u;
     st->end = end;
     st->ls = ls;
@@ -41,8 +44,8 @@ static inline int cs_get(const cs_stream_t *st, uint32_t L, uint32_t hi, int16_t
 {
     const uint32_t f = cs_file_frame(st, L);
     const int16_t *p;
-    if (f < st->head_n)
-        p = st->head + f * st->ch;
+    if (f - st->h0 < st->head_n)
+        p = st->head + (f - st->h0) * st->ch;
     else if (L < hi && L >= st->base && hi - L <= st->cap)
         p = st->ring + (L & (st->cap - 1u)) * st->ch;
     else
@@ -427,12 +430,13 @@ static void cs_dd4_blk(const uint8_t *sec, uint32_t j, int ch, int16_t *blk)
 static int cs_dd4_fill(cs_stream_t *st, cs_blk_t *bc, uint32_t L, uint32_t hi)
 {
     const uint32_t f = cs_file_frame(st, L);
-    if (f < st->head_n) {                        /* (no further than the head's end or the loop's) */
-        const uint32_t fps = st->src->fps, j = f % fps, j0 = j & ~31u, f0 = f - (j - j0);
-        uint32_t top = f0 + 32u < st->head_n ? f0 + 32u : st->head_n;
+    if (f - st->h0 < st->head_n) {               /* (no further than the head's end or the loop's) */
+        const uint32_t fps = st->src->fps, hf = f - st->h0, j = hf % fps, j0 = j & ~31u, f0 = f - (j - j0);
+        const uint32_t he = st->h0 + st->head_n;
+        uint32_t top = f0 + 32u < he ? f0 + 32u : he;
         if (st->le != CS_NO_LOOP && top > st->le)
             top = st->le;
-        cs_dd4_blk((const uint8_t *)(const void *)st->head + f / fps * 512u, j0, st->ch, bc->blk);
+        cs_dd4_blk((const uint8_t *)(const void *)st->head + hf / fps * 512u, j0, st->ch, bc->blk);
         bc->L0 = L;
         bc->n = (uint16_t)(top - f);
         bc->off = (uint16_t)(f - f0);
@@ -469,6 +473,31 @@ static int cs_get_dd4(cs_stream_t *st, cs_blk_t *bc, uint32_t L, uint32_t hi, in
     o[0] = p[0];
     o[1] = p[1];
     return 1;
+}
+
+void cs_win(cs_stream_t *st, uint32_t w, int16_t *o)
+{
+    const uint32_t hi = st->hi, end = cs_way_end(st);
+    const int dd4 = st->src && st->src->fmt == CS_DD4;
+    cs_blk_t own;
+    cs_blk_t *bc = &own;
+    uint32_t dry = 0;
+    own.gen = st->gen - 1u;
+    if (dd4 && st->ring && st->cap)
+        bc = &cs_tiles(st)->b;
+    for (uint32_t k = 0; k < 33u; k++) {
+        const uint32_t L = w + k;
+        int16_t f[2];
+        if (st->src && L < end && (dd4 ? cs_get_dd4(st, bc, L, hi, f) : cs_get(st, L, hi, f))) {
+            o[k] = (int16_t)((f[0] + f[1]) >> 1);
+        } else {
+            o[k] = 0;
+            dry += L >= st->base && L < end && k < 32u;
+        }
+    }
+    if (w > st->rd)
+        st->rd = w;
+    st->dry += dry;
 }
 
 void cs_head_win(const cs_src_t *s, const int16_t *head, uint32_t head_n, uint32_t w, int16_t *o)

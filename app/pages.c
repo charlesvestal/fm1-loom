@@ -5143,6 +5143,9 @@ static void pic_voile(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
 }
 /* the sample engine: the sample's waveform (each column its lowest and highest), the region that plays bright,
  * the rest faint, the loop's ends marked; its name, root and the mode above */
+#if FM1B_SD
+#include "dsp/cstream.h"                             /* (a card sample's entry: its start in flash) */
+#endif
 static int8_t smp_col_lo[200], smp_col_hi[200];
 static int smp_col_for = -1;
 static uint32_t smp_col_bank;
@@ -5157,11 +5160,20 @@ static void smp_columns(int idx, const smp_t *sm, int vw, int vx)   /* SLV_W col
     smp_col_for = key;
     smp_col_bank = smp_gen;
     smp_cache_reset(&c);
+#if FM1B_SD
+    /* (a card sample: what its start in flash holds, silence past it, not read: a long one's every frame would hold the
+     * main loop up, and the card's streams with it) */
+    const int32_t top = SMP_CARD(sm) ? (int32_t)((const cs_ent_t *)(const void *)sm->adp2)->head_n : (int32_t)sm->n;
+#else
+    const int32_t top = (int32_t)sm->n;
+#endif
     for (int x = 0; x < SLV_W; x++) {
         int32_t i0 = (int32_t)((uint32_t)(vx + x) * sm->n / (uint32_t)vw);
         int32_t i1 = (int32_t)((uint32_t)(vx + x + 1) * sm->n / (uint32_t)vw);
         float lo = 0.0f, hi = 0.0f;
-        for (int32_t i = i0; i < i1 || i == i0; i++) {
+        if (i1 > top)
+            i1 = top;
+        for (int32_t i = i0; i < top && (i < i1 || i == i0); i++) {
             float v = smp_one(&c, sm, i);
             lo = v < lo ? v : lo;
             hi = v > hi ? v : hi;

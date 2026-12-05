@@ -92,7 +92,10 @@ typedef struct {
     int32_t w;                            /* the window's first sample (a multiple of SMP_WIN), -1 none */
     const smp_t *s;                       /* of this sample */
     int16_t pred;                         /* the decoder after the window's last sample (b[SMP_WIN]) */
-    uint8_t idx, rsv;
+    uint8_t idx;
+    uint8_t st;                           /* the card build: a voice's card stream + 1 (synth.c smp_cs), 0 none: a card
+                                           * sample's frames past its start in flash come from it, when it plays this
+                                           * sample */
     int16_t b[SMP_WIN + 1];               /* its samples and the next window's first */
 } smp_cache_t;
 
@@ -165,7 +168,12 @@ extern const smp_t *(*volatile smp_get_far)(int i);   /* the same through a poin
 const char *smp_name(int i);              /* "kick", an upload's name, "user 3" for an empty slot */
 void smp_fill(smp_cache_t *c, const smp_t *s, int32_t w);     /* decode the window from sample w (a multiple of
                                                                  * SMP_WIN) into the cache */
-static inline void smp_cache_reset(smp_cache_t *c) { c->w = -1; c->s = 0; }
+static inline void smp_cache_reset(smp_cache_t *c)
+{
+    c->w = -1;
+    c->s = 0;
+    c->st = 0;
+}
 /* sample i (0 outside the sample), as a float -1..1 */
 static inline float smp_one(smp_cache_t *c, const smp_t *s, int32_t i)
 {
@@ -190,6 +198,8 @@ int smp_play(smp_cache_t *c, const smp_t *s, int32_t *pos, float *fr, float inc,
 #define SMP_CARD(s) ((s)->ck == 0 && (s)->adp2 != 0)
 /* (main loop) user slot j as t, a card sample (t->n 0: silent, its name kept: the file missing), or empty (t 0) */
 void smp_card_put(int j, const smp_t *t);
+/* (main loop) user slot j's slice starts in flash (cstream.h cs_chunks_t), 0 none: its smp_t adp */
+void smp_card_chunks(int j, const void *c);
 #endif
 
 /* the user bank's windows: flash offset, size and first virtual offset of window r */

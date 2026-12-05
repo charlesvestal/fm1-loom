@@ -2068,7 +2068,7 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, 
     if (v->o[3] < 0.5f && (v->o[4] < 0.5f || v->o[5] > 0.5f)) {   /* the note's start (a retrigger too) */
         v->o[4] = 1.0f;
         v->o[5] = v->o[6] = 0.0f;
-        cs_start(st, &e->src, cs_ent_head(e), e->head_n, s0, s1, loop ? (uint32_t)c->ex[3] : 0u,
+        cs_start(st, &e->src, cs_ent_head(e), 0u, e->head_n, s0, s1, loop ? (uint32_t)c->ex[3] : 0u,
                  loop ? (uint32_t)c->ex[4] : 0u);
         st->cap = st->ring ? cs_cap_of(&e->src, (uint32_t)cs_nb[v->vi % NVOICE] * EFX_INS_N * 2u) : 0u;
         if (st->cap && e->src.fmt == CS_DD4)
@@ -2117,7 +2117,8 @@ void synth_cs_rings(synth_t *s)
     for (int i = 0; i < NVOICE; i++) {
         voice_t *v = &s->v[i];
         cs_stream_t *st = &smp_cs[i];
-        const int want = st->src && v->engine == EG_SAMPLE && (v->amp.stage != ENV_OFF || v->steal_phase != 0);
+        const int want = st->src && (v->engine == EG_SAMPLE || v->engine == EG_SLICE) &&
+                         (v->amp.stage != ENV_OFF || v->steal_phase != 0);
         if (!want && st->src)
             cs_stop(st);
         if (!want && cs_at[i] >= 0) {
@@ -2147,6 +2148,48 @@ void synth_cs_rings(synth_t *s)
             }
         }
     }
+}
+/* (the slice engine) voice v's card stream from the file's frame `at` (a slice's start) of sm, at inc frames a frame: from
+ * its start in flash or a slice start kept (cstore.c cs_chunks_t), the rest from the card; smp_fill reads it (the
+ * voice's cache). A sample kept whole needs none */
+static __attribute__((noinline)) void smp_cs_at(voice_t *v, const smp_t *sm, int32_t at, float inc)
+{
+    const int i = v->vi % NVOICE;
+    cs_stream_t *st = &smp_cs[i];
+    smp_cache_reset(&smp_vc[i]);                 /* (what it held is from before) */
+    smp_vc[i].st = (uint8_t)(i + 1);
+    if (!SMP_CARD(sm)) {
+        if (st->src)
+            cs_stop(st);
+        return;
+    }
+    const cs_ent_t *e = (const cs_ent_t *)(const void *)sm->adp2;
+    if (e->head_n >= e->src.frames) {
+        if (st->src)
+            cs_stop(st);
+        return;
+    }
+    const uint32_t a = (uint32_t)(at > 0 ? at : 0) & ~31u;
+    const int16_t *seg = cs_ent_head(e);
+    uint32_t h0 = 0, hn = e->head_n;
+    if (a + 256u > hn) {                         /* (past its start: a slice start kept, if one holds it) */
+        const cs_chunks_t *c = (const cs_chunks_t *)(const void *)sm->adp;
+        seg = 0;
+        hn = 0;
+        if (c && c->hseq == e->seq)
+            for (int k = 0; k < c->n && k < CS_NCH; k++)
+                if (a - c->c[k].f0 < c->c[k].nf && c->c[k].f0 + c->c[k].nf - a >= 256u) {
+                    seg = (const int16_t *)(const void *)((const uint8_t *)c + CS_ENT_HEAD + (uint32_t)c->c[k].off * 4u);
+                    h0 = c->c[k].f0;
+                    hn = c->c[k].nf;
+                    break;
+                }
+    }
+    cs_start(st, &e->src, seg, h0, hn, a, e->src.frames, 0u, 0u);
+    st->cap = st->ring ? cs_cap_of(&e->src, (uint32_t)cs_nb[i] * EFX_INS_N * 2u) : 0u;
+    if (st->cap && e->src.fmt == CS_DD4)
+        cs_tiles(st)->b.gen = st->gen - 1u;
+    st->fps = inc * CS_SR;
 }
 void synth_cs_mark(efx_mask_t *m)
 {
@@ -2415,6 +2458,9 @@ static __attribute__((noinline)) void slc_run(voice_t *v, float *xl, float *xr, 
             sw = fin = fr = 0.0f;
             slc_bounds(v, sm, cur, gate, &s0, &e);
             pos = s0;
+#if FM1B_SD
+            smp_cs_at(v, sm, pos, inc);
+#endif
         } else if (!pend && v->o[10] + c->ex[9] <= 0.0f) {   /* even, as it is now (a legato note, the slices turned) */
             if (slc_find(v, sm, 0, -1, &a, &b) != cur)
                 pend = 2;
@@ -2444,6 +2490,9 @@ static __attribute__((noinline)) void slc_run(voice_t *v, float *xl, float *xr, 
             cur = slc_start(v, sm);
             slc_bounds(v, sm, cur, gate, &s0, &e);
             pos = s0 + (off > 0 ? off : 0);
+#if FM1B_SD
+            smp_cs_at(v, sm, pos, inc);
+#endif
             pend = 0;
             sw = fin = 0.0f;
             if (pos >= e) {

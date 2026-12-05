@@ -28,6 +28,10 @@
                                                  * stereo; 0.27 s stereo 16-bit), so the kit, slice and tulle play it all
                                                  * from flash */
 #endif
+#ifndef CSE_SLICE_MS
+#define CSE_SLICE_MS 80u                        /* a slice's start kept at least (cs_chunks_t) */
+#endif
+#define CSC_MAGIC 0x4353434Cu                  /* "LCSC": a slot's slice starts */
 #define CSE_E_FULL -8                           /* no room in the windows for the start */
 #define CSE_E_RATE -9                           /* its rate outside 4000 .. 65535 Hz */
 #define CSE_E_FLASH -10                         /* a flash erase or write failed */
@@ -35,6 +39,7 @@
 
 static uint8_t cse_live[(CSE_NSEC + 7) / 8];   /* the sectors live entries hold */
 static const cs_ent_t *cse_slot[SMP_NUSER];
+static const cs_chunks_t *csc_slot[SMP_NUSER]; /* each slot's slice starts (for its entry: hseq) */
 static uint32_t cse_seq;
 static uint32_t cse_here;                       /* the slots whose files are on the card, as the entries say (a bit each) */
 
@@ -64,11 +69,37 @@ static int ent_ok(const cs_ent_t *e, int k)
     return 0;
 }
 
-static void kill(const cs_ent_t *e, int k)
+static void kill(const cs_ent_t *e, int k)   /* (a cs_chunks_t too: the same first words) */
 {
     static const uint32_t zero = 0;
     plat_data_write(sec_off(k) + 4u, &zero, 4);
     live_set(k, e->nsec, 0);
+}
+static int ent_sec(const cs_ent_t *e);
+/* slot j's slice starts gone (its sample changed or emptied) */
+static void csc_drop(int j)
+{
+    const cs_chunks_t *c = csc_slot[j];
+    if (!c)
+        return;
+    csc_slot[j] = 0;
+    {
+        uint32_t f0 = plat_lock();
+        smp_card_chunks(j, 0);
+        plat_unlock(f0);
+    }
+    kill((const cs_ent_t *)(const void *)c, ent_sec((const cs_ent_t *)(const void *)c));
+}
+/* a slice starts entry at sector k that is whole and makes sense (its magic aside) */
+static int csc_ok(const cs_chunks_t *c, int k)
+{
+    if (c->nsec < 1 || k + c->nsec > (int)CSE_NSEC || sec_win(k) != sec_win(k + c->nsec - 1) || c->slot >= SMP_NUSER ||
+        c->n > CS_NCH)
+        return 0;
+    for (int i = 0; i < c->n; i++)
+        if (!c->c[i].nf || CS_ENT_HEAD + (uint32_t)c->c[i].off * 4u > (uint32_t)c->nsec * CSE_SEC)
+            return 0;
+    return 1;
 }
 static int ent_sec(const cs_ent_t *e)
 {
@@ -101,6 +132,7 @@ static void put(int j)
     }
     t.rate = (uint16_t)e->src.rate;
     t.root = e->root;
+    t.adp = csc_slot[j] && csc_slot[j]->hseq == e->seq ? (const uint8_t *)csc_slot[j] : 0;
     memcpy(t.name, e->name, SMP_NAME);
     t.name[SMP_NAME - 1] = 0;
     f0 = plat_lock();
@@ -134,6 +166,35 @@ void cse_scan(void)
         live_set(k, e->nsec, 1);
         k += e->nsec - 1;
     }
+    memset(csc_slot, 0, sizeof csc_slot);
+    for (int k = 0; k < (int)CSE_NSEC; k++) {  /* the slice starts: for a live entry, in sectors no entry holds */
+        const cs_chunks_t *c = (const cs_chunks_t *)(const void *)plat_data(sec_off(k));
+        if (!c || c->magic != CSC_MAGIC || live_get(k) || !csc_ok(c, k))
+            continue;
+        for (int j = 0; j < c->nsec; j++)
+            if (live_get(k + j))
+                goto next;
+        if (c->seq >= cse_seq)
+            cse_seq = c->seq + 1u;
+        if (c->dead != 0xFFFFFFFFu)
+            continue;
+        if (!cse_slot[c->slot] || cse_slot[c->slot]->seq != c->hseq) {
+            kill((const cs_ent_t *)(const void *)c, k);   /* (for a sample no longer there) */
+            continue;
+        }
+        if (csc_slot[c->slot]) {
+            const cs_chunks_t *o = csc_slot[c->slot];
+            if (o->seq > c->seq) {
+                kill((const cs_ent_t *)(const void *)c, k);
+                continue;
+            }
+            kill((const cs_ent_t *)(const void *)o, ent_sec((const cs_ent_t *)(const void *)o));
+        }
+        csc_slot[c->slot] = c;
+        live_set(k, c->nsec, 1);
+        k += c->nsec - 1;
+    next:;
+    }
     for (int j = 0; j < SMP_NUSER; j++)
         put(j);
 }
@@ -144,8 +205,8 @@ static void streams_off(int k, int n)
     const uint8_t *a = plat_data(sec_off(k)), *b = a + (uint32_t)n * CSE_SEC;
     uint32_t f0 = plat_lock();
     for (int i = 0; i < NVOICE; i++) {
-        const uint8_t *p = (const uint8_t *)smp_cs[i].src;
-        if (p && p >= a && p < b)
+        const uint8_t *p = (const uint8_t *)smp_cs[i].src, *h = (const uint8_t *)smp_cs[i].head;
+        if (p && ((p >= a && p < b) || (h >= a && h < b)))
             cs_stop(&smp_cs[i]);
     }
     plat_unlock(f0);
@@ -224,7 +285,7 @@ int cse_load(int j, const char *path, int codec)
     static cs_ent_t h;                          /* (the header, staged: RAM for the flash write) */
     static char packed[64];
     const char *orig = path;
-    static uint8_t buf[512] __attribute__((aligned(4)));
+    uint8_t buf[256] __attribute__((aligned(4)));   /* (main RAM: a flash write's source never in the cache RAM) */
     FIL f;
     FILINFO fi;
     int rc, k;
@@ -269,6 +330,7 @@ int cse_load(int j, const char *path, int codec)
     if (k < 0 && cse_slot[j]) {                 /* (no room beside the slot's own: it goes first) */
         kill(cse_slot[j], ent_sec(cse_slot[j]));
         cse_slot[j] = 0;
+        csc_drop(j);
         put(j);
         k = alloc((int)nsec);
     }
@@ -288,7 +350,7 @@ int cse_load(int j, const char *path, int codec)
         }
     /* the start, a buffer at a time (DD4: a sector, as the file has it; else int16 frames) */
     {
-        const uint32_t per = h.src.fmt == CS_DD4 ? 512u : 512u / (2u * h.src.ch) * (2u * h.src.ch);
+        const uint32_t per = h.src.fmt == CS_DD4 ? 256u : 256u / (2u * h.src.ch) * (2u * h.src.ch);
         uint32_t at = sec_off(k) + CS_ENT_HEAD;
         for (uint32_t b0 = 0; b0 < hb; b0 += per) {
             const uint32_t bytes = hb - b0 < per ? hb - b0 : per;
@@ -331,6 +393,7 @@ int cse_load(int j, const char *path, int codec)
             return CSE_E_FLASH;
         if (cse_slot[j])
             kill(cse_slot[j], ent_sec(cse_slot[j]));
+        csc_drop(j);
         live_set(k, (int)nsec, 1);
         cse_slot[j] = e;
         cse_here |= 1u << j;
@@ -346,6 +409,7 @@ void cse_clear(int j)
         return;
     kill(cse_slot[j], ent_sec(cse_slot[j]));
     cse_slot[j] = 0;
+    csc_drop(j);
     cse_here &= ~(1u << j);
     put(j);
 }
@@ -390,4 +454,190 @@ int cse_free_sectors(void)
     for (int k = 0; k < (int)CSE_NSEC; k++)
         n += !live_get(k);
     return n;
+}
+
+/* ---- slice starts (cs_chunks_t) ---- */
+typedef struct { uint32_t f0, nf; } csc_want_t;
+static int csc_rc;                               /* the last write's answer (measuring: SMP_CSTAT) */
+/* the slice starts slot j wants kept, from the slice tracks playing it now: their frames into w (sorted, those its
+ * start or one before already holds left out), how many */
+static int csc_wants(int j, csc_want_t *w)
+{
+    const cs_ent_t *e = cse_slot[j];
+    const smp_t *sm = smp_get(smp_factory() + j);
+    uint32_t a[CS_NCH];
+    int na = 0, n = 0;
+    if (!e || !sm || !SMP_CARD(sm) || e->head_n >= e->src.frames)
+        return 0;
+    const cs_src_t *s = &e->src;
+    const uint32_t len = s->rate * CSE_SLICE_MS / 1000u;
+    for (int t = 0; t < NTRK; t++) {
+        const uint8_t *p = proj.trk[t].par;
+        if (p[TP_ENGINE] != EG_SLICE || p[TP_E1] != smp_factory() + j)
+            continue;
+        const uint8_t *own = synth_cuts[t];
+        smp_pts_t pt = {0, 0};
+        int ns = sl_count(p[TP_E2]);
+        if (p[TP_E2] == SL_CUSTOM) {
+            pt = smp_pts(sm, own, smp_from(sm, own));
+            ns = sl_slices(pt, SL_CUSTOM);
+        }
+        for (int k = 0; k < ns && na < CS_NCH; k++)
+            a[na++] = smp_cut_at(pt, sm->n, ns, k) & ~31u;
+    }
+    for (int i = 0; i < na; i++) {               /* (as chunks: DD4 from its sector's start) */
+        const uint32_t f0 = s->fmt == CS_DD4 ? a[i] / s->fps * s->fps : a[i];
+        uint32_t nf = a[i] - f0 + len;
+        if (s->fmt == CS_DD4)
+            nf = (nf + s->fps - 1u) / s->fps * s->fps;
+        if (nf > s->frames - f0)
+            nf = s->frames - f0;
+        w[n].f0 = f0;
+        w[n++].nf = nf;
+    }
+    for (int i = 1; i < n; i++)                  /* (in order) */
+        for (int q = i; q > 0 && w[q - 1].f0 > w[q].f0; q--) {
+            const csc_want_t x = w[q];
+            w[q] = w[q - 1];
+            w[q - 1] = x;
+        }
+    {                                            /* (those held already: by the start, or by the chunk before) */
+        int m = 0;
+        uint32_t held = e->head_n;
+        for (int i = 0; i < n; i++) {
+            const uint32_t need = w[i].f0 + w[i].nf;
+            if (need <= held)
+                continue;
+            w[m++] = w[i];
+            held = need;
+        }
+        n = m;
+    }
+    return n;
+}
+/* slot j's slice starts written as w (n of them; none: the entry dropped): 0 or CSE_E_* */
+static int csc_write(int j, const csc_want_t *w, int n)
+{
+    static cs_chunks_t hd;                       /* (staged for the flash: main RAM) */
+    cs_chunks_t *const hp = &hd;
+    uint8_t buf[256] __attribute__((aligned(4)));
+    const cs_ent_t *e = cse_slot[j];
+    const cs_src_t *s = &e->src;
+    FIL f;
+    uint32_t bytes = 0;
+    int k, rc;
+    if (!n) {
+        csc_drop(j);
+        return 0;
+    }
+    memset(hp, 0xFF, sizeof *hp);
+    memset(hp->c, 0, sizeof hp->c);
+    for (int i = 0; i < n; i++) {
+        hp->c[i].f0 = w[i].f0;
+        hp->c[i].nf = (uint16_t)w[i].nf;
+        hp->c[i].off = (uint16_t)(bytes / 4u);
+        bytes += (cs_head_bytes(s, w[i].nf) + 3u) & ~3u;
+    }
+    const uint32_t nsec = (CS_ENT_HEAD + bytes + CSE_SEC - 1u) / CSE_SEC;
+    csc_drop(j);                                 /* (the old ones first: room, and no voice reads them meanwhile) */
+    if ((k = alloc((int)nsec)) < 0)
+        return CSE_E_FULL;
+    {
+        static cs_src_t o;
+        if ((rc = cs_open(e->path, &o, &f)) != 0)
+            return rc;
+    }
+    streams_off(k, (int)nsec);
+    for (uint32_t q = 0; q < nsec; q++)
+        if (plat_data_erase(sec_off(k + (int)q))) {
+            f_close(&f);
+            return CSE_E_FLASH;
+        }
+    for (int i = 0; i < n; i++) {
+        const uint32_t cb = cs_head_bytes(s, w[i].nf), per = s->fmt == CS_DD4 ? 256u : 256u / (2u * s->ch) * (2u * s->ch);
+        const uint32_t foff = s->fmt == CS_DD4 ? w[i].f0 / s->fps * 512u : w[i].f0 * 2u * s->ch;
+        uint32_t at = sec_off(k) + CS_ENT_HEAD + (uint32_t)hp->c[i].off * 4u;
+        for (uint32_t b0 = 0; b0 < cb; b0 += per) {
+            const uint32_t nb = cb - b0 < per ? cb - b0 : per;
+            if ((rc = cs_head_get(&f, s, foff + b0, nb, buf)) != 0) {
+                f_close(&f);
+                return rc;
+            }
+            for (uint32_t b = 0; b + 1u < nb; b++)   /* (no update record's mark: plat.h) */
+                if (((at + b) & (CSE_SEC - 1u)) == 0xF06u && buf[b] == 0x41 && buf[b + 1] == 0x54)
+                    buf[b] = 0x40;
+            if (plat_data_write(at, buf, nb)) {
+                f_close(&f);
+                return CSE_E_FLASH;
+            }
+            at += nb;
+        }
+    }
+    f_close(&f);
+    hp->seq = cse_seq++;
+    hp->slot = (uint8_t)j;
+    hp->nsec = (uint8_t)nsec;
+    hp->n = (uint8_t)n;
+    hp->rsv = 0;
+    hp->hseq = e->seq;
+    if (plat_data_write(sec_off(k) + 4u, (const uint8_t *)hp + 4, sizeof *hp - 4u))
+        return CSE_E_FLASH;
+    {
+        const uint32_t magic = CSC_MAGIC;
+        if (plat_data_write(sec_off(k), &magic, 4))
+            return CSE_E_FLASH;
+    }
+    const cs_chunks_t *c = (const cs_chunks_t *)(const void *)plat_data(sec_off(k));
+    if (!c || c->magic != CSC_MAGIC || !csc_ok(c, k))
+        return CSE_E_FLASH;
+    live_set(k, (int)nsec, 1);
+    csc_slot[j] = c;
+    {
+        uint32_t f0 = plat_lock();
+        smp_card_chunks(j, c);
+        plat_unlock(f0);
+    }
+    return 0;
+}
+/* slot j's slice starts as its slice tracks want them now: 1 already, 0 not (w, n: what they want) */
+static int csc_same(int j, const csc_want_t *w, int n)
+{
+    const cs_chunks_t *c = csc_slot[j];
+    if (!c)
+        return n == 0;
+    if (c->n != n)
+        return 0;
+    for (int i = 0; i < n; i++)
+        if (c->c[i].f0 != w[i].f0 || c->c[i].nf != w[i].nf)
+            return 0;
+    return 1;
+}
+/* (main loop, every pass) the slots' slice starts kept as the slice tracks want them: looked at every 250 ms; a change
+ * written once it has stood for a second and no card sample sounds (a flash write holds the pump up, as autosave's) */
+void cse_tick(void)
+{
+    static uint32_t last, since;
+    static int8_t which = -1;                    /* the first slot whose starts differ, since `since` */
+    csc_want_t *const w = (csc_want_t *)(void *)io_buf;   /* (main loop's, free now; read only, never a flash write's
+                                                           * source) */
+    const uint32_t now = plat_ms();
+    if (now - last < 250u || plat_sd_state() != 1)
+        return;
+    last = now;
+    for (int j = 0; j < SMP_NUSER; j++) {
+        if (!cse_slot[j] || !(cse_here >> j & 1u))
+            continue;
+        const int n = csc_wants(j, w);
+        if (csc_same(j, w, n))
+            continue;
+        if (which != j) {
+            which = (int8_t)j;
+            since = now;
+        } else if (now - since >= 1000u && !card_streaming()) {
+            csc_rc = csc_write(j, w, n);
+            which = -1;
+        }
+        return;                                  /* (one slot at a time) */
+    }
+    which = -1;
 }

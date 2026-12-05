@@ -54,8 +54,8 @@ typedef struct {
 typedef struct {
     /* the voice's (set by cs_start; the pump reads them) */
     const cs_src_t *volatile src;        /* 0: idle */
-    const int16_t *head;                 /* the file's first head_n frames (ch interleaved) */
-    uint32_t head_n;
+    const int16_t *head;                 /* the file's frames h0 .. h0 + head_n - 1, as cs_head_bytes keeps them */
+    uint32_t h0, head_n;
     uint32_t end;                        /* the way's end (no loop) */
     uint32_t ls, le;                     /* the loop it goes round (le CS_NO_LOOP: none) */
     uint8_t ch;
@@ -77,6 +77,20 @@ typedef struct {
 
 /* a card sample's entry in the flash cache (cstore.c): sector-aligned, its start (head_n frames of ch int16) at
  * CS_ENT_HEAD. Committed by its magic, written last; dead when `dead` is 0 */
+/* a card sample's slice starts in the flash cache (cstore.c): short copies of the file from frames where slices start,
+ * as cs_head_bytes keeps them, each from its frame f0 (CS_DD4: a multiple of fps), nf frames, at byte off of the entry.
+ * For the slot's entry of sequence hseq only. Sector-aligned, committed by its magic, written last; dead when `dead` is
+ * 0. Its data from CS_ENT_HEAD */
+#define CS_NCH 48
+typedef struct { uint32_t f0; uint16_t nf, off; } cs_chunk_t;   /* (off in 4-byte units) */
+typedef struct {
+    uint32_t magic;
+    uint32_t dead;
+    uint32_t seq;
+    uint8_t slot, nsec, n, rsv;
+    uint32_t hseq;
+    cs_chunk_t c[CS_NCH];
+} cs_chunks_t;
 #define CS_PATH 256
 #define CS_ENT_HEAD 512u
 typedef struct {
@@ -154,10 +168,15 @@ static inline uint32_t cs_file_frame(const cs_stream_t *st, uint32_t L)
 static inline uint32_t cs_way_end(const cs_stream_t *st) { return st->le == CS_NO_LOOP ? st->end : 0xFFFFFFFFu; }
 
 /* (the audio render) the stream plays src from the file's frame `at`, to `end` (clipped to the file), or round
- * [ls, le) when le > ls (CS_NO_LOOP: no loop); head: the file's first head_n frames. A ring (st->ring, st->cap) may be
- * there or not (cap 0: the head alone, the rest dry) */
-void cs_start(cs_stream_t *st, const cs_src_t *src, const int16_t *head, uint32_t head_n, uint32_t at, uint32_t end,
-              uint32_t ls, uint32_t le);
+ * [ls, le) when le > ls (CS_NO_LOOP: no loop); head: the file's frames h0 .. h0 + head_n - 1 kept in flash (its start,
+ * h0 0, or a slice's start: CS_DD4 h0 a multiple of fps). A ring (st->ring, st->cap) may be there or not (cap 0: the
+ * head alone, the rest dry) */
+void cs_start(cs_stream_t *st, const cs_src_t *src, const int16_t *head, uint32_t h0, uint32_t head_n, uint32_t at,
+              uint32_t end, uint32_t ls, uint32_t le);
+/* (the audio render) the file's frames [w, w + 33) as one channel (a stereo one's two at half) from a stream with no
+ * loop, its head or its ring: 0 where not there (counted dry from its start on). The voice needs nothing before w now
+ * (rd). A sample engine's window (sample.c smp_fill: slices streamed) */
+void cs_win(cs_stream_t *st, uint32_t w, int16_t *o);
 void cs_stop(cs_stream_t *st);
 /* up to m frames from the way's frame *pos + *fr, inc frames a frame (inc > 0), linearly interpolated, into l and r
  * (a mono sample: the same into both; r 0: l alone, a stereo sample's two channels summed at half). Returns the frames

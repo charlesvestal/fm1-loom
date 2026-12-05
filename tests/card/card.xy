@@ -100,3 +100,42 @@ wait 1000
 key b10 up
 wait 100
 wavstop
+# the slice engine on a card sample: pad.wav (slot 1, 16-bit stereo, 22 ms of it in flash) cut in 8 slices; a second
+# after the slices stand, each one's start is kept in flash (7: the first is the sample's start), so every slice
+# starts at once and the card gives the rest
+spin ALGO 2
+expect trk 3
+param 3 0 7
+param 3 1 17
+param 3 2 1
+param 3 3 64
+param 3 4 127
+expect cardcuts 1 0
+wait 1600
+expect cardcuts 1 7
+wav card_slices.wav
+key w1 down
+wait 300
+key w1 up
+key w3 down
+wait 300
+key w3 up
+key w5 down
+wait 300
+key w5 up
+key w0 down
+wait 300
+key w0 up
+key w2 down
+wait 300
+key w2 up
+key w6 down
+wait 300
+key w6 up
+wait 100
+wavstop
+expect carddry 0
+# 4 slices: their starts kept instead (3: the first is the sample's start)
+param 3 2 0
+wait 1600
+expect cardcuts 1 3

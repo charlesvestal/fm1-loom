@@ -18,7 +18,7 @@ from perf_read import Port, HDR  # noqa: E402
 
 CLOAD, CPARAM, CSTAT = 35, 36, 37
 TICK_US = 24.0                      # plat_cycles: the 24 MHz timer
-NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n"]
+NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts"]
 
 
 def ask(port, cmd, args, timeout=3.0):
@@ -51,7 +51,9 @@ def show(s, a=None):
           f"  worst loop gap {s['gap_worst'] / TICK_US / 1000:6.1f} ms  dry {d['dry']:7d}  pumps {d['pumps']:6d}"
           f"  streaming {s['streaming']}  xruns {d['xruns']}  no ring {s.get('noring', 0)}"
           f"  pool {s.get('pool_used', 0)}/{s.get('pool', 0)}"
-          + (f"  cs_play {s['play_t'] / TICK_US * 1000 / s['play_n']:.0f} ns a frame" if s.get("play_n") else ""))
+          + (f"  cs_play {s['play_t'] / TICK_US * 1000 / s['play_n']:.0f} ns a frame" if s.get("play_n") else "")
+          + (f"  slice starts {s['cuts']} (last write {s['cuts_rc'] - 64}), {s['free']} sectors free" if "cuts" in s else "")
+          + (f"  card {s['khz']} kHz, crc errors {s['crc']}, retries {s['retries']}, timeouts {s['timeouts']}" if "khz" in s else ""))
 
 
 def main():

@@ -32,14 +32,25 @@ A sample on the card plays from two places:
   loop while the start plays, and then ahead of the voice. The ring goes back to the pool when the note ends.
 
 The card shares the screen's SPI bus, so only the main loop reads it, between the screen's transfers. The audio
-interrupt never waits: a frame not there yet plays as silence and is counted (a dry frame).
+interrupt never waits: a frame not there yet plays as silence and is counted (a dry frame). While any stream has less
+than 60 ms ready (`cs_lead`), the main loop doesn't draw (for 250 ms at most; the keys are still read), so the card
+gets the bus.
+
+**Slices.** A slice starts anywhere in the file, so the sample's start doesn't help it. Each slot has a second
+flash entry (`cs_chunks_t`) with a short copy of the file at each slice start the slice tracks use (80 ms or more,
+`CSE_SLICE_MS`; DD4 from its sector's start). The main loop keeps it up to date (`cse_tick`): the slice tracks'
+points (their own, or even slices at the SLICES knob's count) are compared every 250 ms, and a change is written once
+it has stood for a second and no card sample sounds. A slice voice starts its card stream at the slice from that copy
+(`smp_cs_at`), and its cache reads the rest from the ring (`cs_win`). 16 slices of a stereo DD4 file take 18 flash
+sectors (72 KB); mono, about half.
 
 | Part | Where | What |
 | --- | --- | --- |
 | `app/dsp/cstream.c` | the audio render (either core) | a voice's frames from the start or the ring, at any pitch (forward), loops, mono or stereo |
 | `app/card.c` | the main loop | a WAV's header (8, 16, 24, 32-bit PCM, 32-bit float; a smpl loop); its sectors from FatFs's fast seek, so a stream never reads the FAT; the pump that fills the rings, the most urgent first |
 | `app/cstore.c` | the main loop | the user slots: each one's entry in the bank's flash (path, size and date, sectors, start); read at boot, checked against the card when it starts |
-| `app/dsp/sample.c` `smp_fill` | the audio render | the kit's sample model, slice and tulle on a card sample: its start from flash, mono (`cs_head_win`), silence past it; a sample kept whole plays to its end, even with the card out |
+| `app/dsp/sample.c` `smp_fill` | the audio render | the kit's sample model, slice and tulle on a card sample: its start from flash, mono (`cs_head_win`), silence past it; a sample kept whole plays to its end, even with the card out. A slice voice's window from its stream (`cs_win`) |
+| `app/cstore.c` `cse_tick` | the main loop | the slots' slice starts kept as the slice tracks want them |
 | `app/dsp/synth.c` `smp_card_run` | the audio render | the sample engine on a card sample: one-shot and reverse play once forward, loop and pingpong go round the loop (no crossfade yet); stereo |
 | `tests/host/cstream_test.c` | the computer | the checks, and a model of the FM-1's time |
 | `tests/card/` | the computer | the card build in the simulator: a FAT image with test WAVs, `card.xy`, the recordings checked (`tests/card/run.sh`) |
@@ -174,6 +185,22 @@ from short reads). One track allowed 16 voices, chromatic keys up from the file'
 
 13 stereo DD4 voices clean; at 14 the card's speed and the CPU run out together.
 
+**Slices** (2026-12-05, later). A 60 s stereo DD4 file in 16 slices, gate 3 %, played a slice every 125 ms from the
+Engine page:
+
+- With 40 ms kept at each slice start: dry at most slices. A read from a new place took 20 to 60 ms (and the first
+  after a pause, up to 72 ms).
+- With 80 ms kept and the screen put off below 60 ms ready: 64 slices in a row, no dry frame (worst read 100 ms).
+- The same slices from a page that doesn't move (Envelope) were clean with 40 ms: the slice page's drawing slows the
+  reads.
+- One slice voice costs 10 % of the render, a sample voice 7 %. Ten slices sounding at once (gate 100 %, 3.75 s each)
+  take the render to 88 % and starve the main loop: dry.
+
+Later the same evening the card read slower in every test, the last commit's build too: 10 sample voices that had
+been clean (3 ms reads) ran dry (12 ms reads, one retry of about 215 ms a run), at 12 MHz with no CRC errors. With
+nothing drawn while streaming: 7.5 ms reads, no retry, still dry. Not explained yet: the card itself (its own
+housekeeping after the packed copies were written?) or the board.
+
 Next (the user, 2026-12-05: all of them): reads in SPI1's interrupt (`sd_read_ahead`), so the card streams while the
 main loop draws; packed samples on the card, lossless and 4:1 ADPCM, chosen per sample.
 
@@ -191,8 +218,10 @@ main loop draws; packed samples on the card, lossless and 4:1 ADPCM, chosen per 
 2. The browser: folders, names sorted a page at a time, preview, a sample's length, rate and channels; loading into
    a slot from it (`cse_load`).
 3. The rest of the engines that read samples. Done: they play a card sample's start from flash (`smp_fill`), so the
-   kit's sample model plays a hit kept whole. Next: slices streamed with each slice's start in flash; tulle's grains
-   from a streamed window around its position; the sample's picture (peaks kept in its entry).
+   kit's sample model plays a hit kept whole; slices stream, each slice's start kept in flash. Next: tulle's grains
+   from a streamed window around its position; the sample's picture (peaks kept in its entry; for now the picture
+   shows the start alone, a long sample's every frame would hold the main loop up); a sequenced step's slice read
+   ahead.
 4. The breaks, the bowl's texture and user wavetables as files on the card.
 5. Projects as files on the card (slots 2 and 3 now share the 12 sectors with slot 1).
-6. The screen put off while a stream runs short, if the first card's numbers ask for it.
+6. Done: the screen put off while a stream runs short (`cs_lead`).

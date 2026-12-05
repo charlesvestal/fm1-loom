@@ -5,6 +5,7 @@
 #include "sample.h"
 #if FM1B_SD
 #include "cstream.h"
+extern cs_stream_t smp_cs[];                 /* (synth.c: the voices' streams) */
 #endif
 /* the factory set built in: the host simulator, the DSP tests and the emulator (no flash to fit); on the FM-1 its
  * rows are empty since 0.8 and play the bank's entries of the factory set (the installer puts them there) */
@@ -152,6 +153,11 @@ const char *smp_name(int i)
 }
 
 #if FM1B_SD
+void smp_card_chunks(int j, const void *c)
+{
+    if (j >= 0 && j < SMP_NUSER)
+        user[j].adp = (const uint8_t *)c;
+}
 void smp_card_put(int j, const smp_t *t)
 {
     smp_t *u;
@@ -233,7 +239,11 @@ void smp_fill(smp_cache_t *c, const smp_t *s, int32_t w)
     if (!s->ck) {                                    /* no checkpoints: a card sample, from its start in flash (silence
                                                        * past it: a short one is there whole, cstore.c) */
         const cs_ent_t *e = (const cs_ent_t *)(const void *)s->adp2;
-        cs_head_win(&e->src, cs_ent_head(e), e->head_n < s->n ? e->head_n : s->n, (uint32_t)w, c->b);
+        cs_stream_t *st = c->st ? &smp_cs[c->st - 1] : 0;
+        if (st && st->src == &e->src && st->le == CS_NO_LOOP)
+            cs_win(st, (uint32_t)w, c->b);
+        else
+            cs_head_win(&e->src, cs_ent_head(e), e->head_n < s->n ? e->head_n : s->n, (uint32_t)w, c->b);
         c->w = w;
         c->s = s;
         return;

@@ -45,4 +45,13 @@ def kit(path, whole):
 d = sys.argv[1]
 ok = check(d + '/card_pad.wav', 0.1, 2.9) & check(d + '/card_loop.wav', 0.1, 2.0) & check(d + '/card_dd4.wav', 0.1, 2.9)
 ok &= kit(d + '/card_kit.wav', True) & kit(d + '/card_kit16.wav', False)
+
+def slices(path, t1):
+    # one slice after another from the first press to t1: no gap where one starts (within 6 dB of the loudest)
+    lv = level(path, 0.02, t1)
+    ok = lv.max() > -60 and lv.min() > lv.max() - 6.0
+    print('%s %s: 0.02 .. %.1f s level %.1f .. %.1f dB' % ('  ok' if ok else 'FAIL', path, t1, lv.min(), lv.max()))
+    return ok
+
+ok &= slices(d + '/card_slices.wav', 1.75)
 sys.exit(0 if ok else 1)

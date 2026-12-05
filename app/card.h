@@ -50,8 +50,8 @@ int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec);
 enum { L8S_PCM = 1, L8S_DD4 = 3 };   /* (2 was IMA ADPCM, before 2026-12-05: such copies made again) */
 int cs_pack(const char *src, const char *dst, int codec, uint8_t *work);
 
-/* the least time, in seconds, before a stream runs out of what the head and the ring hold for it (1e9: none plays):
- * the main loop puts the screen off while it is short (the card first) */
+/* the least time, in seconds, before a stream with a ring runs out of what its head and ring hold for it (1e9: none
+ * plays): the main loop puts the screen off while it is short (app.c app_frame: the card first) */
 float cs_lead(cs_stream_t *const *st, int n);
 
 /* what the card did, for measuring on the FM-1 (samples.c SMP_CSTAT; tools/card_stat.py): reads and sectors, the

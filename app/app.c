@@ -167,6 +167,8 @@ void app_ui_init(void)                              /* boot; again after an upda
 /* every pass of the main loop: the voices' streams filled from the card, the most urgent first (card.c), a few reads
  * at a time (the screen's transfers between) */
 #define CS_PUMP_SEC 16u
+#define CS_SCREEN_LEAD 0.06f                        /* a stream with less than this ready puts the screen off (s) */
+#define CS_SCREEN_OFF_MS 250u                       /* for this long at most */
 void app_loop(void)
 {
     static cs_stream_t *list[NVOICE];
@@ -192,6 +194,7 @@ void app_loop(void)
     cs_stat.pumps++;
     if (plat_sd_state() == 1)
         cs_pump(list, NVOICE, CS_PUMP_SEC);
+    cse_tick();                                     /* (the slots' slice starts kept as the slice tracks want them) */
 }
 /* a card sample sounding (autosave waits: a flash write would hold the pump up and run the streams dry) */
 int card_streaming(void)
@@ -224,6 +227,26 @@ static void usb_host_poll(void)
 #endif
 void app_frame(void)
 {
+#if LOOM_CARD
+    {   /* a card stream short of frames: no drawing (the screen shares the card's bus), the input still read, for
+         * CS_SCREEN_OFF_MS at most */
+        static cs_stream_t *list[NVOICE];
+        static uint32_t off_since;
+        if (!list[0])
+            for (int i = 0; i < NVOICE; i++)
+                list[i] = &smp_cs[i];
+        const uint32_t now = plat_ms();
+        if (cs_lead(list, NVOICE) < CS_SCREEN_LEAD) {
+            if (!off_since)
+                off_since = now | 1u;
+            if (now - off_since < CS_SCREEN_OFF_MS) {
+                ui_input_only();
+                return;
+            }
+        }
+        off_since = 0;
+    }
+#endif
     plat_usb_audio_full(proj.usb_full != 0);        /* Setup's USB AUDIO: follows the knob, full, or stereo (full,
                                                      * the master alone) */
     eng_usb_stereo = proj.usb_full == 2;
