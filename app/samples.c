@@ -366,16 +366,16 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         break;
     }
 #if LOOM_CARD
-    /* the card build's tests on the FM-1 (tools/card_stat.py): a card file into a user slot (slot, the path's
+    /* the card build's tests on the FM-1 (tools/card_stat.py): a card file into a user slot (slot, codec: 0 the file, 1 a 16-bit copy, 2 ADPCM, the path's
      * letters: the answer cse_load's + 64), a track's parameter set (track, parameter (two groups), value: the simulator's
      * "param"), the card's counts (cs_stat; argument bit 64 zeroes them after) */
     case SB_CLOAD: {
         char path[CS_PATH];
         uint32_t k = 0;
-        for (i = 1; i < na && k + 1u < sizeof path; i++)
+        for (i = 2; i < na && k + 1u < sizeof path; i++)
             path[k++] = (char)a[i];
         path[k] = 0;
-        rc = (uint32_t)(cse_load(na ? (int)a[0] : -1, path) + 64);
+        rc = (uint32_t)(cse_load(na ? (int)a[0] : -1, path, na > 1u ? (int)a[1] : 0) + 64);
         rp_byte(rc & 127u);
         break;
     }

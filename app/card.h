@@ -10,7 +10,8 @@ enum { CS_E_IO = -1,                     /* the card or the file system failed *
        CS_E_CODEC = -3,                  /* a WAV this doesn't play (ADPCM, A-law, 12-bit ...) */
        CS_E_CH = -4,                     /* more than two channels */
        CS_E_FRAG = -5,                   /* in more than CS_RUNS pieces on the card */
-       CS_E_EMPTY = -6 };                /* no frames */
+       CS_E_EMPTY = -6,                  /* no frames */
+       CS_E_PACK = -7 };                 /* the packed copy could not be written (the card full or read-only) */
 #ifndef CS_BOUNCE
 #define CS_BOUNCE 4                      /* sectors the pump reads at once at most (its buffer: 512 B each) */
 #endif
@@ -36,6 +37,14 @@ int cs_read(FIL *f, const cs_src_t *s, uint32_t f0, uint32_t n, int16_t *out);
  * max_sec sectors read in all. The sectors read, or CS_E_IO (a stream's read failed: it runs dry, the others go on
  * at the next call) */
 int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec);
+/* LOOM-8's own copy of a sample on the card (a packed file, "L8S1"): its first sector a header, its frames from the
+ * second, 16-bit (L8S_PCM) or IMA ADPCM (L8S_ADP: each sector its channels' decoder states, then its nibbles), so
+ * any sector decodes alone. cs_open reads it as it reads a WAV. cs_pack writes one from the file at src (any WAV
+ * cs_open plays) to dst, made contiguous; work: 2560 bytes, 4-aligned. 0 or CS_E_* (dst removed) */
+enum { L8S_PCM = 1, L8S_ADP = 2 };
+#define CS_ADP_FPS(ch) ((ch) == 1 ? 1016u : 504u)
+int cs_pack(const char *src, const char *dst, int codec, uint8_t *work);
+
 /* the least time, in seconds, before a stream runs out of what the head and the ring hold for it (1e9: none plays):
  * the main loop puts the screen off while it is short (the card first) */
 float cs_lead(cs_stream_t *const *st, int n);

@@ -23,7 +23,9 @@
 #pragma once
 #include <stdint.h>
 
-enum { CS_U8 = 1, CS_S16, CS_S24, CS_S32, CS_F32 };   /* a file's frames */
+enum { CS_U8 = 1, CS_S16, CS_S24, CS_S32, CS_F32,      /* a file's frames */
+       CS_ADP };                         /* IMA ADPCM in LOOM-8's packed file (card.c): fps frames a sector, each sector
+                                          * starting its own decoder state */
 #ifndef CS_SR
 #define CS_SR 44100.0f                   /* the voices' output rate (synth.h SY_SR): their frames a second */
 #endif
@@ -45,6 +47,7 @@ typedef struct {
     uint8_t fmt;                         /* CS_U8 .. CS_F32 */
     uint8_t bpf;                         /* bytes a frame in the file */
     uint8_t nrun;
+    uint16_t fps;                        /* CS_ADP: frames a sector (1016 mono, 504 stereo); else 0 */
     cs_run_t run[CS_RUNS];
 } cs_src_t;
 

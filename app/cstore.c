@@ -47,7 +47,7 @@ static int ent_ok(const cs_ent_t *e, int k)
     const cs_src_t *s = &e->src;
     if (e->nsec < 1 || k + e->nsec > (int)CSE_NSEC || sec_win(k) != sec_win(k + e->nsec - 1) || e->slot >= SMP_NUSER)
         return 0;
-    if (s->ch < 1 || s->ch > 2 || s->fmt < CS_U8 || s->fmt > CS_F32 || s->nrun < 1 || s->nrun > CS_RUNS ||
+    if (s->ch < 1 || s->ch > 2 || s->fmt < CS_U8 || s->fmt > CS_ADP || (s->fmt == CS_ADP && s->fps != CS_ADP_FPS(s->ch)) || s->nrun < 1 || s->nrun > CS_RUNS ||
         s->rate < SMP_RATE_MIN || s->rate > 65535u || !s->frames || e->head_n > s->frames ||
         CS_ENT_HEAD + e->head_n * s->ch * 2u > (uint32_t)e->nsec * CSE_SEC)
         return 0;
@@ -178,11 +178,44 @@ static void name_of(const char *path, char *o)
     o[k] = 0;
 }
 
-/* (main loop, the card started) the WAV at path into user slot j: its start into the flash, its sectors noted. 0, or
- * CS_E_* / CSE_E_*: the slot as it was */
-int cse_load(int j, const char *path)
+/* the packed copy's path for the file at src (as codec): /LOOM8/PACK/NAME_HASH.L8S, the hash of src's path, size,
+ * date and the codec (a changed file packs again) */
+static int pack_path(const char *src, int codec, char *o)
+{
+    FILINFO fi;
+    char nm[SMP_NAME];
+    uint32_t h = 2166136261u;
+    static const char HX[] = "0123456789ABCDEF";
+    if (f_stat(src, &fi) != FR_OK)
+        return CS_E_IO;
+    for (const char *p = src; *p; p++)
+        h = (h ^ (uint8_t)*p) * 16777619u;
+    const uint32_t v[3] = {(uint32_t)fi.fsize, (uint32_t)fi.fdate << 16 | fi.ftime, (uint32_t)codec};
+    for (int i = 0; i < 12; i++)
+        h = (h ^ (uint8_t)(v[i / 4] >> (8 * (i % 4)))) * 16777619u;
+    name_of(src, nm);
+    char *q = o;
+    for (const char *p = "/LOOM8/PACK/"; *p; p++)
+        *q++ = *p;
+    for (const char *p = nm; *p; p++)
+        *q++ = (*p >= '0' && *p <= '9') || (*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') ? *p : '_';
+    *q++ = '_';
+    for (int i = 7; i >= 0; i--)
+        *q++ = HX[h >> (4 * i) & 15u];
+    for (const char *p = ".L8S"; *p; p++)
+        *q++ = *p;
+    *q = 0;
+    return 0;
+}
+
+/* (main loop, the card started) the WAV at path into user slot j: its start into the flash, its sectors noted; with
+ * codec (L8S_PCM, L8S_ADP) a packed copy made first (or found: made before from the same file), which the slot then
+ * plays. 0, or CS_E_* / CSE_E_*: the slot as it was */
+int cse_load(int j, const char *path, int codec)
 {
     static cs_ent_t h;                          /* (the header, staged: RAM for the flash write) */
+    static char packed[64];
+    const char *orig = path;
     int16_t buf[128];
     FIL f;
     FILINFO fi;
@@ -192,6 +225,18 @@ int cse_load(int j, const char *path)
         return CS_E_IO;
     if (len_of(path) >= CS_PATH)
         return CSE_E_PATH;
+    if (codec) {
+        FILINFO pi;
+        if ((rc = pack_path(path, codec, packed)) != 0)
+            return rc;
+        if (f_stat(packed, &pi) != FR_OK) {     /* (not made yet) */
+            f_mkdir("/LOOM8");
+            f_mkdir("/LOOM8/PACK");
+            if ((rc = cs_pack(path, packed, codec, (uint8_t *)io_buf)) != 0)
+                return rc;
+        }
+        path = packed;
+    }
     memset(&h, 0xFF, sizeof h);                 /* (the magic and the dead word stay erased) */
     memset(&h.src, 0, sizeof h.src);
     rc = cs_open(path, &h.src, &f);
@@ -259,7 +304,7 @@ int cse_load(int j, const char *path)
     h.fsize = (uint32_t)fi.fsize;
     h.fdate = (uint32_t)fi.fdate << 16 | fi.ftime;
     h.head_n = head_n;
-    name_of(path, h.name);
+    name_of(orig, h.name);
     memset(h.path, 0, sizeof h.path);
     memcpy(h.path, path, len_of(path));
     if (plat_data_write(sec_off(k) + 4u, (const uint8_t *)&h + 4, sizeof h - 4u))
@@ -312,7 +357,7 @@ void cse_check(void)
             else {
                 static char path[CS_PATH];      /* (the entry goes as its successor is written) */
                 memcpy(path, e->path, CS_PATH);
-                here = cse_load(j, path) == 0;
+                here = cse_load(j, path, 0) == 0;
             }
         }
         cse_here = here ? cse_here | 1u << j : cse_here & ~(1u << j);

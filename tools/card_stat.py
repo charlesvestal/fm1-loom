@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MPL-2.0
 """The card build on an attached FM-1, for measuring its streams (app/samples.c SMP_CLOAD, SMP_CPARAM, SMP_CSTAT).
 
-  tools/card_stat.py load SLOT PATH      a file on the card into user slot SLOT (1..32); prints cse_load's answer
+  tools/card_stat.py load SLOT PATH [pcm|adpcm]   a file on the card into user slot SLOT (1..32), as it is or packed
+                                         (a 16-bit or ADPCM copy made in /LOOM8/PACK); prints cse_load's answer
   tools/card_stat.py param T P V         track T's (1..) parameter P (0..) set to V (as the simulator's "param")
   tools/card_stat.py stat [--reset]      the card's counts since the last reset: reads, their time, the main loop's
                                          longest pass while a stream played, dry frames, xruns
@@ -58,7 +59,8 @@ def main():
         sys.exit(__doc__)
     port = Port()
     if a[0] == "load":
-        rc = ask(port, CLOAD, [int(a[1]) - 1] + [ord(c) & 127 for c in a[2]], timeout=20.0)[0] - 64
+        codec = {"pcm": 1, "adpcm": 2}.get(a[3], 0) if len(a) > 3 else 0
+        rc = ask(port, CLOAD, [int(a[1]) - 1, codec] + [ord(c) & 127 for c in a[2]], timeout=180.0)[0] - 64
         print(f"load {a[1]} {a[2]}: {rc}")
         sys.exit(1 if rc else 0)
     if a[0] == "param":

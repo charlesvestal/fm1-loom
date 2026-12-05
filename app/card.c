@@ -18,6 +18,32 @@ int cs_wav_parse(cs_rd_fn rd, void *ctx, uint32_t size, cs_src_t *s)
     uint32_t off = 12, tag = 0, bits = 0, align = 0, dlen = 0;
     int have_fmt = 0, have_data = 0;
     memset(s, 0, sizeof *s);
+    if (size >= 512 && rd(ctx, 0, h, 24) == 0 && !memcmp(h, "L8S1", 4)) {   /* LOOM-8's packed copy */
+        s->ch = h[5];
+        s->rate = le32(h + 8);
+        s->frames = le32(h + 12);
+        s->ls = le32(h + 16);
+        s->le = le32(h + 20);
+        s->data = 512;
+        if (s->ch < 1 || s->ch > 2 || !s->rate || (h[4] != L8S_PCM && h[4] != L8S_ADP))
+            return CS_E_FMT;
+        if (h[4] == L8S_PCM) {
+            s->fmt = CS_S16;
+            s->bpf = (uint8_t)(2u * s->ch);
+            if (s->frames > (size - 512u) / s->bpf)
+                return CS_E_FMT;
+        } else {
+            s->fmt = CS_ADP;
+            s->fps = (uint16_t)CS_ADP_FPS(s->ch);
+            if ((s->frames + s->fps - 1u) / s->fps > (size - 512u) / 512u)
+                return CS_E_FMT;
+        }
+        if (!s->frames)
+            return CS_E_EMPTY;
+        if (!(s->ls < s->le && s->le <= s->frames))
+            s->ls = s->le = CS_NO_LOOP;
+        return 0;
+    }
     if (size < 12 || rd(ctx, 0, h, 12) || memcmp(h, "RIFF", 4) || memcmp(h + 8, "WAVE", 4))
         return CS_E_FMT;
     for (int chunks = 0; off + 8 <= size && chunks < 64; chunks++) {
@@ -109,6 +135,108 @@ void cs_conv(const uint8_t *b, int fmt, int ch, int16_t *o)
     }
 }
 
+/* ---- IMA ADPCM, a sector at a time ---- */
+static const int16_t ADP_STEP[89] = {
+    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107,
+    118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963,
+    1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894,
+    6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794,
+    32767};
+static const int8_t ADP_IDX[16] = {-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8};
+
+static inline int adp_dec(int nib, int *pred, int *idx)
+{
+    const int step = ADP_STEP[*idx];
+    int d = step >> 3;
+    if (nib & 4)
+        d += step;
+    if (nib & 2)
+        d += step >> 1;
+    if (nib & 1)
+        d += step >> 2;
+    int p = *pred + (nib & 8 ? -d : d);
+    *pred = p > 32767 ? 32767 : p < -32768 ? -32768 : p;
+    const int i = *idx + ADP_IDX[nib];
+    *idx = i < 0 ? 0 : i > 88 ? 88 : i;
+    return *pred;
+}
+
+/* frames [skip, skip + n) of the ADPCM sector b (ch channels) as the frames base, base + 1 ... of dst (& mask) */
+static void adp_sector(const uint8_t *b, int ch, uint32_t skip, uint32_t n, int16_t *dst, uint32_t base,
+                       uint32_t mask)
+{
+    int p0 = (int16_t)le16(b), i0 = b[2] > 88 ? 88 : b[2], p1 = 0, i1 = 0;
+    const uint8_t *d = b + 4 * ch;
+    if (ch == 2) {
+        p1 = (int16_t)le16(b + 4);
+        i1 = b[6] > 88 ? 88 : b[6];
+        for (uint32_t j = 0; j < skip + n; j++) {
+            const int a = adp_dec(d[j] & 15, &p0, &i0), c = adp_dec(d[j] >> 4, &p1, &i1);
+            if (j >= skip) {
+                int16_t *o = dst + ((base + j - skip) & mask) * 2u;
+                o[0] = (int16_t)a;
+                o[1] = (int16_t)c;
+            }
+        }
+    } else {
+        for (uint32_t j = 0; j < skip + n; j++) {
+            const int a = adp_dec(j & 1u ? d[j >> 1] >> 4 : d[j >> 1] & 15, &p0, &i0);
+            if (j >= skip)
+                dst[(base + j - skip) & mask] = (int16_t)a;
+        }
+    }
+}
+
+static int adp_enc(int x, int *pred, int *idx)   /* one sample: its nibble, the state moved as the decoder will */
+{
+    int step = ADP_STEP[*idx], diff = x - *pred, nib = 0;
+    if (diff < 0) {
+        nib = 8;
+        diff = -diff;
+    }
+    if (diff >= step) {
+        nib |= 4;
+        diff -= step;
+    }
+    step >>= 1;
+    if (diff >= step) {
+        nib |= 2;
+        diff -= step;
+    }
+    step >>= 1;
+    if (diff >= step)
+        nib |= 1;
+    adp_dec(nib, pred, idx);
+    return nib;
+}
+
+/* frames x[0..n) (ch interleaved; n <= fps, the rest of the sector silence) as one ADPCM sector o, from the states
+ * pred / idx (each channel's: moved on) */
+static void adp_put(const int16_t *x, uint32_t n, int ch, int *pred, int *idx, uint8_t *o)
+{
+    const uint32_t fps = CS_ADP_FPS(ch);
+    uint8_t *d = o + 4 * ch;
+    for (int c = 0; c < ch; c++) {
+        o[4 * c] = (uint8_t)pred[c];
+        o[4 * c + 1] = (uint8_t)(pred[c] >> 8);
+        o[4 * c + 2] = (uint8_t)idx[c];
+        o[4 * c + 3] = 0;
+    }
+    for (uint32_t j = 0; j < fps; j++) {
+        if (ch == 2) {
+            const int a = adp_enc(j < n ? x[2 * j] : 0, &pred[0], &idx[0]);
+            const int b = adp_enc(j < n ? x[2 * j + 1] : 0, &pred[1], &idx[1]);
+            d[j] = (uint8_t)(a | b << 4);
+        } else {
+            const int a = adp_enc(j < n ? x[j] : 0, &pred[0], &idx[0]);
+            if (j & 1u)
+                d[j >> 1] = (uint8_t)(d[j >> 1] | a << 4);
+            else
+                d[j >> 1] = (uint8_t)a;
+        }
+    }
+}
+
 /* ---- opening a file ---- */
 cs_stat_t cs_stat;
 static uint8_t cs_buf[CS_BOUNCE * 512] __attribute__((aligned(4)));   /* the pump's reads (DMA: aligned, main RAM) */
@@ -167,6 +295,19 @@ int cs_read(FIL *f, const cs_src_t *s, uint32_t f0, uint32_t n, int16_t *out)
 {
     if (f0 > s->frames || n > s->frames - f0)
         return CS_E_IO;
+    if (s->fmt == CS_ADP) {
+        while (n) {
+            const uint32_t sec = f0 / s->fps, off = f0 % s->fps, k = s->fps - off < n ? s->fps - off : n;
+            UINT got = 0;
+            if (f_lseek(f, s->data + sec * 512u) != FR_OK || f_read(f, cs_buf, 512, &got) != FR_OK || got != 512)
+                return CS_E_IO;
+            adp_sector(cs_buf, s->ch, off, k, out, 0, 0xFFFFFFFFu);
+            out += k * s->ch;
+            f0 += k;
+            n -= k;
+        }
+        return 0;
+    }
     if (f_lseek(f, s->data + f0 * s->bpf) != FR_OK)
         return CS_E_IO;
     while (n) {
@@ -181,6 +322,61 @@ int cs_read(FIL *f, const cs_src_t *s, uint32_t f0, uint32_t n, int16_t *out)
         n -= k;
     }
     return 0;
+}
+
+/* ---- packed copies ---- */
+int cs_pack(const char *src, const char *dst, int codec, uint8_t *work)
+{
+    static FIL fi, fo;                   /* (FatFs's objects: main loop only, one pack at a time) */
+    cs_src_t s;
+    int16_t *x = (int16_t *)(void *)work;            /* a sector's frames, int16 (2032 B at most) */
+    uint8_t *o = work + 2048;                         /* the sector written */
+    int pred[2] = {0, 0}, idx[2] = {0, 0}, rc;
+    UINT put;
+    if ((rc = cs_open(src, &s, &fi)) != 0)
+        return rc;
+    const uint32_t per = codec == L8S_ADP ? CS_ADP_FPS(s.ch) : 256u / s.ch;   /* frames a sector */
+    const uint32_t nsec = (s.frames + per - 1u) / per;
+    rc = CS_E_PACK;
+    if (f_open(&fo, dst, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK)
+        goto out_in;
+    if (f_expand(&fo, (FSIZE_t)(nsec + 1u) * 512u, 1) != FR_OK)   /* (contiguous: one run to stream) */
+        goto out;
+    memset(o, 0, 512);
+    memcpy(o, "L8S1", 4);
+    o[4] = (uint8_t)codec;
+    o[5] = s.ch;
+    for (int i = 0; i < 4; i++) {
+        o[8 + i] = (uint8_t)(s.rate >> (8 * i));
+        o[12 + i] = (uint8_t)(s.frames >> (8 * i));
+        o[16 + i] = (uint8_t)(s.ls >> (8 * i));
+        o[20 + i] = (uint8_t)(s.le >> (8 * i));
+    }
+    if (f_write(&fo, o, 512, &put) != FR_OK || put != 512)
+        goto out;
+    for (uint32_t f0 = 0; f0 < s.frames; f0 += per) {
+        const uint32_t n = s.frames - f0 < per ? s.frames - f0 : per;
+        if ((rc = cs_read(&fi, &s, f0, n, x)) != 0)
+            goto out;
+        rc = CS_E_PACK;
+        if (codec == L8S_ADP) {
+            adp_put(x, n, s.ch, pred, idx, o);
+        } else {
+            memset(o, 0, 512);
+            memcpy(o, x, n * 2u * s.ch);
+        }
+        if (f_write(&fo, o, 512, &put) != FR_OK || put != 512)
+            goto out;
+    }
+    rc = 0;
+out:
+    if (f_close(&fo) != FR_OK && !rc)
+        rc = CS_E_PACK;
+    if (rc)
+        f_unlink(dst);
+out_in:
+    f_close(&fi);
+    return rc;
 }
 
 /* ---- the pump ---- */
@@ -244,19 +440,28 @@ static int plan(cs_stream_t *st, uint32_t kmax, uint32_t *lba, cs_plan_t *pl)
     const uint32_t seg = (st->le != CS_NO_LOOP ? st->le : st->end) - f;   /* frames to the file's segment end */
     const uint32_t space = rd + cap - hi;
     const uint32_t want = space < seg ? space : seg;
-    const uint32_t nb = s->data + f * s->bpf + st->p_nc;                  /* the next byte to read */
-    const uint32_t skip = nb & 511u, need = want * s->bpf - st->p_nc;
-    uint32_t k = want == seg ? (need + skip + 511u) / 512u : (need + skip) / 512u;
-    uint32_t room;
+    uint32_t fsec, skip, k, room, least = CS_BOUNCE;
+    if (s->fmt == CS_ADP) {              /* (skip: frames of the first sector before the next one wanted) */
+        fsec = s->data / 512u + f / s->fps;
+        skip = f % s->fps;
+        k = want == seg ? (skip + want + s->fps - 1u) / s->fps : (skip + want) / s->fps;
+        least = 1;                       /* (a sector holds 11 .. 23 ms) */
+    } else {                             /* (skip: bytes) */
+        const uint32_t nb = s->data + f * s->bpf + st->p_nc;              /* the next byte to read */
+        const uint32_t need = want * s->bpf - st->p_nc;
+        fsec = nb >> 9;
+        skip = nb & 511u;
+        k = want == seg ? (need + skip + 511u) / 512u : (need + skip) / 512u;
+    }
     /* a whole read at a time (a read's cost is mostly its command): less only near the segment's end, or when the
      * stream is short (CS_URGENT_MS left) */
-    if (k < CS_BOUNCE && want != seg && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
+    if (k < least && want != seg && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
         return 0;
     if (k > kmax)
         k = kmax;
     if (!k)
         return 0;
-    if (cs_lba(s, nb >> 9, lba, &room))
+    if (cs_lba(s, fsec, lba, &room))
         return CS_E_IO;
     if (k > room)
         k = room;
@@ -280,6 +485,25 @@ static int take(cs_stream_t *st, cs_plan_t *pl, const uint8_t *b, uint32_t n)
         st->p_gen = pl->gen - 1u;
         plat_unlock(f0);
         return 1;
+    }
+    if (s->fmt == CS_ADP) {              /* whole sectors, each decoded from its own states */
+        uint32_t hi = pl->hi;
+        for (uint32_t o = 0; o < n && pl->want; o += 512u) {
+            uint32_t nf = s->fps - pl->skip;
+            if (nf > pl->want)
+                nf = pl->want;
+            adp_sector(b + o, s->ch, pl->skip, nf, st->ring, hi, pl->cap - 1u);
+            hi += nf;
+            pl->want -= nf;
+            pl->seg -= nf;
+            pl->skip = 0;
+        }
+        st->p_nc = 0;
+        st->hi = hi;
+        st->p_at = hi;
+        plat_unlock(f0);
+        pl->hi = hi;
+        return 0;
     }
     const uint32_t hi = pl->hi, total = st->p_nc + n - pl->skip;   /* the carried bytes, then the sectors' from skip */
     uint32_t nf = total / s->bpf, j = 0;
