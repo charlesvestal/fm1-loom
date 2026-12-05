@@ -570,6 +570,7 @@ static void pump_drum(int trk, int sound, int vel)
     if (sound == 0 || epar[trk][TP_DRUM(sound, DP_MODEL)] == DM_KICK) {
         eng_master_key(PB_KICK, vel, 1);
         eng_master_key(PB_T1 + trk, vel, 1);
+        synth_duck_trigger(SY, DUCK_KICK);             /* the tracks' pump LFOs on "kick" (#53) */
     }
 }
 #ifdef PLAT_HOST

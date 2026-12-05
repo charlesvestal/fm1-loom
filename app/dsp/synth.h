@@ -266,7 +266,7 @@ enum { FT_LP24, FT_LADDER, FT_LP12, FT_HP12, FT_BP12, FT_DYNAMIC, NFT };   /* (f
  *            envelope (TP_LX2: fade in / fade out, below)
  *   wobble:  rate, vibrato amount -100..100 % (64 = 0, 100 % = +-1 semitone), volume amount -100..100 % (TP_LDEST,
  *            64 = 0), envelope (TP_LX), shape (TP_LX2: sine, saw, exponential, square, blip)
- *   pump:    source (TP_LSPEED: 0..7 tracks 1-8, 8..9 brain / punch, 10 metronome: DUCK_METRO), amount 0..100 %,
+ *   pump:    source (TP_LSPEED: 0..7 tracks 1-8, 8..9 brain / punch, 10 metronome: DUCK_METRO, 11 a kit's kick: DUCK_KICK), amount 0..100 %,
  *            hold (TP_LDEST, ms), release (TP_LX, ms)
  * Regular (not free): the LFO's phase restarts on every note of the track (drift draws a fresh value too).
  * The envelope knob: 64 = none; below, the LFO fades in from the note over up to 3 s (0 = 3 s, 63 = at once);
@@ -424,6 +424,8 @@ perf_t *synth_perf(synth_t *s, int trk);            /* the track's performance s
 #endif
 void synth_lock(synth_t *s, int trk, int param, int val);   /* a parameter lock in effect (LOCK_NONE: the knob's) */
 #define DUCK_METRO 10                 /* the pump's source numbers: 0..7 tracks, 8 brain, 9 punch, 10 the metronome */
+#define DUCK_KICK 11                  /* 11 any kit's kick (its first key, or a key on the kick model: the master's
+                                       * PB_KICK; #53) */
 void synth_duck_trigger(synth_t *s, int src);      /* a hit on a duck source (0..7 tracks, 8..9 brain / punch,
                                                     * DUCK_METRO the metronome): duck LFOs listening to it drop */
 /* a block: synth_prepare(n) once (the tracks' LFO, tremolo and duck values for every chunk boundary inside

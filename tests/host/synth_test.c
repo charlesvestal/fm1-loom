@@ -3264,7 +3264,9 @@ int main(void)
                                                              && !strcmp(tp_info_par(TP_LX, p)->name, "release"));
         tp_text_par(TP_LSPEED, DUCK_METRO, p, num, unit);
         check("pump source 10 is the metronome (no tape before it)", DUCK_METRO == 10 && !strcmp(num, "metro") &&
-                                                                     tp_info_par(TP_LSPEED, p)->hi == DUCK_METRO);
+                                                                     tp_info_par(TP_LSPEED, p)->hi == DUCK_KICK);
+        tp_text_par(TP_LSPEED, DUCK_KICK, p, num, unit);
+        check("pump source 11 is a kit's kick, the last", !strcmp(num, "kick"));
         tp_text_par(TP_LSPEED, 8, p, num, unit);
         check("pump source 8 is the conductor", !strcmp(num, "conductor"));
         p[TP_LTYPE] = LT_WOBBLE;
@@ -3934,6 +3936,17 @@ int main(void)
         block(N, &finite);
         c = block(N, &finite);
         check("the metronome (source 10) pumps too", c < a * 0.3f);
+        par[0][TP_LSPEED] = DUCK_KICK;
+        for (b = 0; b < 172 * 4; b++)
+            block(N, &finite);
+        synth_duck_trigger(S, 3);                /* (a kit track's other hits: not its) */
+        block(N, &finite);
+        c = block(N, &finite);
+        check("a pump on kick leaves a track's hits alone", c > a * 0.8f);
+        synth_duck_trigger(S, DUCK_KICK);
+        block(N, &finite);
+        c = block(N, &finite);
+        check("a pump on kick (source 11) ducks on a kit's kick", c < a * 0.3f);
     }
 
     /* perf: mute, pitch */

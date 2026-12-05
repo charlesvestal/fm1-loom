@@ -982,6 +982,8 @@ Turn the rate knob left for synced rates, from 2/1 to 1/64, or right to run it f
 
 A target marked "free", such as "filter free", keeps running instead of restarting on each note.
 
+The pump ducks the track each time its source plays. Turn **source** to choose a track, the conductor, the throws, the metronome or **kick**. A kit track as the source ducks on every one of its hits, hats and snares too. **kick** ducks only on a kit's kicks: black key 1, or any key with the kick model, on any kit track. A muted kick still counts. Give the bass, the chords and the pad each a pump on **kick** with its own amount and release.
+
 #### Mod envelopes
 
 The last two pages of **ENV** are **Mod env 1** and **Mod env 2**. Each is an envelope you point at one knob of the sound, and every note runs its own from its start, as the amp envelope does. Use them for a wavetable scan on every note, a pitch blip at the start of a pluck, an FM index that falls, or a filter that opens slowly on a pad.
