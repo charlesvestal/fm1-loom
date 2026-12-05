@@ -2047,7 +2047,10 @@ static int smp_xfade(voice_t *v, const smp_t *sm, int32_t *pos, float *fr, float
  * (synth_cs_rings): the start plays meanwhile. o[0] the way's frame (its bits: a loop's way runs past a float's
  * whole numbers), o[1] its fraction, o[3] 1 = done, o[4] 1 = started */
 cs_stream_t smp_cs[NVOICE];
+volatile uint32_t cs_play_t, cs_play_n;          /* (measuring: cs_play's ticks and frames, SMP_CSTAT) */
 static int8_t cs_at[NVOICE] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+static uint8_t cs_nb[NVOICE];                    /* each ring's blocks */
+#define CS_RING_DD4 3                            /* a DD4 ring's blocks: 6 KB, 11 sectors (4928 stereo frames, 112 ms) */
 static efx_mask_t cs_held;                       /* the rings' blocks */
 #define CS_RING_NB 4                             /* a ring's blocks: 16 KB (4096 stereo frames, 8192 mono) */
 static inline uint32_t f2u(float f) { uint32_t u; __builtin_memcpy(&u, &f, 4); return u; }
@@ -2067,14 +2070,21 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, 
         v->o[5] = v->o[6] = 0.0f;
         cs_start(st, &e->src, cs_ent_head(e), e->head_n, s0, s1, loop ? (uint32_t)c->ex[3] : 0u,
                  loop ? (uint32_t)c->ex[4] : 0u);
-        st->cap = st->ring ? cs_cap_of(&e->src, CS_RING_NB * EFX_INS_N * 2u) : 0u;
+        st->cap = st->ring ? cs_cap_of(&e->src, (uint32_t)cs_nb[v->vi % NVOICE] * EFX_INS_N * 2u) : 0u;
         pos = s0;
         fr = 0.0f;
     }
     if (v->o[3] < 0.5f && st->src == &e->src) {
         const uint32_t end = cs_way_end(st);
         const float p0 = (float)(end - pos) - fr;   /* (one-shot: the frames left, for the fade) */
-        i = cs_play(st, &pos, &fr, c->ex[0], xl, c->stereo ? xr : 0, m, 0);
+        {
+            const uint32_t t0 = synth_clock ? synth_clock() : 0u;   /* (cs_play_t: its time, measuring) */
+            i = cs_play(st, &pos, &fr, c->ex[0], xl, c->stereo ? xr : 0, m, 0);
+            if (synth_clock) {
+                cs_play_t += synth_clock() - t0;
+                cs_play_n += (uint32_t)i;
+            }
+        }
         if (end != 0xFFFFFFFFu && p0 - c->ex[0] * (float)i < SMP_FADE)   /* the region's last frames fade out */
             for (int j = 0; j < i; j++) {
                 const float rem = p0 - c->ex[0] * (float)j, g = fm_clampf(rem * (1.0f / SMP_FADE), 0.0f, 1.0f);
@@ -2111,7 +2121,7 @@ void synth_cs_rings(synth_t *s)
         if (!want && cs_at[i] >= 0) {
             st->cap = 0;
             st->ring = 0;
-            for (int b = 0; b < CS_RING_NB; b++) {
+            for (int b = 0; b < cs_nb[i]; b++) {
                 const int k = cs_at[i] + b;
                 cs_held.w[k / 32] &= ~(1u << (k % 32));
             }
@@ -2122,12 +2132,14 @@ void synth_cs_rings(synth_t *s)
             for (int w = 0; w < EFX_NW; w++)
                 m.w[w] |= efx_send_used.w[w];
             synth_slots_mark(s, &m, -1);
-            k = efx_fit(&m, CS_RING_NB);
+            const int nb = st->src->fmt == CS_DD4 ? CS_RING_DD4 : CS_RING_NB;
+            k = efx_fit(&m, nb);
             if (k >= 0) {
-                efx_mark(&cs_held, k, CS_RING_NB);
+                efx_mark(&cs_held, k, nb);
                 cs_at[i] = (int8_t)k;
+                cs_nb[i] = (uint8_t)nb;
                 st->ring = efx_pool[k];
-                st->cap = st->src ? cs_cap_of(st->src, CS_RING_NB * EFX_INS_N * 2u) : 0u;
+                st->cap = cs_cap_of(st->src, (uint32_t)nb * EFX_INS_N * 2u);
             }
         }
     }

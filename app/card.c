@@ -25,7 +25,7 @@ int cs_wav_parse(cs_rd_fn rd, void *ctx, uint32_t size, cs_src_t *s)
         s->ls = le32(h + 16);
         s->le = le32(h + 20);
         s->data = 512;
-        if (s->ch < 1 || s->ch > 2 || !s->rate || (h[4] != L8S_PCM && h[4] != L8S_ADP))
+        if (s->ch < 1 || s->ch > 2 || !s->rate || (h[4] != L8S_PCM && h[4] != L8S_DD4))
             return CS_E_FMT;
         if (h[4] == L8S_PCM) {
             s->fmt = CS_S16;
@@ -33,8 +33,8 @@ int cs_wav_parse(cs_rd_fn rd, void *ctx, uint32_t size, cs_src_t *s)
             if (s->frames > (size - 512u) / s->bpf)
                 return CS_E_FMT;
         } else {
-            s->fmt = CS_ADP;
-            s->fps = (uint16_t)CS_ADP_FPS(s->ch);
+            s->fmt = CS_DD4;
+            s->fps = (uint16_t)CS_DD4_FPS(s->ch);
             if ((s->frames + s->fps - 1u) / s->fps > (size - 512u) / 512u)
                 return CS_E_FMT;
         }
@@ -135,106 +135,117 @@ void cs_conv(const uint8_t *b, int fmt, int ch, int16_t *o)
     }
 }
 
-/* ---- IMA ADPCM, a sector at a time ---- */
-static const int16_t ADP_STEP[89] = {
-    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107,
-    118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963,
-    1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894,
-    6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794,
-    32767};
-static const int8_t ADP_IDX[16] = {-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8};
+/* ---- DDPCM 4-bit (cstream.h), a sector at a time ---- */
+static inline int dd_c16(int v) { return v > 32767 ? 32767 : v < -32768 ? -32768 : v; }
 
-static inline int adp_dec(int nib, int *pred, int *idx)
+/* block in (one channel) into o[0], o[stride] ... (32 samples) */
+static void dd_block(const uint8_t *in, int16_t *o, int stride)
 {
-    const int step = ADP_STEP[*idx];
-    int d = step >> 3;
-    if (nib & 4)
-        d += step;
-    if (nib & 2)
-        d += step >> 1;
-    if (nib & 1)
-        d += step >> 2;
-    int p = *pred + (nib & 8 ? -d : d);
-    *pred = p > 32767 ? 32767 : p < -32768 ? -32768 : p;
-    const int i = *idx + ADP_IDX[nib];
-    *idx = i < 0 ? 0 : i > 88 ? 88 : i;
-    return *pred;
+    int s1 = (int16_t)le16(in), s2 = s1;
+    const int16_t *m = cs_dd4_lut[((s1 << 3) & 0x38) | (in[2] >> 5)];
+    const int pr = in[2] >> 4 & 1;
+    o[0] = (int16_t)s1;
+    for (int k = 1; k < 32; k++) {
+        const int jj = k - 2, code = k == 1 ? in[2] & 15 : jj & 1 ? in[3 + jj / 2] & 15 : in[3 + jj / 2] >> 4;
+        const int p = pr ? 2 * s1 - s2 : s1;
+        s2 = s1;
+        s1 = dd_c16(p + m[code]);
+        o[k * stride] = (int16_t)s1;
+    }
 }
 
-/* frames [skip, skip + n) of the ADPCM sector b (ch channels) as the frames base, base + 1 ... of dst (& mask) */
-static void adp_sector(const uint8_t *b, int ch, uint32_t skip, uint32_t n, int16_t *dst, uint32_t base,
-                       uint32_t mask)
+/* frames [skip, skip + n) of the DD4 sector b (ch channels) into dst */
+static void dd_sector(const uint8_t *b, int ch, uint32_t skip, uint32_t n, int16_t *dst)
 {
-    int p0 = (int16_t)le16(b), i0 = b[2] > 88 ? 88 : b[2], p1 = 0, i1 = 0;
-    const uint8_t *d = b + 4 * ch;
-    if (ch == 2) {
-        p1 = (int16_t)le16(b + 4);
-        i1 = b[6] > 88 ? 88 : b[6];
-        for (uint32_t j = 0; j < skip + n; j++) {
-            const int a = adp_dec(d[j] & 15, &p0, &i0), c = adp_dec(d[j] >> 4, &p1, &i1);
-            if (j >= skip) {
-                int16_t *o = dst + ((base + j - skip) & mask) * 2u;
-                o[0] = (int16_t)a;
-                o[1] = (int16_t)c;
+    int16_t blk[64];
+    for (uint32_t j = skip & ~31u; j < skip + n; j += 32u) {
+        for (int c = 0; c < ch; c++)
+            dd_block(b + ((j >> 5) * (uint32_t)ch + (uint32_t)c) * 18u, blk + c, ch);
+        for (uint32_t k = j < skip ? skip - j : 0u; k < 32u && j + k < skip + n; k++)
+            for (int c = 0; c < ch; c++)
+                dst[(j + k - skip) * (uint32_t)ch + (uint32_t)c] = blk[k * (uint32_t)ch + (uint32_t)c];
+    }
+}
+
+/* x[0..32) (one channel) as the block o with map and predictor pr: its squared error (the decoder's own result) */
+static float dd_try(const int16_t *x, int map, int pr, uint8_t *o)
+{
+    const int16_t *m = cs_dd4_lut[map];
+    const int s = x[0], st = ((s >> 3) << 3) | (map >> 3);
+    int bst = st;
+    for (int k = -8; k <= 8; k += 16) {    /* (the start's 13 bits: the nearest of three) */
+        const int v = st + k;
+        if (v >= -32768 && v <= 32767 && (v > s ? v - s : s - v) < (bst > s ? bst - s : s - bst))
+            bst = v;
+    }
+    float err = (float)(bst - s) * (float)(bst - s);
+    memset(o, 0, 18);
+    o[0] = (uint8_t)bst;
+    o[1] = (uint8_t)(bst >> 8);
+    o[2] = (uint8_t)((map & 7) << 5 | pr << 4);
+    int s1 = bst, s2 = bst;
+    for (int k = 1; k < 32; k++) {
+        const int p = pr ? 2 * s1 - s2 : s1, d = x[k] - p, a = d < 0 ? -d : d;
+        int c = 0;                       /* (the nearest of the map's 8 sizes) */
+        while (c < 7 && m[c + 1] <= a)
+            c++;
+        if (c < 7 && m[c + 1] - a < a - m[c])
+            c++;
+        if (d < 0)
+            c += 8;
+        const int r = dd_c16(p + m[c]), e = x[k] - r;
+        err += (float)e * (float)e;
+        s2 = s1;
+        s1 = r;
+        if (k == 1)
+            o[2] |= (uint8_t)c;
+        else
+            o[3 + (k - 2) / 2] |= (uint8_t)((k - 2) & 1 ? c : c << 4);
+    }
+    return err;
+}
+
+/* x[0..32) as the block o: each predictor with the maps near the one whose top fits the largest step (libsac's pick,
+ * from 6 below to 1 above: as good as all 128 tries on the test material) */
+static void dd_enc(const int16_t *x, uint8_t *o)
+{
+    uint8_t t[18];
+    float best = -1.0f;
+    for (int pr = 0; pr < 2; pr++) {
+        int mx = 0, m0 = 0, bd = 1 << 30;
+        for (int k = 1; k < 32; k++) {
+            const int d = x[k] - (pr && k >= 2 ? 2 * x[k - 1] - x[k - 2] : x[k - 1]), a = d < 0 ? -d : d;
+            if (a > mx)
+                mx = a;
+        }
+        for (int m = 0; m < 64; m++) {
+            const int d = cs_dd4_lut[m][7] > mx ? cs_dd4_lut[m][7] - mx : mx - cs_dd4_lut[m][7];
+            if (d < bd) {
+                bd = d;
+                m0 = m;
             }
         }
-    } else {
-        for (uint32_t j = 0; j < skip + n; j++) {
-            const int a = adp_dec(j & 1u ? d[j >> 1] >> 4 : d[j >> 1] & 15, &p0, &i0);
-            if (j >= skip)
-                dst[(base + j - skip) & mask] = (int16_t)a;
+        for (int m = m0 - 6 < 0 ? 0 : m0 - 6; m <= m0 + 1 && m < 64; m++) {
+            const float e = dd_try(x, m, pr, t);
+            if (best < 0.0f || e < best) {
+                best = e;
+                memcpy(o, t, 18);
+            }
         }
     }
 }
 
-static int adp_enc(int x, int *pred, int *idx)   /* one sample: its nibble, the state moved as the decoder will */
+/* frames x[0..n) (ch interleaved; n <= fps, the rest silence) as one DD4 sector o */
+static void dd_put(const int16_t *x, uint32_t n, int ch, uint8_t *o)
 {
-    int step = ADP_STEP[*idx], diff = x - *pred, nib = 0;
-    if (diff < 0) {
-        nib = 8;
-        diff = -diff;
-    }
-    if (diff >= step) {
-        nib |= 4;
-        diff -= step;
-    }
-    step >>= 1;
-    if (diff >= step) {
-        nib |= 2;
-        diff -= step;
-    }
-    step >>= 1;
-    if (diff >= step)
-        nib |= 1;
-    adp_dec(nib, pred, idx);
-    return nib;
-}
-
-/* frames x[0..n) (ch interleaved; n <= fps, the rest of the sector silence) as one ADPCM sector o, from the states
- * pred / idx (each channel's: moved on) */
-static void adp_put(const int16_t *x, uint32_t n, int ch, int *pred, int *idx, uint8_t *o)
-{
-    const uint32_t fps = CS_ADP_FPS(ch);
-    uint8_t *d = o + 4 * ch;
-    for (int c = 0; c < ch; c++) {
-        o[4 * c] = (uint8_t)pred[c];
-        o[4 * c + 1] = (uint8_t)(pred[c] >> 8);
-        o[4 * c + 2] = (uint8_t)idx[c];
-        o[4 * c + 3] = 0;
-    }
-    for (uint32_t j = 0; j < fps; j++) {
-        if (ch == 2) {
-            const int a = adp_enc(j < n ? x[2 * j] : 0, &pred[0], &idx[0]);
-            const int b = adp_enc(j < n ? x[2 * j + 1] : 0, &pred[1], &idx[1]);
-            d[j] = (uint8_t)(a | b << 4);
-        } else {
-            const int a = adp_enc(j < n ? x[j] : 0, &pred[0], &idx[0]);
-            if (j & 1u)
-                d[j >> 1] = (uint8_t)(d[j >> 1] | a << 4);
-            else
-                d[j >> 1] = (uint8_t)a;
+    int16_t blk[32];
+    memset(o, 0, 512);
+    for (uint32_t j = 0; j < CS_DD4_FPS(ch); j += 32u)
+        for (int c = 0; c < ch; c++) {
+            for (uint32_t k = 0; k < 32u; k++)
+                blk[k] = j + k < n ? x[(j + k) * (uint32_t)ch + (uint32_t)c] : 0;
+            dd_enc(blk, o + ((j >> 5) * (uint32_t)ch + (uint32_t)c) * 18u);
         }
-    }
 }
 
 /* ---- opening a file ---- */
@@ -295,13 +306,13 @@ int cs_read(FIL *f, const cs_src_t *s, uint32_t f0, uint32_t n, int16_t *out)
 {
     if (f0 > s->frames || n > s->frames - f0)
         return CS_E_IO;
-    if (s->fmt == CS_ADP) {
+    if (s->fmt == CS_DD4) {
         while (n) {
             const uint32_t sec = f0 / s->fps, off = f0 % s->fps, k = s->fps - off < n ? s->fps - off : n;
             UINT got = 0;
             if (f_lseek(f, s->data + sec * 512u) != FR_OK || f_read(f, cs_buf, 512, &got) != FR_OK || got != 512)
                 return CS_E_IO;
-            adp_sector(cs_buf, s->ch, off, k, out, 0, 0xFFFFFFFFu);
+            dd_sector(cs_buf, s->ch, off, k, out);
             out += k * s->ch;
             f0 += k;
             n -= k;
@@ -329,13 +340,13 @@ int cs_pack(const char *src, const char *dst, int codec, uint8_t *work)
 {
     static FIL fi, fo;                   /* (FatFs's objects: main loop only, one pack at a time) */
     cs_src_t s;
-    int16_t *x = (int16_t *)(void *)work;            /* a sector's frames, int16 (2032 B at most) */
+    int16_t *x = (int16_t *)(void *)work;            /* a sector's frames, int16 (1792 B at most) */
     uint8_t *o = work + 2048;                         /* the sector written */
-    int pred[2] = {0, 0}, idx[2] = {0, 0}, rc;
+    int rc;
     UINT put;
     if ((rc = cs_open(src, &s, &fi)) != 0)
         return rc;
-    const uint32_t per = codec == L8S_ADP ? CS_ADP_FPS(s.ch) : 256u / s.ch;   /* frames a sector */
+    const uint32_t per = codec == L8S_DD4 ? CS_DD4_FPS(s.ch) : 256u / s.ch;   /* frames a sector */
     const uint32_t nsec = (s.frames + per - 1u) / per;
     rc = CS_E_PACK;
     if (f_open(&fo, dst, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK)
@@ -359,8 +370,8 @@ int cs_pack(const char *src, const char *dst, int codec, uint8_t *work)
         if ((rc = cs_read(&fi, &s, f0, n, x)) != 0)
             goto out;
         rc = CS_E_PACK;
-        if (codec == L8S_ADP) {
-            adp_put(x, n, s.ch, pred, idx, o);
+        if (codec == L8S_DD4) {
+            dd_put(x, n, s.ch, o);
         } else {
             memset(o, 0, 512);
             memcpy(o, x, n * 2u * s.ch);
@@ -434,7 +445,7 @@ static int plan(cs_stream_t *st, uint32_t kmax, uint32_t *lba, cs_plan_t *pl)
         st->p_nc = 0;
     }
     const uint32_t end = cs_way_end(st);
-    if (s->fmt == CS_ADP) {              /* tiles: whole sectors, as many as the voice is past */
+    if (s->fmt == CS_DD4) {              /* tiles: whole sectors, as many as the voice is past */
         if (hi >= end || !cap || !st->ring)
             return 0;
         const cs_tiles_t *t = cs_tiles(st);
@@ -508,7 +519,7 @@ static int take(cs_stream_t *st, cs_plan_t *pl, const uint8_t *b, uint32_t n)
         plat_unlock(f0);
         return 1;
     }
-    if (s->fmt == CS_ADP) {              /* whole sectors into the ring's tiles, with their places */
+    if (s->fmt == CS_DD4) {              /* whole sectors into the ring's tiles, with their places */
         cs_tiles_t *t = cs_tiles(st);
         uint32_t hi = pl->hi;
         for (uint32_t o = 0; o < n && pl->seg; o += 512u) {

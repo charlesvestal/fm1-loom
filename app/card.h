@@ -38,11 +38,10 @@ int cs_read(FIL *f, const cs_src_t *s, uint32_t f0, uint32_t n, int16_t *out);
  * at the next call) */
 int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec);
 /* LOOM-8's own copy of a sample on the card (a packed file, "L8S1"): its first sector a header, its frames from the
- * second, 16-bit (L8S_PCM) or IMA ADPCM (L8S_ADP: each sector its channels' decoder states, then its nibbles), so
+ * second, 16-bit (L8S_PCM) or DDPCM 4-bit (L8S_DD4: cstream.h, blocks of 32 that each decode alone), so
  * any sector decodes alone. cs_open reads it as it reads a WAV. cs_pack writes one from the file at src (any WAV
  * cs_open plays) to dst, made contiguous; work: 2560 bytes, 4-aligned. 0 or CS_E_* (dst removed) */
-enum { L8S_PCM = 1, L8S_ADP = 2 };
-#define CS_ADP_FPS(ch) ((ch) == 1 ? 1016u : 504u)
+enum { L8S_PCM = 1, L8S_DD4 = 3 };   /* (2 was IMA ADPCM, before 2026-12-05: such copies made again) */
 int cs_pack(const char *src, const char *dst, int codec, uint8_t *work);
 
 /* the least time, in seconds, before a stream runs out of what the head and the ring hold for it (1e9: none plays):

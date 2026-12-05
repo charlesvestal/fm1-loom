@@ -15,6 +15,7 @@
 #if LOOM_CARD
 #include "card.c"                                     /* the card build: samples from the SD card */
 extern cs_stream_t smp_cs[NVOICE];                    /* (dsp/synth.c: the voices' streams) */
+extern volatile uint32_t cs_play_t, cs_play_n;        /* (dsp/synth.c: measuring) */
 #include "cstore.c"                                   /* their starts in the flash */
 #endif
 #include "samples.c"

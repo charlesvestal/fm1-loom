@@ -11,7 +11,7 @@ cardload 3 /LOOM/float.wav
 cardload 4 /LOOM/blip.wav
 cardload 5 /LOOM/loop.wav
 cardload 6 /LOOM/none.wav -1
-cardload 7 2:/LOOM/pad.wav
+cardload 7 3:/LOOM/pad.wav
 expect cardslot 7 132300
 cardload 8 1:/LOOM/tone24.wav
 expect cardslot 8 96000
@@ -45,10 +45,10 @@ key w0 up
 wait 500
 wavstop
 expect carddry 0
-# an ADPCM copy (slot 7: pad.wav packed), decoded in the ring's tiles as it plays
+# a DD4 copy (slot 7: pad.wav packed), decoded in the ring's tiles as it plays
 param 3 1 23
 param 3 4 0
-wav card_adp.wav
+wav card_dd4.wav
 key w0 down
 wait 3300
 key w0 up

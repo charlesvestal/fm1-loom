@@ -52,34 +52,396 @@ static inline int cs_get(const cs_stream_t *st, uint32_t L, uint32_t hi, int16_t
     return 1;
 }
 
-/* IMA ADPCM's tables (in RAM: the render never reads the flash) */
-static int16_t ADP_STEP_R[89] = {
-    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107,
-    118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963,
-    1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894,
-    6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794,
-    32767};
-static int8_t ADP_IDX_R[16] = {-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8};
+/* DDPCM 4-bit's maps: libsac's quant_lut_dd4a.cpp (gitlab.com/mbitsnbites/libsac b7281a6), the values unchanged.
+ *
+ * Copyright (c) 2014 Marcus Geelnard
+ *
+ * This software is provided 'as-is', without any express or implied warranty. In no event will the authors be held
+ * liable for any damages arising from the use of this software.
+ *
+ * Permission is granted to anyone to use this software for any purpose, including commercial applications, and to
+ * alter it and redistribute it freely, subject to the following restrictions:
+ *
+ * 1. The origin of this software must not be misrepresented; you must not claim that you wrote the original software.
+ *    If you use this software in a product, an acknowledgment in the product documentation would be appreciated but
+ *    is not required.
+ * 2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original
+ *    software.
+ * 3. This notice may not be removed or altered from any source distribution.
+ *
+ * (Altered: the table's type and name; the decoder and encoder around it are LOOM-8's own, after libsac's format.) */
+const int16_t cs_dd4_lut[64][16] = {
+  // Linear part slope: 1
+  {
+    1,2,3,4,5,6,7,8,
+    -1,-2,-3,-4,-5,-6,-7,-8
+  },
+  // Linear part slope: 2
+  {
+    1,3,4,6,9,12,16,22,
+    -1,-3,-4,-6,-9,-12,-16,-22
+  },
+  // Linear part slope: 4.66667
+  {
+    2,6,10,15,20,26,33,46,
+    -2,-6,-10,-15,-20,-26,-33,-46
+  },
+  // Linear part slope: 8
+  {
+    3,11,19,27,35,44,55,74,
+    -3,-11,-19,-27,-35,-44,-55,-74
+  },
+  // Linear part slope: 11.3333
+  {
+    5,17,29,40,51,64,80,106,
+    -5,-17,-29,-40,-51,-64,-80,-106
+  },
+  // Linear part slope: 16
+  {
+    7,23,39,55,71,88,109,143,
+    -7,-23,-39,-55,-71,-88,-109,-143
+  },
+  // Linear part slope: 20
+  {
+    10,30,50,70,90,112,137,180,
+    -10,-30,-50,-70,-90,-112,-137,-180
+  },
+  // Linear part slope: 24.3333
+  {
+    12,35,59,84,108,134,166,217,
+    -12,-35,-59,-84,-108,-134,-166,-217
+  },
+  // Linear part slope: 29
+  {
+    14,42,71,99,129,160,198,259,
+    -14,-42,-71,-99,-129,-160,-198,-259
+  },
+  // Linear part slope: 34
+  {
+    16,49,83,117,151,188,232,304,
+    -16,-49,-83,-117,-151,-188,-232,-304
+  },
+  // Linear part slope: 39
+  {
+    19,56,94,133,173,216,267,349,
+    -19,-56,-94,-133,-173,-216,-267,-349
+  },
+  // Linear part slope: 44.6667
+  {
+    21,64,108,152,198,248,306,401,
+    -21,-64,-108,-152,-198,-248,-306,-401
+  },
+  // Linear part slope: 50.3333
+  {
+    24,73,122,172,224,280,346,453,
+    -24,-73,-122,-172,-224,-280,-346,-453
+  },
+  // Linear part slope: 56.3333
+  {
+    27,81,136,191,250,312,387,506,
+    -27,-81,-136,-191,-250,-312,-387,-506
+  },
+  // Linear part slope: 62.6667
+  {
+    30,90,151,213,278,348,431,565,
+    -30,-90,-151,-213,-278,-348,-431,-565
+  },
+  // Linear part slope: 69.6667
+  {
+    33,100,167,236,309,386,479,627,
+    -33,-100,-167,-236,-309,-386,-479,-627
+  },
+  // Linear part slope: 77
+  {
+    36,110,185,261,341,428,531,696,
+    -36,-110,-185,-261,-341,-428,-531,-696
+  },
+  // Linear part slope: 84.6667
+  {
+    40,120,202,286,374,470,584,764,
+    -40,-120,-202,-286,-374,-470,-584,-764
+  },
+  // Linear part slope: 92.3333
+  {
+    43,131,220,312,408,513,639,838,
+    -43,-131,-220,-312,-408,-513,-639,-838
+  },
+  // Linear part slope: 101.667
+  {
+    48,144,242,342,449,565,703,922,
+    -48,-144,-242,-342,-449,-565,-703,-922
+  },
+  // Linear part slope: 111
+  {
+    52,157,264,374,490,618,770,1011,
+    -52,-157,-264,-374,-490,-618,-770,-1011
+  },
+  // Linear part slope: 121
+  {
+    57,171,287,407,534,674,840,1103,
+    -57,-171,-287,-407,-534,-674,-840,-1103
+  },
+  // Linear part slope: 132
+  {
+    61,185,312,442,581,733,915,1202,
+    -61,-185,-312,-442,-581,-733,-915,-1202
+  },
+  // Linear part slope: 142.667
+  {
+    66,200,338,478,628,794,992,1305,
+    -66,-200,-338,-478,-628,-794,-992,-1305
+  },
+  // Linear part slope: 154.667
+  {
+    71,217,365,518,681,861,1076,1416,
+    -71,-217,-365,-518,-681,-861,-1076,-1416
+  },
+  // Linear part slope: 167.667
+  {
+    77,235,395,561,738,934,1169,1540,
+    -77,-235,-395,-561,-738,-934,-1169,-1540
+  },
+  // Linear part slope: 181.333
+  {
+    83,253,426,605,797,1010,1265,1668,
+    -83,-253,-426,-605,-797,-1010,-1265,-1668
+  },
+  // Linear part slope: 196
+  {
+    90,272,459,652,860,1090,1368,1806,
+    -90,-272,-459,-652,-860,-1090,-1368,-1806
+  },
+  // Linear part slope: 212.333
+  {
+    97,294,496,706,931,1182,1484,1960,
+    -97,-294,-496,-706,-931,-1182,-1484,-1960
+  },
+  // Linear part slope: 229.667
+  {
+    105,318,537,763,1007,1279,1607,2125,
+    -105,-318,-537,-763,-1007,-1279,-1607,-2125
+  },
+  // Linear part slope: 248.333
+  {
+    112,342,578,823,1087,1382,1738,2301,
+    -112,-342,-578,-823,-1087,-1382,-1738,-2301
+  },
+  // Linear part slope: 268
+  {
+    121,369,624,888,1173,1493,1881,2491,
+    -121,-369,-624,-888,-1173,-1493,-1881,-2491
+  },
+  // Linear part slope: 289
+  {
+    131,398,672,957,1265,1611,2030,2690,
+    -131,-398,-672,-957,-1265,-1611,-2030,-2690
+  },
+  // Linear part slope: 312.333
+  {
+    141,428,723,1032,1365,1740,2194,2908,
+    -141,-428,-723,-1032,-1365,-1740,-2194,-2908
+  },
+  // Linear part slope: 337.667
+  {
+    152,463,782,1115,1476,1882,2374,3150,
+    -152,-463,-782,-1115,-1476,-1882,-2374,-3150
+  },
+  // Linear part slope: 365
+  {
+    164,500,846,1206,1595,2034,2569,3408,
+    -164,-500,-846,-1206,-1595,-2034,-2569,-3408
+  },
+  // Linear part slope: 393.667
+  {
+    177,539,911,1299,1720,2195,2772,3679,
+    -177,-539,-911,-1299,-1720,-2195,-2772,-3679
+  },
+  // Linear part slope: 424.667
+  {
+    190,581,982,1401,1855,2367,2991,3972,
+    -190,-581,-982,-1401,-1855,-2367,-2991,-3972
+  },
+  // Linear part slope: 458.667
+  {
+    205,625,1058,1510,2001,2554,3229,4290,
+    -205,-625,-1058,-1510,-2001,-2554,-3229,-4290
+  },
+  // Linear part slope: 494.667
+  {
+    221,674,1141,1628,2158,2755,3485,4632,
+    -221,-674,-1141,-1628,-2158,-2755,-3485,-4632
+  },
+  // Linear part slope: 533.333
+  {
+    237,725,1228,1754,2325,2970,3757,4996,
+    -237,-725,-1228,-1754,-2325,-2970,-3757,-4996
+  },
+  // Linear part slope: 574.667
+  {
+    255,781,1323,1890,2505,3201,4051,5389,
+    -255,-781,-1323,-1890,-2505,-3201,-4051,-5389
+  },
+  // Linear part slope: 620
+  {
+    275,842,1426,2037,2702,3452,4369,5814,
+    -275,-842,-1426,-2037,-2702,-3452,-4369,-5814
+  },
+  // Linear part slope: 668
+  {
+    296,907,1537,2195,2911,3721,4712,6272,
+    -296,-907,-1537,-2195,-2911,-3721,-4712,-6272
+  },
+  // Linear part slope: 720.667
+  {
+    318,977,1656,2366,3139,4013,5082,6766,
+    -318,-977,-1656,-2366,-3139,-4013,-5082,-6766
+  },
+  // Linear part slope: 777
+  {
+    343,1053,1785,2551,3384,4328,5482,7299,
+    -343,-1053,-1785,-2551,-3384,-4328,-5482,-7299
+  },
+  // Linear part slope: 839
+  {
+    369,1135,1925,2752,3652,4670,5916,7880,
+    -369,-1135,-1925,-2752,-3652,-4670,-5916,-7880
+  },
+  // Linear part slope: 905.667
+  {
+    398,1224,2077,2969,3941,5040,6384,8505,
+    -398,-1224,-2077,-2969,-3941,-5040,-6384,-8505
+  },
+  // Linear part slope: 977.667
+  {
+    429,1321,2241,3205,4254,5440,6890,9178,
+    -429,-1321,-2241,-3205,-4254,-5440,-6890,-9178
+  },
+  // Linear part slope: 1056.33
+  {
+    462,1426,2420,3461,4595,5876,7442,9913,
+    -462,-1426,-2420,-3461,-4595,-5876,-7442,-9913
+  },
+  // Linear part slope: 1141
+  {
+    499,1539,2613,3738,4962,6346,8037,10707,
+    -499,-1539,-2613,-3738,-4962,-6346,-8037,-10707
+  },
+  // Linear part slope: 1233.33
+  {
+    538,1662,2824,4040,5362,6855,8679,11558,
+    -538,-1662,-2824,-4040,-5362,-6855,-8679,-11558
+  },
+  // Linear part slope: 1332.67
+  {
+    580,1796,3051,4366,5794,7408,9376,12485,
+    -580,-1796,-3051,-4366,-5794,-7408,-9376,-12485
+  },
+  // Linear part slope: 1442.33
+  {
+    625,1939,3298,4719,6266,8008,10132,13484,
+    -625,-1939,-3298,-4719,-6266,-8008,-10132,-13484
+  },
+  // Linear part slope: 1560.33
+  {
+    673,2094,3563,5103,6775,8658,10949,14567,
+    -673,-2094,-3563,-5103,-6775,-8658,-10949,-14567
+  },
+  // Linear part slope: 1689
+  {
+    727,2267,3859,5525,7334,9366,11834,15729,
+    -727,-2267,-3859,-5525,-7334,-9366,-11834,-15729
+  },
+  // Linear part slope: 1830
+  {
+    783,2453,4179,5983,7943,10139,12795,16989,
+    -783,-2453,-4179,-5983,-7943,-10139,-12795,-16989
+  },
+  // Linear part slope: 1982.67
+  {
+    844,2656,4528,6483,8604,10977,13838,18355,
+    -844,-2656,-4528,-6483,-8604,-10977,-13838,-18355
+  },
+  // Linear part slope: 2152
+  {
+    915,2881,4906,7028,9337,11901,14978,19790,
+    -915,-2881,-4906,-7028,-9337,-11901,-14978,-19790
+  },
+  // Linear part slope: 2331.33
+  {
+    986,3122,5324,7629,10116,12880,16196,21370,
+    -986,-3122,-5324,-7629,-10116,-12880,-16196,-21370
+  },
+  // Linear part slope: 2526.67
+  {
+    1075,3393,5784,8282,10973,13964,17524,23011,
+    -1075,-3393,-5784,-8282,-10973,-13964,-17524,-23011
+  },
+  // Linear part slope: 2738.33
+  {
+    1165,3680,6276,8987,11895,15112,18914,24787,
+    -1165,-3680,-6276,-8987,-11895,-15112,-18914,-24787
+  },
+  // Linear part slope: 2975
+  {
+    1264,3989,6822,9762,12914,16392,20468,26712,
+    -1264,-3989,-6822,-9762,-12914,-16392,-20468,-26712
+  },
+  // Linear part slope: 3608
+  {
+    1531,4830,8253,11823,15654,19850,24813,32767,
+    -1531,-4830,-8253,-11823,-15654,-19850,-24813,-32767
+  }
+};
 
-static inline int16_t adp_r(int nib, int16_t *pred, uint8_t *idx)
+static inline int cs_c16(int v) { return v > 32767 ? 32767 : v < -32768 ? -32768 : v; }
+
+/* the block holding the way's frame L (L < hi) decoded into the stream's block (cs_tiles_t blk): 1, or 0 not there */
+static int cs_dd4_fill(cs_stream_t *st, uint32_t L, uint32_t hi)
 {
-    const int step = ADP_STEP_R[*idx];
-    int d = step >> 3;
-    if (nib & 4)
-        d += step;
-    if (nib & 2)
-        d += step >> 1;
-    if (nib & 1)
-        d += step >> 2;
-    const int p = *pred + (nib & 8 ? -d : d);
-    *pred = (int16_t)(p > 32767 ? 32767 : p < -32768 ? -32768 : p);
-    const int i = *idx + ADP_IDX_R[nib];
-    *idx = (uint8_t)(i < 0 ? 0 : i > 88 ? 88 : i);
-    return *pred;
+    if (L >= hi || L < st->base || !st->ring || !st->cap)
+        return 0;
+    cs_tiles_t *t = cs_tiles(st);
+    const uint32_t wq = st->wq, ns = st->cap;
+    uint32_t q = wq > ns ? wq - ns : 0u;                 /* (the oldest tile kept, then forward) */
+    while (q < wq && L - t->L0[q % ns] >= t->n[q % ns])
+        q++;
+    if (q >= wq || L < t->L0[q % ns])
+        return 0;
+    const uint32_t sl = q % ns, j = t->skip[sl] + (L - t->L0[sl]), j0 = j & ~31u;
+    const uint32_t lo = j0 > t->skip[sl] ? j0 : t->skip[sl], end = t->skip[sl] + t->n[sl];
+    const uint32_t hi2 = j0 + 32u < end ? j0 + 32u : end;
+    const uint8_t *b = (const uint8_t *)st->ring + sl * 512u;
+    const int ch = st->ch;
+    for (int c = 0; c < ch; c++) {
+        const uint8_t *in = b + ((j0 >> 5) * (uint32_t)ch + (uint32_t)c) * 18u;
+        int s1 = (int16_t)(in[0] | in[1] << 8), s2 = s1;
+        const int16_t *m = cs_dd4_lut[((s1 << 3) & 0x38) | (in[2] >> 5)];
+        const int pr = in[2] >> 4 & 1;
+        int16_t *o = t->blk + c;
+        o[0] = (int16_t)s1;
+        int code = in[2] & 15;
+        for (int k = 1; k < 32; k++) {
+            if (k >= 2)
+                code = k & 1 ? in[2 + (k >> 1)] & 15 : in[2 + (k >> 1)] >> 4;
+            const int p = pr ? 2 * s1 - s2 : s1;
+            s2 = s1;
+            s1 = cs_c16(p + m[code]);
+            o[k * 2] = (int16_t)s1;
+        }
+    }
+    if (ch == 1)
+        for (int k = 0; k < 32; k++)
+            t->blk[k * 2 + 1] = t->blk[k * 2];
+    t->steps += 32u;
+    t->bL0 = t->L0[sl] + (lo - t->skip[sl]);
+    t->bn = (uint16_t)(hi2 - lo);
+    t->boff = (uint16_t)(lo - j0);
+    t->bgen = st->gen;
+    return 1;
 }
 
-/* a CS_ADP stream's frame L, decoded from its tile (cs_tiles_t): 1, or 0 not there */
-static int cs_get_adp(cs_stream_t *st, uint32_t L, uint32_t hi, int16_t *o)
+/* a CS_DD4 stream's frame L: 1, or 0 not there */
+static int cs_get_dd4(cs_stream_t *st, uint32_t L, uint32_t hi, int16_t *o)
 {
     const uint32_t f = cs_file_frame(st, L);
     if (f < st->head_n) {
@@ -88,53 +450,14 @@ static int cs_get_adp(cs_stream_t *st, uint32_t L, uint32_t hi, int16_t *o)
         o[1] = st->ch == 2 ? p[1] : p[0];
         return 1;
     }
-    if (L >= hi || L < st->base || !st->ring || !st->cap)
+    if (!st->ring || !st->cap)           /* (no ring: the head alone) */
         return 0;
     cs_tiles_t *t = cs_tiles(st);
-    const uint32_t wq = st->wq, ns = st->cap;
-    uint32_t q = t->cq;
-    int ok = t->cgen == st->gen;
-    if (!ok || q >= wq || q + ns < wq || L < t->L0[q % ns]) {   /* (the oldest tile kept, then forward) */
-        q = wq > ns ? wq - ns : 0u;
-        ok = 0;
-    }
-    while (q < wq && L - t->L0[q % ns] >= t->n[q % ns]) {
-        q++;
-        ok = 0;
-    }
-    if (q >= wq || L < t->L0[q % ns])
+    if (!(t->bgen == st->gen && L - t->bL0 < t->bn) && !cs_dd4_fill(st, L, hi))
         return 0;
-    const uint32_t sl = q % ns, j = t->skip[sl] + (L - t->L0[sl]);   /* the sector's frame wanted */
-    const uint8_t *b = (const uint8_t *)st->ring + sl * 512u;
-    if (ok && j + 2u == t->cj) {
-        o[0] = t->cm[0];
-        o[1] = t->cm[1];
-        return 1;
-    }
-    if (!ok || j + 1u < t->cj) {         /* (another tile, or further behind: from the sector's own states) */
-        t->cp[0] = (int16_t)(b[0] | b[1] << 8);
-        t->ci[0] = b[2] > 88 ? 88 : b[2];
-        t->cp[1] = (int16_t)(b[4] | b[5] << 8);
-        t->ci[1] = b[6] > 88 ? 88 : b[6];
-        t->cj = 0;
-        t->cq = q;
-        t->cgen = st->gen;
-    }
-    const uint8_t *d = b + 4u * st->ch;
-    while (t->cj <= j) {
-        const uint32_t k = t->cj++;
-        t->cm[0] = t->cl[0];
-        t->cm[1] = t->cl[1];
-        t->steps++;
-        if (st->ch == 2) {
-            t->cl[0] = adp_r(d[k] & 15, &t->cp[0], &t->ci[0]);
-            t->cl[1] = adp_r(d[k] >> 4, &t->cp[1], &t->ci[1]);
-        } else {
-            t->cl[0] = t->cl[1] = adp_r(k & 1u ? d[k >> 1] >> 4 : d[k >> 1] & 15, &t->cp[0], &t->ci[0]);
-        }
-    }
-    o[0] = t->cl[0];
-    o[1] = t->cl[1];
+    const int16_t *p = t->blk + (L - t->bL0 + t->boff) * 2u;
+    o[0] = p[0];
+    o[1] = p[1];
     return 1;
 }
 
@@ -150,14 +473,41 @@ int cs_play(cs_stream_t *st, uint32_t *pos, float *fr, float inc, float *l, floa
     uint32_t have = 0xFFFFFFFFu;          /* the frame now in b, when it was there (a step of one reuses it as a) */
     uint32_t ap = 0xFFFFFFFFu;            /* the frame a and b are for (a step of none keeps both) */
     int adry = 0;
-    const int adp = st->src->fmt == CS_ADP;
+    const int dd4 = st->src->fmt == CS_DD4;
     for (; k < m && p < end; k++) {
+        if (dd4 && st->ring && st->cap) {                /* (DD4: straight from the block decoded, while it lasts) */
+            const cs_tiles_t *t = cs_tiles(st);
+            if (t->bgen == st->gen && p - t->bL0 < t->bn && p + 1u - t->bL0 < t->bn && p + 1u < end &&
+                cs_file_frame(st, p) >= st->head_n) {
+                const uint32_t lo = t->bL0, top = t->bL0 + t->bn;
+                const int16_t *B = t->blk + (uint32_t)t->boff * 2u;
+                while (k < m && p + 1u < top && p >= lo) {
+                    const int16_t *pa = B + (p - lo) * 2u;
+                    const float x0 = (float)pa[0] + (float)(pa[2] - pa[0]) * f;
+                    const float x1 = (float)pa[1] + (float)(pa[3] - pa[1]) * f;
+                    if (r) {
+                        l[k] = x0 * (1.0f / 32768.0f);
+                        r[k] = x1 * (1.0f / 32768.0f);
+                    } else {
+                        l[k] = (x0 + x1) * (0.5f / 32768.0f);
+                    }
+                    f += inc;
+                    const uint32_t step = (uint32_t)f;
+                    p += step;
+                    f -= (float)step;
+                    k++;
+                }
+                ap = have = 0xFFFFFFFFu;
+                if (k >= m || p >= end)
+                    break;
+            }
+        }
         if (ap != p) {
             adry = 0;
             if (have == p) {
                 a[0] = b[0];
                 a[1] = b[1];
-            } else if (!(adp ? cs_get_adp(st, p, hi, a) : cs_get(st, p, hi, a))) {
+            } else if (!(dd4 ? cs_get_dd4(st, p, hi, a) : cs_get(st, p, hi, a))) {
                 a[0] = a[1] = 0;
                 adry = 1;
             }
@@ -165,7 +515,7 @@ int cs_play(cs_stream_t *st, uint32_t *pos, float *fr, float inc, float *l, floa
             have = p + 1u;
             if (p + 1u >= end) {
                 b[0] = b[1] = 0;
-            } else if (!(adp ? cs_get_adp(st, p + 1u, hi, b) : cs_get(st, p + 1u, hi, b))) {
+            } else if (!(dd4 ? cs_get_dd4(st, p + 1u, hi, b) : cs_get(st, p + 1u, hi, b))) {
                 b[0] = b[1] = 0;
                 have = 0xFFFFFFFFu;
             }

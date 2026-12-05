@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MPL-2.0
 """The card build on an attached FM-1, for measuring its streams (app/samples.c SMP_CLOAD, SMP_CPARAM, SMP_CSTAT).
 
-  tools/card_stat.py load SLOT PATH [pcm|adpcm]   a file on the card into user slot SLOT (1..32), as it is or packed
-                                         (a 16-bit or ADPCM copy made in /LOOM8/PACK); prints cse_load's answer
+  tools/card_stat.py load SLOT PATH [pcm|dd4]   a file on the card into user slot SLOT (1..32), as it is or packed
+                                         (a 16-bit or DD4 copy made in /LOOM8/PACK); prints cse_load's answer
   tools/card_stat.py param T P V         track T's (1..) parameter P (0..) set to V (as the simulator's "param")
   tools/card_stat.py stat [--reset]      the card's counts since the last reset: reads, their time, the main loop's
                                          longest pass while a stream played, dry frames, xruns
@@ -18,7 +18,7 @@ from perf_read import Port, HDR  # noqa: E402
 
 CLOAD, CPARAM, CSTAT = 35, 36, 37
 TICK_US = 24.0                      # plat_cycles: the 24 MHz timer
-NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool"]
+NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n"]
 
 
 def ask(port, cmd, args, timeout=3.0):
@@ -50,7 +50,8 @@ def show(s, a=None):
     print(f"reads {d['reads']:6d}  {kbs:8.0f} KB  mean read {mean:6.0f} us  worst read {s['rd_worst'] / TICK_US:6.0f} us"
           f"  worst loop gap {s['gap_worst'] / TICK_US / 1000:6.1f} ms  dry {d['dry']:7d}  pumps {d['pumps']:6d}"
           f"  streaming {s['streaming']}  xruns {d['xruns']}  no ring {s.get('noring', 0)}"
-          f"  pool {s.get('pool_used', 0)}/{s.get('pool', 0)}")
+          f"  pool {s.get('pool_used', 0)}/{s.get('pool', 0)}"
+          + (f"  cs_play {s['play_t'] / TICK_US * 1000 / s['play_n']:.0f} ns a frame" if s.get("play_n") else ""))
 
 
 def main():
@@ -59,7 +60,7 @@ def main():
         sys.exit(__doc__)
     port = Port()
     if a[0] == "load":
-        codec = {"pcm": 1, "adpcm": 2}.get(a[3], 0) if len(a) > 3 else 0
+        codec = {"pcm": 1, "dd4": 3}.get(a[3], 0) if len(a) > 3 else 0
         rc = ask(port, CLOAD, [int(a[1]) - 1, codec] + [ord(c) & 127 for c in a[2]], timeout=180.0)[0] - 64
         print(f"load {a[1]} {a[2]}: {rc}")
         sys.exit(1 if rc else 0)

@@ -137,6 +137,39 @@ had a catch: a track holds 6 voices (NVOICE_TRK), so more keys stole voices. Mea
 9 stereo ADPCM voices are clean. At 11 the render's share leaves the main loop too little time (its pumps fall) and
 the pool has room for 11 rings at most. The 16-bit figures above (6 clean) also hit the 6-voice limit: to measure again.
 
+**DD4 in place of IMA ADPCM** (2026-12-05). Compared on the computer in our sector layout (stereo 44.1 kHz; SNR in dB;
+the user's Roam keys and pads, the schwung breakbeat samples, synthetic decay, fade and noise):
+
+| Clip | IMA | QOA | DD4 (libsac's pick) | DD4 (best of 16 near it) |
+| --- | --- | --- | --- | --- |
+| amen | 27.5 | 30.1 | 31.0 | 32.4 |
+| funky drummer | 29.8 | 30.3 | 34.9 | 36.2 |
+| keys | 49.7 | 56.3 | 57.5 | 58.2 |
+| tines | 48.3 | 50.1 | 55.2 | 56.1 |
+| pad | 44.1 | 61.7 | 41.7 | 52.9 |
+| song | 48.7 | 58.8 | 42.3 | 56.9 |
+| decay to silence | 29.1 | 59.9 | 48.4 | 55.9 |
+| fade | 36.9 | 70.6 | 38.1 | 47.6 |
+| noise (half scale) | 15.6 | 13.0 | 18.9 | 19.4 |
+| stereo frames a sector | 504 | 600 | 448 | 448 |
+
+The encoder tries both predictors with the maps from 6 below to 1 above libsac's pick: the same results as all 128
+tries. Full-scale noise is DD4's worst (10 dB: steps past its largest map). Decoding on the FM-1, a stereo frame: IMA
+542 ns, QOA 528 ns, DD4 135 ns. Packing 60 s of stereo on the FM-1: 77 s (IMA 32 s).
+
+The real cost was elsewhere: cs_play took 1800 ns a frame fetching frame by frame (a tile found, the loop's modulo, for
+each of two frames). Now a block of 32 frames is decoded at a time into the ring's last sector and played straight from
+it: 490 ns a frame. 9 voices went from 86 % of the render to 58 %. DD4 rings are 6 KB (11 sectors, 112 ms; 4 KB ran dry
+from short reads). One track allowed 16 voices, chromatic keys up from the file's pitch, 8 s each:
+
+| Voices | render load | moved | dry |
+| --- | --- | --- | --- |
+| 11 | 65 % | 685 KB/s | 0 |
+| 13 | 71 % | 871 KB/s | 0 |
+| 14 | 84 % | 551 KB/s | 3.0M frames |
+
+13 stereo DD4 voices clean; at 14 the card's speed and the CPU run out together.
+
 Next (the user, 2026-12-05: all of them): reads in SPI1's interrupt (`sd_read_ahead`), so the card streams while the
 main loop draws; packed samples on the card, lossless and 4:1 ADPCM, chosen per sample.
 

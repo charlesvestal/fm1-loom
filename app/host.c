@@ -2233,7 +2233,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     } else if (!strcmp(cmd, "cardload")) {          /* cardload SLOT PATH [RC]: the card's file into user slot SLOT (from
                                                      * 1), its start into the flash (cstore.c); RC the answer expected
                                                      * (default 0) */
-        const int codec = strchr(b, ':') ? atoi(b) : 0;   /* (PATH, or CODEC:PATH: 1 16-bit, 2 ADPCM) */
+        const int codec = strchr(b, ':') ? atoi(b) : 0;   /* (PATH, or CODEC:PATH: 1 16-bit, 3 DD4) */
         const char *path = strchr(b, ':') ? strchr(b, ':') + 1 : b;
         int rc = cse_load(atoi(a) - 1, path, codec), want = c[0] ? atoi(c) : 0;
         printf("%s cardload %s %s: %d (%s, %d sectors free)\n", rc == want ? "  ok" : "FAIL", a, b, rc,

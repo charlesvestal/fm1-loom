@@ -366,7 +366,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         break;
     }
 #if LOOM_CARD
-    /* the card build's tests on the FM-1 (tools/card_stat.py): a card file into a user slot (slot, codec: 0 the file, 1 a 16-bit copy, 2 ADPCM, the path's
+    /* the card build's tests on the FM-1 (tools/card_stat.py): a card file into a user slot (slot, codec: 0 the file, 1 a 16-bit copy, 3 DD4, the path's
      * letters: the answer cse_load's + 64), a track's parameter set (track, parameter (two groups), value: the simulator's
      * "param"), the card's counts (cs_stat; argument bit 64 zeroes them after) */
     case SB_CLOAD: {
@@ -400,12 +400,14 @@ static int smp_frame(const uint8_t *p, uint32_t n)
             noring += smp_cs[i].src && !smp_cs[i].cap;
         const uint32_t v[] = {plat_cycles(), cs_stat.reads, cs_stat.secs, cs_stat.rd_sum, cs_stat.rd_worst,
                               cs_stat.gap_worst, cs_stat.dry, cs_stat.pumps, (uint32_t)card_streaming(),
-                              (uint32_t)plat_xruns(), noring, used, EFX_NB};
+                              (uint32_t)plat_xruns(), noring, used, EFX_NB, cs_play_t, cs_play_n};
         rp_byte(sizeof v / sizeof v[0]);
         for (i = 0; i < sizeof v / sizeof v[0]; i++)
             rp_num(v[i], 5);
-        if (na && (a[0] & 64u))
+        if (na && (a[0] & 64u)) {
             memset(&cs_stat, 0, sizeof cs_stat);
+            cs_play_t = cs_play_n = 0;
+        }
         break;
     }
 #endif

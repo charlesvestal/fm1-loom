@@ -334,7 +334,7 @@ static voice_t *voice(int slot, const cs_src_t *s, const int16_t *ref, float inc
     voice_t *v = &vo[nvo++];
     memset(v, 0, sizeof *v);
     v->st.ring = rings[slot];
-    v->st.cap = s->fmt == CS_ADP ? cs_cap_of(s, ring_frames * 2u * s->ch) : ring_frames;   /* (the same bytes) */
+    v->st.cap = s->fmt == CS_DD4 ? cs_cap_of(s, ring_frames * 2u * s->ch) : ring_frames;   /* (the same bytes) */
     v->src = s;
     v->head = heads[s - srcs];
     v->head_n = head_ns[s - srcs];
@@ -366,8 +366,8 @@ static void play_check(const char *name, int fmt, int ch, uint32_t n, uint32_t j
     free(w);
 }
 
-/* a WAV packed (cs_pack) as a 16-bit or ADPCM copy: the copy opens as the source's shape, plays from the card as it
- * decodes whole (the ring's frames against cs_read's of the copy), loops included; 16-bit exact, ADPCM near */
+/* a WAV packed (cs_pack) as a 16-bit or DD4 copy: the copy opens as the source's shape, plays from the card as it
+ * decodes whole (the ring's frames against cs_read's of the copy), loops included; 16-bit exact, DD4 near */
 static void pack_check(const char *name, int fmt, int ch, uint32_t n, uint32_t ls, uint32_t le, int codec, int tones)
 {
     static int16_t ref[400000], dec[400000];
@@ -393,7 +393,7 @@ static void pack_check(const char *name, int fmt, int ch, uint32_t n, uint32_t l
     if (rc) { printf("  pack %s: %d\n", name, rc); free(w); return; }
     cs_src_t *s = &srcs[0];
     CHECK(cs_open(dst, s, &f) == 0);
-    CHECK(s->frames == n && s->ch == ch && s->nrun == 1 && s->fmt == (codec == L8S_ADP ? CS_ADP : CS_S16));
+    CHECK(s->frames == n && s->ch == ch && s->nrun == 1 && s->fmt == (codec == L8S_DD4 ? CS_DD4 : CS_S16));
     CHECK(cs_read(&f, s, 0, n, dec) == 0);
     f_close(&f);
     double se = 0, sx = 0;
@@ -405,14 +405,14 @@ static void pack_check(const char *name, int fmt, int ch, uint32_t n, uint32_t l
         diff += dec[i] != ref[i];
     }
     const double snr = se > 0 ? 10.0 * log10(sx / se) : 999.0;
-    CHECK(codec == L8S_PCM ? diff == 0 : snr > (tones ? 30.0 : 12.0));
+    CHECK(codec == L8S_PCM ? diff == 0 : snr > (tones ? 45.0 : 8.0));   /* (full-scale noise: steps past DD4's largest) */
     CHECK(open_src(dst, 0, 441) == 0);
     model_reset();
     card.bps = 20000000u; card.cmd_us = 10;
     voice_t *v = voice(0, s, dec, 1.0f, 4096);
     main_loop(CS_BOUNCE, 100, ls < le ? 4 : 60, 0, 0);
     CHECK(v->wrong == 0 && v->st.dry == 0 && (ls < le ? v->checked > 150000 : v->checked == n));
-    printf("  pack %s %s: %u frames checked, %u wrong, %u dry, SNR %.1f dB\n", codec == L8S_ADP ? "adpcm" : "16-bit",
+    printf("  pack %s %s: %u frames checked, %u wrong, %u dry, SNR %.1f dB\n", codec == L8S_DD4 ? "dd4" : "16-bit",
            name, v->checked, v->wrong, v->st.dry, snr > 900 ? 999.0 : snr);
     free(w);
 }
@@ -431,14 +431,14 @@ static void checks(void)
     play_check("F32EXT.WAV", CS_F32, 1, 40000, 0, 1);
     play_check("A long name for a sample, with spaces.wav", CS_S24, 2, 30000, 0, 1);
 
-    /* packed copies: 16-bit and ADPCM, mono and stereo, a loop */
+    /* packed copies: 16-bit and DD4, mono and stereo, a loop */
     pack_check("PK24ST.WAV", CS_S24, 2, 100003, 0, 0, L8S_PCM, 0);
     pack_check("PKF32M.WAV", CS_F32, 1, 77777, 0, 0, L8S_PCM, 0);
-    pack_check("PKADST.WAV", CS_S16, 2, 100003, 0, 0, L8S_ADP, 0);   /* (noise: ADPCM's worst) */
-    pack_check("PKADM.WAV", CS_S24, 1, 77777, 0, 0, L8S_ADP, 0);
-    pack_check("PKADLP.WAV", CS_S16, 2, 60000, 20011, 50000, L8S_ADP, 0);
-    pack_check("PKTONE.WAV", CS_S16, 2, 88200, 0, 0, L8S_ADP, 1);
-    pack_check("PKTONEM.WAV", CS_S16, 1, 88200, 0, 0, L8S_ADP, 1);
+    pack_check("PKADST.WAV", CS_S16, 2, 100003, 0, 0, L8S_DD4, 0);   /* (noise: the worst case) */
+    pack_check("PKADM.WAV", CS_S24, 1, 77777, 0, 0, L8S_DD4, 0);
+    pack_check("PKADLP.WAV", CS_S16, 2, 60000, 20011, 50000, L8S_DD4, 0);
+    pack_check("PKTONE.WAV", CS_S16, 2, 88200, 0, 0, L8S_DD4, 1);
+    pack_check("PKTONEM.WAV", CS_S16, 1, 88200, 0, 0, L8S_DD4, 1);
 
     /* a loop (smpl): the way runs on past le into ls .. and the ring with it */
     {
@@ -481,7 +481,7 @@ static void checks(void)
         CHECK(write_file("PITCH.WAV", w, sz) == 0);
         cs_src_t *s = &srcs[0];
         const float incs[2] = {1.5f, 0.37f};
-        for (int u = 0; u < 4; u++) {            /* (the WAV, then its ADPCM copy: decoded in the ring's tiles) */
+        for (int u = 0; u < 4; u++) {            /* (the WAV, then its DD4 copy: decoded in the ring's tiles) */
         const int t = u & 1;
         const int16_t *ref = ref0;
         if (u < 2) {
@@ -489,7 +489,7 @@ static void checks(void)
         } else {
             FIL f;
             if (u == 2)
-                CHECK(cs_pack("PITCH.WAV", "PITCH.L8S", L8S_ADP, work) == 0);
+                CHECK(cs_pack("PITCH.WAV", "PITCH.L8S", L8S_DD4, work) == 0);
             CHECK(cs_open("PITCH.L8S", s, &f) == 0 && cs_read(&f, s, 0, s->frames, refp) == 0);
             f_close(&f);
             CHECK(open_src("PITCH.L8S", 0, 441) == 0);
@@ -532,10 +532,10 @@ static void checks(void)
             CHECK(bad == 0 && v->st.dry == 0 && done > 1000);
             if (u >= 2) {                 /* (each of the file's frames decoded about once, whatever the pitch) */
                 const uint32_t steps = cs_tiles(&v->st)->steps;
-                printf("  pitch %.2f adpcm: %u frames decoded for %u played\n", (double)incs[t], steps, done);
+                printf("  pitch %.2f dd4: %u frames decoded for %u played\n", (double)incs[t], steps, done);
                 CHECK(steps < s->frames + s->frames / 8u);
             }
-            printf("  pitch %.2f%s: %u frames, %u off, %u dry\n", (double)incs[t], u >= 2 ? " adpcm" : "", done, bad,
+            printf("  pitch %.2f%s: %u frames, %u off, %u dry\n", (double)incs[t], u >= 2 ? " dd4" : "", done, bad,
                    v->st.dry);
         }
         }

@@ -47,7 +47,7 @@ static int ent_ok(const cs_ent_t *e, int k)
     const cs_src_t *s = &e->src;
     if (e->nsec < 1 || k + e->nsec > (int)CSE_NSEC || sec_win(k) != sec_win(k + e->nsec - 1) || e->slot >= SMP_NUSER)
         return 0;
-    if (s->ch < 1 || s->ch > 2 || s->fmt < CS_U8 || s->fmt > CS_ADP || (s->fmt == CS_ADP && s->fps != CS_ADP_FPS(s->ch)) || s->nrun < 1 || s->nrun > CS_RUNS ||
+    if (s->ch < 1 || s->ch > 2 || s->fmt < CS_U8 || s->fmt > CS_DD4 || (s->fmt == CS_DD4 && s->fps != CS_DD4_FPS(s->ch)) || s->nrun < 1 || s->nrun > CS_RUNS ||
         s->rate < SMP_RATE_MIN || s->rate > 65535u || !s->frames || e->head_n > s->frames ||
         CS_ENT_HEAD + e->head_n * s->ch * 2u > (uint32_t)e->nsec * CSE_SEC)
         return 0;
@@ -209,7 +209,7 @@ static int pack_path(const char *src, int codec, char *o)
 }
 
 /* (main loop, the card started) the WAV at path into user slot j: its start into the flash, its sectors noted; with
- * codec (L8S_PCM, L8S_ADP) a packed copy made first (or found: made before from the same file), which the slot then
+ * codec (L8S_PCM, L8S_DD4) a packed copy made first (or found: made before from the same file), which the slot then
  * plays. 0, or CS_E_* / CSE_E_*: the slot as it was */
 int cse_load(int j, const char *path, int codec)
 {

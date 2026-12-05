@@ -24,8 +24,8 @@
 #include <stdint.h>
 
 enum { CS_U8 = 1, CS_S16, CS_S24, CS_S32, CS_F32,      /* a file's frames */
-       CS_ADP };                         /* IMA ADPCM in LOOM-8's packed file (card.c): fps frames a sector, each sector
-                                          * starting its own decoder state */
+       CS_DD4 };                         /* DDPCM 4-bit in LOOM-8's packed file (card.c, cs_dd4_lut): fps frames a
+                                          * sector, in blocks of 32 that each decode alone */
 #ifndef CS_SR
 #define CS_SR 44100.0f                   /* the voices' output rate (synth.h SY_SR): their frames a second */
 #endif
@@ -47,7 +47,7 @@ typedef struct {
     uint8_t fmt;                         /* CS_U8 .. CS_F32 */
     uint8_t bpf;                         /* bytes a frame in the file */
     uint8_t nrun;
-    uint16_t fps;                        /* CS_ADP: frames a sector (1016 mono, 504 stereo); else 0 */
+    uint16_t fps;                        /* CS_DD4: frames a sector (1016 mono, 504 stereo); else 0 */
     cs_run_t run[CS_RUNS];
 } cs_src_t;
 
@@ -68,7 +68,7 @@ typedef struct {
     volatile uint32_t gen;               /* moves at each start and stop */
     volatile float fps;                  /* the way's frames a second the voice reads now (the pump's urgency) */
     volatile uint32_t dry;               /* frames the voice wanted that were not there (silence), since the start */
-    volatile uint32_t wq;                /* CS_ADP: the ring's tiles written since the start (the pump's) */
+    volatile uint32_t wq;                /* CS_DD4: the ring's tiles written since the start (the pump's) */
     /* the pump's own (the main loop's): the start it fills for, the frame it fills next, a frame's first bytes it has
      * (a frame that straddles two reads) */
     uint32_t p_gen, p_at;
@@ -93,7 +93,15 @@ typedef struct {
 static inline const int16_t *cs_ent_head(const cs_ent_t *e) { return (const int16_t *)(const void *)((const uint8_t *)e + CS_ENT_HEAD); }
 
 /* frame L of the way: the file's frame */
-/* A CS_ADP stream's ring holds the ADPCM as the card has it: cap tiles of one sector each, then a sector that says
+/* DDPCM 4-bit (DD4A, Marcus Geelnard's libsac, zlib licence): a block of 32 samples of one channel is 18 bytes, its
+ * first sample (int16, little-endian: its low 3 bits the map's top 3), then a byte (bits 7..5 the map's low 3, bit 4 the
+ * predictor: 0 the last sample, 1 twice it less the one before; bits 3..0 the second sample's code), then 15 bytes of
+ * two codes each, high nibble first. A sample: the prediction plus cs_dd4_lut[map][code], clamped. A sector holds 14
+ * stereo block pairs (448 frames, L then R) or 28 mono blocks (896) */
+extern const int16_t cs_dd4_lut[64][16];
+#define CS_DD4_FPS(ch) ((ch) == 1 ? 896u : 448u)
+
+/* A CS_DD4 stream's ring holds the DD4 as the card has it: cap tiles of one sector each, then a sector that says
  * where each tile's frames go (written by the pump with the tile) and keeps the voice's decoder (the render's: valid
  * for the start cgen). Tile q (from 0 at the start) sits at q % cap; its n frames are the way's L0 .. L0 + n - 1, the
  * sector's frames skip .. skip + n - 1. The pump writes a tile only once the voice is past the one it replaces. The
@@ -102,22 +110,21 @@ static inline const int16_t *cs_ent_head(const cs_ent_t *e) { return (const int1
 typedef struct {
     uint32_t L0[CS_TILES];
     uint16_t skip[CS_TILES], n[CS_TILES];
-    uint32_t cq, cgen;                   /* the decoder's tile, and the start it is for */
-    uint16_t cj;                         /* its sector's frames decoded */
-    int16_t cp[2];                       /* each channel's predictor and step index after them */
-    uint8_t ci[2];
-    int16_t cl[2], cm[2];                /* the last frame decoded, and the one before (each block starts one
-                                          * behind: never decoded again from the sector's start) */
+    uint32_t bgen;                       /* the start the block below is for */
+    uint32_t bL0;                        /* the way's frames bL0 .. bL0 + bn - 1 are blk[(boff ..) * 2] */
+    uint16_t bn, boff;
+    int16_t blk[64];                     /* one block decoded, both channels (a mono one twice) */
     uint32_t steps;                      /* (the test's: frames decoded) */
 } cs_tiles_t;
+_Static_assert(sizeof(cs_tiles_t) <= 512, "cs_tiles_t: one sector");
 static inline cs_tiles_t *cs_tiles(const cs_stream_t *st)
 {
     return (cs_tiles_t *)(void *)((uint8_t *)st->ring + st->cap * 512u);
 }
-/* a ring of bytes for src: its cap (frames, a power of two; CS_ADP: tiles) */
+/* a ring of bytes for src: its cap (frames, a power of two; CS_DD4: tiles) */
 static inline uint32_t cs_cap_of(const cs_src_t *src, uint32_t bytes)
 {
-    if (src->fmt == CS_ADP) {
+    if (src->fmt == CS_DD4) {
         const uint32_t t = bytes / 512u - 1u;
         return t > CS_TILES ? CS_TILES : t;
     }
