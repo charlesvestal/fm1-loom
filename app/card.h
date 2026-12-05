@@ -1,0 +1,39 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* LOOM-8 card streams, the main loop's side (dsp/cstream.h has the whole picture): a WAV on the card opened as a
+ * cs_src_t, its head read, and the rings filled from the card (cs_pump), between the screen's transfers. */
+#pragma once
+#include <stdint.h>
+#include "cstream.h"
+
+enum { CS_E_IO = -1,                     /* the card or the file system failed */
+       CS_E_FMT = -2,                    /* not a WAV (RIFF ... WAVE), or its chunks don't hold together */
+       CS_E_CODEC = -3,                  /* a WAV this doesn't play (ADPCM, A-law, 12-bit ...) */
+       CS_E_CH = -4,                     /* more than two channels */
+       CS_E_FRAG = -5,                   /* in more than CS_RUNS pieces on the card */
+       CS_E_EMPTY = -6 };                /* no frames */
+#ifndef CS_BOUNCE
+#define CS_BOUNCE 4                      /* sectors the pump reads at once at most (its buffer: 512 B each) */
+#endif
+#ifndef CS_URGENT_MS
+#define CS_URGENT_MS 30.0f               /* a stream with less than this left is read for in any size */
+#endif
+
+/* a WAV's header through rd (n bytes at offset off into buf: 0, or < 0), the file size bytes: fills s's format, data,
+ * frames, rate and loop (the first of a smpl chunk's). 0 or CS_E_* */
+typedef int (*cs_rd_fn)(void *ctx, uint32_t off, void *buf, uint32_t n);
+int cs_wav_parse(cs_rd_fn rd, void *ctx, uint32_t size, cs_src_t *s);
+/* frame bytes b of format fmt and ch channels as int16 o[0..ch-1] */
+void cs_conv(const uint8_t *b, int fmt, int ch, int16_t *o);
+
+/* (FatFs mounted: plat_sd_start) the file at path as s: its header, its sectors, and its first head_max frames into
+ * head (ch int16 each; s->head_n how many: fewer for a shorter file). s->head is left as head: the caller may move
+ * the frames (into flash) and point it there. 0 or CS_E_* */
+int cs_open(const char *path, cs_src_t *s, int16_t *head, uint32_t head_max);
+
+/* fill the rings: the most urgent stream first (the least time to its ring's end at the speed it plays), up to
+ * max_sec sectors read in all. The sectors read, or CS_E_IO (a stream's read failed: it runs dry, the others go on
+ * at the next call) */
+int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec);
+/* the least time, in seconds, before a stream runs out of what the head and the ring hold for it (1e9: none plays):
+ * the main loop puts the screen off while it is short (the card first) */
+float cs_lead(cs_stream_t *const *st, int n);

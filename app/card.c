@@ -1,0 +1,347 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* LOOM-8 card streams, the main loop's side (card.h). In the unity build with the card (FM1B_SD); on its own in
+ * tests/host/cstream_test.c, which gives it FatFs on a volume in memory and the plat_* it calls. */
+#include <string.h>
+#include "card.h"
+#include "plat.h"
+#include "fatfs/ff.h"
+
+static uint32_t le16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
+static uint32_t le32(const uint8_t *p) { return le16(p) | le16(p + 2) << 16; }
+
+/* ---- the WAV header ---- */
+int cs_wav_parse(cs_rd_fn rd, void *ctx, uint32_t size, cs_src_t *s)
+{
+    uint8_t h[40];
+    uint32_t off = 12, tag = 0, bits = 0, align = 0, dlen = 0;
+    int have_fmt = 0, have_data = 0;
+    memset(s, 0, sizeof *s);
+    if (size < 12 || rd(ctx, 0, h, 12) || memcmp(h, "RIFF", 4) || memcmp(h + 8, "WAVE", 4))
+        return CS_E_FMT;
+    for (int chunks = 0; off + 8 <= size && chunks < 64; chunks++) {
+        if (rd(ctx, off, h, 8))
+            return CS_E_IO;
+        const uint32_t len = le32(h + 4), body = off + 8;
+        const uint32_t room = size - body;
+        if (!memcmp(h, "fmt ", 4)) {
+            if (len < 16 || len > room || rd(ctx, body, h, len < 40 ? len : 40))
+                return CS_E_FMT;
+            tag = le16(h);
+            if (tag == 0xFFFEu && len >= 40)
+                tag = le16(h + 24);         /* WAVE_FORMAT_EXTENSIBLE: its subformat's first two bytes */
+            s->ch = (uint8_t)le16(h + 2);
+            s->rate = le32(h + 4);
+            align = le16(h + 12);
+            bits = le16(h + 14);
+            have_fmt = 1;
+        } else if (!memcmp(h, "data", 4)) {
+            s->data = body;
+            dlen = len > room ? room : len;   /* (a recording cut short, or a streaming writer's 0xFFFFFFFF) */
+            have_data = 1;
+        } else if (!memcmp(h, "smpl", 4) && len >= 36 + 24 && len <= room) {
+            uint8_t lp[24];
+            if (rd(ctx, body + 28, h, 4) == 0 && le32(h) > 0 && rd(ctx, body + 36, lp, 24) == 0) {
+                s->ls = le32(lp + 8);
+                s->le = le32(lp + 12) + 1u;   /* (the WAV's end is the loop's last frame) */
+            }
+        }
+        if (len > room)
+            break;
+        off = body + len + (len & 1u);
+    }
+    if (!have_fmt || !have_data)
+        return CS_E_FMT;
+    if (s->ch < 1 || s->ch > 8 || s->rate == 0)
+        return CS_E_FMT;
+    if (s->ch > 2)
+        return CS_E_CH;
+    if (tag == 1u && (bits == 8 || bits == 16 || bits == 24 || bits == 32))
+        s->fmt = (uint8_t)(bits == 8 ? CS_U8 : bits == 16 ? CS_S16 : bits == 24 ? CS_S24 : CS_S32);
+    else if (tag == 3u && bits == 32)
+        s->fmt = CS_F32;
+    else
+        return CS_E_CODEC;
+    s->bpf = (uint8_t)(s->ch * bits / 8u);
+    if (align != s->bpf)
+        return CS_E_FMT;
+    s->frames = dlen / s->bpf;
+    if (!s->frames)
+        return CS_E_EMPTY;
+    if (!(s->ls < s->le && s->le <= s->frames))
+        s->ls = s->le = CS_NO_LOOP;
+    return 0;
+}
+
+void cs_conv(const uint8_t *b, int fmt, int ch, int16_t *o)
+{
+    for (int c = 0; c < ch; c++) {
+        switch (fmt) {
+        case CS_U8:
+            o[c] = (int16_t)(((int)b[0] - 128) * 256);
+            b += 1;
+            break;
+        case CS_S16:
+            o[c] = (int16_t)le16(b);
+            b += 2;
+            break;
+        case CS_S24:
+            o[c] = (int16_t)le16(b + 1);
+            b += 3;
+            break;
+        case CS_S32:
+            o[c] = (int16_t)le16(b + 2);
+            b += 4;
+            break;
+        default: {                          /* CS_F32 */
+            union { uint32_t u; float f; } v;
+            v.u = le32(b);
+            float x = v.f * 32768.0f;
+            if (!(x == x))                  /* (a NaN: silence) */
+                x = 0.0f;
+            x = x > 32767.0f ? 32767.0f : x < -32768.0f ? -32768.0f : x;
+            o[c] = (int16_t)(x + (x < 0.0f ? -0.5f : 0.5f));
+            b += 4;
+            break;
+        }
+        }
+    }
+}
+
+/* ---- opening a file ---- */
+static int fil_rd(void *ctx, uint32_t off, void *buf, uint32_t n)
+{
+    FIL *f = (FIL *)ctx;
+    UINT got = 0;
+    if (f_lseek(f, off) != FR_OK || f_read(f, buf, n, &got) != FR_OK || got != n)
+        return -1;
+    return 0;
+}
+
+static uint8_t cs_buf[CS_BOUNCE * 512] __attribute__((aligned(4)));   /* the pump's reads (DMA: aligned, main RAM) */
+
+int cs_open(const char *path, cs_src_t *s, int16_t *head, uint32_t head_max)
+{
+    FIL f;
+    DWORD tbl[2 * CS_RUNS + 2];
+    int rc;
+    if (f_open(&f, path, FA_READ) != FR_OK)
+        return CS_E_IO;
+    rc = cs_wav_parse(fil_rd, &f, (uint32_t)f_size(&f), s);
+    if (rc)
+        goto out;
+    /* its sectors: FatFs's link map (fast seek), as runs of the card's sectors */
+    f.cltbl = tbl;
+    tbl[0] = sizeof tbl / sizeof tbl[0];
+    if (f_lseek(&f, CREATE_LINKMAP) != FR_OK) {
+        rc = tbl[0] > sizeof tbl / sizeof tbl[0] ? CS_E_FRAG : CS_E_IO;
+        goto out;
+    }
+    {
+        const FATFS *fs = f.obj.fs;
+        uint32_t fsec = 0;
+        s->nrun = 0;
+        for (const DWORD *t = tbl + 1; t[0]; t += 2) {
+            if (s->nrun == CS_RUNS) {
+                rc = CS_E_FRAG;
+                goto out;
+            }
+            cs_run_t *r = &s->run[s->nrun++];
+            r->fsec = fsec;
+            r->lba = (uint32_t)(fs->database + (LBA_t)fs->csize * (t[1] - 2u));
+            r->n = (uint32_t)t[0] * fs->csize;
+            fsec += r->n;
+        }
+    }
+    f.cltbl = 0;
+    /* the head */
+    {
+        uint32_t n = s->frames < head_max ? s->frames : head_max, done = 0;
+        s->head = head;
+        s->head_n = n;
+        if (f_lseek(&f, s->data) != FR_OK) {
+            rc = CS_E_IO;
+            goto out;
+        }
+        while (done < n) {
+            uint32_t k = (uint32_t)sizeof cs_buf / s->bpf;
+            UINT got = 0;
+            if (k > n - done)
+                k = n - done;
+            if (f_read(&f, cs_buf, k * s->bpf, &got) != FR_OK || got != k * s->bpf) {
+                rc = CS_E_IO;
+                goto out;
+            }
+            for (uint32_t j = 0; j < k; j++)
+                cs_conv(cs_buf + j * s->bpf, s->fmt, s->ch, head + (done + j) * s->ch);
+            done += k;
+        }
+    }
+out:
+    f_close(&f);
+    return rc;
+}
+
+/* ---- the pump ---- */
+static int cs_lba(const cs_src_t *s, uint32_t fsec, uint32_t *lba, uint32_t *room)
+{
+    for (int i = 0; i < s->nrun; i++)
+        if (fsec - s->run[i].fsec < s->run[i].n) {
+            *lba = s->run[i].lba + (fsec - s->run[i].fsec);
+            *room = s->run[i].n - (fsec - s->run[i].fsec);
+            return 0;
+        }
+    return -1;
+}
+
+/* the frame after `at` that the card must give: past the head (a start in it), else at */
+static uint32_t past_head(const cs_src_t *s, uint32_t at)
+{
+    if (at < s->head_n && (s->le == CS_NO_LOOP || s->head_n <= s->le))
+        return s->head_n;
+    return at;
+}
+
+/* one read for st, up to kmax sectors: the sectors read (0: nothing to do now), or CS_E_IO */
+static int fill(cs_stream_t *st, uint32_t kmax)
+{
+    uint32_t f0 = plat_lock();
+    const cs_src_t *s = st->src;
+    const uint32_t gen = st->gen, rd = st->rd, base = st->base;
+    uint32_t hi = st->hi;
+    plat_unlock(f0);
+    if (!s)
+        return 0;
+    if (st->p_gen != gen || st->p_at != hi || rd > hi) {   /* a new start, or the voice ran past: begin again here */
+        uint32_t at = hi > rd ? hi : rd;
+        if (at == base)
+            at = past_head(s, at);
+        if (at != hi) {
+            f0 = plat_lock();
+            if (st->gen == gen && st->hi == hi)
+                st->hi = at;
+            plat_unlock(f0);
+            hi = at;
+        }
+        st->p_gen = gen;
+        st->p_at = hi;
+        st->p_nc = 0;
+    }
+    const uint32_t end = cs_way_end(s);
+    if (hi >= end || rd + st->cap <= hi)
+        return 0;
+    const uint32_t f = cs_file_frame(s, hi);
+    const uint32_t seg = (s->le != CS_NO_LOOP ? s->le : s->frames) - f;   /* frames to the file's segment end */
+    const uint32_t space = rd + st->cap - hi;
+    const uint32_t want = space < seg ? space : seg;
+    const uint32_t nb = s->data + f * s->bpf + st->p_nc;                  /* the next byte to read */
+    const uint32_t skip = nb & 511u, need = want * s->bpf - st->p_nc;
+    uint32_t k = want == seg ? (need + skip + 511u) / 512u : (need + skip) / 512u;
+    uint32_t lba, room;
+    /* a whole read at a time (a read's cost is mostly its command): less only near the segment's end, or when the
+     * stream is short (CS_URGENT_MS left) */
+    if (k < CS_BOUNCE && want != seg && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
+        return 0;
+    if (k > kmax)
+        k = kmax;
+    if (k > CS_BOUNCE)
+        k = CS_BOUNCE;
+    if (!k)
+        return 0;
+    if (cs_lba(s, nb >> 9, &lba, &room))
+        return CS_E_IO;
+    if (k > room)
+        k = room;
+    if (plat_sd_read(lba, cs_buf, k))
+        return CS_E_IO;
+    /* the frames: the carried bytes, then the sectors' from skip */
+    const uint32_t total = st->p_nc + k * 512u - skip;
+    uint32_t nf = total / s->bpf, j = 0;
+    const uint8_t *p = cs_buf + skip;
+    const uint32_t mask = st->cap - 1u;
+    if (nf > want)
+        nf = want;
+    if (st->p_nc && nf) {
+        uint8_t fr[8];
+        const uint32_t rest = s->bpf - st->p_nc;
+        memcpy(fr, st->p_carry, st->p_nc);
+        memcpy(fr + st->p_nc, p, rest);
+        cs_conv(fr, s->fmt, s->ch, st->ring + (hi & mask) * s->ch);
+        p += rest;
+        j = 1;
+    }
+    for (; j < nf; j++, p += s->bpf)
+        cs_conv(p, s->fmt, s->ch, st->ring + ((hi + j) & mask) * s->ch);
+    if (nf == seg) {
+        st->p_nc = 0;                        /* the segment's end: a loop goes on at its start, a byte of its own */
+    } else {
+        const uint32_t left = (uint32_t)(cs_buf + k * 512u - p);           /* (< bpf: a frame's first bytes) */
+        if (nf == 0) {                       /* (the carry and one sector still short of a frame: carry them all) */
+            memcpy(st->p_carry + st->p_nc, cs_buf + skip, k * 512u - skip);
+            st->p_nc = (uint8_t)(st->p_nc + k * 512u - skip);
+        } else {
+            memcpy(st->p_carry, p, left);
+            st->p_nc = (uint8_t)left;
+        }
+    }
+    f0 = plat_lock();
+    if (st->gen == gen && st->hi == hi) {
+        st->hi = hi + nf;
+        st->p_at = hi + nf;
+    } else {
+        st->p_gen = gen - 1u;                /* (restarted meanwhile: what was read is the old start's) */
+    }
+    plat_unlock(f0);
+    return (int)k;
+}
+
+int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec)
+{
+    uint32_t done = 0, tried = 0;          /* tried: the streams with nothing to do this call (a bit each) */
+    int rc = 0;
+    if (n > 32)
+        n = 32;
+    while (done < max_sec) {
+        int best = -1;
+        float bt = 0.0f;
+        for (int i = 0; i < n; i++) {
+            const cs_stream_t *t = st[i];
+            if (!t->src || (tried >> i & 1u))
+                continue;
+            const uint32_t ahead = t->hi > t->rd ? t->hi - t->rd : 0u;
+            const float fps = t->fps > 1.0f ? t->fps : 1.0f;
+            const float left = (float)ahead / fps;
+            if (best < 0 || left < bt) {
+                best = i;
+                bt = left;
+            }
+        }
+        if (best < 0)
+            break;
+        const int k = fill(st[best], max_sec - done);
+        if (k < 0) {
+            rc = CS_E_IO;
+            tried |= 1u << best;
+        } else if (k == 0) {
+            tried |= 1u << best;
+        } else {
+            done += (uint32_t)k;
+        }
+    }
+    return done ? (int)done : rc;
+}
+
+float cs_lead(cs_stream_t *const *st, int n)
+{
+    float best = 1e9f;
+    for (int i = 0; i < n; i++) {
+        const cs_stream_t *t = st[i];
+        const cs_src_t *s = t->src;
+        if (!s || t->hi >= cs_way_end(s))
+            continue;
+        const uint32_t ahead = t->hi > t->rd ? t->hi - t->rd : 0u;
+        const float left = (float)ahead / (t->fps > 1.0f ? t->fps : 1.0f);
+        if (left < best)
+            best = left;
+    }
+    return best;
+}
