@@ -17,6 +17,7 @@ void cs_start(cs_stream_t *st, const cs_src_t *src, const int16_t *head, uint32_
         head_n = src->frames - h0;
     st->head = head;
     st->h0 = h0;
+    st->rdv = 0;
     st->head_n = head ? head_n : 0u;
     st->end = end;
     st->ls = ls;
@@ -425,40 +426,58 @@ static void cs_dd4_blk(const uint8_t *sec, uint32_t j, int ch, int16_t *blk)
             blk[k * 2 + 1] = blk[k * 2];
 }
 
-/* the block holding the way's frame L into bc: from the head (its file frame f below head_n), else from the ring's
- * tiles (L < hi). 1, or 0 not there */
-static int cs_dd4_fill(cs_stream_t *st, cs_blk_t *bc, uint32_t L, uint32_t hi)
+/* where the way's frame L is: the DD4 sector that holds it (the head's or a ring tile's), L's frame j in it, and the
+ * frames of its block there [lo, top) (the head's: from j; no further than the head's, the tile's or the loop's end).
+ * 0: not there (the head doesn't hold it, nor the ring yet: L < hi) */
+static const uint8_t *cs_dd4_loc(cs_stream_t *st, uint32_t L, uint32_t hi, uint32_t *j, uint32_t *lo, uint32_t *top)
 {
-    const uint32_t f = cs_file_frame(st, L);
-    if (f - st->h0 < st->head_n) {               /* (no further than the head's end or the loop's) */
-        const uint32_t fps = st->src->fps, hf = f - st->h0, j = hf % fps, j0 = j & ~31u, f0 = f - (j - j0);
-        const uint32_t he = st->h0 + st->head_n;
-        uint32_t top = f0 + 32u < he ? f0 + 32u : he;
-        if (st->le != CS_NO_LOOP && top > st->le)
-            top = st->le;
-        cs_dd4_blk((const uint8_t *)(const void *)st->head + hf / fps * 512u, j0, st->ch, bc->blk);
-        bc->L0 = L;
-        bc->n = (uint16_t)(top - f);
-        bc->off = (uint16_t)(f - f0);
-        bc->gen = st->gen;
-        return 1;
+    const uint32_t f = cs_file_frame(st, L), fps = st->src->fps;
+    if (f - st->h0 < st->head_n) {
+        const uint32_t hf = f - st->h0, he = st->h0 + st->head_n;
+        *j = hf % fps;
+        uint32_t t = f - (*j & 31u) + 32u;       /* (its block's end, as file frames) */
+        if (t > he)
+            t = he;
+        if (st->le != CS_NO_LOOP && t > st->le)
+            t = st->le;
+        *lo = *j;
+        *top = *j + (t - f);
+        return (const uint8_t *)(const void *)st->head + hf / fps * 512u;
     }
     if (L >= hi || L < st->base || !st->ring || !st->cap)
         return 0;
     cs_tiles_t *t = cs_tiles(st);
     const uint32_t wq = st->wq, ns = st->cap;
-    uint32_t q = wq > ns ? wq - ns : 0u;                 /* (the oldest tile kept, then forward) */
-    while (q < wq && L - t->L0[q % ns] >= t->n[q % ns])
-        q++;
+    uint32_t q = wq > ns ? wq - ns : 0u;         /* (the oldest tile kept) */
+    const uint32_t qd = f / fps - t->sec0;       /* (no loop: the tile straight away) */
+    if (st->le == CS_NO_LOOP && wq && qd >= q && qd < wq && L - t->L0[qd % ns] < t->n[qd % ns])
+        q = qd;
+    else
+        while (q < wq && L - t->L0[q % ns] >= t->n[q % ns])
+            q++;
     if (q >= wq || L < t->L0[q % ns])
         return 0;
-    const uint32_t sl = q % ns, j = t->skip[sl] + (L - t->L0[sl]), j0 = j & ~31u;
-    const uint32_t lo = j0 > t->skip[sl] ? j0 : t->skip[sl], end = t->skip[sl] + t->n[sl];
-    const uint32_t hi2 = j0 + 32u < end ? j0 + 32u : end;
-    cs_dd4_blk((const uint8_t *)st->ring + sl * 512u, j0, st->ch, bc->blk);
-    t->steps += 32u;
-    bc->L0 = t->L0[sl] + (lo - t->skip[sl]);
-    bc->n = (uint16_t)(hi2 - lo);
+    const uint32_t sl = q % ns, end = t->skip[sl] + t->n[sl];
+    *j = t->skip[sl] + (L - t->L0[sl]);
+    const uint32_t j0 = *j & ~31u;
+    *lo = j0 > t->skip[sl] ? j0 : t->skip[sl];
+    *top = j0 + 32u < end ? j0 + 32u : end;
+    return (const uint8_t *)st->ring + sl * 512u;
+}
+
+/* the block holding the way's frame L into bc. 1, or 0 not there */
+static int cs_dd4_fill(cs_stream_t *st, cs_blk_t *bc, uint32_t L, uint32_t hi)
+{
+    uint32_t j, lo, top;
+    const uint8_t *sec = cs_dd4_loc(st, L, hi, &j, &lo, &top);
+    if (!sec)
+        return 0;
+    const uint32_t j0 = j & ~31u;
+    cs_dd4_blk(sec, j0, st->ch, bc->blk);
+    if (st->ring && sec >= (const uint8_t *)st->ring && sec < (const uint8_t *)st->ring + st->cap * 512u)
+        cs_tiles(st)->steps += 32u;
+    bc->L0 = L - (j - lo);
+    bc->n = (uint16_t)(top - lo);
     bc->off = (uint16_t)(lo - j0);
     bc->gen = st->gen;
     return 1;
@@ -485,17 +504,40 @@ void cs_win(cs_stream_t *st, uint32_t w, int16_t *o)
     own.gen = st->gen - 1u;
     if (dd4 && st->ring && st->cap)
         bc = &cs_tiles(st)->b;
-    for (uint32_t k = 0; k < 33u; k++) {
+    for (uint32_t k = 0; k < 33u;) {
         const uint32_t L = w + k;
         int16_t f[2];
-        if (st->src && L < end && (dd4 ? cs_get_dd4(st, bc, L, hi, f) : cs_get(st, L, hi, f))) {
-            o[k] = (int16_t)((f[0] + f[1]) >> 1);
-        } else {
-            o[k] = 0;
-            dry += L >= st->base && L < end && k < 32u;
+        if (dd4 && L < end) {                    /* (a block's frames at once) */
+            if (bc->gen == st->gen && L - bc->L0 < bc->n) {
+                const int16_t *p = bc->blk + (L - bc->L0 + bc->off) * 2u;
+                uint32_t r = bc->n - (L - bc->L0);
+                if (r > 33u - k)
+                    r = 33u - k;
+                for (const int16_t *e = p + r * 2u; p < e; p += 2)
+                    o[k++] = (int16_t)((p[0] + p[1]) >> 1);
+                continue;
+            }
+            uint32_t j, lo, top;
+            const uint8_t *sec;
+            if (k == 32u && (sec = cs_dd4_loc(st, L, hi, &j, &lo, &top)) != 0 && !(j & 31u)) {
+                const uint8_t *in = sec + (j >> 5) * st->ch * 18u;   /* (the next block's first: its own first bytes) */
+                int v = (int16_t)(in[0] | in[1] << 8);
+                if (st->ch == 2)
+                    v = (v + (int16_t)(in[18] | in[19] << 8)) >> 1;
+                o[k++] = (int16_t)v;
+                continue;
+            }
+            if (k < 32u && cs_dd4_fill(st, bc, L, hi))
+                continue;
+        } else if (st->src && L < end && cs_get(st, L, hi, f)) {
+            o[k++] = (int16_t)((f[0] + f[1]) >> 1);
+            continue;
         }
+        o[k] = 0;
+        dry += L >= st->base && L < end && k < 32u;
+        k++;
     }
-    if (w > st->rd)
+    if (!st->rdv && w > st->rd)
         st->rd = w;
     st->dry += dry;
 }

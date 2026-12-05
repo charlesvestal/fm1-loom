@@ -555,6 +555,8 @@ static int take(cs_stream_t *st, cs_plan_t *pl, const uint8_t *b, uint32_t n)
             if (nf > pl->seg)
                 nf = pl->seg;
             memcpy((uint8_t *)st->ring + sl * 512u, b + o, 512);
+            if (!st->wq)
+                t->sec0 = cs_file_frame(st, hi) / s->fps;
             t->L0[sl] = hi;
             t->skip[sl] = (uint16_t)pl->skip;
             t->n[sl] = (uint16_t)nf;

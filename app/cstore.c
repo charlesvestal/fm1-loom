@@ -29,7 +29,8 @@
                                                  * from flash */
 #endif
 #ifndef CSE_SLICE_MS
-#define CSE_SLICE_MS 80u                        /* a slice's start kept at least (cs_chunks_t) */
+#define CSE_SLICE_MS 80u                        /* a slice's start kept (cs_chunks_t) */
+#define CSE_SLICE_MIN_MS 40u                    /* ... or this, when the longer ones find no room */
 #endif
 #define CSC_MAGIC 0x4353434Cu                  /* "LCSC": a slot's slice starts */
 #define CSE_E_FULL -8                           /* no room in the windows for the start */
@@ -459,9 +460,10 @@ int cse_free_sectors(void)
 /* ---- slice starts (cs_chunks_t) ---- */
 typedef struct { uint32_t f0, nf; } csc_want_t;
 static int csc_rc;                               /* the last write's answer (measuring: SMP_CSTAT) */
+int cse_cuts_rc(void) { return csc_rc; }
 /* the slice starts slot j wants kept, from the slice tracks playing it now: their frames into w (sorted, those its
  * start or one before already holds left out), how many */
-static int csc_wants(int j, csc_want_t *w)
+static int csc_wants(int j, csc_want_t *w, uint32_t ms)
 {
     const cs_ent_t *e = cse_slot[j];
     const smp_t *sm = smp_get(smp_factory() + j);
@@ -470,7 +472,7 @@ static int csc_wants(int j, csc_want_t *w)
     if (!e || !sm || !SMP_CARD(sm) || e->head_n >= e->src.frames)
         return 0;
     const cs_src_t *s = &e->src;
-    const uint32_t len = s->rate * CSE_SLICE_MS / 1000u;
+    const uint32_t len = s->rate * ms / 1000u;
     for (int t = 0; t < NTRK; t++) {
         const uint8_t *p = proj.trk[t].par;
         if (p[TP_ENGINE] != EG_SLICE || p[TP_E1] != smp_factory() + j)
@@ -627,7 +629,10 @@ void cse_tick(void)
     for (int j = 0; j < SMP_NUSER; j++) {
         if (!cse_slot[j] || !(cse_here >> j & 1u))
             continue;
-        const int n = csc_wants(j, w);
+        int n = csc_wants(j, w, CSE_SLICE_MIN_MS);   /* (kept short, when no room for the long) */
+        if (csc_same(j, w, n))
+            continue;
+        n = csc_wants(j, w, CSE_SLICE_MS);
         if (csc_same(j, w, n))
             continue;
         if (which != j) {
@@ -635,6 +640,8 @@ void cse_tick(void)
             since = now;
         } else if (now - since >= 1000u && !card_streaming()) {
             csc_rc = csc_write(j, w, n);
+            if (csc_rc == CSE_E_FULL)
+                csc_rc = csc_write(j, w, csc_wants(j, w, CSE_SLICE_MIN_MS));
             which = -1;
         }
         return;                                  /* (one slot at a time) */

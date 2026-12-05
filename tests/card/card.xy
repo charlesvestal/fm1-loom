@@ -101,8 +101,8 @@ key b10 up
 wait 100
 wavstop
 # the slice engine on a card sample: pad.wav (slot 1, 16-bit stereo, 22 ms of it in flash) cut in 8 slices; a second
-# after the slices stand, each one's start is kept in flash (7: the first is the sample's start), so every slice
-# starts at once and the card gives the rest
+# after the slices stand, each one's start is kept in flash (7: the first is the sample's start; 40 ms each, 80 ms
+# finding no room), so every slice starts at once and the card gives the rest
 spin ALGO 2
 expect trk 3
 param 3 0 7
@@ -135,7 +135,24 @@ key w6 up
 wait 100
 wavstop
 expect carddry 0
-# 4 slices: their starts kept instead (3: the first is the sample's start)
+# 4 slices: their starts kept instead (4: the first's 80 ms is longer than the sample's start kept)
 param 3 2 0
 wait 1600
-expect cardcuts 1 3
+expect cardcuts 1 4
+# tulle on a card sample: pad.wav as DD4 (slot 7, 3 s of stereo, its start alone in flash), grains from the middle,
+# sprayed, scanning: the window around the grains' place streams from the card, the level steady
+param 3 0 11
+param 3 1 23
+param 3 2 64
+param 3 3 30
+param 3 4 30
+param 3 x1 60
+param 3 x2 100
+wait 60
+wav card_tulle.wav
+key w0 down
+wait 2000
+key w0 up
+wait 100
+wavstop
+expect carddry 0

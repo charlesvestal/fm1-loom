@@ -1292,6 +1292,14 @@ static void knit_init(voice_t *v)                  /* the voices from random pha
  * length, ex[2] position, ex[3] a grain's length (output samples), ex[4] the interval, ex[5] spray, ex[6] the sample,
  * ex[7] the scan a sample, ex[8] pitch, ex[9] width, ex[10..13] the Sub page's (voice_chunk), ex[14] the gain, ex[15]
  * the overlap (grains sounding at once, about: its cost) */
+#if FM1B_SD
+/* tulle on a card sample not kept whole (tl_card): its stream's window: the frames ready [lo, hi), its length win */
+typedef struct { uint32_t lo, hi, win, back; } tl_cw_t;
+static int tl_card(voice_t *v, const smp_t *sm, tl_cw_t *cw);
+static void tl_card_rd(voice_t *v, uint32_t a);
+#else
+typedef struct { uint32_t lo, hi, win, back; } tl_cw_t;
+#endif
 typedef struct {
     smp_cache_t c;
     int32_t pos;                      /* where it reads (a whole sample) */
@@ -1358,11 +1366,11 @@ static unsigned tl_ranges(const voice_t *v)
 {
     return 1u << v->tws;
 }
-static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine)
+static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t *cw)
 {
     const cfg_t *c = &v->c;
     tl_grain_t *g = 0;
-    float span, at, p;
+    float span, at, p, len = c->ex[3];
     if (mine >= TL_VOICE_MAX)                    /* (a note's grains at most: its core's budget) */
         return 0;
     for (int k = 0; k < TL_POOL && !g; k++)
@@ -1372,12 +1380,26 @@ static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine)
         return 0;
     g->inc = c->ex[0] * (c->ex[8] > 0.0f ? fm_exp2f(frand(&v->rng) * c->ex[8] * (1.0f / 12.0f)) : 1.0f);
     span = c->ex[3] * g->inc + 2.0f;             /* the sample it reads */
+    if (cw)                                      /* (and a window more: its reader may fetch the next) */
+        span += 2.0f * SMP_WIN;
+    if (cw && span > 0.75f * (float)cw->win) {   /* (a card sample: no longer than 3/4 of the window) */
+        span = 0.75f * (float)cw->win;
+        len = (span - 2.0f - 2.0f * SMP_WIN) / g->inc;
+    }
+    if (cw && (float)(cw->hi - cw->lo) < span)
+        return 0;                                /* (not a grain's frames there yet: the window starting) */
     at = c->ex[2] + v->o[1] + c->ex[5] * 0.5f * frand(&v->rng);
     at -= fm_floorf(at);
     at *= c->ex[1];
     if (at + span > c->ex[1] - 1.0f)
         at = fm_maxf(c->ex[1] - 1.0f - span, 0.0f);
+    if (cw)                                      /* (inside the frames ready: spray reaches no further) */
+        at = fm_clampf(at, (float)cw->lo, fm_maxf((float)cw->hi - span, (float)cw->lo));
     smp_cache_reset(&g->c);
+#if FM1B_SD
+    if (cw)
+        g->c.st = (uint8_t)(v->vi % NVOICE + 1u);   /* (its windows from the voice's stream: smp_fill) */
+#endif
     g->dir = (int8_t)(c->ex[17] > 0.0f && (float)(xs(&v->rng) >> 8) * (1.0f / 16777216.0f) < c->ex[17] ? -1 : 1);
     g->att = 0.5f - 0.47f * c->ex[16];          /* shape: the peak from the middle to 3 % in (a pluck) */
     if (g->dir < 0)                              /* (backwards: from the stretch's end) */
@@ -1385,7 +1407,7 @@ static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine)
     g->pos = (int32_t)at;
     g->fr = 0.0f;
     g->ph = 0.0f;
-    g->dph = 1.0f / fm_maxf(c->ex[3], 16.0f);
+    g->dph = 1.0f / fm_maxf(len, 16.0f);
     p = frand(&v->rng) * c->ex[9];
     g->gl = (1.0f - p) * 0.7071f;                /* (the level: tl_run's, by the grains' windows) */
     g->gr = (1.0f + p) * 0.7071f;
@@ -1407,6 +1429,13 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
         xl[i] = xr[i] = 0.0f;
     if (!sm || v->tws >= CN_SLOTS)
         return;
+    tl_cw_t cwin, *cw = 0;
+#if FM1B_SD
+    if (tl_card(v, sm, &cwin))
+        cw = &cwin;
+#else
+    (void)cwin;
+#endif
     ranges = tl_ranges(v);
     avail = TL_POOL / CN_SLOTS < TL_VOICE_MAX ? TL_POOL / CN_SLOTS : TL_VOICE_MAX;   /* the grains it may have */
     /* the interval: density's, or, when density and size ask for more grains at once than it may have, a grain's
@@ -1430,7 +1459,7 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
     while (v->o[0] < (float)m) {                 /* this block's new grains, each from its sample in the block: the
                                                   * next after an interval, regular or random by spray (exponential) */
         float u = (float)((xs(&v->rng) >> 8) + 1u) * (1.0f / 16777216.0f);
-        tl_grain_t *g = tl_spawn(v, ranges, mine);
+        tl_grain_t *g = tl_spawn(v, ranges, mine, cw);
         if (!g) {                                /* none free: again in a moment, not a whole interval on (a skipped
                                                   * grain at a steady rate is a pulse) */
             v->o[0] += 32.0f;
@@ -1476,6 +1505,10 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
             xr[i] *= n;
         }
     }
+#if FM1B_SD
+    if (cw)
+        tl_card_rd(v, cw->back);
+#endif
     v->o[1] += c->ex[7] * (float)m;              /* the scan */
     v->o[1] -= fm_floorf(v->o[1]);
 }
@@ -2053,6 +2086,8 @@ static uint8_t cs_nb[NVOICE];                    /* each ring's blocks */
 #define CS_RING_DD4 3                            /* a DD4 ring's blocks: 6 KB, 11 sectors (4928 stereo frames, 112 ms) */
 static efx_mask_t cs_held;                       /* the rings' blocks */
 #define CS_RING_NB 4                             /* a ring's blocks: 16 KB (4096 stereo frames, 8192 mono) */
+#define CS_RING_TL 8                             /* tulle's: 16 KB (DD4: 31 sectors, 0.31 s of stereo, 0.63 s of mono;
+                                                  * 16-bit: 93 ms of stereo) */
 static inline uint32_t f2u(float f) { uint32_t u; __builtin_memcpy(&u, &f, 4); return u; }
 static inline float u2f(uint32_t u) { float f; __builtin_memcpy(&f, &u, 4); return f; }
 static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, float *xl, float *xr, int m)
@@ -2117,7 +2152,7 @@ void synth_cs_rings(synth_t *s)
     for (int i = 0; i < NVOICE; i++) {
         voice_t *v = &s->v[i];
         cs_stream_t *st = &smp_cs[i];
-        const int want = st->src && (v->engine == EG_SAMPLE || v->engine == EG_SLICE) &&
+        const int want = st->src && (v->engine == EG_SAMPLE || v->engine == EG_SLICE || v->engine == EG_TULLE) &&
                          (v->amp.stage != ENV_OFF || v->steal_phase != 0);
         if (!want && st->src)
             cs_stop(st);
@@ -2135,7 +2170,7 @@ void synth_cs_rings(synth_t *s)
             for (int w = 0; w < EFX_NW; w++)
                 m.w[w] |= efx_send_used.w[w];
             synth_slots_mark(s, &m, -1);
-            const int nb = st->src->fmt == CS_DD4 ? CS_RING_DD4 : CS_RING_NB;
+            const int nb = v->engine == EG_TULLE ? CS_RING_TL : st->src->fmt == CS_DD4 ? CS_RING_DD4 : CS_RING_NB;
             k = efx_fit(&m, nb);
             if (k >= 0) {
                 efx_mark(&cs_held, k, nb);
@@ -2148,6 +2183,30 @@ void synth_cs_rings(synth_t *s)
             }
         }
     }
+}
+/* voice i's stream of the card sample sm (entry e) from the file's frame a (a multiple of 32): from its start in flash or
+ * a slice start kept (cstore.c cs_chunks_t) that holds a, the one reaching further; else from the card alone */
+static __attribute__((noinline)) void cs_start_at(int i, const smp_t *sm, const cs_ent_t *e, uint32_t a)
+{
+    cs_stream_t *st = &smp_cs[i];
+    const cs_chunks_t *c = (const cs_chunks_t *)(const void *)sm->adp;
+    const int16_t *seg = 0;
+    uint32_t h0 = 0, hn = 0;
+    if (a + 256u <= e->head_n) {                 /* (its start holds a) */
+        seg = cs_ent_head(e);
+        hn = e->head_n;
+    }
+    if (c && c->hseq == e->seq)                  /* (or a slice start kept, reaching further) */
+        for (int k = 0; k < c->n && k < CS_NCH; k++)
+            if (a - c->c[k].f0 < c->c[k].nf && c->c[k].f0 + c->c[k].nf - a >= 256u && c->c[k].f0 + c->c[k].nf > h0 + hn) {
+                seg = (const int16_t *)(const void *)((const uint8_t *)c + CS_ENT_HEAD + (uint32_t)c->c[k].off * 4u);
+                h0 = c->c[k].f0;
+                hn = c->c[k].nf;
+            }
+    cs_start(st, &e->src, seg, h0, hn, a, e->src.frames, 0u, 0u);
+    st->cap = st->ring ? cs_cap_of(&e->src, (uint32_t)cs_nb[i] * EFX_INS_N * 2u) : 0u;
+    if (st->cap && e->src.fmt == CS_DD4)
+        cs_tiles(st)->b.gen = st->gen - 1u;
 }
 /* (the slice engine) voice v's card stream from the file's frame `at` (a slice's start) of sm, at inc frames a frame: from
  * its start in flash or a slice start kept (cstore.c cs_chunks_t), the rest from the card; smp_fill reads it (the
@@ -2169,27 +2228,67 @@ static __attribute__((noinline)) void smp_cs_at(voice_t *v, const smp_t *sm, int
             cs_stop(st);
         return;
     }
-    const uint32_t a = (uint32_t)(at > 0 ? at : 0) & ~31u;
-    const int16_t *seg = cs_ent_head(e);
-    uint32_t h0 = 0, hn = e->head_n;
-    if (a + 256u > hn) {                         /* (past its start: a slice start kept, if one holds it) */
-        const cs_chunks_t *c = (const cs_chunks_t *)(const void *)sm->adp;
-        seg = 0;
-        hn = 0;
-        if (c && c->hseq == e->seq)
-            for (int k = 0; k < c->n && k < CS_NCH; k++)
-                if (a - c->c[k].f0 < c->c[k].nf && c->c[k].f0 + c->c[k].nf - a >= 256u) {
-                    seg = (const int16_t *)(const void *)((const uint8_t *)c + CS_ENT_HEAD + (uint32_t)c->c[k].off * 4u);
-                    h0 = c->c[k].f0;
-                    hn = c->c[k].nf;
-                    break;
-                }
-    }
-    cs_start(st, &e->src, seg, h0, hn, a, e->src.frames, 0u, 0u);
-    st->cap = st->ring ? cs_cap_of(&e->src, (uint32_t)cs_nb[i] * EFX_INS_N * 2u) : 0u;
-    if (st->cap && e->src.fmt == CS_DD4)
-        cs_tiles(st)->b.gen = st->gen - 1u;
+    cs_start_at(i, sm, e, (uint32_t)(at > 0 ? at : 0) & ~31u);
     st->fps = inc * CS_SR;
+}
+/* (tulle) tl_cw_t: the window of the card sample sm for voice v's grains, its stream started again where the grains'
+ * place (position plus scan) left it. 1, or 0: not streamed (sm in flash, or kept whole) */
+static int tl_card(voice_t *v, const smp_t *sm, tl_cw_t *cw)
+{
+    const int i = v->vi % NVOICE;
+    cs_stream_t *st = &smp_cs[i];
+    if (!SMP_CARD(sm) || ((const cs_ent_t *)(const void *)sm->adp2)->head_n >= sm->n) {
+        if (st->src)
+            cs_stop(st);
+        return 0;
+    }
+    const cs_ent_t *e = (const cs_ent_t *)(const void *)sm->adp2;
+    const cs_src_t *s = &e->src;
+    const int mine = st->src == s && st->le == CS_NO_LOOP && st->rdv;
+    const uint32_t cap = mine && st->ring ? st->cap : cs_cap_of(s, CS_RING_TL * EFX_INS_N * 2u);
+    const uint32_t win = s->fmt == CS_DD4 ? (cap > 1u ? (cap - 1u) * s->fps : 0u) : cap;
+    float p = v->c.ex[2] + v->o[1];
+    p -= fm_floorf(p);
+    const uint32_t C = (uint32_t)(p * (float)s->frames);   /* the grains' place */
+    const uint32_t a = (C > win / 4u ? C - win / 4u : 0u) & ~31u;
+    if (!mine || C < st->rd || C >= st->rd + win) {   /* (a new note's stream, or the place jumped: again from there) */
+        cs_start_at(i, sm, e, a);
+        st->rdv = 1;
+        for (int k = 0; k < TL_POOL; k++)        /* (its grains of the old place let go: their frames are gone) */
+            if (tl_mem[k].own == v->vi)
+                tl_mem[k].on = 0;
+    }
+    st->fps = fm_maxf(v->c.ex[7] * (float)s->frames * CS_SR, 0.05f * CS_SR);   /* (the scan's pace: the pump's urgency) */
+    uint32_t hi = st->hi;
+    const uint32_t he = st->h0 + st->head_n;
+    if (st->rd >= st->h0 && st->rd < he && he > hi)
+        hi = he;                                 /* (the kept start's frames are there too) */
+    cw->lo = st->rd;
+    cw->hi = hi > st->rd ? hi : st->rd;
+    cw->win = win;
+    cw->back = a;
+    return 1;
+}
+/* (tulle, after its grains) the stream's rd: the earliest frame a grain of v's still reads, or a (the window's back),
+ * never back */
+static void tl_card_rd(voice_t *v, uint32_t a)
+{
+    cs_stream_t *st = &smp_cs[v->vi % NVOICE];
+    uint32_t r = a;
+    for (int k = 0; k < TL_POOL; k++) {
+        const tl_grain_t *g = &tl_mem[k];
+        if (!g->on || g->own != v->vi)
+            continue;
+        float lo = (float)g->pos;
+        if (g->dir < 0)                          /* (backwards: down to where it ends) */
+            lo -= (1.0f - g->ph) / g->dph * g->inc + 2.0f;
+        const uint32_t l = lo > 0.0f ? (uint32_t)lo : 0u;
+        if (l < r)
+            r = l;
+    }
+    r = r > SMP_WIN ? (r - SMP_WIN) & ~(uint32_t)(SMP_WIN - 1) : 0u;
+    if (st->rdv && r > st->rd)
+        st->rd = r;
 }
 void synth_cs_mark(efx_mask_t *m)
 {

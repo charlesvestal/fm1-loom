@@ -59,6 +59,7 @@ typedef struct {
     uint32_t end;                        /* the way's end (no loop) */
     uint32_t ls, le;                     /* the loop it goes round (le CS_NO_LOOP: none) */
     uint8_t ch;
+    uint8_t rdv;                         /* 1: the voice moves rd itself (tulle: its grains' earliest frame), cs_win doesn't */
     /* the ring */
     int16_t *ring;                       /* cap frames of ch int16 each (cap a power of two) */
     uint32_t cap;
@@ -132,6 +133,7 @@ typedef struct {
     uint16_t skip[CS_TILES], n[CS_TILES];
     cs_blk_t b;                          /* the voice's block */
     uint32_t steps;                      /* (the test's: frames decoded) */
+    uint32_t sec0;                       /* the file's sector tile 0 holds (no loop: tile q holds sector sec0 + q) */
 } cs_tiles_t;
 _Static_assert(sizeof(cs_tiles_t) <= 512, "cs_tiles_t: one sector");
 static inline cs_tiles_t *cs_tiles(const cs_stream_t *st)

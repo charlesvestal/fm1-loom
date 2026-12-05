@@ -37,12 +37,21 @@ than 60 ms ready (`cs_lead`), the main loop doesn't draw (for 250 ms at most; th
 gets the bus.
 
 **Slices.** A slice starts anywhere in the file, so the sample's start doesn't help it. Each slot has a second
-flash entry (`cs_chunks_t`) with a short copy of the file at each slice start the slice tracks use (80 ms or more,
-`CSE_SLICE_MS`; DD4 from its sector's start). The main loop keeps it up to date (`cse_tick`): the slice tracks'
+flash entry (`cs_chunks_t`) with a short copy of the file at each slice start the slice tracks use (80 ms,
+`CSE_SLICE_MS`, or 40 ms when 80 finds no room; DD4 from its sector's start). The main loop keeps it up to date (`cse_tick`): the slice tracks'
 points (their own, or even slices at the SLICES knob's count) are compared every 250 ms, and a change is written once
 it has stood for a second and no card sample sounds. A slice voice starts its card stream at the slice from that copy
 (`smp_cs_at`), and its cache reads the rest from the ring (`cs_win`). 16 slices of a stereo DD4 file take 18 flash
-sectors (72 KB); mono, about half.
+sectors (72 KB); mono, about half. A slice at the sample's start plays from whichever kept copy runs longer.
+
+**Tulle.** Grains land anywhere in the file, so a tulle voice streams a window around the grains' place (position plus
+scan): a 16 KB ring (`CS_RING_TL`: 31 DD4 sectors, 0.31 s of stereo, 0.63 s of mono; 93 ms of stereo 16-bit), from a
+quarter of it behind the place. Its grains start only inside the frames already there, so spray reaches no further than
+the window, and a grain reads no more than 3/4 of it (a long grain at a high pitch is shortened). The window follows
+the scan; when the place jumps (the position turned, the scan wrapping round) it starts again there, its grains let go,
+and new grains wait until a grain's frames have come (`tl_card`). The voice sets the stream's `rd` itself, to its
+grains' earliest frame (`rdv`), so the pump keeps what any grain still reads. A sample kept whole in flash needs none
+of this.
 
 | Part | Where | What |
 | --- | --- | --- |
@@ -51,6 +60,7 @@ sectors (72 KB); mono, about half.
 | `app/cstore.c` | the main loop | the user slots: each one's entry in the bank's flash (path, size and date, sectors, start); read at boot, checked against the card when it starts |
 | `app/dsp/sample.c` `smp_fill` | the audio render | the kit's sample model, slice and tulle on a card sample: its start from flash, mono (`cs_head_win`), silence past it; a sample kept whole plays to its end, even with the card out. A slice voice's window from its stream (`cs_win`) |
 | `app/cstore.c` `cse_tick` | the main loop | the slots' slice starts kept as the slice tracks want them |
+| `app/dsp/synth.c` `tl_card` | the audio render | tulle's window on a card sample: where its grains may start, the stream moved along or started again |
 | `app/dsp/synth.c` `smp_card_run` | the audio render | the sample engine on a card sample: one-shot and reverse play once forward, loop and pingpong go round the loop (no crossfade yet); stereo |
 | `tests/host/cstream_test.c` | the computer | the checks, and a model of the FM-1's time |
 | `tests/card/` | the computer | the card build in the simulator: a FAT image with test WAVs, `card.xy`, the recordings checked (`tests/card/run.sh`) |
@@ -196,6 +206,11 @@ Engine page:
 - One slice voice costs 10 % of the render, a sample voice 7 %. Ten slices sounding at once (gate 100 %, 3.75 s each)
   take the render to 88 % and starve the main loop: dry.
 
+**Tulle** (2026-12-05, night). The 60 s stereo DD4 file, position 50 %, spray 24 %, scanning, 64 ms grains at 29 a
+second: one, three notes, and the position turned four times while three sound: no dry frame. A note costs about
+8.8 % of a core (cs_win 2.1 % of it, 470 ns a frame read: one DD4 block decoded per 32 frames, the tile found
+directly, the next block's first frame read from its header).
+
 Later the same evening the card read slower in every test, the last commit's build too: 10 sample voices that had
 been clean (3 ms reads) ran dry (12 ms reads, one retry of about 215 ms a run), at 12 MHz with no CRC errors. With
 nothing drawn while streaming: 7.5 ms reads, no retry, still dry. Not explained yet: the card itself (its own
@@ -218,8 +233,8 @@ main loop draws; packed samples on the card, lossless and 4:1 ADPCM, chosen per 
 2. The browser: folders, names sorted a page at a time, preview, a sample's length, rate and channels; loading into
    a slot from it (`cse_load`).
 3. The rest of the engines that read samples. Done: they play a card sample's start from flash (`smp_fill`), so the
-   kit's sample model plays a hit kept whole; slices stream, each slice's start kept in flash. Next: tulle's grains
-   from a streamed window around its position; the sample's picture (peaks kept in its entry; for now the picture
+   kit's sample model plays a hit kept whole; slices stream, each slice's start kept in flash. tulle's grains from a streamed
+   window around their place. Next: the sample's picture (peaks kept in its entry; for now the picture
    shows the start alone, a long sample's every frame would hold the main loop up); a sequenced step's slice read
    ahead.
 4. The breaks, the bowl's texture and user wavetables as files on the card.

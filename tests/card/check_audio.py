@@ -25,12 +25,12 @@ def check(path, t0, t1):
           ('  ok' if ok else 'FAIL', path, t0, t1, db.min(), db.max(), f[0], f[1], ratio))
     return ok
 
-def level(path, t0, t1):
+def level(path, t0, t1, blk=256):
     w = wave.open(path)
     r = w.getframerate()
     x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).reshape(-1, w.getnchannels()).astype(float) / 32768
     seg = x[int(t0 * r):int(t1 * r)].sum(1)
-    e = np.sqrt((seg[:len(seg) // 256 * 256].reshape(-1, 256) ** 2).mean(1))
+    e = np.sqrt((seg[:len(seg) // blk * blk].reshape(-1, blk) ** 2).mean(1))
     return 20 * np.log10(e + 1e-9)
 
 def kit(path, whole):
@@ -54,4 +54,14 @@ def slices(path, t1):
     return ok
 
 ok &= slices(d + '/card_slices.wav', 1.75)
+
+def tulle(path):
+    # grains from the middle of a 3 s file, all from the card: sounding throughout, no hole (within 10 dB, over 46 ms: a
+    # cloud's own gaps are shorter)
+    lv = level(path, 0.15, 1.9, 2048)
+    ok = lv.max() > -50 and lv.min() > lv.max() - 10.0
+    print('%s %s: 0.15 .. 1.9 s level %.1f .. %.1f dB' % ('  ok' if ok else 'FAIL', path, lv.min(), lv.max()))
+    return ok
+
+ok &= tulle(d + '/card_tulle.wav')
 sys.exit(0 if ok else 1)

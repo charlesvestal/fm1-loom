@@ -878,7 +878,8 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
     }
     if (!strcmp(what, "cardcuts")) {                /* expect cardcuts S N: user slot S has N slice starts kept in flash */
         const int j = atoi(a) - 1, n = j >= 0 && j < SMP_NUSER && csc_slot[j] ? csc_slot[j]->n : 0;
-        printf("%s cardcuts %s: %d kept\n", n == atoi(b) ? "  ok" : "FAIL", a, n);
+        extern int cse_cuts_rc(void);
+        printf("%s cardcuts %s: %d kept (last write %d)\n", n == atoi(b) ? "  ok" : "FAIL", a, n, cse_cuts_rc());
         host_fails += n != atoi(b);
         return 1;
     }
