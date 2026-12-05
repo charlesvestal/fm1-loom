@@ -13,6 +13,11 @@ simulator, before the first card arrives. Nothing here has run on an FM-1.
 - Bluetooth stays in the card build.
 - No fixed limit on streaming voices: the card's speed and the pool's room are the limits, and voices are stolen past
   them, as the synths' are.
+- The flash bank (200 KB) becomes a cache of the starts of card samples, about 30 ms each (some 37 stereo or 75 mono
+  16/44 samples at once). The breaks, the bowl's texture and user wavetables come from the card as files; the USB
+  samples page is not in the card build.
+- Autosave waits while card samples sound (a flash write stalls the main loop, and the rings would run dry); SAVE
+  still saves at once.
 
 ## How it works
 
