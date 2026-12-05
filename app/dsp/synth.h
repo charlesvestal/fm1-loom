@@ -19,7 +19,9 @@
 #define NTRK 8                        /* instrument tracks (seq/pattern.h agrees) */
 #define SY_CHUNK 64                   /* control rate: envelopes, LFO, glides, locks */
 #define NVOICE 16                     /* synth voices, all tracks */
-#define NVOICE_TRK 6                  /* the most one track takes */
+#ifndef NVOICE_TRK
+#define NVOICE_TRK 6                  /* the most one track takes (LOOM_TRK_VOICES=N ./build.sh --card: N, to measure) */
+#endif
 #define TT_VOICES 2                   /* tartan's voices a track: the chord playing and the last one ringing out
                                        * (each note a chord of four oscillators; a third takes the oldest) */
 

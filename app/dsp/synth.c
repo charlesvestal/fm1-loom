@@ -2067,7 +2067,7 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, 
         v->o[5] = v->o[6] = 0.0f;
         cs_start(st, &e->src, cs_ent_head(e), e->head_n, s0, s1, loop ? (uint32_t)c->ex[3] : 0u,
                  loop ? (uint32_t)c->ex[4] : 0u);
-        st->cap = st->ring ? (CS_RING_NB * EFX_INS_N) / st->ch : 0u;
+        st->cap = st->ring ? cs_cap_of(&e->src, CS_RING_NB * EFX_INS_N * 2u) : 0u;
         pos = s0;
         fr = 0.0f;
     }
@@ -2127,7 +2127,7 @@ void synth_cs_rings(synth_t *s)
                 efx_mark(&cs_held, k, CS_RING_NB);
                 cs_at[i] = (int8_t)k;
                 st->ring = efx_pool[k];
-                st->cap = (CS_RING_NB * EFX_INS_N) / st->ch;
+                st->cap = st->src ? cs_cap_of(st->src, CS_RING_NB * EFX_INS_N * 2u) : 0u;
             }
         }
     }

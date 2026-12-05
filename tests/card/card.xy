@@ -45,6 +45,16 @@ key w0 up
 wait 500
 wavstop
 expect carddry 0
+# an ADPCM copy (slot 7: pad.wav packed), decoded in the ring's tiles as it plays
+param 3 1 23
+param 3 4 0
+wav card_adp.wav
+key w0 down
+wait 3300
+key w0 up
+wait 200
+wavstop
+expect carddry 0
 # the slots survive a restart (the flash read again), and the card read again finds the same files
 cardscan
 expect cardslot 1 0

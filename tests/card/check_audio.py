@@ -26,5 +26,5 @@ def check(path, t0, t1):
     return ok
 
 d = sys.argv[1]
-ok = check(d + '/card_pad.wav', 0.1, 2.9) & check(d + '/card_loop.wav', 0.1, 2.0)
+ok = check(d + '/card_pad.wav', 0.1, 2.9) & check(d + '/card_loop.wav', 0.1, 2.0) & check(d + '/card_adp.wav', 0.1, 2.9)
 sys.exit(0 if ok else 1)

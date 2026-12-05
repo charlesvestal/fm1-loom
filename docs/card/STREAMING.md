@@ -122,6 +122,21 @@ Far below the card's speed: an 8 KB ring of decoded frames holds 4 ADPCM sectors
 its command's cost rules (550 reads a second at 8 voices). Rings that hold the ADPCM itself (decoded as the voice
 plays) would hold 4 times as long and read 4 times as much at once.
 
+**ADPCM kept packed in the rings** (cs_tiles_t: a ring of 8 KB holds 15 sectors, 7560 stereo frames, 4 times as
+long; decoded as the voice plays, each frame about once whatever the pitch). No more RAM than before. The counts above
+had a catch: a track holds 6 voices (NVOICE_TRK), so more keys stole voices. Measured with one track allowed 16
+(`LOOM_TRK_VOICES=16 ./build.sh --card`), chromatic keys, 8 s each:
+
+| Voices sounding | moved | dry | main loop pumps |
+| --- | --- | --- | --- |
+| 5 | 190 KB/s | 0 | 13385 |
+| 7 | 277 KB/s | 0 | 9091 |
+| 9 | 384 KB/s | 0 | 5581 |
+| 11 | 396 KB/s | 775k frames | 4082 |
+
+9 stereo ADPCM voices are clean. At 11 the render's share leaves the main loop too little time (its pumps fall) and
+the pool has room for 11 rings at most. The 16-bit figures above (6 clean) also hit the 6-voice limit: to measure again.
+
 Next (the user, 2026-12-05: all of them): reads in SPI1's interrupt (`sd_read_ahead`), so the card streams while the
 main loop draws; packed samples on the card, lossless and 4:1 ADPCM, chosen per sample.
 

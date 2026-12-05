@@ -195,10 +195,10 @@ void app_loop(void)
 /* a card sample sounding (autosave waits: a flash write would hold the pump up and run the streams dry) */
 int card_streaming(void)
 {
+    int n = 0;                           /* (the streams sounding, with a ring) */
     for (int i = 0; i < NVOICE; i++)
-        if (smp_cs[i].src)
-            return 1;
-    return 0;
+        n += smp_cs[i].src && smp_cs[i].cap;
+    return n;
 }
 #endif
 #if FM1B_USB_HOST

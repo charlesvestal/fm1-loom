@@ -434,28 +434,50 @@ static int plan(cs_stream_t *st, uint32_t kmax, uint32_t *lba, cs_plan_t *pl)
         st->p_nc = 0;
     }
     const uint32_t end = cs_way_end(st);
+    if (s->fmt == CS_ADP) {              /* tiles: whole sectors, as many as the voice is past */
+        if (hi >= end || !cap || !st->ring)
+            return 0;
+        const cs_tiles_t *t = cs_tiles(st);
+        const uint32_t wq = st->wq;
+        uint32_t q = wq > cap ? wq - cap : 0u, room;
+        while (q < wq && t->L0[q % cap] + t->n[q % cap] <= rd)
+            q++;                         /* (the oldest tile the voice still needs) */
+        const uint32_t freet = cap - (wq - q);
+        const uint32_t f = cs_file_frame(st, hi);
+        const uint32_t seg = (st->le != CS_NO_LOOP ? st->le : st->end) - f;
+        const uint32_t skip = f % s->fps, all = (skip + seg + s->fps - 1u) / s->fps;
+        uint32_t k = all < freet ? all : freet;
+        /* a few sectors at a time (a read's cost is mostly its command), unless short (CS_URGENT_MS left) */
+        if (k < all && k < CS_BOUNCE && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
+            return 0;
+        if (k > kmax)
+            k = kmax;
+        if (!k)
+            return 0;
+        if (cs_lba(s, s->data / 512u + f / s->fps, lba, &room))
+            return CS_E_IO;
+        if (k > room)
+            k = room;
+        pl->gen = gen;
+        pl->hi = hi;
+        pl->cap = cap;
+        pl->want = seg;
+        pl->seg = seg;
+        pl->skip = skip;
+        return (int)k;
+    }
     if (hi >= end || rd + cap <= hi || !cap)
         return 0;
     const uint32_t f = cs_file_frame(st, hi);
     const uint32_t seg = (st->le != CS_NO_LOOP ? st->le : st->end) - f;   /* frames to the file's segment end */
     const uint32_t space = rd + cap - hi;
     const uint32_t want = space < seg ? space : seg;
-    uint32_t fsec, skip, k, room, least = CS_BOUNCE;
-    if (s->fmt == CS_ADP) {              /* (skip: frames of the first sector before the next one wanted) */
-        fsec = s->data / 512u + f / s->fps;
-        skip = f % s->fps;
-        k = want == seg ? (skip + want + s->fps - 1u) / s->fps : (skip + want) / s->fps;
-        least = 1;                       /* (a sector holds 11 .. 23 ms) */
-    } else {                             /* (skip: bytes) */
-        const uint32_t nb = s->data + f * s->bpf + st->p_nc;              /* the next byte to read */
-        const uint32_t need = want * s->bpf - st->p_nc;
-        fsec = nb >> 9;
-        skip = nb & 511u;
-        k = want == seg ? (need + skip + 511u) / 512u : (need + skip) / 512u;
-    }
+    const uint32_t nb = s->data + f * s->bpf + st->p_nc;                  /* the next byte to read */
+    const uint32_t need = want * s->bpf - st->p_nc, fsec = nb >> 9, skip = nb & 511u;
+    uint32_t k = want == seg ? (need + skip + 511u) / 512u : (need + skip) / 512u, room;
     /* a whole read at a time (a read's cost is mostly its command): less only near the segment's end, or when the
      * stream is short (CS_URGENT_MS left) */
-    if (k < least && want != seg && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
+    if (k < CS_BOUNCE && want != seg && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
         return 0;
     if (k > kmax)
         k = kmax;
@@ -486,13 +508,19 @@ static int take(cs_stream_t *st, cs_plan_t *pl, const uint8_t *b, uint32_t n)
         plat_unlock(f0);
         return 1;
     }
-    if (s->fmt == CS_ADP) {              /* whole sectors, each decoded from its own states */
+    if (s->fmt == CS_ADP) {              /* whole sectors into the ring's tiles, with their places */
+        cs_tiles_t *t = cs_tiles(st);
         uint32_t hi = pl->hi;
-        for (uint32_t o = 0; o < n && pl->want; o += 512u) {
+        for (uint32_t o = 0; o < n && pl->seg; o += 512u) {
+            const uint32_t sl = st->wq % pl->cap;
             uint32_t nf = s->fps - pl->skip;
-            if (nf > pl->want)
-                nf = pl->want;
-            adp_sector(b + o, s->ch, pl->skip, nf, st->ring, hi, pl->cap - 1u);
+            if (nf > pl->seg)
+                nf = pl->seg;
+            memcpy((uint8_t *)st->ring + sl * 512u, b + o, 512);
+            t->L0[sl] = hi;
+            t->skip[sl] = (uint16_t)pl->skip;
+            t->n[sl] = (uint16_t)nf;
+            st->wq++;
             hi += nf;
             pl->want -= nf;
             pl->seg -= nf;

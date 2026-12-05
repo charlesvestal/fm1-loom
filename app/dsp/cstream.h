@@ -68,6 +68,7 @@ typedef struct {
     volatile uint32_t gen;               /* moves at each start and stop */
     volatile float fps;                  /* the way's frames a second the voice reads now (the pump's urgency) */
     volatile uint32_t dry;               /* frames the voice wanted that were not there (silence), since the start */
+    volatile uint32_t wq;                /* CS_ADP: the ring's tiles written since the start (the pump's) */
     /* the pump's own (the main loop's): the start it fills for, the frame it fills next, a frame's first bytes it has
      * (a frame that straddles two reads) */
     uint32_t p_gen, p_at;
@@ -92,6 +93,37 @@ typedef struct {
 static inline const int16_t *cs_ent_head(const cs_ent_t *e) { return (const int16_t *)(const void *)((const uint8_t *)e + CS_ENT_HEAD); }
 
 /* frame L of the way: the file's frame */
+/* A CS_ADP stream's ring holds the ADPCM as the card has it: cap tiles of one sector each, then a sector that says
+ * where each tile's frames go (written by the pump with the tile) and keeps the voice's decoder (the render's: valid
+ * for the start cgen). Tile q (from 0 at the start) sits at q % cap; its n frames are the way's L0 .. L0 + n - 1, the
+ * sector's frames skip .. skip + n - 1. The pump writes a tile only once the voice is past the one it replaces. The
+ * ring 4 times as long as its frames would be as int16, and every sector read whole */
+#define CS_TILES 31
+typedef struct {
+    uint32_t L0[CS_TILES];
+    uint16_t skip[CS_TILES], n[CS_TILES];
+    uint32_t cq, cgen;                   /* the decoder's tile, and the start it is for */
+    uint16_t cj;                         /* its sector's frames decoded */
+    int16_t cp[2];                       /* each channel's predictor and step index after them */
+    uint8_t ci[2];
+    int16_t cl[2], cm[2];                /* the last frame decoded, and the one before (each block starts one
+                                          * behind: never decoded again from the sector's start) */
+    uint32_t steps;                      /* (the test's: frames decoded) */
+} cs_tiles_t;
+static inline cs_tiles_t *cs_tiles(const cs_stream_t *st)
+{
+    return (cs_tiles_t *)(void *)((uint8_t *)st->ring + st->cap * 512u);
+}
+/* a ring of bytes for src: its cap (frames, a power of two; CS_ADP: tiles) */
+static inline uint32_t cs_cap_of(const cs_src_t *src, uint32_t bytes)
+{
+    if (src->fmt == CS_ADP) {
+        const uint32_t t = bytes / 512u - 1u;
+        return t > CS_TILES ? CS_TILES : t;
+    }
+    return bytes / 2u / src->ch;
+}
+
 static inline uint32_t cs_file_frame(const cs_stream_t *st, uint32_t L)
 {
     if (st->le == CS_NO_LOOP || L < st->le)

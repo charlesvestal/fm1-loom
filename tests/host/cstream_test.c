@@ -334,7 +334,7 @@ static voice_t *voice(int slot, const cs_src_t *s, const int16_t *ref, float inc
     voice_t *v = &vo[nvo++];
     memset(v, 0, sizeof *v);
     v->st.ring = rings[slot];
-    v->st.cap = ring_frames;
+    v->st.cap = s->fmt == CS_ADP ? cs_cap_of(s, ring_frames * 2u * s->ch) : ring_frames;   /* (the same bytes) */
     v->src = s;
     v->head = heads[s - srcs];
     v->head_n = head_ns[s - srcs];
@@ -474,18 +474,34 @@ static void checks(void)
     }
     /* pitch: at 1.5 and 0.37 frames a frame, the interpolation of the file's frames */
     {
-        static int16_t ref[200000];
+        static int16_t ref0[200000], refp[200000];
+        static uint8_t work[2560] __attribute__((aligned(4)));
         uint32_t sz;
-        uint8_t *w = make_wav(CS_S16, 2, 44100, 80000, 0, 0, 0, ref, &sz, 0);
+        uint8_t *w = make_wav(CS_S16, 2, 44100, 80000, 0, 0, 0, ref0, &sz, 0);
         CHECK(write_file("PITCH.WAV", w, sz) == 0);
         cs_src_t *s = &srcs[0];
-        CHECK(open_src("PITCH.WAV", 0, 441) == 0);
         const float incs[2] = {1.5f, 0.37f};
-        for (int t = 0; t < 2; t++) {
+        for (int u = 0; u < 4; u++) {            /* (the WAV, then its ADPCM copy: decoded in the ring's tiles) */
+        const int t = u & 1;
+        const int16_t *ref = ref0;
+        if (u < 2) {
+            CHECK(open_src("PITCH.WAV", 0, 441) == 0);
+        } else {
+            FIL f;
+            if (u == 2)
+                CHECK(cs_pack("PITCH.WAV", "PITCH.L8S", L8S_ADP, work) == 0);
+            CHECK(cs_open("PITCH.L8S", s, &f) == 0 && cs_read(&f, s, 0, s->frames, refp) == 0);
+            f_close(&f);
+            CHECK(open_src("PITCH.L8S", 0, 441) == 0);
+            ref = refp;
+        }
+        {
             model_reset();
             card.bps = 20000000u; card.cmd_us = 10;
             voice_t *v = voice(0, s, 0, incs[t], 4096);
             cs_stream_t *ps[1] = {&v->st};
+            if (u >= 2)
+                cs_tiles(&v->st)->steps = 0;
             uint32_t pos = 0, bad = 0, done = 0;
             float fr = 0.0f, l[64], r[64];
             /* the voice is played here, not by the model's interrupt: each step checked against the file */
@@ -514,7 +530,14 @@ static void checks(void)
                     break;
             }
             CHECK(bad == 0 && v->st.dry == 0 && done > 1000);
-            printf("  pitch %.2f: %u frames, %u off, %u dry\n", (double)incs[t], done, bad, v->st.dry);
+            if (u >= 2) {                 /* (each of the file's frames decoded about once, whatever the pitch) */
+                const uint32_t steps = cs_tiles(&v->st)->steps;
+                printf("  pitch %.2f adpcm: %u frames decoded for %u played\n", (double)incs[t], steps, done);
+                CHECK(steps < s->frames + s->frames / 8u);
+            }
+            printf("  pitch %.2f%s: %u frames, %u off, %u dry\n", (double)incs[t], u >= 2 ? " adpcm" : "", done, bad,
+                   v->st.dry);
+        }
         }
         free(w);
     }

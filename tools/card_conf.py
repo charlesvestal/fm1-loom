@@ -21,3 +21,5 @@ if os.environ.get("LOOM_CARD") == "1":
     print("sd_read_ahead = 16")           # (the pump's blocks taken in SPI1's interrupt: card.c; 8.7 KB, EFX_NB)
     print("app_end = 0x9F000")
     print("o2 = " + o2.rstrip("]").rstrip() + ', "dsp/cstream.c"]')
+    if os.environ.get("LOOM_TRK_VOICES"):  # (a measuring build: one track's voices, to count card voices)
+        print('o2_cflags = ["-DNVOICE_TRK=%d"]' % int(os.environ["LOOM_TRK_VOICES"]))
