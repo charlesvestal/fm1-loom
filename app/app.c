@@ -12,12 +12,12 @@
 #include "pages.c"
 #include "ui.c"
 #include "midicc.c"
-#include "samples.c"
 #if LOOM_CARD
 #include "card.c"                                     /* the card build: samples from the SD card */
 extern cs_stream_t smp_cs[NVOICE];                    /* (dsp/synth.c: the voices' streams) */
 #include "cstore.c"                                   /* their starts in the flash */
 #endif
+#include "samples.c"
 #ifdef PLAT_WEB
 #include "render.c"                                   /* the WAV export page's render (the browser build only) */
 #endif
@@ -172,6 +172,23 @@ void app_loop(void)
     if (!list[0])
         for (int i = 0; i < NVOICE; i++)
             list[i] = &smp_cs[i];
+    static uint32_t last, seen_gen[NVOICE], seen_dry[NVOICE];
+    const uint32_t now = plat_cycles();
+    if (card_streaming() && last && now - last > cs_stat.gap_worst)
+        cs_stat.gap_worst = now - last;
+    last = now;
+    for (int i = 0; i < NVOICE; i++) {               /* (the voices' dry frames added up, across their starts) */
+        const uint32_t g = smp_cs[i].gen, d = smp_cs[i].dry;
+        if (g != seen_gen[i]) {
+            seen_gen[i] = g;
+            seen_dry[i] = 0;
+        }
+        if (d > seen_dry[i]) {
+            cs_stat.dry += d - seen_dry[i];
+            seen_dry[i] = d;
+        }
+    }
+    cs_stat.pumps++;
     if (plat_sd_state() == 1)
         cs_pump(list, NVOICE, CS_PUMP_SEC);
 }

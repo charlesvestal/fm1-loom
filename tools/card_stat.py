@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+"""The card build on an attached FM-1, for measuring its streams (app/samples.c SMP_CLOAD, SMP_CPARAM, SMP_CSTAT).
+
+  tools/card_stat.py load SLOT PATH      a file on the card into user slot SLOT (1..32); prints cse_load's answer
+  tools/card_stat.py param T P V         track T's (1..) parameter P (0..) set to V (as the simulator's "param")
+  tools/card_stat.py stat [--reset]      the card's counts since the last reset: reads, their time, the main loop's
+                                         longest pass while a stream played, dry frames, xruns
+  tools/card_stat.py watch S             stat every second for S seconds (each line the change in that second)
+
+Needs mido + python-rtmidi."""
+import sys
+import time
+
+sys.path.insert(0, __file__.rsplit("/", 1)[0])
+from perf_read import Port, HDR  # noqa: E402
+
+CLOAD, CPARAM, CSTAT = 35, 36, 37
+TICK_US = 24.0                      # plat_cycles: the 24 MHz timer
+NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns"]
+
+
+def ask(port, cmd, args, timeout=3.0):
+    import mido
+    port.out.send(mido.Message("sysex", data=HDR + [cmd] + list(args)))
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        for m in port.inp.iter_pending():
+            if m.type == "sysex" and list(m.data[:4]) == HDR + [cmd]:
+                return list(m.data[4:])
+        time.sleep(0.002)
+    raise TimeoutError("card_stat: no reply")
+
+
+def stat(port, reset=False):
+    d = ask(port, CSTAT, [64] if reset else [])
+    n = d[0]
+    v = [sum(d[1 + 5 * i + j] << (7 * j) for j in range(5)) & 0xFFFFFFFF for i in range(n)]
+    return dict(zip(NAMES, v))
+
+
+def show(s, a=None):
+    if a:
+        d = {k: (s[k] - a[k]) & 0xFFFFFFFF for k in ("reads", "secs", "rd_sum", "dry", "pumps", "xruns")}
+    else:
+        d = s
+    mean = d["rd_sum"] / d["reads"] / TICK_US if d["reads"] else 0.0
+    kbs = d["secs"] * 512 / 1024.0
+    print(f"reads {d['reads']:6d}  {kbs:8.0f} KB  mean read {mean:6.0f} us  worst read {s['rd_worst'] / TICK_US:6.0f} us"
+          f"  worst loop gap {s['gap_worst'] / TICK_US / 1000:6.1f} ms  dry {d['dry']:7d}  pumps {d['pumps']:6d}"
+          f"  streaming {s['streaming']}  xruns {d['xruns']}")
+
+
+def main():
+    a = sys.argv[1:]
+    if not a:
+        sys.exit(__doc__)
+    port = Port()
+    if a[0] == "load":
+        rc = ask(port, CLOAD, [int(a[1]) - 1] + [ord(c) & 127 for c in a[2]], timeout=20.0)[0] - 64
+        print(f"load {a[1]} {a[2]}: {rc}")
+        sys.exit(1 if rc else 0)
+    if a[0] == "param":
+        p = int(a[2])
+        rc = ask(port, CPARAM, [int(a[1]) - 1, p & 127, p >> 7, int(a[3]) & 127])[0]
+        sys.exit(rc)
+    if a[0] == "stat":
+        show(stat(port, "--reset" in a))
+        return
+    if a[0] == "watch":
+        prev = stat(port, True)
+        for _ in range(int(a[1])):
+            time.sleep(1.0)
+            s = stat(port, True)
+            show(s, {k: 0 for k in s})
+            prev = s
+        return
+    sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

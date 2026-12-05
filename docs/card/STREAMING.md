@@ -69,6 +69,31 @@ Stereo 16/44 voices with no dry frame, 2 KB reads:
 
 Four voices are 64 KB of rings, from `efx_pool` (156 KB, shared with the insert effects).
 
+## Measured on the FM-1 (2026-12-05)
+
+The user's FM-1 with an m-card (Lexar 32 GB SDHC, FAT32), read with `tools/card_stat.py` (SMP_CSTAT) while track 3
+played a 60 s stereo 16/44 file from the card, MASTER at 0.
+
+- **The clock.** fm1-base's `examples/sd` settles on 10 MHz (990 KB/s read, 879 KB/s write); with `sd_clock_fine`,
+  12 MHz (1133 / 992 KB/s). 15 and 20 MHz fail their CRCs. Sampling on SPI1's falling edge (CON b4, the SDK's
+  `SPI_UPDATE_SAMPLE_SAME`) failed at every clock: the card's data is not late, the board's lines are the limit.
+  The card build has `sd_clock_fine` on.
+- **A card left in SD mode** by m-bootloader's USB disk mode, or a soft restart after the loader, reads as "card not
+  supported" until the FM-1 is switched off and on.
+- **Voices.** 3 stereo 16/44 voices play clean; 4 run dry. The pump moves about 490 KB/s at most.
+
+| Reads of | 1 voice | 3 voices | 4 voices | the pump's most |
+| --- | --- | --- | --- | --- |
+| 2 KB (CS_BOUNCE 4) | 1.8 ms a read | 2.5 ms | 3.4 ms, dry | ~460 KB/s |
+| 8 KB (CS_BOUNCE 16, 32 KB rings) | 8.8 ms | 9.9 ms | 10.0 ms, dry | ~490 KB/s |
+
+Bigger reads hardly help: a read runs at ~930 KB/s (raw 1.5 MB/s at 12 MHz: each block's token waited for and its
+CRC checked on the main loop), and the main loop reads only ~60 % of the time (the screen and the UI the rest). The
+main loop's longest pass while streaming: 27 ms (38 ms at 4+ voices).
+
+Next (the user, 2026-12-05: all of them): reads in SPI1's interrupt (`sd_read_ahead`), so the card streams while the
+main loop draws; packed samples on the card, lossless and 4:1 ADPCM, chosen per sample.
+
 ## What the first card must measure
 
 1. `fm1-base/examples/sd` on the FM-1 with the board: the clock it settles on, DMA, CRC errors, the speed test.

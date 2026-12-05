@@ -66,7 +66,7 @@
 #define SB_HDR2 0x4C
 #include "dsp/bench.h"
 enum { SB_INFO = 1, SB_BEGIN = 11, SB_WRITE, SB_END, SB_ERASE, SB_SINFO, SB_HDR, SB_READ, SB_PING = 25, SB_PROF, SB_BENCH, SB_SOUND,
-       SB_UPUT, SB_UNAMES, SB_KPUT, SB_UGET, SB_KGET, SB_KNAMES };
+       SB_UPUT, SB_UNAMES, SB_KPUT, SB_UGET, SB_KGET, SB_KNAMES, SB_CLOAD, SB_CPARAM, SB_CSTAT };
 #define SB_PART 320u                                 /* SMP_HDR: a header part, bytes */
 #define SB_NPART ((SMP_HDR_USED + SB_PART - 1u) / SB_PART)
 #define SB_INFO_K 12u                                /* SMP_INFO: samples a reply (12 x 18 bytes at most) */
@@ -365,6 +365,43 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         rp_pack(img, KIT_LEN);
         break;
     }
+#if LOOM_CARD
+    /* the card build's tests on the FM-1 (tools/card_stat.py): a card file into a user slot (slot, the path's
+     * letters: the answer cse_load's + 64), a track's parameter set (track, parameter (two groups), value: the simulator's
+     * "param"), the card's counts (cs_stat; argument bit 64 zeroes them after) */
+    case SB_CLOAD: {
+        char path[CS_PATH];
+        uint32_t k = 0;
+        for (i = 1; i < na && k + 1u < sizeof path; i++)
+            path[k++] = (char)a[i];
+        path[k] = 0;
+        rc = (uint32_t)(cse_load(na ? (int)a[0] : -1, path) + 64);
+        rp_byte(rc & 127u);
+        break;
+    }
+    case SB_CPARAM: {                            /* (track, parameter in two groups of seven bits, value) */
+        const uint32_t pi = na > 2u ? rp_arg(a + 1, 2) : 0u;
+        if (na < 4u || a[0] >= NALLTRK || pi >= NTP) {
+            rp_byte(1);
+            break;
+        }
+        proj.trk[a[0]].par[pi] = a[3];
+        engine_set((int)a[0], (int)pi, a[3]);
+        rp_byte(0);
+        break;
+    }
+    case SB_CSTAT: {
+        const uint32_t v[] = {plat_cycles(), cs_stat.reads, cs_stat.secs, cs_stat.rd_sum, cs_stat.rd_worst,
+                              cs_stat.gap_worst, cs_stat.dry, cs_stat.pumps, (uint32_t)card_streaming(),
+                              (uint32_t)plat_xruns()};
+        rp_byte(sizeof v / sizeof v[0]);
+        for (i = 0; i < sizeof v / sizeof v[0]; i++)
+            rp_num(v[i], 5);
+        if (na && (a[0] & 64u))
+            memset(&cs_stat, 0, sizeof cs_stat);
+        break;
+    }
+#endif
     case SB_KNAMES:
         rp_byte(NUSER_KITS);
         for (i = 0; i < NUSER_KITS; i++)

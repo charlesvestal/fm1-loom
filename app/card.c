@@ -110,6 +110,7 @@ void cs_conv(const uint8_t *b, int fmt, int ch, int16_t *o)
 }
 
 /* ---- opening a file ---- */
+cs_stat_t cs_stat;
 static uint8_t cs_buf[CS_BOUNCE * 512] __attribute__((aligned(4)));   /* the pump's reads (DMA: aligned, main RAM) */
 static int fil_rd(void *ctx, uint32_t off, void *buf, uint32_t n)
 {
@@ -253,8 +254,18 @@ static int fill(cs_stream_t *st, uint32_t kmax)
         return CS_E_IO;
     if (k > room)
         k = room;
-    if (plat_sd_read(lba, cs_buf, k))
-        return CS_E_IO;
+    {
+        const uint32_t t0 = plat_cycles();
+        const int bad = plat_sd_read(lba, cs_buf, k);
+        const uint32_t dt = plat_cycles() - t0;
+        cs_stat.reads++;
+        cs_stat.secs += k;
+        cs_stat.rd_sum += dt;
+        if (dt > cs_stat.rd_worst)
+            cs_stat.rd_worst = dt;
+        if (bad)
+            return CS_E_IO;
+    }
     /* the frames into the ring under the lock, and only for the start they were read for: the ring is the voice's
      * memory, which a stop meanwhile gave back to the pool (gen moved) */
     f0 = plat_lock();
