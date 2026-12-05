@@ -2049,7 +2049,7 @@ static int smp_xfade(voice_t *v, const smp_t *sm, int32_t *pos, float *fr, float
 cs_stream_t smp_cs[NVOICE];
 static int8_t cs_at[NVOICE] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
 static efx_mask_t cs_held;                       /* the rings' blocks */
-#define CS_RING_NB 8                             /* a ring's blocks: 16 KB (4096 stereo frames, 8192 mono) */
+#define CS_RING_NB 4                             /* a ring's blocks: 16 KB (4096 stereo frames, 8192 mono) */
 static inline uint32_t f2u(float f) { uint32_t u; __builtin_memcpy(&u, &f, 4); return u; }
 static inline float u2f(uint32_t u) { float f; __builtin_memcpy(&f, &u, 4); return f; }
 static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, float *xl, float *xr, int m)

@@ -204,8 +204,16 @@ static uint32_t past_head(const cs_stream_t *st, uint32_t at)
     return at;
 }
 
-/* one read for st, up to kmax sectors: the sectors read (0: nothing to do now), or CS_E_IO */
-static int fill(cs_stream_t *st, uint32_t kmax)
+/* a read planned for a stream: the start it is for, where the ring stood, and what its bytes still owe */
+typedef struct {
+    uint32_t gen, hi, cap;               /* the start, the ring's end and size it was planned against */
+    uint32_t want;                       /* frames it may still put in the ring */
+    uint32_t seg;                        /* frames to the file's segment end (a loop's end, or the file's) */
+    uint32_t skip;                       /* bytes of the first sector before the next frame's */
+} cs_plan_t;
+
+/* the next read for st, up to kmax sectors: their count (0: nothing to do now) and the first's lba, or CS_E_IO */
+static int plan(cs_stream_t *st, uint32_t kmax, uint32_t *lba, cs_plan_t *pl)
 {
     uint32_t f0 = plat_lock();
     const cs_src_t *s = st->src;
@@ -239,75 +247,193 @@ static int fill(cs_stream_t *st, uint32_t kmax)
     const uint32_t nb = s->data + f * s->bpf + st->p_nc;                  /* the next byte to read */
     const uint32_t skip = nb & 511u, need = want * s->bpf - st->p_nc;
     uint32_t k = want == seg ? (need + skip + 511u) / 512u : (need + skip) / 512u;
-    uint32_t lba, room;
+    uint32_t room;
     /* a whole read at a time (a read's cost is mostly its command): less only near the segment's end, or when the
      * stream is short (CS_URGENT_MS left) */
     if (k < CS_BOUNCE && want != seg && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
         return 0;
     if (k > kmax)
         k = kmax;
-    if (k > CS_BOUNCE)
-        k = CS_BOUNCE;
     if (!k)
         return 0;
-    if (cs_lba(s, nb >> 9, &lba, &room))
+    if (cs_lba(s, nb >> 9, lba, &room))
         return CS_E_IO;
     if (k > room)
         k = room;
-    {
-        const uint32_t t0 = plat_cycles();
-        const int bad = plat_sd_read(lba, cs_buf, k);
-        const uint32_t dt = plat_cycles() - t0;
-        cs_stat.reads++;
-        cs_stat.secs += k;
-        cs_stat.rd_sum += dt;
-        if (dt > cs_stat.rd_worst)
-            cs_stat.rd_worst = dt;
-        if (bad)
-            return CS_E_IO;
-    }
-    /* the frames into the ring under the lock, and only for the start they were read for: the ring is the voice's
-     * memory, which a stop meanwhile gave back to the pool (gen moved) */
-    f0 = plat_lock();
-    if (st->gen != gen || st->hi != hi || st->cap != cap) {
-        st->p_gen = gen - 1u;                /* (restarted meanwhile: what was read is the old start's) */
-        plat_unlock(f0);
-        return (int)k;
-    }
-    {
-        const uint32_t total = st->p_nc + k * 512u - skip;   /* the carried bytes, then the sectors' from skip */
-        uint32_t nf = total / s->bpf, j = 0;
-        const uint8_t *p = cs_buf + skip;
-        const uint32_t mask = cap - 1u;
-        int16_t *const ring = st->ring;
-        if (nf > want)
-            nf = want;
-        if (st->p_nc && nf) {
-            uint8_t fr[8];
-            const uint32_t rest = s->bpf - st->p_nc;
-            memcpy(fr, st->p_carry, st->p_nc);
-            memcpy(fr + st->p_nc, p, rest);
-            cs_conv(fr, s->fmt, s->ch, ring + (hi & mask) * s->ch);
-            p += rest;
-            j = 1;
-        }
-        for (; j < nf; j++, p += s->bpf)
-            cs_conv(p, s->fmt, s->ch, ring + ((hi + j) & mask) * s->ch);
-        if (nf == seg) {
-            st->p_nc = 0;                    /* the segment's end: a loop goes on at its start, a byte of its own */
-        } else if (nf == 0) {                /* (the carry and one sector still short of a frame: carry them all) */
-            memcpy(st->p_carry + st->p_nc, cs_buf + skip, k * 512u - skip);
-            st->p_nc = (uint8_t)(st->p_nc + k * 512u - skip);
-        } else {
-            const uint32_t left = (uint32_t)(cs_buf + k * 512u - p);   /* (< bpf: a frame's first bytes) */
-            memcpy(st->p_carry, p, left);
-            st->p_nc = (uint8_t)left;
-        }
-        st->hi = hi + nf;
-        st->p_at = hi + nf;
-    }
-    plat_unlock(f0);
+    pl->gen = gen;
+    pl->hi = hi;
+    pl->cap = cap;
+    pl->want = want;
+    pl->seg = seg;
+    pl->skip = skip;
     return (int)k;
+}
+
+/* n bytes read for pl (whole sectors; the first's from pl->skip) into st's ring, under the lock, and only for the
+ * start they were read for: the ring is the voice's memory, which a stop meanwhile gave back to the pool (gen moved).
+ * 0, or 1: stale (restarted or stopped meanwhile: what was read is the old start's) */
+static int take(cs_stream_t *st, cs_plan_t *pl, const uint8_t *b, uint32_t n)
+{
+    const cs_src_t *s = st->src;
+    const uint32_t f0 = plat_lock();
+    if (st->gen != pl->gen || st->hi != pl->hi || st->cap != pl->cap || !s) {
+        st->p_gen = pl->gen - 1u;
+        plat_unlock(f0);
+        return 1;
+    }
+    const uint32_t hi = pl->hi, total = st->p_nc + n - pl->skip;   /* the carried bytes, then the sectors' from skip */
+    uint32_t nf = total / s->bpf, j = 0;
+    const uint8_t *p = b + pl->skip;
+    const uint32_t mask = pl->cap - 1u;
+    int16_t *const ring = st->ring;
+    if (nf > pl->want)
+        nf = pl->want;
+    if (st->p_nc && nf) {
+        uint8_t fr[8];
+        const uint32_t rest = s->bpf - st->p_nc;
+        memcpy(fr, st->p_carry, st->p_nc);
+        memcpy(fr + st->p_nc, p, rest);
+        cs_conv(fr, s->fmt, s->ch, ring + (hi & mask) * s->ch);
+        p += rest;
+        j = 1;
+    }
+    for (; j < nf; j++, p += s->bpf)
+        cs_conv(p, s->fmt, s->ch, ring + ((hi + j) & mask) * s->ch);
+    if (nf == pl->seg) {
+        st->p_nc = 0;                        /* the segment's end: a loop goes on at its start, a byte of its own */
+    } else if (nf == 0) {                    /* (the carry and one sector still short of a frame: carry them all) */
+        memcpy(st->p_carry + st->p_nc, b + pl->skip, n - pl->skip);
+        st->p_nc = (uint8_t)(st->p_nc + n - pl->skip);
+    } else {
+        const uint32_t left = (uint32_t)(b + n - p);   /* (< bpf: a frame's first bytes) */
+        memcpy(st->p_carry, p, left);
+        st->p_nc = (uint8_t)left;
+    }
+    st->hi = hi + nf;
+    st->p_at = hi + nf;
+    plat_unlock(f0);
+    pl->hi = hi + nf;
+    pl->want -= nf;
+    pl->seg -= nf;
+    pl->skip = 0;
+    return 0;
+}
+
+static void read_t(uint32_t t0, uint32_t k)   /* (cs_stat: a read's time) */
+{
+    const uint32_t dt = plat_cycles() - t0;
+    cs_stat.reads++;
+    cs_stat.secs += k;
+    cs_stat.rd_sum += dt;
+    if (dt > cs_stat.rd_worst)
+        cs_stat.rd_worst = dt;
+}
+
+/* the most urgent stream not tried yet (the least time to its ring's end at the speed it plays): its index, or -1 */
+static int urgent(cs_stream_t *const *st, int n, uint32_t tried)
+{
+    int best = -1;
+    float bt = 0.0f;
+    for (int i = 0; i < n; i++) {
+        const cs_stream_t *t = st[i];
+        if (!t->src || (tried >> i & 1u))
+            continue;
+        const uint32_t ahead = t->hi > t->rd ? t->hi - t->rd : 0u;
+        const float fps = t->fps > 1.0f ? t->fps : 1.0f;
+        /* a stream already dry (its ring empty past its head) last: past the card's speed the ones that can still
+         * be kept go first, so that one voice runs dry and not all of them in turn */
+        const float left = ahead == 0u && t->dry ? 1e6f + (float)t->dry : (float)ahead / fps;
+        if (best < 0 || left < bt) {
+            best = i;
+            bt = left;
+        }
+    }
+    return best;
+}
+
+#if FM1B_SD_AHEAD
+/* Read ahead (fm1.toml sd_read_ahead: fm1-base's stream, its blocks taken in SPI1's interrupt while the main loop does
+ * other work): one read open at a time, for the most urgent stream, CS_RUN sectors at most; each call takes the
+ * blocks that came in meanwhile, never waiting for one. The LCD ends the card's side of a read between calls;
+ * fm1-base opens it again where it was */
+#ifndef CS_RUN
+#define CS_RUN 32u
+#endif
+static struct {
+    cs_stream_t *st;                     /* the stream the open read is for (0: none open) */
+    cs_plan_t pl;
+    uint32_t left;                       /* its sectors still to come */
+    uint32_t t0, k;                      /* (cs_stat: when it opened, its sectors) */
+} cs_run;
+static uint8_t cs_blk[512] __attribute__((aligned(4)));
+
+static void run_end(void)
+{
+    plat_sd_close();
+    if (cs_run.st)
+        read_t(cs_run.t0, cs_run.k - cs_run.left);
+    cs_run.st = 0;
+}
+
+int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec)
+{
+    uint32_t done = 0, tried = 0;
+    int rc = 0;
+    if (n > 32)
+        n = 32;
+    while (done < max_sec) {
+        if (!cs_run.st) {
+            uint32_t lba;
+            const int best = urgent(st, n, tried);
+            if (best < 0)
+                break;
+            const int k = plan(st[best], CS_RUN, &lba, &cs_run.pl);
+            if (k <= 0) {
+                if (k < 0)
+                    rc = CS_E_IO;
+                tried |= 1u << best;
+                continue;
+            }
+            if (plat_sd_read_open(lba, (uint32_t)k)) {
+                rc = CS_E_IO;
+                tried |= 1u << best;
+                continue;
+            }
+            cs_run.st = st[best];
+            cs_run.left = cs_run.k = (uint32_t)k;
+            cs_run.t0 = plat_cycles();
+        }
+        const int r = plat_sd_read_next(cs_blk, 0);
+        if (r == SD_E_BUSY || r == SD_E_CRC)     /* (not in yet; a damaged block: the same block at the next call) */
+            break;
+        if (r) {
+            run_end();
+            rc = CS_E_IO;
+            break;
+        }
+        done++;
+        cs_run.left--;
+        if (take(cs_run.st, &cs_run.pl, cs_blk, 512u) || !cs_run.left)
+            run_end();
+    }
+    return done ? (int)done : rc;
+}
+#else
+/* one read for st, up to kmax sectors: the sectors read (0: nothing to do now), or CS_E_IO */
+static int fill(cs_stream_t *st, uint32_t kmax)
+{
+    cs_plan_t pl;
+    uint32_t lba;
+    int k = plan(st, kmax < CS_BOUNCE ? kmax : CS_BOUNCE, &lba, &pl);
+    if (k <= 0)
+        return k;
+    const uint32_t t0 = plat_cycles();
+    const int bad = plat_sd_read(lba, cs_buf, (uint32_t)k);
+    read_t(t0, (uint32_t)k);
+    if (bad)
+        return CS_E_IO;
+    take(st, &pl, cs_buf, (uint32_t)k * 512u);
+    return k;
 }
 
 int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec)
@@ -317,20 +443,7 @@ int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec)
     if (n > 32)
         n = 32;
     while (done < max_sec) {
-        int best = -1;
-        float bt = 0.0f;
-        for (int i = 0; i < n; i++) {
-            const cs_stream_t *t = st[i];
-            if (!t->src || (tried >> i & 1u))
-                continue;
-            const uint32_t ahead = t->hi > t->rd ? t->hi - t->rd : 0u;
-            const float fps = t->fps > 1.0f ? t->fps : 1.0f;
-            const float left = (float)ahead / fps;
-            if (best < 0 || left < bt) {
-                best = i;
-                bt = left;
-            }
-        }
+        const int best = urgent(st, n, tried);
         if (best < 0)
             break;
         const int k = fill(st[best], max_sec - done);
@@ -345,6 +458,7 @@ int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec)
     }
     return done ? (int)done : rc;
 }
+#endif
 
 float cs_lead(cs_stream_t *const *st, int n)
 {

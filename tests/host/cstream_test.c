@@ -69,6 +69,59 @@ int plat_sd_read(uint32_t lba, void *buf, uint32_t n)
     memcpy(buf, disk + (size_t)lba * 512u, n * 512u);
     return 0;
 }
+uint32_t plat_cycles(void) { return (uint32_t)(now_us * 24u); }
+#if FM1B_SD_AHEAD
+/* fm1-base's read stream with read ahead: after the command, the card's blocks come in at its speed while the main
+ * loop does other work, FM1B_SD_AHEAD of them at most waiting to be taken */
+#include "plat.h"
+static uint32_t rs_lba, rs_left, rs_q;
+static uint64_t rs_t;                          /* the time the blocks counted in rs_q reach */
+static int rs_open;
+static int rs_instant;                         /* (checks that play without the model's time: every block there) */
+int plat_sd_read_open(uint32_t sector, uint32_t n)
+{
+    if (sector + n > SECTORS)
+        return -8;
+    rs_lba = sector;
+    rs_left = n;
+    rs_q = 0;
+    rs_t = now_us + card.cmd_us;
+    rs_open = 1;
+    return 0;
+}
+int plat_sd_read_next(void *buf, uint32_t wait_us)
+{
+    (void)wait_us;
+    if (!rs_open || !rs_left)
+        return -1;
+    const uint64_t block_us = 512u * 1000000u / card.bps;
+    if (rs_instant && !rs_q) {
+        rs_q = 1;
+        rs_t = now_us;
+    }
+    while (rs_q < FM1B_SD_AHEAD && rs_q < rs_left && rs_t + block_us <= now_us) {
+        rs_t += block_us;
+        rs_q++;
+        card_busy_us += block_us;
+    }
+    if (rs_q == FM1B_SD_AHEAD && rs_t < now_us)
+        rs_t = now_us;                         /* (full: the card waited) */
+    if (!rs_q)
+        return SD_E_BUSY;
+    if (reads++ == read_fail_at)
+        return -4;
+    rs_q--;
+    rs_left--;
+    advance(20);                               /* (a block copied out and its CRC checked) */
+    memcpy(buf, disk + (size_t)rs_lba++ * 512u, 512u);
+    return 0;
+}
+int plat_sd_close(void)
+{
+    rs_open = 0;
+    return 0;
+}
+#endif
 #include "../../app/card.c"
 
 static int fails;
@@ -148,6 +201,10 @@ static void model_reset(void)
     nvo = 0;
     reads = 0;
     read_fail_at = -1;
+#if FM1B_SD_AHEAD
+    rs_open = rs_instant = 0;
+    cs_run.st = 0;
+#endif
 }
 
 /* ---- WAV files ---- */
@@ -373,6 +430,9 @@ static void checks(void)
             float fr = 0.0f, l[64], r[64];
             /* the voice is played here, not by the model's interrupt: each step checked against the file */
             v->on = 0;
+#if FM1B_SD_AHEAD
+            rs_instant = 1;
+#endif
             for (int guard = 0; guard < 100000 && pos + 1 < s->frames; guard++) {
                 cs_pump(ps, 1, CS_BOUNCE);
                 const uint32_t p0 = pos;

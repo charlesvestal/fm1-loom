@@ -91,6 +91,21 @@ Bigger reads hardly help: a read runs at ~930 KB/s (raw 1.5 MB/s at 12 MHz: each
 CRC checked on the main loop), and the main loop reads only ~60 % of the time (the screen and the UI the rest). The
 main loop's longest pass while streaming: 27 ms (38 ms at 4+ voices).
 
+**Read ahead** (`sd_read_ahead = 16`: fm1-base's read stream, its blocks taken in SPI1's interrupt while the main
+loop draws; card.c's pump keeps one read open, for the most urgent stream, up to CS_RUN sectors; 8.7 KB of slots from
+the effects pool, EFX_NB 70) and 8 KB rings (CS_RING_NB 4):
+
+| Voices | moved | dry | |
+| --- | --- | --- | --- |
+| 4 | 617 KB/s | 0 | |
+| 5 | 827 KB/s | 0 | |
+| 6 | 1011 KB/s | 0 | the card's most is ~1090 KB/s at 12 MHz |
+| 7 | 759 KB/s | 821k frames | past the card's speed |
+
+The pump serves a stream already dry last (card.c urgent): before that, past the card's speed each voice in turn
+ran dry and all of them did (6 voices: 446 KB/s moved). With 16 KB rings the pool (70 blocks, 24 held by the
+default sends) had room for 5. A restart after an install by fm1_install.py found the card each time here.
+
 Next (the user, 2026-12-05: all of them): reads in SPI1's interrupt (`sd_read_ahead`), so the card streams while the
 main loop draws; packed samples on the card, lossless and 4:1 ADPCM, chosen per sample.
 

@@ -391,9 +391,16 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         break;
     }
     case SB_CSTAT: {
+        efx_mask_t m = {0};
+        uint32_t noring = 0, used = 0;
+        synth_cs_mark(&m);
+        for (i = 0; i < EFX_NW; i++)
+            used += (uint32_t)__builtin_popcount(m.w[i] | efx_send_used.w[i]);
+        for (i = 0; i < NVOICE; i++)
+            noring += smp_cs[i].src && !smp_cs[i].cap;
         const uint32_t v[] = {plat_cycles(), cs_stat.reads, cs_stat.secs, cs_stat.rd_sum, cs_stat.rd_worst,
                               cs_stat.gap_worst, cs_stat.dry, cs_stat.pumps, (uint32_t)card_streaming(),
-                              (uint32_t)plat_xruns()};
+                              (uint32_t)plat_xruns(), noring, used, EFX_NB};
         rp_byte(sizeof v / sizeof v[0]);
         for (i = 0; i < sizeof v / sizeof v[0]; i++)
             rp_num(v[i], 5);

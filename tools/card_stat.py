@@ -17,7 +17,7 @@ from perf_read import Port, HDR  # noqa: E402
 
 CLOAD, CPARAM, CSTAT = 35, 36, 37
 TICK_US = 24.0                      # plat_cycles: the 24 MHz timer
-NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns"]
+NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool"]
 
 
 def ask(port, cmd, args, timeout=3.0):
@@ -48,7 +48,8 @@ def show(s, a=None):
     kbs = d["secs"] * 512 / 1024.0
     print(f"reads {d['reads']:6d}  {kbs:8.0f} KB  mean read {mean:6.0f} us  worst read {s['rd_worst'] / TICK_US:6.0f} us"
           f"  worst loop gap {s['gap_worst'] / TICK_US / 1000:6.1f} ms  dry {d['dry']:7d}  pumps {d['pumps']:6d}"
-          f"  streaming {s['streaming']}  xruns {d['xruns']}")
+          f"  streaming {s['streaming']}  xruns {d['xruns']}  no ring {s.get('noring', 0)}"
+          f"  pool {s.get('pool_used', 0)}/{s.get('pool', 0)}")
 
 
 def main():
