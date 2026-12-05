@@ -3285,7 +3285,7 @@ int main(void)
         check("pump source 10 is the metronome (no tape before it)", DUCK_METRO == 10 && !strcmp(num, "metro") &&
                                                                      tp_info_par(TP_LSPEED, p)->hi == DUCK_KICK);
         tp_text_par(TP_LSPEED, DUCK_KICK, p, num, unit);
-        check("pump source 11 is a kit's kick, the last", !strcmp(num, "kick"));
+        check("pump source 11 is every kit's kick, the last", !strcmp(num, "kicks"));
         tp_text_par(TP_LSPEED, 8, p, num, unit);
         check("pump source 8 is the conductor", !strcmp(num, "conductor"));
         p[TP_LTYPE] = LT_WOBBLE;

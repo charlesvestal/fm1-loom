@@ -97,7 +97,7 @@ static const char *const TSHAPE_N[5] = {"sine", "saw", "expo", "square", "blip"}
 static const char *const LDEST_N[NLD] = {"synth", "envelope", "filter", "voice", "synth free", "env free", "filter free",
                                          "voice free"};
 static const char *const DUCK_N[DUCK_KICK + 1] = {"track 1", "track 2", "track 3", "track 4", "track 5", "track 6", "track 7",
-                                       "track 8", "conductor", "throws", "metro", "kick"};
+                                       "track 8", "conductor", "throws", "metro", "kicks"};
 static const char *const PLAYER_N[NPL] = {"off", "arp", "strum", "hold", "random"};
 static const char *const ARPSPD_N[NARPSPD] = {"1/4D", "1/4", "1/8D", "1/4T", "1/8", "1/16D", "1/8T", "1/16", "1/16T", "1/32",
                                                "1/32T", "1/64"};
