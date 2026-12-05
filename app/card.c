@@ -335,6 +335,26 @@ int cs_read(FIL *f, const cs_src_t *s, uint32_t f0, uint32_t n, int16_t *out)
     return 0;
 }
 
+uint32_t cs_head_frames(const cs_src_t *s, uint32_t bytes)
+{
+    const uint32_t n = s->fmt == CS_DD4 ? bytes / 512u * s->fps : bytes / (2u * s->ch);
+    return n < s->frames ? n : s->frames;
+}
+
+int cs_head_get(FIL *f, const cs_src_t *s, uint32_t off, uint32_t n, void *out)
+{
+    if (s->fmt == CS_DD4) {                  /* (its sectors as they are; past the file's end, zeros) */
+        UINT got = 0;
+        if (f_lseek(f, s->data + off) != FR_OK || f_read(f, out, n, &got) != FR_OK)
+            return CS_E_IO;
+        for (uint8_t *o = (uint8_t *)out + got; got < n; got++)
+            *o++ = 0;
+        return 0;
+    }
+    const uint32_t bpf2 = 2u * s->ch;
+    return cs_read(f, s, off / bpf2, n / bpf2, (int16_t *)out);
+}
+
 /* ---- packed copies ---- */
 int cs_pack(const char *src, const char *dst, int codec, uint8_t *work)
 {

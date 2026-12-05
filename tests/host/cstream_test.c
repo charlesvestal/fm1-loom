@@ -301,8 +301,8 @@ static int open_src(const char *name, int slot, uint32_t head_max)
     int rc = cs_open(name, s, &f);
     if (rc)
         return rc;
-    head_ns[slot] = s->frames < head_max ? s->frames : head_max;
-    rc = cs_read(&f, s, 0, head_ns[slot], heads[slot]);
+    head_ns[slot] = cs_head_frames(s, cs_head_bytes(s, s->frames < head_max ? s->frames : head_max));
+    rc = cs_head_get(&f, s, 0, cs_head_bytes(s, head_ns[slot]), heads[slot]);   /* (as the flash keeps it) */
     f_close(&f);
     return rc;
 }
@@ -540,6 +540,58 @@ static void checks(void)
         }
         }
         free(w);
+    }
+    /* a head as the kit, slice and tulle read it (cs_head_win: mono, 0 past it) and as a voice with no ring plays it,
+     * for 16-bit and DD4, mono and stereo */
+    {
+        static int16_t ref[20000], dec[20000];
+        static uint8_t work[2560] __attribute__((aligned(4)));
+        for (int u = 0; u < 4; u++) {
+            const int ch = 1 + (u & 1), dd4 = u >= 2;
+            const char *path = dd4 ? "HW.L8S" : "HW.WAV";
+            uint32_t sz, bad = 0, badp = 0, n = 0;
+            uint8_t *w = make_wav(CS_S16, ch, 44100, 5000, 0, 0, 0, ref, &sz, 0);
+            CHECK(write_file("HW.WAV", w, sz) == 0);
+            free(w);
+            cs_src_t *s = &srcs[0];
+            FIL f;
+            if (dd4)
+                CHECK(cs_pack("HW.WAV", "HW.L8S", L8S_DD4, work) == 0);
+            CHECK(cs_open(path, s, &f) == 0 && cs_read(&f, s, 0, s->frames, dec) == 0);
+            f_close(&f);
+            CHECK(open_src(path, 0, 3000) == 0);
+            n = head_ns[0];
+            CHECK(n >= 3000 && n < s->frames && (!dd4 || n % s->fps == 0));
+            for (uint32_t w0 = 0; w0 < s->frames + 64u; w0 += 32u) {
+                int16_t o[33];
+                cs_head_win(s, heads[0], n, w0, o);
+                for (uint32_t k = 0; k < 33u; k++) {
+                    const uint32_t i = w0 + k;
+                    const int e = i >= n ? 0 : ch == 2 ? (dec[i * 2] + dec[i * 2 + 1]) >> 1 : dec[i];
+                    bad += o[k] != e;
+                }
+            }
+            {                                    /* (no ring: the head alone) */
+                cs_stream_t st;
+                memset(&st, 0, sizeof st);
+                cs_start(&st, s, heads[0], n, 0, s->frames, 0, 0);
+                uint32_t pos = 0, done = 0;
+                float fr = 0.0f, l[64], r[64];
+                while (pos + 1u < n) {
+                    const uint32_t p0 = pos;
+                    const int k = cs_play(&st, &pos, &fr, 1.0f, l, r, 64, 0);
+                    for (int j = 0; j < k && p0 + (uint32_t)j + 1u < n; j++, done++)
+                        badp += fabsf(l[j] - dec[(p0 + (uint32_t)j) * ch] / 32768.0f) > 1e-6f ||
+                                fabsf(r[j] - dec[(p0 + (uint32_t)j) * ch + (uint32_t)(ch - 1)] / 32768.0f) > 1e-6f;
+                    if (k < 64)
+                        break;
+                }
+                CHECK(done + 1u >= n - 1u);
+            }
+            printf("  head %s %s: %u frames, window %u wrong, played %u wrong\n", dd4 ? "dd4" : "16-bit",
+                   ch == 2 ? "stereo" : "mono", n, bad, badp);
+            CHECK(bad == 0 && badp == 0);
+        }
     }
     /* fragments: two files written in turns are in pieces; few pieces play, too many are refused */
     {

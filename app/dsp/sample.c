@@ -3,6 +3,9 @@
  * standard IMA one (IMA Digital Audio Focus and Technical Working Groups, "Recommended Practices for Enhancing
  * Digital Audio Compatibility in Multimedia Systems", 1992), run a block at a time from the block's checkpoint. */
 #include "sample.h"
+#if FM1B_SD
+#include "cstream.h"
+#endif
 /* the factory set built in: the host simulator, the DSP tests and the emulator (no flash to fit); on the FM-1 its
  * rows are empty since 0.8 and play the bank's entries of the factory set (the installer puts them there) */
 #if defined(PLAT_HOST) && !defined(SMP_FACT_MOVED)
@@ -227,9 +230,14 @@ void smp_fill(smp_cache_t *c, const smp_t *s, int32_t w)
     if (n > SMP_WIN + 1u)
         n = SMP_WIN + 1u;
 #if FM1B_SD
-    if (!s->ck) {                                    /* no checkpoints: a card sample, not ADPCM (silence) */
-        n = 0;
-    } else
+    if (!s->ck) {                                    /* no checkpoints: a card sample, from its start in flash (silence
+                                                       * past it: a short one is there whole, cstore.c) */
+        const cs_ent_t *e = (const cs_ent_t *)(const void *)s->adp2;
+        cs_head_win(&e->src, cs_ent_head(e), e->head_n < s->n ? e->head_n : s->n, (uint32_t)w, c->b);
+        c->w = w;
+        c->s = s;
+        return;
+    }
 #endif
     if (c->s == s && w == c->w + SMP_WIN && n) {     /* the next window: on from where the last one stopped (its
                                                        * last sample is this one's first) */

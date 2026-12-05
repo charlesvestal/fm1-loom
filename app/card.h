@@ -33,6 +33,12 @@ int cs_open(const char *path, cs_src_t *s, FIL *keep);
 /* n of the file's frames from f0, as int16 (ch each), into out: 0 or CS_E_IO */
 int cs_read(FIL *f, const cs_src_t *s, uint32_t f0, uint32_t n, int16_t *out);
 
+/* a head kept in flash (cstream.h cs_head_bytes): the frames `bytes` of it hold (the file's at most), and its bytes
+ * [off, off + n) read into out (DD4: the file's sectors as they are, so off and n whole sectors; else int16 frames,
+ * so whole frames). 0 or CS_E_IO */
+uint32_t cs_head_frames(const cs_src_t *s, uint32_t bytes);
+int cs_head_get(FIL *f, const cs_src_t *s, uint32_t off, uint32_t n, void *out);
+
 /* fill the rings: the most urgent stream first (the least time to its ring's end at the speed it plays), up to
  * max_sec sectors read in all. The sectors read, or CS_E_IO (a stream's read failed: it runs dry, the others go on
  * at the next call) */

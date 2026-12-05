@@ -107,13 +107,16 @@ extern const int16_t cs_dd4_lut[64][16];
  * sector's frames skip .. skip + n - 1. The pump writes a tile only once the voice is past the one it replaces. The
  * ring 4 times as long as its frames would be as int16, and every sector read whole */
 #define CS_TILES 31
+typedef struct {                         /* a DD4 block decoded (from the ring's tiles or the head) */
+    uint32_t gen;                        /* the start it is for */
+    uint32_t L0;                         /* the way's frames L0 .. L0 + n - 1 are blk[(off ..) * 2] */
+    uint16_t n, off;
+    int16_t blk[64];                     /* both channels (a mono one twice) */
+} cs_blk_t;
 typedef struct {
     uint32_t L0[CS_TILES];
     uint16_t skip[CS_TILES], n[CS_TILES];
-    uint32_t bgen;                       /* the start the block below is for */
-    uint32_t bL0;                        /* the way's frames bL0 .. bL0 + bn - 1 are blk[(boff ..) * 2] */
-    uint16_t bn, boff;
-    int16_t blk[64];                     /* one block decoded, both channels (a mono one twice) */
+    cs_blk_t b;                          /* the voice's block */
     uint32_t steps;                      /* (the test's: frames decoded) */
 } cs_tiles_t;
 _Static_assert(sizeof(cs_tiles_t) <= 512, "cs_tiles_t: one sector");
@@ -130,6 +133,16 @@ static inline uint32_t cs_cap_of(const cs_src_t *src, uint32_t bytes)
     }
     return bytes / 2u / src->ch;
 }
+
+/* a head of n frames as it is kept: a DD4 sample's as its sectors (n a multiple of fps, or the file's end), any other's
+ * as int16 frames */
+static inline uint32_t cs_head_bytes(const cs_src_t *s, uint32_t n)
+{
+    return s->fmt == CS_DD4 ? (n + s->fps - 1u) / s->fps * 512u : n * 2u * s->ch;
+}
+/* (the audio render) frames [w, w + 33) of a head of head_n frames as one channel (a stereo one's two at half), 0 past
+ * it: a sample engine's window (dsp/sample.c smp_fill) */
+void cs_head_win(const cs_src_t *s, const int16_t *head, uint32_t head_n, uint32_t w, int16_t *o);
 
 static inline uint32_t cs_file_frame(const cs_stream_t *st, uint32_t L)
 {

@@ -25,6 +25,24 @@ def check(path, t0, t1):
           ('  ok' if ok else 'FAIL', path, t0, t1, db.min(), db.max(), f[0], f[1], ratio))
     return ok
 
+def level(path, t0, t1):
+    w = wave.open(path)
+    r = w.getframerate()
+    x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).reshape(-1, w.getnchannels()).astype(float) / 32768
+    seg = x[int(t0 * r):int(t1 * r)].sum(1)
+    e = np.sqrt((seg[:len(seg) // 256 * 256].reshape(-1, 256) ** 2).mean(1))
+    return 20 * np.log10(e + 1e-9)
+
+def kit(path, whole):
+    # the hit sounds from 0.1 to 0.7 s steadily (kept whole), or only at its start (its start alone: 25 dB down after,
+    # the key's sends ringing)
+    early, late = level(path, 0.0, 0.03), level(path, 0.1, 0.7)
+    ok = early.max() > -60 and ((late.min() > -60 and late.max() - late.min() < 3.0) if whole else late.max() < early.max() - 25)
+    print('%s %s: start %.1f dB, 0.1 .. 0.7 s %.1f .. %.1f dB (%s)' % ('  ok' if ok else 'FAIL', path, early.max(),
+          late.min(), late.max(), 'whole' if whole else 'its start alone'))
+    return ok
+
 d = sys.argv[1]
 ok = check(d + '/card_pad.wav', 0.1, 2.9) & check(d + '/card_loop.wav', 0.1, 2.0) & check(d + '/card_dd4.wav', 0.1, 2.9)
+ok &= kit(d + '/card_kit.wav', True) & kit(d + '/card_kit16.wav', False)
 sys.exit(0 if ok else 1)

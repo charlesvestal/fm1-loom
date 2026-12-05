@@ -23,8 +23,11 @@ simulator, before the first card arrives. Nothing here has run on an FM-1.
 
 A sample on the card plays from two places:
 
-- **Its start**, at least 30 ms as 16-bit frames (to the end of its flash sectors: a short sample whole), kept in the
-  user bank's flash, which the audio interrupt can read at any time. A note starts at once from it.
+- **Its start**, at least 30 ms (to the end of its flash sectors), kept in the user bank's flash, which the audio
+  interrupt can read at any time. A note starts at once from it. A DD4 copy's start is its DD4 sectors as the card
+  has them (one flash sector holds 142 ms of mono, 71 ms of stereo); any other is 16-bit frames (41 ms mono, 22 ms
+  stereo a flash sector). A sample of 48 KB or less (`CSE_WHOLE_KB`) is kept whole when there is room: as DD4 that
+  is 1.9 s of mono or 0.96 s of stereo, a kit's hit.
 - **A ring** of 16 KB in RAM, taken from the effects pool when the note starts, filled from the card by the main
   loop while the start plays, and then ahead of the voice. The ring goes back to the pool when the note ends.
 
@@ -36,6 +39,7 @@ interrupt never waits: a frame not there yet plays as silence and is counted (a 
 | `app/dsp/cstream.c` | the audio render (either core) | a voice's frames from the start or the ring, at any pitch (forward), loops, mono or stereo |
 | `app/card.c` | the main loop | a WAV's header (8, 16, 24, 32-bit PCM, 32-bit float; a smpl loop); its sectors from FatFs's fast seek, so a stream never reads the FAT; the pump that fills the rings, the most urgent first |
 | `app/cstore.c` | the main loop | the user slots: each one's entry in the bank's flash (path, size and date, sectors, start); read at boot, checked against the card when it starts |
+| `app/dsp/sample.c` `smp_fill` | the audio render | the kit's sample model, slice and tulle on a card sample: its start from flash, mono (`cs_head_win`), silence past it; a sample kept whole plays to its end, even with the card out |
 | `app/dsp/synth.c` `smp_card_run` | the audio render | the sample engine on a card sample: one-shot and reverse play once forward, loop and pingpong go round the loop (no crossfade yet); stereo |
 | `tests/host/cstream_test.c` | the computer | the checks, and a model of the FM-1's time |
 | `tests/card/` | the computer | the card build in the simulator: a FAT image with test WAVs, `card.xy`, the recordings checked (`tests/card/run.sh`) |
@@ -186,8 +190,9 @@ main loop draws; packed samples on the card, lossless and 4:1 ADPCM, chosen per 
 1. Done: the card build (`./build.sh --card`), the start cache, card samples on the sample engine.
 2. The browser: folders, names sorted a page at a time, preview, a sample's length, rate and channels; loading into
    a slot from it (`cse_load`).
-3. The rest of the engines that read samples: slice, the kit's sample model, tulle's texture (ADPCM paths: silent on
-   a card sample now); the sample's picture (from its start, or peaks kept in its entry).
+3. The rest of the engines that read samples. Done: they play a card sample's start from flash (`smp_fill`), so the
+   kit's sample model plays a hit kept whole. Next: slices streamed with each slice's start in flash; tulle's grains
+   from a streamed window around its position; the sample's picture (peaks kept in its entry).
 4. The breaks, the bowl's texture and user wavetables as files on the card.
 5. Projects as files on the card (slots 2 and 3 now share the 12 sectors with slot 1).
 6. The screen put off while a stream runs short, if the first card's numbers ask for it.

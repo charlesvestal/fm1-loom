@@ -5,8 +5,9 @@
  * delivers the rest (dsp/cstream.h, card.c; docs/card/STREAMING.md).
  *
  * An entry (cstream.h cs_ent_t) a slot, in whole sectors of one window: its header (the file's path, its identity, its
- * cs_src_t: where its frames lie on the card) in the first 512 bytes, then its start, CSE_HEAD_MS or more as int16 (to
- * its sectors' end: a short sample whole). Written in order: the sectors erased, the start, the header, its magic last
+ * cs_src_t: where its frames lie on the card) in the first 512 bytes, then its start, CSE_HEAD_MS or more (to its
+ * sectors' end), as the packed file's DD4 sectors or as int16 frames; a sample of CSE_WHOLE_KB or less whole, room
+ * allowing. Written in order: the sectors erased, the start, the header, its magic last
  * (the commit); an entry replaced is marked dead (a word programmed to 0, no erase) once its successor is committed.
  * No sector of the second window may carry an update record's mark ("AT" at 0xF06, plat.h): a frame that would put it
  * there is changed by one step (inaudible).
@@ -21,6 +22,11 @@
 #define CSE_NSEC (SMP_BANK_SIZE / CSE_SEC)
 #ifndef CSE_HEAD_MS
 #define CSE_HEAD_MS 30u                         /* a start's length at least (docs/card/STREAMING.md) */
+#endif
+#ifndef CSE_WHOLE_KB
+#define CSE_WHOLE_KB 48u                        /* a sample this short kept whole (a kit's hit: 1.9 s mono in DD4, 0.96 s
+                                                 * stereo; 0.27 s stereo 16-bit), so the kit, slice and tulle play it all
+                                                 * from flash */
 #endif
 #define CSE_E_FULL -8                           /* no room in the windows for the start */
 #define CSE_E_RATE -9                           /* its rate outside 4000 .. 65535 Hz */
@@ -49,7 +55,8 @@ static int ent_ok(const cs_ent_t *e, int k)
         return 0;
     if (s->ch < 1 || s->ch > 2 || s->fmt < CS_U8 || s->fmt > CS_DD4 || (s->fmt == CS_DD4 && s->fps != CS_DD4_FPS(s->ch)) || s->nrun < 1 || s->nrun > CS_RUNS ||
         s->rate < SMP_RATE_MIN || s->rate > 65535u || !s->frames || e->head_n > s->frames ||
-        CS_ENT_HEAD + e->head_n * s->ch * 2u > (uint32_t)e->nsec * CSE_SEC)
+        CS_ENT_HEAD + cs_head_bytes(s, e->head_n) > (uint32_t)e->nsec * CSE_SEC ||
+        (s->fmt == CS_DD4 && e->head_n % s->fps && e->head_n != s->frames))
         return 0;
     for (int j = 0; j < CS_PATH; j++)
         if (!e->path[j])
@@ -85,7 +92,8 @@ static void put(int j)
     }
     memset(&t, 0, sizeof t);
     t.adp2 = (const uint8_t *)e;
-    t.n = cse_here >> j & 1u ? e->src.frames : 0u;
+    t.n = cse_here >> j & 1u || e->head_n >= e->src.frames ? e->src.frames : 0u;   /* (one kept whole plays without the
+                                                                                     * card) */
     t.split = t.n;
     if (e->src.le != CS_NO_LOOP) {
         t.ls = e->src.ls;
@@ -216,11 +224,11 @@ int cse_load(int j, const char *path, int codec)
     static cs_ent_t h;                          /* (the header, staged: RAM for the flash write) */
     static char packed[64];
     const char *orig = path;
-    int16_t buf[128];
+    static uint8_t buf[512] __attribute__((aligned(4)));
     FIL f;
     FILINFO fi;
     int rc, k;
-    uint32_t want, nsec, head_n, bpf2;
+    uint32_t want, nsec, nmin, head_n, hb;
     if (j < 0 || j >= SMP_NUSER)
         return CS_E_IO;
     if (len_of(path) >= CS_PATH)
@@ -250,14 +258,13 @@ int cse_load(int j, const char *path, int codec)
         f_close(&f);
         return CS_E_IO;
     }
-    bpf2 = h.src.ch * 2u;
     want = h.src.rate * CSE_HEAD_MS / 1000u;
     if (want > h.src.frames)
         want = h.src.frames;
-    nsec = (CS_ENT_HEAD + want * bpf2 + CSE_SEC - 1u) / CSE_SEC;
-    head_n = (nsec * CSE_SEC - CS_ENT_HEAD) / bpf2;   /* (to the sectors' end) */
-    if (head_n > h.src.frames)
-        head_n = h.src.frames;
+    nmin = (CS_ENT_HEAD + cs_head_bytes(&h.src, want) + CSE_SEC - 1u) / CSE_SEC;
+    nsec = (CS_ENT_HEAD + cs_head_bytes(&h.src, h.src.frames) + CSE_SEC - 1u) / CSE_SEC;
+    if (cs_head_bytes(&h.src, h.src.frames) > CSE_WHOLE_KB * 1024u)
+        nsec = nmin;                            /* (a long one: its start) */
     k = alloc((int)nsec);
     if (k < 0 && cse_slot[j]) {                 /* (no room beside the slot's own: it goes first) */
         kill(cse_slot[j], ent_sec(cse_slot[j]));
@@ -265,29 +272,33 @@ int cse_load(int j, const char *path, int codec)
         put(j);
         k = alloc((int)nsec);
     }
+    if (k < 0 && nsec > nmin)                   /* (no room for it whole: its start) */
+        k = alloc((int)(nsec = nmin));
     if (k < 0) {
         f_close(&f);
         return CSE_E_FULL;
     }
+    head_n = cs_head_frames(&h.src, nsec * CSE_SEC - CS_ENT_HEAD);   /* (to the sectors' end) */
+    hb = cs_head_bytes(&h.src, head_n);
     streams_off(k, (int)nsec);
     for (uint32_t s = 0; s < nsec; s++)
         if (plat_data_erase(sec_off(k + (int)s))) {
             f_close(&f);
             return CSE_E_FLASH;
         }
-    /* the start, a buffer at a time */
+    /* the start, a buffer at a time (DD4: a sector, as the file has it; else int16 frames) */
     {
-        const uint32_t per = (uint32_t)(sizeof buf / sizeof buf[0]) / h.src.ch;
+        const uint32_t per = h.src.fmt == CS_DD4 ? 512u : 512u / (2u * h.src.ch) * (2u * h.src.ch);
         uint32_t at = sec_off(k) + CS_ENT_HEAD;
-        for (uint32_t f0 = 0; f0 < head_n; f0 += per) {
-            const uint32_t n = head_n - f0 < per ? head_n - f0 : per, bytes = n * bpf2;
-            if ((rc = cs_read(&f, &h.src, f0, n, buf)) != 0) {
+        for (uint32_t b0 = 0; b0 < hb; b0 += per) {
+            const uint32_t bytes = hb - b0 < per ? hb - b0 : per;
+            if ((rc = cs_head_get(&f, &h.src, b0, bytes, buf)) != 0) {
                 f_close(&f);
                 return rc;
             }
-            for (uint32_t b = 0; b < bytes; b += 2)   /* (no update record's mark: plat.h) */
-                if (((at + b) & (CSE_SEC - 1u)) == 0xF06u && buf[b / 2] == 0x5441)
-                    buf[b / 2] = 0x5440;
+            for (uint32_t b = 0; b + 1u < bytes; b++)   /* (no update record's mark: plat.h; DD4: one code a step) */
+                if (((at + b) & (CSE_SEC - 1u)) == 0xF06u && buf[b] == 0x41 && buf[b + 1] == 0x54)
+                    buf[b] = 0x40;
             if (plat_data_write(at, buf, bytes)) {
                 f_close(&f);
                 return CSE_E_FLASH;

@@ -2071,6 +2071,8 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, 
         cs_start(st, &e->src, cs_ent_head(e), e->head_n, s0, s1, loop ? (uint32_t)c->ex[3] : 0u,
                  loop ? (uint32_t)c->ex[4] : 0u);
         st->cap = st->ring ? cs_cap_of(&e->src, (uint32_t)cs_nb[v->vi % NVOICE] * EFX_INS_N * 2u) : 0u;
+        if (st->cap && e->src.fmt == CS_DD4)
+            cs_tiles(st)->b.gen = st->gen - 1u;  /* (the ring's block: none yet) */
         pos = s0;
         fr = 0.0f;
     }
@@ -2140,6 +2142,8 @@ void synth_cs_rings(synth_t *s)
                 cs_nb[i] = (uint8_t)nb;
                 st->ring = efx_pool[k];
                 st->cap = cs_cap_of(st->src, (uint32_t)nb * EFX_INS_N * 2u);
+                if (st->src->fmt == CS_DD4)
+                    cs_tiles(st)->b.gen = st->gen - 1u;
             }
         }
     }

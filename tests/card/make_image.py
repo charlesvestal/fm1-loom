@@ -32,11 +32,12 @@ def main(out):
         wav(os.path.join(d, 'float.wav'), 44100, 2, 32, 44100, (220.0, 550.0), fmt=3)
         wav(os.path.join(d, 'blip.wav'), 22050, 1, 16, 400, (1000.0,))
         wav(os.path.join(d, 'loop.wav'), 44100, 2, 16, 44100, (440.0, 660.0), smpl=(4410, 44100))
+        wav(os.path.join(d, 'hit.wav'), 44100, 1, 16, 35280, (220.0,))   # (0.8 s: whole in flash as DD4)
         with open(out, 'wb') as f:
             f.truncate(64 << 20)
         subprocess.run(['mformat', '-i', out, '-F', '-v', 'LOOMCARD', '::'], check=True)
         subprocess.run(['mmd', '-i', out, '::/LOOM'], check=True)
-        for n in ('pad.wav', 'tone24.wav', 'float.wav', 'blip.wav', 'loop.wav'):
+        for n in ('pad.wav', 'tone24.wav', 'float.wav', 'blip.wav', 'loop.wav', 'hit.wav'):
             subprocess.run(['mcopy', '-i', out, os.path.join(d, n), '::/LOOM/' + n], check=True)
 
 if __name__ == '__main__':

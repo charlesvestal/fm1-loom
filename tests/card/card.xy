@@ -70,3 +70,33 @@ cardcheck
 expect cardslot 1 132300
 cardclear 2
 expect cardslot 2 0
+# the kit's sample model on card slots: hit.wav (0.8 s) as DD4 is kept whole in flash and plays to its end (slot 9);
+# as 16-bit it is too long to keep whole (70 KB): its start alone, then silence (slot 10)
+cardload 9 3:/LOOM/hit.wav
+expect cardslot 9 35280
+cardload 10 /LOOM/hit.wav
+expect cardslot 10 35280
+spin ALGO -2
+expect trk 1
+param 1 d11.model 10
+param 1 d11.k1 25
+param 1 d11.k2 64
+param 1 d11.k3 0
+param 1 d11.k4 0
+param 1 d11.hold 127
+param 1 d11.decay 127
+wait 60
+wav card_kit.wav
+key b10 down
+wait 1000
+key b10 up
+wait 100
+wavstop
+param 1 d11.k1 26
+wait 60
+wav card_kit16.wav
+key b10 down
+wait 1000
+key b10 up
+wait 100
+wavstop

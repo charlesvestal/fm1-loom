@@ -395,9 +395,50 @@ const int16_t cs_dd4_lut[64][16] = {
 
 static inline int cs_c16(int v) { return v > 32767 ? 32767 : v < -32768 ? -32768 : v; }
 
-/* the block holding the way's frame L (L < hi) decoded into the stream's block (cs_tiles_t blk): 1, or 0 not there */
-static int cs_dd4_fill(cs_stream_t *st, uint32_t L, uint32_t hi)
+/* a DD4 block (one channel's 18 bytes) into o[0], o[2] ... (32 samples) */
+static inline void cs_dd4_dec(const uint8_t *in, int16_t *o)
 {
+    int s1 = (int16_t)(in[0] | in[1] << 8), s2 = s1;
+    const int16_t *m = cs_dd4_lut[((s1 << 3) & 0x38) | (in[2] >> 5)];
+    const int pr = in[2] >> 4 & 1;
+    o[0] = (int16_t)s1;
+    int code = in[2] & 15;
+    for (int k = 1; k < 32; k++) {
+        if (k >= 2)
+            code = k & 1 ? in[2 + (k >> 1)] & 15 : in[2 + (k >> 1)] >> 4;
+        const int p = pr ? 2 * s1 - s2 : s1;
+        s2 = s1;
+        s1 = cs_c16(p + m[code]);
+        o[k * 2] = (int16_t)s1;
+    }
+}
+/* the block of sector sec's frame j (from the sector's start) into blk, both channels (a mono one twice) */
+static void cs_dd4_blk(const uint8_t *sec, uint32_t j, int ch, int16_t *blk)
+{
+    for (int c = 0; c < ch; c++)
+        cs_dd4_dec(sec + ((j >> 5) * (uint32_t)ch + (uint32_t)c) * 18u, blk + c);
+    if (ch == 1)
+        for (int k = 0; k < 32; k++)
+            blk[k * 2 + 1] = blk[k * 2];
+}
+
+/* the block holding the way's frame L into bc: from the head (its file frame f below head_n), else from the ring's
+ * tiles (L < hi). 1, or 0 not there */
+static int cs_dd4_fill(cs_stream_t *st, cs_blk_t *bc, uint32_t L, uint32_t hi)
+{
+    const uint32_t f = cs_file_frame(st, L);
+    if (f < st->head_n) {                        /* (no further than the head's end or the loop's) */
+        const uint32_t fps = st->src->fps, j = f % fps, j0 = j & ~31u, f0 = f - (j - j0);
+        uint32_t top = f0 + 32u < st->head_n ? f0 + 32u : st->head_n;
+        if (st->le != CS_NO_LOOP && top > st->le)
+            top = st->le;
+        cs_dd4_blk((const uint8_t *)(const void *)st->head + f / fps * 512u, j0, st->ch, bc->blk);
+        bc->L0 = L;
+        bc->n = (uint16_t)(top - f);
+        bc->off = (uint16_t)(f - f0);
+        bc->gen = st->gen;
+        return 1;
+    }
     if (L >= hi || L < st->base || !st->ring || !st->cap)
         return 0;
     cs_tiles_t *t = cs_tiles(st);
@@ -410,55 +451,53 @@ static int cs_dd4_fill(cs_stream_t *st, uint32_t L, uint32_t hi)
     const uint32_t sl = q % ns, j = t->skip[sl] + (L - t->L0[sl]), j0 = j & ~31u;
     const uint32_t lo = j0 > t->skip[sl] ? j0 : t->skip[sl], end = t->skip[sl] + t->n[sl];
     const uint32_t hi2 = j0 + 32u < end ? j0 + 32u : end;
-    const uint8_t *b = (const uint8_t *)st->ring + sl * 512u;
-    const int ch = st->ch;
-    for (int c = 0; c < ch; c++) {
-        const uint8_t *in = b + ((j0 >> 5) * (uint32_t)ch + (uint32_t)c) * 18u;
-        int s1 = (int16_t)(in[0] | in[1] << 8), s2 = s1;
-        const int16_t *m = cs_dd4_lut[((s1 << 3) & 0x38) | (in[2] >> 5)];
-        const int pr = in[2] >> 4 & 1;
-        int16_t *o = t->blk + c;
-        o[0] = (int16_t)s1;
-        int code = in[2] & 15;
-        for (int k = 1; k < 32; k++) {
-            if (k >= 2)
-                code = k & 1 ? in[2 + (k >> 1)] & 15 : in[2 + (k >> 1)] >> 4;
-            const int p = pr ? 2 * s1 - s2 : s1;
-            s2 = s1;
-            s1 = cs_c16(p + m[code]);
-            o[k * 2] = (int16_t)s1;
-        }
-    }
-    if (ch == 1)
-        for (int k = 0; k < 32; k++)
-            t->blk[k * 2 + 1] = t->blk[k * 2];
+    cs_dd4_blk((const uint8_t *)st->ring + sl * 512u, j0, st->ch, bc->blk);
     t->steps += 32u;
-    t->bL0 = t->L0[sl] + (lo - t->skip[sl]);
-    t->bn = (uint16_t)(hi2 - lo);
-    t->boff = (uint16_t)(lo - j0);
-    t->bgen = st->gen;
+    bc->L0 = t->L0[sl] + (lo - t->skip[sl]);
+    bc->n = (uint16_t)(hi2 - lo);
+    bc->off = (uint16_t)(lo - j0);
+    bc->gen = st->gen;
     return 1;
 }
 
 /* a CS_DD4 stream's frame L: 1, or 0 not there */
-static int cs_get_dd4(cs_stream_t *st, uint32_t L, uint32_t hi, int16_t *o)
+static int cs_get_dd4(cs_stream_t *st, cs_blk_t *bc, uint32_t L, uint32_t hi, int16_t *o)
 {
-    const uint32_t f = cs_file_frame(st, L);
-    if (f < st->head_n) {
-        const int16_t *p = st->head + f * st->ch;
-        o[0] = p[0];
-        o[1] = st->ch == 2 ? p[1] : p[0];
-        return 1;
-    }
-    if (!st->ring || !st->cap)           /* (no ring: the head alone) */
+    if (!(bc->gen == st->gen && L - bc->L0 < bc->n) && !cs_dd4_fill(st, bc, L, hi))
         return 0;
-    cs_tiles_t *t = cs_tiles(st);
-    if (!(t->bgen == st->gen && L - t->bL0 < t->bn) && !cs_dd4_fill(st, L, hi))
-        return 0;
-    const int16_t *p = t->blk + (L - t->bL0 + t->boff) * 2u;
+    const int16_t *p = bc->blk + (L - bc->L0 + bc->off) * 2u;
     o[0] = p[0];
     o[1] = p[1];
     return 1;
+}
+
+void cs_head_win(const cs_src_t *s, const int16_t *head, uint32_t head_n, uint32_t w, int16_t *o)
+{
+    uint32_t k = 0;
+    if (s->fmt == CS_DD4) {
+        int16_t blk[64];
+        const uint32_t fps = s->fps;
+        if (w < head_n) {
+            const uint32_t j = w % fps;
+            cs_dd4_blk((const uint8_t *)(const void *)head + w / fps * 512u, j & ~31u, s->ch, blk);
+            for (; k < 32u && w + k < head_n; k++)
+                o[k] = (int16_t)((blk[k * 2] + blk[k * 2 + 1]) >> 1);
+            if (k == 32u && w + 32u < head_n) {  /* (the next block's first: its own first bytes) */
+                const uint32_t f = w + 32u, jj = f % fps;
+                const uint8_t *in = (const uint8_t *)(const void *)head + f / fps * 512u + (jj >> 5) * s->ch * 18u;
+                int v = (int16_t)(in[0] | in[1] << 8);
+                if (s->ch == 2)
+                    v = (v + (int16_t)(in[18] | in[19] << 8)) >> 1;
+                o[k++] = (int16_t)v;
+            }
+        }
+    } else {
+        const int16_t *p = head + w * s->ch;
+        for (; k < 33u && w + k < head_n; k++, p += s->ch)
+            o[k] = s->ch == 2 ? (int16_t)((p[0] + p[1]) >> 1) : p[0];
+    }
+    for (; k < 33u; k++)
+        o[k] = 0;
 }
 
 int cs_play(cs_stream_t *st, uint32_t *pos, float *fr, float inc, float *l, float *r, int m, int peek)
@@ -474,13 +513,17 @@ int cs_play(cs_stream_t *st, uint32_t *pos, float *fr, float inc, float *l, floa
     uint32_t ap = 0xFFFFFFFFu;            /* the frame a and b are for (a step of none keeps both) */
     int adry = 0;
     const int dd4 = st->src->fmt == CS_DD4;
+    cs_blk_t own;                         /* (no ring: the voice's block for this call, from the head) */
+    cs_blk_t *bc = &own;
+    own.gen = st->gen - 1u;
+    if (dd4 && st->ring && st->cap)
+        bc = &cs_tiles(st)->b;
     for (; k < m && p < end; k++) {
-        if (dd4 && st->ring && st->cap) {                /* (DD4: straight from the block decoded, while it lasts) */
-            const cs_tiles_t *t = cs_tiles(st);
-            if (t->bgen == st->gen && p - t->bL0 < t->bn && p + 1u - t->bL0 < t->bn && p + 1u < end &&
-                cs_file_frame(st, p) >= st->head_n) {
-                const uint32_t lo = t->bL0, top = t->bL0 + t->bn;
-                const int16_t *B = t->blk + (uint32_t)t->boff * 2u;
+        if (dd4) {                                       /* (DD4: straight from the block decoded, while it lasts) */
+            const cs_blk_t *t = bc;
+            if (t->gen == st->gen && p - t->L0 < t->n && p + 1u - t->L0 < t->n && p + 1u < end) {
+                const uint32_t lo = t->L0, top = t->L0 + t->n;
+                const int16_t *B = t->blk + (uint32_t)t->off * 2u;
                 while (k < m && p + 1u < top && p >= lo) {
                     const int16_t *pa = B + (p - lo) * 2u;
                     const float x0 = (float)pa[0] + (float)(pa[2] - pa[0]) * f;
@@ -507,7 +550,7 @@ int cs_play(cs_stream_t *st, uint32_t *pos, float *fr, float inc, float *l, floa
             if (have == p) {
                 a[0] = b[0];
                 a[1] = b[1];
-            } else if (!(dd4 ? cs_get_dd4(st, p, hi, a) : cs_get(st, p, hi, a))) {
+            } else if (!(dd4 ? cs_get_dd4(st, bc, p, hi, a) : cs_get(st, p, hi, a))) {
                 a[0] = a[1] = 0;
                 adry = 1;
             }
@@ -515,7 +558,7 @@ int cs_play(cs_stream_t *st, uint32_t *pos, float *fr, float inc, float *l, floa
             have = p + 1u;
             if (p + 1u >= end) {
                 b[0] = b[1] = 0;
-            } else if (!(dd4 ? cs_get_dd4(st, p + 1u, hi, b) : cs_get(st, p + 1u, hi, b))) {
+            } else if (!(dd4 ? cs_get_dd4(st, bc, p + 1u, hi, b) : cs_get(st, p + 1u, hi, b))) {
                 b[0] = b[1] = 0;
                 have = 0xFFFFFFFFu;
             }
