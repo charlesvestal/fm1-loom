@@ -2926,7 +2926,7 @@ static void arp_fire(seq_t *s, int t, const seq_sink_t *o)
     player_note_on(s, t, note, pl->arp_vel ? pl->arp_vel : 100, glide >= 2 ? 120 : glide == 1 ? 30 : 0,
                    TAG_ARP | (uint32_t)note, o);
     pl->arp_note = (uint8_t)note;
-    gate = len >= 2 ? P / 10u * 9u : len == 1 ? P / 2u : P / 4u;   /* long 90 %, medium 50 %, short 25 % */
+    gate = P / 127u * (uint32_t)(len < ARP_GATE_LO ? ARP_GATE_LO : len > 127 ? 127 : len);   /* 5..100 % of the period */
     pl->arp_to_off = live_less(s, carry + gate);
     pl->arp_to_next = live_less(s, carry + P);
 }

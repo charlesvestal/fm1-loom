@@ -1,0 +1,24 @@
+# a format 37 project, from before the arp's gate (format 38: its length short / medium / long, 0..2, became a gate
+# 6..127; project.c arp_gate): saved by that build (2bae88e), for the migration's test (tests/scenarios/migrate37.xy).
+# Track 1's arp short, track 2's long with a lock on medium at step 5, track 3 a random player with late % at 2 (kept),
+# track 4 no player; track 5 a slice track with slice points of its own (a lane that holds no locks: left alone).
+# Run by a format 37 build: its loom_host tests/fixtures/make_v37.xy
+wait 300
+samples build/gen/cuts_bank.bin
+bpm 101
+param 1 player 1
+param 1 ap1 0
+param 2 player 1
+param 2 ap1 2
+notes 2 1 1 0.5 100 C3
+notes 2 1 5 0.5 100 E3
+lock 2 1 5 ap1 1
+param 3 player 4
+param 3 ap1 2
+param 5 0 7
+param 5 1 18
+cuts 5 even 4
+cuts 5 move 1 3000
+wait 40
+projsave 1 v37_test
+storesave tests/fixtures/store_v37.bin

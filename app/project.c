@@ -150,6 +150,8 @@ static int dl_time(int t, int p)
            (p == TP_I1 && proj.trk[t].par[TP_ITYPE] == EF_DELAY);
 }
 /* before 33: no 1/4D, the slowest now (every speed one further) */
+/* before 38 the arp's length was short / medium / long (0..2: 25, 50, 90 % of its period): the gate nearest each */
+static uint8_t arp_gate(uint8_t v) { return v == LOCK_NONE ? v : v >= 2u ? 114u : v == 1u ? 64u : 32u; }
 static uint8_t arp_up(uint8_t v) { return v == LOCK_NONE ? v : v >= NARPSPD - 1u ? (uint8_t)(NARPSPD - 1u) : (uint8_t)(v + 1u); }
 /* before 28 (presets 17) a track had a character (slot 1 now: its types the catalog's first, numbered as there) and an
  * insert (slot 2: tremolo, univibe, rat, autowah as they were, wet: mix 127; juno and rumble with their mix the slot's;
@@ -577,6 +579,8 @@ static int settings_valid(settings_t *s)
         if (t < NTRK)
             for (k = 0; k < NTP; k++) {
                 const tp_info_t *i = tp_info_par(k, p);   /* the ranges depend on the player and LFO type */
+                if (k == TP_AP1 && s->format < 38u && p[TP_PLAYER] == PL_ARP)
+                    continue;                             /* (the arp's length before its gate: project_load's arp_gate) */
                 if (i && (p[k] < i->lo || p[k] > i->hi))
                     p[k] = i->def;
             }
@@ -1188,6 +1192,11 @@ int project_load(int slot)
             if (dl_time(MODT_MST, MS_CAMT))
                 proj.master[MS_CAMT] = dl_old(proj.master[MS_CAMT]);
         }
+        if (load_format < 38u)                        /* (before 38 the arp's length one of three: settings_valid
+                                                       * left it) */
+            for (int t = 0; t < NTRK; t++)
+                if (proj.trk[t].par[TP_PLAYER] % NPL == PL_ARP)
+                    proj.trk[t].par[TP_AP1] = arp_gate(proj.trk[t].par[TP_AP1]);
         if (load_format < 33u)                        /* (before 33 no 1/4D: every speed one further) */
             for (int t = 0; t < NTRK; t++)
                 if (proj.trk[t].par[TP_PLAYER] % NPL == PL_ARP)
@@ -1256,6 +1265,13 @@ int project_load(int slot)
             if (L->used && L->param < NTP && dl_time(t, L->param))
                 for (int i = 0; i < PAGE_STEPS; i++)
                     L->val[i] = L->val[i] == LOCK_NONE ? L->val[i] : dl_old(L->val[i]);
+        }
+    if (load_format < 38u)                            /* (the arp's length's locks and motion too: above) */
+        for (int k = 0; k < NLANE; k++) {
+            lane_t *L = &pats.lane[k];
+            if (L->used && L->param == TP_AP1 && L->trk < NTRK && proj.trk[L->trk].par[TP_PLAYER] % NPL == PL_ARP)
+                for (int i = 0; i < PAGE_STEPS; i++)
+                    L->val[i] = arp_gate(L->val[i]);
         }
     if (load_format < 33u)                            /* (the arp speeds' locks and motion too: above) */
         for (int k = 0; k < NLANE; k++) {

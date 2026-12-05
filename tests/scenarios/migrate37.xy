@@ -1,0 +1,32 @@
+# a format 37 project (tests/fixtures/make_v37.xy: the arp's length short / medium / long) to the arp's gate (format
+# 38): short 25 %, medium 50 %, long 90 % and a lock the same way; a random player's late % as it was; a track's own slice points
+# (a lane without locks) as they were; a track with no player: the gate from its default when the arp is chosen; saved again as format 38 and loaded the same
+samples build/gen/cuts_bank.bin
+storeload tests/fixtures/store_v37.bin
+reboot
+wait 400
+expect tempo 101
+expect par1.ap1 32
+expect par2.ap1 114
+expect lock 2 1 5 ap1 64
+expect par3.ap1 2
+expect par4.ap1 0
+expect cutsrc 5 track
+expect cut 5 1 750
+projsave 1 v37_test
+reboot
+wait 400
+expect par1.ap1 32
+expect par2.ap1 114
+expect lock 2 1 5 ap1 64
+expect par3.ap1 2
+expect par4.ap1 0
+expect cutsrc 5 track
+expect cut 5 1 750
+track 4
+tap ARP
+expect page Players
+turn K1 1
+expect par4.player 1
+expect par4.ap1 64
+expect par4.p1 7

@@ -15,7 +15,7 @@ REVIEWED = {
     "app/host.c": {"steps_print": 1, "app_host_cmd": 1,           # (upgrade9, before the clamp)
                    "song_cmd": 3},                                # (rawlane's free place, lanefill)
     "app/pages.c": {"mv_take": 1, "hits_gc": 1},
-    "app/project.c": {"patterns_clamp": 1, "project_load": 3},
+    "app/project.c": {"patterns_clamp": 1, "project_load": 4},   # (the arp gate's, format 38: a track's locks, trk < NTRK; migrate37.xy)
     "app/seq/pattern.c": {
         "patterns_init": 1, "mod_lanes": 1, "mod_lane_find": 1, "lane_find": 1, "lane_alloc": 2, "lane_clear": 1,
         "lane_count": 1, "step_has_lock": 1, "step_tune": 1, "step_tune_own": 1, "step_vel": 1, "step_hit": 1,

@@ -1443,6 +1443,7 @@ static void t_arp(void)
     cur = "arp";
     reset();
     par[0][TP_PLAYER] = PL_ARP;
+    par[0][TP_AP1] = 32;                             /* (gate 25 %) */
     par[0][TP_P1] = 7;                /* 1/16 */
     par[0][TP_P2] = 0;                /* up */
     par[0][TP_P3] = 1;
@@ -1452,7 +1453,7 @@ static void t_arp(void)
     run(4 * L16 - L16 / 2);
     CHECK(count(E_ON, 0) == 4 && on_n(0)->a == 60 && on_n(1)->a == 64 && on_n(2)->a == 67 && on_n(3)->a == 60);
     CHECK(near(on_n(1)->t, L16 + 1, 2) && near(on_n(2)->t, 2 * L16 + 1, 2));
-    CHECK(nth(E_OFF, 0, 0) && near(nth(E_OFF, 0, 0)->t, L16 / 4 + 1, 2));   /* length short: a quarter period */
+    CHECK(nth(E_OFF, 0, 0) && near(nth(E_OFF, 0, 0)->t, L16 * 32 / 127 + 1, 2));   /* gate 32: a quarter period */
     seq_key(&S, 0, 60, 0, 0);
     seq_key(&S, 0, 64, 0, 0);
     seq_key(&S, 0, 67, 0, 0);
@@ -1573,23 +1574,28 @@ static void t_arp(void)
     seq_key(&S, 0, 71, 1, 100);
     run(4 * L16 + 10);
     CHECK(on_n(0)->a == 64 && on_n(1)->a == 60 && on_n(2)->a == 71 && on_n(3)->a == 67);
-    /* page 2: length long = 90 % of the period, glide high = 120 ms, stereo wide = +-60 alternating */
+    /* page 2: gate 114 = 90 % of the period, glide high = 120 ms, stereo wide = +-60 alternating */
     nev = 0;
     par[0][TP_AP2] = 0;
-    par[0][TP_AP1] = 2;
+    par[0][TP_AP1] = 114;
     par[0][TP_AP3] = 2;
     par[0][TP_AP4] = 2;
     seq_key_all_off(&S, 0);
     seq_key(&S, 0, 60, 1, 100);
     seq_key(&S, 0, 64, 1, 100);
     run(2 * L16 + 10);
-    CHECK(count(E_ON, 0) == 3 && on_n(0)->c == 120 && off_of(on_n(0)) && near(off_of(on_n(0))->t - on_n(0)->t, L16 / 10 * 9, 3));
+    CHECK(count(E_ON, 0) == 3 && on_n(0)->c == 120 && off_of(on_n(0)) && near(off_of(on_n(0))->t - on_n(0)->t, L16 * 114 / 127, 3));
     CHECK(count(E_PAN, 0) >= 2 && nth(E_PAN, 0, 0)->a == 60 && nth(E_PAN, 0, 1)->a == -60);
-    par[0][TP_AP1] = 0;
+    par[0][TP_AP1] = 32;                             /* (25 %) */
     nev = 0;
     run(2 * L16);
-    CHECK(off_of(on_n(0)) && near(off_of(on_n(0))->t - on_n(0)->t, L16 / 4, 3));
-    par[0][TP_AP1] = par[0][TP_AP3] = par[0][TP_AP4] = 0;
+    CHECK(off_of(on_n(0)) && near(off_of(on_n(0))->t - on_n(0)->t, L16 * 32 / 127, 3));
+    par[0][TP_AP1] = 0;                              /* (below the shortest: 5 %, never no note) */
+    nev = 0;
+    run(2 * L16);
+    CHECK(off_of(on_n(0)) && near(off_of(on_n(0))->t - on_n(0)->t, L16 * ARP_GATE_LO / 127, 3));
+    par[0][TP_AP1] = 32;
+    par[0][TP_AP3] = par[0][TP_AP4] = 0;
     /* while playing, the first note waits for the grid */
     reset();
     par[0][TP_PLAYER] = PL_ARP;

@@ -154,7 +154,9 @@ void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, i
 #define DEBUG_BUILD (APP_VERSION[0] == 'D' && APP_VERSION[1] == 'E' && APP_VERSION[2] == 'V' && \
                      (!APP_VERSION[3] || APP_VERSION[3] == 'T'))   /* DEV, or the load test's DEVTEST */
 #define PROJ_MAGIC 0x384D4F4Cu          /* "LOM8" (was "XXY1": XY-1's projects start fresh) */
-#define PROJ_FORMAT 37u                 /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
+#define PROJ_FORMAT 38u                 /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
+                                         * 38: the arp's gate (TP_AP1 6..127, 5..100 % of its period; older: short /
+                                         *     medium / long, 0..2: 25 / 50 / 90 %, its locks and motion too; #50);
                                          * 37: the patterns' steps on pages (pattern.h page_t; older: 64 steps each,
                                          * project.c pages_from_old);
                                          * 36: the two mod envelopes (synth.h TP_ME0: 14 values a track; older: off);

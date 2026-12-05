@@ -234,6 +234,21 @@ static void set_tp(int trk, int p, int v)
         mark_dirty();
         return;
     }
+    if (p == TP_PLAYER && !is_aux(trk) && !is_drum(trk)) {   /* another player: as the LFO's types above, a knob
+                                                  * that means the same there keeps its value, another starts from its
+                                                  * default (the arp's gate after random's late %, or after none) */
+        const char *was[8];
+        for (int i = 0; i < 8; i++)
+            was[i] = tp_info_par(TP_P1 + i, par)->name;
+        par[p] = (uint8_t)v;
+        for (int i = 0; i < 8; i++) {
+            const tp_info_t *in = tp_info_par(TP_P1 + i, par);
+            if (!s_eq(was[i], in->name) || par[TP_P1 + i] < in->lo || par[TP_P1 + i] > in->hi) {
+                par[TP_P1 + i] = in->def;
+                engine_set(trk, TP_P1 + i, in->def);
+            }
+        }
+    }
     par[p] = (uint8_t)v;
     if (is_drum(trk) && tp_is_dkey(p) && (p - TP_DRUM0) % DP_N == DP_MODEL) {   /* another model on a key: its
                                                                                 * own knobs from its defaults */
