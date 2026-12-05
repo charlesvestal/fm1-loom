@@ -1280,6 +1280,9 @@ static void pool_sends(void)
     int k, need[2];
     efx_mask_t t = {{0}}, m, s = {{0}};
     const int fresh = pool_fresh != 0;
+#if FM1B_SD
+    synth_cs_mark(&t);                                     /* (the card streams' rings: theirs while they play) */
+#endif
     if (fresh) {                                           /* (the tracks' given back this block: efx_send_wait 2) */
         pool_fresh--;
         snd_at[0] = snd_at[1] = mpl_at = -1;
@@ -2189,6 +2192,9 @@ int engine_fits(int trk, int q, int need)
     const int me = trk < 0 ? 2 : trk >= NTRK ? trk - AUX_FX1 : 3 + trk * 2 + q;   /* (its place in the order) */
     if (!need)
         return 1;
+#if FM1B_SD
+    synth_cs_mark(&m);
+#endif
     synth_slots_mark(SY, &m, me - 3);
     if (mpl_at >= 0 && me != 2)
         efx_mark(&m, mpl_at, mpl_nb);

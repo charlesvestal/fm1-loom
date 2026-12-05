@@ -58,6 +58,8 @@ enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPROJ * PROJ_NOB
  * their numbers, so either build reads what the other left as what it is; what the standard build kept in
  * 0x97000..0x9EFFF is the card build's code (back up first: the installer asks) */
 #define LOOM_CARD 1
+#define APP_LOOP                                 /* app_loop: the card streams' pump (card.c cs_pump), every pass */
+int card_streaming(void);                        /* a card sample sounding (app.c) */
 #define APP_STORE_POOL_BASE 0x9F000u
 #define APP_STORE_POOL_N 12u
 #define APP_STORE_POOL_OLD 12u

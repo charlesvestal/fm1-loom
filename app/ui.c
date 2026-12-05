@@ -6202,6 +6202,10 @@ static void autosave(void)
     if (!ui.dirty || (proj.rsv[2] & AUTOSAVE_OFF) || proj_slot >= NPROJ || playing() || seq.rec || seq.rec_wait || ui.ask || lst.open ||
         ui.btn || ui.keys || plat_ms() - ui.act_t < AUTOSAVE_MS || eng_voices || eng_quiet < AUTOSAVE_QUIET)
         return;
+#if LOOM_CARD
+    if (card_streaming())                        /* (the card build: not while a card sample sounds) */
+        return;
+#endif
     if (project_save(proj_slot) == 0)
         ui.dirty = 0;
     else

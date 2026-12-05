@@ -465,6 +465,9 @@ int synth_slots_ring(synth_t *s, int trk, int sounding, uint32_t n);   /* a kit'
 int synth_slot_nb(const synth_t *s, int trk, int q);
 int synth_slot_wait(const synth_t *s, int i);   /* the blocks slot i (track * 2 + slot) waits for (0: it has them, or
                                                  * needs none) */
+#if FM1B_SD
+void synth_cs_mark(efx_mask_t *m);               /* the card streams' rings' blocks into m */
+#endif
 void synth_slots_mark(const synth_t *s, efx_mask_t *m, int skip);   /* the blocks the tracks' slots hold into m, but
                                                  * slot skip's (track * 2 + slot) */
 void synth_bus_join(synth_t *s, float *l, float *r, float *s1, float *s2, uint32_t n);

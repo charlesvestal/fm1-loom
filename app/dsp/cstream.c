@@ -25,7 +25,7 @@ void cs_start(cs_stream_t *st, const cs_src_t *src, const int16_t *head, uint32_
     st->hi = at;
     st->rd = at;
     st->dry = 0;
-    st->fps = (float)src->rate;
+    st->fps = (float)src->rate;           /* (its rate at its root, until the first play says) */
     st->src = src;
 }
 
@@ -90,7 +90,7 @@ int cs_play(cs_stream_t *st, uint32_t *pos, float *fr, float inc, float *l, floa
         f -= (float)step;
     }
     if (!peek) {
-        st->fps = inc * (float)st->src->rate;
+        st->fps = inc * CS_SR;            /* (the file's frames a second it takes) */
         st->rd = p;
         st->dry += dry;
     }

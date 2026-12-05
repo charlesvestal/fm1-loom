@@ -448,6 +448,10 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         if (na < 1u || a[0] != 0u)
             return 1;
         rp_byte(a[0]);
+#if LOOM_CARD
+        rp_byte(4);                                  /* (the card build: the bank holds the card samples' starts) */
+        break;
+#endif
         if (!sb_flash()) {
             rp_byte(2);
             break;

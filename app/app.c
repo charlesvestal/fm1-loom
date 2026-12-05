@@ -15,6 +15,8 @@
 #include "samples.c"
 #if LOOM_CARD
 #include "card.c"                                     /* the card build: samples from the SD card */
+extern cs_stream_t smp_cs[NVOICE];                    /* (dsp/synth.c: the voices' streams) */
+#include "cstore.c"                                   /* their starts in the flash */
 #endif
 #ifdef PLAT_WEB
 #include "render.c"                                   /* the WAV export page's render (the browser build only) */
@@ -79,6 +81,10 @@ void app_init(void)
                                                     * A crash (its record says where): two of them start safe mode */
         __builtin_trap();
 #endif
+#if LOOM_CARD
+    cse_scan();                                     /* the card build: the slots' starts in the bank's windows (silent
+                                                     * until the card is read: app_ui_init) */
+#else
     {   /* the user bank, read in place through its windows (none without the flash, or over a store object) */
         const uint8_t *reg[SMP_NREG];
         int ok = store_clear_of_bank();
@@ -93,6 +99,7 @@ void app_init(void)
 #endif
     }
     smp_user_scan();                                /* (an empty or torn bank: no user samples) */
+#endif
     d909_res_get = res_samples;                     /* the 909 cymbals' samples: the resource region (fm1.toml) */
     project_load(project_last_slot());              /* the slot used last; defaults when nothing (or another format) is saved */
     presets_load();
@@ -144,7 +151,39 @@ void app_panic(void)
     engine_transport(0);
     engine_panic();
 }
-void app_ui_init(void) { res_load(); ui_init(); }               /* boot; again after an update that did not happen, a restore */
+void app_ui_init(void)                              /* boot; again after an update that did not happen, a restore */
+{
+    res_load();
+#if LOOM_CARD
+    if (plat_sd_start() == 0)                       /* the card: the slots' files (main loop from here: docs/SD.md) */
+        cse_check();
+    else
+        cse_gone();
+#endif
+    ui_init();
+}
+#if LOOM_CARD
+/* every pass of the main loop: the voices' streams filled from the card, the most urgent first (card.c), a few reads
+ * at a time (the screen's transfers between) */
+#define CS_PUMP_SEC 16u
+void app_loop(void)
+{
+    static cs_stream_t *list[NVOICE];
+    if (!list[0])
+        for (int i = 0; i < NVOICE; i++)
+            list[i] = &smp_cs[i];
+    if (plat_sd_state() == 1)
+        cs_pump(list, NVOICE, CS_PUMP_SEC);
+}
+/* a card sample sounding (autosave waits: a flash write would hold the pump up and run the streams dry) */
+int card_streaming(void)
+{
+    for (int i = 0; i < NVOICE; i++)
+        if (smp_cs[i].src)
+            return 1;
+    return 0;
+}
+#endif
 #if FM1B_USB_HOST
 /* the USB MIDI host (Setup's USB PORT): what changed, said; a session's end releases the notes its keys held (off
  * since 0.19, fm1.toml usb_host: its 3.8 KB of flash for the engines) */

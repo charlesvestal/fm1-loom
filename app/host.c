@@ -867,6 +867,24 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
 {
     if (expect_cuts(what, a, b, c))
         return 1;
+#if LOOM_CARD
+    if (!strcmp(what, "carddry")) {                 /* expect carddry MAX: the streams' frames not there in time, at most */
+        uint32_t d = 0;
+        for (int i = 0; i < NVOICE; i++)
+            d += smp_cs[i].dry;
+        printf("%s carddry: %u (at most %s)\n", d <= (uint32_t)atoi(a) ? "  ok" : "FAIL", (unsigned)d, a);
+        host_fails += d > (uint32_t)atoi(a);
+        return 1;
+    }
+    if (!strcmp(what, "cardslot")) {                /* expect cardslot S FRAMES: user slot S plays FRAMES frames (0: silent) */
+        const smp_t *sm = smp_get(smp_factory() + atoi(a) - 1);
+        uint32_t n = sm ? sm->n : 0u;
+        printf("%s cardslot %s: %u frames (%s)\n", n == (uint32_t)atoi(b) ? "  ok" : "FAIL", a, (unsigned)n,
+               smp_name(smp_factory() + atoi(a) - 1));
+        host_fails += n != (uint32_t)atoi(b);
+        return 1;
+    }
+#endif
     if (!strcmp(what, "step")) {                    /* expect step T VALUE: the playhead of track T (0-based) */
         host_fails += expect_val(what, eng_step[(atoi(a) - 1) % NSEQT], b);
     } else if (!strcmp(what, "slot")) {             /* expect slot S TEMPO_X10 SCENES: slot S's summary (GLO's list) */
@@ -2211,6 +2229,28 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         proj.trk[t].par[p] = (uint8_t)v;
         engine_set(t, p, v);
         run_ms(1);
+#if LOOM_CARD
+    } else if (!strcmp(cmd, "cardload")) {          /* cardload SLOT PATH [RC]: the card's file into user slot SLOT (from
+                                                     * 1), its start into the flash (cstore.c); RC the answer expected
+                                                     * (default 0) */
+        int rc = cse_load(atoi(a) - 1, b), want = c[0] ? atoi(c) : 0;
+        printf("%s cardload %s %s: %d (%s, %d sectors free)\n", rc == want ? "  ok" : "FAIL", a, b, rc,
+               smp_name(smp_factory() + atoi(a) - 1), cse_free_sectors());
+        host_fails += rc != want;
+        run_ms(1);
+    } else if (!strcmp(cmd, "cardclear")) {         /* cardclear SLOT: user slot SLOT emptied */
+        cse_clear(atoi(a) - 1);
+        run_ms(1);
+    } else if (!strcmp(cmd, "cardcheck")) {         /* cardcheck: the slots' files read again (as at boot) */
+        if (plat_sd_start() == 0)
+            cse_check();
+        else
+            cse_gone();
+        run_ms(1);
+    } else if (!strcmp(cmd, "cardscan")) {          /* cardscan: the flash's entries read again (as at boot) */
+        cse_scan();
+        run_ms(1);
+#endif
     } else if (!strcmp(cmd, "samples")) {           /* samples FILE: the user bank as uploaded */
         static uint8_t img[SMP_BANK_SIZE + 1];
         FILE *bf = fopen(a, "rb");

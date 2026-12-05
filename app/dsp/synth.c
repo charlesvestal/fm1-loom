@@ -29,6 +29,9 @@
 #include "drumline.h"
 #include "sample.h"
 #include "wavetables.h"
+#if FM1B_SD
+#include "cstream.h"
+#endif
 
 #define SUB 16                                /* filter coefficient refresh, steal fade steps */
 #define NCK 8                                 /* chunk slots a prepare may cover (n <= 512) */
@@ -1968,6 +1971,10 @@ static void smp_prep(voice_t *v)
         c->ex[0] = 0.0f;
         return;
     }
+#if FM1B_SD
+    if (SMP_CARD(sm))                            /* a card sample: its own channels (smp_card_run) */
+        c->stereo = ((const cs_ent_t *)(const void *)sm->adp2)->src.ch == 2;
+#endif
     n = (float)sm->n;
     s0 = fm_floorf(fm_minf(c->e[1], 0.99f) * n);
     s1 = fm_minf(s0 + fm_maxf(fm_floorf(c->e[2] * (n - s0) + 0.5f), 32.0f), n);
@@ -2033,10 +2040,116 @@ static int smp_xfade(voice_t *v, const smp_t *sm, int32_t *pos, float *fr, float
     }
     return k;
 }
+#if FM1B_SD
+/* a card sample (sample.h SMP_CARD): its start from flash, the rest from the card through the voice's stream
+ * (dsp/cstream.h), forward only: one-shot and reverse play the region once, loop and pingpong go round the loop (no
+ * crossfade). A retrigger starts again at once. The stream's ring, from the pool, comes at the next block
+ * (synth_cs_rings): the start plays meanwhile. o[0] the way's frame (its bits: a loop's way runs past a float's
+ * whole numbers), o[1] its fraction, o[3] 1 = done, o[4] 1 = started */
+cs_stream_t smp_cs[NVOICE];
+static int8_t cs_at[NVOICE] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+static efx_mask_t cs_held;                       /* the rings' blocks */
+#define CS_RING_NB 8                             /* a ring's blocks: 16 KB (4096 stereo frames, 8192 mono) */
+static inline uint32_t f2u(float f) { uint32_t u; __builtin_memcpy(&u, &f, 4); return u; }
+static inline float u2f(uint32_t u) { float f; __builtin_memcpy(&f, &u, 4); return f; }
+static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, float *xl, float *xr, int m)
+{
+    const cfg_t *c = &v->c;
+    const cs_ent_t *e = (const cs_ent_t *)(const void *)sm->adp2;
+    cs_stream_t *st = &smp_cs[v->vi % NVOICE];
+    const int mode = (int)c->ex[7], loop = mode == SM_LOOP || mode == SM_PINGPONG;
+    const uint32_t s0 = (uint32_t)c->ex[1], s1 = (uint32_t)c->ex[2];
+    uint32_t pos = f2u(v->o[0]);
+    float fr = v->o[1];
+    int i = 0;
+    if (v->o[3] < 0.5f && (v->o[4] < 0.5f || v->o[5] > 0.5f)) {   /* the note's start (a retrigger too) */
+        v->o[4] = 1.0f;
+        v->o[5] = v->o[6] = 0.0f;
+        cs_start(st, &e->src, cs_ent_head(e), e->head_n, s0, s1, loop ? (uint32_t)c->ex[3] : 0u,
+                 loop ? (uint32_t)c->ex[4] : 0u);
+        st->cap = st->ring ? (CS_RING_NB * EFX_INS_N) / st->ch : 0u;
+        pos = s0;
+        fr = 0.0f;
+    }
+    if (v->o[3] < 0.5f && st->src == &e->src) {
+        const uint32_t end = cs_way_end(st);
+        const float p0 = (float)(end - pos) - fr;   /* (one-shot: the frames left, for the fade) */
+        i = cs_play(st, &pos, &fr, c->ex[0], xl, c->stereo ? xr : 0, m, 0);
+        if (end != 0xFFFFFFFFu && p0 - c->ex[0] * (float)i < SMP_FADE)   /* the region's last frames fade out */
+            for (int j = 0; j < i; j++) {
+                const float rem = p0 - c->ex[0] * (float)j, g = fm_clampf(rem * (1.0f / SMP_FADE), 0.0f, 1.0f);
+                xl[j] *= g;
+                if (c->stereo)
+                    xr[j] *= g;
+            }
+    }
+    if (i < m) {                                 /* the region played (or the slot changed under it): the voice free */
+        for (int j = i; j < m; j++) {
+            xl[j] = 0.0f;
+            if (c->stereo)
+                xr[j] = 0.0f;
+        }
+        cs_stop(st);
+        v->o[3] = 1.0f;
+        v->amp.stage = ENV_OFF;
+        v->amp.level = 0.0f;
+    }
+    v->o[0] = u2f(pos);
+    v->o[1] = fr;
+}
+/* (the render, before the voices) a ring for each card voice sounding without one, from the pool's blocks no one
+ * holds; a ring given back when its voice is done. Whoever holds memory keeps it: no ring, the start plays and then
+ * silence (counted: dry) */
+void synth_cs_rings(synth_t *s)
+{
+    for (int i = 0; i < NVOICE; i++) {
+        voice_t *v = &s->v[i];
+        cs_stream_t *st = &smp_cs[i];
+        const int want = st->src && v->engine == EG_SAMPLE && (v->amp.stage != ENV_OFF || v->steal_phase != 0);
+        if (!want && st->src)
+            cs_stop(st);
+        if (!want && cs_at[i] >= 0) {
+            st->cap = 0;
+            st->ring = 0;
+            for (int b = 0; b < CS_RING_NB; b++) {
+                const int k = cs_at[i] + b;
+                cs_held.w[k / 32] &= ~(1u << (k % 32));
+            }
+            cs_at[i] = -1;
+        } else if (want && cs_at[i] < 0) {
+            efx_mask_t m = cs_held;
+            int k;
+            for (int w = 0; w < EFX_NW; w++)
+                m.w[w] |= efx_send_used.w[w];
+            synth_slots_mark(s, &m, -1);
+            k = efx_fit(&m, CS_RING_NB);
+            if (k >= 0) {
+                efx_mark(&cs_held, k, CS_RING_NB);
+                cs_at[i] = (int8_t)k;
+                st->ring = efx_pool[k];
+                st->cap = (CS_RING_NB * EFX_INS_N) / st->ch;
+            }
+        }
+    }
+}
+void synth_cs_mark(efx_mask_t *m)
+{
+    for (int w = 0; w < EFX_NW; w++)
+        m->w[w] |= cs_held.w[w];
+}
+#endif
 static __attribute__((noinline)) void smp_run(voice_t *v, float *xl, float *xr, int m)
 {
     const cfg_t *c = &v->c;
     const smp_t *sm = smp_get((int)c->ex[6]);
+#if FM1B_SD
+    if (sm && SMP_CARD(sm)) {
+        smp_card_run(v, sm, xl, xr, m);
+        return;
+    }
+    if (smp_cs[v->vi % NVOICE].src)              /* (another sample now: the card's stream let go) */
+        cs_stop(&smp_cs[v->vi % NVOICE]);
+#endif
     const int mode = (int)c->ex[7];
     const int32_t s0 = (int32_t)c->ex[1], s1 = (int32_t)c->ex[2], ls = (int32_t)c->ex[3], le = (int32_t)c->ex[4];
     const float inc = c->ex[0];
@@ -4614,6 +4727,9 @@ static inline int slot_need(const synth_t *s, const efx_slot_t *sl)   /* (a dela
 static int slot_grows(const synth_t *s, int i, int q, int need)
 {
     efx_mask_t m = efx_send_used;
+#if FM1B_SD
+    synth_cs_mark(&m);
+#endif
     for (int t = 0; t < NTRK; t++)
         for (int r = 0; r < 2; r++)
             if ((t != i || r != q) && s->t[t].sl[r].at >= 0)
@@ -4623,6 +4739,9 @@ static int slot_grows(const synth_t *s, int i, int q, int need)
 static void ins_alloc(synth_t *s)
 {
     efx_mask_t used = efx_send_used;
+#if FM1B_SD
+    synth_cs_mark(&used);
+#endif
     int i, k, q, freed = 0;
     for (i = 0; i < NTRK; i++)                   /* (given back: a slot that no longer needs its memory) */
         for (q = 0; q < 2; q++) {
@@ -4792,6 +4911,9 @@ static void bus_prepare(synth_t *s, uint32_t n)
             }
     }
     ins_alloc(s);
+#if FM1B_SD
+    synth_cs_rings(s);
+#endif
     slots_clear(s, n);
     {   /* (a sounding voice onto its track's bus or off it, a slot turned on or off: its gains rescaled by the bus's, so
          * nothing steps; a bus that ran no voice starts at its gain. Before 2026-11-25 the voice's gain glided from the

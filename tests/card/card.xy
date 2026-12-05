@@ -1,0 +1,58 @@
+# the card build (docs/card/STREAMING.md): WAVs from the SD card (build/gen/card.img, tests/card/make_image.py) into
+# user slots, their starts in the flash, played on the sample engine on track 3 and recorded
+sd build/gen/card.img
+cardcheck
+wait 300
+cardload 1 /LOOM/pad.wav
+expect cardslot 1 132300
+cardload 2 /LOOM/tone24.wav
+expect cardslot 2 96000
+cardload 3 /LOOM/float.wav
+cardload 4 /LOOM/blip.wav
+cardload 5 /LOOM/loop.wav
+cardload 6 /LOOM/none.wav -1
+spin ALGO 2
+expect trk 3
+tap EDIT
+param 3 0 6
+param 3 1 17
+param 3 2 0
+param 3 3 127
+param 3 4 0
+# (the amp held open, the filter open: the recording is the file as it streams)
+param 3 10 127
+param 3 11 127
+param 3 17 127
+wait 60
+shot card_engine.png
+wav card_pad.wav
+key w0 down
+wait 3300
+key w0 up
+wait 200
+wavstop
+expect carddry 0
+param 3 1 21
+param 3 4 1
+wav card_loop.wav
+key w0 down
+wait 2500
+key w0 up
+wait 500
+wavstop
+expect carddry 0
+# the slots survive a restart (the flash read again), and the card read again finds the same files
+cardscan
+expect cardslot 1 0
+cardcheck
+expect cardslot 1 132300
+expect cardslot 5 44100
+# the card taken out: the slots keep their names, silent
+sd out
+cardcheck
+expect cardslot 1 0
+sd build/gen/card.img
+cardcheck
+expect cardslot 1 132300
+cardclear 2
+expect cardslot 2 0

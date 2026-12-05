@@ -50,8 +50,9 @@ float efx_lfo_hz(int v, float bpm);          /* an EK_SYNC knob (the LFO's rate)
  * default sends (FX I's delay 24, FX II's lush 26) leave 28, a track's delay (24) beside them; FX I's delay and FX II's
  * largest reverb (32) leave 22. A slot that finds none passes dry */
 #if FM1B_SD
-#define EFX_NB 76                                /* the card build: 4 KB to the card's own (fm1-base's SD card and FatFs,
-                                                  * card.c's reads); its streams' rings come from here too */
+#define EFX_NB 75                                /* the card build: 6 KB to the card's own (fm1-base's SD card and FatFs,
+                                                  * card.c's reads, the voices' streams); its streams' rings come from
+                                                  * here too */
 #else
 #define EFX_NB 78
 #endif

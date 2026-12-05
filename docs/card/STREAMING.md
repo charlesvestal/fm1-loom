@@ -23,21 +23,28 @@ simulator, before the first card arrives. Nothing here has run on an FM-1.
 
 A sample on the card plays from two places:
 
-- **Its head**, the first 100 ms or so as 16-bit frames, kept in flash, which the audio interrupt can read at any
-  time. A note starts at once from it.
-- **A ring** in RAM, filled from the card by the main loop while the head plays, and then ahead of the voice.
+- **Its start**, at least 30 ms as 16-bit frames (to the end of its flash sectors: a short sample whole), kept in the
+  user bank's flash, which the audio interrupt can read at any time. A note starts at once from it.
+- **A ring** of 16 KB in RAM, taken from the effects pool when the note starts, filled from the card by the main
+  loop while the start plays, and then ahead of the voice. The ring goes back to the pool when the note ends.
 
 The card shares the screen's SPI bus, so only the main loop reads it, between the screen's transfers. The audio
 interrupt never waits: a frame not there yet plays as silence and is counted (a dry frame).
 
 | Part | Where | What |
 | --- | --- | --- |
-| `app/dsp/cstream.c` | the audio render (either core) | a voice's frames from the head or the ring, at any pitch (forward), loops, mono or stereo |
-| `app/card.c` | the main loop | a WAV's header (8, 16, 24, 32-bit PCM, 32-bit float; a smpl loop); its sectors from FatFs's fast seek, so a stream never reads the FAT; its head; the pump that fills the rings, the most urgent first |
+| `app/dsp/cstream.c` | the audio render (either core) | a voice's frames from the start or the ring, at any pitch (forward), loops, mono or stereo |
+| `app/card.c` | the main loop | a WAV's header (8, 16, 24, 32-bit PCM, 32-bit float; a smpl loop); its sectors from FatFs's fast seek, so a stream never reads the FAT; the pump that fills the rings, the most urgent first |
+| `app/cstore.c` | the main loop | the user slots: each one's entry in the bank's flash (path, size and date, sectors, start); read at boot, checked against the card when it starts |
+| `app/dsp/synth.c` `smp_card_run` | the audio render | the sample engine on a card sample: one-shot and reverse play once forward, loop and pingpong go round the loop (no crossfade yet); stereo |
 | `tests/host/cstream_test.c` | the computer | the checks, and a model of the FM-1's time |
+| `tests/card/` | the computer | the card build in the simulator: a FAT image with test WAVs, `card.xy`, the recordings checked (`tests/card/run.sh`) |
 
 A file in more than 12 pieces on the card is refused for now (`CS_E_FRAG`). A copy into one contiguous file
-(`f_expand`) would fix it.
+(`f_expand`) would fix it. Rates above 65535 Hz are refused (`CSE_E_RATE`).
+
+In the card build the USB samples page cannot write the bank (SysEx `SMP_BEGIN` and `SMP_ERASE` answer 4), and the
+factory set's samples that live in the standard build's bank (the breaks, the bowl's texture) are not there yet.
 
 ## The model's numbers
 
@@ -72,9 +79,11 @@ Four voices are 64 KB of rings, from `efx_pool` (156 KB, shared with the insert 
 
 ## Next, in the simulator
 
-1. The card build: `./build.sh --card` (`FM1B_SD=1`, a package of its own), with projects on the card and the project
-   pool's flash for code (`app_end` up).
-2. The sampler: a sample slot that is a card file; stereo through the voice (pan as balance); rings from `efx_pool`;
-   the pump in the main loop, the screen put off while a stream is short.
-3. Heads in flash: the user bank's windows as a cache of heads and of whole short samples.
-4. The browser: folders, names sorted a page at a time, preview, a sample's length, rate and channels.
+1. Done: the card build (`./build.sh --card`), the start cache, card samples on the sample engine.
+2. The browser: folders, names sorted a page at a time, preview, a sample's length, rate and channels; loading into
+   a slot from it (`cse_load`).
+3. The rest of the engines that read samples: slice, the kit's sample model, tulle's texture (ADPCM paths: silent on
+   a card sample now); the sample's picture (from its start, or peaks kept in its entry).
+4. The breaks, the bowl's texture and user wavetables as files on the card.
+5. Projects as files on the card (slots 2 and 3 now share the 12 sectors with slot 1).
+6. The screen put off while a stream runs short, if the first card's numbers ask for it.

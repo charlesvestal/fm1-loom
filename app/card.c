@@ -208,7 +208,7 @@ static int fill(cs_stream_t *st, uint32_t kmax)
 {
     uint32_t f0 = plat_lock();
     const cs_src_t *s = st->src;
-    const uint32_t gen = st->gen, rd = st->rd, base = st->base;
+    const uint32_t gen = st->gen, rd = st->rd, base = st->base, cap = st->cap;
     uint32_t hi = st->hi;
     plat_unlock(f0);
     if (!s)
@@ -229,11 +229,11 @@ static int fill(cs_stream_t *st, uint32_t kmax)
         st->p_nc = 0;
     }
     const uint32_t end = cs_way_end(st);
-    if (hi >= end || rd + st->cap <= hi || !st->cap)
+    if (hi >= end || rd + cap <= hi || !cap)
         return 0;
     const uint32_t f = cs_file_frame(st, hi);
     const uint32_t seg = (st->le != CS_NO_LOOP ? st->le : st->end) - f;   /* frames to the file's segment end */
-    const uint32_t space = rd + st->cap - hi;
+    const uint32_t space = rd + cap - hi;
     const uint32_t want = space < seg ? space : seg;
     const uint32_t nb = s->data + f * s->bpf + st->p_nc;                  /* the next byte to read */
     const uint32_t skip = nb & 511u, need = want * s->bpf - st->p_nc;
@@ -255,42 +255,45 @@ static int fill(cs_stream_t *st, uint32_t kmax)
         k = room;
     if (plat_sd_read(lba, cs_buf, k))
         return CS_E_IO;
-    /* the frames: the carried bytes, then the sectors' from skip */
-    const uint32_t total = st->p_nc + k * 512u - skip;
-    uint32_t nf = total / s->bpf, j = 0;
-    const uint8_t *p = cs_buf + skip;
-    const uint32_t mask = st->cap - 1u;
-    if (nf > want)
-        nf = want;
-    if (st->p_nc && nf) {
-        uint8_t fr[8];
-        const uint32_t rest = s->bpf - st->p_nc;
-        memcpy(fr, st->p_carry, st->p_nc);
-        memcpy(fr + st->p_nc, p, rest);
-        cs_conv(fr, s->fmt, s->ch, st->ring + (hi & mask) * s->ch);
-        p += rest;
-        j = 1;
+    /* the frames into the ring under the lock, and only for the start they were read for: the ring is the voice's
+     * memory, which a stop meanwhile gave back to the pool (gen moved) */
+    f0 = plat_lock();
+    if (st->gen != gen || st->hi != hi || st->cap != cap) {
+        st->p_gen = gen - 1u;                /* (restarted meanwhile: what was read is the old start's) */
+        plat_unlock(f0);
+        return (int)k;
     }
-    for (; j < nf; j++, p += s->bpf)
-        cs_conv(p, s->fmt, s->ch, st->ring + ((hi + j) & mask) * s->ch);
-    if (nf == seg) {
-        st->p_nc = 0;                        /* the segment's end: a loop goes on at its start, a byte of its own */
-    } else {
-        const uint32_t left = (uint32_t)(cs_buf + k * 512u - p);           /* (< bpf: a frame's first bytes) */
-        if (nf == 0) {                       /* (the carry and one sector still short of a frame: carry them all) */
+    {
+        const uint32_t total = st->p_nc + k * 512u - skip;   /* the carried bytes, then the sectors' from skip */
+        uint32_t nf = total / s->bpf, j = 0;
+        const uint8_t *p = cs_buf + skip;
+        const uint32_t mask = cap - 1u;
+        int16_t *const ring = st->ring;
+        if (nf > want)
+            nf = want;
+        if (st->p_nc && nf) {
+            uint8_t fr[8];
+            const uint32_t rest = s->bpf - st->p_nc;
+            memcpy(fr, st->p_carry, st->p_nc);
+            memcpy(fr + st->p_nc, p, rest);
+            cs_conv(fr, s->fmt, s->ch, ring + (hi & mask) * s->ch);
+            p += rest;
+            j = 1;
+        }
+        for (; j < nf; j++, p += s->bpf)
+            cs_conv(p, s->fmt, s->ch, ring + ((hi + j) & mask) * s->ch);
+        if (nf == seg) {
+            st->p_nc = 0;                    /* the segment's end: a loop goes on at its start, a byte of its own */
+        } else if (nf == 0) {                /* (the carry and one sector still short of a frame: carry them all) */
             memcpy(st->p_carry + st->p_nc, cs_buf + skip, k * 512u - skip);
             st->p_nc = (uint8_t)(st->p_nc + k * 512u - skip);
         } else {
+            const uint32_t left = (uint32_t)(cs_buf + k * 512u - p);   /* (< bpf: a frame's first bytes) */
             memcpy(st->p_carry, p, left);
             st->p_nc = (uint8_t)left;
         }
-    }
-    f0 = plat_lock();
-    if (st->gen == gen && st->hi == hi) {
         st->hi = hi + nf;
         st->p_at = hi + nf;
-    } else {
-        st->p_gen = gen - 1u;                /* (restarted meanwhile: what was read is the old start's) */
     }
     plat_unlock(f0);
     return (int)k;

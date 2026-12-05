@@ -24,6 +24,9 @@
 #include <stdint.h>
 
 enum { CS_U8 = 1, CS_S16, CS_S24, CS_S32, CS_F32 };   /* a file's frames */
+#ifndef CS_SR
+#define CS_SR 44100.0f                   /* the voices' output rate (synth.h SY_SR): their frames a second */
+#endif
 #define CS_RUNS 12                       /* fragments a streamed file may have (more: CS_E_FRAG) */
 #define CS_NO_LOOP 0u
 
@@ -67,6 +70,23 @@ typedef struct {
     uint32_t p_gen, p_at;
     uint8_t p_carry[8], p_nc;
 } cs_stream_t;
+
+/* a card sample's entry in the flash cache (cstore.c): sector-aligned, its start (head_n frames of ch int16) at
+ * CS_ENT_HEAD. Committed by its magic, written last; dead when `dead` is 0 */
+#define CS_PATH 256
+#define CS_ENT_HEAD 512u
+typedef struct {
+    uint32_t magic;
+    uint32_t dead;                       /* 0xFFFFFFFF live, 0 dead */
+    uint32_t seq;                        /* the later of two for one slot wins */
+    uint8_t slot, nsec, root, rsv;       /* its user slot, its sectors, the note that plays it at its rate */
+    uint32_t fsize, fdate;               /* the file it was made from: its size, its date and time (FatFs's) */
+    uint32_t head_n;
+    cs_src_t src;
+    char name[12];
+    char path[CS_PATH];                  /* from the card's root, 0-terminated */
+} cs_ent_t;
+static inline const int16_t *cs_ent_head(const cs_ent_t *e) { return (const int16_t *)(const void *)((const uint8_t *)e + CS_ENT_HEAD); }
 
 /* frame L of the way: the file's frame */
 static inline uint32_t cs_file_frame(const cs_stream_t *st, uint32_t L)

@@ -120,7 +120,11 @@ const smp_t *smp_get(int i)
     }
     i -= SMP_NFACT;
     if (i >= 0 && i < (int)vis_n)
+#if FM1B_SD
+        return user[vis[i]].n ? &user[vis[i]] : 0;   /* (a card slot whose file is missing: its name, no sound) */
+#else
         return &user[vis[i]];
+#endif
     return 0;
 }
 
@@ -137,8 +141,42 @@ const char *smp_name(int i)
     if (i >= 0 && i < SMP_NFACT)
         return fact[i].name;                  /* a moved one not installed: still its name */
     i -= SMP_NFACT;
+#if FM1B_SD
+    if (i >= 0 && i < (int)vis_n && user[vis[i]].name[0])
+        return user[vis[i]].name;
+#endif
     return i >= 0 && i < SMP_NUSER ? empty_name[i] : "-";
 }
+
+#if FM1B_SD
+void smp_card_put(int j, const smp_t *t)
+{
+    smp_t *u;
+    if (j < 0 || j >= SMP_NUSER)
+        return;
+    if (!fact_ready)
+        fact_init();
+    u = &user[j];
+    u->n = 0;                                 /* (silent first: the audio reads the slot as it changes) */
+    __asm__ volatile("" ::: "memory");
+    if (t) {
+        const uint32_t n = t->n;
+        *u = *t;
+        u->n = 0;
+        __asm__ volatile("" ::: "memory");
+        u->n = n;
+    } else {
+        u->adp = u->adp2 = 0;
+        u->ck = 0;
+        u->name[0] = 0;
+    }
+    for (int k = 0; k < SMP_NUSER; k++)       /* (the slots are the entries, in order) */
+        vis[k] = (uint8_t)k;
+    vis_n = SMP_NUSER;
+    user_n = SMP_NUSER;
+    smp_gen++;
+}
+#endif
 
 /* n IMA steps from the state (*pred, *idx) at sample i; the samples into out (0: only the state moves) */
 static void ima_run(const uint8_t *a, uint32_t i, uint32_t n, int32_t *ppred, int32_t *pidx, int16_t *out)
@@ -185,9 +223,14 @@ static void ima_span(const smp_t *s, uint32_t i, uint32_t n, int32_t *ppred, int
 void smp_fill(smp_cache_t *c, const smp_t *s, int32_t w)
 {
     uint32_t n = s->n > (uint32_t)w ? s->n - (uint32_t)w : 0u, k;
-    int32_t pred, idx;
+    int32_t pred = 0, idx = 0;
     if (n > SMP_WIN + 1u)
         n = SMP_WIN + 1u;
+#if FM1B_SD
+    if (!s->ck) {                                    /* no checkpoints: a card sample, not ADPCM (silence) */
+        n = 0;
+    } else
+#endif
     if (c->s == s && w == c->w + SMP_WIN && n) {     /* the next window: on from where the last one stopped (its
                                                        * last sample is this one's first) */
         pred = c->pred;
