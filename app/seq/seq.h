@@ -221,6 +221,8 @@ typedef struct {                      /* a player (per track; the arp's clock ru
     uint16_t drums_down;              /* a drum track: bit sound = its key is down (released through drum_off) */
     uint8_t type_seen, latch_seen;    /* TP_PLAYER and TP_P4 last seen: a change lets the old player's notes go */
     uint8_t quiet;                    /* the last key came in over MIDI: what the player plays from it is not sent */
+    volatile uint8_t arp_chords;      /* the arp's KEYS (the UI's): 1 = each key gives it the strum's chord on that key
+                                       * (chord_at: in the conductor's key and scale), not its one note (#50) */
     uint8_t sq[SN], nsq;              /* arp: the step's notes, held with the keys for the step's length */
     uint32_t sq_to_off;               /* Q8, NEVER none */
     uint8_t sroll[SN * 2], nsroll;    /* strum: a step's chord in its order, rolled */

@@ -3387,6 +3387,14 @@ static void knob_do(int k, int32_t e)
         }
         return;
     }
+    if (ui.page == P_PLAYERS3 && k == 1 && pl_type(trk) == PL_ARP) {   /* the arp's KEYS: notes or chords */
+        if ((e > 0) != arp_chords(trk)) {
+            proj.trk[trk].rsv[3] ^= ARP_CHORDS;
+            say("KEYS", e > 0 ? "chords" : "notes");
+            mark_dirty();
+        }
+        return;
+    }
     p = tp_page_param(ui.page, k, trk);
     if (p < 0)
         return;
@@ -6235,6 +6243,8 @@ void ui_frame(void)
     }
     for (int t = 0; t < NTRK; t++)               /* each synth track's group for the sequencer and the engine */
         seq.t[t].perc = (uint8_t)(proj.trk[t].rsv[3] >> GRP_SHIFT & 3u);
+    for (int t = 0; t < NTRK; t++)               /* (and its arp's KEYS) */
+        seq.player[t].arp_chords = (uint8_t)arp_chords(t);
     if (pat_no_room) {                           /* a step written with no page free (pattern.c pat_stw): it went nowhere */
         pat_no_room = 0;
         say_no("NO ROOM", "the patterns are full");

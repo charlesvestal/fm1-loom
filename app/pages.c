@@ -898,6 +898,10 @@ static int trk_drums(int t)
                         (g != 2u && proj.trk[t].par[TP_ENGINE] == EG_SLICE));
 }
 static int grp_knob(int t) { return t < NTRK && !is_drum(t) && !is_midi(t); }   /* (Play 2's KNOB 1) */
+/* the arp's KEYS (its Hold page's KNOB 2; proj.trk[t].rsv[3] bit 3): notes, or chords: each key gives the arp the
+ * strum's chord on that key (seq.h player_t arp_chords; #50) */
+#define ARP_CHORDS 8u
+static int arp_chords(int t) { return (proj.trk[t].rsv[3] & ARP_CHORDS) != 0; }
 static int wv_kind(int t) { return t == AUX_PUNCH ? WK_FX : is_drum(t) ? WK_KIT : WK_MEL; }
 /* "T2 P5": track t's pattern p (0-based); its end */
 static __attribute__((noinline)) char *trk_pat(char *o, int t, int p)
@@ -2458,6 +2462,8 @@ static void page_knobs(knob_t *k)
                 ktp(&k[i], trk, tp_page_param(p, i, trk));
         if (p == P_PLAY2 && grp_knob(trk))           /* KNOB 1: the track's group (trk_drums) */
             kv(&k[0], "GROUP", trk_drums(trk) ? "drums" : "melodic", trk_drums(trk), 1);
+        if (p == P_PLAYERS3 && pl_type(trk) == PL_ARP)   /* KNOB 2: the arp's keys (arp_chords) */
+            kv(&k[1], "KEYS", arp_chords(trk) ? "chords" : "notes", arp_chords(trk), 1);
         break;
     }
     if (seq.mod_own && mod_view())                   /* MOD VIEW: a knob a MOD lane holds shows the value playing */
@@ -7078,7 +7084,7 @@ static void draw_players(void)
         return;
     }
     int32_t ty = title_sub(tp_info_par(TP_PLAYER, proj.trk[trk].par)->names[pl],
-                           pl == PL_OFF ? "keys play normally" : pl == PL_ARP ? "held notes play one after another"
+                           pl == PL_OFF ? "keys play normally" : pl == PL_ARP ? arp_chords(trk) ? "each key adds its chord's notes" : "held notes play one after another"
                            : pl == PL_STRUM ? "press one key to strum, several to set the chord"
                            : pl == PL_RAND ? "plays notes from the pool at random" : "each note holds until the next", K_DIM);
     e = s_cat(t, pl == PL_STRUM ? "chord: " : "held: ");

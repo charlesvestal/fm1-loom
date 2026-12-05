@@ -1596,6 +1596,33 @@ static void t_arp(void)
     CHECK(off_of(on_n(0)) && near(off_of(on_n(0))->t - on_n(0)->t, L16 * ARP_GATE_LO / 127, 3));
     par[0][TP_AP1] = 32;
     par[0][TP_AP3] = par[0][TP_AP4] = 0;
+    /* KEYS chords (#50): one key gives the arp the strum's chord on it, in the key (C major: D is D minor); two keys
+     * their chords' notes, each once; off again, the key's one note */
+    reset();
+    par[0][TP_PLAYER] = PL_ARP;
+    par[0][TP_AP1] = 32;
+    par[0][TP_P1] = 7;
+    par[0][TP_P3] = 1;
+    S.player[0].arp_chords = 1;
+    seq_key(&S, 0, 62, 1, 100);
+    run(4 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == 4 && on_n(0)->a == 62 && on_n(1)->a == 65 && on_n(2)->a == 69 && on_n(3)->a == 62);
+    seq_key(&S, 0, 62, 0, 0);
+    run(2 * L16);
+    nev = 0;
+    seq_key(&S, 0, 60, 1, 100);       /* C E G and E G B: C E G B */
+    seq_key(&S, 0, 64, 1, 100);
+    run(5 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == 5 && on_n(0)->a == 60 && on_n(1)->a == 64 && on_n(2)->a == 67 && on_n(3)->a == 71 &&
+          on_n(4)->a == 60);
+    seq_key_all_off(&S, 0);
+    run(2 * L16);
+    nev = 0;
+    S.player[0].arp_chords = 0;
+    seq_key(&S, 0, 62, 1, 100);
+    run(2 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == 2 && on_n(0)->a == 62 && on_n(1)->a == 62);
+    seq_key(&S, 0, 62, 0, 0);
     /* while playing, the first note waits for the grid */
     reset();
     par[0][TP_PLAYER] = PL_ARP;

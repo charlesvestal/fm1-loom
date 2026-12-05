@@ -2880,21 +2880,30 @@ static int arp_style_pos(int style, uint32_t j, int cyc)
     }
 }
 
+static int chord_at(const seq_t *s, const uint8_t *ch, int n, int key, uint8_t *out);
 static void arp_fire(seq_t *s, int t, const seq_sink_t *o)
 {
     player_t *pl = &s->player[t];
     uint32_t P = arp_period(s, t), carry = pl->arp_to_next < SEQ_DUE ? pl->arp_to_next : 0, gate;
-    uint8_t list[16 + SN];
+    uint8_t list[32], ch[SN * 2];
     int n = 0, i, j, oct = s->par[t][TP_P3], range, pat = s->par[t][TP_P2], idx, note, total, cyc, style,
         len = s->par[t][TP_AP1], glide = s->par[t][TP_AP3], stereo = s->par[t][TP_AP4];
     arp_off(s, t, o);
-    for (i = 0; i < pl->nheld; i++)   /* the keys through the brain, then the step's notes (through it already) */
-        list[n++] = (uint8_t)clamp_note(brain_note(s, t, pl->held[i]));
-    for (i = 0; i < pl->nsq; i++) {
-        for (j = 0; j < n && list[j] != pl->sq[i]; j++)
-            ;
-        if (j == n)
-            list[n++] = pl->sq[i];
+    for (i = 0; i < pl->nheld + pl->nsq; i++) {   /* the keys through the brain, then the step's notes (through it
+                                                   * already); KEYS chords: the strum's chord on each key, and on a
+                                                   * step's one note (as a strum track's step). A note once */
+        const int key = i < pl->nheld, own = key ? pl->held[i] : pl->sq[i - pl->nheld];
+        int m = 1, k;
+        ch[0] = (uint8_t)own;
+        if (pl->arp_chords && pl->nchord && (key || pl->nsq == 1))
+            m = chord_at(s, pl->chord, pl->nchord, own, ch);
+        for (k = 0; k < m; k++) {
+            const uint8_t v = key ? (uint8_t)clamp_note(brain_note(s, t, ch[k])) : ch[k];
+            for (j = 0; j < n && (list[j] != v || (key && !pl->arp_chords)); j++)
+                ;                     /* (plain keys: each its own turn, as ever) */
+            if (j == n && n < (int)sizeof list)
+                list[n++] = v;
+        }
     }
     if (!n) {
         pl->arp_to_next = NEVER;

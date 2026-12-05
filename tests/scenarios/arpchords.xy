@@ -1,0 +1,36 @@
+# the arp's KEYS (its Hold page's KNOB 2; #50): notes or chords, said, saved with the project; with chords one key
+# gives the arp the strum's chord on that key
+wait 300
+bpm 120
+turn ALGO 1
+expect trk 2
+tap ARP
+expect page Players
+turn K1 1
+expect par2.player 1
+turn SELECT 2
+expect page Hold
+listen
+turn K2 1
+wait 100
+said KEYS chords
+wait 40
+shot arp_keys_chords.png
+key w1 down
+wait 600
+expect arp2 1
+key w1 up
+wait 200
+projsave 1 arpchords
+reboot
+wait 400
+expect trk 2
+tap ARP
+turn SELECT 2
+expect page Hold
+listen
+turn K2 1
+wait 100
+turn K2 -1
+wait 100
+said KEYS notes
