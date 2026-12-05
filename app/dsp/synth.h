@@ -290,11 +290,12 @@ enum { LD_SYNTH, LD_ENV, LD_FILTER, LD_AMP, LD_FREE = 4, NLD = 8 };   /* TP_LDES
 enum { PL_OFF, PL_ARP, PL_STRUM, PL_HOLD, PL_RAND, NPL };
 #define NARPSPD 12
 #define ARP_1_16 7                                 /* the arp's speed 1/16 (its default) */
-#define ARP_GATE_LO 6                              /* the arp's shortest gate: 5 % of its period (TP_AP1 / 127) */
+#define ARP_GATE_LO 1                              /* the arp's shortest gate: 1/127 of its period, ~1 % (TP_AP1 / 127;
+                                                    * 5 % was not short enough: the user, 2026-12-05) */
 /* arp: P1 speed (1/4D 1/4 1/8D 1/4T 1/8 1/16D 1/8T 1/16 1/16T 1/32 1/32T 1/64; before project
  * format 21 no dotted ones, before 33 no 1/4D: project.c migrates), P2 pattern (up, down, bounce (up and down, the
  * ends once), bounce+ (the ends repeated), as played, random), P3 range 1..4 octaves, P4 hold; its page 2 is
- * TP_AP1..AP4 = gate (ARP_GATE_LO..127: the note's share of the period, 5..100 %; before project format 38
+ * TP_AP1..AP4 = gate (ARP_GATE_LO..127: the note's share of the period, ~1..100 %; before project format 38
  * short / medium / long, 0..2: project.c arp_gate), style (off, pedal, thirds, double, skip, swap: seq.c
  * arp_style_pos), glide (off low high), stereo (mono narrow wide). strum: P1 roll 0..63 (63 = a note per sequencer step of the
  * track), P2 pattern (up down up-down random), P3 -, P4 hold. random: P1 note %, P2 pitch %, P3 rhythm %,

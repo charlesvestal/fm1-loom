@@ -1590,10 +1590,11 @@ static void t_arp(void)
     nev = 0;
     run(2 * L16);
     CHECK(off_of(on_n(0)) && near(off_of(on_n(0))->t - on_n(0)->t, L16 * 32 / 127, 3));
-    par[0][TP_AP1] = 0;                              /* (below the shortest: 5 %, never no note) */
+    par[0][TP_AP1] = 0;                              /* (below the shortest: 1/127, never no note) */
     nev = 0;
     run(2 * L16);
-    CHECK(off_of(on_n(0)) && near(off_of(on_n(0))->t - on_n(0)->t, L16 * ARP_GATE_LO / 127, 3));
+    CHECK(off_of(on_n(0)) && near(off_of(on_n(0))->t - on_n(0)->t, L16 * ARP_GATE_LO / 127, 3) &&
+          off_of(on_n(0))->t - on_n(0)->t < L16 / 50);   /* (shorter than 2 %) */
     par[0][TP_AP1] = 32;
     par[0][TP_AP3] = par[0][TP_AP4] = 0;
     /* KEYS chords (#50): one key gives the arp the strum's chord on it, in the key (C major: D is D minor); two keys
