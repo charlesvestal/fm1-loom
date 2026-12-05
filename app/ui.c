@@ -285,6 +285,11 @@ static void set_tp(int trk, int p, int v)
         par[TP_RUP] = 0;                                             /* (oct up) */
         engine_set(trk, TP_RUP, 0);
     }
+    if (p == TP_LDEST && !is_aux(trk) && par[TP_LX] > tp_info_par(TP_LX, par)->hi) {   /* another module: a control
+                                                  * past its last (the synth's extras, #52) from its first */
+        par[TP_LX] = 0;
+        engine_set(trk, TP_LX, 0);
+    }
     if (p == TP_O2WAVE && !is_aux(trk) && o2w_shaped(v)) {          /* knit's osc 2: its shape where the wave sits */
         static const uint8_t AT[3] = {0, 64, 127};                   /* (saw, square, pulse) */
         par[TP_O2SHAPE] = AT[v - O2W_SAW];

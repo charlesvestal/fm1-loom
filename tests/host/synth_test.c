@@ -3258,6 +3258,25 @@ int main(void)
         check("wave LFO: the voice module's knob 1 is pitch", !strcmp(num, "pitch"));
         tp_text_par(TP_LX2, 2, p, num, unit);
         check("wave LFO: shape 2 is ramp", !strcmp(num, "ramp") && !strcmp(tp_info_par(TP_LX2, p)->name, "shape"));
+        /* controls past a module's four (#52): the synth's, the engine's other continuous knobs (the mod envelopes'
+         * targets); the filter's, the low cut */
+        p[TP_LDEST] = LD_SYNTH;
+        check("wave LFO on knit: the synth module's controls go on past four", tp_info_par(TP_LX, p)->hi > 3);
+        {
+            int k, sweep = -1;
+            for (k = 4; k <= tp_info_par(TP_LX, p)->hi; k++) {
+                tp_text_par(TP_LX, k, p, num, unit);
+                if (!strcmp(num, "sweep"))
+                    sweep = k;
+            }
+            check("... knit's sync sweep among them", sweep > 3);
+        }
+        p[TP_LDEST] = LD_FILTER;
+        tp_text_par(TP_LX, 4, p, num, unit);
+        check("wave LFO: the filter module's fifth control is the low cut", tp_info_par(TP_LX, p)->hi == 4 && !strcmp(num, "low cut"));
+        p[TP_LDEST] = LD_ENV;
+        check("wave LFO: the envelope module keeps four", tp_info_par(TP_LX, p)->hi == 3);
+        p[TP_LDEST] = LD_AMP;
         p[TP_LTYPE] = LT_PUMP;
         check("pump: source / amount / hold / release", !strcmp(tp_info_par(TP_LSPEED, p)->name, "source")
                                                              && !strcmp(tp_info_par(TP_LDEST, p)->name, "hold")
@@ -3947,6 +3966,42 @@ int main(void)
         block(N, &finite);
         c = block(N, &finite);
         check("a pump on kick (source 11) ducks on a kit's kick", c < a * 0.3f);
+    }
+
+    /* the LFO on a control past its module's four (#52): the filter's low cut, a knit's noise; each changes the sound */
+    {
+        float sum[3] = {0.0f, 0.0f, 0.0f};
+        char num[24], unit[8];
+        int w, k, noise = -1;
+        for (w = 0; w < 3; w++) {
+            reset();
+            sound_default(par[0], EG_KNIT);
+            par[0][TP_LSPEED] = 40;
+            par[0][TP_LAMT] = 127;
+            par[0][TP_LX2] = 0;                  /* square */
+            if (w == 1) {
+                par[0][TP_LTYPE] = LT_WAVE;
+                par[0][TP_LDEST] = LD_FILTER + LD_FREE;
+                par[0][TP_LX] = 4;
+            } else if (w == 2) {
+                par[0][TP_LTYPE] = LT_WAVE;
+                par[0][TP_LDEST] = LD_SYNTH + LD_FREE;
+                for (k = 4; k <= tp_info_par(TP_LX, par[0])->hi; k++) {
+                    tp_text_par(TP_LX, k, par[0], num, unit);
+                    if (!strcmp(num, "noise"))
+                        noise = k;
+                }
+                par[0][TP_LX] = (uint8_t)(noise > 0 ? noise : 4);
+            }
+            synth_note_on(S, 0, 36, 100, 0, 1);
+            for (b = 0; b < 200; b++) {
+                block(N, &finite);
+                sum[w] += last_rms;
+            }
+        }
+        check("an LFO on the filter's low cut thins a low note", finite && sum[1] < sum[0] * 0.9f);
+        check("an LFO on knit's noise (a control past four) changes the sound", noise > 3 && finite &&
+              (sum[2] > sum[0] * 1.02f || sum[2] < sum[0] * 0.98f));
     }
 
     /* perf: mute, pitch */

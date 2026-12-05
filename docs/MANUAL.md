@@ -973,11 +973,11 @@ When you choose a new type, it starts from its own defaults:
 
 The wave's shapes are square, sine, ramp, saw and random. Random holds a new value for each cycle, like the sample and hold on an SH-101. Put it on the filter's cutoff for stepped bleeps.
 
-Turn the rate knob left for synced rates, from 2/1 to 1/64, or right to run it free in Hz. Use target to choose a module, and control to choose one of that module's four knobs:
+Turn the rate knob left for synced rates, from 2/1 to 1/64, or right to run it free in Hz. Use target to choose a module, and control to choose one of that module's knobs:
 
-- synth: the engine's four knobs
+- synth: the engine's four knobs, then the engine's other knobs that a mod envelope can move. On knit, that's osc 2's interval, level and fine tune, the sub, the noise, and sync's sweep and cross. On rayon, it includes the FM depth and feedback.
 - envelope: attack, decay, sustain, release
-- filter: cutoff, resonance, envelope, key tracking
+- filter: cutoff, resonance, envelope, key tracking, low cut
 - voice: volume, pitch, pan, insert 1 (Insert 1's first knob)
 
 A target marked "free", such as "filter free", keeps running instead of restarting on each note.

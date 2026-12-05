@@ -1,0 +1,42 @@
+# the LFO's control past a module's four knobs (#52): on a knit the synth module's control goes on to the engine's
+# other knobs (sync's sweep among them); the filter's fifth is the low cut; another module chosen, a control past its
+# last starts from its first
+wait 300
+turn ALGO 1
+expect trk 2
+tap LFO
+expect page LFO
+turn K1 1
+expect par2.ltype 1
+param 2 ldest 0
+turn SELECT 1
+expect page LFO_2
+turn K1 4
+expect par2.lx 4
+wait 40
+shot lfo_control_5.png
+turn K1 20
+expect par2.lx 11
+listen
+turn K1 -1
+wait 100
+said control sweep
+expect par2.lx 10
+wait 40
+shot lfo_control_sweep.png
+turn SELECT -1
+turn K4 2
+expect par2.ldest 2
+expect par2.lx 0
+turn SELECT 1
+turn K1 9
+expect par2.lx 4
+listen
+turn K1 -1
+turn K1 1
+wait 100
+said control low cut
+turn SELECT -1
+turn K4 -1
+expect par2.ldest 1
+expect par2.lx 0
