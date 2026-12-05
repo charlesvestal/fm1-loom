@@ -3,7 +3,7 @@
  * cs_src_t, its head read, and the rings filled from the card (cs_pump), between the screen's transfers. */
 #pragma once
 #include <stdint.h>
-#include "cstream.h"
+#include "dsp/cstream.h"
 
 enum { CS_E_IO = -1,                     /* the card or the file system failed */
        CS_E_FMT = -2,                    /* not a WAV (RIFF ... WAVE), or its chunks don't hold together */
@@ -25,10 +25,12 @@ int cs_wav_parse(cs_rd_fn rd, void *ctx, uint32_t size, cs_src_t *s);
 /* frame bytes b of format fmt and ch channels as int16 o[0..ch-1] */
 void cs_conv(const uint8_t *b, int fmt, int ch, int16_t *o);
 
-/* (FatFs mounted: plat_sd_start) the file at path as s: its header, its sectors, and its first head_max frames into
- * head (ch int16 each; s->head_n how many: fewer for a shorter file). s->head is left as head: the caller may move
- * the frames (into flash) and point it there. 0 or CS_E_* */
-int cs_open(const char *path, cs_src_t *s, int16_t *head, uint32_t head_max);
+/* (FatFs mounted: plat_sd_start) the file at path as s: its header and its sectors. With keep, the file is left
+ * open there (for cs_read; the caller closes it), else closed. 0 or CS_E_* (keep then closed) */
+#include "fatfs/ff.h"
+int cs_open(const char *path, cs_src_t *s, FIL *keep);
+/* n of the file's frames from f0, as int16 (ch each), into out: 0 or CS_E_IO */
+int cs_read(FIL *f, const cs_src_t *s, uint32_t f0, uint32_t n, int16_t *out);
 
 /* fill the rings: the most urgent stream first (the least time to its ring's end at the speed it plays), up to
  * max_sec sectors read in all. The sectors read, or CS_E_IO (a stream's read failed: it runs dry, the others go on

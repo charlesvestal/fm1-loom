@@ -84,6 +84,8 @@ typedef struct {
     int on;
     uint32_t every_ms, next_ms, at;            /* retriggered every every_ms (0: never), at the way's frame `at` */
     const cs_src_t *src;
+    const int16_t *head;
+    uint32_t head_n;
     const int16_t *ref;                        /* to check: the file's frames as int16 (0: not checked) */
     uint32_t checked, wrong, silent;           /* silent: silence where the file has a frame (dry, by design) */
     uint32_t dry_all;                          /* dry frames over every start */
@@ -101,7 +103,7 @@ static void render_block(void)
         voice_t *v = &vo[i];
         if (v->every_ms && ms >= v->next_ms) {
             v->dry_all += v->st.dry;
-            cs_start(&v->st, v->src, v->at);
+            cs_start(&v->st, v->src, v->head, v->head_n, v->at, v->src->frames, v->src->ls, v->src->le);
             v->pos = v->at;
             v->fr = 0.0f;
             v->on = 1;
@@ -110,11 +112,11 @@ static void render_block(void)
         if (!v->on)
             continue;
         const uint32_t p0 = v->pos;
-        const int k = cs_play(&v->st, &v->pos, &v->fr, v->inc, l, r, (int)BLOCK);
+        const int k = cs_play(&v->st, &v->pos, &v->fr, v->inc, l, r, (int)BLOCK, 0);
         total_frames += (uint32_t)k;
         if (v->ref && v->inc == 1.0f)
             for (int j = 0; j < k; j++) {
-                const uint32_t f = cs_file_frame(v->src, p0 + (uint32_t)j) * v->src->ch;
+                const uint32_t f = cs_file_frame(&v->st, p0 + (uint32_t)j) * v->src->ch;
                 const int a = (int)lrintf(l[j] * 32768.0f), b = (int)lrintf(r[j] * 32768.0f);
                 const int ea = v->ref[f], eb = v->src->ch == 2 ? v->ref[f + 1] : ea;
                 v->checked++;
@@ -230,8 +232,23 @@ static int write_two(const char *a, const uint8_t *wa, const char *b, const uint
 /* ---- playing a file through, checked ---- */
 #define HEAD_MAX 8820u                         /* 200 ms at 44.1 kHz */
 static int16_t heads[NV][HEAD_MAX * 2];
+static uint32_t head_ns[NV];
 static int16_t rings[NV][16384 * 2];
 static cs_src_t srcs[NV];
+
+/* the file as source `slot` (srcs[slot]), its first head_max frames into heads[slot]: 0 or CS_E_* */
+static int open_src(const char *name, int slot, uint32_t head_max)
+{
+    FIL f;
+    cs_src_t *s = &srcs[slot];
+    int rc = cs_open(name, s, &f);
+    if (rc)
+        return rc;
+    head_ns[slot] = s->frames < head_max ? s->frames : head_max;
+    rc = cs_read(&f, s, 0, head_ns[slot], heads[slot]);
+    f_close(&f);
+    return rc;
+}
 
 /* the main loop: pump, then `work_us` of other work, until every voice ends or `secs` pass */
 static void main_loop(uint32_t max_sec, uint32_t work_us, uint32_t secs, uint32_t stall_every_ms, uint32_t stall_us)
@@ -262,9 +279,11 @@ static voice_t *voice(int slot, const cs_src_t *s, const int16_t *ref, float inc
     v->st.ring = rings[slot];
     v->st.cap = ring_frames;
     v->src = s;
+    v->head = heads[s - srcs];
+    v->head_n = head_ns[s - srcs];
     v->ref = ref;
     v->inc = inc;
-    cs_start(&v->st, s, 0);
+    cs_start(&v->st, s, v->head, v->head_n, 0, s->frames, s->ls, s->le);
     v->on = 1;
     return v;
 }
@@ -276,7 +295,7 @@ static void play_check(const char *name, int fmt, int ch, uint32_t n, uint32_t j
     uint8_t *w = make_wav(fmt, ch, 44100, n, junk, 0, 0, ref, &sz, ext);
     CHECK(write_file(name, w, sz) == 0);
     cs_src_t *s = &srcs[0];
-    const int rc = cs_open(name, s, heads[0], 441);
+    const int rc = open_src(name, 0, 441);
     CHECK(rc == 0);
     if (rc) { printf("  %s: cs_open %d\n", name, rc); free(w); return; }
     CHECK(s->frames == n && s->ch == ch && s->fmt == fmt && s->rate == 44100);
@@ -311,7 +330,7 @@ static void checks(void)
         uint8_t *w = make_wav(CS_S24, 2, 48000, 60000, 9, 20000, 50000, ref, &sz, 0);
         CHECK(write_file("LOOP.WAV", w, sz) == 0);
         cs_src_t *s = &srcs[0];
-        CHECK(cs_open("LOOP.WAV", s, heads[0], 2000) == 0);
+        CHECK(open_src("LOOP.WAV", 0, 2000) == 0);
         CHECK(s->ls == 20000 && s->le == 50000);
         model_reset();
         card.bps = 20000000u; card.cmd_us = 10;
@@ -328,7 +347,7 @@ static void checks(void)
         uint8_t *w = make_wav(CS_S16, 1, 44100, 10000, 0, 100, 900, ref, &sz, 0);
         CHECK(write_file("SHORTLP.WAV", w, sz) == 0);
         cs_src_t *s = &srcs[0];
-        CHECK(cs_open("SHORTLP.WAV", s, heads[0], 4000) == 0);
+        CHECK(open_src("SHORTLP.WAV", 0, 4000) == 0);
         model_reset();
         card.bps = 20000000u; card.cmd_us = 10;
         voice_t *v = voice(0, s, ref, 1.0f, 1024);
@@ -343,7 +362,7 @@ static void checks(void)
         uint8_t *w = make_wav(CS_S16, 2, 44100, 80000, 0, 0, 0, ref, &sz, 0);
         CHECK(write_file("PITCH.WAV", w, sz) == 0);
         cs_src_t *s = &srcs[0];
-        CHECK(cs_open("PITCH.WAV", s, heads[0], 441) == 0);
+        CHECK(open_src("PITCH.WAV", 0, 441) == 0);
         const float incs[2] = {1.5f, 0.37f};
         for (int t = 0; t < 2; t++) {
             model_reset();
@@ -358,7 +377,7 @@ static void checks(void)
                 cs_pump(ps, 1, CS_BOUNCE);
                 const uint32_t p0 = pos;
                 const float f0 = fr;
-                const int k = cs_play(&v->st, &pos, &fr, incs[t], l, r, 64);
+                const int k = cs_play(&v->st, &pos, &fr, incs[t], l, r, 64, 0);
                 uint32_t p = p0;
                 float f = f0;
                 for (int j = 0; j < k; j++) {
@@ -387,7 +406,7 @@ static void checks(void)
         uint8_t *b = make_wav(CS_S16, 2, 44100, 100000, 0, 0, 0, rb, &sz2, 0);
         CHECK(write_two("FRAGA.WAV", a, "FRAGB.WAV", b, sz, 65536) == 0);
         cs_src_t *s = &srcs[0];
-        CHECK(cs_open("FRAGA.WAV", s, heads[0], 441) == 0);
+        CHECK(open_src("FRAGA.WAV", 0, 441) == 0);
         CHECK(s->nrun > 1);
         printf("  fragments: FRAGA.WAV in %d pieces\n", s->nrun);
         model_reset();
@@ -396,7 +415,7 @@ static void checks(void)
         main_loop(CS_BOUNCE, 100, 60, 0, 0);
         CHECK(v->checked == 100000 && v->wrong == 0 && v->st.dry == 0);
         CHECK(write_two("FRAGC.WAV", a, "FRAGD.WAV", b, sz, 4096) == 0);
-        CHECK(cs_open("FRAGC.WAV", s, heads[0], 441) == CS_E_FRAG);
+        CHECK(open_src("FRAGC.WAV", 0, 441) == CS_E_FRAG);
         free(a);
         free(b);
     }
@@ -405,19 +424,18 @@ static void checks(void)
         static int16_t ref[1000];
         uint32_t sz;
         uint8_t *w = make_wav(CS_S16, 2, 44100, 100, 0, 0, 0, ref, &sz, 0);
-        cs_src_t *s = &srcs[0];
         w[20] = 2;                             /* MS ADPCM */
         CHECK(write_file("ADPCM.WAV", w, sz) == 0);
-        CHECK(cs_open("ADPCM.WAV", s, heads[0], 441) == CS_E_CODEC);
+        CHECK(open_src("ADPCM.WAV", 0, 441) == CS_E_CODEC);
         w[20] = 1; w[22] = 6;                  /* six channels */
         CHECK(write_file("SIX.WAV", w, sz) == 0);
-        CHECK(cs_open("SIX.WAV", s, heads[0], 441) == CS_E_CH);
+        CHECK(open_src("SIX.WAV", 0, 441) == CS_E_CH);
         memcpy(w + 8, "AVI ", 4);
         CHECK(write_file("NOTWAV.WAV", w, sz) == 0);
-        CHECK(cs_open("NOTWAV.WAV", s, heads[0], 441) == CS_E_FMT);
+        CHECK(open_src("NOTWAV.WAV", 0, 441) == CS_E_FMT);
         CHECK(write_file("TRUNC.WAV", w, 30) == 0);
-        CHECK(cs_open("TRUNC.WAV", s, heads[0], 441) == CS_E_FMT);
-        CHECK(cs_open("NONE.WAV", s, heads[0], 441) == CS_E_IO);
+        CHECK(open_src("TRUNC.WAV", 0, 441) == CS_E_FMT);
+        CHECK(open_src("NONE.WAV", 0, 441) == CS_E_IO);
         free(w);
     }
     /* restarts in the middle of fills (the interrupt retriggers inside the pump's reads), and a read that fails: the
@@ -428,7 +446,7 @@ static void checks(void)
         uint8_t *w = make_wav(CS_S16, 2, 44100, 150000, 13, 0, 0, ref, &sz, 0);
         CHECK(write_file("RETRIG.WAV", w, sz) == 0);
         cs_src_t *s = &srcs[0];
-        CHECK(cs_open("RETRIG.WAV", s, heads[0], 441) == 0);
+        CHECK(open_src("RETRIG.WAV", 0, 441) == 0);
         model_reset();
         card.bps = 1350000u; card.cmd_us = 300;
         voice_t *v = voice(0, s, ref, 1.0f, 4096);
@@ -468,7 +486,7 @@ static int16_t *long_ref;
 static double simulate(const sim_t *c, double *busy, double *fps)
 {
     cs_src_t *s = &srcs[0];
-    if (cs_open("LONG.WAV", s, heads[0], c->head_ms * 441u / 10u) != 0)
+    if (open_src("LONG.WAV", 0, c->head_ms * 441u / 10u) != 0)
         return -1.0;
     model_reset();
     card.bps = c->bps;

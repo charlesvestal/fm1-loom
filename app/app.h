@@ -52,9 +52,21 @@ enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPROJ * PROJ_NOB
  * project.c). The A/B pairs' copies move into the pool at the first boot (st_pool_boot); 0xAB000..0xC0FFF (22
  * sectors, 88 KB) are then free for the 909 samples' resource region */
 #define APP_STORE_POOL
+#if FM1B_SD
+/* the card build (docs/card/STREAMING.md; tools/card_conf.py): the app area to 0x9F000, the pool the 12 sectors after
+ * it (slot 1, the working copy, and the user presets: the other projects are files on the card). The objects keep
+ * their numbers, so either build reads what the other left as what it is; what the standard build kept in
+ * 0x97000..0x9EFFF is the card build's code (back up first: the installer asks) */
+#define LOOM_CARD 1
+#define APP_STORE_POOL_BASE 0x9F000u
+#define APP_STORE_POOL_N 12u
+#define APP_STORE_POOL_OLD 12u
+#else
+#define LOOM_CARD 0
 #define APP_STORE_POOL_BASE 0x97000u
 #define APP_STORE_POOL_N 20u
 #define APP_STORE_POOL_OLD 42u
+#endif
 #define APP_STORE_POOL_OBJ0 OBJ_PROJ0
 #define APP_STORE_POOL_OBJN (NPROJ * PROJ_NOBJ + 2)   /* (and OBJ_UP0, OBJ_UP1) */
 /* up to 0.12 a save wrote every stream object past the packed stream as its format word alone (project.c st_flush:

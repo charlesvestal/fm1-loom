@@ -7,6 +7,6 @@ set -e
 cd "$(dirname "$0")/../.."
 CC="${CC:-cc}"
 mkdir -p build/host
-$CC -O2 -std=c99 -Wall -Wextra -Werror -Wno-unused-function -DPLAT_HOST -DFF_USE_MKFS=1 -Iapp -Iapp/dsp \
+$CC -O2 -std=c99 -Wall -Wextra -Werror -Wno-unused-function -DPLAT_HOST -DFF_USE_MKFS=1 -Iapp \
     -Ibase/include -Ibase/lib -o build/host/cstream_test tests/host/cstream_test.c app/dsp/cstream.c -lm
 build/host/cstream_test "$@"

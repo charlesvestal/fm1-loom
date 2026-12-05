@@ -13,6 +13,9 @@
 #include "ui.c"
 #include "midicc.c"
 #include "samples.c"
+#if LOOM_CARD
+#include "card.c"                                     /* the card build: samples from the SD card */
+#endif
 #ifdef PLAT_WEB
 #include "render.c"                                   /* the WAV export page's render (the browser build only) */
 #endif

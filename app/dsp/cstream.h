@@ -1,22 +1,25 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* LOOM-8 card streams: samples played from the SD card (the card build, FM1B_SD), any WAV the card holds: 8, 16, 24 or
- * 32-bit PCM or 32-bit float, mono or stereo, any rate.
+ * 32-bit PCM or 32-bit float, mono or stereo, any rate (docs/card/STREAMING.md).
  *
  * A sample on the card (cs_src_t) is a file the main loop opened (card.c cs_open): its format, where its frames start,
- * its loop, the card's sectors that hold it (a run per fragment, from FatFs's fast seek: a stream never reads the FAT)
- * and its head, the first frames as int16, kept where the audio interrupt can read them at any time (flash on the
- * FM-1). A note starts at once from the head; the card has the head's length to deliver what follows.
+ * its own loop, and the card's sectors that hold it (a run per fragment, from FatFs's fast seek: a stream never reads
+ * the FAT). It holds no pointer, so it can be kept in flash (cstore.c, beside the sample's start).
  *
- * A stream (cs_stream_t) is a voice's way through a sample: a ring of int16 frames (the sample's channels, interleaved)
- * that the main loop fills (card.c cs_pump) ahead of where the voice reads. Frames are counted along the voice's way,
- * not the file's: a loop's second pass is frames le, le + 1 ... of the way, the file's ls, ls + 1 ... (cs_file_frame),
- * so the ring simply runs on. The voice reads forward only (a reverse play is not streamed).
+ * The sample's start (its head: the first frames as int16) is kept where the audio can read it at any time (flash on
+ * the FM-1). A note starts at once from it; the card has the head's length to deliver what follows.
  *
- * Threads: cs_start, cs_stop and cs_play in the audio render (either core: a render never runs while the main loop
- * does, cuts.c); cs_pump in the main loop. The ring's frames [base, hi) are the pump's, published by hi under
- * plat_lock (so a restart, which moves gen, never meets a half-published fill); the voice publishes rd, the first
- * frame it still needs, and the pump never writes past rd + cap. A frame the voice wants that is neither in the head
- * nor in the ring yet plays as silence and is counted (dry). */
+ * A stream (cs_stream_t) is a voice's way through a sample: from the frame `at`, to `end`, or round the loop [ls, le)
+ * for ever, all in the file's frames; the way's frame L is the file's cs_file_frame(st, L) (a loop's second pass is
+ * frames le, le + 1 ... of the way, the file's ls, ls + 1 ...), so the ring simply runs on. Its ring of int16 frames
+ * (the sample's channels, interleaved) is filled by the main loop (card.c cs_pump) ahead of where the voice reads.
+ * The voice reads forward only (a reverse play is not streamed).
+ *
+ * Threads: cs_start, cs_stop and cs_play in the audio render (cs_play on either core: a render never runs while the
+ * main loop does, cuts.c); cs_pump in the main loop. The ring's frames [base, hi) are the pump's, published by hi
+ * under plat_lock (so a restart, which moves gen, never meets a half-published fill); the voice publishes rd, the
+ * first frame it still needs, and the pump never writes past rd + cap. A frame the voice wants that is neither in the
+ * head nor in the ring yet plays as silence and is counted (dry). */
 #pragma once
 #include <stdint.h>
 
@@ -34,18 +37,23 @@ typedef struct {
     uint32_t frames;                     /* in the file */
     uint32_t data;                       /* the first frame's byte in the file */
     uint32_t rate;                       /* Hz */
-    uint32_t ls, le;                     /* its loop, file frames [ls, le) (le CS_NO_LOOP: none): a WAV's smpl chunk */
-    uint8_t ch;                          /* 1 or 2: the ring's channels too */
+    uint32_t ls, le;                     /* its own loop, file frames [ls, le) (le CS_NO_LOOP: none): a WAV's smpl chunk */
+    uint8_t ch;                          /* 1 or 2: the ring's and the head's channels too */
     uint8_t fmt;                         /* CS_U8 .. CS_F32 */
     uint8_t bpf;                         /* bytes a frame in the file */
     uint8_t nrun;
     cs_run_t run[CS_RUNS];
-    const int16_t *head;                 /* the first head_n frames (ch interleaved), readable from the interrupt */
-    uint32_t head_n;
 } cs_src_t;
 
 typedef struct {
+    /* the voice's (set by cs_start; the pump reads them) */
     const cs_src_t *volatile src;        /* 0: idle */
+    const int16_t *head;                 /* the file's first head_n frames (ch interleaved) */
+    uint32_t head_n;
+    uint32_t end;                        /* the way's end (no loop) */
+    uint32_t ls, le;                     /* the loop it goes round (le CS_NO_LOOP: none) */
+    uint8_t ch;
+    /* the ring */
     int16_t *ring;                       /* cap frames of ch int16 each (cap a power of two) */
     uint32_t cap;
     volatile uint32_t base;              /* the way's first frame the ring was to hold, this start */
@@ -61,19 +69,23 @@ typedef struct {
 } cs_stream_t;
 
 /* frame L of the way: the file's frame */
-static inline uint32_t cs_file_frame(const cs_src_t *s, uint32_t L)
+static inline uint32_t cs_file_frame(const cs_stream_t *st, uint32_t L)
 {
-    if (s->le == CS_NO_LOOP || L < s->le)
+    if (st->le == CS_NO_LOOP || L < st->le)
         return L;
-    return s->ls + (L - s->ls) % (s->le - s->ls);
+    return st->ls + (L - st->ls) % (st->le - st->ls);
 }
 /* the way's end (UINT32_MAX: it loops for ever) */
-static inline uint32_t cs_way_end(const cs_src_t *s) { return s->le == CS_NO_LOOP ? s->frames : 0xFFFFFFFFu; }
+static inline uint32_t cs_way_end(const cs_stream_t *st) { return st->le == CS_NO_LOOP ? st->end : 0xFFFFFFFFu; }
 
-/* (the audio render) the stream plays src from the way's frame `at` */
-void cs_start(cs_stream_t *st, const cs_src_t *src, uint32_t at);
+/* (the audio render) the stream plays src from the file's frame `at`, to `end` (clipped to the file), or round
+ * [ls, le) when le > ls (CS_NO_LOOP: no loop); head: the file's first head_n frames. A ring (st->ring, st->cap) may be
+ * there or not (cap 0: the head alone, the rest dry) */
+void cs_start(cs_stream_t *st, const cs_src_t *src, const int16_t *head, uint32_t head_n, uint32_t at, uint32_t end,
+              uint32_t ls, uint32_t le);
 void cs_stop(cs_stream_t *st);
 /* up to m frames from the way's frame *pos + *fr, inc frames a frame (inc > 0), linearly interpolated, into l and r
  * (a mono sample: the same into both; r 0: l alone, a stereo sample's two channels summed at half). Returns the frames
- * written: fewer than m at the way's end. Silence where a frame is not there yet (st->dry) */
-int cs_play(cs_stream_t *st, uint32_t *pos, float *fr, float inc, float *l, float *r, int m);
+ * written: fewer than m at the way's end. Silence where a frame is not there yet (st->dry). peek: reads without
+ * telling the pump it moved on (a second read position, ahead of the voice's: a loop's crossfade) */
+int cs_play(cs_stream_t *st, uint32_t *pos, float *fr, float inc, float *l, float *r, int m, int peek);

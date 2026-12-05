@@ -1,5 +1,6 @@
 # LOOM-8's build settings (fm1-base's tools/build.py: ./build.sh)
 name = "loom"                  # the build's files: loom.fwsc, loom-X.Y.fwsc, loom_host (APP_NAME, LOOM-8, is in app.h)
+conf_gen = "../tools/card_conf.py"   # the card build's changes (./build.sh --card: LOOM_CARD=1; none otherwise)
 id_prefix = "FM-1_10"          # package identity: dev FM-1_1000, releases FM-1_10XXYYZZ (every single digit was taken)
 usb_manufacturer = "LOOM-8"
 usb_product = "LOOM-8 FM-1"

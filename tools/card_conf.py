@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+"""LOOM-8's card build (./build.sh --card: LOOM_CARD=1): fm1.toml's lines it changes, printed for fm1-base's conf_gen
+(base/tools/build.py). Without LOOM_CARD it prints nothing: the standard build is fm1.toml as it is.
+
+The card build (docs/card/STREAMING.md): fm1-base's SD card code (sd = true: FM1B_SD, which app.h keys the card's
+flash map and the card code on), its own package (loom-card.fwsc, identity FM-1_16...), and the app area to 0x9F000:
+the project pool's first 8 sectors for code (projects live on the card; slot 1 stays in flash as the working copy)."""
+import os
+import re
+from pathlib import Path
+
+if os.environ.get("LOOM_CARD") == "1":
+    conf = (Path(__file__).resolve().parent.parent / "app" / "fm1.toml").read_text()
+    o2 = re.search(r"^o2 = (\[[^\]]*\])", conf, re.M)[1]
+    print('name = "loom-card"')
+    print('id_prefix = "FM-1_16"')
+    print('usb_product = "LOOM-8 card FM-1"')
+    print("sd = true")
+    print("app_end = 0x9F000")
+    print("o2 = " + o2.rstrip("]").rstrip() + ', "dsp/cstream.c"]')
