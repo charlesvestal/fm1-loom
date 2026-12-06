@@ -2927,7 +2927,7 @@ static void page_footer(char *t)
                 s_cat(t, ui.knote[i] & 0x80 ? "WHITE mute a sound|let go when done" : "WHITE mute a sound|let go to mute the kit");
                 return;
             }
-        s_cat(s_cat(t, proj.rsv[2] & SCENES_AT_END ? "WHITE cue scene at pattern end|BLACK mute|ALGO track|OCT "
+        s_cat(s_cat(t, proj.rsv[2] & SCENES_AT_END ? "WHITE cue scene at T1 end|BLACK mute|ALGO track|OCT "
                                                    : "WHITE cue scene, tap twice to jump|BLACK mute|ALGO track|OCT "),
               ui.scene_pg ? "1-16" : "17-32");          /* (the scenes OCT puts on the keys) */
         break;
@@ -3757,7 +3757,7 @@ static void list_home(int keep)
             list_add(ACTION_NAME[A_CLEAR_SONG], 0, LK_ACTION, A_CLEAR_SONG);
         } else {
             list_head("scenes");
-            list_add(ACTION_NAME[A_SCENE_AT], proj.rsv[2] & SCENES_AT_END ? "pattern end" : "next bar", LK_PICK,
+            list_add(ACTION_NAME[A_SCENE_AT], proj.rsv[2] & SCENES_AT_END ? "T1 end" : "next bar", LK_PICK,
                      A_SCENE_AT);
             list_add(ACTION_NAME[A_COPY_SCENE], 0, LK_ACTION, A_COPY_SCENE);
             if (scene_clip && scene_clip - 1 != cur_scene() && pats.scene[scene_clip - 1].used) {
@@ -4405,7 +4405,7 @@ static void draw_arrange(void)
             cv_text(140, y - 5, &FONT_XS, "mute", K_DIM);   /* (centred on its row's line) */
     }
     cv_rect(168, 4, 1, 112, K_LINE);
-    text_c(204, 8, &FONT_XS, cue == 0xFF || cue == sc ? "scene" : seq.cue_end ? "at the end" : "next bar", K_DIM);
+    text_c(204, 8, &FONT_XS, cue == 0xFF || cue == sc ? "scene" : seq.cue_end ? "at T1 end" : "next bar", K_DIM);
     num_s((uint32_t)sc + 1u, t);
     text_c(204, 24, &FONT_L, t, playing() ? K_NOW : K_TEXT);
     if (cue != 0xFF && cue != sc) {

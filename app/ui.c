@@ -1637,7 +1637,7 @@ static void scene_key(int k, int w, int when)    /* a white key on Arrange; agai
         when = SCENE_NOW;
     else if (playing() && w != cur_scene()) {
         num_s((uint32_t)w + 1u, s_cat(t, "S"));
-        sp_msg(t, when == SCENE_END ? "at the end" : "next bar", 0);
+        sp_msg(t, when == SCENE_END ? "at T1 end" : "next bar", 0);
     }
     scene_go(w, when);
 }
