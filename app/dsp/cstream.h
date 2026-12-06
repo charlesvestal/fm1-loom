@@ -214,4 +214,6 @@ void cs_stop(cs_stream_t *st);
  * (a mono sample: the same into both; r 0: l alone, a stereo sample's two channels summed at half). Returns the frames
  * written: fewer than m at the way's end. Silence where a frame is not there yet (st->dry). peek: reads without
  * telling the pump it moved on (a second read position, ahead of the voice's: a loop's crossfade) */
+extern uint32_t cs_dry_start, cs_dry_kit, cs_dry_kit_start;  /* (measurements) cs_play's dry frames in the first 200 ms of the file past a
+                                             * start; cs_win's (the kit's) */
 int cs_play(cs_stream_t *st, uint32_t *pos, float *fr, float inc, float *l, float *r, int m, int peek);

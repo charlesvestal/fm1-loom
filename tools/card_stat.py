@@ -18,7 +18,7 @@ from perf_read import Port, HDR  # noqa: E402
 
 CLOAD, CPARAM, CSTAT = 35, 36, 37
 TICK_US = 24.0                      # plat_cycles: the 24 MHz timer
-NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst", "input_worst", "steal_fade", "steal_cut"]
+NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst", "input_worst", "steal_fade", "steal_cut", "dry_start", "dry_kit", "dry_kit_start"]
 
 
 def ask(port, cmd, args, timeout=3.0):
@@ -42,7 +42,7 @@ def stat(port, reset=False):
 
 def show(s, a=None):
     if a:
-        d = {k: (s.get(k, 0) - a.get(k, 0)) & 0xFFFFFFFF for k in ("reads", "secs", "rd_sum", "dry", "pumps", "xruns", "shared", "steal_fade", "steal_cut")}
+        d = {k: (s.get(k, 0) - a.get(k, 0)) & 0xFFFFFFFF for k in ("reads", "secs", "rd_sum", "dry", "pumps", "xruns", "shared", "steal_fade", "steal_cut", "dry_start", "dry_kit", "dry_kit_start")}
     else:
         d = s
     mean = d["rd_sum"] / d["reads"] / TICK_US if d["reads"] else 0.0
@@ -57,7 +57,9 @@ def show(s, a=None):
           + (f"  shared {d['shared']}" if "shared" in s else "")
           + (f"  worst frame {s['frame_worst'] / TICK_US / 1000:.1f} ms, worst input {s['input_worst'] / TICK_US / 1000:.1f} ms"
              if "frame_worst" in s else "")
-          + (f"  rings taken: fading {d['steal_fade']}, sounding {d['steal_cut']}" if "steal_cut" in s else ""))
+          + (f"  rings taken: fading {d['steal_fade']}, sounding {d['steal_cut']}" if "steal_cut" in s else "")
+          + (f"  dry: notes' starts {d['dry_start']}, notes later {d['dry'] - d['dry_start'] - d.get('dry_kit', 0)},"
+             f" kit {d.get('dry_kit', 0)} (starts {d.get('dry_kit_start', 0)})" if "dry_start" in s else ""))
 
 
 def main():

@@ -408,13 +408,13 @@ static int smp_frame(const uint8_t *p, uint32_t n)
                               (uint32_t)plat_xruns(), noring, used, EFX_NB, cs_play_t, cs_play_n, cuts,
                               (uint32_t)(csc_rc + 64), (uint32_t)cse_free_sectors(), si.khz, si.crc_errors,
                               si.retries, si.timeouts, cs_stat.shared, cs_stat.frame_worst, cs_stat.input_worst,
-                              cs_steals[0], cs_steals[1]};
+                              cs_steals[0], cs_steals[1], cs_dry_start, cs_dry_kit, cs_dry_kit_start};
         rp_byte(sizeof v / sizeof v[0]);
         for (i = 0; i < sizeof v / sizeof v[0]; i++)
             rp_num(v[i], 5);
         if (na && (a[0] & 64u)) {
             memset(&cs_stat, 0, sizeof cs_stat);
-            cs_steals[0] = cs_steals[1] = 0;
+            cs_steals[0] = cs_steals[1] = cs_dry_start = cs_dry_kit = cs_dry_kit_start = 0;
             cs_play_t = cs_play_n = 0;
         }
         break;
