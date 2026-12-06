@@ -176,6 +176,10 @@ void app_ui_init(void)                              /* boot; again after an upda
                                                      * (2026-12-06, keys mashed on a slice track: frames of 30 ms, starts
                                                      * of 40; the user chose fewer frames) */
 #define CS_PLAY_MS 300u
+#define CS_SCREEN_SHARE 8u                          /* ... and at least this many times the last frame's time apart: under
+                                                     * a heavy render a frame takes 70 ms, and ten a second left the card
+                                                     * a third of the main loop (six DD4 slices: 270 KB/s, short) */
+static uint32_t cs_frame_ms;                        /* the last frame's time, while streaming */
 void app_loop(void)
 {
     static cs_stream_t *list[NCS];
@@ -243,8 +247,10 @@ void app_frame(void)
             for (int i = 0; i < NCS; i++)
                 list[i] = &smp_cs[i];
         const uint32_t now = plat_ms();
-        if (card_streaming() &&
-            now - drawn < (now - ui_input_ms() < CS_PLAY_MS ? CS_SCREEN_PLAY_MS : CS_SCREEN_EVERY_MS)) {
+        uint32_t every = now - ui_input_ms() < CS_PLAY_MS ? CS_SCREEN_PLAY_MS : CS_SCREEN_EVERY_MS;
+        if (every < CS_SCREEN_SHARE * cs_frame_ms)
+            every = CS_SCREEN_SHARE * cs_frame_ms;
+        if (card_streaming() && now - drawn < every) {
             ui_input_only();
             return;
         }
@@ -269,8 +275,10 @@ void app_frame(void)
 #if LOOM_CARD
     const uint32_t t0 = plat_cycles();
     ui_frame();
-    if (card_streaming() && plat_cycles() - t0 > cs_stat.frame_worst)
-        cs_stat.frame_worst = plat_cycles() - t0;
+    const uint32_t dt = plat_cycles() - t0;
+    cs_frame_ms = card_streaming() ? dt / 24000u : 0u;   /* (plat_cycles: 24 MHz) */
+    if (card_streaming() && dt > cs_stat.frame_worst)
+        cs_stat.frame_worst = dt;
 #else
     ui_frame();
 #endif

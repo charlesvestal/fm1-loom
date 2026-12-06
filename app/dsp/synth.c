@@ -3131,13 +3131,14 @@ static float load_add(const synth_t *s, int trk)
 #define CHOKE 0xFFu                              /* pend_note while no steal is pending: the voice choked (a cane string
                                                   * struck again at its pitch, synth_note_on): its release ~8 ms */
 #if FM1B_SD
-/* voice i (a card voice) found no room for its ring: the oldest card voice holding one choked (~8 ms), its ring then
+/* voice i (a card voice) found no room for its ring: a fading card voice holding one (else the oldest) choked (~8 ms), its ring then
  * free (synth_cs_rings), unless as many are choking already as voices wait for one (each waiting note gets its ring a
  * block or two later, within its start in flash). A note stolen, never one cut to its start and then silence
  * (2026-12-06, the user) */
+uint32_t cs_steals[2];
 static void cs_ring_steal(synth_t *s, int i)
 {
-    int best = -1, wait = 0, coming = 0;
+    int best = -1, wait = 0, coming = 0, brel = 0;
     for (int j = 0; j < NVOICE; j++) {
         const voice_t *o = &s->v[j];
         if (o->amp.stage == ENV_OFF && !o->steal_phase)
@@ -3146,11 +3147,17 @@ static void cs_ring_steal(synth_t *s, int i)
             wait += smp_cs[j].src != 0;
         else if (o->pend_note == CHOKE)
             coming++;                            /* (a ring on its way) */
-        else if (j != i && (best < 0 || o->age < s->v[best].age))
-            best = j;
+        else if (j != i) {                       /* a fading voice first, then the oldest */
+            const int rel = o->amp.stage == ENV_RELEASE;
+            if (best < 0 || rel > brel || (rel == brel && o->age < s->v[best].age)) {
+                best = j;
+                brel = rel;
+            }
+        }
     }
     if (best < 0 || coming >= wait)
         return;
+    cs_steals[!brel]++;
     voice_t *o = &s->v[best];
     if (o->steal_phase == 1) {                   /* (fading for a note that waits: that note never starts) */
         o->steal_phase = 0;

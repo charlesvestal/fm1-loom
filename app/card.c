@@ -535,8 +535,11 @@ static int plan(cs_stream_t *st, uint32_t kmax, uint32_t *lba, cs_plan_t *pl, in
         const uint32_t seg = (st->le != CS_NO_LOOP ? st->le : st->end) - f;
         const uint32_t skip = f % s->fps, all = (skip + seg + s->fps - 1u) / s->fps;
         uint32_t k = all < freet ? all : freet;
-        /* a few sectors at a time (a read's cost is mostly its command), unless short (CS_URGENT_MS left) */
-        if (!now && k < all && k < CS_BOUNCE && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
+        /* half the ring at a time (a read's cost is mostly its command: 5 sectors a read kept six slices short on the
+         * user's card, 2026-12-06), at least CS_BOUNCE, at most CS_RUN_MIN, unless short (CS_URGENT_MS left) */
+        uint32_t kmin = cap / 2u;
+        kmin = kmin < CS_BOUNCE ? CS_BOUNCE : kmin > CS_RUN_MIN ? CS_RUN_MIN : kmin;
+        if (!now && k < all && k < kmin && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
             return 0;
         if (k > kmax)
             k = kmax;
