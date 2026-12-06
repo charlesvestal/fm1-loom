@@ -292,13 +292,17 @@ Measured on the FM-1 the same day (temporary counters, then taken out), the kit'
   little, so not done.
 - The main loop passes about 800 times a second over the song, under one sector a pass on average: the pump is not
   starved.
-- The stream running dry is track 7's (the sample engine), mid-file, not the kit's. Its notes play at the file's own
-  rate (the song alone reads 180 KB/s); two octaves down (TP_OCT 0) it reads a quarter of that, and then the kit's
-  hits over the song have no dry frame (6 of 6; at its octave 6 of 6 run dry).
-- Track 7 an octave up (350 KB/s, one stream) runs dry by itself, with the card busy about 40 % of the time and the
-  main loop's worst gap 9 ms: not the card's speed, nor the screen. Next: how the pump schedules a fast stream's reads
-  (a note's restart: its start in flash lasts half as long).
-- Rings twice as long for a voice faster than its file (32 KB) never took: the pool had no 16 blocks in a row.
+- The stream running dry is track 7's (the sample engine), mostly mid-note, not the kit's. The song's notes on it sit
+  about two octaves above the sample's root: during a note it reads the file 3 to 4 times as fast as its own rate
+  (138 000 to 185 000 frames a second, 550 to 740 KB/s of 16-bit stereo; the song alone averages 180 KB/s only
+  because the notes are short). An octave up, 6 to 8 times (1.2 to 1.4 MB/s): past this card at 12 MHz.
+- A note's start: the card's first frames land 6 to 7 ms after it (24 at worst); its start in flash (1920 frames)
+  lasts 10 to 14 ms at 3 to 4 times the rate, 5 to 7 ms at 6 to 8: a few hundred dry frames a start, the rest
+  mid-note.
+- Two streams near their own rate over the song (track 7 two octaves down) have no dry frame: 6 of 6 kit hits.
+- A ring twice as long for a voice faster than its file (32 KB) never took (the pool had no 16 blocks in a row); a
+  longer ring would not help a rate the card can't keep up with anyway. What would: a half-rate (or quarter-rate)
+  copy on the card for notes well above the root, like a mipmap, which also aliases less.
 
 ## What the first card must measure
 
