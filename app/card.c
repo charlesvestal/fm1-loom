@@ -614,6 +614,161 @@ static int take(cs_stream_t *st, cs_plan_t *pl, const uint8_t *b, uint32_t n)
     return 0;
 }
 
+/* ---- half- and quarter-rate copies (docs/card/MIPS.md) ---- */
+/* a 31-tap half-band low-pass (Kaiser, beta 7): flat to 0.2 of the input's rate, 6 dB at 0.25, 30 dB down at 0.3, 73 at
+ * 0.35. Taps at odd distances from the centre (the even ones are zero) */
+static const float MIP_H[8] = {0.313737466f, -0.093090544f, 0.043988979f, -0.021591902f,
+                               0.009804082f, -0.003772472f, 0.001064504f, -0.000125861f};
+#define MIP_T 30u                                   /* the frames before a chunk a decimator keeps */
+typedef struct {
+    int16_t tail[MIP_T * 2u];                        /* the last MIP_T input frames */
+    uint32_t pos;                                    /* input frames taken */
+    uint32_t m, mmax;                                /* output frames made, and all it makes */
+} mip_dec_t;
+static struct {
+    FIL fi, fo[2];
+    cs_src_t s;
+    mip_dec_t d[2];
+    uint32_t f;                                      /* the source's next frame */
+    uint8_t on;
+    const char *dst[2];                              /* (written as mip_tmp names them, renamed when whole) */
+} mj;
+static const char *mip_tmp(int i)                    /* copy i's name while it is made: .L8S -> .L8_ */
+{
+    static char t[64];
+    uint32_t n = 0;
+    while (mj.dst[i][n] && n < sizeof t - 1u)
+        n++;
+    memcpy(t, mj.dst[i], n);
+    t[n] = 0;
+    if (n)
+        t[n - 1] = '_';
+    return t;
+}
+
+/* b: MIP_T frames of tail, then n new ones (ch channels): out gets the outputs they complete (at most n / 2 + 1), each
+ * centred on input frame 2m. Its count */
+static uint32_t mip_run(mip_dec_t *d, int16_t *b, uint32_t n, uint32_t ch, int16_t *out)
+{
+    const uint32_t last = d->pos + n - 1u;            /* (the input frames b holds: pos - MIP_T .. last) */
+    uint32_t k = 0;
+    memcpy(b, d->tail, MIP_T * 2u * ch);
+    while (d->m < d->mmax && 2u * d->m + 15u <= last) {
+        const int16_t *x = b + (2u * d->m + MIP_T - d->pos) * ch;
+        for (uint32_t c = 0; c < ch; c++) {
+            float a = 0.5f * (float)x[c];
+            for (uint32_t t = 0; t < 8u; t++)
+                a += MIP_H[t] * (float)(x[c + (2u * t + 1u) * ch] + x[(int32_t)c - (int32_t)((2u * t + 1u) * ch)]);
+            out[k * ch + c] = (int16_t)(a > 32767.0f ? 32767.0f : a < -32768.0f ? -32768.0f : a);
+        }
+        k++;
+        d->m++;
+    }
+    memcpy(d->tail, b + n * ch, MIP_T * 2u * ch);
+    d->pos += n;
+    return k;
+}
+
+static int mip_head(FIL *f, const cs_src_t *s, uint32_t div)   /* a copy's header sector, the file made contiguous */
+{
+    uint8_t o[24];
+    const uint32_t fr = (s->frames + div - 1u) / div, per = 256u / s->ch, nsec = (fr + per - 1u) / per;
+    const uint32_t v[5] = {s->rate / div, fr, s->le != CS_NO_LOOP ? s->ls / div : 0u, s->le != CS_NO_LOOP ? s->le / div : 0u};
+    UINT put;
+    if (f_expand(f, (FSIZE_t)(nsec + 1u) * 512u, 1) != FR_OK)
+        return CS_E_PACK;
+    memset(o, 0, sizeof o);
+    memcpy(o, "L8S1", 4);
+    o[4] = L8S_PCM;
+    o[5] = s->ch;
+    for (int i = 0; i < 4; i++)
+        for (int b = 0; b < 4; b++)
+            o[8 + 4 * i + b] = (uint8_t)(v[i] >> (8 * b));
+    if (f_write(f, o, sizeof o, &put) != FR_OK || put != sizeof o || f_lseek(f, 512) != FR_OK)
+        return CS_E_PACK;
+    return 0;
+}
+
+void cs_mip_abort(void)
+{
+    if (!mj.on)
+        return;
+    f_close(&mj.fi);
+    for (int i = 0; i < 2; i++) {
+        f_close(&mj.fo[i]);
+        f_unlink(mip_tmp(i));
+    }
+    mj.on = 0;
+}
+
+int cs_mip_begin(const char *src, const char *dh, const char *dq)
+{
+    cs_mip_abort();
+    memset(&mj, 0, sizeof mj);
+    if (cs_open(src, &mj.s, &mj.fi) != 0)
+        return CS_E_IO;
+    mj.dst[0] = dh;
+    mj.dst[1] = dq;
+    for (int i = 0; i < 2; i++) {
+        if (f_open(&mj.fo[i], mip_tmp(i), FA_CREATE_ALWAYS | FA_WRITE) != FR_OK ||
+            mip_head(&mj.fo[i], &mj.s, i ? 4u : 2u) != 0) {
+            mj.on = 1;
+            cs_mip_abort();
+            return CS_E_PACK;
+        }
+        mj.d[i].mmax = (mj.s.frames + (i ? 3u : 1u)) / (i ? 4u : 2u);
+    }
+    mj.on = 1;
+    return 0;
+}
+
+int cs_mip_step(uint8_t *work)
+{
+    if (!mj.on)
+        return CS_E_IO;
+    const uint32_t ch = mj.s.ch, n = 1024u / ch;     /* (frames a chunk: 2 KB as int16) */
+    int16_t *b1 = (int16_t *)(void *)work, *b2 = b1 + (MIP_T + n) * ch, *q = b2 + (MIP_T + n / 2u + 1u) * ch;
+    uint32_t k = mj.f < mj.s.frames ? mj.s.frames - mj.f : 0u;
+    UINT put;
+    if (k > n)
+        k = n;
+    if (k && cs_read(&mj.fi, &mj.s, mj.f, k, b1 + MIP_T * ch) != 0)
+        goto fail;
+    memset(b1 + (MIP_T + k) * ch, 0, (n - k) * 2u * ch);   /* (past the end: silence, to flush the filters) */
+    mj.f += k;
+    const uint32_t k1 = mip_run(&mj.d[0], b1, n, ch, b2 + MIP_T * ch);
+    if (k1 && (f_write(&mj.fo[0], b2 + MIP_T * ch, k1 * 2u * ch, &put) != FR_OK || put != k1 * 2u * ch))
+        goto fail;
+    uint32_t n2 = k1;
+    if (mj.d[0].m >= mj.d[0].mmax && n2 < n / 2u) {  /* (the half copy done: silence on, to flush the quarter's) */
+        memset(b2 + (MIP_T + n2) * ch, 0, (n / 2u - n2) * 2u * ch);
+        n2 = n / 2u;
+    }
+    const uint32_t k2 = n2 ? mip_run(&mj.d[1], b2, n2, ch, q) : 0u;
+    if (k2 && (f_write(&mj.fo[1], q, k2 * 2u * ch, &put) != FR_OK || put != k2 * 2u * ch))
+        goto fail;
+    if (mj.d[0].m < mj.d[0].mmax || mj.d[1].m < mj.d[1].mmax)
+        return 1;
+    f_close(&mj.fi);
+    for (int i = 0; i < 2; i++) {
+        if (f_close(&mj.fo[i]) != FR_OK)
+            goto fail_closed;
+        f_unlink(mj.dst[i]);
+        if (f_rename(mip_tmp(i), mj.dst[i]) != FR_OK)
+            goto fail_closed;
+    }
+    mj.on = 0;
+    return 0;
+fail_closed:
+    for (int i = 0; i < 2; i++)
+        f_unlink(mip_tmp(i));
+    mj.on = 0;
+    return CS_E_PACK;
+fail:
+    cs_mip_abort();
+    return CS_E_PACK;
+}
+
 static void read_t(uint32_t t0, uint32_t k)   /* (cs_stat: a read's time) */
 {
     const uint32_t dt = plat_cycles() - t0;

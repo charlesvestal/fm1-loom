@@ -153,6 +153,13 @@ const char *smp_name(int i)
 }
 
 #if FM1B_SD
+static const void *user_mips[SMP_NUSER];
+void smp_card_mips(int j, const void *m)
+{
+    if (j >= 0 && j < SMP_NUSER)
+        user_mips[j] = m;
+}
+const void *smp_card_mips_of(int j) { return j >= 0 && j < SMP_NUSER ? user_mips[j] : 0; }
 void smp_card_chunks(int j, const void *c)
 {
     if (j >= 0 && j < SMP_NUSER)

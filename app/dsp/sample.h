@@ -200,6 +200,8 @@ int smp_play(smp_cache_t *c, const smp_t *s, int32_t *pos, float *fr, float inc,
 void smp_card_put(int j, const smp_t *t);
 /* (main loop) user slot j's slice starts in flash (cstream.h cs_chunks_t), 0 none: its smp_t adp */
 void smp_card_chunks(int j, const void *c);
+void smp_card_mips(int j, const void *m);  /* slot j's copies at lower rates (cstream.h cs_mips_t; 0: none), under plat_lock */
+const void *smp_card_mips_of(int j);       /* (the render's: a note's start) */
 #endif
 
 /* the user bank's windows: flash offset, size and first virtual offset of window r */

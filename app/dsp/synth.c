@@ -2104,31 +2104,42 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, 
     uint32_t pos = f2u(v->o[0]);
     float fr = v->o[1];
     int i = 0;
+    /* the file, or its copy at half (lv 1) or a quarter (lv 2) of its rate for a note two or four times as fast
+     * (docs/card/MIPS.md): chosen at the note's start, kept to its end (o[12]); positions in that copy's frames */
+    const cs_mips_t *mp = (const cs_mips_t *)smp_card_mips_of(e->slot);
+    if (mp && mp->hseq != e->seq)
+        mp = 0;
     if (v->o[3] < 0.5f && (v->o[4] < 0.5f || v->o[5] > 0.5f)) {   /* the note's start (a retrigger too) */
+        const int lv0 = mp ? (c->ex[0] >= 4.0f ? 2 : c->ex[0] >= 2.0f ? 1 : 0) : 0;
+        const cs_src_t *src0 = lv0 ? &mp->src[lv0 - 1] : &e->src;
         v->o[4] = 1.0f;
         v->o[5] = v->o[6] = 0.0f;
-        cs_start(st, &e->src, cs_ent_head(e), 0u, e->head_n, s0, s1, loop ? (uint32_t)c->ex[3] : 0u,
-                 loop ? (uint32_t)c->ex[4] : 0u);
-        st->cap = st->ring ? cs_cap_of(&e->src, (uint32_t)cs_nb[v->vi % NVOICE] * EFX_INS_N * 2u) : 0u;
-        if (st->cap && e->src.fmt == CS_DD4)
+        v->o[12] = (float)lv0;
+        cs_start(st, src0, lv0 ? cs_mips_head(mp, lv0 - 1) : cs_ent_head(e), 0u, lv0 ? mp->head_n[lv0 - 1] : e->head_n,
+                 s0 >> lv0, s1 >> lv0, loop ? (uint32_t)c->ex[3] >> lv0 : 0u, loop ? (uint32_t)c->ex[4] >> lv0 : 0u);
+        st->cap = st->ring ? cs_cap_of(src0, (uint32_t)cs_nb[v->vi % NVOICE] * EFX_INS_N * 2u) : 0u;
+        if (st->cap && src0->fmt == CS_DD4)
             cs_tiles(st)->b.gen = st->gen - 1u;  /* (the ring's block: none yet) */
-        pos = s0;
+        pos = s0 >> lv0;
         fr = 0.0f;
     }
-    if (v->o[3] < 0.5f && st->src == &e->src) {
+    const int lv = (int)v->o[12];
+    const cs_src_t *src = lv && mp ? &mp->src[lv - 1] : lv ? 0 : &e->src;
+    const float inc = c->ex[0] * (lv == 2 ? 0.25f : lv ? 0.5f : 1.0f);
+    if (v->o[3] < 0.5f && src && st->src == src) {
         const uint32_t end = cs_way_end(st);
         const float p0 = (float)(end - pos) - fr;   /* (one-shot: the frames left, for the fade) */
         {
             const uint32_t t0 = synth_clock ? synth_clock() : 0u;   /* (cs_play_t: its time, measuring) */
-            i = cs_play(st, &pos, &fr, c->ex[0], xl, c->stereo ? xr : 0, m, 0);
+            i = cs_play(st, &pos, &fr, inc, xl, c->stereo ? xr : 0, m, 0);
             if (synth_clock) {
                 cs_play_t += synth_clock() - t0;
                 cs_play_n += (uint32_t)i;
             }
         }
-        if (end != 0xFFFFFFFFu && p0 - c->ex[0] * (float)i < SMP_FADE)   /* the region's last frames fade out */
+        if (end != 0xFFFFFFFFu && p0 - inc * (float)i < SMP_FADE)   /* the region's last frames fade out */
             for (int j = 0; j < i; j++) {
-                const float rem = p0 - c->ex[0] * (float)j, g = fm_clampf(rem * (1.0f / SMP_FADE), 0.0f, 1.0f);
+                const float rem = p0 - inc * (float)j, g = fm_clampf(rem * (1.0f / SMP_FADE), 0.0f, 1.0f);
                 xl[j] *= g;
                 if (c->stereo)
                     xr[j] *= g;

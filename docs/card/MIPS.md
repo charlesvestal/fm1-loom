@@ -1,4 +1,4 @@
-# Card samples played high: half-rate copies (plan, 2026-12-06)
+# Card samples played high: half-rate copies (2026-12-06: phase 1 done)
 
 ## Why
 
@@ -58,8 +58,36 @@ while it works, and nothing once done.
   No cost in the audio render beyond the choice at a note's start.
 - RAM: the FIR's history (a few hundred bytes, main loop) and the pack's work buffer (`io_buf`, as now).
 
-## Open questions for the user
+## Decided (the user, 2026-12-06)
 
-- Show "preparing high notes" on the slot's page, or say nothing?
-- Make the copies for every long slot, or only once a note above the root has played from it (saves card space and
-  time for samples only ever played low)?
+- The sample engine's page says "Preparing sample" (where the mode is) while a slot's copies are made.
+- Every long slot gets its copies, not only those played high.
+- All of it is the card build's only (`FM1B_SD`): the standard build is unchanged.
+
+## Phase 1 as built
+
+- `card.c`: `cs_mip_begin` / `cs_mip_step` / `cs_mip_abort`: one pass over the file makes both copies (the quarter from
+  the half's output), 1024 bytes of int16 frames a channel a step in `io_buf`, the filters' last 30 frames kept
+  between steps. Written as `.L8_` and renamed `.L8S` once whole, so a copy cut short is never found as made. Each
+  is an `L8S_PCM` file: `cs_open` reads it as any packed copy.
+- `cstore.c`: `csm_tick` (every main loop pass, from `cse_tick`): a step a pass while no card sample sounds and the
+  card is in; a slot whose copies are on the card already only gets its entry. `cs_mips_t` entries (magic "LCSM"),
+  2 sectors: the half copy's first 1280 stereo frames, the quarter's 640 (58 ms each at its own rate). Dropped with
+  the slot's sample. `streams_off` now stops the kits' streams too (it stopped the voices' only).
+- `synth.c` `smp_card_run`: the copy chosen at a note's start (`o[12]`), positions and speed in its frames.
+- RAM: 1,648 B at first, 840 after sharing the flash staging buffer with the slice starts, the render's table for the
+  entries, and names made on the fly. The card build now has exactly its 1,656 B spare: nothing more fits without
+  taking it from elsewhere (an effects pool block is 2 KB).
+- Tests: `card.xy` makes slot 1's copies, plays it 2.7 and 4.5 times its rate (`expect cardcopy`: the half and the
+  quarter copy), the recordings at their pitch, steady, at the file's level, no dry frame.
+
+## Measured on the FM-1 (2026-12-06)
+
+- Copies made in the background after a flash: `think` within a second, the 60 s stereo file within 86 s.
+- The jungle song with track 7 on the 60 s file (its notes 3 to 4 times the file's rate): it reads 140 KB in 1.5 s,
+  was 271. Kit hits on the same file over it: 4 of 6 with no dry frame, 86 and 126 in the others (were 6 of 6 dry,
+  700 to 11,000).
+- Track 7 an octave up (6 to 8 times, the quarter copy): alone 34 dry frames; with kit hits 400 to 4,100. The quarter
+  copy's start lasts about 29 ms at that speed, less than a note's first read can take when a kit read of up to
+  16 KB and a screen frame are ahead of it. Next: let a stream about to run dry end another's long read
+  (`cs_pump`), or longer starts in flash for the quarter copy.

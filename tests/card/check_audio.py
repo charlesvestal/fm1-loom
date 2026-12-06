@@ -72,4 +72,19 @@ def tulle(path):
     return ok
 
 ok &= tulle(d + '/card_tulle.wav')
+
+def high(path, fl, t1):
+    # a note played from a copy at a lower rate: at its pitch (the file's 440 Hz times the note's ratio, within 1.5 %),
+    # both channels a fifth apart, steady from 0.05 s to t1 (the 3 s file played 2.7 or 4.5 times as fast: 1.1 or
+    # 0.67 s)
+    w = wave.open(path)
+    r = w.getframerate()
+    x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).reshape(-1, 2).astype(float) / 32768
+    s = x[int(0.1 * r):int(0.1 * r) + 8192, 0]
+    f = np.argmax(abs(np.fft.rfft(s * np.hanning(len(s))))) * r / len(s)
+    good = check(path, 0.05, t1) and abs(f / fl - 1) < 0.015
+    print('%s %s: L %.1f Hz (want %.1f)' % ('  ok' if good else 'FAIL', path, f, fl))
+    return good
+
+ok &= high(d + '/card_half.wav', 296.1 * 4, 1.0) & high(d + '/card_quarter.wav', 296.1 * 4 * 2 ** (9 / 12), 0.6)
 sys.exit(0 if ok else 1)

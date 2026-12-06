@@ -50,6 +50,15 @@ int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec);
  * cs_open plays) to dst, made contiguous; work: 2560 bytes, 4-aligned. 0 or CS_E_* (dst removed) */
 enum { L8S_PCM = 1, L8S_DD4 = 3 };   /* (2 was IMA ADPCM, before 2026-12-05: such copies made again) */
 int cs_pack(const char *src, const char *dst, int codec, uint8_t *work);
+/* a file's copies at half and a quarter of its rate (docs/card/MIPS.md), filtered, 16-bit, as L8S_PCM files at dh and
+ * dq: begun (0 or CS_E_*), then a step at a time from the main loop (work: 3840 bytes, io_buf; nothing kept in it
+ * between steps): 1 more to do, 0 both made, or CS_E_* (both removed). Aborted: both removed. One at a time; the card's
+ * bus taken by each step, so no step while a card sample sounds. L8S_HALF, L8S_QUARTER: their codecs in the packed
+ * name's hash only */
+enum { L8S_HALF = 4, L8S_QUARTER = 5 };
+int cs_mip_begin(const char *src, const char *dh, const char *dq);
+int cs_mip_step(uint8_t *work);
+void cs_mip_abort(void);
 
 /* the least time, in seconds, before a stream with a ring runs out of what its head and ring hold for it (1e9: none
  * plays): the main loop puts the screen off while it is short (app.c app_frame: the card first) */

@@ -33,6 +33,8 @@
 #define CSE_SLICE_MIN_MS 40u                    /* ... or this, when the longer ones find no room */
 #endif
 #define CSC_MAGIC 0x4353434Cu                  /* "LCSC": a slot's slice starts */
+#define CSM_MAGIC 0x4D53434Cu                  /* "LCSM": a slot's copies at lower rates (docs/card/MIPS.md) */
+#define CSM_NSEC 2u                             /* their starts' sectors */
 #define CSE_E_FULL -8                           /* no room in the windows for the start */
 #define CSE_E_RATE -9                           /* its rate outside 4000 .. 65535 Hz */
 #define CSE_E_FLASH -10                         /* a flash erase or write failed */
@@ -41,6 +43,12 @@
 static uint8_t cse_live[(CSE_NSEC + 7) / 8];   /* the sectors live entries hold */
 static const cs_ent_t *cse_slot[SMP_NUSER];
 static const cs_chunks_t *csc_slot[SMP_NUSER]; /* each slot's slice starts (for its entry: hseq) */
+#define csm_slot(j) ((const cs_mips_t *)smp_card_mips_of(j))   /* each slot's copies at lower rates (for its entry:
+                                                                * hseq): the render's table (sample.c) */
+/* (staged for the flash, main RAM: one entry header at a time) */
+static union { cs_chunks_t c; cs_mips_t m; } cse_stage;
+static uint32_t csm_fail;                       /* the slots whose copies could not be made (a bit each; tried again
+                                                 * once the slot changes) */
 static uint32_t cse_seq;
 static uint32_t cse_here;                       /* the slots whose files are on the card, as the entries say (a bit each) */
 
@@ -100,6 +108,35 @@ static int csc_ok(const cs_chunks_t *c, int k)
     for (int i = 0; i < c->n; i++)
         if (!c->c[i].nf || CS_ENT_HEAD + (uint32_t)c->c[i].off * 4u > (uint32_t)c->nsec * CSE_SEC)
             return 0;
+    return 1;
+}
+/* slot j's copies at lower rates gone (its sample changed or emptied) */
+static void csm_drop(int j)
+{
+    const cs_mips_t *m = csm_slot(j);
+    csm_fail &= ~(1u << j);
+    if (!m)
+        return;
+    {
+        uint32_t f0 = plat_lock();
+        smp_card_mips(j, 0);
+        plat_unlock(f0);
+    }
+    kill((const cs_ent_t *)(const void *)m, ent_sec((const cs_ent_t *)(const void *)m));
+}
+/* a copies entry at sector k that is whole and makes sense (its magic aside) */
+static int csm_ok(const cs_mips_t *m, int k)
+{
+    if (m->nsec < 1 || k + m->nsec > (int)CSE_NSEC || sec_win(k) != sec_win(k + m->nsec - 1) || m->slot >= SMP_NUSER ||
+        m->n != 2)
+        return 0;
+    for (int i = 0; i < 2; i++) {
+        const cs_src_t *s = &m->src[i];
+        if (s->ch < 1 || s->ch > 2 || s->fmt != CS_S16 || s->nrun < 1 || s->nrun > CS_RUNS || !s->frames ||
+            m->head_n[i] > s->frames || m->off[i] < CS_ENT_HEAD ||
+            m->off[i] + cs_head_bytes(s, m->head_n[i]) > (uint32_t)m->nsec * CSE_SEC)
+            return 0;
+    }
     return 1;
 }
 static int ent_sec(const cs_ent_t *e)
@@ -196,6 +233,41 @@ void cse_scan(void)
         k += c->nsec - 1;
     next:;
     }
+    csm_fail = 0;
+    for (int j = 0; j < SMP_NUSER; j++)
+        smp_card_mips(j, 0);                    /* (at boot, before the audio: no lock needed) */
+    for (int k = 0; k < (int)CSE_NSEC; k++) {  /* the copies' starts: as the slice starts */
+        const cs_mips_t *c = (const cs_mips_t *)(const void *)plat_data(sec_off(k));
+        if (!c || c->magic != CSM_MAGIC || live_get(k) || !csm_ok(c, k))
+            continue;
+        for (int j = 0; j < c->nsec; j++)
+            if (live_get(k + j))
+                goto next_m;
+        if (c->seq >= cse_seq)
+            cse_seq = c->seq + 1u;
+        if (c->dead != 0xFFFFFFFFu)
+            continue;
+        if (!cse_slot[c->slot] || cse_slot[c->slot]->seq != c->hseq) {
+            kill((const cs_ent_t *)(const void *)c, k);
+            continue;
+        }
+        if (csm_slot(c->slot)) {
+            const cs_mips_t *o = csm_slot(c->slot);
+            if (o->seq > c->seq) {
+                kill((const cs_ent_t *)(const void *)c, k);
+                continue;
+            }
+            kill((const cs_ent_t *)(const void *)o, ent_sec((const cs_ent_t *)(const void *)o));
+        }
+        {
+            uint32_t f0 = plat_lock();
+            smp_card_mips(c->slot, c);
+            plat_unlock(f0);
+        }
+        live_set(k, c->nsec, 1);
+        k += c->nsec - 1;
+    next_m:;
+    }
     for (int j = 0; j < SMP_NUSER; j++)
         put(j);
 }
@@ -205,7 +277,7 @@ static void streams_off(int k, int n)
 {
     const uint8_t *a = plat_data(sec_off(k)), *b = a + (uint32_t)n * CSE_SEC;
     uint32_t f0 = plat_lock();
-    for (int i = 0; i < NVOICE; i++) {
+    for (int i = 0; i < NCS; i++) {               /* (the voices' and the kits') */
         const uint8_t *p = (const uint8_t *)smp_cs[i].src, *h = (const uint8_t *)smp_cs[i].head;
         if (p && ((p >= a && p < b) || (h >= a && h < b)))
             cs_stop(&smp_cs[i]);
@@ -332,6 +404,7 @@ int cse_load(int j, const char *path, int codec)
         kill(cse_slot[j], ent_sec(cse_slot[j]));
         cse_slot[j] = 0;
         csc_drop(j);
+        csm_drop(j);
         put(j);
         k = alloc((int)nsec);
     }
@@ -395,6 +468,7 @@ int cse_load(int j, const char *path, int codec)
         if (cse_slot[j])
             kill(cse_slot[j], ent_sec(cse_slot[j]));
         csc_drop(j);
+        csm_drop(j);
         live_set(k, (int)nsec, 1);
         cse_slot[j] = e;
         cse_here |= 1u << j;
@@ -411,6 +485,7 @@ void cse_clear(int j)
     kill(cse_slot[j], ent_sec(cse_slot[j]));
     cse_slot[j] = 0;
     csc_drop(j);
+    csm_drop(j);
     cse_here &= ~(1u << j);
     put(j);
 }
@@ -532,8 +607,7 @@ static int csc_wants(int j, csc_want_t *w, uint32_t ms)
 /* slot j's slice starts written as w (n of them; none: the entry dropped): 0 or CSE_E_* */
 static int csc_write(int j, const csc_want_t *w, int n)
 {
-    static cs_chunks_t hd;                       /* (staged for the flash: main RAM) */
-    cs_chunks_t *const hp = &hd;
+    cs_chunks_t *const hp = &cse_stage.c;
     uint8_t buf[256] __attribute__((aligned(4)));
     const cs_ent_t *e = cse_slot[j];
     const cs_src_t *s = &e->src;
@@ -626,6 +700,163 @@ static int csc_same(int j, const csc_want_t *w, int n)
             return 0;
     return 1;
 }
+/* ---- copies at lower rates (cs_mips_t; docs/card/MIPS.md) ---- */
+static int8_t csm_job = -1;                      /* the slot whose copies are being made (-1: none) */
+static uint32_t csm_hseq;                        /* (its entry's seq when begun: a change stops the job) */
+static char csm_p[2][64];                        /* the copies' paths (pack_path) */
+
+/* a slot whose copies are worth making: a file the card streams (not kept whole), not DD4 (light enough already) */
+static int csm_wants(int j)
+{
+    const cs_ent_t *e = cse_slot[j];
+    return e && (cse_here >> j & 1u) && e->head_n < e->src.frames && e->src.fmt != CS_DD4 &&
+           !(csm_slot(j) && csm_slot(j)->hseq == e->seq);
+}
+
+/* slot j's copies (made, at csm_p) entered: their starts into CSM_NSEC sectors, two thirds the half copy's. 0 or
+ * CS_E_* / CSE_E_* */
+static int csm_write(int j)
+{
+    cs_mips_t *const hp = &cse_stage.m;
+#define hd (*hp)
+    uint8_t buf[256] __attribute__((aligned(4)));
+    const cs_ent_t *e = cse_slot[j];
+    FIL f;
+    int k, rc;
+    memset(&hd, 0xFF, sizeof hd);
+    memset(hd.src, 0, sizeof hd.src);
+    for (int i = 0; i < 2; i++)
+        if ((rc = cs_open(csm_p[i], &hd.src[i], 0)) != 0)
+            return rc;
+    const uint32_t room = CSM_NSEC * CSE_SEC - CS_ENT_HEAD, bpf = 2u * hd.src[0].ch;
+    uint32_t n0 = room * 2u / 3u / bpf, n1;
+    if (n0 > hd.src[0].frames)
+        n0 = hd.src[0].frames;
+    n1 = (room - n0 * bpf) / bpf;
+    if (n1 > hd.src[1].frames)
+        n1 = hd.src[1].frames;
+    hd.head_n[0] = n0;
+    hd.head_n[1] = n1;
+    hd.off[0] = CS_ENT_HEAD;
+    hd.off[1] = CS_ENT_HEAD + ((n0 * bpf + 3u) & ~3u);
+    const uint32_t nsec = (hd.off[1] + n1 * bpf + CSE_SEC - 1u) / CSE_SEC;
+    csm_drop(j);
+    if ((k = alloc((int)nsec)) < 0)
+        return CSE_E_FULL;
+    streams_off(k, (int)nsec);
+    for (uint32_t q = 0; q < nsec; q++)
+        if (plat_data_erase(sec_off(k + (int)q)))
+            return CSE_E_FLASH;
+    for (int i = 0; i < 2; i++) {
+        const uint32_t hb = hd.head_n[i] * bpf, per = 256u / bpf * bpf;
+        uint32_t at = sec_off(k) + hd.off[i];
+        if ((rc = cs_open(csm_p[i], &hd.src[i], &f)) != 0)   /* (the same again: its file open) */
+            return rc;
+        for (uint32_t b0 = 0; b0 < hb; b0 += per) {
+            const uint32_t nb = hb - b0 < per ? hb - b0 : per;
+            if ((rc = cs_head_get(&f, &hd.src[i], b0, nb, buf)) != 0) {
+                f_close(&f);
+                return rc;
+            }
+            for (uint32_t b = 0; b + 1u < nb; b++)   /* (no update record's mark: plat.h) */
+                if (((at + b) & (CSE_SEC - 1u)) == 0xF06u && buf[b] == 0x41 && buf[b + 1] == 0x54)
+                    buf[b] = 0x40;
+            if (plat_data_write(at, buf, nb)) {
+                f_close(&f);
+                return CSE_E_FLASH;
+            }
+            at += nb;
+        }
+        f_close(&f);
+    }
+    hd.seq = cse_seq++;
+    hd.slot = (uint8_t)j;
+    hd.nsec = (uint8_t)nsec;
+    hd.n = 2;
+    hd.rsv = 0;
+    hd.hseq = e->seq;
+    if (plat_data_write(sec_off(k) + 4u, (const uint8_t *)&hd + 4, sizeof hd - 4u))
+        return CSE_E_FLASH;
+    {
+        const uint32_t magic = CSM_MAGIC;
+        if (plat_data_write(sec_off(k), &magic, 4))
+            return CSE_E_FLASH;
+    }
+    const cs_mips_t *m = (const cs_mips_t *)(const void *)plat_data(sec_off(k));
+    if (!m || m->magic != CSM_MAGIC || !csm_ok(m, k))
+        return CSE_E_FLASH;
+    live_set(k, (int)nsec, 1);
+    {
+        uint32_t f0 = plat_lock();
+        smp_card_mips(j, m);
+        plat_unlock(f0);
+    }
+    return 0;
+#undef hd
+}
+
+/* (main loop, every pass) the long slots' copies made, one slot at a time, a step (2 KB of the file) a pass, only
+ * while no card sample sounds (the bus is the streams'); found on the card already (made before, for this file),
+ * only entered */
+static void csm_tick(void)
+{
+    int rc;
+    if (plat_sd_state() != 1) {
+        if (csm_job >= 0) {
+            cs_mip_abort();
+            csm_job = -1;
+        }
+        return;
+    }
+    if (card_streaming())
+        return;
+    if (csm_job >= 0) {
+        const cs_ent_t *e = cse_slot[csm_job];
+        if (!e || e->seq != csm_hseq) {          /* (the slot changed meanwhile) */
+            cs_mip_abort();
+            csm_job = -1;
+            return;
+        }
+        rc = cs_mip_step((uint8_t *)io_buf);
+        if (rc == 1)
+            return;
+        if (rc == 0)
+            rc = csm_write(csm_job);
+        if (rc)
+            csm_fail |= 1u << csm_job;
+        csm_job = -1;
+        return;
+    }
+    for (int j = 0; j < SMP_NUSER; j++) {
+        if (!csm_wants(j) || (csm_fail >> j & 1u))
+            continue;
+        const cs_ent_t *e = cse_slot[j];
+        FILINFO fi;
+        if (pack_path(e->path, L8S_HALF, csm_p[0]) || pack_path(e->path, L8S_QUARTER, csm_p[1])) {
+            csm_fail |= 1u << j;
+            return;
+        }
+        if (f_stat(csm_p[0], &fi) == FR_OK && f_stat(csm_p[1], &fi) == FR_OK) {
+            if (csm_write(j))
+                csm_fail |= 1u << j;
+            return;
+        }
+        f_mkdir("/LOOM8");
+        f_mkdir("/LOOM8/PACK");
+        if (cs_mip_begin(e->path, csm_p[0], csm_p[1]))
+            csm_fail |= 1u << j;
+        else {
+            csm_job = (int8_t)j;
+            csm_hseq = e->seq;
+        }
+        return;
+    }
+}
+/* slot j's copies still to come (the page says "Preparing sample") */
+int cse_preparing(int j)
+{
+    return j >= 0 && j < SMP_NUSER && csm_wants(j) && !(csm_fail >> j & 1u) && plat_sd_state() == 1;
+}
 /* (main loop, every pass) the slots' slice starts kept as the slice tracks want them: looked at every 250 ms; a change
  * written once it has stood for a second and no card sample sounds (a flash write holds the pump up, as autosave's) */
 void cse_tick(void)
@@ -635,6 +866,7 @@ void cse_tick(void)
     csc_want_t *const w = (csc_want_t *)(void *)io_buf;   /* (main loop's, free now; read only, never a flash write's
                                                            * source) */
     const uint32_t now = plat_ms();
+    csm_tick();                                  /* (the copies at lower rates: every pass) */
     if (now - last < 250u || plat_sd_state() != 1)
         return;
     last = now;

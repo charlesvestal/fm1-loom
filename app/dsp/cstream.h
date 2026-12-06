@@ -106,6 +106,20 @@ typedef struct {
     char path[CS_PATH];                  /* from the card's root, 0-terminated */
 } cs_ent_t;
 static inline const int16_t *cs_ent_head(const cs_ent_t *e) { return (const int16_t *)(const void *)((const uint8_t *)e + CS_ENT_HEAD); }
+/* a card sample's copies at half (0) and a quarter (1) of its rate in the flash cache (cstore.c; docs/card/MIPS.md):
+ * each one's file on the card (src) and its start, head_n frames of ch int16 at byte off of the entry, so a note played
+ * an octave or two up starts at once from it. For the slot's entry of sequence hseq only. Sector-aligned, committed by
+ * its magic, written last; dead when dead is 0 */
+typedef struct {
+    uint32_t magic;
+    uint32_t dead;
+    uint32_t seq;
+    uint8_t slot, nsec, n, rsv;
+    uint32_t hseq;
+    uint32_t head_n[2], off[2];
+    cs_src_t src[2];
+} cs_mips_t;
+static inline const int16_t *cs_mips_head(const cs_mips_t *m, int i) { return (const int16_t *)(const void *)((const uint8_t *)m + m->off[i]); }
 
 /* frame L of the way: the file's frame */
 /* DDPCM 4-bit (DD4A, Marcus Geelnard's libsac, zlib licence): a block of 32 samples of one channel is 18 bytes, its

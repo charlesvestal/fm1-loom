@@ -883,6 +883,26 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         host_fails += n != atoi(b);
         return 1;
     }
+    if (!strcmp(what, "cardmips")) {                /* expect cardmips S N: user slot S has its N copies at lower rates */
+        const int j = atoi(a) - 1;
+        const cs_mips_t *m = (const cs_mips_t *)smp_card_mips_of(j);
+        const int n = m && j >= 0 && j < SMP_NUSER && cse_slot[j] && m->hseq == cse_slot[j]->seq ? m->n : 0;
+        printf("%s cardmips %s: %d\n", n == atoi(b) ? "  ok" : "FAIL", a, n);
+        host_fails += n != atoi(b);
+        return 1;
+    }
+    if (!strcmp(what, "cardcopy")) {                /* expect cardcopy S L: a stream plays user slot S's copy L (0: the
+                                                     * file itself, 1 half its rate, 2 a quarter) */
+        const int j = atoi(a) - 1, lv = atoi(b);
+        const cs_mips_t *m = (const cs_mips_t *)smp_card_mips_of(j);
+        const cs_src_t *want = j < 0 || j >= SMP_NUSER || !cse_slot[j] ? 0 : !lv ? &cse_slot[j]->src : m ? &m->src[lv - 1] : 0;
+        int found = 0;
+        for (int i = 0; i < NCS && want; i++)
+            found |= smp_cs[i].src == want;
+        printf("%s cardcopy %s %s\n", found ? "  ok" : "FAIL", a, b);
+        host_fails += !found;
+        return 1;
+    }
     if (!strcmp(what, "cardslot")) {                /* expect cardslot S FRAMES: user slot S plays FRAMES frames (0: silent) */
         const smp_t *sm = smp_get(smp_factory() + atoi(a) - 1);
         uint32_t n = sm ? sm->n : 0u;

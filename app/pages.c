@@ -5145,6 +5145,10 @@ static void pic_voile(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
  * the rest faint, the loop's ends marked; its name, root and the mode above */
 #if FM1B_SD
 #include "dsp/cstream.h"                             /* (a card sample's entry: its start in flash) */
+int cse_preparing(int j);                            /* (cstore.c: its copies for high notes still to come) */
+static int smp_preparing(int idx) { return idx >= smp_factory() && cse_preparing(idx - smp_factory()); }
+#else
+static int smp_preparing(int idx) { (void)idx; return 0; }
 #endif
 static int8_t smp_col_lo[200], smp_col_hi[200];
 static int smp_col_for = -1;
@@ -5215,8 +5219,12 @@ static void pic_sample(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8
     e = s_cat(t, sm->name);
     e = s_cat(e, ", root ");
     e = note_name(sm->root, e);
-    text_fit(x0, y0 + 2, &FONT_XS, t, w - 70, K_TEXT);
-    text_r(x0 + w, y0 + 2, &FONT_XS, MODE_ARROW[mode], K_DIM);
+    {   /* (the mode at the right; while a card sample's copies for high notes are made, that instead) */
+        const char *r = smp_preparing(idx) ? "Preparing sample" : MODE_ARROW[mode];
+        const int32_t rw = text_w(&FONT_XS, r);
+        text_fit(x0, y0 + 2, &FONT_XS, t, w - (rw > 66 ? rw + 4 : 70), K_TEXT);
+        text_r(x0 + w, y0 + 2, &FONT_XS, r, K_DIM);
+    }
     smp_columns(idx, sm, SLV_W, 0);
     {
         float n = (float)sm->n, s0 = (float)p[TP_E2] * (1.0f / 127.0f), s1;
@@ -5822,6 +5830,8 @@ static void draw_engine(void)
                               (uint32_t)ui.page << 16);
     if (eg == EG_SAMPLE || eg == EG_SLICE || eg == EG_TULLE)   /* (the bank: an upload changes what the picture shows) */
         h = hash_u(h, (uint32_t)smp_user_count() << 16 ^ smp_user_bytes());
+    if (eg == EG_SAMPLE)                             /* (a card sample's copies being made: said at the right) */
+        h = hash_u(h, (uint32_t)smp_preparing(smp_index(p)));
     if (eg == EG_TULLE) {                            /* (its Sub page's spray and scan are drawn; its grains, live) */
         h = hash_u(h, (uint32_t)p[TP_X1] | (uint32_t)p[TP_X2] << 8);
         tl_ng = engine_tulle_grains(trk, tl_gpos, tl_glvl, TL_SHOWN);
