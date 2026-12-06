@@ -391,6 +391,16 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         break;
     }
     case SB_CSTAT: {
+        if (na >= 2 && (a[0] & 32u)) {           /* (flag 32, stream i: that card stream's state, card_stat.py streams) */
+            const cs_stream_t *st = &smp_cs[a[1] < NCS ? a[1] : 0];
+            const uint32_t v[] = {st->src != 0, st->cap, st->head_n, st->base, st->rd, st->hi, cs_way_end(st),
+                                  (uint32_t)st->fps, st->dry, st->hpk | (st->src ? st->src->fmt : 0u) << 4,
+                                  st->src ? st->src->frames : 0u, st->h0};
+            rp_byte(sizeof v / sizeof v[0]);
+            for (i = 0; i < sizeof v / sizeof v[0]; i++)
+                rp_num(v[i], 5);
+            break;
+        }
         efx_mask_t m = {0};
         uint32_t noring = 0, used = 0;
         synth_cs_mark(&m);

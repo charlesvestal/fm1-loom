@@ -58,8 +58,9 @@ def show(s, a=None):
           + (f"  worst frame {s['frame_worst'] / TICK_US / 1000:.1f} ms, worst input {s['input_worst'] / TICK_US / 1000:.1f} ms"
              if "frame_worst" in s else "")
           + (f"  rings taken: fading {d['steal_fade']}, sounding {d['steal_cut']}" if "steal_cut" in s else "")
-          + (f"  dry: notes' starts {d['dry_start']}, notes later {d['dry'] - d['dry_start'] - d.get('dry_kit', 0)},"
-             f" kit {d.get('dry_kit', 0)} (starts {d.get('dry_kit_start', 0)})" if "dry_start" in s else ""))
+          + (f"  dry: cs_play (the sample engine) starts {d['dry_start']}, later"
+             f" {d['dry'] - d['dry_start'] - d.get('dry_kit', 0)}; cs_win (slice, kit, tulle's windows)"
+             f" {d.get('dry_kit', 0)}, starts {d.get('dry_kit_start', 0)}" if "dry_start" in s else ""))
 
 
 def main():
@@ -78,6 +79,16 @@ def main():
         sys.exit(rc)
     if a[0] == "stat":
         show(stat(port, "--reset" in a))
+        return
+    if a[0] == "streams":                     # every card stream playing (voices 0-15, the kits' 16 on)
+        for i in range(int(a[1]) if len(a) > 1 else 28):
+            d = ask(port, CSTAT, [32, i])
+            v = [sum(d[1 + 5 * k + j] << (7 * j) for j in range(5)) & 0xFFFFFFFF for k in range(d[0])]
+            on, cap, hn, base, rd, hi, end, fps, dry, fl, frames, h0 = v
+            if on or dry:
+                print(f"stream {i}: {'on' if on else 'off'} fmt {fl >> 4} pk {fl & 15} ring {cap} head {hn} at {h0}"
+                      f" base {base} rd {rd} hi {hi} ahead {hi - rd if hi > rd else 0} end {end} of {frames},"
+                      f" {fps} fps, dry {dry}")
         return
     if a[0] == "watch":
         prev = stat(port, True)
