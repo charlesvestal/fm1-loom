@@ -6294,6 +6294,7 @@ void ui_frame(void)
     ui.frame++;
 }
 
+uint32_t ui_input_ms(void) { return sp_in_t; }
 void ui_input_only(void)
 {
     input();

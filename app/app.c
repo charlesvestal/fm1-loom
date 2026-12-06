@@ -171,6 +171,11 @@ void app_ui_init(void)                              /* boot; again after an upda
 #define CS_SCREEN_OFF_MS 250u                       /* for this long at most */
 #define CS_SCREEN_EVERY_MS 100u                     /* while a card sample sounds, the screen draws this often at most: each
                                                      * frame holds the card off for 15 to 35 ms, and ends its open read */
+#define CS_SCREEN_PLAY_MS 250u                      /* ... and this often while keys are played (CS_PLAY_MS since the last
+                                                     * change): a key's note starting during a frame waits for its end
+                                                     * (2026-12-06, keys mashed on a slice track: frames of 30 ms, starts
+                                                     * of 40; the user chose fewer frames) */
+#define CS_PLAY_MS 300u
 void app_loop(void)
 {
     static cs_stream_t *list[NCS];
@@ -238,7 +243,8 @@ void app_frame(void)
             for (int i = 0; i < NCS; i++)
                 list[i] = &smp_cs[i];
         const uint32_t now = plat_ms();
-        if (card_streaming() && now - drawn < CS_SCREEN_EVERY_MS) {
+        if (card_streaming() &&
+            now - drawn < (now - ui_input_ms() < CS_PLAY_MS ? CS_SCREEN_PLAY_MS : CS_SCREEN_EVERY_MS)) {
             ui_input_only();
             return;
         }

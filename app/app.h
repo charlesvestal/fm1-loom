@@ -334,6 +334,7 @@ int project_store_err(void);            /* why the last save failed ("flash erro
 void ui_init(void);
 void ui_frame(void);
 void ui_input_only(void);
+uint32_t ui_input_ms(void);                      /* (plat_ms) when a key or button last changed */
 void ui_redraw(void);
 int ui_dirty(void);
 int ui_asking(void);                             /* a question is up (the host's expect ask) */
