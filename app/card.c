@@ -235,8 +235,7 @@ static void dd_enc(const int16_t *x, uint8_t *o)
     }
 }
 
-/* frames x[0..n) (ch interleaved; n <= fps, the rest silence) as one DD4 sector o */
-static void dd_put(const int16_t *x, uint32_t n, int ch, uint8_t *o)
+void cs_dd_put(const int16_t *x, uint32_t n, int ch, uint8_t *o)
 {
     int16_t blk[32];
     memset(o, 0, 512);
@@ -400,7 +399,7 @@ int cs_pack(const char *src, const char *dst, int codec, uint8_t *work)
             goto out;
         rc = CS_E_PACK;
         if (codec == L8S_DD4) {
-            dd_put(x, n, s.ch, o);
+            cs_dd_put(x, n, s.ch, o);
         } else {
             memset(o, 0, 512);
             memcpy(o, x, n * 2u * s.ch);

@@ -32,7 +32,8 @@
 #define CSE_SLICE_MS 80u                        /* a slice's start kept (cs_chunks_t) */
 #define CSE_SLICE_MIN_MS 40u                    /* ... or this, when the longer ones find no room */
 #endif
-#define CSC_MAGIC 0x4353434Cu                  /* "LCSC": a slot's slice starts */
+#define CSC_MAGIC 0x3253434Cu                  /* "LCS2": a slot's slice starts (packed as DD4 since 2026-12-06: those
+                                                 * before, "LCSC", are not read, their sectors free) */
 #define CSM_MAGIC 0x4D53434Cu                  /* "LCSM": a slot's copies at lower rates (docs/card/MIPS.md) */
 #define CSM_NSEC 3u                             /* their starts' sectors (2: 29 ms of the quarter copy at 8 times
                                                  * its file's rate, shorter than a screen frame; 3: 43 ms) */
@@ -626,6 +627,13 @@ static int csc_wants(int j, csc_want_t *w, uint32_t ms)
  * so the keys and the screen never wait on it (13 sectors at once held the main loop up for about a second, the user
  * turning the sample knob, 2026-12-06). 0 (begun, or dropped) or CSE_E_FULL */
 static struct { int8_t j; uint8_t q, i; int16_t k; uint32_t b0; } cj = {-1, 0, 0, 0, 0};
+/* a slice start of n frames as kept: packed as DD4 (cs_pk_bytes; a DD4 file's own sectors as they are), 3.5 times the
+ * frames of 16-bit stereo in the same room (2026-12-06: 20 ms each of 32 slices did not cover the card's slow reads,
+ * up to 50 ms on the user's card) */
+static uint32_t csc_bytes(const cs_src_t *s, uint32_t n)
+{
+    return s->fmt == CS_DD4 ? cs_head_bytes(s, n) : cs_pk_bytes(s->ch, n);
+}
 static int csc_write(int j, const csc_want_t *w, int n, unsigned how)
 {
     cs_chunks_t *const hp = &cse_stage.c;
@@ -643,7 +651,7 @@ static int csc_write(int j, const csc_want_t *w, int n, unsigned how)
         hp->c[i].f0 = w[i].f0;
         hp->c[i].nf = (uint16_t)w[i].nf;
         hp->c[i].off = (uint16_t)(bytes / 4u);
-        bytes += (cs_head_bytes(s, w[i].nf) + 3u) & ~3u;
+        bytes += (csc_bytes(s, w[i].nf) + 3u) & ~3u;
     }
     const uint32_t nsec = (CS_ENT_HEAD + bytes + CSE_SEC - 1u) / CSE_SEC;
     csc_drop(j);                                 /* (the old ones first: room, and no voice reads them meanwhile) */
@@ -701,13 +709,30 @@ static void csc_step(void)
         if ((rc = cs_open(e->path, &o, &f)) == 0) {
             while (rc == 0 && budget && cj.i < hp->n) {
                 const cs_chunk_t *ch = &hp->c[cj.i];
-                const uint32_t cb = cs_head_bytes(s, ch->nf),
-                               per = s->fmt == CS_DD4 ? 256u : 256u / (2u * s->ch) * (2u * s->ch);
-                const uint32_t foff = s->fmt == CS_DD4 ? ch->f0 / s->fps * 512u : ch->f0 * 2u * s->ch;
+                const uint32_t cb = csc_bytes(s, ch->nf);
                 const uint32_t at = sec_off(k) + CS_ENT_HEAD + (uint32_t)ch->off * 4u + cj.b0;
-                const uint32_t nb = cb - cj.b0 < per ? cb - cj.b0 : per;
-                if ((rc = head_put(&f, s, foff + cj.b0, nb, buf, at)) != 0)
-                    break;
+                uint32_t nb;
+                if (s->fmt == CS_DD4) {          /* (its own sectors, 256 bytes a write) */
+                    nb = cb - cj.b0 < 256u ? cb - cj.b0 : 256u;
+                    if ((rc = head_put(&f, s, ch->f0 / s->fps * 512u + cj.b0, nb, buf, at)) != 0)
+                        break;
+                } else {                         /* (a sector packed in io_buf, then written from buf: main RAM) */
+                    const uint32_t fps = CS_DD4_FPS(s->ch), f1 = cj.b0 / 512u * fps,
+                                   nf = ch->nf - f1 < fps ? ch->nf - f1 : fps;
+                    uint8_t *const sec = io_buf + 2048;
+                    nb = cb - cj.b0 < 512u ? cb - cj.b0 : 512u;
+                    if ((rc = cs_read(&f, &o, ch->f0 + f1, nf, (int16_t *)(void *)io_buf)) != 0)
+                        break;
+                    cs_dd_put((const int16_t *)(const void *)io_buf, nf, s->ch, sec);
+                    for (uint32_t b = 0; rc == 0 && b < nb; b += 256u) {
+                        const uint32_t m = nb - b < 256u ? nb - b : 256u;
+                        memcpy(buf, sec + b, m);
+                        rc = put_flash(at + b, buf, m);
+                    }
+                    if (rc)
+                        break;
+                    budget = budget > 1024u ? budget - 1024u : 0u;   /* (two sectors a pass: packing takes time) */
+                }
                 budget = budget > nb ? budget - nb : 0u;
                 if ((cj.b0 += nb) >= cb) {
                     cj.b0 = 0;
@@ -963,7 +988,7 @@ void cse_tick(void)
             /* the longest starts that find room; at the shortest, as many as do. A window is 27 sectors at most: a
              * long stereo file's 16 slices at 40 ms are 113 KB, past it (none were kept: every slice from the card,
              * 2026-12-06). 10 ms still covers a read's first block at a new place (1.5 to 5 ms) */
-            static const uint8_t MS[] = {CSE_SLICE_MS, CSE_SLICE_MIN_MS, 32, 26, 20, 16, 12, 10};
+            static const uint8_t MS[] = {CSE_SLICE_MS, 60, 50, CSE_SLICE_MIN_MS, 32, 26, 20, 16, 12, 10};
             for (unsigned k = 0; k < sizeof MS; k++) {
                 n = csc_wants(j, w, MS[k]);
                 if ((csc_rc = csc_write(j, w, n, MS[k])) != CSE_E_FULL)

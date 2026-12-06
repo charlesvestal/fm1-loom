@@ -53,16 +53,17 @@ enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPROJ * PROJ_NOB
  * sectors, 88 KB) are then free for the 909 samples' resource region */
 #define APP_STORE_POOL
 #if FM1B_SD
-/* the card build (docs/card/STREAMING.md; tools/card_conf.py): the app area to 0x9F000, the pool the 12 sectors after
- * it (slot 1, the working copy, and the user presets: the other projects are files on the card). The objects keep
+/* the card build (docs/card/STREAMING.md; tools/card_conf.py): the app area to 0xA0000, the pool the 11 sectors after
+ * it (slot 1, the working copy, and the user presets: the other projects are files on the card; 0x9F000 and 12 until
+ * 2026-12-06, a sector more for the card's code: its pool read afresh, back up first). The objects keep
  * their numbers, so either build reads what the other left as what it is; what the standard build kept in
  * 0x97000..0x9EFFF is the card build's code (back up first: the installer asks) */
 #define LOOM_CARD 1
 #define APP_LOOP                                 /* app_loop: the card streams' pump (card.c cs_pump), every pass */
 int card_streaming(void);                        /* a card sample sounding (app.c) */
-#define APP_STORE_POOL_BASE 0x9F000u
-#define APP_STORE_POOL_N 12u
-#define APP_STORE_POOL_OLD 12u
+#define APP_STORE_POOL_BASE 0xA0000u
+#define APP_STORE_POOL_N 11u
+#define APP_STORE_POOL_OLD 11u
 #else
 #define LOOM_CARD 0
 #define APP_STORE_POOL_BASE 0x97000u

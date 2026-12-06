@@ -103,8 +103,8 @@ wait 100
 wavstop
 expect carddry 0
 # the slice engine on a card sample: pad.wav (slot 1, 16-bit stereo, 22 ms of it in flash) cut in 8 slices; a second
-# after the slices stand, each one's start is kept in flash (7: the first is the sample's start; 40 ms each, 80 ms
-# finding no room), so every slice starts at once and the card gives the rest
+# after the slices stand, each one's start is kept in flash (8, 80 ms each, packed as DD4: the first too, longer than the
+# sample's own start), so every slice starts at once and the card gives the rest
 spin ALGO 2
 expect trk 3
 param 3 0 7
@@ -114,7 +114,7 @@ param 3 3 64
 param 3 4 127
 expect cardcuts 1 0
 wait 1600
-expect cardcuts 1 7
+expect cardcuts 1 8
 wav card_slices.wav
 key w1 down
 wait 300
@@ -239,7 +239,7 @@ param 6 2 0
 param 6 3 64
 param 6 4 50
 wait 1600
-expect cardcuts 1 7
+expect cardcuts 1 8
 wav card_shared.wav
 drumhit 11 100
 play 3 60 on
@@ -326,10 +326,9 @@ wait 300
 wavstop
 said ALL NOTES OFF
 expect cardplaying 0
-# too many slices for their starts at full length: pad.wav (slot 1) cut in 32 on one track. At 80 or 40 ms they need
-# more than a window's 27 sectors; shorter ones are kept instead (20 ms; not none: every slice from the card). Played
-# with at most a few dry frames: the timing model's first read at a new place can outlast 20 ms by a fraction of a ms
-# (15 frames), where the FM-1's took 12 ms at worst
+# too many slices for their starts at full length: pad.wav (slot 1) cut in 32 on one track. At 80 to 50 ms they find no
+# room; shorter ones are kept instead (40 ms, packed; 20 ms before they were packed, too short for the user's card,
+# whose reads took up to 50 ms). Played with at most a few dry frames
 param 6 0 6
 param 5 0 7
 param 5 1 17

@@ -18,6 +18,7 @@ void cs_start(cs_stream_t *st, const cs_src_t *src, const int16_t *head, uint32_
     st->head = head;
     st->h0 = h0;
     st->rdv = 0;
+    st->hpk = 0;                          /* (the caller's to set, after) */
     st->head_n = head ? head_n : 0u;
     st->end = end;
     st->ls = ls;
@@ -45,7 +46,7 @@ static inline int cs_get(const cs_stream_t *st, uint32_t L, uint32_t hi, int16_t
 {
     const uint32_t f = cs_file_frame(st, L);
     const int16_t *p;
-    if (f - st->h0 < st->head_n)
+    if (!st->hpk && f - st->h0 < st->head_n)
         p = st->head + (f - st->h0) * st->ch;
     else if (L < hi && L >= st->base && hi - L <= st->cap)
         p = st->ring + (L & (st->cap - 1u)) * st->ch;
@@ -431,7 +432,7 @@ static void cs_dd4_blk(const uint8_t *sec, uint32_t j, int ch, int16_t *blk)
  * 0: not there (the head doesn't hold it, nor the ring yet: L < hi) */
 static const uint8_t *cs_dd4_loc(cs_stream_t *st, uint32_t L, uint32_t hi, uint32_t *j, uint32_t *lo, uint32_t *top)
 {
-    const uint32_t f = cs_file_frame(st, L), fps = st->src->fps;
+    const uint32_t f = cs_file_frame(st, L), fps = st->hpk ? CS_DD4_FPS(st->ch) : st->src->fps;
     if (f - st->h0 < st->head_n) {
         const uint32_t hf = f - st->h0, he = st->h0 + st->head_n;
         *j = hf % fps;
@@ -444,8 +445,8 @@ static const uint8_t *cs_dd4_loc(cs_stream_t *st, uint32_t L, uint32_t hi, uint3
         *top = *j + (t - f);
         return (const uint8_t *)(const void *)st->head + hf / fps * 512u;
     }
-    if (L >= hi || L < st->base || !st->ring || !st->cap)
-        return 0;
+    if (st->hpk || L >= hi || L < st->base || !st->ring || !st->cap)
+        return 0;                                /* (hpk: an int16 ring, cs_get's) */
     cs_tiles_t *t = cs_tiles(st);
     const uint32_t wq = st->wq, ns = st->cap;
     uint32_t q = wq > ns ? wq - ns : 0u;         /* (the oldest tile kept) */
@@ -493,6 +494,13 @@ static int cs_get_dd4(cs_stream_t *st, cs_blk_t *bc, uint32_t L, uint32_t hi, in
     o[1] = p[1];
     return 1;
 }
+/* a stream's frame L, any kind (dd4: the file DD4): 1, or 0 not there */
+static inline int cs_get_any(cs_stream_t *st, cs_blk_t *bc, uint32_t L, uint32_t hi, int16_t *o, int dd4)
+{
+    if (dd4 || (st->hpk && cs_file_frame(st, L) - st->h0 < st->head_n))
+        return cs_get_dd4(st, bc, L, hi, o);
+    return cs_get(st, L, hi, o);
+}
 
 void cs_win(cs_stream_t *st, uint32_t w, int16_t *o)
 {
@@ -507,7 +515,7 @@ void cs_win(cs_stream_t *st, uint32_t w, int16_t *o)
     for (uint32_t k = 0; k < 33u;) {
         const uint32_t L = w + k;
         int16_t f[2];
-        if (dd4 && L < end) {                    /* (a block's frames at once) */
+        if ((dd4 || (st->hpk && cs_file_frame(st, L) - st->h0 < st->head_n)) && L < end) {   /* (a block's frames at once) */
             if (bc->gen == st->gen && L - bc->L0 < bc->n) {
                 const int16_t *p = bc->blk + (L - bc->L0 + bc->off) * 2u;
                 uint32_t r = bc->n - (L - bc->L0);
@@ -583,14 +591,14 @@ int cs_play(cs_stream_t *st, uint32_t *pos, float *fr, float inc, float *l, floa
     uint32_t have = 0xFFFFFFFFu;          /* the frame now in b, when it was there (a step of one reuses it as a) */
     uint32_t ap = 0xFFFFFFFFu;            /* the frame a and b are for (a step of none keeps both) */
     int adry = 0;
-    const int dd4 = st->src->fmt == CS_DD4;
+    const int dd4 = st->src->fmt == CS_DD4, blk = dd4 || st->hpk;
     cs_blk_t own;                         /* (no ring: the voice's block for this call, from the head) */
     cs_blk_t *bc = &own;
     own.gen = st->gen - 1u;
     if (dd4 && st->ring && st->cap)
         bc = &cs_tiles(st)->b;
     for (; k < m && p < end; k++) {
-        if (dd4) {                                       /* (DD4: straight from the block decoded, while it lasts) */
+        if (blk) {                                       /* (DD4: straight from the block decoded, while it lasts) */
             const cs_blk_t *t = bc;
             if (t->gen == st->gen && p - t->L0 < t->n && p + 1u - t->L0 < t->n && p + 1u < end) {
                 const uint32_t lo = t->L0, top = t->L0 + t->n;
@@ -621,7 +629,7 @@ int cs_play(cs_stream_t *st, uint32_t *pos, float *fr, float inc, float *l, floa
             if (have == p) {
                 a[0] = b[0];
                 a[1] = b[1];
-            } else if (!(dd4 ? cs_get_dd4(st, bc, p, hi, a) : cs_get(st, p, hi, a))) {
+            } else if (!cs_get_any(st, bc, p, hi, a, dd4)) {
                 a[0] = a[1] = 0;
                 adry = 1;
             }
@@ -629,7 +637,7 @@ int cs_play(cs_stream_t *st, uint32_t *pos, float *fr, float inc, float *l, floa
             have = p + 1u;
             if (p + 1u >= end) {
                 b[0] = b[1] = 0;
-            } else if (!(dd4 ? cs_get_dd4(st, bc, p + 1u, hi, b) : cs_get(st, p + 1u, hi, b))) {
+            } else if (!cs_get_any(st, bc, p + 1u, hi, b, dd4)) {
                 b[0] = b[1] = 0;
                 have = 0xFFFFFFFFu;
             }

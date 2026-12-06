@@ -60,6 +60,8 @@ typedef struct {
     uint32_t ls, le;                     /* the loop it goes round (le CS_NO_LOOP: none) */
     uint8_t ch;
     uint8_t rdv;                         /* 1: the voice moves rd itself (tulle: its grains' earliest frame), cs_win doesn't */
+    uint8_t hpk;                         /* 1: the head packed as DD4 sectors (cs_pk_bytes) though the file is not DD4: a
+                                          * slice start kept (cstore.c), read through the DD4 blocks; the ring int16 */
     /* the ring */
     int16_t *ring;                       /* cap frames of ch int16 each (cap a power of two) */
     uint32_t cap;
@@ -175,6 +177,13 @@ static inline uint32_t cs_cap_of(const cs_src_t *src, uint32_t bytes)
 static inline uint32_t cs_head_bytes(const cs_src_t *s, uint32_t n)
 {
     return s->fmt == CS_DD4 ? (n + s->fps - 1u) / s->fps * 512u : n * 2u * s->ch;
+}
+/* frames [0, n) of a ch-channel sound packed as DD4 sectors of CS_DD4_FPS(ch) frames, the last cut to the blocks it
+ * holds: its bytes (a slice start kept, cstore.c) */
+static inline uint32_t cs_pk_bytes(int ch, uint32_t n)
+{
+    const uint32_t fps = CS_DD4_FPS(ch);
+    return n / fps * 512u + (n % fps + 31u) / 32u * (uint32_t)ch * 18u;
 }
 /* (the audio render) frames [w, w + 33) of a head of head_n frames as one channel (a stereo one's two at half), 0 past
  * it: a sample engine's window (dsp/sample.c smp_fill) */

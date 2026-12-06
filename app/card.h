@@ -37,6 +37,8 @@ int cs_read(FIL *f, const cs_src_t *s, uint32_t f0, uint32_t n, int16_t *out);
 /* a head kept in flash (cstream.h cs_head_bytes): the frames `bytes` of it hold (the file's at most), and its bytes
  * [off, off + n) read into out (DD4: the file's sectors as they are, so off and n whole sectors; else int16 frames,
  * so whole frames). 0 or CS_E_IO */
+/* frames x[0..n) (ch interleaved; n <= CS_DD4_FPS(ch), the rest silence) as one DD4 sector o (512 bytes) */
+void cs_dd_put(const int16_t *x, uint32_t n, int ch, uint8_t *o);
 uint32_t cs_head_frames(const cs_src_t *s, uint32_t bytes);
 int cs_head_get(FIL *f, const cs_src_t *s, uint32_t off, uint32_t n, void *out);
 

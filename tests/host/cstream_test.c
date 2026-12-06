@@ -142,6 +142,8 @@ typedef struct {
     const int16_t *ref;                        /* to check: the file's frames as int16 (0: not checked) */
     uint32_t checked, wrong, silent;           /* silent: silence where the file has a frame (dry, by design) */
     uint32_t dry_all;                          /* dry frames over every start */
+    uint32_t hchecked;                         /* frames from a packed start (hpk), near the file's, not exact: */
+    double hse, hsx;                           /* their error's energy and the file's */
 } voice_t;
 static voice_t vo[NV];
 static int nvo;
@@ -172,6 +174,12 @@ static void render_block(void)
                 const uint32_t f = cs_file_frame(&v->st, p0 + (uint32_t)j) * v->src->ch;
                 const int a = (int)lrintf(l[j] * 32768.0f), b = (int)lrintf(r[j] * 32768.0f);
                 const int ea = v->ref[f], eb = v->src->ch == 2 ? v->ref[f + 1] : ea;
+                if (v->st.hpk && f / v->src->ch - v->st.h0 < v->st.head_n) {
+                    v->hchecked++;
+                    v->hse += (double)(a - ea) * (a - ea) + (double)(b - eb) * (b - eb);
+                    v->hsx += (double)ea * ea + (double)eb * eb;
+                    continue;
+                }
                 v->checked++;
                 if (a == 0 && b == 0 && (ea || eb))
                     v->silent++;
@@ -417,8 +425,79 @@ static void pack_check(const char *name, int fmt, int ch, uint32_t n, uint32_t l
     free(w);
 }
 
+/* a slice start kept packed (cstore.c csc_step: a 16-bit file's frames as DD4 sectors, the last cut to its blocks):
+ * played from it (cs_play, and the slice engine's cs_win) near the file (tones: SNR > 40 dB), then from the card's
+ * ring exactly, no frame dry */
+static void pk_start_check(int ch)
+{
+    static int16_t ref[200000], x[CS_DD4_FPS(1) * 2];
+    static uint32_t pk[8192];
+    uint8_t sec[512];
+    const uint32_t n = 88200, a = 19968, nf = 2205;   /* (50 ms: two sectors and a cut one, stereo; mono one and a cut) */
+    uint32_t sz;
+    FIL f;
+    char name[16];
+    snprintf(name, sizeof name, "PKS%d.WAV", ch);
+    uint8_t *w = make_wav(CS_S16, ch, 44100, n, 0, 0, 0, ref, &sz, 0);
+    for (uint32_t i = 0; i < n; i++)
+        for (int c = 0; c < ch; c++) {
+            const double t = i / 44100.0;
+            const int16_t e = (int16_t)lrint(16000.0 * (0.7 * sin(2 * M_PI * (220.0 + 110 * c) * t) +
+                                                       0.3 * sin(2 * M_PI * 1320.0 * t)));
+            ref[i * ch + c] = e;
+            put16(w + 44 + (i * ch + c) * 2u, (uint16_t)e);
+        }
+    CHECK(write_file(name, w, sz) == 0);
+    cs_src_t *s = &srcs[0];
+    CHECK(open_src(name, 0, 441) == 0);
+    CHECK(cs_open(name, s, &f) == 0);
+    const uint32_t fps = CS_DD4_FPS(ch), nb = cs_pk_bytes(ch, nf);
+    CHECK(nb <= sizeof pk && nb < (nf + fps - 1) / fps * 512u);
+    for (uint32_t q = 0; q * fps < nf; q++) {   /* (as csc_step writes it) */
+        const uint32_t k = nf - q * fps < fps ? nf - q * fps : fps, m = nb - q * 512u < 512u ? nb - q * 512u : 512u;
+        CHECK(cs_read(&f, s, a + q * fps, k, x) == 0);
+        cs_dd_put(x, k, ch, sec);
+        memcpy((uint8_t *)pk + q * 512u, sec, m);
+    }
+    f_close(&f);
+    /* the slice engine's windows over the start alone (no ring) */
+    cs_stream_t st;
+    memset(&st, 0, sizeof st);
+    cs_start(&st, s, (const int16_t *)(const void *)pk, a, nf, a, n, 0u, 0u);
+    st.hpk = 1;
+    double se = 0, sx = 0;
+    for (uint32_t wf = a; wf + 33u <= a + nf; wf += 32u) {
+        int16_t o[33];
+        cs_win(&st, wf, o);
+        for (int k = 0; k < 33; k++) {
+            const uint32_t i = (wf + (uint32_t)k) * (uint32_t)ch;
+            const double e = ch == 2 ? (ref[i] + ref[i + 1]) / 2 : ref[i];
+            se += (o[k] - e) * (o[k] - e);
+            sx += e * e;
+        }
+    }
+    const double wsnr = 10.0 * log10(sx / (se + 1e-9));
+    CHECK(wsnr > 40.0 && st.dry == 0);
+    /* a voice from the start, then the card */
+    model_reset();
+    card.bps = 20000000u; card.cmd_us = 10;
+    voice_t *v = voice(0, s, ref, 1.0f, 4096);
+    cs_start(&v->st, s, (const int16_t *)(const void *)pk, a, nf, a, n, 0u, 0u);
+    v->st.hpk = 1;
+    v->pos = a;
+    main_loop(CS_BOUNCE, 100, 60, 0, 0);
+    const double psnr = 10.0 * log10(v->hsx / (v->hse + 1e-9));
+    CHECK(v->hchecked == nf && psnr > 40.0 && v->checked == n - a - nf && v->wrong == 0 && v->st.dry == 0);
+    printf("  packed slice start, %d ch: %u bytes for %u frames; windows SNR %.1f dB; played SNR %.1f dB, then %u from "
+           "the card, %u wrong, %u dry\n", ch, nb, nf, wsnr, psnr, v->checked, v->wrong, v->st.dry);
+    free(w);
+}
+
 static void checks(void)
 {
+    pk_start_check(2);
+    pk_start_check(1);
+
     /* every format, frames across every sector edge (odd junk lengths move the data's start) */
     play_check("S16ST.WAV", CS_S16, 2, 100000, 0, 0);
     play_check("S16MONO.WAV", CS_S16, 1, 77777, 31, 0);
