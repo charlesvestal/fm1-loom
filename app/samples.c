@@ -375,7 +375,11 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         for (i = 2; i < na && k + 1u < sizeof path; i++)
             path[k++] = (char)a[i];
         path[k] = 0;
-        rc = (uint32_t)(cse_load(na ? (int)a[0] : -1, path, na > 1u ? (int)a[1] : 0) + 64);
+        if (!k && na && a[0] < SMP_NUSER) {      /* (no path: the slot emptied) */
+            cse_clear((int)a[0]);
+            rc = 64;
+        } else
+            rc = (uint32_t)(cse_load(na ? (int)a[0] : -1, path, na > 1u ? (int)a[1] : 0) + 64);
         rp_byte(rc & 127u);
         break;
     }

@@ -4,6 +4,9 @@
 
   tools/card_stat.py load SLOT PATH [pcm|dd4]   a file on the card into user slot SLOT (1..32), as it is or packed
                                          (a 16-bit or DD4 copy made in /LOOM8/PACK); prints cse_load's answer
+  tools/card_stat.py clear SLOT          user slot SLOT emptied (its card file stays)
+  tools/card_stat.py streams [N]         each card stream playing: its ring, start, rd, hi, rate, dry (voices 0-15,
+                                         the kits' from 16)
   tools/card_stat.py param T P V         track T's (1..) parameter P (0..) set to V (as the simulator's "param")
   tools/card_stat.py stat [--reset]      the card's counts since the last reset: reads, their time, the main loop's
                                          longest pass while a stream played, dry frames, xruns
@@ -64,6 +67,10 @@ def main():
     if not a:
         sys.exit(__doc__)
     port = Port()
+    if a[0] == "clear":                      # clear SLOT: the user slot emptied
+        rc = ask(port, CLOAD, [int(a[1]) - 1, 0])[0] - 64
+        print(f"clear {a[1]}: {rc}")
+        sys.exit(1 if rc else 0)
     if a[0] == "load":
         codec = {"pcm": 1, "dd4": 3}.get(a[3], 0) if len(a) > 3 else 0
         rc = ask(port, CLOAD, [int(a[1]) - 1, codec] + [ord(c) & 127 for c in a[2]], timeout=180.0)[0] - 64

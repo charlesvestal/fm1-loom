@@ -58,6 +58,7 @@ COLD = {
                      "cuts_edit"],   # (the samples page's, the boot's)
     "dsp/digisophie.c": ["ds_voice_init"],
     "dsp/cstream.c": ["cs_stop"],   # (the card build's: a note's end)
+    "dsp/dd4enc.c": [],             # (the card build's encoder: all of it at -O2, packing is all encoding)
     "dsp/d909.c": ["d909_start", "d9_biquad_set", "d9_shape_prep", "d9_env_exp", "d909_res_ok"],
     "dsp/bass303.c": ["bass303_init", "rat_coeffs", "bq_low_shelf", "bq_lowpass", "bass303_set", "env_tables",
                       "bass303_note_on", "bass303_cutoff_hz", "fixed_init"],
