@@ -213,9 +213,10 @@ void app_loop(void)
 /* a card sample sounding (autosave waits: a flash write would hold the pump up and run the streams dry) */
 int card_streaming(void)
 {
-    int n = 0;                           /* (the streams sounding, with a ring) */
+    int n = 0;                           /* (the streams sounding: one still waiting for its ring too, so a packed
+                                          * copy never replaces a slot under a note just begun: 2026-12-06) */
     for (int i = 0; i < NCS; i++)
-        n += smp_cs[i].src && smp_cs[i].cap;
+        n += smp_cs[i].src != 0;
     return n;
 }
 #endif
