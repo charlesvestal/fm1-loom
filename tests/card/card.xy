@@ -188,6 +188,9 @@ param 3 4 0
 param 3 38 4
 wait 4000
 expect cardmips 1 2
+tap EDIT
+wait 100
+shot card_outline.png
 wav card_half.wav
 key w0 down
 wait 300

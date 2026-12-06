@@ -133,7 +133,7 @@ static void csm_drop(int j)
 static int csm_ok(const cs_mips_t *m, int k)
 {
     if (m->nsec < 1 || k + m->nsec > (int)CSE_NSEC || sec_win(k) != sec_win(k + m->nsec - 1) || m->slot >= SMP_NUSER ||
-        m->n != 2)
+        m->n != 2 || m->rsv != 1)                /* (rsv 0: made before the outline: made again) */
         return 0;
     for (int i = 0; i < 2; i++) {
         const cs_src_t *s = &m->src[i];
@@ -279,6 +279,22 @@ void cse_scan(void)
 }
 
 /* the streams playing from sectors k .. k + n - 1 stopped (they are to be erased) */
+/* buf (nb bytes) written to the flash at at, no update record's mark in it (plat.h: "AT" at a sector's 0xF06 would read
+ * as one): 0 or CSE_E_FLASH */
+static __attribute__((noinline)) int put_flash(uint32_t at, uint8_t *buf, uint32_t nb)
+{
+    for (uint32_t b = 0; b + 1u < nb; b++)
+        if (((at + b) & (CSE_SEC - 1u)) == 0xF06u && buf[b] == 0x41 && buf[b + 1] == 0x54)
+            buf[b] = 0x40;
+    return plat_data_write(at, buf, nb) ? CSE_E_FLASH : 0;
+}
+/* nb bytes of a file's kept form from off (cs_head_get) written to the flash at at, through buf: 0 or CS_E_* / CSE_E_* */
+static __attribute__((noinline)) int head_put(FIL *f, const cs_src_t *s, uint32_t off, uint32_t nb, uint8_t *buf,
+                                              uint32_t at)
+{
+    const int rc = cs_head_get(f, s, off, nb, buf);
+    return rc ? rc : put_flash(at, buf, nb);
+}
 static void streams_off(int k, int n)
 {
     const uint8_t *a = plat_data(sec_off(k)), *b = a + (uint32_t)n * CSE_SEC;
@@ -434,16 +450,9 @@ int cse_load(int j, const char *path, int codec)
         uint32_t at = sec_off(k) + CS_ENT_HEAD;
         for (uint32_t b0 = 0; b0 < hb; b0 += per) {
             const uint32_t bytes = hb - b0 < per ? hb - b0 : per;
-            if ((rc = cs_head_get(&f, &h.src, b0, bytes, buf)) != 0) {
+            if ((rc = head_put(&f, &h.src, b0, bytes, buf, at)) != 0) {   /* (DD4: one code a step) */
                 f_close(&f);
                 return rc;
-            }
-            for (uint32_t b = 0; b + 1u < bytes; b++)   /* (no update record's mark: plat.h; DD4: one code a step) */
-                if (((at + b) & (CSE_SEC - 1u)) == 0xF06u && buf[b] == 0x41 && buf[b + 1] == 0x54)
-                    buf[b] = 0x40;
-            if (plat_data_write(at, buf, bytes)) {
-                f_close(&f);
-                return CSE_E_FLASH;
             }
             at += bytes;
         }
@@ -697,15 +706,8 @@ static void csc_step(void)
                 const uint32_t foff = s->fmt == CS_DD4 ? ch->f0 / s->fps * 512u : ch->f0 * 2u * s->ch;
                 const uint32_t at = sec_off(k) + CS_ENT_HEAD + (uint32_t)ch->off * 4u + cj.b0;
                 const uint32_t nb = cb - cj.b0 < per ? cb - cj.b0 : per;
-                if ((rc = cs_head_get(&f, s, foff + cj.b0, nb, buf)) != 0)
+                if ((rc = head_put(&f, s, foff + cj.b0, nb, buf, at)) != 0)
                     break;
-                for (uint32_t b = 0; b + 1u < nb; b++)   /* (no update record's mark: plat.h) */
-                    if (((at + b) & (CSE_SEC - 1u)) == 0xF06u && buf[b] == 0x41 && buf[b + 1] == 0x54)
-                        buf[b] = 0x40;
-                if (plat_data_write(at, buf, nb)) {
-                    rc = CSE_E_FLASH;
-                    break;
-                }
                 budget = budget > nb ? budget - nb : 0u;
                 if ((cj.b0 += nb) >= cb) {
                     cj.b0 = 0;
@@ -784,7 +786,7 @@ static int csm_write(int j)
     for (int i = 0; i < 2; i++)
         if ((rc = cs_open(csm_p[i], &hd.src[i], 0)) != 0)
             return rc;
-    const uint32_t room = CSM_NSEC * CSE_SEC - CS_ENT_HEAD, bpf = 2u * hd.src[0].ch;
+    const uint32_t room = CSM_NSEC * CSE_SEC - CS_ENT_HEAD - 2u * CS_OL_N - 4u, bpf = 2u * hd.src[0].ch;
     uint32_t n0 = room * 2u / 3u / bpf, n1;
     if (n0 > hd.src[0].frames)
         n0 = hd.src[0].frames;
@@ -795,7 +797,8 @@ static int csm_write(int j)
     hd.head_n[1] = n1;
     hd.off[0] = CS_ENT_HEAD;
     hd.off[1] = CS_ENT_HEAD + ((n0 * bpf + 3u) & ~3u);
-    const uint32_t nsec = (hd.off[1] + n1 * bpf + CSE_SEC - 1u) / CSE_SEC;
+    const uint32_t ol = (hd.off[1] + n1 * bpf + 3u) & ~3u;   /* (the outline after: cs_mips_outline) */
+    const uint32_t nsec = (ol + 2u * CS_OL_N + CSE_SEC - 1u) / CSE_SEC;
     csm_drop(j);
     if ((k = alloc((int)nsec)) < 0)
         return CSE_E_FULL;
@@ -810,18 +813,27 @@ static int csm_write(int j)
             return rc;
         for (uint32_t b0 = 0; b0 < hb; b0 += per) {
             const uint32_t nb = hb - b0 < per ? hb - b0 : per;
-            if ((rc = cs_head_get(&f, &hd.src[i], b0, nb, buf)) != 0) {
+            if ((rc = head_put(&f, &hd.src[i], b0, nb, buf, at)) != 0) {
                 f_close(&f);
                 return rc;
             }
-            for (uint32_t b = 0; b + 1u < nb; b++)   /* (no update record's mark: plat.h) */
-                if (((at + b) & (CSE_SEC - 1u)) == 0xF06u && buf[b] == 0x41 && buf[b + 1] == 0x54)
-                    buf[b] = 0x40;
-            if (plat_data_write(at, buf, nb)) {
-                f_close(&f);
-                return CSE_E_FLASH;
-            }
             at += nb;
+        }
+        f_close(&f);
+    }
+    {                                            /* the outline, from the half copy's header */
+        UINT got;
+        if ((rc = cs_open(csm_p[0], &hd.src[0], &f)) != 0)
+            return rc;
+        for (uint32_t b0 = 0; b0 < 2u * CS_OL_N; b0 += 240u) {
+            if (f_lseek(&f, CS_OL_AT + b0) != FR_OK || f_read(&f, buf, 240u, &got) != FR_OK || got != 240u) {
+                f_close(&f);
+                return CS_E_IO;
+            }
+            if ((rc = put_flash(sec_off(k) + ol + b0, buf, 240u)) != 0) {
+                f_close(&f);
+                return rc;
+            }
         }
         f_close(&f);
     }
@@ -829,7 +841,7 @@ static int csm_write(int j)
     hd.slot = (uint8_t)j;
     hd.nsec = (uint8_t)nsec;
     hd.n = 2;
-    hd.rsv = 0;
+    hd.rsv = 1;                                  /* (an outline: cs_mips_outline) */
     hd.hseq = e->seq;
     if (plat_data_write(sec_off(k) + 4u, (const uint8_t *)&hd + 4, sizeof hd - 4u))
         return CSE_E_FLASH;

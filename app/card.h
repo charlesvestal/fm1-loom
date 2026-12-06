@@ -54,8 +54,12 @@ int cs_pack(const char *src, const char *dst, int codec, uint8_t *work);
  * dq: begun (0 or CS_E_*), then a step at a time from the main loop (work: 3840 bytes, io_buf; nothing kept in it
  * between steps): 1 more to do, 0 both made, or CS_E_* (both removed). Aborted: both removed. One at a time; the card's
  * bus taken by each step, so no step while a card sample sounds. L8S_HALF, L8S_QUARTER: their codecs in the packed
- * name's hash only */
-enum { L8S_HALF = 4, L8S_QUARTER = 5 };
+ * name's hash only (6, 7 since the outline: copies made before, 4 and 5, are made again). The half copy's header also
+ * holds the source's outline for the sample pictures: CS_OL_N columns, each its lowest and highest (int8, the frames'
+ * top bytes over every channel), from byte CS_OL_AT */
+enum { L8S_HALF = 6, L8S_QUARTER = 7 };
+#define CS_OL_N 240
+#define CS_OL_AT 32
 int cs_mip_begin(const char *src, const char *dh, const char *dq);
 int cs_mip_step(uint8_t *work);
 void cs_mip_abort(void);

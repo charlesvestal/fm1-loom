@@ -630,9 +630,38 @@ static struct {
     cs_src_t s;
     mip_dec_t d[2];
     uint32_t f;                                      /* the source's next frame */
-    uint8_t on;
+    uint8_t on, oc;                                  /* oc: the outline's column being taken (CS_OL_N < 256) */
+    int16_t olo, ohi;                                /* (its lowest and highest so far) */
     const char *dst[2];                              /* (written as mip_tmp names them, renamed when whole) */
 } mj;
+static uint32_t ol_end(uint32_t c)                   /* the frame the outline's column c ends at */
+{
+    return c + 1u >= CS_OL_N ? mj.s.frames : (uint32_t)((float)(c + 1u) * ((float)mj.s.frames / (float)CS_OL_N));
+}
+/* the outline: frames b (k of them, ch channels, from the source's frame f0) taken into their columns; a column done
+ * goes into the half copy's header at once (no buffer: a seek there and back). 0 or CS_E_PACK */
+static int ol_take(const int16_t *b, uint32_t k, uint32_t ch, uint32_t f0)
+{
+    for (uint32_t i = 0; i < k; i++) {
+        for (uint32_t c = 0; c < ch; c++) {
+            const int16_t v = b[i * ch + c];
+            mj.olo = v < mj.olo ? v : mj.olo;
+            mj.ohi = v > mj.ohi ? v : mj.ohi;
+        }
+        while (mj.oc < CS_OL_N && f0 + i + 1u >= ol_end(mj.oc)) {
+            const uint8_t o[2] = {(uint8_t)(int8_t)(mj.olo >> 8), (uint8_t)(int8_t)(mj.ohi >> 8)};
+            const FSIZE_t at = f_tell(&mj.fo[0]);
+            UINT put;
+            if (f_lseek(&mj.fo[0], CS_OL_AT + 2u * mj.oc) != FR_OK || f_write(&mj.fo[0], o, 2, &put) != FR_OK ||
+                put != 2 || f_lseek(&mj.fo[0], at) != FR_OK)
+                return CS_E_PACK;
+            mj.oc++;
+            mj.olo = 32767;
+            mj.ohi = -32768;
+        }
+    }
+    return 0;
+}
 static const char *mip_tmp(int i)                    /* copy i's name while it is made: .L8S -> .L8_ */
 {
     static char t[64];
@@ -718,6 +747,8 @@ int cs_mip_begin(const char *src, const char *dh, const char *dq)
         }
         mj.d[i].mmax = (mj.s.frames + (i ? 3u : 1u)) / (i ? 4u : 2u);
     }
+    mj.olo = 32767;
+    mj.ohi = -32768;
     mj.on = 1;
     return 0;
 }
@@ -732,7 +763,7 @@ int cs_mip_step(uint8_t *work)
     UINT put;
     if (k > n)
         k = n;
-    if (k && cs_read(&mj.fi, &mj.s, mj.f, k, b1 + MIP_T * ch) != 0)
+    if (k && (cs_read(&mj.fi, &mj.s, mj.f, k, b1 + MIP_T * ch) != 0 || ol_take(b1 + MIP_T * ch, k, ch, mj.f) != 0))
         goto fail;
     memset(b1 + (MIP_T + k) * ch, 0, (n - k) * 2u * ch);   /* (past the end: silence, to flush the filters) */
     mj.f += k;

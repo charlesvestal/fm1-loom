@@ -120,6 +120,12 @@ typedef struct {
     cs_src_t src[2];
 } cs_mips_t;
 static inline const int16_t *cs_mips_head(const cs_mips_t *m, int i) { return (const int16_t *)(const void *)((const uint8_t *)m + m->off[i]); }
+/* the source's outline kept with the copies (card.h CS_OL_N columns, lowest and highest each), after the quarter
+ * copy's start; 0: none (rsv bit 0) */
+static inline const int8_t *cs_mips_outline(const cs_mips_t *m)
+{
+    return m->rsv & 1u ? (const int8_t *)(const void *)((const uint8_t *)m + ((m->off[1] + m->head_n[1] * 2u * m->src[1].ch + 3u) & ~3u)) : 0;
+}
 
 /* frame L of the way: the file's frame */
 /* DDPCM 4-bit (DD4A, Marcus Geelnard's libsac, zlib licence): a block of 32 samples of one channel is 18 bytes, its

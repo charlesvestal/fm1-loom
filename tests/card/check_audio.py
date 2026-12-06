@@ -106,4 +106,23 @@ def panic(path):
     return ok
 
 ok &= panic(d + '/card_panic.wav')
+
+def outline(path, flat):
+    # the sample page's waveform of a card sample: drawn to its end from the outline kept with its copies (the right
+    # half's wave as tall as the left's), not flat past its start in flash (card_engine.png: before the copies)
+    from PIL import Image
+    im = Image.open(path).convert('RGB')
+    def tall(x0, x1):
+        n = 0
+        for x in range(x0, x1, 4):
+            col = [im.getpixel((x, y)) for y in range(66, 126)]
+            n += sum(1 for r, g, b in col if r > 200 and g > 160 and b < 120)
+        return n / len(range(x0, x1, 4))
+    left, right = tall(30, 110), tall(130, 210)
+    ok = right < 3 if flat else right > 0.8 * left > 10
+    print('%s %s: the wave %.0f px tall on the left, %.0f on the right (%s)' % ('  ok' if ok else 'FAIL', path, left,
+          right, 'flat past its start' if flat else 'to its end'))
+    return ok
+
+ok &= outline(d + '/card_outline.png', False)
 sys.exit(0 if ok else 1)

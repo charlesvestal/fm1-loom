@@ -5145,6 +5145,7 @@ static void pic_voile(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
  * the rest faint, the loop's ends marked; its name, root and the mode above */
 #if FM1B_SD
 #include "dsp/cstream.h"                             /* (a card sample's entry: its start in flash) */
+#include "card.h"                                    /* (CS_OL_N: a long card sample's outline) */
 int cse_preparing(int j);                            /* (cstore.c: its copies for high notes still to come) */
 static int smp_preparing(int idx) { return idx >= smp_factory() && cse_preparing(idx - smp_factory()); }
 #else
@@ -5159,21 +5160,35 @@ static void smp_columns(int idx, const smp_t *sm, int vw, int vx)   /* SLV_W col
 {
     smp_cache_t c;
     const int key = idx | vw << 7 | vx << 19;
-    if (key == smp_col_for && smp_gen == smp_col_bank)
-        return;
-    smp_col_for = key;
-    smp_col_bank = smp_gen;
-    smp_cache_reset(&c);
+    uint32_t gen = smp_gen;
 #if FM1B_SD
-    /* (a card sample: what its start in flash holds, silence past it, not read: a long one's every frame would hold the
+    /* (a card sample: what its start in flash holds; past it, the outline kept with its copies (CS_OL_N columns, made
+     * as they were), or silence while they are made: the file is not read, a long one's every frame would hold the
      * main loop up, and the card's streams with it) */
     const int32_t top = SMP_CARD(sm) ? (int32_t)((const cs_ent_t *)(const void *)sm->adp2)->head_n : (int32_t)sm->n;
+    const int8_t *ol = 0;
+    if (SMP_CARD(sm) && idx >= smp_factory()) {
+        const cs_mips_t *m = (const cs_mips_t *)smp_card_mips_of(idx - smp_factory());
+        if (m && m->hseq == ((const cs_ent_t *)(const void *)sm->adp2)->seq)
+            ol = cs_mips_outline(m);
+    }
+    const float olk = (float)CS_OL_N / (float)sm->n;
+    gen ^= ol ? 0x80000000u : 0u;               /* (its outline come since: drawn again) */
 #else
     const int32_t top = (int32_t)sm->n;
 #endif
+    if (key == smp_col_for && gen == smp_col_bank)
+        return;
+    smp_col_for = key;
+    smp_col_bank = gen;
+    smp_cache_reset(&c);
+    const float fpx = (float)sm->n / (float)vw;      /* (frames a column: in 32 bits, a long card sample zoomed in
+                                                  * overflowed) */
     for (int x = 0; x < SLV_W; x++) {
-        int32_t i0 = (int32_t)((uint32_t)(vx + x) * sm->n / (uint32_t)vw);
-        int32_t i1 = (int32_t)((uint32_t)(vx + x + 1) * sm->n / (uint32_t)vw);
+        int32_t i0 = (int32_t)((float)(vx + x) * fpx), i1 = (int32_t)((float)(vx + x + 1) * fpx);
+        i0 = i0 < (int32_t)sm->n ? i0 : (int32_t)sm->n - 1;
+        i1 = i1 < (int32_t)sm->n ? i1 : (int32_t)sm->n;
+        const int32_t i1w = i1;                  /* (the column's end before the start in flash clamps it) */
         float lo = 0.0f, hi = 0.0f;
         if (i1 > top)
             i1 = top;
@@ -5182,6 +5197,19 @@ static void smp_columns(int idx, const smp_t *sm, int vw, int vx)   /* SLV_W col
             lo = v < lo ? v : lo;
             hi = v > hi ? v : hi;
         }
+#if FM1B_SD
+        if (ol && i1w > top) {                   /* (past the start: the outline's columns this one covers) */
+            const int32_t a = i0 > top ? i0 : top;
+            int c0 = (int)((float)a * olk), c1 = (int)((float)(i1w > a + 1 ? i1w - 1 : a) * olk);
+            c0 = c0 < CS_OL_N ? c0 : CS_OL_N - 1;
+            c1 = c1 < CS_OL_N ? c1 : CS_OL_N - 1;
+            for (int q = c0; q <= c1; q++) {
+                const float l = (float)ol[2 * q] * (1.0f / 128.0f), h = (float)ol[2 * q + 1] * (1.0f / 128.0f);
+                lo = l < lo ? l : lo;
+                hi = h > hi ? h : hi;
+            }
+        }
+#endif
         smp_col_lo[x] = (int8_t)(lo * 127.0f);
         smp_col_hi[x] = (int8_t)(hi * 127.0f);
     }
