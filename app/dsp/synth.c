@@ -2159,9 +2159,11 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, 
     v->o[0] = u2f(pos);
     v->o[1] = fr;
 }
+static void cs_ring_steal(synth_t *s, int i);
 /* (the render, before the voices) a ring for each card voice sounding without one, from the pool's blocks no one
- * holds; a ring given back when its voice is done. Whoever holds memory keeps it: no ring, the start plays and then
- * silence (counted: dry) */
+ * holds; a ring given back when its voice is done. No room: the oldest card voice holding one is choked (cs_ring_steal)
+ * and its ring goes to the voice at a later block, which plays its start meanwhile; a kit's stream waits (it has no
+ * voice to steal for it) */
 void synth_cs_rings(synth_t *s)
 {
     for (int i = 0; i < NCS; i++) {
@@ -2196,6 +2198,8 @@ void synth_cs_rings(synth_t *s)
             k = efx_fit(&m, nb);
             if (k < 0 && nb == CS_RING_ST)
                 k = efx_fit(&m, nb = CS_RING_NB);
+            if (k < 0 && v)
+                cs_ring_steal(s, i);
             if (k >= 0) {
                 efx_mark(&cs_held, k, nb);
                 cs_at[i] = (int8_t)k;
@@ -3126,6 +3130,37 @@ static float load_add(const synth_t *s, int trk)
  * first keep to their own caps (knit_find, cn_find). */
 #define CHOKE 0xFFu                              /* pend_note while no steal is pending: the voice choked (a cane string
                                                   * struck again at its pitch, synth_note_on): its release ~8 ms */
+#if FM1B_SD
+/* voice i (a card voice) found no room for its ring: the oldest card voice holding one choked (~8 ms), its ring then
+ * free (synth_cs_rings), unless as many are choking already as voices wait for one (each waiting note gets its ring a
+ * block or two later, within its start in flash). A note stolen, never one cut to its start and then silence
+ * (2026-12-06, the user) */
+static void cs_ring_steal(synth_t *s, int i)
+{
+    int best = -1, wait = 0, coming = 0;
+    for (int j = 0; j < NVOICE; j++) {
+        const voice_t *o = &s->v[j];
+        if (o->amp.stage == ENV_OFF && !o->steal_phase)
+            continue;
+        if (cs_at[j] < 0)
+            wait += smp_cs[j].src != 0;
+        else if (o->pend_note == CHOKE)
+            coming++;                            /* (a ring on its way) */
+        else if (j != i && (best < 0 || o->age < s->v[best].age))
+            best = j;
+    }
+    if (best < 0 || coming >= wait)
+        return;
+    voice_t *o = &s->v[best];
+    if (o->steal_phase == 1) {                   /* (fading for a note that waits: that note never starts) */
+        o->steal_phase = 0;
+        o->sg_step = 0.0f;
+    }
+    o->held = 0;
+    o->amp.stage = ENV_RELEASE;
+    o->pend_note = CHOKE;
+}
+#endif
 static int find_voice(synth_t *s, int trk)
 {
     int i, best = -1, over, free = -1;

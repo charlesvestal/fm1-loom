@@ -364,3 +364,34 @@ play 5 66 off
 wait 50
 wavstop
 expect carddry 64
+# more card notes than the memory has rings for: three tracks (3, 4, 6) on pad.wav, six notes each, 16 voices, high
+# (the half-rate copy, 16-bit: rings of 16 KB, or 8). Each note that finds no ring takes the oldest card note's
+# (choked, ~8 ms), within its start in flash: none left without one, and every note still playing has its ring
+wavstop
+param 3 0 6
+param 4 0 6
+param 6 0 6
+param 3 1 17
+param 4 1 17
+param 6 1 17
+play 3 74 on
+play 3 76 on
+play 3 77 on
+play 3 79 on
+play 3 81 on
+play 3 83 on
+play 4 74 on
+play 4 76 on
+play 4 77 on
+play 4 79 on
+play 4 81 on
+play 4 83 on
+play 6 74 on
+play 6 76 on
+play 6 77 on
+play 6 79 on
+play 6 81 on
+play 6 83 on
+wait 300
+expect cardnoring 0
+cardstreams

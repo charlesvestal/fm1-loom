@@ -17,8 +17,10 @@ if os.environ.get("LOOM_CARD") == "1":
     print('id_prefix = "FM-1_16"')
     print('usb_product = "LOOM-8 card FM-1"')
     print("sd = true")
-    if os.environ.get("LOOM_SD_COARSE") != "1":   # (a test build: 20, 15, 10, 5 MHz only, so 10 where 15 fails)
-        print("sd_clock_fine = true")     # (the m-card on the user's FM-1: 12 MHz, where 15 and 20 fail)
+    # the card at 10 MHz (fm1-base's steps 20, 15, 10, 5: 10 where 15 fails): the user's Lexar 32 GB gave a CRC error or
+    # two a second at 12 MHz (sd_clock_fine) under load, none at 10 (2026-12-06). LOOM_SD_FINE=1: 12 MHz, to measure
+    if os.environ.get("LOOM_SD_FINE") == "1":
+        print("sd_clock_fine = true")
     print("sd_read_ahead = 16")           # (the pump's blocks taken in SPI1's interrupt: card.c; 8.7 KB, EFX_NB)
     print("app_end = 0xA0000")
     print("o2 = " + o2.rstrip("]").rstrip() + ', "dsp/cstream.c"]')

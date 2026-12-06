@@ -894,6 +894,14 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         host_fails += n != atoi(b);
         return 1;
     }
+    if (!strcmp(what, "cardnoring")) {              /* expect cardnoring N: N voices' card streams play without a ring */
+        int n = 0;
+        for (int i = 0; i < NVOICE; i++)
+            n += smp_cs[i].src && !smp_cs[i].cap;
+        printf("%s cardnoring: %d\n", n == atoi(a) ? "  ok" : "FAIL", n);
+        host_fails += n != atoi(a);
+        return 1;
+    }
     if (!strcmp(what, "cardplaying")) {             /* expect cardplaying N: N card streams play (voices' and kits') */
         int n = 0;
         for (int i = 0; i < NCS; i++)
