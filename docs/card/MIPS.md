@@ -91,3 +91,9 @@ while it works, and nothing once done.
   copy's start lasts about 29 ms at that speed, less than a note's first read can take when a kit read of up to
   16 KB and a screen frame are ahead of it. Next: let a stream about to run dry end another's long read
   (`cs_pump`), or longer starts in flash for the quarter copy.
+- Then (`cs_pump`, `run_yields`): a stream with less than `CS_URGENT_MS` left, its start in flash counted, ends
+  another's read once that has brought 4 sectors and has twice that left. Without the 4 sectors the streams took
+  turns in tiny reads and fell far behind (29 000 dry frames a hit). Kit hits over the song, 6 each: at track 7's
+  octave none dry (were 2 of 6); an octave up 0, 0, 426, 426, 944, 1480 (were 410 to 4110). The song alone an octave
+  up: 34 frames, the same every time. What is left: a screen frame (27 to 36 ms with the kit's page) is longer than
+  the quarter copy's start in flash at that speed (29 ms). A third sector for the starts would make it 43 ms.

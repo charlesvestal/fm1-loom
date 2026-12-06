@@ -817,6 +817,31 @@ static struct {
 } cs_run;
 static uint8_t cs_blk[512] __attribute__((aligned(4)));
 
+/* the time a stream has before it runs out: its ring's frames and, while it plays its start in flash, the rest of that
+ * (s; 1e9: nothing to read for it) */
+static float left_of(const cs_stream_t *t)
+{
+    if (!t->src || !t->cap || t->hi >= cs_way_end(t))
+        return 1e9f;
+    uint32_t top = t->hi;
+    const uint32_t he = t->h0 + t->head_n;
+    if (t->rd >= t->h0 && t->rd < he && he > top)
+        top = he;
+    return (float)(top > t->rd ? top - t->rd : 0u) / (t->fps > 1.0f ? t->fps : 1.0f);
+}
+/* another stream about to run out (CS_URGENT_MS) while the open read is for one with twice that ready: the read ends,
+ * so a new note's first read doesn't wait behind a long one (a quarter-rate copy's start in flash lasts 29 ms played
+ * fast; docs/card/MIPS.md). Not before the read has brought CS_BOUNCE sectors: streams taking turns in smaller reads
+ * than that fall behind (measured) */
+static int run_yields(cs_stream_t *const *st, int n)
+{
+    if (cs_run.k - cs_run.left < CS_BOUNCE || left_of(cs_run.st) < 2.0f * CS_URGENT_MS * 0.001f)
+        return 0;
+    for (int i = 0; i < n; i++)
+        if (st[i] != cs_run.st && left_of(st[i]) < CS_URGENT_MS * 0.001f)
+            return 1;
+    return 0;
+}
 static void run_end(void)
 {
     plat_sd_close();
@@ -832,6 +857,8 @@ int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec)
     if (n > 32)
         n = 32;
     while (done < max_sec) {
+        if (cs_run.st && run_yields(st, n))
+            run_end();
         if (!cs_run.st) {
             uint32_t lba;
             const int best = urgent(st, n, tried);
