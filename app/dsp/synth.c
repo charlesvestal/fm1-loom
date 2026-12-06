@@ -3135,7 +3135,6 @@ static float load_add(const synth_t *s, int trk)
  * free (synth_cs_rings), unless as many are choking already as voices wait for one (each waiting note gets its ring a
  * block or two later, within its start in flash). A note stolen, never one cut to its start and then silence
  * (2026-12-06, the user) */
-uint32_t cs_steals[2];
 static void cs_ring_steal(synth_t *s, int i)
 {
     int best = -1, wait = 0, coming = 0, brel = 0;
@@ -3157,7 +3156,6 @@ static void cs_ring_steal(synth_t *s, int i)
     }
     if (best < 0 || coming >= wait)
         return;
-    cs_steals[!brel]++;
     voice_t *o = &s->v[best];
     if (o->steal_phase == 1) {                   /* (fading for a note that waits: that note never starts) */
         o->steal_phase = 0;
@@ -3301,17 +3299,19 @@ void synth_note_on(synth_t *s, int trk, int note, int vel, int glide_ms, uint32_
     lfo_retrigger(s, trk);
     t->pb_snap = 1;
     if (mode == VM_POLY) {
-        if (P(s, trk, TP_ENGINE) == EG_CANE)    /* cane: a string struck again at its pitch stops ringing first (the
-                                                  * user: rapid notes lost their attack, the new pluck under the old one,
-                                                  * as loud: a string re-plucked damps what it was doing). ~8 ms */
-            for (int i = 0; i < s->max_voices; i++) {
-                voice_t *o = &s->v[i];
-                if (o->trk == trk && o->engine == EG_CANE && o->note == note && v_sounding(o) && o->steal_phase == 0) {
-                    o->held = 0;
-                    o->amp.stage = ENV_RELEASE;
-                    o->pend_note = CHOKE;
-                }
+        /* cane: a string struck again at its pitch stops ringing first (the user: rapid notes lost their attack, the
+         * new pluck under the old one, as loud: a string re-plucked damps what it was doing). slice: a slice hit again
+         * cuts its last hit, the others ring on (poly, retriggered: the user, 2026-12-06; one slice's copies piled
+         * up). ~8 ms */
+        for (int i = 0; i < s->max_voices; i++) {
+            voice_t *o = &s->v[i];
+            if (o->trk == trk && o->note == note && (o->engine == EG_CANE || o->engine == EG_SLICE) && v_sounding(o) &&
+                o->steal_phase == 0) {
+                o->held = 0;
+                o->amp.stage = ENV_RELEASE;
+                o->pend_note = CHOKE;
             }
+        }
         voice_take(s, find_voice(s, trk), trk, note, vel, glide_ms, tag);
         return;
     }

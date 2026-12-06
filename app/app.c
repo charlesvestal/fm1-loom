@@ -285,14 +285,7 @@ void app_frame(void)
 }
 void app_input_only(void)
 {
-#if LOOM_CARD
-    const uint32_t t0 = plat_cycles();
     ui_input_only();
-    if (card_streaming() && plat_cycles() - t0 > cs_stat.input_worst)
-        cs_stat.input_worst = plat_cycles() - t0;
-#else
-    ui_input_only();
-#endif
 }
 void app_say(const char *a, const char *b) { ui_say(a, b); }
 void app_redraw(void) { ui_redraw(); }

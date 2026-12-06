@@ -395,3 +395,44 @@ play 6 83 on
 wait 300
 expect cardnoring 0
 cardstreams
+play 3 74 off
+play 3 76 off
+play 3 77 off
+play 3 79 off
+play 3 81 off
+play 3 83 off
+play 4 74 off
+play 4 76 off
+play 4 77 off
+play 4 79 off
+play 4 81 off
+play 4 83 off
+play 6 74 off
+play 6 76 off
+play 6 77 off
+play 6 79 off
+play 6 81 off
+play 6 83 off
+wait 4000
+expect cardplaying 0
+# poly slices, retriggered: a slice hit again cuts its last hit (~8 ms), another slice rings on beside it. Track 5 on
+# slot 1 (pad.wav) in 8 slices, POLY, gate 127 (each hit plays its whole slice, 375 ms)
+param 5 0 7
+param 5 1 17
+param 5 2 1
+param 5 4 127
+param 5 5 0
+play 5 61 on
+wait 100
+play 5 61 off
+play 5 61 on
+wait 100
+play 5 61 off
+play 5 61 on
+wait 60
+play 5 61 off
+expect cardplaying 1
+play 5 63 on
+wait 60
+play 5 63 off
+expect cardplaying 2

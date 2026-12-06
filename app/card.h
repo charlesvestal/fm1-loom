@@ -84,5 +84,5 @@ float cs_lead(cs_stream_t *const *st, int n, float lead);   /* < 0: a stream sho
  * reads' time in plat_cycles (sum, slowest), the main loop's longest pass between pumps while a stream played, the
  * frames the voices found missing (dry), the sectors a read also gave other streams (shared), and the longest screen
  * frame and input-only pass while a stream played (plat_cycles) */
-typedef struct { uint32_t reads, secs, rd_sum, rd_worst, gap_worst, dry, pumps, shared, frame_worst, input_worst; } cs_stat_t;
+typedef struct { uint32_t reads, secs, rd_sum, rd_worst, gap_worst, dry, pumps, shared, frame_worst; } cs_stat_t;
 extern cs_stat_t cs_stat;

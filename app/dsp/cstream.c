@@ -548,9 +548,6 @@ void cs_win(cs_stream_t *st, uint32_t w, int16_t *o)
     if (!st->rdv && w > st->rd)
         st->rd = w;
     st->dry += dry;
-    cs_dry_kit += dry;
-    if (dry && st->src && w - st->base < st->src->rate / 5u)
-        cs_dry_kit_start += dry;
 }
 
 void cs_head_win(const cs_src_t *s, const int16_t *head, uint32_t head_n, uint32_t w, int16_t *o)
@@ -582,14 +579,12 @@ void cs_head_win(const cs_src_t *s, const int16_t *head, uint32_t head_n, uint32
         o[k] = 0;
 }
 
-uint32_t cs_dry_start, cs_dry_kit, cs_dry_kit_start;
 int cs_play(cs_stream_t *st, uint32_t *pos, float *fr, float inc, float *l, float *r, int m, int peek)
 {
     if (!st->src || !(inc > 0.0f))
         return 0;
     const uint32_t end = cs_way_end(st), hi = st->hi;
     uint32_t p = *pos, dry = 0;
-    const uint32_t p0 = p;
     float f = *fr;
     int k = 0;
     int16_t a[2] = {0, 0}, b[2] = {0, 0};
@@ -665,8 +660,6 @@ int cs_play(cs_stream_t *st, uint32_t *pos, float *fr, float inc, float *l, floa
         st->fps = inc * CS_SR;            /* (the file's frames a second it takes) */
         st->rd = p;
         st->dry += dry;
-        if (dry && p0 - st->base < st->src->rate / 5u)
-            cs_dry_start += dry;
     }
     *pos = p;
     *fr = f;
