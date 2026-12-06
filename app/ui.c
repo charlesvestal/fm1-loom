@@ -1610,6 +1610,10 @@ static void scene_go(int n, int when)
     engine_scene(n, playing() ? when : SCENE_NOW);
     proj.scene = (uint8_t)n;
 }
+static int scene_when(void)                      /* SWITCH SCENES AT: next bar, or T1's pattern's end (PRESETS too: #54) */
+{
+    return proj.rsv[2] & SCENES_AT_END ? SCENE_END : SCENE_BAR;
+}
 static int scene_aim(void) { return seq.cue < NSCENE ? seq.cue : cur_scene(); }   /* the knob steps from the cue */
 static int scene_next(int d)                     /* PRESETS (HOME held anywhere, Arrange alone): the next scene in use
                                                   * from the cue, round; it makes none (a white key does: #28) */
@@ -1676,12 +1680,16 @@ static void track_select(int t)
     ui.mod_learn = 0;
     if (t == AUX_MOD) {                          /* the MOD track: its page (Arrange, Song and GLO's stay) */
         int b = PAGE_BTN[page_group(ui.page)].btn;
-        if (b != B_HOME && b != B_GLO)
+        if (b != B_HOME && b != B_GLO && ui.page != P_MOD) {
+            ui.mod_from = ui.page;
             ui.page = P_MOD;
-    } else if (was_mod && ui.page == P_MOD)
-        ui.page = P_STEPS;
-    else {                                       /* a track with fewer pages: back to the button's first */
-        int g = page_group(ui.page);
+        }
+    } else {                                     /* a track with fewer pages: back to the button's first */
+        int g;
+        if (was_mod && ui.page == P_MOD)         /* off the MOD track: the page it was reached from (#54: LFO, past
+                                                  * MOD with ALGORITHM, came out on Steps) */
+            ui.page = ui.mod_from > P_SONG && ui.mod_from != P_MOD ? ui.mod_from : P_STEPS;
+        g = page_group(ui.page);
         if (grp_index(ui.page) < 0)
             ui.page = (uint8_t)grp_page(g, 0);
     }
@@ -1966,7 +1974,7 @@ static void key_down(int k)
                     return;
                 }
             }
-            scene_key(k, ui.scene_pg * 16 + w, proj.rsv[2] & SCENES_AT_END ? SCENE_END : SCENE_BAR);
+            scene_key(k, ui.scene_pg * 16 + w, scene_when());
         } else if (b >= 0 && b < NSEQT) {
             ui.kmode[k] = KM_MUTE;
             ui.knote[k] = (uint8_t)b;
@@ -2385,7 +2393,9 @@ static int save_project(int slot);
 static void save_user_preset(int slot);
 static void page_button(int b)
 {
-    if (mod_sel() && (b == B_SEQ || b == B_EDIT)) {   /* the MOD track: its one page (no sound to edit) */
+    if (mod_sel() && (b == B_SEQ || b == B_EDIT)) {   /* the MOD track: its one page (no sound to edit); leaving it
+                                                       * with ALGORITHM, the button's page */
+        ui.mod_from = b == B_EDIT ? P_ENGINE : P_STEPS;
         ui.page = P_MOD;
         ui.touched = -1;
         ui.held = 0;
@@ -3436,7 +3446,7 @@ static void presets(int32_t e)
     }
     switch (ui.page) {
     case P_ARRANGE:
-        scene_go(scene_next(d), SCENE_BAR);
+        scene_go(scene_next(d), scene_when());
         break;
     case P_SONG:
         song_knob(0, d);
@@ -5335,7 +5345,7 @@ static void input(void)
     }
     if ((e = ev[EN_PRESET]) != 0) {
         if (home_held())
-            scene_go(scene_next(e > 0 ? 1 : -1), SCENE_BAR);
+            scene_go(scene_next(e > 0 ? 1 : -1), scene_when());
         else
             presets(e);
     }

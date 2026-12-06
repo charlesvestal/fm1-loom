@@ -1,0 +1,46 @@
+# ALGORITHM past the MOD track keeps the page it was turned on (#54: LFO, ENV, FX or EDIT came out on Steps); EDIT on
+# the MOD track, then ALGORITHM, gives the next track's EDIT page; SEQ's gives Steps
+wait 300
+tap LFO
+wait 30
+turn ALGO -1
+wait 30
+expect trk 14
+expect page Lanes
+turn ALGO -1
+wait 30
+expect trk 13
+expect page LFO
+turn ALGO 1
+turn ALGO 1
+wait 30
+expect trk 1
+expect page LFO
+tap ENV
+turn ALGO -1
+turn ALGO -1
+wait 30
+expect page Envelope
+tap FX
+turn ALGO 1
+turn ALGO 1
+wait 30
+expect trk 1
+expect page Insert_1
+turn ALGO -1
+wait 30
+expect trk 14
+tap EDIT
+wait 30
+expect page Lanes
+turn ALGO 1
+wait 30
+expect trk 1
+expect page Engine
+turn ALGO -1
+wait 30
+tap SEQ
+turn ALGO 1
+wait 30
+expect trk 1
+expect page Steps
