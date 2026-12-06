@@ -39,6 +39,20 @@ def main(out):
         subprocess.run(['mmd', '-i', out, '::/LOOM'], check=True)
         for n in ('pad.wav', 'tone24.wav', 'float.wav', 'blip.wav', 'loop.wav', 'hit.wav'):
             subprocess.run(['mcopy', '-i', out, os.path.join(d, n), '::/LOOM/' + n], check=True)
+        # the folder list's (list.xy): 250 short files in a folder (three sorting runs, two merges), names in mixed
+        # case, numbered out of order; a macOS ._ file and a text file, left out
+        m = os.path.join(d, 'many')
+        os.mkdir(m)
+        for i in range(250):
+            n = ('Kick_%03d.WAV' if i % 3 == 0 else 'kick_%03d.wav') % ((i * 97) % 250)
+            wav(os.path.join(m, n), 22050, 1, 16, 64, (1000.0,))
+        with open(os.path.join(m, '._kick_000.wav'), 'wb') as f:
+            f.write(b'\0' * 64)
+        with open(os.path.join(m, 'notes.txt'), 'w') as f:
+            f.write('not a sample')
+        subprocess.run(['mmd', '-i', out, '::/LOOM/Drums'], check=True)
+        subprocess.run(['mcopy', '-i', out] + [os.path.join(m, n) for n in sorted(os.listdir(m))] + ['::/LOOM/Drums/'],
+                       check=True)
 
 if __name__ == '__main__':
     main(sys.argv[1])

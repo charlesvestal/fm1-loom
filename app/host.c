@@ -928,6 +928,45 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         host_fails += pk != atoi(b);
         return 1;
     }
+    if (!strcmp(what, "cardlist")) {                /* expect cardlist N MADE: N files listed; MADE lists made so far */
+        const int ok = clib_count() == (uint32_t)atoi(a) && clib_made == (uint32_t)atoi(b);
+        printf("%s cardlist: %u files, %u made\n", ok ? "  ok" : "FAIL", (unsigned)clib_count(), (unsigned)clib_made);
+        host_fails += !ok;
+        return 1;
+    }
+    if (!strcmp(what, "cardfile")) {                /* expect cardfile I PATH: the list's file I (from 0) */
+        static clib_rec_t r;
+        const int ok = clib_get((uint32_t)atoi(a), &r) == 0 && !strcmp(r.path, b);
+        printf("%s cardfile %s: %s\n", ok ? "  ok" : "FAIL", a, ok || !clib_get((uint32_t)atoi(a), &r) ? r.path : "-");
+        host_fails += !ok;
+        return 1;
+    }
+    if (!strcmp(what, "cardsorted")) {              /* expect cardsorted: every file in the list after the one before
+                                                     * (paths case folded, "/" first), and each record's size and hash
+                                                     * its file's */
+        static clib_rec_t r, p;
+        int bad = 0;
+        for (uint32_t i = 0; i < clib_count() && !bad; i++) {
+            FILINFO fi;
+            char full[300];
+            bad = clib_get(i, &r) != 0;
+            snprintf(full, sizeof full, "/LOOM/%s", r.path);
+            bad = bad || f_stat(full, &fi) != FR_OK || (uint32_t)fi.fsize != r.size ||
+                  r.hash != fnv(2166136261u, r.path, (uint32_t)strlen(r.path));
+            if (!bad && i) {
+                clib_key_t ka, kb;
+                clib_key(&ka, p.path, 0);
+                clib_key(&kb, r.path, 0);
+                bad = key_lt(&kb, &ka);
+            }
+            if (bad)
+                printf("cardsorted: at %u: %s after %s\n", (unsigned)i, r.path, i ? p.path : "-");
+            p = r;
+        }
+        printf("%s cardsorted: %u files\n", bad ? "FAIL" : "  ok", (unsigned)clib_count());
+        host_fails += bad;
+        return 1;
+    }
     if (!strcmp(what, "cardslot")) {                /* expect cardslot S FRAMES: user slot S plays FRAMES frames (0: silent) */
         const smp_t *sm = smp_get(smp_factory() + atoi(a) - 1);
         uint32_t n = sm ? sm->n : 0u;
@@ -2304,14 +2343,24 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         cse_clear(atoi(a) - 1);
         run_ms(1);
     } else if (!strcmp(cmd, "cardcheck")) {         /* cardcheck: the slots' files read again (as at boot) */
-        if (plat_sd_start() == 0)
+        if (plat_sd_start() == 0) {
             cse_check();
-        else
+            clib_scan();
+        } else
             cse_gone();
         run_ms(1);
     } else if (!strcmp(cmd, "cardscan")) {          /* cardscan: the flash's entries read again (as at boot) */
         cse_scan();
         run_ms(1);
+    } else if (!strcmp(cmd, "cardlist")) {          /* cardlist: the folder's list made again if it changed (as at boot) */
+        const uint32_t m = clib_made;
+        int n = clib_scan();
+        printf("cardlist: %d files%s\n", n, clib_made != m ? " (made)" : "");
+        run_ms(1);
+    } else if (!strcmp(cmd, "cardmv")) {            /* cardmv A B: a file on the card renamed */
+        printf("cardmv %s %s: %d\n", a, b, (int)f_rename(a, b));
+    } else if (!strcmp(cmd, "cardrm")) {            /* cardrm A: a file on the card removed */
+        printf("cardrm %s: %d\n", a, (int)f_unlink(a));
 #endif
     } else if (!strcmp(cmd, "samples")) {           /* samples FILE: the user bank as uploaded */
         static uint8_t img[SMP_BANK_SIZE + 1];

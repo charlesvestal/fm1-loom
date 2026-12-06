@@ -12,5 +12,9 @@ mkdir -p build/gen build/card
 app/build/host/loom-card_host tests/card/card.xy build/card > build/card/log.txt 2>&1 || { cat build/card/log.txt; exit 1; }
 if grep -q FAIL build/card/log.txt; then grep FAIL build/card/log.txt; exit 1; fi
 grep -c '  ok' build/card/log.txt | sed 's/^/card.xy: /; s/$/ checks ok/'
+"$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card: no list on it yet)
+app/build/host/loom-card_host tests/card/list.xy build/card > build/card/list.txt 2>&1 || { cat build/card/list.txt; exit 1; }
+if grep -q FAIL build/card/list.txt; then grep FAIL build/card/list.txt; exit 1; fi
+grep -c '  ok' build/card/list.txt | sed 's/^/list.xy: /; s/$/ checks ok/'
 "$PY" tests/card/check_audio.py build/card
 echo "card: ok"

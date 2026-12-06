@@ -17,6 +17,7 @@
 extern cs_stream_t smp_cs[NCS];                       /* (dsp/synth.c: the voices' and the kits' streams) */
 extern volatile uint32_t cs_play_t, cs_play_n;        /* (dsp/synth.c: measuring) */
 #include "cstore.c"                                   /* their starts in the flash */
+#include "clib.c"                                     /* the card's sample folder, listed */
 #endif
 #include "samples.c"
 #ifdef PLAT_WEB
@@ -157,8 +158,10 @@ void app_ui_init(void)                              /* boot; again after an upda
     res_load();
 #if LOOM_CARD
     if (plat_sd_start() == 0)                       /* the card: the slots' files (main loop from here: docs/SD.md) */
+    {
         cse_check();
-    else
+        clib_scan();
+    } else
         cse_gone();
 #endif
     ui_init();
