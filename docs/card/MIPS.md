@@ -63,6 +63,10 @@ while it works, and nothing once done.
 - The sample engine's page says "Preparing sample" (where the mode is) while a slot's copies are made.
 - Every long slot gets its copies, not only those played high.
 - All of it is the card build's only (`FM1B_SD`): the standard build is unchanged.
+- (Later the same day) A long slot that is not DD4 first gets a packed DD4 copy, made in the background, and then
+  plays it: rings of 6 KB, not 16, and a third of the card's reads, for poly from long files. The user compared A/B
+  pairs from their own mixes (31 to 55 dB) and heard no difference. The copies here are then made from the packed
+  copy (they keep the outline and the filtered high notes).
 
 ## Phase 1 as built
 
