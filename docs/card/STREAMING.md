@@ -216,6 +216,28 @@ been clean (3 ms reads) ran dry (12 ms reads, one retry of about 215 ms a run), 
 nothing drawn while streaming: 7.5 ms reads, no retry, still dry. Not explained yet: the card itself (its own
 housekeeping after the packed copies were written?) or the board.
 
+**A song, flash against card** (2026-12-06). The jungle demo (`tools/demos/jungle.xy`: the amen and think breaks
+on two slice tracks, 16 slices each, with sub, reese, pad, stabs, siren), its whole song (51 s), the breaks as
+44.1 kHz mono files on the card. Two builds that differ only in CSE_WHOLE_KB: 64 (both breaks kept whole in flash:
+no card read) and 0 (both streamed):
+
+| breaks | load, mean | load, worst second | slowest block | slice engine | card | dry |
+|---|---|---|---|---|---|---|
+| DD4, kept whole in flash | 59.0 % | 69.9 % | 86 % | 7.8 % | 0 reads | 0 |
+| DD4, streamed | 55.8 % | 67.2 % | 81 % | 7.9 % | 753 reads, 3.3 MB | 0 |
+| 16-bit, streamed | 52.9 % | 62.3 % | 76 % | 8.3 % | 2443 reads, 7.1 MB | 128832 frames |
+
+Streaming costs the render nothing measurable (the song's load differs between runs by its other tracks). The
+16-bit run ran dry because its slice starts did not fit: 40 ms of 16-bit mono is 3.5 KB, a sector a slice, 32 for
+the two breaks, with 31 free (the write answered CSE_E_FULL; 15 starts kept). A slice without its start waits for
+the card at every hit.
+
+Tulle on the think break (2.1 s mono), one voice (the track is legato), spray 24 %, scanning, size 60, density 100:
+13.5 % with the break kept whole in flash, 13.7 % streamed as DD4, 13.4 % streamed as 16-bit; no dry frame. The card
+adds about 0.2 points: the cost is tulle's grains. (One xrun in the flash and 16-bit runs: a flash write while the
+notes sounded, the slice-starts write or the autosave after the test's own settings; neither waits for sound that
+doesn't come from the card.)
+
 Next (the user, 2026-12-05: all of them): reads in SPI1's interrupt (`sd_read_ahead`), so the card streams while the
 main loop draws; packed samples on the card, lossless and 4:1 ADPCM, chosen per sample.
 
