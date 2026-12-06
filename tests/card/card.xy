@@ -323,3 +323,33 @@ wait 300
 wavstop
 said ALL NOTES OFF
 expect cardplaying 0
+# too many slices for their starts at full length: pad.wav (slot 1) cut in 32 on one track. At 80 or 40 ms they need
+# more than a window's 27 sectors; shorter ones are kept instead (20 ms; not none: every slice from the card). Played
+# with at most a few dry frames: the timing model's first read at a new place can outlast 20 ms by a fraction of a ms
+# (15 frames), where the FM-1's took 12 ms at worst
+param 6 0 6
+param 5 0 7
+param 5 1 17
+param 5 2 3
+param 5 3 64
+param 5 4 20
+param 3 0 6
+param 4 0 6
+wait 1600
+expect cardcuts 1 31
+wav card_slices32.wav
+play 5 61 on
+wait 100
+play 5 61 off
+play 5 70 on
+wait 100
+play 5 70 off
+play 5 82 on
+wait 100
+play 5 82 off
+play 5 66 on
+wait 100
+play 5 66 off
+wait 50
+wavstop
+expect carddry 64

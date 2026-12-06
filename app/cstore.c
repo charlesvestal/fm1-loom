@@ -605,8 +605,11 @@ static int csc_wants(int j, csc_want_t *w, uint32_t ms)
     }
     return n;
 }
-/* slot j's slice starts written as w (n of them; none: the entry dropped): 0 or CSE_E_* */
-static int csc_write(int j, const csc_want_t *w, int n)
+/* the length of a slice's start kept (ms) and CSC_PART (fewer kept than wanted: no room for all), in the entry's rsv */
+#define CSC_PART 0x80u
+/* slot j's slice starts written as w (n of them; none: the entry dropped), how (rsv: the ms and CSC_PART): 0 or
+ * CSE_E_* */
+static int csc_write(int j, const csc_want_t *w, int n, unsigned how)
 {
     cs_chunks_t *const hp = &cse_stage.c;
     uint8_t buf[256] __attribute__((aligned(4)));
@@ -667,7 +670,7 @@ static int csc_write(int j, const csc_want_t *w, int n)
     hp->slot = (uint8_t)j;
     hp->nsec = (uint8_t)nsec;
     hp->n = (uint8_t)n;
-    hp->rsv = 0;
+    hp->rsv = (uint8_t)how;
     hp->hseq = e->seq;
     if (plat_data_write(sec_off(k) + 4u, (const uint8_t *)hp + 4, sizeof *hp - 4u))
         return CSE_E_FLASH;
@@ -688,15 +691,16 @@ static int csc_write(int j, const csc_want_t *w, int n)
     }
     return 0;
 }
-/* slot j's slice starts as its slice tracks want them now: 1 already, 0 not (w, n: what they want) */
+/* slot j's slice starts as its slice tracks want them now: 1 already, 0 not (w, n: what they want, at the entry's
+ * length; an entry with fewer than they want, for want of room, the same while it holds the first of them) */
 static int csc_same(int j, const csc_want_t *w, int n)
 {
     const cs_chunks_t *c = csc_slot[j];
     if (!c)
         return n == 0;
-    if (c->n != n)
+    if (c->rsv & CSC_PART ? c->n >= n : c->n != n)
         return 0;
-    for (int i = 0; i < n; i++)
+    for (int i = 0; i < (int)c->n; i++)
         if (c->c[i].f0 != w[i].f0 || c->c[i].nf != w[i].nf)
             return 0;
     return 1;
@@ -874,19 +878,37 @@ void cse_tick(void)
     for (int j = 0; j < SMP_NUSER; j++) {
         if (!cse_slot[j] || !(cse_here >> j & 1u))
             continue;
-        int n = csc_wants(j, w, CSE_SLICE_MIN_MS);   /* (kept short, when no room for the long) */
-        if (csc_same(j, w, n))
-            continue;
-        n = csc_wants(j, w, CSE_SLICE_MS);
-        if (csc_same(j, w, n))
-            continue;
+        const unsigned ms = csc_slot[j] ? csc_slot[j]->rsv & ~CSC_PART : 0u;
+        int n;
+        if (ms) {                                /* (the length it was written at) */
+            n = csc_wants(j, w, ms);
+            if (csc_same(j, w, n))
+                continue;
+        } else {                                 /* (none yet, or written before the length was kept) */
+            n = csc_wants(j, w, CSE_SLICE_MIN_MS);
+            if (csc_same(j, w, n))
+                continue;
+            n = csc_wants(j, w, CSE_SLICE_MS);
+            if (csc_same(j, w, n))
+                continue;
+        }
         if (which != j) {
             which = (int8_t)j;
             since = now;
         } else if (now - since >= 1000u && !card_streaming()) {
-            csc_rc = csc_write(j, w, n);
-            if (csc_rc == CSE_E_FULL)
-                csc_rc = csc_write(j, w, csc_wants(j, w, CSE_SLICE_MIN_MS));
+            /* the longest starts that find room; at the shortest, as many as do. A window is 27 sectors at most: a
+             * long stereo file's 16 slices at 40 ms are 113 KB, past it (none were kept: every slice from the card,
+             * 2026-12-06). 10 ms still covers a read's first block at a new place (1.5 to 5 ms) */
+            static const uint8_t MS[] = {CSE_SLICE_MS, CSE_SLICE_MIN_MS, 32, 26, 20, 16, 12, 10};
+            for (unsigned k = 0; k < sizeof MS; k++) {
+                n = csc_wants(j, w, MS[k]);
+                if ((csc_rc = csc_write(j, w, n, MS[k])) != CSE_E_FULL)
+                    break;
+            }
+            while (csc_rc == CSE_E_FULL && n > 1) {
+                n = n * 3 / 4;
+                csc_rc = csc_write(j, w, n, 10u | CSC_PART);
+            }
             which = -1;
         }
         return;                                  /* (one slot at a time) */
