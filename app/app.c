@@ -170,8 +170,7 @@ void app_ui_init(void)                              /* boot; again after an upda
 #define CS_SCREEN_LEAD 0.06f                        /* a stream with less than this ready puts the screen off (s) */
 #define CS_SCREEN_OFF_MS 250u                       /* for this long at most */
 #define CS_SCREEN_EVERY_MS 100u                     /* while a card sample sounds, the screen draws this often at most: each
-                                                     * draw ends the card's open read, and a slow card takes up to 100 ms
-                                                     * to start the next one */
+                                                     * frame holds the card off for 15 to 35 ms, and ends its open read */
 void app_loop(void)
 {
     static cs_stream_t *list[NCS];

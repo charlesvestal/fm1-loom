@@ -264,8 +264,9 @@ start, steadily for 6 s (1.1 MB read). Hit after hit against the sample engine o
 
 **The screen and the card** (2026-12-06, later). The kit's slow reads were the screen's: they came only while the kit's
 Engine page was shown (its pads redraw every frame while a key sounds; the sample engine's page stays still). Every
-LCD access ends the card's open read (`sd_bus_lend`), and this card takes 20 to 100 ms to start the next one. Three
-changes:
+LCD access ends the card's open read (`sd_bus_lend`), and a frame holds the card off for 15 to 35 ms. (The worst
+"reads" of 60 to 98 ms were whole reads timed across such waits; the card itself starts a read in 1 to 5 ms, measured
+below.) Three changes:
 
 - While a card sample sounds the screen draws 10 times a second at most (`CS_SCREEN_EVERY_MS` 100), and only when
   every stream has ready 60 ms, or 3/4 of what its ring holds when that is less (`cs_lead`; a 46 ms ring was never
@@ -281,6 +282,18 @@ to 98). Over the jungle song with a second 16-bit stereo stream (track 7, the sa
 each alone has no dry frame, both together run dry (1 to 8 thousand frames in 1.5 s, the HOME page or the kit's), the
 main loop's worst gap 23 to 41 ms. Two 16-bit stereo streams (350 KB/s) are past this card at its 12 MHz with the
 song's work; one is not.
+
+Measured on the FM-1 the same day (temporary counters, then taken out), the kit's 60 s file over the song:
+
+- The first block of a read: 1 ms where the last read ended, 1.5 to 5 ms at a new place, 5.5 ms (12 at worst) where
+  the screen's frame ended the read.
+- A frame: 15 to 22 ms (34 at worst), 57 KB to the panel, about 9 ms of it waiting for the panel's transfer, the rest
+  drawing. Running the pump between a frame's strips would win the drawing time but add a 5 ms start for each strip:
+  little, so not done.
+- The main loop passes about 800 times a second over the song, under one sector a pass on average: the pump is not
+  starved.
+- The stream running dry is track 7's (the sample engine), mid-file, not the kit's. Track 7 plays the song's notes at
+  their pitches: an octave up reads the file twice as fast, and its 93 ms ring lasts 46 ms. Not yet confirmed.
 
 ## What the first card must measure
 

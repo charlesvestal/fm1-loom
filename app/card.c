@@ -513,9 +513,9 @@ static int plan(cs_stream_t *st, uint32_t kmax, uint32_t *lba, cs_plan_t *pl)
     const uint32_t nb = s->data + f * s->bpf + st->p_nc;                  /* the next byte to read */
     const uint32_t need = want * s->bpf - st->p_nc, fsec = nb >> 9, skip = nb & 511u;
     uint32_t k = want == seg ? (need + skip + 511u) / 512u : (need + skip) / 512u, room;
-    /* a quarter of the ring at a time (a read's cost is mostly its command: on a slow card a new place can take 20 ms and
-     * more, so two streams taking turns in small reads fall behind; half the ring waited too long in tests/host/cstream_test.c), at least CS_BOUNCE, at most CS_RUN_MIN sectors:
-     * less only near the segment's end, or when the stream is short (CS_URGENT_MS left) */
+    /* a quarter of the ring at a time (each read starts with a command: 1 to 5 ms on the user's card, measured), at
+     * least CS_BOUNCE, at most CS_RUN_MIN sectors (half the ring waited too long in tests/host/cstream_test.c): less
+     * only near the segment's end, or when the stream is short (CS_URGENT_MS left) */
     uint32_t kmin = cap * s->bpf / 2048u;
     kmin = kmin < CS_BOUNCE ? CS_BOUNCE : kmin > CS_RUN_MIN ? CS_RUN_MIN : kmin;
     if (k < kmin && want != seg && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
