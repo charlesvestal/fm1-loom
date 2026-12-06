@@ -497,8 +497,9 @@ typedef struct {
     uint32_t skip;                       /* bytes of the first sector before the next frame's */
 } cs_plan_t;
 
-/* the next read for st, up to kmax sectors: their count (0: nothing to do now) and the first's lba, or CS_E_IO */
-static int plan(cs_stream_t *st, uint32_t kmax, uint32_t *lba, cs_plan_t *pl)
+/* the next read for st, up to kmax sectors: their count (0: nothing to do now) and the first's lba, or CS_E_IO. now:
+ * whatever room there is, without waiting for room for a bigger read (a sector another stream's read brings: share) */
+static int plan(cs_stream_t *st, uint32_t kmax, uint32_t *lba, cs_plan_t *pl, int now)
 {
     uint32_t f0 = plat_lock();
     const cs_src_t *s = st->src;
@@ -535,7 +536,7 @@ static int plan(cs_stream_t *st, uint32_t kmax, uint32_t *lba, cs_plan_t *pl)
         const uint32_t skip = f % s->fps, all = (skip + seg + s->fps - 1u) / s->fps;
         uint32_t k = all < freet ? all : freet;
         /* a few sectors at a time (a read's cost is mostly its command), unless short (CS_URGENT_MS left) */
-        if (k < all && k < CS_BOUNCE && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
+        if (!now && k < all && k < CS_BOUNCE && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
             return 0;
         if (k > kmax)
             k = kmax;
@@ -567,7 +568,7 @@ static int plan(cs_stream_t *st, uint32_t kmax, uint32_t *lba, cs_plan_t *pl)
      * only near the segment's end, or when the stream is short (CS_URGENT_MS left) */
     uint32_t kmin = cap * s->bpf / 2048u;
     kmin = kmin < CS_BOUNCE ? CS_BOUNCE : kmin > CS_RUN_MIN ? CS_RUN_MIN : kmin;
-    if (k < kmin && want != seg && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
+    if (!now && k < kmin && want != seg && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
         return 0;
     if (k > kmax)
         k = kmax;
@@ -881,6 +882,19 @@ static int urgent(cs_stream_t *const *st, int n, uint32_t tried)
     return best;
 }
 
+/* the sector at lba (b), read for st[from], also into every other stream whose next read starts with it: notes on the
+ * same slice all need the same sectors at once (2026-12-06: seven keys mashed on one slice, each read on its own, kept
+ * the card busy 8 ms a read and the last notes waited past their starts) */
+static void share(cs_stream_t *const *st, int n, int from, uint32_t lba, const uint8_t *b)
+{
+    for (int i = 0; i < n; i++) {
+        cs_plan_t pl;
+        uint32_t at;
+        if (i != from && st[i]->src && plan(st[i], 1u, &at, &pl, 1) > 0 && at == lba && !take(st[i], &pl, b, 512u))
+            cs_stat.shared++;
+    }
+}
+
 #if FM1B_SD_AHEAD
 /* Read ahead (fm1.toml sd_read_ahead: fm1-base's stream, its blocks taken in SPI1's interrupt while the main loop does
  * other work): one read open at a time, for the most urgent stream, CS_RUN sectors at most; each call takes the
@@ -893,6 +907,8 @@ static struct {
     cs_stream_t *st;                     /* the stream the open read is for (0: none open) */
     cs_plan_t pl;
     uint32_t left;                       /* its sectors still to come */
+    uint32_t lba;                        /* the next one's */
+    int8_t i;                            /* (its stream's index) */
     uint32_t t0, k;                      /* (cs_stat: when it opened, its sectors) */
 } cs_run;
 static uint8_t cs_blk[512] __attribute__((aligned(4)));
@@ -944,7 +960,7 @@ int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec)
             const int best = urgent(st, n, tried);
             if (best < 0)
                 break;
-            const int k = plan(st[best], CS_RUN, &lba, &cs_run.pl);
+            const int k = plan(st[best], CS_RUN, &lba, &cs_run.pl, 0);
             if (k <= 0) {
                 if (k < 0)
                     rc = CS_E_IO;
@@ -957,6 +973,8 @@ int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec)
                 continue;
             }
             cs_run.st = st[best];
+            cs_run.i = (int8_t)best;
+            cs_run.lba = lba;
             cs_run.left = cs_run.k = (uint32_t)k;
             cs_run.t0 = plat_cycles();
         }
@@ -970,18 +988,21 @@ int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec)
         }
         done++;
         cs_run.left--;
+        share(st, n, cs_run.i, cs_run.lba++, cs_blk);
         if (take(cs_run.st, &cs_run.pl, cs_blk, 512u) || !cs_run.left)
             run_end();
     }
     return done ? (int)done : rc;
 }
 #else
-/* one read for st, up to kmax sectors: the sectors read (0: nothing to do now), or CS_E_IO */
-static int fill(cs_stream_t *st, uint32_t kmax)
+/* one read for st[i], up to kmax sectors (shared with the others: share): the sectors read (0: nothing to do now), or
+ * CS_E_IO */
+static int fill(cs_stream_t *const *all, int n, int i, uint32_t kmax)
 {
+    cs_stream_t *st = all[i];
     cs_plan_t pl;
     uint32_t lba;
-    int k = plan(st, kmax < CS_BOUNCE ? kmax : CS_BOUNCE, &lba, &pl);
+    int k = plan(st, kmax < CS_BOUNCE ? kmax : CS_BOUNCE, &lba, &pl, 0);
     if (k <= 0)
         return k;
     const uint32_t t0 = plat_cycles();
@@ -989,6 +1010,8 @@ static int fill(cs_stream_t *st, uint32_t kmax)
     read_t(t0, (uint32_t)k);
     if (bad)
         return CS_E_IO;
+    for (int s = 0; s < k; s++)
+        share(all, n, i, lba + (uint32_t)s, cs_buf + s * 512);
     take(st, &pl, cs_buf, (uint32_t)k * 512u);
     return k;
 }
@@ -1003,7 +1026,7 @@ int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec)
         const int best = urgent(st, n, tried);
         if (best < 0)
             break;
-        const int k = fill(st[best], max_sec - done);
+        const int k = fill(st, n, best, max_sec - done);
         if (k < 0) {
             rc = CS_E_IO;
             tried |= 1u << best;

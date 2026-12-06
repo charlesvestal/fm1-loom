@@ -81,7 +81,8 @@ void cs_mip_abort(void);
 float cs_lead(cs_stream_t *const *st, int n, float lead);   /* < 0: a stream short of lead */
 
 /* what the card did, for measuring on the FM-1 (samples.c SMP_CSTAT; tools/card_stat.py): reads and sectors, the
- * reads' time in plat_cycles (sum, slowest), the main loop's longest pass between pumps while a stream played, and
- * the frames the voices found missing (dry) */
-typedef struct { uint32_t reads, secs, rd_sum, rd_worst, gap_worst, dry, pumps; } cs_stat_t;
+ * reads' time in plat_cycles (sum, slowest), the main loop's longest pass between pumps while a stream played, the
+ * frames the voices found missing (dry), the sectors a read also gave other streams (shared), and the longest screen
+ * frame and input-only pass while a stream played (plat_cycles) */
+typedef struct { uint32_t reads, secs, rd_sum, rd_worst, gap_worst, dry, pumps, shared, frame_worst, input_worst; } cs_stat_t;
 extern cs_stat_t cs_stat;

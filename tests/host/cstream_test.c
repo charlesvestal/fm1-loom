@@ -500,8 +500,38 @@ static void pk_start_check(int ch, int dd4)
     free(w);
 }
 
+/* six notes on one slice at once (keys mashed on one slice, or one key again and again): the sectors after its start
+ * read once and shared (card.c share), every note's frames exact, none dry, on a card that would keep them waiting
+ * read one by one */
+static void share_check(void)
+{
+    static int16_t ref[200000];
+    uint32_t sz;
+    const uint32_t n = 120000;
+    uint8_t *w = make_wav(CS_S16, 2, 44100, n, 0, 0, 0, ref, &sz, 0);
+    CHECK(write_file("SHARE.WAV", w, sz) == 0);
+    CHECK(open_src("SHARE.WAV", 0, 441) == 0);
+    model_reset();
+    card.bps = 1350000u; card.cmd_us = 5000;   /* (a read's command 5 ms, as the user's card) */
+    cs_stat.shared = cs_stat.reads = 0;
+    for (int i = 0; i < 6; i++)
+        voice(0, &srcs[0], ref, 1.0f, 4096)->st.ring = rings[i];   /* (each its own ring) */
+    main_loop(CS_BOUNCE, 100, 4, 0, 0);
+    uint32_t dry = 0, wrong = 0;
+    for (int i = 0; i < 6; i++) {
+        dry += vo[i].st.dry;
+        wrong += vo[i].wrong;
+    }
+    CHECK(cs_stat.shared > 0 && dry == 0 && wrong == 0);
+    printf("  six notes on one place: %u reads, %u sectors shared, %u wrong, %u dry\n", cs_stat.reads, cs_stat.shared,
+           wrong, dry);
+    nvo = 0;
+    free(w);
+}
+
 static void checks(void)
 {
+    share_check();
     pk_start_check(2, 0);
     pk_start_check(1, 0);
     pk_start_check(2, 1);

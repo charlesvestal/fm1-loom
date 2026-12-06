@@ -260,9 +260,26 @@ void app_frame(void)
 #if FM1B_USB_HOST
     usb_host_poll();
 #endif
+#if LOOM_CARD
+    const uint32_t t0 = plat_cycles();
     ui_frame();
+    if (card_streaming() && plat_cycles() - t0 > cs_stat.frame_worst)
+        cs_stat.frame_worst = plat_cycles() - t0;
+#else
+    ui_frame();
+#endif
 }
-void app_input_only(void) { ui_input_only(); }
+void app_input_only(void)
+{
+#if LOOM_CARD
+    const uint32_t t0 = plat_cycles();
+    ui_input_only();
+    if (card_streaming() && plat_cycles() - t0 > cs_stat.input_worst)
+        cs_stat.input_worst = plat_cycles() - t0;
+#else
+    ui_input_only();
+#endif
+}
 void app_say(const char *a, const char *b) { ui_say(a, b); }
 void app_redraw(void) { ui_redraw(); }
 int app_sysex(const uint8_t *p, uint32_t n) { return smp_frame(p, n); }
