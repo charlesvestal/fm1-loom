@@ -513,9 +513,12 @@ static int plan(cs_stream_t *st, uint32_t kmax, uint32_t *lba, cs_plan_t *pl)
     const uint32_t nb = s->data + f * s->bpf + st->p_nc;                  /* the next byte to read */
     const uint32_t need = want * s->bpf - st->p_nc, fsec = nb >> 9, skip = nb & 511u;
     uint32_t k = want == seg ? (need + skip + 511u) / 512u : (need + skip) / 512u, room;
-    /* a whole read at a time (a read's cost is mostly its command): less only near the segment's end, or when the
-     * stream is short (CS_URGENT_MS left) */
-    if (k < CS_BOUNCE && want != seg && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
+    /* a quarter of the ring at a time (a read's cost is mostly its command: on a slow card a new place can take 20 ms and
+     * more, so two streams taking turns in small reads fall behind; half the ring waited too long in tests/host/cstream_test.c), at least CS_BOUNCE, at most CS_RUN_MIN sectors:
+     * less only near the segment's end, or when the stream is short (CS_URGENT_MS left) */
+    uint32_t kmin = cap * s->bpf / 2048u;
+    kmin = kmin < CS_BOUNCE ? CS_BOUNCE : kmin > CS_RUN_MIN ? CS_RUN_MIN : kmin;
+    if (k < kmin && want != seg && (float)(hi - (rd < hi ? rd : hi)) * 1000.0f > CS_URGENT_MS * st->fps)
         return 0;
     if (k > kmax)
         k = kmax;
@@ -752,7 +755,9 @@ int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec)
 }
 #endif
 
-float cs_lead(cs_stream_t *const *st, int n)
+/* the least time any stream has ready (s), against what it should have before the screen may draw: lead, or 3/4 of what
+ * its ring holds when that is less (a ring shorter than lead is never that far ahead) */
+float cs_lead(cs_stream_t *const *st, int n, float lead)
 {
     float best = 1e9f;
     for (int i = 0; i < n; i++) {
@@ -764,9 +769,11 @@ float cs_lead(cs_stream_t *const *st, int n)
         if (t->rd >= t->h0 && t->rd < he && he > top)
             top = he;                    /* (the head's frames too) */
         const uint32_t ahead = top > t->rd ? top - t->rd : 0u;
-        const float left = (float)ahead / (t->fps > 1.0f ? t->fps : 1.0f);
-        if (left < best)
-            best = left;
+        const float fps = t->fps > 1.0f ? t->fps : 1.0f;
+        const uint32_t ring = t->src->fmt == CS_DD4 ? t->cap * t->src->fps : t->cap;
+        const float rs = 0.75f * (float)ring / fps, want = lead < rs ? lead : rs, left = (float)ahead / fps;
+        if (left - want < best)
+            best = left - want;
     }
     return best;
 }

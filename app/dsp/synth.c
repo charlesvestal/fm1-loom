@@ -2086,7 +2086,10 @@ static uint8_t cs_nb[NCS];                       /* each ring's blocks */
 uint8_t cs_kit_live[CS_NKIT];
 #define CS_RING_DD4 3                            /* a DD4 ring's blocks: 6 KB, 11 sectors (4928 stereo frames, 112 ms) */
 static efx_mask_t cs_held;                       /* the rings' blocks */
-#define CS_RING_NB 4                             /* a ring's blocks: 16 KB (4096 stereo frames, 8192 mono) */
+#define CS_RING_NB 4                             /* a ring's blocks: 8 KB (2048 stereo frames, 46 ms; 4096 mono, 93 ms) */
+#define CS_RING_ST 8                             /* a stereo 16-bit (or wider) file's: 16 KB, 93 ms like a mono one's (a read
+                                                  * after the screen's traffic can take 100 ms on a slow card); 4 when the
+                                                  * pool has no room for 8 */
 #define CS_RING_TL 8                             /* tulle's: 16 KB (DD4: 31 sectors, 0.31 s of stereo, 0.63 s of mono;
                                                   * 16-bit: 93 ms of stereo) */
 static inline uint32_t f2u(float f) { uint32_t u; __builtin_memcpy(&u, &f, 4); return u; }
@@ -2177,8 +2180,11 @@ void synth_cs_rings(synth_t *s)
             for (int w = 0; w < EFX_NW; w++)
                 m.w[w] |= efx_send_used.w[w];
             synth_slots_mark(s, &m, -1);
-            const int nb = v && v->engine == EG_TULLE ? CS_RING_TL : st->src->fmt == CS_DD4 ? CS_RING_DD4 : CS_RING_NB;
+            int nb = v && v->engine == EG_TULLE ? CS_RING_TL : st->src->fmt == CS_DD4 ? CS_RING_DD4
+                     : st->src->ch == 2 ? CS_RING_ST : CS_RING_NB;
             k = efx_fit(&m, nb);
+            if (k < 0 && nb == CS_RING_ST)
+                k = efx_fit(&m, nb = CS_RING_NB);
             if (k >= 0) {
                 efx_mark(&cs_held, k, nb);
                 cs_at[i] = (int8_t)k;

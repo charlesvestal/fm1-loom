@@ -169,6 +169,9 @@ void app_ui_init(void)                              /* boot; again after an upda
 #define CS_PUMP_SEC 16u
 #define CS_SCREEN_LEAD 0.06f                        /* a stream with less than this ready puts the screen off (s) */
 #define CS_SCREEN_OFF_MS 250u                       /* for this long at most */
+#define CS_SCREEN_EVERY_MS 100u                     /* while a card sample sounds, the screen draws this often at most: each
+                                                     * draw ends the card's open read, and a slow card takes up to 100 ms
+                                                     * to start the next one */
 void app_loop(void)
 {
     static cs_stream_t *list[NCS];
@@ -231,12 +234,16 @@ void app_frame(void)
     {   /* a card stream short of frames: no drawing (the screen shares the card's bus), the input still read, for
          * CS_SCREEN_OFF_MS at most */
         static cs_stream_t *list[NCS];
-        static uint32_t off_since;
+        static uint32_t off_since, drawn;
         if (!list[0])
             for (int i = 0; i < NCS; i++)
                 list[i] = &smp_cs[i];
         const uint32_t now = plat_ms();
-        if (cs_lead(list, NCS) < CS_SCREEN_LEAD) {
+        if (card_streaming() && now - drawn < CS_SCREEN_EVERY_MS) {
+            ui_input_only();
+            return;
+        }
+        if (cs_lead(list, NCS, CS_SCREEN_LEAD) < 0.0f) {
             if (!off_since)
                 off_since = now | 1u;
             if (now - off_since < CS_SCREEN_OFF_MS) {
@@ -245,6 +252,7 @@ void app_frame(void)
             }
         }
         off_since = 0;
+        drawn = now;
     }
 #endif
     plat_usb_audio_full(proj.usb_full != 0);        /* Setup's USB AUDIO: follows the knob, full, or stereo (full,

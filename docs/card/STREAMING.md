@@ -262,6 +262,26 @@ start, steadily for 6 s (1.1 MB read). Hit after hit against the sample engine o
 - Holding the screen until a stream's first read lands (cs_lead) changed nothing here; the screen's lead at 100 ms
   instead kept it off for its 250 ms at most and then let a ring run dry (a 16-bit stereo ring holds 93 ms or less).
 
+**The screen and the card** (2026-12-06, later). The kit's slow reads were the screen's: they came only while the kit's
+Engine page was shown (its pads redraw every frame while a key sounds; the sample engine's page stays still). Every
+LCD access ends the card's open read (`sd_bus_lend`), and this card takes 20 to 100 ms to start the next one. Three
+changes:
+
+- While a card sample sounds the screen draws 10 times a second at most (`CS_SCREEN_EVERY_MS` 100), and only when
+  every stream has ready 60 ms, or 3/4 of what its ring holds when that is less (`cs_lead`; a 46 ms ring was never
+  60 ms ahead, so the screen waited its 250 ms and then drew wherever the ring was).
+- A stereo file that is not DD4 gets an 8-block ring (`CS_RING_ST`, 16 KB, 93 ms, like a mono one's), 4 blocks when
+  the pool has no room.
+- A stream reads a quarter of its ring at a time (at least 4 sectors, at most `CS_RUN_MIN` 16) unless it is short of
+  `CS_URGENT_MS`: a hit's 1.5 s took 65 reads of 4 KB instead of 128 of 2 KB (half the ring ran dry in the timing
+  model, `tests/host/cstream_test.c`, 2 voices on 16 KB rings).
+
+Kit hit after sample hit, the kit page shown, 8 each: no dry frame in either; the kit's worst read 20 to 26 ms (was 60
+to 98). Over the jungle song with a second 16-bit stereo stream (track 7, the sample engine on the same 60 s file):
+each alone has no dry frame, both together run dry (1 to 8 thousand frames in 1.5 s, the HOME page or the kit's), the
+main loop's worst gap 23 to 41 ms. Two 16-bit stereo streams (350 KB/s) are past this card at its 12 MHz with the
+song's work; one is not.
+
 ## What the first card must measure
 
 1. `fm1-base/examples/sd` on the FM-1 with the board: the clock it settles on, DMA, CRC errors, the speed test.

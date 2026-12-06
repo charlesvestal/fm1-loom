@@ -758,7 +758,7 @@ static double simulate(const sim_t *c, double *busy, double *fps)
         if (cs_pump(ps, nvo, CS_BOUNCE * 2u) <= 0)
             advance(250);
         if (now_us >= next_screen && defer_ms && now_us < next_screen + 100000u &&
-            cs_lead(ps, nvo) * 1000.0f < (float)defer_ms)
+            cs_lead(ps, nvo, (float)defer_ms * 0.001f) < 0.0f)
             continue;                          /* (the card first) */
         if (now_us >= next_screen) {
             advance(c->screen_us);
