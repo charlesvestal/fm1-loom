@@ -2079,10 +2079,11 @@ static int smp_xfade(voice_t *v, const smp_t *sm, int32_t *pos, float *fr, float
  * crossfade). A retrigger starts again at once. The stream's ring, from the pool, comes at the next block
  * (synth_cs_rings): the start plays meanwhile. o[0] the way's frame (its bits: a loop's way runs past a float's
  * whole numbers), o[1] its fraction, o[3] 1 = done, o[4] 1 = started */
-cs_stream_t smp_cs[NVOICE];
+cs_stream_t smp_cs[NCS];                         /* (the voices', then the kits': synth.h) */
 volatile uint32_t cs_play_t, cs_play_n;          /* (measuring: cs_play's ticks and frames, SMP_CSTAT) */
-static int8_t cs_at[NVOICE] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
-static uint8_t cs_nb[NVOICE];                    /* each ring's blocks */
+static int8_t cs_at[NCS] = {[0 ... NCS - 1] = -1};
+static uint8_t cs_nb[NCS];                       /* each ring's blocks */
+uint8_t cs_kit_live[CS_NKIT];
 #define CS_RING_DD4 3                            /* a DD4 ring's blocks: 6 KB, 11 sectors (4928 stereo frames, 112 ms) */
 static efx_mask_t cs_held;                       /* the rings' blocks */
 #define CS_RING_NB 4                             /* a ring's blocks: 16 KB (4096 stereo frames, 8192 mono) */
@@ -2149,11 +2150,17 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, 
  * silence (counted: dry) */
 void synth_cs_rings(synth_t *s)
 {
-    for (int i = 0; i < NVOICE; i++) {
-        voice_t *v = &s->v[i];
+    for (int i = 0; i < NCS; i++) {
+        voice_t *v = i < NVOICE ? &s->v[i] : 0;
         cs_stream_t *st = &smp_cs[i];
-        const int want = st->src && (v->engine == EG_SAMPLE || v->engine == EG_SLICE || v->engine == EG_TULLE) &&
-                         (v->amp.stage != ENV_OFF || v->steal_phase != 0);
+        int want;
+        if (v)
+            want = st->src && (v->engine == EG_SAMPLE || v->engine == EG_SLICE || v->engine == EG_TULLE) &&
+                   (v->amp.stage != ENV_OFF || v->steal_phase != 0);
+        else {                                   /* (a kit's: while a voice played from it since the last block) */
+            want = st->src && cs_kit_live[i - NVOICE];
+            cs_kit_live[i - NVOICE] = 0;
+        }
         if (!want && st->src)
             cs_stop(st);
         if (!want && cs_at[i] >= 0) {
@@ -2170,7 +2177,7 @@ void synth_cs_rings(synth_t *s)
             for (int w = 0; w < EFX_NW; w++)
                 m.w[w] |= efx_send_used.w[w];
             synth_slots_mark(s, &m, -1);
-            const int nb = v->engine == EG_TULLE ? CS_RING_TL : st->src->fmt == CS_DD4 ? CS_RING_DD4 : CS_RING_NB;
+            const int nb = v && v->engine == EG_TULLE ? CS_RING_TL : st->src->fmt == CS_DD4 ? CS_RING_DD4 : CS_RING_NB;
             k = efx_fit(&m, nb);
             if (k >= 0) {
                 efx_mark(&cs_held, k, nb);
@@ -2289,6 +2296,21 @@ static void tl_card_rd(voice_t *v, uint32_t a)
     r = r > SMP_WIN ? (r - SMP_WIN) & ~(uint32_t)(SMP_WIN - 1) : 0u;
     if (st->rdv && r > st->rd)
         st->rd = r;
+}
+int synth_cs_kit(int k, const smp_t *sm, int32_t at, float inc)
+{
+    const int i = NVOICE + k;
+    cs_stream_t *st = &smp_cs[i];
+    const cs_ent_t *e = SMP_CARD(sm) ? (const cs_ent_t *)(const void *)sm->adp2 : 0;
+    if (!e || at < 0 || e->head_n >= e->src.frames || (uint32_t)at >= e->src.frames) {
+        if (st->src)
+            cs_stop(st);
+        return 0;
+    }
+    cs_start_at(i, sm, e, (uint32_t)at & ~31u);
+    st->fps = inc * CS_SR;
+    cs_kit_live[k] = 1;
+    return i + 1;
 }
 void synth_cs_mark(efx_mask_t *m)
 {

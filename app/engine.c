@@ -97,6 +97,14 @@ static uint8_t pool_fresh;                        /* blocks the pool starts over
 /* the engine's parameter copy (drumlines, FX read it; locks override it) and the project's
  * contiguous array (app.h proj_par: the synth and the sequencer read that one) */
 static uint8_t epar[NALLTRK][NTP];
+static void dl_init(int t)                                 /* track t's unit set up again for its kit */
+{
+    drumline_init(DL(t), epar[t]);
+    drumline_cs(DL(t), dl_slot[t]);                        /* (its sample caches' card streams: the unit's own) */
+}
+#if FM1B_SD
+_Static_assert(NDL * 4 == CS_NKIT, "synth.h CS_NKIT: a card stream for each kit unit's 4 sample caches (drumline.c NDSC)");
+#endif
 static uint8_t (*ppar)[NTP];
 static uint8_t lock_on[NALLTRK][NTP / 8 + 1];     /* bit: the parameter is under a lock */
 static uint8_t eng_drum[NTRK];                     /* the track's engine is the drumline (ISR's view) */
@@ -439,7 +447,7 @@ static void dl_rehome(void)                                /* a freed unit to th
         if (epar[t][TP_ENGINE] == EG_DRUMLINE && !eng_drum[t]) {
             if (dl_take(t)) {
                 eng_drum[t] = 1;
-                drumline_init(DL(t), epar[t]);
+                dl_init(t);
                 dl_filter_update(t);
             } else
                 m |= (uint8_t)(1u << t);
@@ -494,7 +502,7 @@ static void apply_param(int trk, int param, int val)       /* ISR: C_PARAM */
             dl_drop(trk);
             eng_drum[trk] = (uint8_t)(drum && dl_take(trk));
             if (eng_drum[trk]) {
-                drumline_init(DL(trk), epar[trk]);
+                dl_init(trk);
                 dl_filter_update(trk);
             }
             dl_rehome();
@@ -524,7 +532,7 @@ static void apply_all(int trk)                             /* ISR: C_ALL (a load
         dl_drop(trk);
         eng_drum[trk] = (uint8_t)(drum && dl_take(trk));
         if (eng_drum[trk]) {
-            drumline_init(DL(trk), epar[trk]);
+            dl_init(trk);
             dl_filter_update(trk);
         }
         dl_rehome();
@@ -1221,7 +1229,7 @@ static void heal(void)
     synth_cut(SY);
     for (t = 0; t < NTRK; t++)
         if (eng_drum[t]) {
-            drumline_init(DL(t), epar[t]);
+            dl_init(t);
             dl_filter_update(t);
         }
     for (k = 0; k < 2; k++) {
@@ -2136,7 +2144,7 @@ void engine_init(patterns_t *P, uint8_t (*par)[NTP])
         perf_pan_base[t] = 0;
         eng_drum[t] = (uint8_t)(par[t][TP_ENGINE] == EG_DRUMLINE && dl_take(t));
         if (eng_drum[t]) {
-            drumline_init(DL(t), epar[t]);
+            dl_init(t);
             dl_filter_update(t);
         }
         for (k = 0; k < GL_N; k++) {

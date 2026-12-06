@@ -870,7 +870,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
 #if LOOM_CARD
     if (!strcmp(what, "carddry")) {                 /* expect carddry MAX: the streams' frames not there in time, at most */
         uint32_t d = 0;
-        for (int i = 0; i < NVOICE; i++)
+        for (int i = 0; i < NCS; i++)
             d += smp_cs[i].dry;
         printf("%s carddry: %u (at most %s)\n", d <= (uint32_t)atoi(a) ? "  ok" : "FAIL", (unsigned)d, a);
         host_fails += d > (uint32_t)atoi(a);

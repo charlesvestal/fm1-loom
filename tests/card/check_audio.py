@@ -34,17 +34,25 @@ def level(path, t0, t1, blk=256):
     return 20 * np.log10(e + 1e-9)
 
 def kit(path, whole):
-    # the hit sounds from 0.1 to 0.7 s steadily (kept whole), or only at its start (its start alone: 25 dB down after,
-    # the key's sends ringing)
+    # the hit sounds from 0.1 to 0.7 s steadily (kept whole, or streamed), or only at its start (its start alone: 25 dB
+    # down after, the key's sends ringing)
     early, late = level(path, 0.0, 0.03), level(path, 0.1, 0.7)
     ok = early.max() > -60 and ((late.min() > -60 and late.max() - late.min() < 3.0) if whole else late.max() < early.max() - 25)
     print('%s %s: start %.1f dB, 0.1 .. 0.7 s %.1f .. %.1f dB (%s)' % ('  ok' if ok else 'FAIL', path, early.max(),
-          late.min(), late.max(), 'whole' if whole else 'its start alone'))
+          late.min(), late.max(), 'to its end' if whole else 'its start alone'))
+    return ok
+
+def kit_from(path):
+    # the hit from halfway in: it sounds at once and steadily to its end (0.4 s left)
+    early, late = level(path, 0.0, 0.03), level(path, 0.05, 0.35)
+    ok = early.max() > -60 and late.min() > -60 and late.max() - late.min() < 3.0
+    print('%s %s: start %.1f dB, 0.05 .. 0.35 s %.1f .. %.1f dB (from halfway in)' % ('  ok' if ok else 'FAIL', path,
+          early.max(), late.min(), late.max()))
     return ok
 
 d = sys.argv[1]
 ok = check(d + '/card_pad.wav', 0.1, 2.9) & check(d + '/card_loop.wav', 0.1, 2.0) & check(d + '/card_dd4.wav', 0.1, 2.9)
-ok &= kit(d + '/card_kit.wav', True) & kit(d + '/card_kit16.wav', False)
+ok &= kit(d + '/card_kit.wav', True) & kit(d + '/card_kit16.wav', True) & kit_from(d + '/card_kit16b.wav')
 
 def slices(path, t1):
     # one slice after another from the first press to t1: no gap where one starts (within 6 dB of the loudest)

@@ -5,7 +5,7 @@
 #include "sample.h"
 #if FM1B_SD
 #include "cstream.h"
-extern cs_stream_t smp_cs[];                 /* (synth.c: the voices' streams) */
+extern cs_stream_t smp_cs[];                 /* (synth.c: the voices' and the kits' streams) */
 #endif
 /* the factory set built in: the host simulator, the DSP tests and the emulator (no flash to fit); on the FM-1 its
  * rows are empty since 0.8 and play the bank's entries of the factory set (the installer puts them there) */

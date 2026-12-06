@@ -93,7 +93,7 @@ typedef struct {
     const smp_t *s;                       /* of this sample */
     int16_t pred;                         /* the decoder after the window's last sample (b[SMP_WIN]) */
     uint8_t idx;
-    uint8_t st;                           /* the card build: a voice's card stream + 1 (synth.c smp_cs), 0 none: a card
+    uint8_t st;                           /* the card build: its card stream + 1 (synth.c smp_cs: a voice's, a kit cache's), 0 none: a card
                                            * sample's frames past its start in flash come from it, when it plays this
                                            * sample */
     int16_t b[SMP_WIN + 1];               /* its samples and the next window's first */

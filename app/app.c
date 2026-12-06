@@ -14,7 +14,7 @@
 #include "midicc.c"
 #if LOOM_CARD
 #include "card.c"                                     /* the card build: samples from the SD card */
-extern cs_stream_t smp_cs[NVOICE];                    /* (dsp/synth.c: the voices' streams) */
+extern cs_stream_t smp_cs[NCS];                       /* (dsp/synth.c: the voices' and the kits' streams) */
 extern volatile uint32_t cs_play_t, cs_play_n;        /* (dsp/synth.c: measuring) */
 #include "cstore.c"                                   /* their starts in the flash */
 #endif
@@ -171,16 +171,16 @@ void app_ui_init(void)                              /* boot; again after an upda
 #define CS_SCREEN_OFF_MS 250u                       /* for this long at most */
 void app_loop(void)
 {
-    static cs_stream_t *list[NVOICE];
+    static cs_stream_t *list[NCS];
     if (!list[0])
-        for (int i = 0; i < NVOICE; i++)
+        for (int i = 0; i < NCS; i++)
             list[i] = &smp_cs[i];
-    static uint32_t last, seen_gen[NVOICE], seen_dry[NVOICE];
+    static uint32_t last, seen_gen[NCS], seen_dry[NCS];
     const uint32_t now = plat_cycles();
     if (card_streaming() && last && now - last > cs_stat.gap_worst)
         cs_stat.gap_worst = now - last;
     last = now;
-    for (int i = 0; i < NVOICE; i++) {               /* (the voices' dry frames added up, across their starts) */
+    for (int i = 0; i < NCS; i++) {               /* (the voices' dry frames added up, across their starts) */
         const uint32_t g = smp_cs[i].gen, d = smp_cs[i].dry;
         if (g != seen_gen[i]) {
             seen_gen[i] = g;
@@ -193,14 +193,14 @@ void app_loop(void)
     }
     cs_stat.pumps++;
     if (plat_sd_state() == 1)
-        cs_pump(list, NVOICE, CS_PUMP_SEC);
+        cs_pump(list, NCS, CS_PUMP_SEC);
     cse_tick();                                     /* (the slots' slice starts kept as the slice tracks want them) */
 }
 /* a card sample sounding (autosave waits: a flash write would hold the pump up and run the streams dry) */
 int card_streaming(void)
 {
     int n = 0;                           /* (the streams sounding, with a ring) */
-    for (int i = 0; i < NVOICE; i++)
+    for (int i = 0; i < NCS; i++)
         n += smp_cs[i].src && smp_cs[i].cap;
     return n;
 }
@@ -230,13 +230,13 @@ void app_frame(void)
 #if LOOM_CARD
     {   /* a card stream short of frames: no drawing (the screen shares the card's bus), the input still read, for
          * CS_SCREEN_OFF_MS at most */
-        static cs_stream_t *list[NVOICE];
+        static cs_stream_t *list[NCS];
         static uint32_t off_since;
         if (!list[0])
-            for (int i = 0; i < NVOICE; i++)
+            for (int i = 0; i < NCS; i++)
                 list[i] = &smp_cs[i];
         const uint32_t now = plat_ms();
-        if (cs_lead(list, NVOICE) < CS_SCREEN_LEAD) {
+        if (cs_lead(list, NCS) < CS_SCREEN_LEAD) {
             if (!off_since)
                 off_since = now | 1u;
             if (now - off_since < CS_SCREEN_OFF_MS) {

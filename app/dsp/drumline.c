@@ -273,6 +273,8 @@ struct drumline {
     smp_cache_t sc[NDSC];             /* the sample model's decoded windows (dsp/sample.h) */
     int8_t sc_owner[NDSC];            /* the voice holding each, -1 */
     uint16_t amute;                   /* the keys muted at the mixer (bit k: key k; drumline_amute) */
+    uint8_t cs0;                      /* the card build: its caches' card streams, kit streams cs0 .. cs0 + NDSC - 1
+                                       * (synth.h CS_NKIT; drumline_cs) */
     dynf_t f;
 };
 /* every kit's strings and 909 voices (2026-10-30: the strings were each kit's own two, 6 KB for three kits; shared,
@@ -348,6 +350,10 @@ static inline float tanh_r(float x)
 #define HF_SHORT 1                    /* hflags: the hit's short_gate and long_tail */
 #define HF_LONG 2
 
+void drumline_cs(drumline_t *d, int k)
+{
+    d->cs0 = (uint8_t)(k * NDSC);
+}
 void drumline_init(drumline_t *d, const uint8_t *par)
 {
     uint32_t i;
@@ -1460,7 +1466,8 @@ static void clang_render(dvoice_t *v, float *t, int m, float *envp)
 /* ---- one voice, m samples (<= SUB) of mono into t[] (nine: its 909 slot, held; else 0) ---- */
 /* (out of line, and x_render, sophie_render and dynf_run: inlined into drumline_render_kick, the -O2 build came to
  * 2 KB more for the same loops; a call a voice every 32 samples) */
-static __attribute__((noinline)) void render_voice(dvoice_t *v, int16_t *line, smp_cache_t *sc, d909_t *nine, float *t, int m)
+static __attribute__((noinline)) void render_voice(dvoice_t *v, int16_t *line, smp_cache_t *sc, int ks, d909_t *nine,
+                                                   float *t, int m)
 {
     int i;
     float env = v->env, k = v->k, env2 = v->env2, k2 = v->k2, ph = v->ph, inc = v->inc, g = v->g;
@@ -1725,6 +1732,16 @@ static __attribute__((noinline)) void render_voice(dvoice_t *v, int16_t *line, s
         const smp_t *sm = smp_get(v->sidx);           /* (0: the user bank is being rewritten: the voice stops) */
         int32_t pos = v->len;
         float fr = v->fr;
+#if FM1B_SD
+        if (sm && sc && ks >= 0) {                    /* a card sample past its start in flash: from its cache's stream */
+            if (!sc->s && sc->w < 0)                  /* (a new hit: its cache just taken; forward only) */
+                sc->st = (uint8_t)synth_cs_kit(ks, sm, v->a > 0.0f ? v->w : -1, inc);
+            if (sc->st)
+                cs_kit_live[ks] = 1;
+        }
+#else
+        (void)ks;
+#endif
         i = sm && sc && env > 0.0f ? smp_play(sc, sm, &pos, &fr, inc, v->a > 0.0f ? 1 : -1, v->w, (int32_t)sm->n, t, m) : 0;
         if (k == 1.0f) {
             float eg = env * g;
@@ -2029,6 +2046,7 @@ void drumline_render_kick(drumline_t *d, float *l, float *r, float *s1, float *s
                     DHC_T(t0);
                     render_voice(v, dl_line[v->line < NRESO ? v->line : 0],
                                  v->sci && d->sc_owner[v->sci - 1] == vi ? &d->sc[v->sci - 1] : 0,
+                                 v->sci ? d->cs0 + v->sci - 1 : -1,
                                  DM_IS909(v->model) && v->d9s < N909 && holds(&d9_own[v->d9s], d, vi) ? &d9_slot[v->d9s]
                                                                                                     : 0,
                                  t + from, mm - from);

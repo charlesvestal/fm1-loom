@@ -461,8 +461,8 @@ int cse_free_sectors(void)
 typedef struct { uint32_t f0, nf; } csc_want_t;
 static int csc_rc;                               /* the last write's answer (measuring: SMP_CSTAT) */
 int cse_cuts_rc(void) { return csc_rc; }
-/* the slice starts slot j wants kept, from the slice tracks playing it now: their frames into w (sorted, those its
- * start or one before already holds left out), how many */
+/* the slice starts slot j wants kept, from the slice tracks playing it now and the kits' keys starting in it: their frames
+ * into w (sorted, those its start or one before already holds left out), how many */
 static int csc_wants(int j, csc_want_t *w, uint32_t ms)
 {
     const cs_ent_t *e = cse_slot[j];
@@ -486,6 +486,18 @@ static int csc_wants(int j, csc_want_t *w, uint32_t ms)
         }
         for (int k = 0; k < ns && na < CS_NCH; k++)
             a[na++] = smp_cut_at(pt, sm->n, ns, k) & ~31u;
+    }
+    for (int t = 0; t < NTRK; t++) {             /* (and the kits' keys playing it forward from their start knob: as
+                                                  * drumline_hit's start, without its random) */
+        const uint8_t *p = proj.trk[t].par;
+        if (p[TP_ENGINE] != EG_DRUMLINE)
+            continue;
+        for (int k = 0; k < NDRUM && na < CS_NCH; k++)
+            if (p[TP_DRUM(k, DP_MODEL)] == DM_SAMPLE && p[TP_DRUM(k, DP_K1)] == smp_factory() + j &&
+                !(p[TP_DRUM(k, DP_K4)] & 1u)) {
+                const float k3 = fm_minf((float)p[TP_DRUM(k, DP_K3)] * (1.0f / 127.0f), 0.99f);
+                a[na++] = (uint32_t)(int32_t)(k3 * (float)sm->n) & ~31u;
+            }
     }
     for (int i = 0; i < na; i++) {               /* (as chunks: DD4 from its sector's start) */
         const uint32_t f0 = s->fmt == CS_DD4 ? a[i] / s->fps * s->fps : a[i];

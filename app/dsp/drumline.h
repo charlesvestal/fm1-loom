@@ -83,6 +83,7 @@ typedef struct drumline drumline_t;
                                                         * strings' lines and the 909 slots: drumline.c, every kit's) */
 #endif
 
+void drumline_cs(drumline_t *d, int k);            /* the card build: kit unit k's card streams (synth.h CS_NKIT) */
 void drumline_init(drumline_t *d, const uint8_t *par);  /* par: the track's par[] (reads TP_DRUM0.., TP_A..TP_R at a hit,
                                                          * TP_SEND* each chunk) */
 /* a hit: the key's model with its knobs as they are now (plus the random variations), vel 1..127, pitch_semi

@@ -71,7 +71,8 @@ expect cardslot 1 132300
 cardclear 2
 expect cardslot 2 0
 # the kit's sample model on card slots: hit.wav (0.8 s) as DD4 is kept whole in flash and plays to its end (slot 9);
-# as 16-bit it is too long to keep whole (70 KB): its start alone, then silence (slot 10)
+# as 16-bit it is too long to keep whole (70 KB): its start from flash, the rest streamed (its cache's card stream),
+# to its end too (slot 10)
 cardload 9 3:/LOOM/hit.wav
 expect cardslot 9 35280
 cardload 10 /LOOM/hit.wav
@@ -100,6 +101,7 @@ wait 1000
 key b10 up
 wait 100
 wavstop
+expect carddry 0
 # the slice engine on a card sample: pad.wav (slot 1, 16-bit stereo, 22 ms of it in flash) cut in 8 slices; a second
 # after the slices stand, each one's start is kept in flash (7: the first is the sample's start; 40 ms each, 80 ms
 # finding no room), so every slice starts at once and the card gives the rest
@@ -153,6 +155,22 @@ wav card_tulle.wav
 key w0 down
 wait 2000
 key w0 up
+wait 100
+wavstop
+expect carddry 0
+# the key starting halfway into it (start 64: 0.4 s in, past its start in flash): that frame's start kept in flash as a
+# slice start is, a second after the knob stands, so the hit starts at once and the card gives the rest (last: the
+# slices' check above is sensitive to where their changes fall in its 256-frame blocks)
+spin ALGO -2
+expect trk 1
+expect cardcuts 10 0
+param 1 d11.k3 64
+wait 1500
+expect cardcuts 10 1
+wav card_kit16b.wav
+key b10 down
+wait 500
+key b10 up
 wait 100
 wavstop
 expect carddry 0

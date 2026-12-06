@@ -44,6 +44,14 @@ it has stood for a second and no card sample sounds. A slice voice starts its ca
 (`smp_cs_at`), and its cache reads the rest from the ring (`cs_win`). 16 slices of a stereo DD4 file take 18 flash
 sectors (72 KB); mono, about half. A slice at the sample's start plays from whichever kept copy runs longer.
 
+**The kit.** A kit key on the sample model plays a card sample to its end, as the sample engine does: each kit unit's
+four sample caches (`NDSC`) have a card stream of their own (`CS_NKIT` 12, after the synth voices' 16 in `smp_cs`), so
+a cache's stream goes with it to the voice that takes it. A new hit starts its cache's stream at its start
+(`synth_cs_kit`, from the render) and its windows come from the ring (`cs_win`), as a slice's; the ring is taken and
+given back with the voice (`cs_kit_live`). A key whose start knob points past the sample's start in flash has that
+frame kept as a slice start is (`csc_wants`: the kits' keys too), so it starts at once. Reversed, a kit key plays the
+start in flash alone (the streams run forward). The 12 streams took one block from the effects pool (69, was 70).
+
 **Tulle.** Grains land anywhere in the file, so a tulle voice streams a window around the grains' place (position plus
 scan): a 16 KB ring (`CS_RING_TL`: 31 DD4 sectors, 0.31 s of stereo, 0.63 s of mono; 93 ms of stereo 16-bit), from a
 quarter of it behind the place. Its grains start only inside the frames already there, so spray reaches no further than
@@ -58,7 +66,8 @@ of this.
 | `app/dsp/cstream.c` | the audio render (either core) | a voice's frames from the start or the ring, at any pitch (forward), loops, mono or stereo |
 | `app/card.c` | the main loop | a WAV's header (8, 16, 24, 32-bit PCM, 32-bit float; a smpl loop); its sectors from FatFs's fast seek, so a stream never reads the FAT; the pump that fills the rings, the most urgent first |
 | `app/cstore.c` | the main loop | the user slots: each one's entry in the bank's flash (path, size and date, sectors, start); read at boot, checked against the card when it starts |
-| `app/dsp/sample.c` `smp_fill` | the audio render | the kit's sample model, slice and tulle on a card sample: its start from flash, mono (`cs_head_win`), silence past it; a sample kept whole plays to its end, even with the card out. A slice voice's window from its stream (`cs_win`) |
+| `app/dsp/sample.c` `smp_fill` | the audio render | the kit's sample model, slice and tulle on a card sample: its start from flash, mono (`cs_head_win`); a sample kept whole plays to its end, even with the card out. A slice voice's or a kit cache's window from its stream (`cs_win`) |
+| `app/dsp/synth.c` `synth_cs_kit` | the audio render | a kit hit's card stream, from its start (drumline.c `render_voice`) |
 | `app/cstore.c` `cse_tick` | the main loop | the slots' slice starts kept as the slice tracks want them |
 | `app/dsp/synth.c` `tl_card` | the audio render | tulle's window on a card sample: where its grains may start, the stream moved along or started again |
 | `app/dsp/synth.c` `smp_card_run` | the audio render | the sample engine on a card sample: one-shot and reverse play once forward, loop and pingpong go round the loop (no crossfade yet); stereo |
@@ -240,6 +249,18 @@ doesn't come from the card.)
 
 Next (the user, 2026-12-05: all of them): reads in SPI1's interrupt (`sd_read_ahead`), so the card streams while the
 main loop draws; packed samples on the card, lossless and 4:1 ADPCM, chosen per sample.
+
+**The kit streaming** (2026-12-06). A kit key on the sample model, a 60 s 16-bit stereo file: it played on past its
+start, steadily for 6 s (1.1 MB read). Hit after hit against the sample engine on the same file, one stream at a time:
+
+- The sample engine: no dry frame in 12 hits.
+- The kit: none in 6 of 10 hits; the others 352 to 1792 dry frames, mid-stream, where a slow read (45 to 100 ms)
+  outlasted the ring (2048 frames, 46 ms of 16-bit stereo; 8 blocks instead didn't settle it). The kit's runs saw
+  slower worst reads than the sample engine's (60 to 98 ms against 3 to 6 ms, mostly): not explained yet.
+- A track's random (TP_S) or a key's moves the start too: on a long card sample a hit then starts where nothing is kept
+  in flash, and waits for the card (352 dry frames a hit, the first read).
+- Holding the screen until a stream's first read lands (cs_lead) changed nothing here; the screen's lead at 100 ms
+  instead kept it off for its 250 ms at most and then let a ring run dry (a 16-bit stereo ring holds 93 ms or less).
 
 ## What the first card must measure
 

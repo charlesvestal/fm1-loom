@@ -469,6 +469,14 @@ int synth_slot_wait(const synth_t *s, int i);   /* the blocks slot i (track * 2 
                                                  * needs none) */
 #if FM1B_SD
 void synth_cs_mark(efx_mask_t *m);               /* the card streams' rings' blocks into m */
+/* the card streams (synth.c smp_cs): one per synth voice, then one per kit sample cache (engine.c's NDL kits, drumline.c's
+ * NDSC caches each: a cache's stream goes with it to the voice that holds it) */
+#define CS_NKIT 12
+#define NCS (NVOICE + CS_NKIT)
+extern uint8_t cs_kit_live[CS_NKIT];             /* (a kit voice playing from kit stream k this block: its ring kept) */
+int synth_cs_kit(int k, const smp_t *sm, int32_t at, float inc);   /* kit stream k for a new hit of sm from its frame at
+                                                 * (forward; -1: reversed, none): the stream + 1 for its cache's st, 0 none
+                                                 * (sm in flash, or kept whole) */
 #endif
 void synth_slots_mark(const synth_t *s, efx_mask_t *m, int skip);   /* the blocks the tracks' slots hold into m, but
                                                  * slot skip's (track * 2 + slot) */

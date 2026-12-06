@@ -396,7 +396,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         synth_cs_mark(&m);
         for (i = 0; i < EFX_NW; i++)
             used += (uint32_t)__builtin_popcount(m.w[i] | efx_send_used.w[i]);
-        for (i = 0; i < NVOICE; i++)
+        for (i = 0; i < NCS; i++)
             noring += smp_cs[i].src && !smp_cs[i].cap;
         uint32_t cuts = 0;
         plat_sd_info_t si;
