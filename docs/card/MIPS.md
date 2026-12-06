@@ -72,7 +72,8 @@ while it works, and nothing once done.
   is an `L8S_PCM` file: `cs_open` reads it as any packed copy.
 - `cstore.c`: `csm_tick` (every main loop pass, from `cse_tick`): a step a pass while no card sample sounds and the
   card is in; a slot whose copies are on the card already only gets its entry. `cs_mips_t` entries (magic "LCSM"),
-  2 sectors: the half copy's first 1280 stereo frames, the quarter's 640 (58 ms each at its own rate). Dropped with
+  3 sectors: the half copy's first 1962 stereo frames, the quarter's 982 (89 ms each at its own rate; 2 sectors
+  gave 58 ms, 29 at 8 times the file's rate, shorter than a screen frame). Dropped with
   the slot's sample. `streams_off` now stops the kits' streams too (it stopped the voices' only).
 - `synth.c` `smp_card_run`: the copy chosen at a note's start (`o[12]`), positions and speed in its frames.
 - RAM: 1,648 B at first, 840 after sharing the flash staging buffer with the slice starts, the render's table for the
@@ -97,3 +98,6 @@ while it works, and nothing once done.
   octave none dry (were 2 of 6); an octave up 0, 0, 426, 426, 944, 1480 (were 410 to 4110). The song alone an octave
   up: 34 frames, the same every time. What is left: a screen frame (27 to 36 ms with the kit's page) is longer than
   the quarter copy's start in flash at that speed (29 ms). A third sector for the starts would make it 43 ms.
+- With 3 sectors (43 ms): an octave up, the song alone has no dry frame, kit hits over it 5 of 6 none, 68 in one.
+- Open: slot 3 loaded again (the same file) made its copies again (about a minute), where they should have been
+  found on the card at once.

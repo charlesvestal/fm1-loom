@@ -34,7 +34,8 @@
 #endif
 #define CSC_MAGIC 0x4353434Cu                  /* "LCSC": a slot's slice starts */
 #define CSM_MAGIC 0x4D53434Cu                  /* "LCSM": a slot's copies at lower rates (docs/card/MIPS.md) */
-#define CSM_NSEC 2u                             /* their starts' sectors */
+#define CSM_NSEC 3u                             /* their starts' sectors (2: 29 ms of the quarter copy at 8 times
+                                                 * its file's rate, shorter than a screen frame; 3: 43 ms) */
 #define CSE_E_FULL -8                           /* no room in the windows for the start */
 #define CSE_E_RATE -9                           /* its rate outside 4000 .. 65535 Hz */
 #define CSE_E_FLASH -10                         /* a flash erase or write failed */
