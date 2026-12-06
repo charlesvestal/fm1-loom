@@ -465,7 +465,7 @@ Each track plays one sound engine, and each engine comes with its own presets. P
 
 - Use PRESET to choose a preset by name. Use ENGINE to change the engine, which also loads that engine's first sound.
 - SCRAMBLE gives you a random sound.
-- Use SAVE AS PRESET to keep the sound as one of your 64 user presets, U1 to U64. Turn **ALGORITHM** to the slot and press **SEL**. If the slot already holds a preset, LOOM-8 asks first. For U1 to U16 there's a shortcut: hold **SAVE** and press a white key. Use RESET SOUND to set the sound back to the engine's defaults.
+- Use SAVE AS PRESET to keep the sound as one of your 64 user presets, U1 to U64. Turn **ALGORITHM** to the slot and press **SEL**. The row shows the preset a slot holds, or "(empty)". If the slot already holds a preset, LOOM-8 asks first. For U1 to U16 there's a shortcut: hold **SAVE** and press a white key. Use RESET SOUND to set the sound back to the engine's defaults.
 - To put the same sound on another track, use COPY SOUND, then PASTE SOUND on that track. As with loading a preset, the track keeps its own level, pan, player and MIDI OUT. You can paste a synth's sound onto a synth track and a kit onto a kit track, and undo takes it back.
 - Use FOLLOWS CONDUCTOR to choose whether the track follows the conductor, and how: no, diatonic, transpose, harmony or degree. For what each one does to the same notes, see [Following the conductor](#following-the-conductor).
 
@@ -1425,7 +1425,7 @@ You can keep the three projects, the user presets and kits, and your samples on 
 To keep a track's sound, go to a sound page, hold **SAVE** and press white key 1 to 16. The sound becomes that
 user preset, U1 to U16. For U17 to U64, use SAVE AS PRESET on the page's **SEL** list.
 
-To load preset packs or share your own, use the site's Presets page (<https://charlesvestal.github.io/fm1-loom/presets/>) in Chrome or Edge, with the FM-1 connected by USB. It shows a library beside the FM-1's 64 user presets and 8 user kits. Open a preset pack, a backup, or a Juno-106 or Prophet-5 bank of your own. A bank is a `.syx` file, and the page turns its patches into knit sounds. Drag the presets and kits you want onto the FM-1's slots, or select several and click a slot to fill the slots from there on, then press **Send to the FM-1**. LOOM-8 saves each one and says so. Sending replaces only the slots you filled. To keep what the FM-1 holds as a pack, to share or to put back later, use **Save the FM-1's presets**.
+To load preset packs or share your own, use the site's Presets page (<https://charlesvestal.github.io/fm1-loom/presets/>) in Chrome or Edge, with the FM-1 connected by USB. It shows a library beside the FM-1's 64 user presets and 8 user kits. Open a preset pack, a backup, or a Juno-106 or Prophet-5 bank of your own. A bank is a `.syx` file, and the page turns its patches into knit sounds. Drag the presets and kits you want onto the FM-1's slots, or select several and click a slot to fill the slots from there on, then press **Send to the FM-1**. LOOM-8 saves each one and says so. Sending replaces only the slots you filled. To rename a preset or kit on the FM-1, use **Rename** beside it, type the name (up to 11 characters) and press Enter. To keep what the FM-1 holds as a pack, to share or to put back later, use **Save the FM-1's presets**.
 
 ## Export a song
 

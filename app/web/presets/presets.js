@@ -136,3 +136,18 @@ export async function putPreset(link, s, p) {
   const r = await link.req(p.kind || USER_PUT, [s, p.fmt & 127, (p.fmt >> 7) & 127, ...p.data], 5000);
   return r.length > 1 ? r[1] : 99;
 }
+// a name the FM-1 takes: printable ASCII, at most PNAME_LEN characters, trimmed ("" none)
+export function presetName(s) {
+  return [...s].filter((c) => c >= " " && c <= "~").join("").trim().slice(0, PNAME_LEN).trim();
+}
+// rename user preset (or kit: kind KIT_PUT) s on the FM-1: read it, change its name (the first 12 bytes, ending in a 0),
+// send it back. 0, or LOOM-8's rc (USER_GET's when the slot can't be read)
+export async function renameSlot(link, kind, s, name) {
+  name = presetName(name);
+  if (!name) return 1;
+  const r = await link.retry(kind === KIT_PUT ? KIT_GET : USER_GET, [s], 3000);
+  if (r.length <= 4 || r[1] !== 0) return r[1] || 99;
+  const raw = packUnpack(r.slice(4));
+  for (let i = 0; i <= PNAME_LEN; i++) raw[i] = i < name.length ? name.charCodeAt(i) : 0;
+  return putPreset(link, s, { kind, fmt: r[2] | r[3] << 7, data: packBytes(raw) });
+}

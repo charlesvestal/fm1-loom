@@ -3811,7 +3811,14 @@ static void list_sound(int trk)
             list_add(ACTION_NAME[A_PRESET], PRESETS[ui.pick_preset % NPRESETS].name, LK_PICK, A_PRESET);
         list_add(ACTION_NAME[A_ENGINE], EG_NAME[ui.pick_engine % NENGINE], LK_PICK, A_ENGINE);
         list_add(ACTION_NAME[A_SCRAMBLE], 0, LK_ACTION, A_SCRAMBLE);
-        num_s((uint32_t)ui.pick_slot % NUSER_PRESETS + 1u, s_cat(slot_t, "U"));
+        {                                            /* "U3 BASS 2", "U4 (empty)": as the kits' */
+            int u = ui.pick_slot % NUSER_PRESETS;
+            char *e = num_s((uint32_t)u + 1u, s_cat(slot_t, "U"));
+            if (user_name[u][0])
+                s_cat(s_cat(e, " "), user_name[u]);
+            else
+                s_cat(e, " (empty)");
+        }
         list_add(ACTION_NAME[A_SAVE_PRESET], slot_t, LK_PICK, A_SAVE_PRESET);
         list_add(ACTION_NAME[A_INIT], 0, LK_ACTION, A_INIT);
         list_add(ACTION_NAME[A_COPY_SOUND], 0, LK_ACTION, A_COPY_SOUND);
