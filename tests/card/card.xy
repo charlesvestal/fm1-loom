@@ -207,3 +207,85 @@ wait 100
 wavstop
 expect carddry 0
 param 3 38 2
+# one card sample in every place at once: pad.wav (slot 1, 16-bit stereo, streamed) on the kit's key (track 1), the
+# sample engine high (track 3: past 4 times its rate, the quarter copy; play skips the keys' octave), tulle (track 4),
+# and two slice tracks cut in 8 and in 4 (tracks 5, 6), a new slice on each every 150 ms. Each stream reads the card
+# for itself; the slice starts kept are the two tracks' together (the 4 cuts are among the 8: 7 kept, as one track's
+# 8); no dry frame, the mix sounding throughout. The slices' gate at 50, so each ends about when the next starts: at
+# 127 every slice plays to its end (375 or 750 ms), 8 streams at once, more than the card gives (20 000 dry frames)
+cardclear 9
+cardclear 10
+param 1 d11.k1 17
+param 1 d11.k3 0
+param 3 38 4
+param 4 0 11
+param 4 1 17
+param 4 2 64
+param 4 3 30
+param 4 4 30
+param 4 x1 60
+param 4 x2 100
+param 5 0 7
+param 5 1 17
+param 5 2 1
+param 5 3 64
+param 5 4 50
+param 6 0 7
+param 6 1 17
+param 6 2 0
+param 6 3 64
+param 6 4 50
+wait 1600
+expect cardcuts 1 7
+wav card_shared.wav
+drumhit 11 100
+play 3 60 on
+play 4 60 on
+play 5 61 on
+play 6 62 on
+wait 150
+expect cardmips 1 2
+expect cardcopy 1 2
+play 5 61 off
+play 5 63 on
+play 6 62 off
+play 6 63 on
+wait 150
+play 5 63 off
+play 5 65 on
+play 6 63 off
+play 6 61 on
+wait 150
+play 5 65 off
+play 5 60 on
+play 6 61 off
+play 6 60 on
+wait 150
+play 5 60 off
+play 5 62 on
+play 6 60 off
+play 6 62 on
+wait 150
+play 5 62 off
+play 5 64 on
+play 6 62 off
+play 6 63 on
+wait 150
+play 5 64 off
+play 5 66 on
+play 6 63 off
+play 6 61 on
+wait 150
+play 5 66 off
+play 5 67 on
+play 6 61 off
+play 6 60 on
+wait 150
+play 5 67 off
+play 6 60 off
+play 3 60 off
+play 4 60 off
+wait 100
+wavstop
+expect carddry 0
+param 3 38 2

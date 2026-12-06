@@ -87,4 +87,13 @@ def high(path, fl, t1):
     return good
 
 ok &= high(d + '/card_half.wav', 296.1 * 4, 1.0) & high(d + '/card_quarter.wav', 296.1 * 4 * 2 ** (9 / 12), 0.6)
+def shared(path):
+    # one card sample on five tracks at once: sounding from the first hit to the last slice (1.2 s), no hole (within
+    # 12 dB over 46 ms: the slices' changes dip a little)
+    lv = level(path, 0.02, 1.2, 2048)
+    ok = lv.max() > -50 and lv.min() > lv.max() - 12.0
+    print('%s %s: 0.02 .. 1.2 s level %.1f .. %.1f dB' % ('  ok' if ok else 'FAIL', path, lv.min(), lv.max()))
+    return ok
+
+ok &= shared(d + '/card_shared.wav')
 sys.exit(0 if ok else 1)

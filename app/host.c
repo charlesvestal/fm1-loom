@@ -2267,6 +2267,14 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
                smp_name(smp_factory() + atoi(a) - 1), cse_free_sectors());
         host_fails += rc != want;
         run_ms(1);
+    } else if (!strcmp(cmd, "cardstreams")) {       /* cardstreams: each card stream that plays, for finding a dry one */
+        for (int i = 0; i < NCS; i++)
+            if (smp_cs[i].src || smp_cs[i].dry)
+                printf("stream %d: %s ch %u ring %u frames, head %u at %u, rd %u hi %u end %u, %.0f fps, dry %u\n", i,
+                       smp_cs[i].src ? "on" : "off", smp_cs[i].ch, (unsigned)smp_cs[i].cap, (unsigned)smp_cs[i].head_n,
+                       (unsigned)smp_cs[i].h0, (unsigned)smp_cs[i].rd, (unsigned)smp_cs[i].hi, (unsigned)smp_cs[i].end,
+                       (double)smp_cs[i].fps, (unsigned)smp_cs[i].dry);
+        run_ms(1);
     } else if (!strcmp(cmd, "cardclear")) {         /* cardclear SLOT: user slot SLOT emptied */
         cse_clear(atoi(a) - 1);
         run_ms(1);
