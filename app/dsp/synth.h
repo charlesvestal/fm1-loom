@@ -417,7 +417,9 @@ void synth_note_off(synth_t *s, int trk, uint32_t tag);
 #ifdef PLAT_HOST
 int synth_held_trk(const synth_t *s, int trk);
 #endif
-void synth_all_off(synth_t *s, int trk);            /* -1: every track (panic) */
+void synth_all_off(synth_t *s, int trk);            /* -1: every track */
+void synth_choke_all(synth_t *s);                   /* every voice let go and gone in ~8 ms, its release whatever it
+                                                     * is (the panic: SEL + PLAY, ALL NOTES OFF) */
 void synth_cut(synth_t *s);                         /* every voice silent at once, its state cleared (the engine's
                                                      * recovery from a NaN in the mix) */
 void synth_bend(synth_t *s, int trk, int cents);    /* performance bend (the bend component, MIDI) */

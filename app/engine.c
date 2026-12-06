@@ -1055,9 +1055,10 @@ static void drain(void)
             master_set(MST, (int)a, (int)v);
             seq_mod_hand(&seq, MODT_MST, (int)a);
             break;
-        case C_PANIC: {
+        case C_PANIC: {                          /* every voice gone in ~8 ms, whatever its release (a long card
+                                                  * sample's too), the kits' choked, MIDI's notes off */
             int t;
-            synth_all_off(SY, -1);
+            synth_choke_all(SY);
             for (t = 0; t < NTRK; t++) {
                 seq_key_all_off(&seq, t);
                 if (eng_drum[t])

@@ -891,6 +891,14 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         host_fails += n != atoi(b);
         return 1;
     }
+    if (!strcmp(what, "cardplaying")) {             /* expect cardplaying N: N card streams play (voices' and kits') */
+        int n = 0;
+        for (int i = 0; i < NCS; i++)
+            n += smp_cs[i].src != 0;
+        printf("%s cardplaying: %d\n", n == atoi(a) ? "  ok" : "FAIL", n);
+        host_fails += n != atoi(a);
+        return 1;
+    }
     if (!strcmp(what, "cardcopy")) {                /* expect cardcopy S L: a stream plays user slot S's copy L (0: the
                                                      * file itself, 1 half its rate, 2 a quarter) */
         const int j = atoi(a) - 1, lv = atoi(b);

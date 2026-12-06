@@ -5202,6 +5202,13 @@ static void input(void)
                 ui.btn_used |= m | 1u << B_HOME;
                 continue;
             }
+            if (i == B_PLAY && (ui.btn >> B_SEL & 1u) && !ui.ask) {   /* SEL held + PLAY: every sound stops at once
+                                                  * (the song plays on) */
+                engine_panic();
+                say("ALL NOTES OFF", 0);
+                ui.btn_used |= m | 1u << B_SEL;
+                continue;
+            }
 
             if (ui.held && steps_page(ui.page) && i == B_ARP && is_seqt(sel_trk())) {   /* the held steps' tricks */
                 ui.trickpg = 1;

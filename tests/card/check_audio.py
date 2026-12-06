@@ -96,4 +96,14 @@ def shared(path):
     return ok
 
 ok &= shared(d + '/card_shared.wav')
+
+def panic(path):
+    # SEL + PLAY at 0.2 s: sounding before, 40 dB down from 0.25 s on (the effects' tails aside: none here)
+    before, after = level(path, 0.05, 0.19), level(path, 0.25, 0.45)
+    ok = before.min() > -60 and after.max() < before.min() - 40
+    print('%s %s: before %.1f .. %.1f dB, after %.1f dB at most' % ('  ok' if ok else 'FAIL', path, before.min(),
+          before.max(), after.max()))
+    return ok
+
+ok &= panic(d + '/card_panic.wav')
 sys.exit(0 if ok else 1)

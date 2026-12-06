@@ -289,3 +289,37 @@ wait 100
 wavstop
 expect carddry 0
 param 3 38 2
+# SEL + PLAY: every sound stops at once, whatever its release. A kit hit of the card sample held to its end (hold and
+# decay at most: 3 s) and a sample-engine note with the longest release, both still sounding, stop within ~10 ms; no
+# card stream is left (the effects' tails ring on: the sends off here, to hear the voices alone)
+spin ALGO -2
+expect trk 1
+param 1 d11.k1 17
+param 1 d11.k3 0
+param 1 d11.hold 127
+param 1 d11.decay 127
+param 3 0 6
+param 3 1 17
+param 3 4 0
+param 3 12 127
+param 3 22 0
+param 3 23 0
+param 1 270 0
+param 1 271 0
+drumhit 11 100
+play 3 60 on
+wait 100
+play 3 60 off
+wait 300
+expect cardplaying 2
+listen
+wav card_panic.wav
+wait 200
+press SEL
+press PLAY
+release PLAY
+release SEL
+wait 300
+wavstop
+said ALL NOTES OFF
+expect cardplaying 0

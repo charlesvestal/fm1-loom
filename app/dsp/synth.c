@@ -3455,6 +3455,24 @@ void synth_all_off(synth_t *s, int trk)
         }
 }
 
+void synth_choke_all(synth_t *s)
+{
+    synth_all_off(s, -1);
+    for (int i = 0; i < NVOICE; i++) {
+        voice_t *v = &s->v[i];
+        if (!v_sounding(v))
+            continue;
+        if (v->steal_phase == 1) {               /* (fading for a note that waits: that note never starts) */
+            v->steal_phase = 0;
+            v->sg_step = 0.0f;
+        }
+        v->held = 0;
+        if (v->amp.stage != ENV_OFF)
+            v->amp.stage = ENV_RELEASE;
+        v->pend_note = CHOKE;                    /* (its release ~8 ms: voice_config) */
+    }
+}
+
 void synth_bend(synth_t *s, int trk, int cents)
 {
     if (trk >= 0 && trk < NTRK)
