@@ -292,8 +292,13 @@ Measured on the FM-1 the same day (temporary counters, then taken out), the kit'
   little, so not done.
 - The main loop passes about 800 times a second over the song, under one sector a pass on average: the pump is not
   starved.
-- The stream running dry is track 7's (the sample engine), mid-file, not the kit's. Track 7 plays the song's notes at
-  their pitches: an octave up reads the file twice as fast, and its 93 ms ring lasts 46 ms. Not yet confirmed.
+- The stream running dry is track 7's (the sample engine), mid-file, not the kit's. Its notes play at the file's own
+  rate (the song alone reads 180 KB/s); two octaves down (TP_OCT 0) it reads a quarter of that, and then the kit's
+  hits over the song have no dry frame (6 of 6; at its octave 6 of 6 run dry).
+- Track 7 an octave up (350 KB/s, one stream) runs dry by itself, with the card busy about 40 % of the time and the
+  main loop's worst gap 9 ms: not the card's speed, nor the screen. Next: how the pump schedules a fast stream's reads
+  (a note's restart: its start in flash lasts half as long).
+- Rings twice as long for a voice faster than its file (32 KB) never took: the pool had no 16 blocks in a row.
 
 ## What the first card must measure
 
