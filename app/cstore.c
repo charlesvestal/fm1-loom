@@ -373,6 +373,7 @@ static int pack_path(const char *src, int codec, char *o)
     return 0;
 }
 
+static void csm_halt(void);
 /* (main loop, the card started) the WAV at path into user slot j: its start into the flash, its sectors noted; with
  * codec (L8S_PCM, L8S_DD4) a packed copy made first (or found: made before from the same file), which the slot then
  * plays. 0, or CS_E_* / CSE_E_*: the slot as it was */
@@ -392,6 +393,7 @@ int cse_load(int j, const char *path, int codec)
         return CSE_E_PATH;
     if (codec) {
         FILINFO pi;
+        csm_halt();                             /* (a packed copy being made in the background shares cs_pack's file) */
         if ((rc = pack_path(path, codec, packed)) != 0)
             return rc;
         if (f_stat(packed, &pi) != FR_OK) {     /* (not made yet) */
@@ -506,6 +508,8 @@ void cse_clear(int j)
     put(j);
 }
 
+/* a slot's path while cse_load writes its successor (the entry, and its path, go): cse_check's and csm_use_packed's */
+static char cse_again[CS_PATH];
 /* (the card started) each slot's file: the same, it plays; changed, made again; gone, silent */
 void cse_check(void)
 {
@@ -522,9 +526,8 @@ void cse_check(void)
                 cs_open(e->path, &s, 0) == 0 && !memcmp(&s, &e->src, sizeof s))
                 here = 1;
             else {
-                static char path[CS_PATH];      /* (the entry goes as its successor is written) */
-                memcpy(path, e->path, CS_PATH);
-                here = cse_load(j, path, 0) == 0;
+                memcpy(cse_again, e->path, CS_PATH);
+                here = cse_load(j, cse_again, 0) == 0;
             }
         }
         cse_here = here ? cse_here | 1u << j : cse_here & ~(1u << j);
@@ -590,11 +593,9 @@ static int csc_wants(int j, csc_want_t *w, uint32_t ms)
                 a[na++] = (uint32_t)(int32_t)(k3 * (float)sm->n) & ~31u;
             }
     }
-    for (int i = 0; i < na; i++) {               /* (as chunks: DD4 from its sector's start) */
-        const uint32_t f0 = s->fmt == CS_DD4 ? a[i] / s->fps * s->fps : a[i];
-        uint32_t nf = a[i] - f0 + len;
-        if (s->fmt == CS_DD4)
-            nf = (nf + s->fps - 1u) / s->fps * s->fps;
+    for (int i = 0; i < na; i++) {               /* (as chunks) */
+        const uint32_t f0 = a[i];
+        uint32_t nf = len;
         if (nf > s->frames - f0)
             nf = s->frames - f0;
         w[n].f0 = f0;
@@ -627,13 +628,10 @@ static int csc_wants(int j, csc_want_t *w, uint32_t ms)
  * so the keys and the screen never wait on it (13 sectors at once held the main loop up for about a second, the user
  * turning the sample knob, 2026-12-06). 0 (begun, or dropped) or CSE_E_FULL */
 static struct { int8_t j; uint8_t q, i; int16_t k; uint32_t b0; } cj = {-1, 0, 0, 0, 0};
-/* a slice start of n frames as kept: packed as DD4 (cs_pk_bytes; a DD4 file's own sectors as they are), 3.5 times the
- * frames of 16-bit stereo in the same room (2026-12-06: 20 ms each of 32 slices did not cover the card's slow reads,
- * up to 50 ms on the user's card) */
-static uint32_t csc_bytes(const cs_src_t *s, uint32_t n)
-{
-    return s->fmt == CS_DD4 ? cs_head_bytes(s, n) : cs_pk_bytes(s->ch, n);
-}
+/* a slice start of n frames as kept: packed (cs_pk_bytes, card.c cs_pk_sector: a DD4 file's blocks from the slice's
+ * own, any other's encoded), 3.5 times the frames of 16-bit stereo in the same room (2026-12-06: 20 ms each of 32
+ * slices did not cover the card's slow reads, up to 50 ms on the user's card) */
+static uint32_t csc_bytes(const cs_src_t *s, uint32_t n) { return cs_pk_bytes(s->ch, n); }
 static int csc_write(int j, const csc_want_t *w, int n, unsigned how)
 {
     cs_chunks_t *const hp = &cse_stage.c;
@@ -711,28 +709,21 @@ static void csc_step(void)
                 const cs_chunk_t *ch = &hp->c[cj.i];
                 const uint32_t cb = csc_bytes(s, ch->nf);
                 const uint32_t at = sec_off(k) + CS_ENT_HEAD + (uint32_t)ch->off * 4u + cj.b0;
-                uint32_t nb;
-                if (s->fmt == CS_DD4) {          /* (its own sectors, 256 bytes a write) */
-                    nb = cb - cj.b0 < 256u ? cb - cj.b0 : 256u;
-                    if ((rc = head_put(&f, s, ch->f0 / s->fps * 512u + cj.b0, nb, buf, at)) != 0)
-                        break;
-                } else {                         /* (a sector packed in io_buf, then written from buf: main RAM) */
-                    const uint32_t fps = CS_DD4_FPS(s->ch), f1 = cj.b0 / 512u * fps,
-                                   nf = ch->nf - f1 < fps ? ch->nf - f1 : fps;
-                    uint8_t *const sec = io_buf + 2048;
-                    nb = cb - cj.b0 < 512u ? cb - cj.b0 : 512u;
-                    if ((rc = cs_read(&f, &o, ch->f0 + f1, nf, (int16_t *)(void *)io_buf)) != 0)
-                        break;
-                    cs_dd_put((const int16_t *)(const void *)io_buf, nf, s->ch, sec);
-                    for (uint32_t b = 0; rc == 0 && b < nb; b += 256u) {
-                        const uint32_t m = nb - b < 256u ? nb - b : 256u;
-                        memcpy(buf, sec + b, m);
-                        rc = put_flash(at + b, buf, m);
-                    }
-                    if (rc)
-                        break;
-                    budget = budget > 1024u ? budget - 1024u : 0u;   /* (two sectors a pass: packing takes time) */
+                /* (a sector packed in io_buf, then written from buf: main RAM) */
+                const uint32_t fps = CS_DD4_FPS(s->ch), f1 = cj.b0 / 512u * fps,
+                               nf = ch->nf - f1 < fps ? ch->nf - f1 : fps;
+                uint8_t *const sec = io_buf + 2048;
+                const uint32_t nb = cb - cj.b0 < 512u ? cb - cj.b0 : 512u;
+                if ((rc = cs_pk_sector(&f, &o, ch->f0 + f1, nf, io_buf, sec)) != 0)
+                    break;
+                for (uint32_t b = 0; rc == 0 && b < nb; b += 256u) {
+                    const uint32_t m = nb - b < 256u ? nb - b : 256u;
+                    memcpy(buf, sec + b, m);
+                    rc = put_flash(at + b, buf, m);
                 }
+                if (rc)
+                    break;
+                budget = budget > 1024u ? budget - 1024u : 0u;   /* (two sectors a pass: packing takes time) */
                 budget = budget > nb ? budget - nb : 0u;
                 if ((cj.b0 += nb) >= cb) {
                     cj.b0 = 0;
@@ -784,16 +775,36 @@ static int csc_same(int j, const csc_want_t *w, int n)
     return 1;
 }
 /* ---- copies at lower rates (cs_mips_t; docs/card/MIPS.md) ---- */
-static int8_t csm_job = -1;                      /* the slot whose copies are being made (-1: none) */
+static int8_t csm_job = -1;                      /* the slot whose copies are being made (-1: none; | CSM_PACK: its
+                                                  * packed copy first) */
+#define CSM_PACK 0x40
 static uint32_t csm_hseq;                        /* (its entry's seq when begun: a change stops the job) */
 static char csm_p[2][64];                        /* the copies' paths (pack_path) */
 
-/* a slot whose copies are worth making: a file the card streams (not kept whole), not DD4 (light enough already) */
+/* a slot whose copies are worth making: a file the card streams (not kept whole). One that is not DD4 gets a packed
+ * (DD4) copy first, which the slot then plays (2026-12-06, the user: a voice's ring 6 KB, not 16, and a third of the
+ * card's reads, so poly from a long file fits; the user heard no difference on their own mixes, 31 to 55 dB); then the
+ * copies at lower rates and the outline, made from the packed copy */
 static int csm_wants(int j)
 {
     const cs_ent_t *e = cse_slot[j];
-    return e && (cse_here >> j & 1u) && e->head_n < e->src.frames && e->src.fmt != CS_DD4 &&
-           !(csm_slot(j) && csm_slot(j)->hseq == e->seq);
+    return e && (cse_here >> j & 1u) && e->head_n < e->src.frames &&
+           (e->src.fmt != CS_DD4 || !(csm_slot(j) && csm_slot(j)->hseq == e->seq));
+}
+/* the packed copy being made given up (begun again later, or found made) */
+static void csm_halt(void)
+{
+    if (csm_job >= 0 && (csm_job & CSM_PACK)) {
+        cs_pack_abort();
+        f_unlink(csm_p[1]);
+        csm_job = -1;
+    }
+}
+/* slot j to its packed copy (made): the slot's entry made again from it (its slice starts and copies again too) */
+static int csm_use_packed(int j)
+{
+    memcpy(cse_again, cse_slot[j]->path, CS_PATH);
+    return cse_load(j, cse_again, L8S_DD4);
 }
 
 /* slot j's copies (made, at csm_p) entered: their starts into CSM_NSEC sectors, two thirds the half copy's. 0 or
@@ -896,13 +907,38 @@ static void csm_tick(void)
     int rc;
     if (plat_sd_state() != 1) {
         if (csm_job >= 0) {
-            cs_mip_abort();
+            if (csm_job & CSM_PACK)
+                cs_pack_abort();                 /* (its .L8_ left: never found as made, written over next time) */
+            else
+                cs_mip_abort();
             csm_job = -1;
         }
         return;
     }
     if (card_streaming() || cj.j >= 0)          /* (a slice job shares cse_stage: first) */
         return;
+    if (csm_job >= 0 && (csm_job & CSM_PACK)) {  /* (the packed copy, written as .L8_, renamed once whole) */
+        const int j = csm_job & ~CSM_PACK;
+        const cs_ent_t *e = cse_slot[j];
+        if (!e || e->seq != csm_hseq) {
+            cs_pack_abort();
+            f_unlink(csm_p[1]);
+            csm_job = -1;
+            return;
+        }
+        rc = cs_pack_step(e->path, L8S_DD4, (uint8_t *)io_buf, 8u * 24000u);   /* (8 ms a pass: the keys and screen
+                                                                                 * hardly wait; a sector took ~17 ms
+                                                                                 * a pass, two at a time) */
+        if (rc == 1)
+            return;
+        csm_job = -1;
+        f_unlink(csm_p[0]);
+        if (rc || f_rename(csm_p[1], csm_p[0]) != FR_OK || csm_use_packed(j)) {
+            f_unlink(csm_p[1]);
+            csm_fail |= 1u << j;
+        }
+        return;
+    }
     if (csm_job >= 0) {
         const cs_ent_t *e = cse_slot[csm_job];
         if (!e || e->seq != csm_hseq) {          /* (the slot changed meanwhile) */
@@ -925,6 +961,28 @@ static void csm_tick(void)
             continue;
         const cs_ent_t *e = cse_slot[j];
         FILINFO fi;
+        if (e->src.fmt != CS_DD4) {              /* (its packed copy first: found, or begun) */
+            if (pack_path(e->path, L8S_DD4, csm_p[0])) {
+                csm_fail |= 1u << j;
+                return;
+            }
+            if (f_stat(csm_p[0], &fi) == FR_OK) {
+                if (csm_use_packed(j))
+                    csm_fail |= 1u << j;
+                return;
+            }
+            f_mkdir("/LOOM8");
+            f_mkdir("/LOOM8/PACK");
+            memcpy(csm_p[1], csm_p[0], sizeof csm_p[0]);
+            csm_p[1][len_of(csm_p[1]) - 1] = '_';
+            if (cs_pack_begin(e->path, csm_p[1], L8S_DD4, (uint8_t *)io_buf))
+                csm_fail |= 1u << j;
+            else {
+                csm_job = (int8_t)(j | CSM_PACK);
+                csm_hseq = e->seq;
+            }
+            return;
+        }
         if (pack_path(e->path, L8S_HALF, csm_p[0]) || pack_path(e->path, L8S_QUARTER, csm_p[1])) {
             csm_fail |= 1u << j;
             return;

@@ -60,8 +60,9 @@ typedef struct {
     uint32_t ls, le;                     /* the loop it goes round (le CS_NO_LOOP: none) */
     uint8_t ch;
     uint8_t rdv;                         /* 1: the voice moves rd itself (tulle: its grains' earliest frame), cs_win doesn't */
-    uint8_t hpk;                         /* 1: the head packed as DD4 sectors (cs_pk_bytes) though the file is not DD4: a
-                                          * slice start kept (cstore.c), read through the DD4 blocks; the ring int16 */
+    uint8_t hpk;                         /* 1: the head packed (cs_pk_bytes: DD4 blocks from h0 on): a slice start kept
+                                          * (cstore.c), read through the DD4 blocks; the ring as the file's (int16, or
+                                          * DD4 tiles) */
     /* the ring */
     int16_t *ring;                       /* cap frames of ch int16 each (cap a power of two) */
     uint32_t cap;

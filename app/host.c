@@ -876,12 +876,14 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         host_fails += d > (uint32_t)atoi(a);
         return 1;
     }
-    if (!strcmp(what, "cardcuts")) {                /* expect cardcuts S N: user slot S has N slice starts kept in flash */
+    if (!strcmp(what, "cardcuts")) {                /* expect cardcuts S N: user slot S has N slice starts kept in flash (N+:
+                                                     * N or more) */
         const int j = atoi(a) - 1, n = j >= 0 && j < SMP_NUSER && csc_slot[j] ? csc_slot[j]->n : 0;
+        const int good = strchr(b, '+') ? n >= atoi(b) : n == atoi(b);
         extern int cse_cuts_rc(void);
-        printf("%s cardcuts %s: %d kept (last write %d, %d ms%s)\n", n == atoi(b) ? "  ok" : "FAIL", a, n, cse_cuts_rc(),
+        printf("%s cardcuts %s: %d kept (last write %d, %d ms%s)\n", good ? "  ok" : "FAIL", a, n, cse_cuts_rc(),
                n ? csc_slot[j]->rsv & 0x7F : 0, n && csc_slot[j]->rsv & 0x80 ? ", fewer than wanted" : "");
-        host_fails += n != atoi(b);
+        host_fails += !good;
         return 1;
     }
     if (!strcmp(what, "cardmips")) {                /* expect cardmips S N: user slot S has its N copies at lower rates */
@@ -910,6 +912,12 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             found |= smp_cs[i].src == want;
         printf("%s cardcopy %s %s\n", found ? "  ok" : "FAIL", a, b);
         host_fails += !found;
+        return 1;
+    }
+    if (!strcmp(what, "cardpacked")) {              /* expect cardpacked S 0|1: user slot S plays a DD4 file (its packed copy) */
+        const int j = atoi(a) - 1, pk = j >= 0 && j < SMP_NUSER && cse_slot[j] && cse_slot[j]->src.fmt == CS_DD4;
+        printf("%s cardpacked %s: %d (%s)\n", pk == atoi(b) ? "  ok" : "FAIL", a, pk, pk ? cse_slot[j]->path : "");
+        host_fails += pk != atoi(b);
         return 1;
     }
     if (!strcmp(what, "cardslot")) {                /* expect cardslot S FRAMES: user slot S plays FRAMES frames (0: silent) */

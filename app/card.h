@@ -39,6 +39,9 @@ int cs_read(FIL *f, const cs_src_t *s, uint32_t f0, uint32_t n, int16_t *out);
  * so whole frames). 0 or CS_E_IO */
 /* frames x[0..n) (ch interleaved; n <= CS_DD4_FPS(ch), the rest silence) as one DD4 sector o (512 bytes) */
 void cs_dd_put(const int16_t *x, uint32_t n, int ch, uint8_t *o);
+/* frames [f0, f0 + n) of the file (n <= CS_DD4_FPS(ch), f0 a multiple of 32) as one packed sector sec (cs_pk_bytes's
+ * layout): a DD4 file's blocks copied as they are, any other's frames encoded; work: 2048 bytes. 0 or CS_E_IO */
+int cs_pk_sector(FIL *f, const cs_src_t *s, uint32_t f0, uint32_t n, uint8_t *work, uint8_t *sec);
 uint32_t cs_head_frames(const cs_src_t *s, uint32_t bytes);
 int cs_head_get(FIL *f, const cs_src_t *s, uint32_t off, uint32_t n, void *out);
 
@@ -52,6 +55,13 @@ int cs_pump(cs_stream_t *const *st, int n, uint32_t max_sec);
  * cs_open plays) to dst, made contiguous; work: 2560 bytes, 4-aligned. 0 or CS_E_* (dst removed) */
 enum { L8S_PCM = 1, L8S_DD4 = 3 };   /* (2 was IMA ADPCM, before 2026-12-05: such copies made again) */
 int cs_pack(const char *src, const char *dst, int codec, uint8_t *work);
+/* the same a step at a time (the card build's background copies: cstore.c csm_tick): begun (dst opened, its header
+ * written: 0 or CS_E_*), then a step from the main loop: sectors until ticks (plat_cycles) have passed, one at least
+ * (src opened again each step; work as cs_pack's, nothing kept in it between steps): 1 more to do, 0 all written and dst closed, or CS_E_* (dst closed, the
+ * caller's to remove). Aborted: dst closed (the caller's to remove) */
+int cs_pack_begin(const char *src, const char *dst, int codec, uint8_t *work);
+int cs_pack_step(const char *src, int codec, uint8_t *work, uint32_t ticks);
+void cs_pack_abort(void);
 /* a file's copies at half and a quarter of its rate (docs/card/MIPS.md), filtered, 16-bit, as L8S_PCM files at dh and
  * dq: begun (0 or CS_E_*), then a step at a time from the main loop (work: 3840 bytes, io_buf; nothing kept in it
  * between steps): 1 more to do, 0 both made, or CS_E_* (both removed). Aborted: both removed. One at a time; the card's

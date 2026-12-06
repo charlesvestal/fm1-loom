@@ -2216,7 +2216,7 @@ static __attribute__((noinline)) void cs_start_at(int i, const smp_t *sm, const 
     const cs_chunks_t *c = (const cs_chunks_t *)(const void *)sm->adp;
     const int16_t *seg = 0;
     uint32_t h0 = 0, hn = 0;
-    int pk = 0;                                  /* (a slice start: packed, unless the file is DD4 already) */
+    int pk = 0;                                  /* (a slice start: packed, cstore.c csc_bytes) */
     if (a + 256u <= e->head_n) {                 /* (its start holds a) */
         seg = cs_ent_head(e);
         hn = e->head_n;
@@ -2227,7 +2227,7 @@ static __attribute__((noinline)) void cs_start_at(int i, const smp_t *sm, const 
                 seg = (const int16_t *)(const void *)((const uint8_t *)c + CS_ENT_HEAD + (uint32_t)c->c[k].off * 4u);
                 h0 = c->c[k].f0;
                 hn = c->c[k].nf;
-                pk = e->src.fmt != CS_DD4;
+                pk = 1;
             }
     cs_start(st, &e->src, seg, h0, hn, a, e->src.frames, 0u, 0u);
     st->hpk = (uint8_t)pk;

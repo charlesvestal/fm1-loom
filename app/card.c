@@ -364,57 +364,107 @@ int cs_head_get(FIL *f, const cs_src_t *s, uint32_t off, uint32_t n, void *out)
 }
 
 /* ---- packed copies ---- */
-int cs_pack(const char *src, const char *dst, int codec, uint8_t *work)
+int cs_pk_sector(FIL *f, const cs_src_t *s, uint32_t f0, uint32_t n, uint8_t *work, uint8_t *sec)
 {
-    static FIL fi, fo;                   /* (FatFs's objects: main loop only, one pack at a time) */
+    int rc;
+    if (s->fmt != CS_DD4) {
+        if ((rc = cs_read(f, s, f0, n, (int16_t *)(void *)work)) == 0)
+            cs_dd_put((const int16_t *)(const void *)work, n, s->ch, sec);
+        return rc;
+    }
+    const uint32_t bb = 18u * s->ch;             /* (a block's bytes, its channels together) */
+    uint32_t have = 0xFFFFFFFFu;
+    memset(sec, 0, 512);
+    for (uint32_t i = 0; i * 32u < n; i++) {
+        const uint32_t g = f0 + i * 32u, fs = g / s->fps;
+        if (fs != have && (rc = cs_head_get(f, s, fs * 512u, 512u, work)) != 0)
+            return rc;
+        have = fs;
+        memcpy(sec + i * bb, work + (g % s->fps) / 32u * bb, bb);
+    }
+    return 0;
+}
+
+static FIL pk_fo;                        /* (the copy being written: main loop only, one pack at a time) */
+static uint32_t pk_per(const cs_src_t *s, int codec) { return codec == L8S_DD4 ? CS_DD4_FPS(s->ch) : 256u / s->ch; }
+
+int cs_pack_begin(const char *src, const char *dst, int codec, uint8_t *work)
+{
+    cs_src_t s;
+    uint8_t *o = work + 2048;
+    UINT put;
+    int rc;
+    if ((rc = cs_open(src, &s, 0)) != 0)
+        return rc;
+    const uint32_t nsec = (s.frames + pk_per(&s, codec) - 1u) / pk_per(&s, codec);
+    if (f_open(&pk_fo, dst, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK)
+        return CS_E_PACK;
+    if (f_expand(&pk_fo, (FSIZE_t)(nsec + 1u) * 512u, 1) == FR_OK) {   /* (contiguous: one run to stream) */
+        memset(o, 0, 512);
+        memcpy(o, "L8S1", 4);
+        o[4] = (uint8_t)codec;
+        o[5] = s.ch;
+        for (int i = 0; i < 4; i++) {
+            o[8 + i] = (uint8_t)(s.rate >> (8 * i));
+            o[12 + i] = (uint8_t)(s.frames >> (8 * i));
+            o[16 + i] = (uint8_t)(s.ls >> (8 * i));
+            o[20 + i] = (uint8_t)(s.le >> (8 * i));
+        }
+        if (f_write(&pk_fo, o, 512, &put) == FR_OK && put == 512)
+            return 0;
+    }
+    f_close(&pk_fo);
+    f_unlink(dst);
+    return CS_E_PACK;
+}
+
+int cs_pack_step(const char *src, int codec, uint8_t *work, uint32_t ticks)
+{
+    const uint32_t t0 = plat_cycles();
     cs_src_t s;
     int16_t *x = (int16_t *)(void *)work;            /* a sector's frames, int16 (1792 B at most) */
     uint8_t *o = work + 2048;                         /* the sector written */
-    int rc;
     UINT put;
-    if ((rc = cs_open(src, &s, &fi)) != 0)
-        return rc;
-    const uint32_t per = codec == L8S_DD4 ? CS_DD4_FPS(s.ch) : 256u / s.ch;   /* frames a sector */
-    const uint32_t nsec = (s.frames + per - 1u) / per;
-    rc = CS_E_PACK;
-    if (f_open(&fo, dst, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK)
-        goto out_in;
-    if (f_expand(&fo, (FSIZE_t)(nsec + 1u) * 512u, 1) != FR_OK)   /* (contiguous: one run to stream) */
-        goto out;
-    memset(o, 0, 512);
-    memcpy(o, "L8S1", 4);
-    o[4] = (uint8_t)codec;
-    o[5] = s.ch;
-    for (int i = 0; i < 4; i++) {
-        o[8 + i] = (uint8_t)(s.rate >> (8 * i));
-        o[12 + i] = (uint8_t)(s.frames >> (8 * i));
-        o[16 + i] = (uint8_t)(s.ls >> (8 * i));
-        o[20 + i] = (uint8_t)(s.le >> (8 * i));
-    }
-    if (f_write(&fo, o, 512, &put) != FR_OK || put != 512)
-        goto out;
-    for (uint32_t f0 = 0; f0 < s.frames; f0 += per) {
-        const uint32_t n = s.frames - f0 < per ? s.frames - f0 : per;
-        if ((rc = cs_read(&fi, &s, f0, n, x)) != 0)
-            goto out;
-        rc = CS_E_PACK;
-        if (codec == L8S_DD4) {
-            cs_dd_put(x, n, s.ch, o);
-        } else {
-            memset(o, 0, 512);
-            memcpy(o, x, n * 2u * s.ch);
+    FIL pk_fi;                                        /* (the file read: opened again each step) */
+    int rc = cs_open(src, &s, &pk_fi);
+    if (rc == 0) {
+        const uint32_t per = pk_per(&s, codec);
+        for (uint32_t f0 = ((uint32_t)f_tell(&pk_fo) / 512u - 1u) * per; f0 < s.frames; f0 += per) {
+            const uint32_t n = s.frames - f0 < per ? s.frames - f0 : per;
+            if ((rc = cs_read(&pk_fi, &s, f0, n, x)) != 0)
+                break;
+            if (codec == L8S_DD4) {
+                cs_dd_put(x, n, s.ch, o);
+            } else {
+                memset(o, 0, 512);
+                memcpy(o, x, n * 2u * s.ch);
+            }
+            if (f_write(&pk_fo, o, 512, &put) != FR_OK || put != 512) {
+                rc = CS_E_PACK;
+                break;
+            }
+            if (plat_cycles() - t0 >= ticks)
+                break;
         }
-        if (f_write(&fo, o, 512, &put) != FR_OK || put != 512)
-            goto out;
+        f_close(&pk_fi);
+        if (rc == 0 && ((uint32_t)f_tell(&pk_fo) / 512u - 1u) * per < s.frames)
+            return 1;
     }
-    rc = 0;
-out:
-    if (f_close(&fo) != FR_OK && !rc)
+    if (f_close(&pk_fo) != FR_OK && !rc)
         rc = CS_E_PACK;
+    return rc;
+}
+
+void cs_pack_abort(void) { f_close(&pk_fo); }
+
+int cs_pack(const char *src, const char *dst, int codec, uint8_t *work)
+{
+    int rc = cs_pack_begin(src, dst, codec, work);
+    if (rc == 0)
+        while ((rc = cs_pack_step(src, codec, work, 0xFFFFFFFFu)) == 1)
+            ;
     if (rc)
         f_unlink(dst);
-out_in:
-    f_close(&fi);
     return rc;
 }
 

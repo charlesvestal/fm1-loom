@@ -5,6 +5,7 @@ cardcheck
 wait 300
 cardload 1 /LOOM/pad.wav
 expect cardslot 1 132300
+expect cardpacked 1 0
 cardload 2 /LOOM/tone24.wav
 expect cardslot 2 96000
 cardload 3 /LOOM/float.wav
@@ -15,6 +16,11 @@ cardload 7 3:/LOOM/pad.wav
 expect cardslot 7 132300
 cardload 8 1:/LOOM/tone24.wav
 expect cardslot 8 96000
+# a long 16-bit slot plays its packed (DD4) copy once it is made (in the background): slot 1 finds slot 7's at once,
+# slot 2 (24-bit, not packed before) gets its own
+wait 300
+expect cardpacked 1 1
+expect cardslot 1 132300
 spin ALGO 2
 expect trk 3
 tap EDIT
@@ -103,8 +109,9 @@ wait 100
 wavstop
 expect carddry 0
 # the slice engine on a card sample: pad.wav (slot 1, 16-bit stereo, 22 ms of it in flash) cut in 8 slices; a second
-# after the slices stand, each one's start is kept in flash (8, 80 ms each, packed as DD4: the first too, longer than the
-# sample's own start), so every slice starts at once and the card gives the rest
+# after the slices stand, each one's start is kept in flash (7 or 8, 60 or 80 ms each by the room the other slots'
+# background copies leave, packed; the first too at 80 ms, longer than the sample's own start), so every slice starts
+# at once and the card gives the rest
 spin ALGO 2
 expect trk 3
 param 3 0 7
@@ -114,7 +121,7 @@ param 3 3 64
 param 3 4 127
 expect cardcuts 1 0
 wait 1600
-expect cardcuts 1 8
+expect cardcuts 1 7+
 wav card_slices.wav
 key w1 down
 wait 300
@@ -158,15 +165,17 @@ key w0 up
 wait 100
 wavstop
 expect carddry 0
-# the key starting halfway into it (start 64: 0.4 s in, past its start in flash): that frame's start kept in flash as a
-# slice start is, a second after the knob stands, so the hit starts at once and the card gives the rest (last: the
-# slices' check above is sensitive to where their changes fall in its 256-frame blocks)
+# the key starting halfway into it (start 64: 0.4 s in): slot 10 plays hit.wav's packed copy (slot 9's, found), 20 KB, so
+# kept whole in flash: no slice start needed, the hit starts at once (it was 16-bit and streamed, its start kept as a
+# slice start, before slots were packed; last: the slices' check above is sensitive to where their changes fall in its
+# 256-frame blocks)
 spin ALGO -2
 expect trk 1
 expect cardcuts 10 0
 param 1 d11.k3 64
 wait 1500
-expect cardcuts 10 1
+expect cardcuts 10 0
+expect cardpacked 10 1
 wav card_kit16b.wav
 key b10 down
 wait 500

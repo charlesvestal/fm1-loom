@@ -55,9 +55,11 @@ ok = check(d + '/card_pad.wav', 0.1, 2.9) & check(d + '/card_loop.wav', 0.1, 2.0
 ok &= kit(d + '/card_kit.wav', True) & kit(d + '/card_kit16.wav', True) & kit_from(d + '/card_kit16b.wav')
 
 def slices(path, t1):
-    # one slice after another from the first press to t1: no gap where one starts (within 6 dB of the loudest)
+    # one slice after another from the first press to t1: no gap where one starts (within 10 dB of the loudest: where
+    # two slices overlap, the test's pure tones add or cancel by where the cuts fall, up to 4 dB either way, and the
+    # cuts move a few frames with the sample's packed copy; a gap is silence, far lower)
     lv = level(path, 0.02, t1)
-    ok = lv.max() > -60 and lv.min() > lv.max() - 6.0
+    ok = lv.max() > -60 and lv.min() > lv.max() - 10.0
     print('%s %s: 0.02 .. %.1f s level %.1f .. %.1f dB' % ('  ok' if ok else 'FAIL', path, t1, lv.min(), lv.max()))
     return ok
 

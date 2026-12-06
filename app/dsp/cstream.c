@@ -445,8 +445,8 @@ static const uint8_t *cs_dd4_loc(cs_stream_t *st, uint32_t L, uint32_t hi, uint3
         *top = *j + (t - f);
         return (const uint8_t *)(const void *)st->head + hf / fps * 512u;
     }
-    if (st->hpk || L >= hi || L < st->base || !st->ring || !st->cap)
-        return 0;                                /* (hpk: an int16 ring, cs_get's) */
+    if ((st->hpk && st->src->fmt != CS_DD4) || L >= hi || L < st->base || !st->ring || !st->cap)
+        return 0;                                /* (a packed start of a file not DD4: an int16 ring, cs_get's) */
     cs_tiles_t *t = cs_tiles(st);
     const uint32_t wq = st->wq, ns = st->cap;
     uint32_t q = wq > ns ? wq - ns : 0u;         /* (the oldest tile kept) */
