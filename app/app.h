@@ -61,6 +61,11 @@ enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPROJ * PROJ_NOB
  * their numbers, so either build reads what the other left as what it is; what the standard build kept in
  * 0x97000..0x9EFFF is the card build's code (back up first: the installer asks) */
 #define LOOM_CARD 1
+#ifndef FM1B_ERASE_SLICED
+#define FM1B_ERASE_SLICED 1                      /* flash erases in ~1 ms windows, the sound on between them: the card's
+                                                  * background writes erase while it plays (one window each silenced the
+                                                  * sound ~20 ms, a gap every few hundred ms after a pick, 2026-12-07) */
+#endif
 #define APP_BACKUP_ELSEWHERE                     /* backup and restore: the projects not open are files on the card (lproj.c) */
 void lproj_mount(void);                          /* the card read: its projects (lproj.c) */
 int app_backup_get(uint32_t obj, uint32_t *len, uint32_t *crc);
