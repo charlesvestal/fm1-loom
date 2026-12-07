@@ -1141,6 +1141,8 @@ static int settings_unpack(int n)
     return 0;
 }
 
+#include "lproj.c"                                    /* the card build's projects on the card */
+
 /* ---- load, save ----------------------------------------------------------------------------- */
 
 static void slot_objects(int slot)
@@ -1156,6 +1158,9 @@ int project_load(int slot)
     int bad = 0, n;
     if (slot < 0 || slot >= NPROJ)
         slot = 0;
+#if LOOM_CARD
+    lproj_open(slot);                                 /* (in the flash, the other projects out; not there: defaults) */
+#endif
     proj_slot = (uint8_t)slot;
     slot_objects(slot);
     project_defaults();
@@ -1310,6 +1315,9 @@ int project_save(int slot)
     uint32_t i;
     if (slot < 0 || slot >= NPROJ)
         return -1;
+#if LOOM_CARD
+    lproj_saving(slot);                               /* (the other projects to the card first: the pool's room) */
+#endif
     if (slot != proj_slot) {                          /* a new slot: nothing known about its flash */
         for (i = 0; i < PROJ_NOBJ; i++)
             stored_known[OBJ_PROJ(slot, i)] = 0;
@@ -1360,7 +1368,11 @@ static int project_write(int slot)
 static uint32_t count_max;
 static uint32_t slot_count(int slot)
 {
+#if LOOM_CARD
+    int n = lproj_head(slot, io_buf, (uint32_t)(COUNT_AT + 4u));
+#else
     int n = plat_store_load(OBJ_PROJ(slot, 0), io_buf, (uint32_t)(COUNT_AT + 4u));
+#endif
     if (n < (int)(COUNT_AT + 4u) || get32(io_buf) != PROJ_MAGIC || !FORMAT_OK(get32(io_buf + 4)))
         return 0;
     return get32(io_buf + COUNT_AT);
@@ -1431,7 +1443,11 @@ int project_exists(int slot)
 #ifdef PLAT_HOST
     slot_reads++;
 #endif
+#if LOOM_CARD
+    n = lproj_head(slot, io_buf, SLOT_HEAD);
+#else
     n = plat_store_load(OBJ_PROJ(slot, 0), io_buf, SLOT_HEAD);
+#endif
     n = n >= (int)SLOT_HEAD && get32(io_buf) == PROJ_MAGIC && FORMAT_OK(get32(io_buf + 4));
     if (n) {                                      /* (the tempo and scenes for GLO's list, read with it) */
         const uint8_t *t = io_buf + offsetof(settings_t, tempo_x10);

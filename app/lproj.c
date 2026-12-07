@@ -1,0 +1,260 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 Charles Vestal */
+/* The card build's projects (2026-12-07): the open project in the flash's pool, the others on the card, so a project
+ * can take its whole slot (six stream objects) while the pool stays small. On the card, CS_DIR/PROJ/SnKk is slot n's
+ * object k: the payload's CRC-32 (zlib's), then the payload; an object the project does not have has no file.
+ *
+ * Opening another project moves the one in the flash out (its files written and read back, then its copies erased,
+ * the settings last) and the new one in (its stream objects first, the settings last: a slot is in the flash when its
+ * settings are). Saving into another slot moves the open one out first. With the card out, a project only on the card
+ * is out of reach (project_away): not opened, not saved over; one saved meanwhile stays in the flash until the card is
+ * back (lproj_mount). A restore stages the projects as SnKk.NEW (app_backup_put) and makes them current in
+ * app_backup_restored; a restore refused or cut off leaves them, dropped at the next mount (a committed restore leaves
+ * no project in the flash: then they are made current). Included by project.c (its io_buf, its object caches). */
+#if LOOM_CARD
+#define LP_DIR CS_DIR "/PROJ"
+#define LP_NAME (sizeof LP_DIR + 10u)
+static uint8_t lp_card;                               /* the card in and read (lproj_mount) */
+
+static void lp_name(char *p, int slot, int k, int stg)    /* LP_DIR/S1K0, or LP_DIR/S1K0.NEW (staged) */
+{
+    static const char d[] = LP_DIR "/S";
+    uint32_t i = 0;
+    for (; d[i]; i++)
+        p[i] = d[i];
+    p[i++] = (char)('1' + slot);
+    p[i++] = 'K';
+    p[i++] = (char)('0' + k);
+    if (stg) {
+        p[i++] = '.', p[i++] = 'N', p[i++] = 'E', p[i++] = 'W';
+    }
+    p[i] = 0;
+}
+static int lp_in_flash(int slot)                      /* the slot's settings in the flash (its other objects with them) */
+{
+    uint8_t h[4];
+    return plat_store_head(OBJ_PROJ(slot, 0), h, sizeof h) == (int)sizeof h && get32(h) == PROJ_MAGIC;
+}
+/* object k of the slot's files: up to max bytes of its payload (all of it checked against its CRC), its length; -1 none */
+static int lp_file_load(int slot, int k, void *dst, uint32_t max, int stg)
+{
+    char p[LP_NAME];
+    FIL f;
+    uint8_t c[4];
+    UINT got;
+    int n = -1;
+    if (!lp_card)
+        return -1;
+    lp_name(p, slot, k, stg);
+    if (f_open(&f, p, FA_READ) != FR_OK)
+        return -1;
+    const uint32_t len = (uint32_t)f_size(&f);
+    if (len >= 4u && len - 4u <= PLAT_STORE_MAX && f_read(&f, c, 4, &got) == FR_OK && got == 4u) {
+        const uint32_t all = len - 4u, m = all < max ? all : max;
+        if (f_read(&f, dst, m, &got) == FR_OK && got == m && (m < all || crc32_of(dst, m) == get32(c)))
+            n = (int)m;
+    }
+    f_close(&f);
+    return n;
+}
+/* object k into its file (len 0: no file; staged: a 4-byte file, "none") */
+static int lp_file_save(int slot, int k, const uint8_t *src, uint32_t len, int stg)
+{
+    char p[LP_NAME];
+    FIL f;
+    uint8_t c[4];
+    UINT put;
+    int rc = -1;
+    lp_name(p, slot, k, stg);
+    if (!len && !stg) {
+        const FRESULT r = f_unlink(p);
+        return r == FR_OK || r == FR_NO_FILE ? 0 : -1;
+    }
+    if (f_open(&f, p, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
+        return -1;
+    put32(c, crc32_of(src, len));
+    if (f_write(&f, c, 4, &put) == FR_OK && put == 4u && (!len || (f_write(&f, src, len, &put) == FR_OK && put == len)))
+        rc = 0;
+    if (f_close(&f) != FR_OK)
+        rc = -1;
+    return rc;
+}
+static void lp_forget(int slot)                       /* what project.c knew of the slot's flash copies: stale */
+{
+    for (int k = 0; k < PROJ_NOBJ; k++)
+        stored_known[OBJ_PROJ(slot, k)] = 0;
+    slot_known = 0;
+}
+/* the slot from the flash to the card: every object's file written and read back, then its flash copies erased */
+static int lp_out(int slot)
+{
+    for (int k = 0; k < PROJ_NOBJ; k++) {
+        int n = plat_store_load(OBJ_PROJ(slot, k), io_buf, PLAT_STORE_MAX);
+        if (n < 0)
+            n = 0;
+        const uint32_t c = crc32_of(io_buf, (uint32_t)n);
+        if (lp_file_save(slot, k, io_buf, (uint32_t)n, 0))
+            return -1;
+        if (n && (lp_file_load(slot, k, io_buf, PLAT_STORE_MAX, 0) != n || crc32_of(io_buf, (uint32_t)n) != c))
+            return -1;
+    }
+    lp_forget(slot);
+    for (int k = PROJ_NOBJ - 1; k >= 0; k--)          /* (the settings last: till then the slot is the flash's) */
+        if (loom_store_save(OBJ_PROJ(slot, k), io_buf, 0))
+            return -1;
+    return 0;
+}
+/* the slot from the card to the flash (its files stay: lp_out writes them all again) */
+static int lp_in(int slot)
+{
+    lp_forget(slot);
+    for (int i = 0; i < PROJ_NOBJ; i++) {             /* (the stream first, the settings last) */
+        const int sk = (i + 1) % PROJ_NOBJ;
+        int n = lp_file_load(slot, sk, io_buf, PLAT_STORE_MAX, 0);
+        if (n < 0)
+            n = 0;
+        if (loom_store_save(OBJ_PROJ(slot, sk), io_buf, (uint32_t)n))
+            return -1;
+    }
+    return 0;
+}
+/* every slot in the flash but keep to the card (the card in); 0: keep alone is there */
+static int lp_settle(int keep)
+{
+    int rc = 0;
+    if (!lp_card)
+        return -1;
+    for (int r = 0; r < NPROJ; r++)
+        if (r != keep && lp_in_flash(r) && lp_out(r))
+            rc = -1;
+    return rc;
+}
+/* project_load's: the slot into the flash, the others out; -1 the slot is not there to open */
+static int lproj_open(int slot)
+{
+    if (!lp_card)
+        return lp_in_flash(slot) ? 0 : -1;
+    lp_settle(slot);
+    if (lp_in_flash(slot))
+        return 0;
+    if (lp_file_load(slot, 0, io_buf, 4, 0) != 4)
+        return -1;                                    /* (an empty slot: the defaults) */
+    return lp_in(slot);
+}
+/* project_save's: the slot about to be saved, the others out first (room in the pool) */
+static void lproj_saving(int slot)
+{
+    if (lp_card)
+        lp_settle(slot);
+}
+/* the first bytes of slot's settings, wherever they are */
+static int lproj_head(int slot, void *dst, uint32_t n)
+{
+    if (lp_in_flash(slot))
+        return plat_store_load(OBJ_PROJ(slot, 0), dst, n);
+    return lp_file_load(slot, 0, dst, n, 0);
+}
+int project_away(int slot)                            /* a project out of reach: the card out, the slot not in the flash */
+{
+    return !lp_card && slot != proj_slot && !lp_in_flash(slot);
+}
+
+/* staged restore objects made current (stg 1), or dropped (stg 0) */
+static void lp_staged(int commit)
+{
+    char p[LP_NAME], q[LP_NAME];
+    FILINFO fi;
+    for (int s = 0; s < NPROJ; s++)
+        for (int k = 0; k < PROJ_NOBJ; k++) {
+            lp_name(p, s, k, 1);
+            if (f_stat(p, &fi) != FR_OK)
+                continue;
+            if (commit) {
+                lp_name(q, s, k, 0);
+                f_unlink(q);
+                if (fi.fsize > 4u)
+                    f_rename(p, q);
+            }
+            f_unlink(p);
+        }
+}
+/* the card read (app_ui_init): a restore's staged projects settled, then any project the flash holds but the open one
+ * moved to the card */
+void lproj_mount(void)
+{
+    int any = 0;
+    lp_card = 1;
+    cs_mkdirs();                                      /* (/FM1, CS_DIR: fm1-base's cards) */
+    f_mkdir(LP_DIR);
+    for (int s = 0; s < NPROJ; s++)
+        any |= lp_in_flash(s);
+    lp_staged(!any);                                  /* (a committed restore erased the flash's: its projects current) */
+    lp_settle(proj_slot);
+    slot_known = 0;
+}
+
+/* backup and restore (fm1-base backup.c, APP_BACKUP_ELSEWHERE): a project not in the flash is its files */
+static int lp_obj(uint32_t obj, int *slot, int *k)
+{
+    if (obj < OBJ_PROJ0 || obj >= OBJ_PROJ0 + NPROJ * PROJ_NOBJ)
+        return 0;
+    *slot = (int)((obj - OBJ_PROJ0) / PROJ_NOBJ);
+    *k = (int)((obj - OBJ_PROJ0) % PROJ_NOBJ);
+    return 1;
+}
+int app_backup_get(uint32_t obj, uint32_t *len, uint32_t *crc)
+{
+    int s, k;
+    char p[LP_NAME];
+    FIL f;
+    uint8_t c[4];
+    UINT got;
+    if (!lp_obj(obj, &s, &k) || lp_in_flash(s))
+        return 0;
+    if (!lp_card)
+        return -1;                                    /* (perhaps on the card: no backup without it) */
+    *len = 0;
+    *crc = 0;                                         /* (zlib's CRC-32 of nothing) */
+    lp_name(p, s, k, 0);
+    if (f_open(&f, p, FA_READ) != FR_OK)
+        return 1;
+    const uint32_t n = (uint32_t)f_size(&f);
+    int rc = 1;
+    if (n < 4u || n - 4u > PLAT_STORE_MAX || f_read(&f, c, 4, &got) != FR_OK || got != 4u)
+        rc = -1;
+    else
+        *len = n - 4u, *crc = get32(c);
+    f_close(&f);
+    return rc;
+}
+int app_backup_read(uint32_t obj, uint32_t off, void *dst, uint32_t n)
+{
+    int s, k;
+    char p[LP_NAME];
+    FIL f;
+    UINT got;
+    int rc = -1;
+    if (!lp_obj(obj, &s, &k))
+        return -1;
+    lp_name(p, s, k, 0);
+    if (f_open(&f, p, FA_READ) != FR_OK)
+        return -1;
+    if (f_lseek(&f, 4u + off) == FR_OK && f_read(&f, dst, n, &got) == FR_OK && got == n)
+        rc = 0;
+    f_close(&f);
+    return rc;
+}
+int app_backup_put(uint32_t obj, const void *src, uint32_t len)
+{
+    int s, k;
+    if (!lp_card || !lp_obj(obj, &s, &k))
+        return 0;
+    return lp_file_save(s, k, (const uint8_t *)src, len, 1) ? -1 : 1;
+}
+#else
+int project_away(int slot)
+{
+    (void)slot;
+    return 0;
+}
+#endif

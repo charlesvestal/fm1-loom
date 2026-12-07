@@ -5,7 +5,7 @@
 
 The card build (docs/card/STREAMING.md): fm1-base's SD card code (sd = true: FM1B_SD, which app.h keys the card's
 flash map and the card code on), its own package (loom-card.fwsc, identity FM-1_16...), and the app area to 0xA1000:
-the project pool's first 10 sectors for code (projects live on the card; slot 1 stays in flash as the working copy)."""
+the project pool's first 10 sectors for code (the open project in the flash, the others on the card: app/lproj.c)."""
 import os
 
 if os.environ.get("LOOM_CARD") == "1":

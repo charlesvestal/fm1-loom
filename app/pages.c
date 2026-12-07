@@ -3464,6 +3464,8 @@ static void proj_slot_text(int slot, char *t)     /* "Proj 2", "Proj 3 (open)", 
     char *e = num_s((uint32_t)slot + 1u, s_cat(t, "Project "));
     if (slot == proj_slot)
         s_cat(e, " (open)");
+    else if (project_away(slot))
+        s_cat(e, " (on the card)");
     else if (!project_exists(slot))
         s_cat(e, " (empty)");
 }
@@ -3582,6 +3584,10 @@ static void proj_summary(int slot, char *t)        /* "122 bpm, 4 scenes", "98.5
     uint16_t tx;
     uint8_t ns;
     char *e;
+    if (project_away(slot)) {                      /* (the card build, the card out) */
+        s_cat(t, "on the card");
+        return;
+    }
     if (!project_slot_info(slot, &tx, &ns)) {
         s_cat(t, "empty");
         return;

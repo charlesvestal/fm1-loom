@@ -21,7 +21,8 @@
   firmware/loom-VERSION-res.bin the resource region beside it, which the installer writes after it
   firmware/m-bootloader-X.Y.fwsc  m-bootloader (MIT, fm1-base's web/m-bootloader), offered after the firmware
 
-  tools/make_pages.py app/build/loom-0.1.fwsc 0.1 OUT_DIR
+  tools/make_pages.py app/build/loom-0.1.fwsc 0.1 OUT_DIR [app/build/loom-card-0.1.fwsc]
+  (with the card build's package: install/card/, its installer, and firmware/loom-card-VERSION.fwsc beside the other)
 
 The package must be a release build (./build.sh --release X.Y): its identity, FM-1_10XXYYZZ, is what
 the installer checks the download against and what the FM-1 reports after the install."""
@@ -88,9 +89,9 @@ SECTIONS = [("emu/", "Try it"), ("manual/", "Manual"), ("install/", "Install"), 
 
 def dress(page, here):
     """a page of the site in the app's colours, with the site's header; here: its section ("" the front page)"""
-    up = "../" if here else ""
+    up = "../" * here.count("/")                     # (install/card/: two folders down)
     threads = "".join(f'<i style="background:{c}"></i>' for c in TRACKS)
-    links = "".join(f'<a href="{up}{d}"' + (' aria-current="page"' if d == here else "") + f">{t}</a>"
+    links = "".join(f'<a href="{up}{d}"' + (' aria-current="page"' if here.startswith(d) else "") + f">{t}</a>"
                     for d, t in SECTIONS)
     links += f'<a href="{REPO}">Source</a>'
     top = (f'<header class="lm-top"><a class="lm-brand" href="{up or "./"}"' + (' aria-current="page"' if not here else "") +
@@ -243,7 +244,37 @@ def web_tables():
         return (Path(d) / "t.json").read_text().strip()
 
 
-def main(pkg, version, out):
+def card_install(card, version, out, page, lib, boot, boot_name):
+    """the card build's installer (install/card/): its package and resource region beside the standard build's, the same
+    installer without LOOM-8's own steps (its sample bank holds the card samples' starts, not the factory set)"""
+    card = Path(card)
+    raw = card.read_bytes()
+    product = product_of(raw)
+    if not re.fullmatch(r"FM-1_16\d{6}", product):
+        raise SystemExit(f"{card}: identity {product!r}: make a release card build (./build.sh --card --release X.Y)")
+    if b"FELUCCA-LOADER-1" not in raw:
+        raise SystemExit(f"{card}: no update loader in it")
+    name = f"loom-card-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
+    shutil.copy(card, out / "firmware" / name)
+    res_src, res_name = card.with_name(card.stem + "-res.bin"), Path(name).stem + "-res.bin"
+    if not res_src.exists():
+        raise SystemExit(f"make_pages: no {res_src} (./build.sh --card --release writes it)")
+    shutil.copy(res_src, out / "firmware" / res_name)
+    meta = json.dumps({"version": version + " (card)", "product": product, "pkg": "../../firmware/" + name,
+                       "backup": True, "res": "../../firmware/" + res_name,
+                       "boot": {"pkg": "../../firmware/" + boot_name, "version": base_site.MBOOT_VERSION,
+                                "sha256": hashlib.sha256(boot.read_bytes()).hexdigest()}})
+    warn = '<p data-t="warn">'
+    page = page.replace('href="../', 'href="../../').replace(warn, '<p class="note"><b>The card build</b> is LOOM-8 for an FM-1 with an m-card: samples '
+                        'play from the card\'s <code>/samples</code> folder, and the projects you are not using are kept '
+                        'on the card. Without an m-card, install <a href="../">the standard build</a>.</p>\n  ' + warn, 1)
+    (out / "install" / "card").mkdir(parents=True)
+    (out / "install" / "card" / "index.html").write_text(
+        page.replace("/*LIB*/", lib).replace("/*META*/", meta).replace("/*APP*/", "null"), encoding="utf-8")
+    return name
+
+
+def main(pkg, version, out, card=None):
     pkg, out = Path(pkg), Path(out)
     raw = pkg.read_bytes()
     product = product_of(raw)
@@ -311,6 +342,12 @@ def main(pkg, version, out):
         raise SystemExit("base/web/installer.html must contain /*APP*/ once")
     (out / "install" / "index.html").write_text(page.replace("/*LIB*/", lib).replace("/*META*/", meta)
                                                 .replace("/*APP*/", app_js), encoding="utf-8")
+    if card:                                      # the card build's own installer (install/card/), linked from the other
+        card_install(card, version, out, page, lib, boot, boot_name)
+        f = out / "install" / "index.html"
+        f.write_text(f.read_text(encoding="utf-8").replace(warn, '<p class="note">Have an m-card in your FM-1? Install '
+                     '<a href="card/">the card build</a> instead: samples from the card, and room for bigger projects.</p>'
+                     '\n  ' + warn, 1), encoding="utf-8")
     # the backup page's own section: the sample bank (app/web/backup/extras.js on the samples page's code)
     tools = backup_tools(conf)
     (out / "backup" / "index.html").write_text(tools["backup/index.html"], encoding="utf-8")
@@ -345,7 +382,11 @@ def main(pkg, version, out):
         shutil.copy(gen_samples.SAMPLE_DIR / f, out / "samples" / "breaks" / f"{brk}.wav")
     shutil.copytree(SRC / "docs" / "img", out / "img")
     threads = "".join(f'<span style="background:{c}"></span>' for c in TRACKS)
-    (out / "index.html").write_text(LANDING.replace("__VERSION__", html.escape(version)).replace("__PKG__", name)
+    landing = LANDING
+    if card:                                      # (the card build: its installer beside the other)
+        landing = landing.replace('''  <a href="samples/">''', '''  <a href="install/card/"><strong>Install the card build</strong><span>For an FM-1 with an m-card: samples play from the card, and your projects can be bigger.</span></a>
+  <a href="samples/">''', 1)
+    (out / "index.html").write_text(landing.replace("__VERSION__", html.escape(version)).replace("__PKG__", name)
                                     .replace("__REPO__", REPO).replace("__THREADS__", threads), encoding="utf-8")
     (out / "manual").mkdir()
     subprocess.run([sys.executable, str(SRC / "tools" / "make_manual.py"), str(SRC / "docs" / "MANUAL.md"),
@@ -373,9 +414,12 @@ def main(pkg, version, out):
         (SRC / "app" / "web" / "backup" / "extras.js").read_text(encoding="utf-8") + "};\n", encoding="utf-8")
     # the screen reader's words files (fm1-reader): every one ever made, for the devices that point at them
     shutil.copytree(SRC / "app" / "web" / "words", out / "words")
-    for path, here in (("index.html", ""), ("manual/index.html", "manual/"), ("install/index.html", "install/"),
-                       ("backup/index.html", "backup/"), ("samples/index.html", "samples/"),
-                       ("export/index.html", "export/"), ("emu/index.html", "emu/")):
+    pages = [("index.html", ""), ("manual/index.html", "manual/"), ("install/index.html", "install/"),
+             ("backup/index.html", "backup/"), ("samples/index.html", "samples/"),
+             ("export/index.html", "export/"), ("emu/index.html", "emu/")]
+    if card:
+        pages.append(("install/card/index.html", "install/card/"))
+    for path, here in pages:
         f = out / path
         f.write_text(dress(f.read_text(encoding="utf-8"), here), encoding="utf-8")
     (out / ".nojekyll").write_text("")
@@ -383,6 +427,6 @@ def main(pkg, version, out):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])

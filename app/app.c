@@ -157,6 +157,7 @@ void app_ui_init(void)                              /* boot; again after an upda
 #if LOOM_CARD
     if (plat_sd_start() == 0)                       /* the card: the slots' files (main loop from here: docs/SD.md) */
     {
+        lproj_mount();                              /* (the projects not open: on the card, lproj.c) */
         cse_check();
         clib_scan();
         lcard_boot();                               /* (the project's samples: its table) */
@@ -318,6 +319,10 @@ void app_backup_flush(void) {}
 void app_backup_hold(int on) { store_held = (uint8_t)(on != 0); }
 void app_backup_restored(void)
 {
+#if LOOM_CARD
+    if (lp_card)
+        lp_staged(1);                               /* (the projects it staged on the card: current, lproj.c) */
+#endif
     memset(stored_known, 0, sizeof stored_known);  /* (what project.c knew of the flash is stale) */
     slot_known = 0;
     if (project_load(proj_slot) != 0)

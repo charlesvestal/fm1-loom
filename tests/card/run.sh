@@ -20,4 +20,8 @@ grep -c '  ok' build/card/list.txt | sed 's/^/list.xy: /; s/$/ checks ok/'
 app/build/host/loom-card_host tests/card/lib.xy build/card > build/card/lib.txt 2>&1 || { cat build/card/lib.txt; exit 1; }
 if grep -q FAIL build/card/lib.txt; then grep FAIL build/card/lib.txt; exit 1; fi
 grep -c "  ok" build/card/lib.txt | sed "s/^/lib.xy: /; s/$/ checks ok/"
+"$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
+app/build/host/loom-card_host tests/card/proj.xy build/card > build/card/proj.txt 2>&1 || { cat build/card/proj.txt; exit 1; }
+if grep -q FAIL build/card/proj.txt; then grep FAIL build/card/proj.txt; exit 1; fi
+grep -c "  ok" build/card/proj.txt | sed "s/^/proj.xy: /; s/$/ checks ok/"
 echo "card: ok"

@@ -81,6 +81,10 @@ jobs:
         mkdir -p build/release-assets
         if [[ "$GITHUB_REF" == refs/tags/* ]]; then
           version=${GITHUB_REF_NAME#v}
+          # the card build first (an FM-1 with an m-card: docs/card/STREAMING.md); it leaves firmware.json as it was
+          ./build.sh --card --release "$version"
+          cp "app/build/loom-card-$version.fwsc" "app/build/loom-card-$version-res.bin" build/release-assets/
+          cp app/build/loom-card.bin "build/release-assets/loom-card-$version-app.bin"
           ./build.sh --release "$version"
           cp "app/build/loom-$version.fwsc" build/release-assets/
           cp "app/build/loom-$version-res.bin" build/release-assets/   # (the 909 cymbals: the installer writes them)
@@ -89,6 +93,9 @@ jobs:
           ./build.sh --rfm1 --release "$version"
           cp "app/build/loom-$version.rfm1" build/release-assets/
         else
+          ./build.sh --card
+          cp app/build/loom-card.fwsc app/build/loom-card-res.bin build/release-assets/
+          cp app/build/loom-card.bin build/release-assets/loom-card-app.bin
           ./build.sh
           cp app/build/loom.fwsc build/release-assets/
           cp app/build/loom-res.bin build/release-assets/
@@ -103,6 +110,9 @@ jobs:
         # (the update-path check flashes the last package over an older one: it needs app/build/loom.fwsc)
         [ -f app/build/loom.fwsc ] || ./build.sh
         sh tests/run_tests.sh
+        # the card build in the simulator, on a FAT image (mtools)
+        sudo apt-get install -y -qq mtools
+        sh tests/card/run.sh
       packages: build/release-assets/*
 
   verify:

@@ -16,6 +16,10 @@
  *   bpm N                        the project's tempo (a decimal allowed: 0.1 BPM steps)
  *   projnew                      a new project (Setup's NEW PROJECT)
  *   projsave SLOT [NAME]         the project saved into slot SLOT (1..3), named NAME ('_' for a space) if given
+ *   projpick SLOT                GLO's list: project SLOT's row picked (opened, or a new one asked; the card build: refused
+ *                                when it is on the card and the card is out)
+ *   cardout, cardin              (the card build) started without the card, then with it again; expect projat P WHERE: 0
+ *                                nowhere, 1 the flash, 2 the card, 3 both, 4 out of reach (lproj.c)
  *   storesave FILE, storeload FILE   the simulated flash's store to a file, and back (an old build's projects)
  *   cores N                      the second core on (1) or off (0): its job then runs in place
  *   passkey N                    a Bluetooth pairing waits for code N (the header shows it; -1 none)
@@ -920,6 +924,20 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             found |= smp_cs[i].src == want;
         printf("%s cardcopy %s %s\n", found ? "  ok" : "FAIL", a, b);
         host_fails += !found;
+        return 1;
+    }
+    if (!strcmp(what, "projat")) {                  /* expect projat P WHERE: project P's place, 0 none, 1 the flash,
+                                                     * 2 the card, 3 both, 4 out of reach (the card out: project_away) */
+        const int s = atoi(a) - 1;
+        int w = 0;
+        if (s >= 0 && s < NPROJ) {
+            char p[LP_NAME];
+            FILINFO fi;
+            lp_name(p, s, 0, 0);
+            w = project_away(s) ? 4 : lp_in_flash(s) | (lp_card && f_stat(p, &fi) == FR_OK) << 1;
+        }
+        printf("%s projat %s: %d\n", w == atoi(b) ? "  ok" : "FAIL", a, w);
+        host_fails += w != atoi(b);
         return 1;
     }
     if (!strcmp(what, "cardpacked")) {              /* expect cardpacked S 0|1: user slot S plays a DD4 file (its packed copy) */
@@ -2396,6 +2414,20 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         } else
             cse_gone();
         run_ms(1);
+    } else if (!strcmp(cmd, "cardout")) {           /* cardout: the FM-1 started without its card (its samples silent,
+                                                     * the projects only on it out of reach) */
+        lp_card = 0;
+        cse_gone();
+        slot_known = 0;
+        run_ms(1);
+    } else if (!strcmp(cmd, "cardin")) {            /* cardin: started again with the card in (as at boot) */
+        if (plat_sd_start() == 0) {
+            lproj_mount();
+            cse_check();
+            clib_scan();
+            lcard_boot();
+        }
+        run_ms(1);
     } else if (!strcmp(cmd, "cardscan")) {          /* cardscan: the flash's entries read again (as at boot) */
         cse_scan();
         run_ms(1);
@@ -2580,6 +2612,10 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         set_tempo_x10((int)(atof(a) * 10.0 + 0.5));     /* the project's tempo (saved with it), as SELECT turns it */
     else if (!strcmp(cmd, "projnew"))              /* as Setup's NEW PROJECT */
         do_new_proj();
+    else if (!strcmp(cmd, "projpick")) {           /* projpick SLOT: GLO's list, project SLOT's row picked */
+        act_project(atoi(a) - 1);
+        run_ms(1);
+    }
     else if (!strcmp(cmd, "projload")) {           /* projload SLOT: project SLOT (1..) loaded, as LOAD does */
         ui.ask_arg = (uint8_t)(atoi(a) - 1);
         do_load_proj();

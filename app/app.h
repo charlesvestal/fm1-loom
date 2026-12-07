@@ -54,12 +54,17 @@ enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPROJ * PROJ_NOB
 #define APP_STORE_POOL
 #if FM1B_SD
 /* the card build (docs/card/STREAMING.md; tools/card_conf.py): the app area to 0xA1000, the pool the 10 sectors after
- * it (slot 1, the working copy, and the user presets: the other projects are files on the card; 0x9F000 and 12 until
+ * it (the open project and the user presets: the other projects are files on the card, lproj.c; 0x9F000 and 12 until
  * 2026-12-06, 0xA0000 and 11 until 2026-12-07 (fm1-base's card samples): each time a sector more for the card's code,
  * its pool read afresh, back up first). The objects keep
  * their numbers, so either build reads what the other left as what it is; what the standard build kept in
  * 0x97000..0x9EFFF is the card build's code (back up first: the installer asks) */
 #define LOOM_CARD 1
+#define APP_BACKUP_ELSEWHERE                     /* backup and restore: the projects not open are files on the card (lproj.c) */
+void lproj_mount(void);                          /* the card read: its projects (lproj.c) */
+int app_backup_get(uint32_t obj, uint32_t *len, uint32_t *crc);
+int app_backup_read(uint32_t obj, uint32_t off, void *dst, uint32_t n);
+int app_backup_put(uint32_t obj, const void *src, uint32_t len);
 #define APP_LOOP                                 /* app_loop: the card streams' pump (fm1-base cards cs_pump), every pass */
 int card_streaming(void);                        /* a card sample sounding (app.c) */
 /* the card's sample folder and the project's samples (lcard.c, on fm1-base's card samples: base/docs/CARD-SAMPLES.md) */
@@ -320,6 +325,7 @@ int kit_put(int k, const uint8_t *src, uint32_t fmt, uint32_t len);   /* KIT_PUT
 int kit_load(int slot, uint8_t *img);  /* img: KIT_LEN bytes; 0 = the slot holds a kit, 1 = one saved before presets
                                         * format 10 (its keys past the sample model: a development build's, keys_fix) */
 int kit_save(int slot, const uint8_t *img);   /* 0 = saved (the user presets with it, as they are) */
+int project_away(int slot);              /* the card build: a project only on the card, the card out (lproj.c) */
 extern uint8_t proj_slot;               /* the slot loaded */
 
 void project_defaults(void);

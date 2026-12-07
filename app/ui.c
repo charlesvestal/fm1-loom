@@ -4644,8 +4644,13 @@ static void do_save_slot(void)
         say("SAVED", t);
     }
 }
+static void say_card_needed(void) { say_no("CARD NEEDED", "restart with it in"); }
 static void act_save_slot(int slot)
 {
+    if (project_away(slot)) {                    /* (the card build: on the card, which is out) */
+        say_card_needed();
+        return;
+    }
     ui.ask_arg = (uint8_t)slot;
     if (project_exists(slot) && slot != proj_slot) {
         char q[32];
@@ -4725,7 +4730,7 @@ static void new_proj(int slot)                   /* slot < 0: the first free one
         proj_slot = (uint8_t)slot;
     else
         for (int s = NPROJ - 1; s >= 0; s--)
-            if (!project_exists(s))
+            if (!project_exists(s) && !project_away(s))
                 proj_slot = (uint8_t)s;
     if (proj_slot < NPROJ) {
         char t[16];
@@ -4743,6 +4748,10 @@ static void act_project(int slot)
     char q[32];
     if (slot == proj_slot)
         return;
+    if (project_away(slot)) {
+        say_card_needed();
+        return;
+    }
     ui.ask_arg = (uint8_t)slot;
     if (!project_exists(slot)) {
         s_cat(num_s((uint32_t)slot + 1u, s_cat(q, "NEW PROJECT IN PROJ ")), "?");

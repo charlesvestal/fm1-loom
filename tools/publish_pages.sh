@@ -11,10 +11,12 @@ V="${1:?usage: tools/publish_pages.sh VERSION}"
 PY="${PYTHON:-python3}"
 PKG="app/build/loom-$V.fwsc"
 [ -f "$PKG" ] || { echo "no $PKG: run ./build.sh --release $V first"; exit 1; }
+CARD="app/build/loom-card-$V.fwsc"                 # the card build's (install/card/): every release has one
+[ -f "$CARD" ] || { echo "no $CARD: run ./build.sh --card --release $V first"; exit 1; }
 PYTHON="$PY" sh build.sh --web --release "$V"
 node tests/host/emu_test.mjs app/build/emu/app.wasm
 node tests/host/emu_page_test.mjs app/build/emu
-"$PY" tools/make_pages.py "$PKG" "$V" build/pages
+"$PY" tools/make_pages.py "$PKG" "$V" build/pages "$CARD"
 if [ -n "${SITE_PASSWORD:-}" ]; then
     SALT="$(openssl rand -hex 16)"
     (cd build/pages && find . -name '*.html' | while read -r f; do
