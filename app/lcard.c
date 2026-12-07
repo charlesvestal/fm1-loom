@@ -38,6 +38,7 @@ void app_card_slot(int j)
     }
     t.rate = (uint16_t)e->src.rate;
     t.root = e->root;
+    t.ncut = e->src.ncut;                         /* (its cue markers: the sample's own slices, smp_card_cuts) */
     t.adp = (const uint8_t *)c;
     memcpy(t.name, e->name, SMP_NAME);
     t.name[SMP_NAME - 1] = 0;

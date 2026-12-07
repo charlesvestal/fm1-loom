@@ -456,6 +456,15 @@ uint8_t smp_check(const smp_t *s)
     h = chk(chk(chk(chk(h, s->n), s->rate), s->root), s->bars);
     return (uint8_t)(h >> 24);
 }
+const uint8_t *smp_card_cuts(const smp_t *s)
+{
+#if FM1B_SD
+    return ((const cs_ent_t *)(const void *)s->adp2)->src.cut;
+#else
+    (void)s;
+    return 0;
+#endif
+}
 int smp_from(const smp_t *s, const uint8_t *trk)
 {
     if (trk && trk[1] == smp_check(s) && cuts_valid(smp_pts(s, trk, CUTS_TRK), s->n))

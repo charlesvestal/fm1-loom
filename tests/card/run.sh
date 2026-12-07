@@ -58,6 +58,13 @@ FM1B_SD_IMAGE=build/gen/blank.img app/build/host/loom-card_host tests/card/fresh
     || { cat build/card/fresh.txt; exit 1; }
 if grep -q FAIL build/card/fresh.txt; then grep FAIL build/card/fresh.txt; exit 1; fi
 grep -c "  ok" build/card/fresh.txt | sed "s/^/fresh.xy: /; s/$/ checks ok/"
+# custom slices on a card sample: the track's own edits, their starts kept in flash (tests/card/slices.xy)
+"$PY" tests/card/make_image.py build/gen/card.img
+"$PY" -c "import sys; sys.path[:0] = ['tools', 'tests/card']; import make_image
+make_image.wav('build/card/marked.wav', 44100, 1, 16, 88200, (330.0,), cues=(66150, 22050, 44100))"   # (cue markers, out of order)
+app/build/host/loom-card_host tests/card/slices.xy build/card > build/card/slices.txt 2>&1 || { cat build/card/slices.txt; exit 1; }
+if grep -q FAIL build/card/slices.txt; then grep FAIL build/card/slices.txt; exit 1; fi
+grep -c "  ok" build/card/slices.txt | sed "s/^/slices.xy: /; s/$/ checks ok/"
 # the card samples page in Chrome against this simulator (skipped without Playwright)
 if command -v node >/dev/null; then
     node tests/host/card_samples_page.mjs app/build/host/loom-card_host "$PY" > build/card/page.txt 2>&1 || { cat build/card/page.txt; exit 1; }

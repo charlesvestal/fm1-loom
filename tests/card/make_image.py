@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import factory_files
 
-def wav(path, rate, ch, bits, frames, freqs, fmt=1, smpl=None):
+def wav(path, rate, ch, bits, frames, freqs, fmt=1, smpl=None, cues=()):
     bpf = ch * bits // 8
     data = bytearray()
     for i in range(frames):
@@ -25,6 +25,10 @@ def wav(path, rate, ch, bits, frames, freqs, fmt=1, smpl=None):
         ls, le = smpl
         chunks += struct.pack('<4sI9I', b'smpl', 36 + 24, 0, 0, 0, 60, 0, 0, 0, 1, 0)
         chunks += struct.pack('<6I', 0, 0, ls, le - 1, 0, 0)
+    if cues:                                  # (markers, as an audio editor writes them: a slice from each)
+        chunks += struct.pack('<4sII', b'cue ', 4 + 24 * len(cues), len(cues))
+        for i, c in enumerate(cues):
+            chunks += struct.pack('<II4sIII', i + 1, c, b'data', 0, 0, c)
     chunks += struct.pack('<4sI', b'data', len(data)) + data
     with open(path, 'wb') as f:
         f.write(b'RIFF' + struct.pack('<I', 4 + len(chunks)) + b'WAVE' + chunks)

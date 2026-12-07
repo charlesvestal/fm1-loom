@@ -128,6 +128,7 @@ uint8_t smp_check(const smp_t *s);               /* a hash of its name, length, 
  * valid for it, else the sample's, else none (SL_NONE even slices). The one rule, for the voices and the pages */
 enum { CUTS_EVEN, CUTS_SMP, CUTS_TRK };
 int smp_from(const smp_t *s, const uint8_t *trk);
+const uint8_t *smp_card_cuts(const smp_t *s);   /* a card sample's own points (its entry's: cstream.h cs_src_t cut) */
 static inline smp_pts_t smp_pts(const smp_t *s, const uint8_t *trk, int from)
 {
     smp_pts_t p = {0, 0};
@@ -135,7 +136,7 @@ static inline smp_pts_t smp_pts(const smp_t *s, const uint8_t *trk, int from)
         p.p = trk;
         p.n = trk[0];
     } else if (from == CUTS_SMP && s->ncut) {
-        p.p = smp_cuts(s->ck, s->ncut);
+        p.p = s->ck ? smp_cuts(s->ck, s->ncut) : smp_card_cuts(s);   /* (a card sample: its file's cue markers) */
         p.n = s->ncut;
     }
     return p;

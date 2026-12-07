@@ -1,0 +1,68 @@
+# custom slices on a card sample: a WAV's cue markers are its own slices (marked.wav: 2 s, markers at 1/4, 3/4 and 1/2,
+# out of order), and the Slices page's edits (the simulator's cuts command) on pad.wav (3 s stereo, slot 1), which
+# on a slice track has no points of its own, so custom plays 8 even ones; a split makes the track's own; the keys play
+# them, and the slice starts kept in flash follow the edit (each new start kept, so it starts from flash, not dry)
+sd build/gen/card.img
+cardcheck boot
+wait 300
+projnew
+wait 300
+cardload 1 /samples/pad.wav
+wait 300
+spin ALGO 2
+expect trk 3
+param 3 0 7
+param 3 1 17
+expect cardval 3 1 pad
+param 3 2 4
+param 3 3 64
+param 3 4 127
+expect cuts 3 8
+expect cutsrc 3 even
+expect cut 3 2 16537
+wait 2500
+expect cardcuts 1 7+
+# slice 3 split: nine, the track's own; slice 4 is the new half
+cuts 3 add 3
+expect cutedit ok
+expect cuts 3 9
+expect cutsrc 3 track
+expect cut 3 4 41343
+wait 2500
+expect cardcuts 1 8+
+# its start kept: the new slice starts from flash
+cardstat_reset
+tap EDIT
+key w0 down
+wait 150
+key w0 up
+key w1 down
+wait 150
+key w1 up
+key w2 down
+wait 150
+key w2 up
+key w3 down
+wait 150
+key w3 up
+wait 400
+cardstreams
+expect carddrysum 0
+# a start moved: kept again where it is now
+cuts 3 move 4 20
+expect cutedit ok
+wait 2500
+expect cardcuts 1 8+
+# a WAV's cue markers: the sample's own slices, 4 (slice 1 at its start), each starting where its marker is
+fput build/card/marked.wav /samples/marked.wav
+cardload 2 /samples/marked.wav
+wait 300
+param 3 1 18
+expect cardval 3 1 marked
+expect cuts 3 4
+expect cutsrc 3 sample
+expect cut 3 2 22050
+expect cut 3 3 44100
+expect cut 3 4 66150
+wait 2500
+expect cardcuts 2 3+
