@@ -436,3 +436,23 @@ play 5 63 on
 wait 60
 play 5 63 off
 expect cardplaying 2
+# the 909 cymbals in the card build: packed files on the card (FACTORY/9hh.csp, 9ride.csp, 9crash.csp), loaded whole
+# into the flash while a kit has a 909 cymbal model (app/lcard.c LC_909), played in place (dsp/d909.c d9d_to). Kit key
+# 11 as the 909 ride (DM_909RIDE 28): silent until its file is in, then it rings
+wait 2000
+track 1
+expect trk 1
+param 1 d11.model 28
+param 1 d11.k1 64
+param 1 d11.k2 64
+param 1 d11.k3 0
+param 1 d11.k4 0
+wait 1500
+peakreset
+wav card_909ride.wav
+key b10 down
+wait 100
+key b10 up
+wait 900
+wavstop
+expect peak_db_min -45

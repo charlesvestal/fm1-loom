@@ -53,8 +53,9 @@ enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPROJ * PROJ_NOB
  * sectors, 88 KB) are then free for the 909 samples' resource region */
 #define APP_STORE_POOL
 #if FM1B_SD
-/* the card build (docs/card/STREAMING.md; tools/card_conf.py): the app area to 0xA1000, the pool the 10 sectors after
- * it (the open project and the user presets: the other projects are files on the card, lproj.c; 0x9F000 and 12 until
+/* the card build (docs/card/STREAMING.md; tools/card_conf.py): the app area to 0xB3000, the resource region's 4
+ * sectors after it, then the pool's 10 (0xB7000; 0xA1000 until 2026-12-07 evening, when the 909 cymbals moved to the
+ * card: tools/factory_files.py, dsp/d909.c) (the open project and the user presets: the other projects are files on the card, lproj.c; 0x9F000 and 12 until
  * 2026-12-06, 0xA0000 and 11 until 2026-12-07 (fm1-base's card samples): each time a sector more for the card's code,
  * its pool read afresh, back up first). The objects keep
  * their numbers, so either build reads what the other left as what it is; what the standard build kept in
@@ -75,7 +76,7 @@ static void lcard_saved(int slot);                      /* ... saved */
 static void lcard_keep(int g, int trk);                 /* a preset (g) or a kit (NUSER_PRESETS + k) saved from trk */
 static void lcard_bring(int g, int trk);                /* ... loaded on trk */
 const char *card_pick_name(int trk, int p);      /* the file the sample knob shows while it turns (ui.c), or 0 */
-#define APP_STORE_POOL_BASE 0xA1000u
+#define APP_STORE_POOL_BASE 0xB7000u
 #define APP_STORE_POOL_N 10u
 #define APP_STORE_POOL_OLD 10u
 #else
@@ -90,8 +91,14 @@ const char *card_pick_name(int trk, int p);      /* the file the sample knob sho
  * PROJ_STREAM, 4 bytes): nothing to keep, so not moved into the pool (a stream object holds data after the word) */
 /* the resource region (fm1-base device/res.c; fm1.toml resources): the 909 cymbals' samples (tools/gen_909res.py), in
  * the sectors the pool freed */
+#if !FM1B_SD                                     /* (the first: base/tools/build.py reads it) */
 #define APP_RES_BASE 0xAB000u
 #define APP_RES_SECTORS 22u
+#else                                            /* the card build: the wavetables and the large letters only (16 KB;
+                                                  * tools/card_conf.py resources_base says it) */
+#define APP_RES_BASE 0xB3000u
+#define APP_RES_SECTORS 4u
+#endif
 #define APP_STORE_POOL_EMPTY(obj, p, n) \
     ((n) == 4u && ((obj) - OBJ_PROJ0) % PROJ_NOBJ >= 2u && (p)[0] == 2u && !(p)[1] && !(p)[2] && !(p)[3])
 

@@ -5158,9 +5158,11 @@ static void pic_voile(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
  * the rest faint, the loop's ends marked; its name, root and the mode above */
 #if FM1B_SD
 #include "cards/cards.h"                             /* (a card sample's entry, its outline, its copies to come) */
-static int smp_preparing(int idx) { return idx >= smp_factory() && cse_preparing(idx - smp_factory()); }
+static int smp_preparing(int idx) { return idx >= smp_factory() ? cse_preparing(idx - smp_factory()) : 0; }   /* (1 + percent) */
+static void prep_s(char *b, int prep) { s_cat(num_s((uint32_t)(prep - 1), s_cat(b, "preparing ")), "%"); }
 #else
 static int smp_preparing(int idx) { (void)idx; return 0; }
+static void prep_s(char *b, int prep) { (void)b; (void)prep; }
 #endif
 static int8_t smp_col_lo[200], smp_col_hi[200];
 static int smp_col_for = -1;
@@ -5259,7 +5261,11 @@ static void pic_sample(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8
     e = s_cat(e, ", root ");
     e = note_name(sm->root, e);
     {   /* (the mode at the right; while a card sample's copies for high notes are made, that instead) */
-        const char *r = smp_preparing(idx) ? "Preparing sample" : MODE_ARROW[mode];
+        const int prep = smp_preparing(idx);
+        char pr[16];
+        if (prep)                                /* "preparing 40%" */
+            prep_s(pr, prep);
+        const char *r = prep ? pr : MODE_ARROW[mode];
         const int32_t rw = text_w(&FONT_XS, r);
         text_fit(x0, y0 + 2, &FONT_XS, t, w - (rw > 66 ? rw + 4 : 70), K_TEXT);
         text_r(x0 + w, y0 + 2, &FONT_XS, r, K_DIM);
@@ -5671,9 +5677,12 @@ static void pic_slice(int32_t x0, int32_t y0, int32_t h, const uint8_t *p, const
         return;
     }
     e = s_cat(t, sm->name);
+    const int prep = smp_preparing(v->idx);
     if (page) {
         if (v->from == CUTS_TRK)
             s_cat(e, ", edited");
+    } else if (prep) {                               /* (its copies being made: its picture comes with them) */
+        prep_s(s_cat(e, ", "), prep);
     } else if (sm->bars) {
         e = num_s(sm->bars, s_cat(e, ", "));
         e = s_cat(e, sm->bars > 1 ? " bars" : " bar");
@@ -5869,7 +5878,7 @@ static void draw_engine(void)
                               (uint32_t)ui.page << 16);
     if (eg == EG_SAMPLE || eg == EG_SLICE || eg == EG_TULLE)   /* (the bank: an upload changes what the picture shows) */
         h = hash_u(h, (uint32_t)smp_user_count() << 16 ^ smp_user_bytes());
-    if (eg == EG_SAMPLE)                             /* (a card sample's copies being made: said at the right) */
+    if (eg == EG_SAMPLE || eg == EG_SLICE)           /* (a card sample's copies being made: said in its line) */
         h = hash_u(h, (uint32_t)smp_preparing(smp_index(p)));
     if (eg == EG_TULLE) {                            /* (its Sub page's spray and scan are drawn; its grains, live) */
         h = hash_u(h, (uint32_t)p[TP_X1] | (uint32_t)p[TP_X2] << 8);

@@ -275,6 +275,9 @@ def factory_files(out):
         ff.wav(f, x, rate, root, loop)
         b = f.read_bytes()
         index.append({"name": f.name, "size": len(b), "crc": zlib.crc32(b)})
+    for name, b in ff.cymbals():                 # (the 909 cymbals, packed: app/lcard.c LC_909)
+        (d / name).write_bytes(b)
+        index.append({"name": name, "size": len(b), "crc": zlib.crc32(b)})
     (d / "index.json").write_text(json.dumps(index), encoding="utf-8")
 
 

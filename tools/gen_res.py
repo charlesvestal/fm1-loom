@@ -10,6 +10,7 @@ payload's start), u32 length; the sections, each 4-aligned. Deterministic: the s
 
   gen_res.py OUT.bin
 """
+import os
 import struct
 import sys
 from pathlib import Path
@@ -26,8 +27,8 @@ def tag(s): return struct.unpack("<I", s.encode())[0]
 
 
 def payload():
-    sections = [("N9S1", gen_909res.payload()), ("LFL1", gen_font.in_region()),
-                ("WTB1", gen_wavetables.in_region())]
+    sections = [("N9S1", gen_909res.payload())] if os.environ.get("LOOM_CARD") != "1" else []   # (the card build:
+    sections += [("LFL1", gen_font.in_region()), ("WTB1", gen_wavetables.in_region())]           # files on the card)
     head = 8 + 12 * len(sections)
     out, at, table = b"", head, b""
     for t, b in sections:
@@ -44,7 +45,8 @@ def main(argv):
     p = payload()
     Path(argv[1]).parent.mkdir(parents=True, exist_ok=True)
     Path(argv[1]).write_bytes(p)
-    print(f"  ok    the resource region: {len(p)} B (the 909 cymbals, the biggest letters, jacquard's wavetables)")
+    what = "the biggest letters, jacquard's wavetables"
+    print(f"  ok    the resource region: {len(p)} B ({what if os.environ.get('LOOM_CARD') == '1' else 'the 909 cymbals, ' + what})")
 
 
 if __name__ == "__main__":

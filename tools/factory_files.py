@@ -37,7 +37,34 @@ def main():
     for name, x, rate, root, loop in files():
         wav(out / f"{name}.wav", x, rate, root, loop)
         total += 44 + 2 * len(x)
-    print(f"factory files: {len(gen_samples.names())} in {out}, {total // 1024} KB")
+    for name, b in cymbals():
+        (out / name).write_bytes(b)
+        total += len(b)
+    print(f"factory files: {len(gen_samples.names())} and the 909 cymbals in {out}, {total // 1024} KB")
+
+
+CYMBALS = ["hh", "ride", "crash"]                 # (app/lcard.c LC_909: the rows after the factory set, in this order)
+
+
+def cymbals():
+    """the 909 cymbals (app/samples/909, as gen_909res.py reads them) as packed card files, 9hh.csp ..: kept whole in the
+    sample cache while a kit plays them (dsp/d909.c reads them in place)"""
+    import gen_909res, re, subprocess, tempfile
+    here = Path(__file__).resolve().parent
+    cards = here.parent / "base" / "lib" / "cards"
+    with tempfile.TemporaryDirectory() as d:
+        src = (cards / "cstream.c").read_text()
+        lut = re.search(r"cs_dd4_lut\[64\]\[16\] = \{(.*?)\n\};", src, re.S).group(1)
+        Path(d, "lut.inc").write_text(lut)
+        exe = Path(d, "pack_csp")
+        subprocess.run(["cc", "-O2", "-I", d, "-I", str(cards), "-o", str(exe), str(here / "pack_csp.c")], check=True)
+        out = []
+        for n in CYMBALS:
+            x = gen_909res.read16(gen_909res.SRC / f"{n}.wav")
+            r = subprocess.run([str(exe), "44100", "60"], input=struct.pack(f"<{len(x)}h", *x), capture_output=True,
+                               check=True)
+            out.append((f"9{n}.csp", r.stdout))
+        return out
 
 
 if __name__ == "__main__":

@@ -300,10 +300,13 @@ static float d9_len(float ms, float lscale, int flags)   /* a decay with the kit
 #define D9S_BLOCK_B 21u                        /* an exponent byte, 32 codes of 5 bits */
 enum { D9S_HH, D9S_RIDE, D9S_CRASH, ND9S };
 const uint8_t *(*d909_res_get)(uint32_t *len);
+const uint8_t *(*d909_card_get)(int s, uint32_t *len);
 static uint32_t d9s_rd32(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 static const uint8_t *d9s_find(int s, uint32_t *n)   /* sample s's blocks and length, 0 when absent */
 {
     uint32_t len = 0, off, cnt;
+    if (d909_card_get)
+        return d909_card_get(s, n);
     const uint8_t *p = d909_res_get ? d909_res_get(&len) : 0;
     *n = 0;
     if (!p || len < 8u + 8u * ND9S || d9s_rd32(p) != D9S_MAGIC || (p[6] | p[7] << 8) != D9S_BLOCK)
@@ -342,6 +345,69 @@ static inline float d9s_at(const uint8_t *blk, uint32_t i)   /* sample i, -1 .. 
     const uint32_t bit = (i & 31u) * 5u, c = ((uint32_t)b[1 + (bit >> 3)] | (uint32_t)b[2 + (bit >> 3)] << 8) >> (bit & 7u);
     return (float)((int32_t)(c & 31u) - 16) * d9s_step[b[0] & 31u];
 }
+#if FM1B_SD
+/* a packed sample (DDPCM 4-bit, mono, as the card store keeps it: base/lib/cards cstream.h): blocks of 32 samples, 18
+ * bytes each, 28 to a 512-byte sector. Decoded forward, a sample at a time: the voice keeps the last two */
+extern const int16_t cs_dd4_lut[64][16];
+static inline const uint8_t *d9d_block(const uint8_t *p, uint32_t i) { return p + i / 896u * 512u + (i % 896u >> 5) * 18u; }
+static void d9d_to(d909_t *v, uint32_t i)            /* the decoder at sample i: s1 it, pv the one before (i > 0) */
+{
+    uint32_t k = v->smp.dk;
+    if (i < k || i - k > 64u) {                     /* (back, or far: from the block before i) */
+        k = (i ? i - 1u : 0u) & ~31u;
+        const uint8_t *b = d9d_block(v->smp.blk, k);
+        v->smp.s1 = v->smp.pv = (int16_t)(b[0] | b[1] << 8);
+    }
+    int s1 = v->smp.s1, pv = v->smp.pv;
+    while (k < i) {
+        k++;
+        const uint8_t *b = d9d_block(v->smp.blk, k);
+        if (!(k & 31u)) {                                /* a block's first sample: as it is kept */
+            pv = s1;
+            s1 = (int16_t)(b[0] | b[1] << 8);
+            continue;
+        }
+        const uint32_t q = k & 31u;
+        const int code = q == 1u ? b[2] & 15 : q & 1u ? b[2 + (q >> 1)] & 15 : b[2 + (q >> 1)] >> 4;
+        const int s2 = q == 1u ? s1 : pv;
+        const int p = b[2] >> 4 & 1 ? 2 * s1 - s2 : s1;
+        int y = p + cs_dd4_lut[((b[0] << 3) & 0x38) | (b[2] >> 5)][code];
+        pv = s1;
+        s1 = y > 32767 ? 32767 : y < -32768 ? -32768 : y;
+    }
+    v->smp.dk = k;
+    v->smp.s1 = (int16_t)s1;
+    v->smp.pv = (int16_t)pv;
+}
+static inline float d9v_at(d909_t *v, uint32_t i)    /* sample i, -1 .. 1 */
+{
+    if (!v->smp.dd)
+        return d9s_at(v->smp.blk, i);
+    d9d_to(v, i);
+    return (float)v->smp.s1 * (1.0f / 32768.0f);
+}
+static inline void d9v_pair(d909_t *v, uint32_t i, uint32_t len, float *a, float *b)   /* samples i and i + 1 (0 past) */
+{
+    if (!v->smp.dd) {
+        *a = d9s_at(v->smp.blk, i);
+        *b = i + 1u < len ? d9s_at(v->smp.blk, i + 1u) : 0.0f;
+    } else if (i + 1u < len) {
+        d9d_to(v, i + 1u);
+        *a = (float)v->smp.pv * (1.0f / 32768.0f);
+        *b = (float)v->smp.s1 * (1.0f / 32768.0f);
+    } else {
+        *a = d9v_at(v, i);
+        *b = 0.0f;
+    }
+}
+#else
+#define d9v_at(v, i) d9s_at((v)->smp.blk, (i))
+static inline void d9v_pair(d909_t *v, uint32_t i, uint32_t len, float *a, float *b)
+{
+    *a = d9s_at(v->smp.blk, i);
+    *b = i + 1u < len ? d9s_at(v->smp.blk, i + 1u) : 0.0f;
+}
+#endif
 
 /* ---- the hits (drum909.c drum909_trigger and the voices' *_trigger, with drum909_init's panels) ---- */
 void d909_start(d909_t *v, int which, const float *k, float semi, float lscale, int flags, uint32_t seed)
@@ -453,6 +519,8 @@ void d909_start(d909_t *v, int which, const float *k, float semi, float lscale, 
         d9_shape_prep(&v->shape, drive, pot_list(k[3], 7));
         v->smp.pre = 1.0f + drive * 0.5f;
         v->smp.blk = d9s_find(SAMPLE[c], &v->smp.len);
+        v->smp.dd = d909_card_get != 0;
+        v->smp.dk = 0xFFFFFFFFu;                      /* (the decoder starts afresh) */
         v->smp.inc = (uint32_t)rate;
         v->smp.incf = (uint32_t)((rate - (float)v->smp.inc) * 4294967296.0f);
         d9_env_set(&v->smp.out, LEVEL[c] / 127.0f * 1.35f);
@@ -635,7 +703,6 @@ static void render_clap(d909_t *v, float *out, int m)
 static void render_smp(d909_t *v, float *out, int m)
 {
     int i;
-    const uint8_t *blk = v->smp.blk;
     const uint32_t len = v->smp.len;
     const float g = v->out_gain, pre = v->smp.pre;
     if (v->smp.pos >= len && v->shape.type != 6) {   /* past the sample's end (after Optimist 537fbf00): the shape's */
@@ -651,7 +718,7 @@ static void render_smp(d909_t *v, float *out, int m)
         for (i = 0; i < m; ++i) {
             float y = 0.0f;
             if (p < len) {
-                y = d9s_at(blk, p);
+                y = d9v_at(v, p);
                 p += inc;
             }
             y *= d9_env_tick(&v->smp.out);
@@ -663,7 +730,8 @@ static void render_smp(d909_t *v, float *out, int m)
     for (i = 0; i < m; ++i) {
         float y = 0.0f;
         if (v->smp.pos < len) {                       /* linear, as 9W9's playbackRate */
-            const float a = d9s_at(blk, v->smp.pos), b = v->smp.pos + 1u < len ? d9s_at(blk, v->smp.pos + 1u) : 0.0f;
+            float a, b;
+            d9v_pair(v, v->smp.pos, len, &a, &b);
             const uint32_t f2 = v->smp.frac + v->smp.incf;
             y = a + (b - a) * ((float)v->smp.frac * (1.0f / 4294967296.0f));
             v->smp.pos += v->smp.inc + (f2 < v->smp.frac);

@@ -73,6 +73,9 @@ typedef struct {
         struct {                      /* the sampler (9W9's render_sampler): its sample's blocks, read in place */
             const uint8_t *blk;
             uint32_t len, pos, frac, inc, incf;
+            uint32_t dk;              /* (a packed sample, d909_card_get's: the sample s1 is, pv the one before it) */
+            int16_t s1, pv;
+            uint8_t dd;               /* 1: blk is a packed sample (DDPCM 4-bit), not the region's blocks */
             d9_env_t out;
             float pre;                /* into the shape: 1 + drive / 2 */
         } smp;
@@ -81,6 +84,9 @@ typedef struct {
 
 /* the resource region's bytes (the app's: plat_res), 0 while the FM-1 does not hold them: the samplers are silent */
 extern const uint8_t *(*d909_res_get)(uint32_t *len);
+/* the card build's: the cymbal s (0 hat, 1 ride, 2 crash) as a packed card sample kept whole in the flash
+ * (DDPCM 4-bit, mono: base/lib/cards cstream.h) and its length, 0 while it is not there; set, it is read instead */
+extern const uint8_t *(*d909_card_get)(int s, uint32_t *len);
 /* the sampler models' samples there: 1 */
 int d909_res_ok(void);
 

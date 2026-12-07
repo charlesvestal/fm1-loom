@@ -46,7 +46,13 @@ void app_card_slot(int j)
     plat_unlock(f0);
 }
 
-_Static_assert(CS_NTAB == SMP_NUSER && CS_NFIX == SMP_NFROWS, "the card's numbers: the user slots, then the factory rows");
+/* the 909 cymbals (tools/factory_files.py CYMBALS: 9hh.csp, 9ride.csp, 9crash.csp): three numbers after the factory
+ * rows that no sample knob reaches, loaded while a kit has a 909 cymbal model, kept whole in the flash (packed: 62 KB
+ * the three) and played in place by dsp/d909.c */
+#define LC_909 (CS_NTAB + SMP_NFROWS)
+#define LC_N909 3
+_Static_assert(CS_NTAB == SMP_NUSER && CS_NFIX == SMP_NFROWS + LC_N909,
+               "the card's numbers: the user slots, the factory rows, the 909 cymbals");
 static int lc_num(int v) { return v < smp_factory() ? CS_NTAB + v : v - smp_factory(); }   /* a sample value's number */
 static int lc_val(int j) { return j >= CS_NTAB ? j - CS_NTAB : smp_factory() + j; }      /* ... and back */
 static void used_bit(uint32_t *m, int v)
@@ -55,13 +61,32 @@ static void used_bit(uint32_t *m, int v)
     if (j >= 0 && j < CS_NSLOT)
         m[j >> 5] |= 1u << (j & 31);
 }
-/* the numbers the project uses: its tracks' sample knobs and their locks */
+/* the 909 cymbal s's packed samples kept whole in the flash and its length, 0 while not (d909.c d909_card_get) */
+static const uint8_t *lcard_909(int s, uint32_t *n)
+{
+    const cs_ent_t *e = s >= 0 && s < LC_N909 ? cse_ent(LC_909 + s) : 0;
+    if (!e || e->src.fmt != CS_DD4 || e->src.ch != 1 || e->head_n < e->src.frames) {
+        *n = 0;
+        return 0;
+    }
+    *n = e->src.frames;
+    return (const uint8_t *)cs_ent_head(e);
+}
+/* the numbers the project uses: its tracks' sample knobs and their locks, and the 909 cymbals its kits play */
 void app_card_used(uint32_t *m)
 {
     for (int t = 0; t < NTRK; t++)
         for (int p = 0; p < NTP; p++)
             if (tp_info_par(p, proj.trk[t].par)->kind == PK_SAMPLE)
                 used_bit(m, proj.trk[t].par[p]);
+    for (int t = 0; t < NTRK; t++)
+        if (proj.trk[t].par[TP_ENGINE] == EG_DRUMLINE)
+            for (int k = 0; k < NDRUM; k++) {
+                const int md = proj.trk[t].par[TP_DRUM(k, DP_MODEL)];
+                const int c = md == DM_909CH || md == DM_909OH ? 0 : md == DM_909RIDE ? 1 : md == DM_909CRASH ? 2 : -1;
+                if (c >= 0)
+                    m[(LC_909 + c) >> 5] |= 1u << ((LC_909 + c) & 31);
+            }
     for (int l = 0; l < NLANE; l++) {
         const lane_t *ln = &pats.lane[l];
         if (ln->used && ln->trk < NTRK && ln->param < NTP && tp_info_par(ln->param, proj.trk[ln->trk].par)->kind == PK_SAMPLE)
@@ -74,7 +99,7 @@ void app_card_used(uint32_t *m)
  * their start knob (as drumline_hit's start, without its random) */
 int app_card_cuts(int j, uint32_t *a, int max)
 {
-    const smp_t *sm = smp_get(lc_val(j));
+    const smp_t *sm = j < LC_909 ? smp_get(lc_val(j)) : 0;
     int na = 0;
     if (!sm || !SMP_CARD(sm))
         return 0;
@@ -121,7 +146,7 @@ static void lcard_fixed(void)
         return;
     memset(used, 0, sizeof used);
     app_card_used(used);
-    for (int i = 0; i < SMP_NFROWS; i++) {
+    for (int i = 0; i < SMP_NFROWS + LC_N909; i++) {
         const int j = CS_NTAB + i;
         if (!(used[j >> 5] & (1u << (j & 31)))) {
             lc_tried &= ~(1u << i);
@@ -130,13 +155,14 @@ static void lcard_fixed(void)
         if (cse_ent(j) || (lc_tried & (1u << i)))
             continue;
         lc_tried |= 1u << i;
-        const char *n = smp_name(i);
+        static const char *const C909[LC_N909] = {"9hh", "9ride", "9crash"};
+        const char *n = i < SMP_NFROWS ? smp_name(i) : C909[i - SMP_NFROWS];
         uint32_t k = 0;
         for (const char *d = LC_FACT_DIR; *d; d++)
             path[k++] = *d;
         for (; *n && k < sizeof path - 5u; n++)
             path[k++] = *n;
-        memcpy(path + k, ".wav", 5);
+        memcpy(path + k, i < SMP_NFROWS ? ".wav" : ".csp", 5);
         cse_load(j, path, 0);
     }
 }

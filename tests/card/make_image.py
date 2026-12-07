@@ -45,6 +45,8 @@ def main(out):
         os.mkdir(fd)
         for name, x, rate, root, loop in FACTORY:
             factory_files.wav(Path(fd) / f'{name}.wav', x, rate, root, loop)
+        for n, b in factory_files.cymbals():   # (the 909 cymbals, packed: app/lcard.c LC_909)
+            (Path(fd) / n).write_bytes(b)
         subprocess.run(['mcopy', '-i', out] + [os.path.join(fd, n) for n in sorted(os.listdir(fd))] +
                        ['::/FM1/FM-1_16/FACTORY/'], check=True)
         for n in ('pad.wav', 'tone24.wav', 'float.wav', 'blip.wav', 'loop.wav', 'hit.wav'):
