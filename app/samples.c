@@ -397,7 +397,8 @@ static int smp_frame(const uint8_t *p, uint32_t n)
                               cs_stat.gap_worst, cs_stat.dry, cs_stat.pumps, (uint32_t)card_streaming(),
                               (uint32_t)plat_xruns(), noring, used, EFX_NB, cs_play_t, cs_play_n, cuts,
                               (uint32_t)(cse_cuts_rc() + 64), (uint32_t)cse_free_sectors(), si.khz, si.crc_errors,
-                              si.retries, si.timeouts, cs_stat.shared, cs_stat.frame_worst};
+                              si.retries, si.timeouts, cs_stat.shared, cs_stat.frame_worst,
+                              si.why[SD_WHY_TOKEN], si.why[SD_WHY_SILENT], si.token};
         rp_byte(sizeof v / sizeof v[0]);
         for (i = 0; i < sizeof v / sizeof v[0]; i++)
             rp_num(v[i], 5);

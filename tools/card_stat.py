@@ -17,7 +17,7 @@ from perf_read import Port, HDR  # noqa: E402
 
 CPARAM, CSTAT = 36, 37
 TICK_US = 24.0                      # plat_cycles: the 24 MHz timer
-NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst"]
+NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst", "why_token", "why_silent", "token"]
 
 
 def ask(port, cmd, args, timeout=3.0):
@@ -54,6 +54,8 @@ def show(s, a=None):
           + (f"  slice starts {s['cuts']} (last write {s['cuts_rc'] - 64}), {s['free']} sectors free" if "cuts" in s else "")
           + (f"  card {s['khz']} kHz, crc errors {s['crc']}, retries {s['retries']}, timeouts {s['timeouts']}" if "khz" in s else "")
           + (f"  shared {d['shared']}" if "shared" in s else "")
+          + (f"  failures: error token {s['why_token']} (last 0x{s['token']:02x}), card silent {s['why_silent']}, "
+             f"other {max(0, s['retries'] - s['crc'] - s['why_token'] - s['why_silent'])}" if "why_token" in s else "")
           + (f"  worst frame {s['frame_worst'] / TICK_US / 1000:.1f} ms"
              if "frame_worst" in s else ""))
 
