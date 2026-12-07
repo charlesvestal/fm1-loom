@@ -5,8 +5,8 @@
 sd build/gen/card.img
 cardcheck boot
 wait 300
-cardload 1 /samples/pad.wav
-cardload 10 /samples/hit.wav
+cardload 1 3:/samples/pad.wav
+cardload 10 3:/samples/hit.wav
 # track 1 the kit: hit.wav (slot 10) on its key b10 (drum 11, a step's note 11); track 5 slices pad.wav in 8
 param 1 d11.model 10
 param 1 d11.k1 26
@@ -29,7 +29,9 @@ step 1 1 1 11 100
 step 1 1 5 11 100
 step 1 1 9 11 100
 step 1 1 13 11 100
+# (pad.wav and hit.wav loaded as their packed copies: ready at once, cse_ready)
 wait 8000
+expect cardslot 1 132300
 expect cardcuts 1 7+
 press PLAY
 wait 100
@@ -90,8 +92,9 @@ wait 2000
 expect cardval 5 1 hit
 expect carddrysum <80000
 expect loop_gap <120
+# (hit.wav: slot 10's, its packed copy kept whole in the flash: every slice plays from there, no starts kept)
 wait 3000
-expect cardcuts t5 7+
+expect cardcuts t5 0
 cardstat_reset
 wait 2000
 expect carddrysum 0

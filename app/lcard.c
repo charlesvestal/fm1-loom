@@ -30,7 +30,8 @@ void app_card_slot(int j)
     }
     memset(&t, 0, sizeof t);
     t.adp2 = (const uint8_t *)e;
-    t.n = cse_plays(j) ? e->src.frames : 0u;
+    t.n = cse_plays(j) && cse_ready(j) ? e->src.frames : 0u;   /* (a long file not packed yet: silent, "preparing",
+                                                                 * till its packed copy is in use: cse_ready) */
     t.split = t.n;
     if (e->src.le != CS_NO_LOOP) {
         t.ls = e->src.ls;

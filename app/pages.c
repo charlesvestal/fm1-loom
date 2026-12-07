@@ -385,6 +385,45 @@ static const char *const WEAVE_NAME[NWV] = {"bars", "steps", "rhythm", "pitch"};
 #define LIST_SHOWN 10                 /* rows of LIST_RH on the screen (a section's name is LIST_HH) */
 #define LIST_RH (LARGE ? 26 : 20)     /* (large type: taller rows, about seven on the screen) */
 #define LIST_HH (LARGE ? 20 : 14)
+#if LOOM_CARD
+/* the card's files browser's state (drawn by draw_fb below; driven by ui.c fb_*) */
+#define FB_MAX 256                                   /* a folder's rows, at most (".." included) */
+#define FB_NAME 64                                   /* a row's name kept for drawing (the screen shows ~30: its end kept) */
+#define FB_FULL_H (2 * LIST_RH)                      /* (the picked row's whole name: two lines under the rows) */
+#define FB_ROWS ((LIST_SHOWN * 20 - FB_FULL_H) / LIST_RH)   /* (LIST_VIS: in large type, fewer) */
+static struct {
+    uint8_t on, trk, up;                             /* up: a ".." row first (a folder inside /samples) */
+    uint16_t p;                                      /* the knob's parameter */
+    int16_t n, sel, top, ctop;                       /* rows; the picked one; the first shown; ctop: names kept from */
+    char dir[CLIB_PATH];                             /* the folder: "" (/samples) or "a/b/" */
+    uint32_t pos[FB_MAX];                            /* each row's place in the card's list */
+    uint8_t fold[FB_MAX];                            /* 1: a folder */
+    char name[LIST_SHOWN][FB_NAME];   /* the rows shown, top first */
+    char full[CLIB_PATH];                            /* the picked row's whole name */
+    int16_t fsel;                                    /* (full's row) */
+    int32_t use;                                     /* the file in use's place in the list (-1 none), for value usev */
+    int16_t usev;
+} cfb;
+static int list_row_sample(int r);                /* (below: a SEL list's row, a sample knob's) */
+static int32_t fb_fit(int32_t x, int32_t y, const felucca_font_t *f, const char *s, int32_t w, uint16_t c);
+static const char *fb_dir_name(void)              /* the open folder's own name (its last part) */
+{
+    static char b[FB_NAME];
+    uint32_t n = 0, a = 0;
+    while (cfb.dir[n])
+        n++;
+    if (n)
+        n--;                                         /* (its "/") */
+    a = n;
+    while (a && cfb.dir[a - 1] != '/')
+        a--;
+    uint32_t k = 0;
+    for (uint32_t i = a; i < n && k < sizeof b - 1u; i++)
+        b[k++] = cfb.dir[i];
+    b[k] = 0;
+    return b;
+}
+#endif
 static struct {
     uint8_t open, n, sel, top;
     uint8_t bt;                                      /* a Bluetooth list instead of the page's: 1 audio, 2 MIDI devices */
@@ -1247,6 +1286,9 @@ static void draw_header(void)
     if (((ui.page >= P_STEPS && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE) && ui.page != P_THROWS)
         mh = hdr_meter(page_trk(ui.page));
     h = hash_u(h, (uint32_t)mh);
+#if LOOM_CARD
+    h = cfb.on ? hash_s(hash_u(h, 0x46u), cfb.dir) : h;   /* (the card's files: the folder open, its name) */
+#endif
     if (h == ui.sig[0])
         return;
     ui.sig[0] = h;
@@ -1322,6 +1364,10 @@ static void draw_header(void)
         int32_t r = 232, x = 8, py = LARGE ? 3 : 4, ph = LARGE ? 24 : 17;   /* (large type: taller pills, 30 px) */
         const char *bn = BTN_LABEL[PAGE_BTN[page_group(ui.page)].btn];
         const char *pn = lst.open && lst.bt ? (lst.bt == 1 ? "Audio devices" : "MIDI devices") : page_name_of(ui.page, sel_trk());
+#if LOOM_CARD
+        if (cfb.on)
+            pn = cfb.dir[0] ? fb_dir_name() : "samples";   /* (the folder open) */
+#endif
         int32_t w = text_w(&FONT_XS, bn) + 6;
         if (((ui.page >= P_STEPS && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE || ui.page == P_MOD) &&
             ui.page != P_THROWS) {                   /* a track's page (the MOD track's: its own pill) */
@@ -1362,6 +1408,12 @@ static void draw_header(void)
                     nf = 0;
                 }
             }
+#if LOOM_CARD
+            if (nf && cfb.on) {                      /* (a folder's name: cut in the middle to meet the tempo) */
+                x = fb_fit(x, cap_y(0, HDR_H, nf), nf, pn, end - x - (rec ? 16 : 0), K_TEXT);
+                nf = 0;
+            }
+#endif
             if (nf)
                 x = cv_text(x, cap_y(0, HDR_H, nf), nf, pn, K_TEXT);   /* (pn: page_name_of) */
         }
@@ -2627,7 +2679,12 @@ static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw
             text_fit(cx - (text_w(&FONT_XS, a) < 48 ? text_w(&FONT_XS, a) : 48) / 2, 11, &FONT_XS, a, 48, vc);
             text_fit(cx - (text_w(&FONT_XS, sp + 1) < 48 ? text_w(&FONT_XS, sp + 1) : 48) / 2, 24, &FONT_XS, sp + 1, 48, vc);
         } else
+#if LOOM_CARD
+            fb_fit(cx - 24, cap_y(12, 28, &FONT_XS), &FONT_XS, k[i].val, 48, vc);   /* (a card file's long name: its
+                                                                                    * start and end) */
+#else
             text_fit(cx - 24, cap_y(12, 28, &FONT_XS), &FONT_XS, k[i].val, 48, vc);
+#endif
         if (k[i].max > 0) {
             knob_bar(&k[i], cx - 22, 44, 41, hot);
             if (k[i].live >= 0) {                    /* a lock or a motion holds it now: where, a dot on the bar */
@@ -2892,8 +2949,21 @@ static void page_footer(char *t)
         s_cat(t, "let go to close the help");
         return;
     }
+#if LOOM_CARD
+    if (cfb.on) {                                    /* the card's files: open a folder, take a file */
+        s_cat(t, cfb.sel < cfb.n && (cfb.fold[cfb.sel] || (cfb.up && cfb.sel == 0)) ? "SEL open|HOME up"
+                 : cfb.dir[0] ? "SEL take|HOME up" : "SEL take|HOME back");
+        return;
+    }
+#endif
     if (lst.open && lst.n) {
         int k = lst.row[lst.sel].kind;
+#if LOOM_CARD
+        if (k == LK_KNOB && list_row_sample(lst.sel)) {   /* (a sample knob's row: SEL browses the card) */
+            s_cat(t, "ALGO change|SEL browse");
+            return;
+        }
+#endif
         if (lst.bt && k == LK_ACTION && lst.row[lst.sel].id == A_BT_DEV) {
             s_cat(t, "SEL connect|HOME back");
             return;
@@ -4215,6 +4285,174 @@ static void list_paint(int32_t oy)
         }
     }
 }
+#if LOOM_CARD
+/* ---- the card's files: a browser for a sample knob (SEL on its row in the page's SEL list; ui.c fb_*) ----
+ * The folders and WAVs under /samples as the card's sorted list has them (fm1-base clib_rows): one folder at a time,
+ * ".." first inside one, folders with a "/". SELECT moves, ALGORITHM a screen at a time, SEL opens a folder or takes the
+ * file for the knob (loaded in the background), HOME goes up, and from /samples back to the SEL list. Rows cut in the
+ * middle to fit; the one picked whole in two lines below them */
+static void fb_row_name(int r, char *o, uint32_t max)
+{
+    o[0] = 0;
+    if (cfb.up && r == 0) {
+        s_cat(o, "..");
+        return;
+    }
+    if (clib_row_name(cfb.dir, cfb.pos[r], cfb.fold[r], o, max))
+        s_cat(o, "?");
+
+}
+static void fb_names(void)                           /* the rows shown and the picked one's name, when they changed */
+{
+    if (cfb.ctop != cfb.top) {
+        for (int i = 0; i < FB_ROWS; i++)
+            if (cfb.top + i < cfb.n)
+                fb_row_name(cfb.top + i, cfb.name[i], FB_NAME);
+        cfb.ctop = cfb.top;
+    }
+    if (cfb.fsel != cfb.sel) {
+        if (cfb.sel < cfb.n)
+            fb_row_name(cfb.sel, cfb.full, sizeof cfb.full);
+        cfb.fsel = cfb.sel;
+    }
+}
+static void fb_load(void)                            /* the folder's rows read (from the card: once a folder) */
+{
+    cfb.up = cfb.dir[0] != 0;
+    cfb.n = (int16_t)(cfb.up + clib_rows(cfb.dir, cfb.pos + cfb.up, cfb.fold + cfb.up, FB_MAX - cfb.up));
+    cfb.sel = cfb.top = 0;
+    cfb.ctop = cfb.fsel = -1;
+    cfb.usev = -1;
+}
+static void fb_scroll(void)
+{
+    if (cfb.sel < cfb.top)
+        cfb.top = cfb.sel;
+    if (cfb.sel >= cfb.top + FB_ROWS)
+        cfb.top = (int16_t)(cfb.sel - FB_ROWS + 1);
+}
+static int fb_in_use(int r)                          /* row r: the file the knob plays now */
+{
+    if (r < cfb.up || cfb.fold[r])
+        return 0;
+    const int v = proj.trk[cfb.trk].par[cfb.p];
+    if (v != cfb.usev) {                             /* (its place looked up once a value: a search on the card) */
+        cfb.usev = (int16_t)v;
+        cfb.use = v >= smp_factory() ? clib_pos(v - smp_factory()) : -1;
+    }
+    return cfb.use >= 0 && (uint32_t)cfb.use == cfb.pos[r];
+}
+/* s in w pixels: whole, or its start and its end with ".." between (sample names differ at their ends) */
+static int32_t fb_fit(int32_t x, int32_t y, const felucca_font_t *f, const char *s, int32_t w, uint16_t c)
+{
+    char b[FB_NAME + 4];
+    uint32_t n = 0, a, z;
+    while (s[n])
+        n++;
+    if (text_w(f, s) <= w)
+        return cv_text(x, y, f, s, c);
+    z = n > 14u ? 14u : n / 2u;                       /* (the end kept: a number, the extension) */
+    for (a = n - z; a > 1 || z > 5u; ) {             /* (the start shorter first; then the end, to 5) */
+        if (a > 1)
+            a--;
+        else
+            z--;
+        uint32_t k = 0;
+        for (uint32_t i = 0; i < a && k < sizeof b - 4u; i++)
+            b[k++] = s[i];
+        b[k++] = '.';
+        b[k++] = '.';
+        for (uint32_t i = n - z; i < n && k < sizeof b - 1u; i++)
+            b[k++] = s[i];
+        b[k] = 0;
+        if (text_w(f, b) <= w)
+            break;
+    }
+    return cv_text(x, y, f, b, c);
+}
+static void fb_paint(int32_t oy)
+{
+    int32_t y = 1 - oy;
+    for (int i = 0; i < FB_ROWS && cfb.top + i < cfb.n; i++, y += LIST_RH) {
+        const int r = cfb.top + i, on = r == cfb.sel, use = fb_in_use(r);
+        const int32_t ty = cap_y(y, LIST_RH - 1, &FONT_S) - 1;
+        const uint16_t fg = on ? K_BG : K_TEXT;
+        char t[FB_NAME + 2];
+        cv_round(6, y, 222, LIST_RH - 1, 5, on ? K_TEXT : K_PANEL);
+        {
+            char *e = s_cat(t, cfb.name[i]);
+            if (r >= cfb.up && cfb.fold[r])
+                s_cat(e, "/");
+        }
+        if (use)                                     /* (the file playing: a dot before it) */
+            cv_round(10, y + LIST_RH / 2 - 3, 5, 5, 2, fg);
+        fb_fit(18, ty, &FONT_S, t, r >= cfb.up && cfb.fold[r] ? 190 : 202, fg);
+        if (r >= cfb.up && cfb.fold[r])
+            glyph_enter(208, ty + 3, fg);
+    }
+    if (cfb.n > FB_ROWS) {                            /* the scroll bar */
+        const int32_t th = FB_ROWS * LIST_RH - 2, bh = th * FB_ROWS / cfb.n, by = th * cfb.top / cfb.n;
+        cv_round(232, 1 - oy, 4, th, 2, K_PANEL);
+        cv_round(232, 1 + by - oy, 4, bh > 6 ? bh : 6, 2, K_FAINT);
+    }
+    y = 1 - oy + FB_ROWS * LIST_RH + 2;              /* the picked row's whole name, in two lines */
+    if (!cfb.n) {
+        cv_text(14, cap_y(1 - oy, LIST_RH - 1, &FONT_S) - 1, &FONT_S, "no WAVs here", K_DIM);
+        return;
+    }
+    {
+        const char *s = cfb.full;
+        char l1[FB_NAME + 8];
+        uint32_t n = 0, cut;
+        while (s[n] && n < sizeof l1 - 1u) {         /* the first line: as much as fits, at a space if it can */
+            l1[n] = s[n];
+            l1[n + 1] = 0;
+            if (text_w(&FONT_S, l1) > 222) {
+                l1[n] = 0;
+                break;
+            }
+            n++;
+        }
+        cut = n;
+        if (s[n]) {
+            uint32_t k = n;
+            while (k > n / 2 && s[k] != ' ' && s[k - 1] != '_' && s[k - 1] != '-')
+                k--;
+            if (s[k] == ' ' || s[k - 1] == '_' || s[k - 1] == '-')   /* (at a space, or after _ or -) */
+                cut = k, l1[k] = 0;
+        }
+        cv_text(10, y, &FONT_S, l1, K_DIM);
+        if (s[cut]) {
+            const char *rest = s + cut + (s[cut] == ' ');
+            fb_fit(10, y + LIST_RH - 2, &FONT_S, rest, 222, K_DIM);
+        }
+    }
+}
+static int list_row_sample(int r)
+{
+    if (lst.row[r].kind != LK_KNOB || is_aux(sel_trk()))
+        return 0;
+    const int p = tp_page_param(lst.row[r].id >> 2, lst.row[r].id & 3, sel_trk());
+    return p >= 0 && tp_info_par(p, proj.trk[sel_trk()].par)->kind == PK_SAMPLE;
+}
+static void draw_fb(void)
+{
+    uint32_t h = hash_u(hash_u(2166136261u, 0x46u), (uint32_t)cfb.sel | (uint32_t)cfb.top << 16);
+    fb_names();
+    h = hash_s(hash_u(h, (uint32_t)cfb.n), cfb.dir);
+    h = hash_u(h, (uint32_t)proj.trk[cfb.trk].par[cfb.p]);
+    ui.sig[2] = ui.sig[3] = ui.sig[5] = 0;
+    if (h == ui.sig[1])
+        return;
+    ui.sig[1] = h;
+    for (int32_t y0 = 0; y0 < LIST_H; y0 += CV_ROWS) {
+        const int32_t hb = LIST_H - y0 < CV_ROWS ? LIST_H - y0 : CV_ROWS;
+        cv_begin(240, (uint32_t)hb, K_BG);
+        fb_paint(y0);
+        cv_blit(0, (uint32_t)(LIST_Y + y0));
+    }
+}
+#endif
 static void draw_list(void)
 {
     uint32_t h = hash_u(hash_u(2166136261u, 0x4Cu), lst.sel | (uint32_t)lst.top << 8), i;
@@ -5238,11 +5476,25 @@ static void smp_columns(int idx, const smp_t *sm, int vw, int vx)   /* SLV_W col
 }
 /* what an empty sample's picture says: a moved factory sample (a break since 0.7, the rest on the FM-1 since 0.8:
  * the installer puts them in the bank) is installed from the samples page */
+#if LOOM_CARD
+static void prep_s(char *b, int prep);
+static int lc_num(int v);
+#endif
 static const char *smp_missing(int idx)
 {
 #if LOOM_CARD
     if (idx >= smp_factory() && cse_loading(idx - smp_factory()))
         return "loading";
+    {                                            /* (its packed copy being made: it plays once that is in use) */
+        const int j = lc_num(idx);
+        if (j >= 0 && j < CS_NSLOT && cse_ent(j) && !cse_ready(j) && plat_sd_state() == 1) {
+            static char b[24];
+            const int pr = cse_preparing(j);
+            b[0] = 0;
+            prep_s(b, pr ? pr : 1);
+            return b;
+        }
+    }
     if (lcard_fact_loading(idx))                 /* (its file on the card, loading in the background) */
         return "loading";
     if (plat_sd_state() != 1)
@@ -8049,6 +8301,12 @@ static void draw_page(void)
         draw_card();
         return;
     }
+#if LOOM_CARD
+    if (cfb.on) {
+        draw_fb();
+        return;
+    }
+#endif
     if (lst.open) {
         draw_list();
         return;

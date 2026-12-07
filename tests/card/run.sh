@@ -65,6 +65,13 @@ make_image.wav('build/card/marked.wav', 44100, 1, 16, 88200, (330.0,), cues=(661
 app/build/host/loom-card_host tests/card/slices.xy build/card > build/card/slices.txt 2>&1 || { cat build/card/slices.txt; exit 1; }
 if grep -q FAIL build/card/slices.txt; then grep FAIL build/card/slices.txt; exit 1; fi
 grep -c "  ok" build/card/slices.txt | sed "s/^/slices.xy: /; s/$/ checks ok/"
+# the card's files browser on the FM-1 (tests/card/browse.xy)
+"$PY" tests/card/make_image.py build/gen/card.img
+"$PY" -c "import sys; sys.path[:0] = ['tests/card']; import make_image
+make_image.wav('build/card/longname.wav', 22050, 1, 16, 4000, (200.0,))"
+app/build/host/loom-card_host tests/card/browse.xy build/card > build/card/browse.txt 2>&1 || { cat build/card/browse.txt; exit 1; }
+if grep -q FAIL build/card/browse.txt; then grep FAIL build/card/browse.txt; exit 1; fi
+grep -c "  ok" build/card/browse.txt | sed "s/^/browse.xy: /; s/$/ checks ok/"
 # the card samples page in Chrome against this simulator (skipped without Playwright)
 if command -v node >/dev/null; then
     node tests/host/card_samples_page.mjs app/build/host/loom-card_host "$PY" > build/card/page.txt 2>&1 || { cat build/card/page.txt; exit 1; }

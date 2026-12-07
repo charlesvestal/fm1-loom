@@ -2390,6 +2390,10 @@ static void key_up(int k)
 
 /* --------------------------------------------------------- buttons --- */
 static void list_open(void);
+#if LOOM_CARD
+static void fb_enter(void);
+static void fb_back(void);
+#endif
 static void bt_audio_set(int on);
 static void bt_midi_set(int on);
 static void list_sel(void);
@@ -2464,6 +2468,10 @@ static void button_up(int b)
     case B_SEL:
         if (ui.ask)
             ask_end(1);
+#if LOOM_CARD
+        else if (cfb.on)
+            fb_enter();
+#endif
         else if (lst.open)
             list_sel();
         else if (ui.page == P_MOD && ui.held)    /* the MOD page, steps held: their values gone */
@@ -2474,6 +2482,10 @@ static void button_up(int b)
     case B_HOME:
         if (ui.ask)
             ask_end(0);
+#if LOOM_CARD
+        else if (cfb.on)
+            fb_back();
+#endif
         else if (lst.open)
             lst.open = 0;
         else
@@ -3300,6 +3312,132 @@ static void card_turn(int trk, int p, int32_t e)
     cpick.p = (uint16_t)p;
     cpick.pos = (uint32_t)pos;
     cpick.t = plat_ms();
+}
+/* the card's files browser (pages.c cfb, draw_fb): opened by SEL on a sample knob's row of the SEL list */
+static uint8_t cfb_page;                           /* (the page it was opened on: another closes it) */
+static void fb_pick_pos(uint32_t pos)              /* the row of the file at list place pos, picked (none: the first) */
+{
+    cfb.sel = (int16_t)(cfb.up && cfb.n > 1 ? 1 : 0);
+    for (int r = cfb.up; r < cfb.n; r++)
+        if (!cfb.fold[r] && cfb.pos[r] == pos)
+            cfb.sel = (int16_t)r;
+    fb_scroll();
+}
+static void fb_open(int trk, int p)
+{
+    clib_rec_t r;
+    int32_t at = -1;
+    if (plat_sd_state() != 1) {
+        say_no("NO CARD", "put the m-card in");
+        return;
+    }
+    cfb.trk = (uint8_t)trk;
+    cfb.p = (uint16_t)p;
+    cfb.dir[0] = 0;
+    {                                              /* (the file in use: its folder open, it picked) */
+        const int v = proj.trk[trk].par[p];
+        const int i = v >= smp_factory() ? clib_pos(v - smp_factory()) : -1;
+        if (i >= 0 && !clib_get((uint32_t)i, &r)) {
+            uint32_t n = 0, e = 0;
+            while (r.path[n]) {
+                if (r.path[n] == '/')
+                    e = n + 1u;
+                n++;
+            }
+            if (e < sizeof cfb.dir) {
+                memcpy(cfb.dir, r.path, e);
+                cfb.dir[e] = 0;
+            }
+            at = i;
+        }
+    }
+    fb_load();
+    if (!cfb.n && cfb.dir[0]) {                    /* (its folder gone: the samples folder) */
+        cfb.dir[0] = 0;
+        fb_load();
+    }
+    if (!cfb.n) {
+        say_no("NO SAMPLES", "put WAVs in /samples on the card");
+        return;
+    }
+    fb_pick_pos(at < 0 ? 0xFFFFFFFFu : (uint32_t)at);
+    cfb_page = ui.page;
+    cfb.on = 1;
+}
+static void fb_move(int d)
+{
+    cfb.sel = (int16_t)clampi(cfb.sel + d, 0, cfb.n > 0 ? cfb.n - 1 : 0);
+    fb_scroll();
+}
+static void fb_up(void)                            /* up a folder, the one left picked */
+{
+    char was[FB_NAME], t[FB_NAME];
+    uint32_t n = 0, a;
+    while (cfb.dir[n])
+        n++;
+    if (!n)
+        return;
+    a = n - 1u;                                    /* (its "/") */
+    while (a && cfb.dir[a - 1u] != '/')
+        a--;
+    was[0] = 0;
+    s_cat(was, fb_dir_name());
+    cfb.dir[a] = 0;
+    fb_load();
+    cfb.sel = 0;
+    for (int r = cfb.up; r < cfb.n; r++)
+        if (cfb.fold[r]) {
+            fb_row_name(r, t, sizeof t);
+            if (s_eq(t, was)) {
+                cfb.sel = (int16_t)r;
+                break;
+            }
+        }
+    fb_scroll();
+}
+static void fb_enter(void)
+{
+    const int r = cfb.sel;
+    if (r >= cfb.n)
+        return;
+    if (cfb.up && r == 0) {
+        fb_up();
+        return;
+    }
+    if (cfb.fold[r]) {
+        char t[CLIB_PATH];
+        uint32_t n = 0, k = 0;
+        fb_row_name(r, t, sizeof t);
+        while (cfb.dir[n])
+            n++;
+        while (t[k])
+            k++;
+        if (n + k + 2u > sizeof cfb.dir) {
+            say_no("TOO DEEP", "a shorter folder name");
+            return;
+        }
+        memcpy(cfb.dir + n, t, k);
+        cfb.dir[n + k] = '/';
+        cfb.dir[n + k + 1u] = 0;
+        fb_load();
+        cfb.sel = (int16_t)(cfb.n > 1 ? 1 : 0);
+        fb_scroll();
+        return;
+    }
+    {                                              /* a file: taken for the knob (loaded in the background) */
+        const int v = lcard_take(cfb.pos[r]);
+        if (v < 0)
+            say_no(v == -12 ? "NO SLOT LEFT" : v == -8 ? "FLASH FULL" : "CAN'T READ", cfb.full);
+        else
+            set_tp(cfb.trk, cfb.p, v);
+    }
+}
+static void fb_back(void)
+{
+    if (cfb.dir[0])
+        fb_up();
+    else
+        cfb.on = 0;                                /* (the SEL list again) */
 }
 const char *card_pick_name(int trk, int p) { return cpick.on && cpick.trk == trk && cpick.p == p ? cpick.name : 0; }
 static void card_pick_tick(void)
@@ -5240,6 +5378,16 @@ static void list_sel(void)
     list_build();
     if (!lst.n)
         return;
+#if LOOM_CARD
+    if (lst.row[lst.sel].kind == LK_KNOB) {          /* a sample knob's row: the card's files to pick from */
+        const int pg = lst.row[lst.sel].id >> 2, k = lst.row[lst.sel].id & 3, trk = sel_trk();
+        const int p = tp_page_param(pg, k, trk);
+        if (p >= 0 && !is_aux(trk) && tp_info_par(p, proj.trk[trk].par)->kind == PK_SAMPLE) {
+            fb_open(trk, p);
+            return;
+        }
+    }
+#endif
     if (lst.row[lst.sel].kind == LK_KNOB || (lst.row[lst.sel].kind == LK_PICK && pick_sets(lst.row[lst.sel].id))) {
         lst.open = 0;                                /* (a setting or a knob: ALGORITHM changed it; SEL is back) */
         return;
@@ -5416,12 +5564,21 @@ static void input(void)
     if (e) {
         if (home_held())
             set_tempo_x10((int)proj.tempo_x10 + accel(EN_SELECT, e) * 10);
+#if LOOM_CARD
+        else if (cfb.on)
+            fb_move((int)e);
+#endif
         else if (lst.open)
             list_move(e);
         else
             page_turn(e > 0 ? 1 : -1);
     }
     if ((e = ev[EN_ALGO]) != 0) {
+#if LOOM_CARD
+        if (cfb.on)
+            fb_move((int)e * FB_ROWS);             /* (a screen at a time) */
+        else
+#endif
         if (lst.open)
             list_change(e);
         else if (page_btn_held(B_EDIT) && !is_aux(sel_trk())) {   /* EDIT held: ALGORITHM picks the engine */
@@ -5867,8 +6024,29 @@ static void sp_main(void)
     }
 }
 static int sp_list(void) { return lst.open && lst.n && !ui.card; }
+#if LOOM_CARD
+static void sp_fb_row(void)                       /* the card's files: the row, a folder said so, N of M */
+{
+    fb_names();
+    sp_text(cfb.sel < cfb.up ? "up a folder" : cfb.full);
+    if (cfb.sel >= cfb.up && cfb.sel < cfb.n && cfb.fold[cfb.sel])
+        sp_cat(", folder");
+    if (fb_in_use(cfb.sel))
+        sp_cat(", playing");
+    sp_cat(", ");
+    sp_int(cfb.sel + 1);
+    sp_cat(" of ");
+    sp_int(cfb.n);
+}
+#endif
 static void sp_row(void)
 {
+#if LOOM_CARD
+    if (cfb.on) {
+        sp_fb_row();
+        return;
+    }
+#endif
     int i = lst.sel, n = 0, at = 0;
     const char *v = lst.row[i].val, *sec = 0;
     for (int r = 0; r < lst.n; r++)              /* N of M: the rows, not the sections' names */
@@ -5924,6 +6102,14 @@ static void sp_front(int all)
                 sp_cat(CARD[c].l2);
             }
         }
+#if LOOM_CARD
+    } else if (cfb.on) {
+        sp_cat("Card files, ");
+        sp_text(cfb.dir[0] ? fb_dir_name() : "samples");
+        sp_end(". ");
+        sp_fb_row();
+        return;
+#endif
     } else if (sp_list()) {
         sp_text(lst.bt ? (lst.bt == 1 ? "Audio devices" : "MIDI devices") : page_name_of(ui.page, sel_trk()));
         sp_cat(" list. ");
@@ -5970,6 +6156,9 @@ static uint32_t sp_page_sig(void)
 {
     uint32_t h = hash_u(2166136261u, ui.page);
     h = hash_u(h, (uint32_t)sp_list() | (uint32_t)ui.card << 3 | (uint32_t)ui.ask << 8 | (uint32_t)ui.lockpg << 12 |
+#if LOOM_CARD
+                      (uint32_t)cfb.on << 2 |
+#endif
                       (uint32_t)(ui.held != 0) << 16 | (uint32_t)(ui.trickpg != 0) << 17 | (uint32_t)lst.bt << 18);
     return ui.ask ? hash_s(h, ui.ask_q) : h;
 }
@@ -5980,6 +6169,10 @@ static uint32_t sp_knob_sig(const knob_t *k)
 }
 static uint32_t sp_row_sig(void)
 {
+#if LOOM_CARD
+    if (cfb.on)
+        return hash_s(hash_u(hash_u(2166136261u, 0x46u), (uint32_t)cfb.sel | (uint32_t)cfb.n << 16), cfb.dir);
+#endif
     if (!sp_list())
         return 0;
     return hash_s(hash_s(hash_u(2166136261u, lst.sel), lst.row[lst.sel].name), lst.row[lst.sel].val);
@@ -6313,6 +6506,10 @@ void ui_frame(void)
 {
 #if LOOM_CARD
     card_pick_tick();
+#if LOOM_CARD
+    if (cfb.on && (!lst.open || ui.page != cfb_page || plat_sd_state() != 1))
+        cfb.on = 0;                                /* (another page, the list closed, the card out) */
+#endif
 #endif
     input();
     sl_tick();

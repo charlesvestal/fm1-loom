@@ -986,6 +986,24 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         host_fails += !ok;
         return 1;
     }
+    if (!strcmp(what, "fbdir") || !strcmp(what, "fbsel")) {   /* expect fbdir DIR|-: the card's files browser's folder
+                                                     * ("/": the samples folder; "-": closed); expect fbsel NAME: its row
+                                                     * picked (its whole name, a folder's without "/") */
+        char got[CLIB_PATH];
+        got[0] = 0;
+        if (!cfb.on)
+            s_cat(got, "-");
+        else if (what[2] == 'd')
+            s_cat(got, cfb.dir[0] ? cfb.dir : "/");
+        else {
+            fb_names();
+            s_cat(got, cfb.sel < cfb.up ? ".." : cfb.full);
+        }
+        const int ok = !strcmp(got, a);
+        printf("%s %s: %s\n", ok ? "  ok" : "FAIL", what, got);
+        host_fails += !ok;
+        return 1;
+    }
     if (!strcmp(what, "cardpick")) {                /* expect cardpick NAME: the file the sample knob shows, not taken yet */
         const int ok = cpick.on && !strcmp(cpick.name, a);
         printf("%s cardpick: %s\n", ok ? "  ok" : "FAIL", cpick.on ? cpick.name : "-");
@@ -2346,6 +2364,18 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         return 1;
     if (!strcmp(cmd, "expect"))
         return expect_more(a, b, c, d);
+    if (!strcmp(cmd, "listgo")) {                   /* listgo NAME: the open SEL list's row NAME picked (as SELECT
+                                                     * would; case alike) */
+        list_build();
+        for (int i = 0; i < lst.n; i++)
+            if (ieq(lst.row[i].name, a)) {
+                lst.sel = (uint8_t)i;
+                list_scroll(0);
+                break;
+            }
+        run_ms(1);
+        return 1;
+    }
     if (!strcmp(cmd, "drumhit")) {                  /* drumhit K VEL: the selected kit track's key K (from 1) hit at VEL,
                                                      * as a step plays it */
         s_drum(0, proj.trk_sel, atoi(a) - 1, atoi(b), 0, 0, 0);

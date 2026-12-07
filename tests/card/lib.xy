@@ -104,19 +104,17 @@ projload 3
 expect cardentries 2
 expect cardtab 0 /samples/blip.wav
 expect cardtab 1 /samples/pad.wav
-# a note begun on a file just loaded, before its packed copy is made, plays to its end on the file itself: the copy
-# waits until no card sample sounds, one still waiting for its ring included (it was swapped in under the note, which
-# stopped, 2026-12-06)
+# a file just loaded, long and not packed yet, waits silent until its packed copy is in use (cse_ready, 2026-12-07:
+# its 16-bit stream ran dry beside the others; card.xy). This one's copy was made before: found and used at once, so
+# the note plays
 param 6 0 6
 param 6 1 48
 param 6 3 127
 param 6 4 1
 cardload 32 /samples/tone24.wav
 play 6 60 on
-expect cardpacked 32 0
-wait 1000
-expect cardplaying 1
-expect cardpacked 32 0
-play 6 60 off
-wait 4000
+wait 300
 expect cardpacked 32 1
+expect cardplaying 1
+play 6 60 off
+wait 300

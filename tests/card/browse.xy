@@ -1,0 +1,128 @@
+# the card's files browser (pages.c cfb, ui.c fb_*): SEL on a sample knob's row of the SEL list opens the folder of the
+# file in use with it picked; SELECT moves, SEL opens a folder or takes a file, HOME goes up and from /samples back to
+# the list. A slice track on pad.wav, then a kit key's sample, then a folder deep down with long names
+sd build/gen/card.img
+cardcheck boot
+wait 300
+projnew
+wait 300
+cardload 1 /samples/pad.wav
+wait 300
+spin ALGO 2
+expect trk 3
+param 3 0 7
+param 3 1 17
+tap EDIT
+wait 300
+tap SEL
+wait 300
+listgo sample
+wait 200
+expect fbdir -
+tap SEL
+wait 300
+expect fbdir /
+# (pad.wav loaded by the script, not taken: no table entry, so the list's first is picked)
+expect fbsel blip.wav
+# Drums/, into it: ".." first, then its kicks
+spin SELECT 1
+wait 200
+expect fbsel Drums
+tap SEL
+wait 500
+expect fbdir Drums/
+expect fbsel Kick_000.WAV
+spin SELECT 2
+wait 200
+expect fbsel kick_002.wav
+tap SEL
+wait 1500
+expect cardval 3 1 kick_002
+# HOME: up, Drums picked; again: the SEL list; again: closed
+tap HOME
+wait 300
+expect fbdir /
+expect fbsel Drums
+tap HOME
+wait 300
+expect fbdir -
+tap HOME
+wait 300
+# the browser again opens where the file in use is
+tap SEL
+wait 300
+listgo sample
+wait 200
+tap SEL
+wait 300
+expect fbdir Drums/
+expect fbsel kick_002.wav
+tap HOME
+wait 200
+tap HOME
+wait 200
+tap HOME
+wait 300
+# a folder deep down, long names (put there as a page or a card reader would; underscores for the spaces: the script's
+# words): found from /samples (blip, Drums/, float, hit, House_Samples/), opened and taken
+fmkdir /samples/House_Samples/Zero-G_Deep_House/single_hits/track_87
+fput build/card/longname.wav /samples/House_Samples/Zero-G_Deep_House/single_hits/track_87/Zero-G_Deep_House_Kick_1_long_and_low_tail.wav
+wait 1600
+tap SEL
+wait 300
+listgo sample
+wait 200
+tap SEL
+wait 300
+tap HOME
+wait 300
+expect fbsel Drums
+spin SELECT 3
+wait 200
+expect fbsel House_Samples
+tap SEL
+wait 300
+tap SEL
+wait 300
+tap SEL
+wait 300
+tap SEL
+wait 300
+expect fbdir House_Samples/Zero-G_Deep_House/single_hits/track_87/
+expect fbsel Zero-G_Deep_House_Kick_1_long_and_low_tail.wav
+shot browse_long.png
+tap SEL
+wait 1500
+expect cardval 3 1 Zero-G_Deep
+# a kit key's sample (key 11 on the sample model): its page's SEL list, the browser, hit.wav taken for it. (Out of the
+# browser first: four folders up, the SEL list, then closed)
+tap HOME
+tap HOME
+tap HOME
+tap HOME
+tap HOME
+tap HOME
+wait 300
+expect fbdir -
+param 1 d11.model 10
+spin ALGO -2
+expect trk 1
+tap EDIT
+wait 200
+key b10 down
+wait 100
+key b10 up
+wait 300
+tap SEL
+wait 300
+listgo sample
+wait 200
+tap SEL
+wait 300
+expect fbdir /
+spin SELECT 3
+wait 200
+expect fbsel hit.wav
+tap SEL
+wait 1500
+expect cardval 1 d11.k1 hit
