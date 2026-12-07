@@ -7,6 +7,8 @@ from the card's folder /samples (fm1-base cards), picked with the sample knob.
   tools/card_stat.py stat [--reset]      the card's counts since the last reset: reads, their time, the main loop's
                                          longest pass while a stream played, dry frames, xruns
   tools/card_stat.py watch S             stat every second for S seconds (each line the change in that second)
+  tools/card_stat.py check start|stop|show   a test build's read check (FM1B_SD_CHECK=1: app.c ck_tick) of
+                                         /samples/sdck.wav, every block marked with its number
 
 Needs mido + python-rtmidi."""
 import sys
@@ -15,9 +17,9 @@ import time
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from perf_read import Port, HDR  # noqa: E402
 
-CPARAM, CSTAT = 36, 37
+CPARAM, CSTAT, CCHECK, CDRY = 36, 37, 38, 39
 TICK_US = 24.0                      # plat_cycles: the 24 MHz timer
-NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst", "why_token", "why_silent", "token"]
+NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst", "why_token", "why_silent", "token", "dry_start"]
 
 
 def ask(port, cmd, args, timeout=3.0):
@@ -41,13 +43,13 @@ def stat(port, reset=False):
 
 def show(s, a=None):
     if a:
-        d = {k: (s.get(k, 0) - a.get(k, 0)) & 0xFFFFFFFF for k in ("reads", "secs", "rd_sum", "dry", "pumps", "xruns", "shared")}
+        d = {k: (s.get(k, 0) - a.get(k, 0)) & 0xFFFFFFFF for k in ("reads", "secs", "rd_sum", "dry", "pumps", "xruns", "shared", "dry_start")}
     else:
         d = s
     mean = d["rd_sum"] / d["reads"] / TICK_US if d["reads"] else 0.0
     kbs = d["secs"] * 512 / 1024.0
     print(f"reads {d['reads']:6d}  {kbs:8.0f} KB  mean read {mean:6.0f} us  worst read {s['rd_worst'] / TICK_US:6.0f} us"
-          f"  worst loop gap {s['gap_worst'] / TICK_US / 1000:6.1f} ms  dry {d['dry']:7d}  pumps {d['pumps']:6d}"
+          f"  worst loop gap {s['gap_worst'] / TICK_US / 1000:6.1f} ms  dry {d['dry']:7d} (at starts {d.get('dry_start', 0)})  pumps {d['pumps']:6d}"
           f"  streaming {s['streaming']}  xruns {d['xruns']}  no ring {s.get('noring', 0)}"
           f"  pool {s.get('pool_used', 0)}/{s.get('pool', 0)}"
           + (f"  cs_play {s['play_t'] / TICK_US * 1000 / s['play_n']:.0f} ns a frame" if s.get("play_n") else "")
@@ -69,6 +71,23 @@ def main():
         p = int(a[2])
         rc = ask(port, CPARAM, [int(a[1]) - 1, p & 127, p >> 7, int(a[3]) & 127])[0]
         sys.exit(rc)
+    if a[0] == "dry":                         # the last dry starts (app.c card_dry_log)
+        d = ask(port, CDRY, [])
+        K = ["stream", "ms", "dry", "frames", "fmt", "hpk", "h0", "head_n", "base", "hi", "fps", "cap"]
+        for r in range(d[0]):
+            v = [sum(d[1 + 5 * (r * len(K) + i) + j] << (7 * j) for j in range(5)) & 0xFFFFFFFF for i in range(len(K))]
+            print("  ".join(f"{k} {x}" for k, x in zip(K, v)))
+        return
+    if a[0] == "check":                       # a test build's read check (app.c ck_tick)
+        d = ask(port, CCHECK, [{"start": 1, "stop": 0}.get(a[1] if len(a) > 1 else "show", 2)])
+        v = [sum(d[1 + 5 * i + j] << (7 * j) for j in range(5)) & 0xFFFFFFFF for i in range(d[0])]
+        on, ok, bad, errs, busy, opens, delta, nrun = v[:8]
+        ahead_errs, stale = (v + [0, 0])[8:10]
+        delta = delta - (1 << 32) if delta >> 31 else delta
+        print(f"check {'on' if on else 'off'} ({nrun} runs): {ok} blocks right, {bad} WRONG"
+              f"{f' (last off by {delta})' if bad else ''}, {errs} errors, {opens} opens, {busy} waits; "
+              f"read-ahead runs ended by an error {ahead_errs}, stale interrupts dropped {stale}")
+        return
     if a[0] == "stat":
         show(stat(port, "--reset" in a))
         return

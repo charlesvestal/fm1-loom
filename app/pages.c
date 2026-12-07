@@ -5231,6 +5231,12 @@ static void smp_columns(int idx, const smp_t *sm, int vw, int vx)   /* SLV_W col
  * the installer puts them in the bank) is installed from the samples page */
 static const char *smp_missing(int idx)
 {
+#if LOOM_CARD
+    if (idx >= smp_factory() && cse_loading(idx - smp_factory()))
+        return "loading";
+    if (lcard_fact_loading(idx))                 /* (its file on the card, loading in the background) */
+        return "loading";
+#endif
     return idx >= smp_factory() ? "load a sample on the samples page"
          : idx >= SMP_BREAK && idx < SMP_BREAK + SMP_NBREAK ? "add the breaks on the samples page"
          : "add sounds on the samples page";
@@ -5686,8 +5692,6 @@ static void pic_slice(int32_t x0, int32_t y0, int32_t h, const uint8_t *p, const
     } else if (sm->bars) {
         e = num_s(sm->bars, s_cat(e, ", "));
         e = s_cat(e, sm->bars > 1 ? " bars" : " bar");
-    } else {
-        e = s_cat(e, ", own speed");
     }
     text_fit(x0, y0 + 2, &FONT_XS, t, w - 76, K_TEXT);
     if (page ? v->sel >= 0 : v->sl >= 0) {

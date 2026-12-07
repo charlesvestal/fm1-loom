@@ -27,7 +27,7 @@ Built in `app/clib.c`, tested in `tests/card/list.xy` and `tests/card/lib.xy`. W
   (`clib_rec_t`: the whole path, its size and date). `/LOOM8/PRESETS`: 12 records a user preset (64) and user kit (8,
   after them), by the order of the sound's sample knobs.
 - **Picking**: the sample knob goes through the factory samples, then the list; a file is shown while it turns and taken
-  400 ms after it rests (`ui.c card_turn`, `card_pick_tick`). With steps held (a lock) the knob turns through the
+  800 ms after it rests (`ui.c card_turn`, `card_pick_tick`). With steps held (a lock) the knob turns through the
   project's own slots, as before.
 - **First start**: with no tables, the slots as they were become every project's table (a packed copy's file found
   in the list by its name), then the open project's slots are made its own.

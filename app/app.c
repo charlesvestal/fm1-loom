@@ -186,14 +186,109 @@ void app_ui_init(void)                              /* boot; again after an upda
 #define CS_SCREEN_SHARE 8u                          /* ... and at least this many times the last frame's time apart: under
                                                      * a heavy render a frame takes 70 ms, and ten a second left the card
                                                      * a third of the main loop (six DD4 slices: 270 KB/s, short) */
+uint32_t card_dry_start;                            /* dry frames in a start's first 100 ms (card_stat) */
+card_dry_t card_dry_log[8];                         /* the last dry starts (card_stat dry) */
+uint32_t card_dry_n;
 static uint32_t cs_frame_ms;                        /* the last frame's time, while streaming */
+#if FM1B_SD_CHECK
+/* a test build's check of the card's read stream (FM1B_SD_CHECK=1; tools/card_stat.py check): /samples/sdck.wav, each
+ * 512-byte block from the second on starting "SDCK" and its number in the file, read on and on (round its runs) by
+ * plat_sd_read_next as the pump reads, a few ms a pass, while no card sample plays; every block checked against the
+ * one asked for. A block given in another's place with its CRC right is what a pop with nothing counted would be */
+static struct {
+    uint8_t on, open;
+    cs_src_t src;
+    uint32_t fs, left;                              /* the file's next sector; the run's sectors left */
+    uint32_t ok, bad, errs, busy, opens;
+    int32_t delta;                                  /* the last wrong one: its number less the one asked for */
+} ck;
+static uint8_t ck_buf[512] __attribute__((aligned(4)));
+static uint32_t ck_lba(uint32_t fs, uint32_t *left)   /* file sector fs's card sector and the sectors left in its run */
+{
+    for (int r = 0; r < ck.src.nrun; r++) {
+        const cs_run_t *u = &ck.src.run[r];
+        if (fs >= u->fsec && fs < u->fsec + u->n) {
+            *left = u->fsec + u->n - fs;
+            return u->lba + fs - u->fsec;
+        }
+    }
+    *left = 0;
+    return 0;
+}
+void ck_start(int on)
+{
+    if (ck.open)
+        plat_sd_close();
+    memset(&ck, 0, sizeof ck);
+    if (on && cs_open("/samples/sdck.wav", &ck.src, 0) == 0 && ck.src.nrun)
+        ck.on = 1;
+}
+void ck_counts(uint32_t *v)
+{
+    uint32_t a[5] = {0};
+#if FM1B_SD_AHEAD
+    plat_sd_ahead(a);
+#endif
+    const uint32_t c[10] = {ck.on, ck.ok, ck.bad, ck.errs, ck.busy, ck.opens, (uint32_t)ck.delta, ck.src.nrun, a[3], a[4]};
+    memcpy(v, c, sizeof c);
+}
+static void ck_tick(void)
+{
+    if (!ck.on || card_streaming())
+        return;
+    const uint32_t t0 = plat_cycles(), nsec = (ck.src.data + ck.src.frames * ck.src.bpf) / 512u;   /* (whole sectors:
+                                                     * the last part one and the cluster's rest unmarked) */
+    while (plat_cycles() - t0 < 3u * 24000u) {       /* (3 ms a pass: the screen and the keys go on) */
+        if (!ck.open) {
+            if (ck.fs < 1u || ck.fs >= nsec)
+                ck.fs = 1;
+            const uint32_t lba = ck_lba(ck.fs, &ck.left);
+            if (ck.left > nsec - ck.fs)
+                ck.left = nsec - ck.fs;
+            if (!ck.left || plat_sd_read_open(lba, ck.left)) {
+                ck.errs++;
+                ck.fs = 1;
+                return;
+            }
+            ck.open = 1;
+            ck.opens++;
+        }
+        const int rc = plat_sd_read_next(ck_buf, 0);
+        if (rc == SD_E_BUSY) {
+            ck.busy++;
+            return;
+        }
+        if (rc == SD_E_CRC)
+            continue;                                /* (the same block again) */
+        if (rc) {
+            ck.errs++;
+            ck.open = 0;
+            plat_sd_close();
+            return;
+        }
+        const uint8_t *b = ck_buf;
+        const uint32_t idx = b[4] | (uint32_t)b[5] << 8 | (uint32_t)b[6] << 16 | (uint32_t)b[7] << 24;
+        if (b[0] == 'S' && b[1] == 'D' && b[2] == 'C' && b[3] == 'K' && idx == ck.fs)
+            ck.ok++;
+        else {
+            ck.bad++;
+            ck.delta = b[0] == 'S' && b[3] == 'K' ? (int32_t)(idx - ck.fs) : 0x7FFFFFFF;
+        }
+        ck.fs++;
+        if (!--ck.left) {
+            plat_sd_close();
+            ck.open = 0;
+        }
+    }
+}
+#endif
 void app_loop(void)
 {
     static cs_stream_t *list[NCS];
     if (!list[0])
         for (int i = 0; i < NCS; i++)
             list[i] = &smp_cs[i];
-    static uint32_t last, seen_gen[NCS], seen_dry[NCS];
+    static uint32_t last, seen_gen[NCS], seen_dry[NCS], t_gen[NCS];
     const uint32_t now = plat_cycles();
     if (card_streaming() && last && now - last > cs_stat.gap_worst)
         cs_stat.gap_worst = now - last;
@@ -203,8 +298,27 @@ void app_loop(void)
         if (g != seen_gen[i]) {
             seen_gen[i] = g;
             seen_dry[i] = 0;
+            t_gen[i] = plat_ms();
         }
         if (d > seen_dry[i]) {
+            if (plat_ms() - t_gen[i] < 100u) {      /* (dry in its first 100 ms: a start the flash had no frames for) */
+                card_dry_start += d - seen_dry[i];
+                const cs_stream_t *c = &smp_cs[i];
+                const cs_src_t *sr = c->src;
+                card_dry_t *e = &card_dry_log[card_dry_n++ & 7u];
+                e->stream = (uint8_t)i;
+                e->ms = (uint16_t)(plat_ms() - t_gen[i]);
+                e->dry = d - seen_dry[i];
+                e->frames = sr ? sr->frames : 0u;
+                e->fmt = sr ? sr->fmt : 0u;
+                e->hpk = c->hpk;
+                e->h0 = c->h0;
+                e->head_n = c->head_n;
+                e->base = c->base;
+                e->hi = c->hi;
+                e->fps = (uint32_t)c->fps;
+                e->cap = c->cap;
+            }
             cs_stat.dry += d - seen_dry[i];
             seen_dry[i] = d;
         }
@@ -213,7 +327,11 @@ void app_loop(void)
     if (plat_sd_state() == 1)
         cs_pump(list, NCS, CS_PUMP_SEC);
     cse_tick();                                     /* (the slots' slice starts kept as the slice tracks want them) */
+#if FM1B_SD_CHECK
+    ck_tick();
+#endif
     lcard_fixed_tick();                             /* (the factory rows the project uses: their files) */
+    clib_tick();                                    /* (a sample taken in the background: its table entry once in) */
 }
 /* a card sample sounding (autosave waits: a flash write would hold the pump up and run the streams dry) */
 int card_streaming(void)

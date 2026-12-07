@@ -68,10 +68,18 @@ int app_backup_read(uint32_t obj, uint32_t off, void *dst, uint32_t n);
 int app_backup_put(uint32_t obj, const void *src, uint32_t len);
 #define APP_LOOP                                 /* app_loop: the card streams' pump (fm1-base cards cs_pump), every pass */
 int card_streaming(void);                        /* a card sample sounding (app.c) */
+extern uint32_t card_dry_start;                  /* ... its dry frames at starts (app.c) */
+typedef struct { uint8_t stream, fmt, hpk; uint16_t ms; uint32_t dry, frames, h0, head_n, base, hi, fps, cap; } card_dry_t;
+extern card_dry_t card_dry_log[8];               /* ... the last eight dry starts */
+extern uint32_t card_dry_n;
+void ck_start(int on);                           /* a test build's read check (app.c, FM1B_SD_CHECK) */
+void ck_counts(uint32_t *v);                     /* ... its 10 counts */
 /* the card's sample folder and the project's samples (lcard.c, on fm1-base's card samples: base/docs/CARD-SAMPLES.md) */
 static uint32_t lcard_pos(int v);                       /* the sample knob's place for value v (factory, then the files) */
 static int lcard_take(uint32_t i);                      /* file i in a slot of the project: its value, or < 0 */
 static int lcard_909_ok(void);                          /* the 909 cymbals on the card (or not tried yet) */
+static int lcard_fact_have(int i);                      /* factory sample i's file on the card (or the card not read) */
+static int lcard_fact_loading(int i);                   /* ... on the card and not loaded yet */
 #define CYMBALS_OK() lcard_909_ok()
 static void lcard_project(int slot);                    /* a project loaded (its slot, -1 a new one): the slots made its */
 static void lcard_saved(int slot);                      /* ... saved */

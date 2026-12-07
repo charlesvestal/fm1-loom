@@ -3263,13 +3263,21 @@ static void knob_clear(int k)
 #if LOOM_CARD
 /* the sample knob in the card build: through the factory samples, then the card's files by name (clib.c). A file is
  * shown while the knob turns and taken into one of the project's slots once it rests (card_pick_tick) */
-#define CARD_PICK_MS 400u
+#define CARD_PICK_MS 800u                         /* (a take holds the streams up ~0.6 s: only where the knob
+                                                    * really stops, not each file it passes) */
 static struct { uint8_t on, trk; uint16_t p; uint32_t pos, t; char name[SMP_NAME]; } cpick;
 static void card_turn(int trk, int p, int32_t e)
 {
     const int32_t n = smp_factory() + (int32_t)clib_count();
-    int32_t pos = (int32_t)(cpick.on && cpick.trk == trk && cpick.p == p ? cpick.pos : lcard_pos(proj.trk[trk].par[p])) + e;
-    pos = pos < 0 ? 0 : pos >= n ? n - 1 : pos;
+    int32_t pos = (int32_t)(cpick.on && cpick.trk == trk && cpick.p == p ? cpick.pos : lcard_pos(proj.trk[trk].par[p]));
+    for (const int32_t s = e < 0 ? -1 : 1; e; e -= s) {   /* (a step at a time, over factory samples not on the card) */
+        int32_t q = pos + s;
+        while (q >= 0 && q < smp_factory() && !lcard_fact_have(q))
+            q += s;
+        if (q < 0 || q >= n)
+            break;
+        pos = q;
+    }
     cpick.on = 0;
     if (pos < smp_factory()) {
         set_tp(trk, p, pos);

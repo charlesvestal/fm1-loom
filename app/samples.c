@@ -66,7 +66,7 @@
 #define SB_HDR2 0x4C
 #include "dsp/bench.h"
 enum { SB_INFO = 1, SB_BEGIN = 11, SB_WRITE, SB_END, SB_ERASE, SB_SINFO, SB_HDR, SB_READ, SB_PING = 25, SB_PROF, SB_BENCH, SB_SOUND,
-       SB_UPUT, SB_UNAMES, SB_KPUT, SB_UGET, SB_KGET, SB_KNAMES, SB_CLOAD, SB_CPARAM, SB_CSTAT };
+       SB_UPUT, SB_UNAMES, SB_KPUT, SB_UGET, SB_KGET, SB_KNAMES, SB_CLOAD, SB_CPARAM, SB_CSTAT, SB_CCHECK, SB_CDRY };
 #define SB_PART 320u                                 /* SMP_HDR: a header part, bytes */
 #define SB_NPART ((SMP_HDR_USED + SB_PART - 1u) / SB_PART)
 #define SB_INFO_K 12u                                /* SMP_INFO: samples a reply (12 x 18 bytes at most) */
@@ -369,6 +369,30 @@ static int smp_frame(const uint8_t *p, uint32_t n)
     /* the card build's tests on the FM-1 (tools/card_stat.py): a track's parameter set (track, parameter (two groups),
      * value: the simulator's "param"), the card's counts (cs_stat; argument bit 64 zeroes them after). Samples come
      * from the card's folder (clib.c), not loaded over USB */
+    case SB_CDRY: {                              /* the last dry starts (app.c card_dry_log), oldest first */
+        const uint32_t n = card_dry_n < 6u ? card_dry_n : 6u;   /* (6 x 12 numbers: the reply's 400 bytes) */
+        rp_byte((uint8_t)n);
+        for (uint32_t k = card_dry_n - n; k != card_dry_n; k++) {
+            const card_dry_t *e = &card_dry_log[k & 7u];
+            const uint32_t v[] = {e->stream, e->ms, e->dry, e->frames, e->fmt, e->hpk, e->h0, e->head_n, e->base,
+                                  e->hi, e->fps, e->cap};
+            for (i = 0; i < sizeof v / sizeof v[0]; i++)
+                rp_num(v[i], 5);
+        }
+        break;
+    }
+#if FM1B_SD_CHECK
+    case SB_CCHECK: {                            /* (1 start, 0 stop, 2 the counts only) the read stream's check (app.c) */
+        uint32_t v[10];
+        if (na && a[0] < 2u)
+            ck_start(a[0]);
+        ck_counts(v);
+        rp_byte(sizeof v / sizeof v[0]);
+        for (i = 0; i < sizeof v / sizeof v[0]; i++)
+            rp_num(v[i], 5);
+        break;
+    }
+#endif
     case SB_CPARAM: {                            /* (track, parameter in two groups of seven bits, value) */
         const uint32_t pi = na > 2u ? rp_arg(a + 1, 2) : 0u;
         if (na < 4u || a[0] >= NALLTRK || pi >= NTP) {
@@ -398,12 +422,13 @@ static int smp_frame(const uint8_t *p, uint32_t n)
                               (uint32_t)plat_xruns(), noring, used, EFX_NB, cs_play_t, cs_play_n, cuts,
                               (uint32_t)(cse_cuts_rc() + 64), (uint32_t)cse_free_sectors(), si.khz, si.crc_errors,
                               si.retries, si.timeouts, cs_stat.shared, cs_stat.frame_worst,
-                              si.why[SD_WHY_TOKEN], si.why[SD_WHY_SILENT], si.token};
+                              si.why[SD_WHY_TOKEN], si.why[SD_WHY_SILENT], si.token, card_dry_start};
         rp_byte(sizeof v / sizeof v[0]);
         for (i = 0; i < sizeof v / sizeof v[0]; i++)
             rp_num(v[i], 5);
         if (na && (a[0] & 64u)) {
             memset(&cs_stat, 0, sizeof cs_stat);
+            card_dry_start = 0;
             cs_play_t = cs_play_n = 0;
         }
         break;

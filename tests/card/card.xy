@@ -17,8 +17,8 @@ expect cardslot 7 132300
 cardload 8 1:/samples/tone24.wav
 expect cardslot 8 96000
 # a long 16-bit slot plays its packed (DD4) copy once it is made (in the background): slot 1 finds slot 7's at once,
-# slot 2 (24-bit, not packed before) gets its own
-wait 300
+# slot 2 (24-bit, not packed before) gets its own; each a second after it came in
+wait 1300
 expect cardpacked 1 1
 expect cardslot 1 132300
 spin ALGO 2

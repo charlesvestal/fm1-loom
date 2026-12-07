@@ -841,7 +841,7 @@ After Send, turn **slices** to custom on a track with the slice engine. If you a
 
 <img src="img/screen-custom-slices.png" width="240" alt="Engine on T3 slice: the classic break&#x27;s waveform cut in seven slices at points of its own, slice 5 playing; knobs sample classic, slices custom, pitch 0 st, gate 100 %" title="Custom slices">
 
-A loop with a bar count follows the tempo, so each of its bars lasts one bar of the song. A factory break plays slower at a slower tempo, with each slice still on its steps, and the pitch knob works on top of that. A sample without a bar count plays at its own speed, and the picture says "own speed".
+A loop with a bar count follows the tempo, so each of its bars lasts one bar of the song. A factory break plays slower at a slower tempo, with each slice still on its steps, and the pitch knob works on top of that. A sample without a bar count plays at its own speed.
 
 How notes overlap depends on the play mode:
 

@@ -78,7 +78,7 @@ static uint32_t lc_tried;                         /* the factory rows tried sinc
 static int lcard_909_ok(void)
 {
     for (int s = 0; s < LC_N909; s++)
-        if ((lc_tried >> (SMP_NFROWS + s) & 1u) && !cse_ent(LC_909 + s))
+        if ((lc_tried >> (SMP_NFROWS + s) & 1u) && !cse_ent(LC_909 + s) && !cse_loading(LC_909 + s))
             return 0;
     return 1;
 }
@@ -144,14 +144,54 @@ int app_card_cuts(int j, uint32_t *a, int max)
 /* ---- the factory rows: their files loaded while the project uses them ---- */
 #define LC_FACT_DIR CS_DIR "/FACTORY/"
 static uint32_t lc_seen;                          /* plat_ms() of the last look */
+static uint32_t lc_have = ~0u;                    /* the factory rows whose files the card has (lcard_boot's look; all
+                                                   * until the card is read) */
+static void lc_path(char *path, int i)            /* factory row i's file */
+{
+    static const char *const C909[LC_N909] = {"9hh", "9ride", "9crash"};
+    const char *n = i < SMP_NFROWS ? smp_name(i) : C909[i - SMP_NFROWS];
+    uint32_t k = 0;
+    for (const char *d = LC_FACT_DIR; *d; d++)
+        path[k++] = *d;
+    for (; *n && k < sizeof LC_FACT_DIR + SMP_NAME - 1u; n++)
+        path[k++] = *n;
+    memcpy(path + k, i < SMP_NFROWS ? ".wav" : ".csp", 5);
+}
+/* which factory files the card has (the rest left off the knob): at boot, a project opened, the samples page's files
+ * written (lcard_rescan) */
+static void lc_scan(void)
+{
+    char path[sizeof LC_FACT_DIR + SMP_NAME + 4];
+    FILINFO fi;
+    if (plat_sd_state() != 1)
+        return;
+    lc_have = 0;
+    for (int i = 0; i < SMP_NFROWS + LC_N909; i++) {
+        lc_path(path, i);
+        if (f_stat(path, &fi) == FR_OK)
+            lc_have |= 1u << i;
+    }
+}
+int lcard_fact_have(int i) { return i < 0 || i >= SMP_NFROWS + LC_N909 || (lc_have >> i & 1u); }
+int lcard_fact_loading(int i) { return i >= 0 && i < SMP_NFROWS && (lc_have >> i & 1u) && !cse_ent(CS_NTAB + i); }
 /* every factory row the project uses and the flash has no start for: its file loaded. A row the project stops using
  * is freed by clib_open (a project opened) or when the room is needed (clib_take) */
 static void lcard_fixed(void)
 {
+    static int8_t pend = -1;                      /* the row loading (in the background: cstore.c cse_load_bg) */
+    static uint8_t fails[SMP_NFROWS + LC_N909];   /* its loads that ended without it (another load begun drops one) */
     uint32_t used[(CS_NSLOT + 31) / 32];
     char path[sizeof LC_FACT_DIR + SMP_NAME + 4];
-    if (plat_sd_state() != 1 || cs_streaming())   /* (a load writes the flash at length: the streams would run dry,
-                                                   * 0.7 s on the FM-1, 2026-12-07; so only while none plays) */
+    if (plat_sd_state() != 1 || (!CS_BG && cs_streaming()))
+        return;
+    if (pend >= 0) {
+        if (cse_loading(CS_NTAB + pend))
+            return;
+        if (!cse_ent(CS_NTAB + pend) && ++fails[pend] < 3u)
+            lc_tried &= ~(1u << pend);            /* (dropped by a take, say: tried again) */
+        pend = -1;
+    }
+    if (cse_loading(-1))                          /* (one load at a time: a sample being taken first) */
         return;
     memset(used, 0, sizeof used);
     app_card_used(used);
@@ -159,20 +199,19 @@ static void lcard_fixed(void)
         const int j = CS_NTAB + i;
         if (!(used[j >> 5] & (1u << (j & 31)))) {
             lc_tried &= ~(1u << i);
+            fails[i] = 0;
             continue;
         }
         if (cse_ent(j) || (lc_tried & (1u << i)))
             continue;
         lc_tried |= 1u << i;
-        static const char *const C909[LC_N909] = {"9hh", "9ride", "9crash"};
-        const char *n = i < SMP_NFROWS ? smp_name(i) : C909[i - SMP_NFROWS];
-        uint32_t k = 0;
-        for (const char *d = LC_FACT_DIR; *d; d++)
-            path[k++] = *d;
-        for (; *n && k < sizeof path - 5u; n++)
-            path[k++] = *n;
-        memcpy(path + k, i < SMP_NFROWS ? ".wav" : ".csp", 5);
-        cse_load(j, path, 0);
+        if (!(lc_have >> i & 1u))
+            continue;                             /* (not on the card: nothing to load) */
+        lc_path(path, i);
+        if (cse_load_bg(j, path) == 0) {          /* (a step a pass in cse_tick: the streams play on) */
+            pend = (int8_t)i;
+            return;
+        }
     }
 }
 /* the main loop's: a look four times a second (a knob turned, a preset or kit loaded, an engine changed) */
@@ -195,6 +234,7 @@ static const char *proj_tab(int slot)
 void lcard_project(int slot)
 {
     clib_open(slot >= 0 ? proj_tab(slot) : 0);
+    lc_scan();
     lcard_fixed();
 }
 /* a project saved in slot (from 0): its table kept */
@@ -204,6 +244,7 @@ void lcard_saved(int slot) { clib_save(proj_tab(slot)); }
 void lcard_boot(void)
 {
     lc_tried = 0;
+    lc_scan();
     if (clib_boot())
         for (int s = 0; s < NPROJ; s++)
             if (!clib_exists(proj_tab(s)))
@@ -224,7 +265,11 @@ uint32_t lcard_pos(int v)
 /* the list's file i in a slot of the project: its value, or < 0 (CS_E_*, CSE_E_*, CLIB_E_FULL) */
 int lcard_take(uint32_t i)
 {
+#if CS_BG
+    const int j = clib_take_bg(i);
+#else
     const int j = clib_take(i);
+#endif              /* (loaded a step a pass: the streams play on; silent until in) */
     return j < 0 ? j : smp_factory() + j;
 }
 

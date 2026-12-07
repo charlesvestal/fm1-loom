@@ -32,7 +32,7 @@ param 3 1 16
 spin K1 1
 expect cardpick blip
 expect cardentries 0
-wait 600
+wait 1000
 expect cardval 3 1 blip
 expect cardtab 0 /samples/blip.wav
 expect cardentries 1
@@ -42,12 +42,12 @@ expect cardpick pad
 wait 100
 expect cardpick pad
 shot card_pick.png
-wait 600
+wait 1000
 expect cardval 3 1 pad
 expect cardtab 1 /samples/pad.wav
 shot card_taken.png
 spin K1 -1
-wait 600
+wait 1000
 expect cardval 3 1 loop
 projsave 2
 # project 1 again: pad and loop back in its own slots, project 2's blip freed
@@ -92,10 +92,10 @@ tap EDIT
 param 3 0 6
 param 3 1 16
 spin K1 1
-wait 600
+wait 1000
 expect cardval 3 1 blip
 spin K1 253
-wait 600
+wait 1000
 expect cardval 3 1 pad
 lock 3 1 1 1 17
 projsave 3
