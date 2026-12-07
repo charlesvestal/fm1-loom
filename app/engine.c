@@ -1766,6 +1766,11 @@ static void render_sub(uint32_t n, uint32_t at)
     PD_LAP(PD_C2SUM, ps);
     synth_bus_join(SY, mel_l, mel_r, s1, s2, n);          /* (the buses split across the cores: their stages, once both
                                                            * are in) */
+#if FM1B_SD
+    synth_cs_rings_new(SY);                               /* (again, now the notes this block began are in: a new card
+                                                           * voice's ring before the main loop's next pump, not a pass
+                                                           * later, its start in flash spent meanwhile at a pitch up) */
+#endif
     PD_LAP(PD_JOIN, ps);
     if (melf) {                                           /* the melodic filter: the voices' pair and sends, then the
                                                            * kits' sends join (the FX returns after) */

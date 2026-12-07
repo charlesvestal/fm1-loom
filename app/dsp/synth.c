@@ -2164,9 +2164,20 @@ static void cs_ring_steal(synth_t *s, int i);
  * holds; a ring given back when its voice is done. No room: the oldest card voice holding one is choked (cs_ring_steal)
  * and its ring goes to the voice at a later block, which plays its start meanwhile; a kit's stream waits (it has no
  * voice to steal for it) */
-void synth_cs_rings(synth_t *s)
+/* the card voices that may stream at once, in channels: 14, seven stereo or fourteen mono (the user's FM-1 and card,
+ * 10 MHz: seven stereo voices clean, eight dry all at once, 2026-12-07). Past it the oldest card voice is cut short (a
+ * fading one first) rather than every one running dry */
+#ifndef CS_CARD_BUDGET
+#define CS_CARD_BUDGET 14
+#endif
+static void cs_rings(synth_t *s, int late);
+void synth_cs_rings(synth_t *s) { cs_rings(s, 0); }
+void synth_cs_rings_new(synth_t *s) { cs_rings(s, 1); }
+/* late: after the voices, rings for the voices begun this block only (nothing given back, the kits' left to the next
+ * block's pass: their "played since the last block" is read and cleared once a block) */
+static void cs_rings(synth_t *s, int late)
 {
-    for (int i = 0; i < NCS; i++) {
+    for (int i = 0; i < (late ? NVOICE : NCS); i++) {
         voice_t *v = i < NVOICE ? &s->v[i] : 0;
         cs_stream_t *st = &smp_cs[i];
         int want;
@@ -2177,6 +2188,8 @@ void synth_cs_rings(synth_t *s)
             want = st->src && cs_kit_live[i - NVOICE];
             cs_kit_live[i - NVOICE] = 0;
         }
+        if (late && !want)
+            continue;
         if (!want && st->src)
             cs_stop(st);
         if (!want && cs_at[i] >= 0) {
@@ -2189,7 +2202,20 @@ void synth_cs_rings(synth_t *s)
             cs_at[i] = -1;
         } else if (want && cs_at[i] < 0) {
             efx_mask_t m = cs_held;
-            int k;
+            int k, load = st->src->ch;
+            for (int j = 0; j < NCS; j++) {      /* the card's budget: what the voices holding rings read (not one
+                                                  * done or being cut short: its ring is on its way, 2026-12-07) */
+                const voice_t *o = j < NVOICE ? &s->v[j] : 0;
+                if (cs_at[j] < 0 || !smp_cs[j].src ||
+                    (o && ((o->amp.stage == ENV_OFF && !o->steal_phase) || o->pend_note == 0xFFu)))   /* (0xFF: CHOKE, below) */
+                    continue;
+                load += smp_cs[j].src->ch;
+            }
+            if (load > CS_CARD_BUDGET) {         /* (past it: a card voice cut short, this one's ring when it's done) */
+                if (v)
+                    cs_ring_steal(s, i);
+                continue;
+            }
             for (int w = 0; w < EFX_NW; w++)
                 m.w[w] |= efx_send_used.w[w];
             synth_slots_mark(s, &m, -1);

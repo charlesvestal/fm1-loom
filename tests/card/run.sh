@@ -86,6 +86,18 @@ if command -v node >/dev/null; then
     node tests/host/csp_test.mjs build/csp > build/card/csp.txt 2>&1 || { cat build/card/csp.txt; exit 1; }
     tail -1 build/card/csp.txt
 fi
+# a slice track an octave up, retriggered every step, with the FM-1's costs: no note starts dry (tests/card/pitched.xy)
+"$PY" tests/card/make_image.py build/gen/card.img
+FM1B_HOST_LOOP_MS=30 FM1B_HOST_SD_CMD_US=1000 FM1B_HOST_SD_SECTOR_US=500 FM1B_HOST_ERASE_US=40000 FM1B_HOST_SD_OPEN_US=3000 \
+FM1B_HOST_SD_BLOCK_US=500 FM1B_HOST_SD_LEND=1 app/build/host/loom-card_host tests/card/pitched.xy build/card > build/card/pitched.txt 2>&1 \
+    || { cat build/card/pitched.txt; exit 1; }
+if grep -q FAIL build/card/pitched.txt; then grep FAIL build/card/pitched.txt; exit 1; fi
+grep -c "  ok" build/card/pitched.txt | sed "s/^/pitched.xy: /; s/$/ checks ok/"
+# the card's budget: seven stereo voices stream, the oldest cut short past it (tests/card/cap.xy)
+"$PY" tests/card/make_image.py build/gen/card.img
+app/build/host/loom-card_host tests/card/cap.xy build/card > build/card/cap.txt 2>&1 || { cat build/card/cap.txt; exit 1; }
+if grep -q FAIL build/card/cap.txt; then grep FAIL build/card/cap.txt; exit 1; fi
+grep -c "  ok" build/card/cap.txt | sed "s/^/cap.xy: /; s/$/ checks ok/"
 # the card samples page in Chrome against this simulator (skipped without Playwright)
 if command -v node >/dev/null; then
     node tests/host/card_samples_page.mjs app/build/host/loom-card_host "$PY" > build/card/page.txt 2>&1 || { cat build/card/page.txt; exit 1; }
