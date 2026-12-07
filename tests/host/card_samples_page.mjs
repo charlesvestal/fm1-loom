@@ -127,6 +127,8 @@ await ctx.route(/.*/, (r) => {
   return r.abort();
 });
 page = await ctx.newPage();
+const dialogs = [], asked = [];                   // (a test's own answer to the next dialog; else OK, its text kept)
+page.on("dialog", (d) => { asked.push(d.message()); const f = dialogs.shift(); return f ? f(d) : d.accept(); });
 page.on("pageerror", (e) => trouble.push(String(e.stack || e)));
 page.on("console", (m) => { if (m.type() === "error") trouble.push(m.text()); });
 page.setDefaultTimeout(20000);
@@ -153,14 +155,14 @@ check("the FLAC became tone.wav on the card", /cardfile 1: tone.wav/.test(await 
 pump = true;
 (async () => { while (pump) await run(5); })();
 
-page.once("dialog", (d) => d.accept("drums"));
+dialogs.push((d) => d.accept("drums"));
 await idle();
 await page.locator("#mkdir").click();
 await page.waitForFunction(() => /\/samples\/drums: 0 WAVs/.test(document.querySelector("#status").textContent));
 check("a new folder, opened", (await page.locator("#crumbs").textContent()).includes("drums"), await page.locator("#crumbs").textContent());
 await page.getByRole("button", { name: "Up a folder" }).click();
 await page.waitForFunction(() => /\/samples: 2 WAVs/.test(document.querySelector("#status").textContent));
-page.once("dialog", (d) => d.accept());
+dialogs.push((d) => d.accept());
 await page.getByRole("button", { name: "Delete kick.wav" }).click();
 await page.waitForFunction(() => /Deleted kick.wav/.test(document.querySelector("#status").textContent));
 check("kick.wav deleted", !(await page.locator("#list .name").allTextContents()).includes("kick.wav"));
@@ -199,7 +201,7 @@ pump = true;
 (async () => { while (pump) await run(5); })();
 await page.getByRole("button", { name: "Up a folder" }).click();
 await page.waitForFunction(() => /\/samples: 1 WAV/.test(document.querySelector("#status").textContent));
-page.once("dialog", (d) => { check("the folder's delete asks with its count", /and the 3 files in it/.test(d.message()), d.message()); d.accept(); });
+dialogs.push((d) => { check("the folder's delete asks with its count", /and the 3 files in it/.test(d.message()), d.message()); d.accept(); });
 await page.getByRole("button", { name: "Delete House Samples" }).click();
 await page.waitForFunction(() => /Deleted the folder House Samples/.test(document.querySelector("#copying").textContent), null, { timeout: 60000 });
 check("a folder deleted with all it holds, said under the list", !(await page.locator("#list .name").allTextContents()).includes("House Samples/"),
@@ -213,6 +215,7 @@ pump = true;
 (async () => { while (pump) await run(5); })();
 await page.locator("#pick").setInputFiles([join(OUT, "pad.wav")]);
 await page.waitForFunction(() => /^Copied \d+ of 1/.test(document.querySelector("#copying").textContent), null, { timeout: 60000 });
+check("the copy said what it would do: 1 long, packed", asked.some((t) => /Copy 1 file into samples:\n  1 long, packed/.test(t)), asked.slice(-1));
 check("a long file packed on the way: pad.csp", (await page.locator("#list .name").allTextContents()).includes("pad.csp"),
   await page.locator("#list .name").allTextContents());
 pump = false;
@@ -247,6 +250,27 @@ const packed = await page.evaluate(async () => {
   return Array.from(new Uint8Array(await f.slice(0, 8).arrayBuffer()));
 });
 check("the drive's long file packed: pad.csp, CSP1 DD4", packed[0] === 0x43 && packed[3] === 0x31 && packed[4] === 3, packed);
+await page.locator("#pick").setInputFiles([join(OUT, "pad.wav")]);
+await page.waitForFunction(() => /^Copied \d+ of 1/.test(document.querySelector("#copying").textContent) && !document.querySelector("#connect").disabled, null, { timeout: 60000 });
+check("copied again: it said pad.csp was there and would be replaced", /1 of them is already there and will be replaced/.test(asked[asked.length - 1]), asked.slice(-1));
+
+// a long WAV put on the drive some other way (Finder): Pack long WAVs here makes its .csp and deletes the WAV
+const wavBytes = Array.from(readFileSync(join(OUT, "pad.wav")));
+await page.evaluate(async (b) => {
+  const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("samples");
+  const w = await (await d.getFileHandle("finder.wav", { create: true })).createWritable();
+  await w.write(new Uint8Array(b));
+  await w.close();
+}, wavBytes);
+await page.locator("#packhere").click();
+await page.waitForFunction(() => /^Packed \d+ of 1/.test(document.querySelector("#status").textContent), null, { timeout: 60000 });
+check("pack here asked first: 1 long WAV, the short ones stay", asked.some((t) => /Pack 1 long WAV in samples and its folders/.test(t) && /2 short ones stay/.test(t)), asked.slice(-1));
+const after = await page.evaluate(async () => {
+  const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("samples"), out = [];
+  for await (const [n] of d.entries()) out.push(n);
+  return out.sort();
+});
+check("finder.wav packed in place: finder.csp, no finder.wav", after.includes("finder.csp") && !after.includes("finder.wav"), after);
 
 await page.setViewportSize({ width: 375, height: 800 });
 await page.screenshot({ path: join(OUT, "narrow.png"), fullPage: true });

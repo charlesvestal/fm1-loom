@@ -36,13 +36,15 @@ function cutsFrom(frames, cues) {
   return { ncut: k >= 2 ? k : 0, cut };
 }
 
-export function parseWav(b) {
+// size: the whole file's bytes when b is only its start (a plan read from headers: the data chunk's length kept)
+export function parseWav(b, size = b.length) {
   if (b.length < 12 || tag(b, 0) !== "RIFF" || tag(b, 8) !== "WAVE") return null;
   const w = { ch: 0, rate: 0, frames: 0, fmt: 0, data: 0, bpf: 0, root: 0, ls: 0, le: 0, ncut: 0, cut: new Uint8Array(64) };
   let off = 12, t = 0, bits = 0, align = 0, dlen = 0, fmt = false, data = false;
   const cues = [];
   for (let chunks = 0; off + 8 <= b.length && chunks < 64; chunks++) {
-    const len = le32(b, off + 4), body = off + 8, room = b.length - body, id = tag(b, off);
+    const len = le32(b, off + 4), body = off + 8, room = size - body, id = tag(b, off);
+    if (id !== "data" && body + Math.min(len, 64) > b.length) break;   // (a header chunk past what was read)
     if (id === "fmt ") {
       if (len < 16 || len > room) return null;
       t = le16(b, body);

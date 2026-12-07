@@ -51,23 +51,21 @@
 <body>
 <main>
   <h1>Card samples</h1>
-  <p>Add WAVs to the <code>/samples</code> folder on the FM-1's card, make folders and delete files, with the card left
-    in the FM-1. LOOM-8's sample knob lists every WAV in <code>/samples</code> and its folders, sorted by name. New files
-    are on the knob a second after they're copied. This page is for the card build of LOOM-8.</p>
-  <p class="small">Use Chrome or Edge, with the FM-1 on USB. Stop playback while you copy: the card is busy with the
-    copy, so card samples can drop out meanwhile. Copying over USB is slow, about the speed shown below. For many or
-    long files, put the card in your computer and copy them to its <code>samples</code> folder instead.</p>
-
-  <p class="small">Long sounds go to the card packed (<code>.csp</code>: 4-bit, a quarter of the size), as the FM-1 would
-    pack them itself, so they play at once. Short ones stay WAVs, kept whole at full quality. Keep your originals on
-    your computer.</p>
+  <p>Put sounds on the card for the card build of LOOM-8, ready to play. Long sounds are packed on the way: 4-bit, a
+    quarter of the size, the way the FM-1 plays them anyway, so they play the moment you pick them (<code>.csp</code>
+    files). Short ones, up to about a quarter of a second, stay WAVs and play at full quality. LOOM-8's sample knob and
+    its SEL browser list both, from the <code>samples</code> folder and its folders, sorted by name.</p>
+  <p class="small">Use Chrome or Edge. Keep your own files on your computer: a <code>.csp</code> plays only on the FM-1.</p>
   <div class="status" role="status" aria-live="polite" id="status">Not connected.</div>
   <div class="bar">
-    <button class="main" id="connect">Connect over USB</button>
-    <button id="drive">Choose the card's drive…</button>
+    <button class="main" id="drive">Choose the card's drive (its top folder)…</button>
+    <button id="connect">Connect over USB</button>
   </div>
-  <p class="small">The card's drive: the m-card in drive mode, or the card in a card reader. Copying there is much faster
-    than over USB. Pick the card itself (or its <code>samples</code> folder), then turn the FM-1 off and on into LOOM-8.</p>
+  <p class="small">The card's drive is the fast way: start the FM-1 in the m-card's drive mode (or put the card in a card
+    reader), then choose the card's top folder, the one with <code>FM1</code> and <code>samples</code> in it. When you're
+    done, eject it and turn the FM-1 off and on into LOOM-8.</p>
+  <p class="small">Over USB, with LOOM-8 running, is slow (about 20 KB a second), for a few sounds. Stop playback while
+    you copy.</p>
 
   <section id="browser" hidden aria-labelledby="h-files">
     <h2 id="h-files">Files</h2>
@@ -82,9 +80,13 @@
         <input type="file" id="pickdir" webkitdirectory hidden>
         <button id="mkdir">New folder…</button>
       </div>
-      <p class="small">A WAV is copied as it is: 8, 16, 24 or 32-bit, or float, mono or stereo, at any rate. Other sounds your
-        browser can read (MP3, AIFF, FLAC, M4A) are copied as 16-bit WAVs. A folder comes with its folders, and LOOM-8
-        lists files up to seven folders inside <code>/samples</code>.</p>
+      <p class="small">WAVs of 8, 16, 24 or 32-bit or float, mono or stereo, at any rate; other sounds your browser can read
+        (MP3, AIFF, FLAC, M4A) are turned into WAVs first. A folder comes with its folders (LOOM-8 lists up to seven deep).
+        Before copying, the page says what it will copy, pack and replace.</p>
+    </div>
+    <div class="bar">
+      <button id="packhere">Pack long WAVs here…</button>
+      <span class="small">WAVs already in this folder and its folders (copied there some other way), packed in place.</span>
     </div>
     <progress id="progress" max="100" value="0" hidden aria-label="Copy progress"></progress>
     <p id="copying" aria-live="polite"></p>
@@ -131,6 +133,10 @@ class DriveFiles {
     } catch (_) { return null; }
   }
   async mkdir(path) { await this.dir(path, true); }
+  async read(path) {
+    const i = path.lastIndexOf("/");
+    return new Uint8Array(await (await (await this.dir(path.slice(0, i), false)).getFileHandle(path.slice(i + 1))).getFile().then((f) => f.arrayBuffer()));
+  }
   async write(path, data, onPart) {
     const i = path.lastIndexOf("/"), d = await this.dir(path.slice(0, i), true);
     const w = await (await d.getFileHandle(path.slice(i + 1), { create: true })).createWritable();
@@ -339,6 +345,16 @@ async function readFile(x) {
     }
   }
 }
+// what a file becomes on the card, from its start (a header read, not the whole file): { name, how } with how "pack"
+// (a long WAV), "wav" (a short one, as it is) or "convert" (another format: a WAV first, packed if long)
+async function plan1(x) {
+  const base = x.file.name.replace(/\.[^.]*$/, "");
+  const head = new Uint8Array(await x.file.slice(0, 65536).arrayBuffer()), w = parseWav(head, x.file.size);
+  if (!w) return { name: base + (x.file.size > WHOLE_MAX / 4 ? ".csp" : ".wav"), how: "convert" };
+  return w.frames * w.ch * 2 > WHOLE_MAX ? { name: base + ".csp", how: "pack" } : { name: x.file.name, how: "wav" };
+}
+const clean = (n) => n.replace(/[\\:*?"<>|]/g, "_");
+const destOf = (x, p, start) => [start, ...x.rel.split("/").slice(0, -1).map(clean)].join("/") + "/" + clean(p.name).replace(/\//g, "_");
 function copying(t) { $("copying").textContent = t; $("status").textContent = t; }   // (by the list and at the top)
 async function add(items) {
   if (!items.length) { say("No sound files in what you picked."); copying(""); return; }
@@ -346,10 +362,27 @@ async function add(items) {
   const depth = start.split("/").length - 2;        // (folders inside /samples already)
   if (items.some((x) => depth + x.rel.split("/").length - 1 > 7) &&
       !confirm("Some files are more than seven folders inside /samples, and LOOM-8 doesn't list those. Copy anyway?")) { copying(""); return; }
+  copying("Looking at what you picked…");
+  const plans = [];
+  let np = 0, nw = 0, nc = 0, there = 0;
+  for (const x of files) {
+    const p = await plan1(x);
+    plans.push(p);
+    if (p.how === "pack") np++;
+    else if (p.how === "wav") nw++;
+    else nc++;
+    if (await card.stat(destOf(x, p, start))) there++;
+  }
+  const where = start.replace(/^\//, "");
+  const ask = `Copy ${files.length} file${files.length === 1 ? "" : "s"} into ${where}:` +
+    (np ? `\n  ${np} long, packed (.csp)` : "") + (nw ? `\n  ${nw} short, as WAVs` : "") +
+    (nc ? `\n  ${nc} in other formats, turned into WAVs (packed if long)` : "") +
+    (there ? `\n\n${there} of them ${there === 1 ? "is" : "are"} already there and will be replaced.` : "");
+  if (!confirm(ask)) { copying(""); return; }
   $("progress").hidden = false;
   $("progress").value = 0;
   copying(`Copying ${files.length} file${files.length === 1 ? "" : "s"}…`);
-  let done = 0, sent = 0, replace = null;
+  let done = 0, sent = 0, replace = true;
   const made = new Set(), failed = [], t0 = performance.now();
   const left = () => { const s = (performance.now() - t0) / 1000; return s > 1 && sent ? Math.ceil((total - sent) / (sent / s)) : 0; };
   try {
@@ -376,10 +409,6 @@ async function add(items) {
           }
         }
         const path = into + "/" + name.replace(/[\\/:*?"<>|]/g, "_");
-        if (await card.stat(path)) {
-          if (replace === null) replace = confirm("Some of these files are already on the card. Replace them? (Cancel skips them.)");
-          if (!replace) continue;
-        }
         const base = sent, a = performance.now();
         await card.write(path, data, (at, all) => {
           const s = left();
@@ -409,7 +438,51 @@ async function add(items) {
   say(msg);
 }
 
+// the long WAVs already in this folder and its folders (copied some other way), packed in place: each one's .csp
+// written beside it, then the WAV deleted
+async function packHere() {
+  const all = (await tree(folder)).filter((x) => !x.folder && /\.wav$/i.test(x.path) && !/\/\._/.test(x.path));
+  if (!all.length) { say("No WAVs in this folder or its folders."); return; }
+  const long = [];
+  for (const x of all) {
+    const st = await card.stat(x.path);
+    if (st && st.size > WHOLE_MAX + 44) long.push({ ...x, size: st.size });   // (a WAV this big: long enough to pack)
+  }
+  if (!long.length) { say(`All ${all.length} WAVs here are short: they stay as they are.`); return; }
+  const bytes = long.reduce((n, x) => n + x.size, 0), slow = !onDrive && rate ? Math.ceil(bytes / rate / 60) : 0;
+  if (!confirm(`Pack ${long.length} long WAV${long.length === 1 ? "" : "s"} in ${folder.replace(/^\//, "")} and its folders into ` +
+               `.csp files, and delete those WAVs?\n\n${all.length - long.length} short ones stay as they are. Tracks that ` +
+               `played the WAVs need the .csp picked again.` + (slow ? `\n\nOver USB this takes about ${slow} min (reading and writing).` : "")))
+    return;
+  $("progress").hidden = false;
+  let done = 0;
+  const failed = [];
+  try {
+    for (let i = 0; i < long.length; i++) {
+      const x = long[i], what = `${i + 1} of ${long.length}: ${x.path.replace(/^\/samples\//, "")}`;
+      try {
+        copying(`Reading ${what}…`);
+        const data = await card.read(x.path, (at, all) => copying(`Reading ${what}, ${kb(at)} of ${kb(all)}`));
+        copying(`Packing ${what}…`);
+        await new Promise((r) => setTimeout(r, 0));
+        const pk = packCsp(data, DD4_LUT);
+        if (!pk) { failed.push(`${x.path} (not a WAV the FM-1 plays)`); continue; }
+        await card.write(x.path.replace(/\.wav$/i, ".csp"), pk, (at, all) => copying(`Writing ${what}, ${kb(at)} of ${kb(all)}`));
+        await card.delete(x.path);
+        done++;
+      } catch (e) {
+        failed.push(`${x.path} (${e.message || e})`);
+      }
+      $("progress").value = ((i + 1) / long.length) * 100;
+    }
+  } finally {
+    $("progress").hidden = true;
+    await show(folder, true);
+  }
+  say(`Packed ${done} of ${long.length}.` + (failed.length ? ` Not packed: ${failed.slice(0, 5).join("; ")}.` : ""));
+}
 $("connect").onclick = connect;
+$("packhere").onclick = () => run(packHere);
 $("drive").onclick = () => run(chooseDrive);
 $("pick").onchange = (e) => run(() => add(picked(e.target.files))).then(() => { e.target.value = ""; });
 $("pickdir").onchange = (e) => run(() => add(picked(e.target.files))).then(() => { e.target.value = ""; });
