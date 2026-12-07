@@ -22,7 +22,11 @@ if os.environ.get("LOOM_CARD") == "1":
     # two a second at 12 MHz (sd_clock_fine) under load, none at 10 (2026-12-06). LOOM_SD_FINE=1: 12 MHz, to measure
     if os.environ.get("LOOM_SD_FINE") == "1":
         print("sd_clock_fine = true")
-    print("sd_read_ahead = 16")           # (the pump's blocks taken in SPI1's interrupt: card.c; 8.7 KB, EFX_NB)
+    # no read ahead in SPI1's interrupt (fm1-base sd_read_ahead): with it, the user's FM-1 gave garbage tokens, retries
+    # and pops in a streamed slice track that no dry frame counted; without it none, worst read 11 ms (2026-12-07).
+    # LOOM_SD_AHEAD=N: N blocks ahead, to find out why
+    if os.environ.get("LOOM_SD_AHEAD"):
+        print("sd_read_ahead = %d" % int(os.environ["LOOM_SD_AHEAD"]))
     print("app_end = 0xB3000")
     # the resource region without the 909 cymbals (their files on the card: tools/factory_files.py)
     print('resources_what = "the jacquard wavetables and the large text"')
