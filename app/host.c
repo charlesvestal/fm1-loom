@@ -2364,6 +2364,29 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         return 1;
     if (!strcmp(cmd, "expect"))
         return expect_more(a, b, c, d);
+#if LOOM_CARD
+    if (!strcmp(cmd, "cardpcm")) {                  /* cardpcm PATH OUT: the card's file PATH as the FM-1 reads it
+                                                     * (card.c cs_read: a packed one decoded), int16 frames to OUT */
+        static cs_src_t sr;
+        static int16_t x[2048];
+        FIL f;
+        FILE *o = fopen(b, "wb");
+        int rc = o ? cs_open(a, &sr, &f) : -1;
+        for (uint32_t f0 = 0; rc == 0 && f0 < sr.frames; f0 += 1024u / sr.ch) {
+            const uint32_t n = sr.frames - f0 < 1024u / sr.ch ? sr.frames - f0 : 1024u / sr.ch;
+            if ((rc = cs_read(&f, &sr, f0, n, x)) == 0)
+                fwrite(x, 2, n * sr.ch, o);
+        }
+        if (rc == 0 || o)
+            f_close(&f);
+        if (o)
+            fclose(o);
+        printf("%s cardpcm %s: %d (%u frames, %u ch)\n", rc ? "FAIL" : "  ok", a, rc, (unsigned)sr.frames, (unsigned)sr.ch);
+        host_fails += rc != 0;
+        run_ms(1);
+        return 1;
+    }
+#endif
     if (!strcmp(cmd, "listgo")) {                   /* listgo NAME: the open SEL list's row NAME picked (as SELECT
                                                      * would; case alike) */
         list_build();

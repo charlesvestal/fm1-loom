@@ -6,6 +6,7 @@
 //                         ncut, cut } or null (not one the FM-1 plays)
 //   int16Frames(b, w)     its frames as int16, channels interleaved (card.c cs_conv)
 //   packCsp(bytes, lut)   the CSP1 file (Uint8Array), or null; lut: cstream.c cs_dd4_lut, 64 x 16 numbers in order
+//   unpackCsp(bytes, lut) a CSP1 file decoded as the FM-1 plays it (card.c dd_sector): { rate, ch, x: Int16Array } or null
 
 const CS_U8 = 1, CS_S16 = 2, CS_S24 = 3, CS_S32 = 4, CS_F32 = 5;
 const CS_NCUT = 32, CS_CUT_MIN = 64, CSP_DD4 = 3;
@@ -211,4 +212,36 @@ export function packCsp(bytes, lut, onPart) {
     if (onPart && !(s & 63)) onPart(s, nsec);
   }
   return out;
+}
+
+// ---- the decoder (card.c dd_block, dd_sector): what the FM-1 plays
+function ddBlock(L, b, at, o, oat, stride) {
+  let s1 = (b[at] | (b[at + 1] << 8)) << 16 >> 16, s2 = s1;
+  const m = L[((s1 << 3) & 0x38) | (b[at + 2] >> 5)], pr = (b[at + 2] >> 4) & 1;
+  o[oat] = s1;
+  for (let k = 1; k < 32; k++) {
+    const jj = k - 2, code = k === 1 ? b[at + 2] & 15 : jj & 1 ? b[at + 3 + (jj >> 1)] & 15 : b[at + 3 + (jj >> 1)] >> 4;
+    const p = pr ? 2 * s1 - s2 : s1;
+    s2 = s1;
+    s1 = c16(p + m[code]);
+    o[oat + k * stride] = s1;
+  }
+}
+export function unpackCsp(bytes, lut) {
+  if (bytes.length < 1024 || tag(bytes, 0) !== "CSP1" || bytes[4] !== CSP_DD4) return null;
+  const ch = bytes[5], rate = le32(bytes, 8), frames = le32(bytes, 12), per = fpsOf(ch);
+  if (ch < 1 || ch > 2 || !rate || !frames) return null;
+  const L = [];
+  for (let i = 0; i < 64; i++) L.push(lut.slice(i * 16, i * 16 + 16));
+  const x = new Int16Array(frames * ch), blk = new Int16Array(64);
+  for (let f0 = 0; f0 < frames; f0 += per) {
+    const sec = 512 * (1 + f0 / per);
+    if (sec + 512 > bytes.length) break;
+    for (let j = 0; j < per && f0 + j < frames; j += 32) {
+      for (let c = 0; c < ch; c++) ddBlock(L, bytes, sec + ((j >> 5) * ch + c) * 18, blk, c, ch);
+      for (let k = 0; k < 32 && f0 + j + k < frames; k++)
+        for (let c = 0; c < ch; c++) x[(f0 + j + k) * ch + c] = blk[k * ch + c];
+    }
+  }
+  return { rate, ch, x };
 }

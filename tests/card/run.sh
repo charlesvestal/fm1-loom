@@ -78,6 +78,10 @@ app/build/host/loom-card_host tests/card/pack.xy build/card > build/card/pack.tx
 rm -rf build/csp/pack build/csp/wav && mkdir -p build/csp/pack build/csp/wav
 mcopy -n -i build/gen/card.img "::/FM1/FM-1_16/PACK/*" build/csp/pack/
 for f in pad tone24 float loop blip marked; do mcopy -n -i build/gen/card.img ::/samples/$f.wav build/csp/wav/; done
+# (and each packed file as the FM-1 decodes it, card.c cs_read: the page's decoder must give the same)
+mkdir -p build/csp/pcm && : > build/csp/pcm.xy && echo "sd build/gen/card.img" >> build/csp/pcm.xy && echo "cardcheck" >> build/csp/pcm.xy
+for f in build/csp/pack/*.CSP; do b=$(basename "$f"); echo "cardpcm /FM1/FM-1_16/PACK/$b build/csp/pcm/${b%_*}.raw" >> build/csp/pcm.xy; done
+app/build/host/loom-card_host build/csp/pcm.xy build/card > build/card/pcm.txt 2>&1 || { cat build/card/pcm.txt; exit 1; }
 if command -v node >/dev/null; then
     node tests/host/csp_test.mjs build/csp > build/card/csp.txt 2>&1 || { cat build/card/csp.txt; exit 1; }
     tail -1 build/card/csp.txt

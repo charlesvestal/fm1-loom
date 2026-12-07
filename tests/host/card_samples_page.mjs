@@ -113,6 +113,13 @@ function stubs() {
   const loopIn = { id: "iac-in", name: "IAC Driver Bus 1", state: "connected", onmidimessage: null, open: async () => {} };
   const loopOut = { id: "iac-out", name: "IAC Driver Bus 1", state: "connected", open: async () => {},
     send: (d) => setTimeout(() => loopIn.onmidimessage && loopIn.onmidimessage({ data: new Uint8Array(d) }), 1) };
+  // (no sound in a test: an AudioContext that only notes what it was asked to play)
+  window.__played = [];
+  window.AudioContext = class {
+    createBuffer(ch, n, rate) { const d = Array.from({ length: ch }, () => new Float32Array(n)); return { getChannelData: (c) => d[c], n, rate, ch }; }
+    createBufferSource() { return { connect() {}, start() { window.__played.push(this.buffer); }, stop() {}, set onended(_) {} }; }
+    get destination() { return {}; }
+  };
   navigator.requestMIDIAccess = async () => ({ inputs: new Map([["iac-in", loopIn], ["in", input]]),
                                                outputs: new Map([["iac-out", loopOut], ["out", output]]) });
 }
@@ -271,6 +278,18 @@ const after = await page.evaluate(async () => {
   return out.sort();
 });
 check("finder.wav packed in place: finder.csp, no finder.wav", after.includes("finder.csp") && !after.includes("finder.wav"), after);
+
+// Listen: a long sound's original and packed versions, played (in the stand-in: noted, no sound)
+await page.locator("#listenpick").setInputFiles(join(OUT, "pad.wav"));
+await page.waitForFunction(() => !document.querySelector("#playpack").disabled);
+check("Listen: pad.wav is long, it will be packed", /is long, so it will be packed/.test(await page.locator("#listenmsg").textContent()));
+await page.locator("#playorig").click();
+await page.locator("#playpack").click();
+const played = await page.evaluate(() => window.__played.map((b) => [b.n, b.rate, b.ch]));
+check("Listen: both played, 30000 frames at 22050 Hz", JSON.stringify(played) === JSON.stringify([[30000, 22050, 1], [30000, 22050, 1]]), played);
+await page.locator("#listenpick").setInputFiles(join(OUT, "kick.wav"));
+await page.waitForFunction(() => /short/.test(document.querySelector("#listenmsg").textContent));
+check("Listen: kick.wav is short, no packed version", await page.locator("#playpack").isDisabled());
 
 await page.setViewportSize({ width: 375, height: 800 });
 await page.screenshot({ path: join(OUT, "narrow.png"), fullPage: true });

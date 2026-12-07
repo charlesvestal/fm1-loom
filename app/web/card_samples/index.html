@@ -69,6 +69,20 @@
   <p class="small">Copying over USB with LOOM-8 running is slow, about 20 KB a second, so use it for a few sounds. Stop
     playback while you copy.</p>
 
+  <section aria-labelledby="h-listen">
+    <h2 id="h-listen">Listen</h2>
+    <p class="small">Hear a sound the way the FM-1 will play it before you copy it. Choose a sound, then play the original
+      and the packed version one after the other.</p>
+    <div class="bar">
+      <label class="button" for="listenpick">Choose a sound…</label>
+      <input type="file" id="listenpick" accept=".wav,audio/*" hidden>
+      <button id="playorig" disabled>Play the original</button>
+      <button id="playpack" disabled>Play it packed</button>
+      <button id="stop" disabled>Stop</button>
+    </div>
+    <p id="listenmsg" class="small" aria-live="polite"></p>
+  </section>
+
   <section id="browser" hidden aria-labelledby="h-files">
     <h2 id="h-files">Files</h2>
     <nav class="crumbs" aria-label="Folder" id="crumbs"></nav>
@@ -494,6 +508,50 @@ async function packHere() {
   }
   say(`Packed ${done} of ${long.length}.` + (failed.length ? ` Not packed: ${failed.slice(0, 5).join("; ")}.` : ""));
 }
+// Listen: a sound as it is and as the FM-1 will play it (packed and decoded here as the FM-1 does: csp.js, checked
+// against the FM-1's own code), through the computer's speakers only when asked
+let heard = null, ac = null, playing = null;
+async function listenTo(file) {
+  heard = null;
+  $("playorig").disabled = $("playpack").disabled = true;
+  $("listenmsg").textContent = `Reading ${file.name}…`;
+  const raw = new Uint8Array(await file.arrayBuffer());
+  let data = playableWav(raw);
+  if (!data) {
+    try { data = await toWav(raw); } catch (_) { $("listenmsg").textContent = `Your browser can't read ${file.name} as a sound.`; return; }
+  }
+  const w = parseWav(data), x = int16Frames(data, w), long = w.frames * w.ch * 2 > WHOLE_MAX;
+  const pk = long ? unpackCsp(packCsp(data, DD4_LUT), DD4_LUT) : null;
+  heard = { rate: w.rate, ch: w.ch, orig: x, packed: pk ? pk.x : null };
+  $("playorig").disabled = false;
+  $("playpack").disabled = !pk;
+  $("listenmsg").textContent = long
+    ? `${file.name} is long, so it will be packed. Play both to compare them.`
+    : `${file.name} is short, so it stays a WAV and plays at full quality on the FM-1. There is no packed version.`;
+}
+function play(x) {
+  stopPlay();
+  ac = ac || new AudioContext();
+  const n = x.length / heard.ch, buf = ac.createBuffer(heard.ch, n, heard.rate);
+  for (let c = 0; c < heard.ch; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < n; i++) d[i] = x[i * heard.ch + c] / 32768;
+  }
+  playing = ac.createBufferSource();
+  playing.buffer = buf;
+  playing.connect(ac.destination);
+  playing.onended = () => { $("stop").disabled = true; };
+  playing.start();
+  $("stop").disabled = false;
+}
+function stopPlay() {
+  if (playing) { try { playing.stop(); } catch (_) {} playing = null; }
+  $("stop").disabled = true;
+}
+$("listenpick").onchange = (e) => { if (e.target.files[0]) listenTo(e.target.files[0]).finally(() => { e.target.value = ""; }); };
+$("playorig").onclick = () => heard && play(heard.orig);
+$("playpack").onclick = () => heard && heard.packed && play(heard.packed);
+$("stop").onclick = stopPlay;
 $("connect").onclick = connect;
 $("packhere").onclick = () => run(packHere);
 $("drive").onclick = () => run(chooseDrive);
