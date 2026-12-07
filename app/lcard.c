@@ -82,6 +82,8 @@ static int lcard_909_ok(void)
             return 0;
     return 1;
 }
+/* the sequencer running: a card sample may start any moment (base's store then never blocks the main loop) */
+int app_card_soon(void) { return seq.playing; }
 /* the numbers the project uses: its tracks' sample knobs and their locks, and the 909 cymbals its kits play */
 void app_card_used(uint32_t *m)
 {

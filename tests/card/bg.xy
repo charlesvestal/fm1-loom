@@ -1,0 +1,114 @@
+# samples taken while others play (card_bg: base/lib/cards cse_load_bg). Run with the device's costs (tests/card/run.sh
+# sets them: the card's commands and sectors, the flash's erases, the main loop every 25 ms): a slice track on pad.wav
+# and a kit hit on hit.wav play from the card on every step while the sample knob picks other files on track 3, on the
+# slice track itself and again and again; the main loop never waits long and no stream runs dry
+sd build/gen/card.img
+cardcheck boot
+wait 300
+cardload 1 /samples/pad.wav
+cardload 10 /samples/hit.wav
+# track 1 the kit: hit.wav (slot 10) on its key b10 (drum 11, a step's note 11); track 5 slices pad.wav in 8
+param 1 d11.model 10
+param 1 d11.k1 26
+param 1 d11.hold 127
+param 1 d11.decay 127
+param 5 0 7
+param 5 1 17
+param 5 2 1
+param 5 3 64
+param 5 4 50
+step 5 1 1 60 100
+step 5 1 3 61 100
+step 5 1 5 62 100
+step 5 1 7 63 100
+step 5 1 9 64 100
+step 5 1 11 65 100
+step 5 1 13 66 100
+step 5 1 15 67 100
+step 1 1 1 11 100
+step 1 1 5 11 100
+step 1 1 9 11 100
+step 1 1 13 11 100
+wait 8000
+expect cardcuts 1 7+
+press PLAY
+wait 100
+release PLAY
+wait 1000
+expect playing 1
+expect drumhits >0
+loop_gap_reset
+# picks on track 3's sample engine: past the factory samples, one file after another, each left to rest and taken
+spin ALGO 2
+wait 200
+expect trk 3
+press EDIT
+wait 100
+release EDIT
+wait 200
+param 3 0 6
+param 3 1 16
+spin K1 1
+wait 1200
+spin K1 1
+wait 1200
+spin K1 3
+wait 1200
+spin K1 -2
+wait 1200
+spin K1 250
+wait 1500
+spin K1 1
+wait 1500
+spin K1 1
+wait 1500
+cardstreams
+expect carddry 0
+expect loop_gap <120
+# (seven picks: the slots no track uses freed at each, the flash's room kept: pad, hit and the last pick)
+expect cardentries <5
+# picks on the slice track itself while it plays (pad.wav, slot 1, not in the table: the knob starts at the list's
+# first): tone24.wav, then float.wav (1 s of float stereo, streamed), then tone24 again and float to rest on; its
+# slices' starts written while it plays, a step a pass. (Its EDIT page is the one open: no second EDIT, the next page)
+spin ALGO 2
+wait 200
+expect trk 5
+spin K1 254
+wait 2000
+expect cardval 5 1 tone24
+spin K1 -3
+wait 2000
+expect cardval 5 1 hit
+spin K1 3
+wait 2000
+spin K1 -3
+wait 2000
+expect cardval 5 1 hit
+expect carddry 0
+expect loop_gap <120
+wait 3000
+expect cardcuts t5 7+
+expect carddry 0
+expect loop_gap <120
+expect cardentries <5
+# the kit's key b10 on other files while the kit plays it (its sample knob K1 on the key's page): each hit after a pick
+# from the new file's start, the old hits ringing out
+spin ALGO -4
+wait 200
+expect trk 1
+key b10 down
+wait 100
+key b10 up
+wait 200
+spin K1 -250
+wait 1500
+spin K1 2
+wait 1500
+spin K1 251
+wait 2000
+expect carddry 0
+expect loop_gap <120
+expect cardentries <6
+press PLAY
+wait 100
+release PLAY

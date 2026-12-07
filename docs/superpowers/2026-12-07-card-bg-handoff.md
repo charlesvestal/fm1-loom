@@ -35,3 +35,36 @@ slice and kit samples while playing:
 2. Time each step of the take on the device.
 3. Free unused slots on a take.
 4. Only then put a build on the user's FM-1.
+
+## 2026-12-07, later: reproduced and fixed in the simulator
+
+The simulator now charges the main loop for the card and the flash (fm1-base plat_host.c: FM1B_HOST_SD_CMD_US,
+FM1B_HOST_SD_SECTOR_US, FM1B_HOST_ERASE_US; `expect loop_gap`, `loop_gap_reset`; FM1B_HOST_STALL_LOG=MS prints each
+stall that long, FM1B_HOST_STALL_TRACE=1 adds the call stacks, resolved with `atos`). tests/card/bg.xy runs with the
+FM-1's costs (1 ms a command, 0.5 ms a sector, 40 ms an erase, a pass every 25 ms) and is part of tests/card/run.sh.
+
+What it found, and the fixes:
+
+- A take read the project's table once a slot, each read an open that walks /FM1/FM-1_16/TAB: ~113 sector reads,
+  170 ms in the model (likely the 516 ms frame on the FM-1). Now a RAM index of the table's paths (clib.c clib_th, 128 B),
+  read whole once after a table is copied in.
+- The knob's first turn binary-searched the list, a file open a probe (~70 reads). Now each slot's place in the list is
+  kept once known (clib_at, 64 B), set by a take.
+- cl_begin opened the file and then f_stat-ed it: two walks of the folder (23 reads each in a 250-file folder). The date
+  now comes from the folder entry still in FatFs's window after the open (card.c cs_open_date).
+- Dry hits: a whole (blocking) load or copy ran in the moment between two slice hits when no stream sounded. Base's
+  store now asks the app (app_card_soon: LOOM-8's sequencer running) and works a step at a time while it says yes.
+- The flash filling: a take now empties every slot no track or lock uses (its table entry stays).
+
+Result in the model: no dry frame, worst main-loop gap 106 ms (a packing step, then the first pick's table read), the
+flash keeps its room, a new file on a slice track gets its 8 slice starts during play. The card build now has card_bg on
+(tools/card_conf.py; LOOM_CS_BG=0 turns it off).
+
+Left as it is: opening a file near the end of a big folder walks the folder (up to ~65 ms for 250 files); a packing step
+while playing reopens its source each pass (~50 ms a pass in the model, what the user already heard clean).
+
+## Next
+
+1. Time it on the FM-1 (with the user's word to flash): picks on a slice track and a kit while playing; card_stat.py
+   stat for dry frames and the worst read; the frame times. Compare with the model's numbers above.
+2. Only then hand the build over for listening.

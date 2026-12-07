@@ -39,4 +39,12 @@ sed "s/FRAMES1/$F1/; s/ROOT1/$R1/; s/FRAMES2/$F2/" tests/card/migrate.xy > build
 app/build/host/loom-card_host build/card/migrate.xy build/card > build/card/migrate_xy.txt 2>&1 || { cat build/card/migrate_xy.txt; exit 1; }
 if grep -q FAIL build/card/migrate_xy.txt; then grep FAIL build/card/migrate_xy.txt; exit 1; fi
 echo "migrate: $(grep -c '  ok' build/card/migrate.txt build/card/migrate_xy.txt | awk -F: '{n+=$2} END {print n}') checks ok"
+# picks while samples play, with the FM-1's costs (a card command ~1 ms, a sector ~0.5 ms, a flash erase 40 ms, the main
+# loop every 25 ms): no stream dry, the main loop never held long (tests/card/bg.xy)
+"$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
+FM1B_HOST_LOOP_MS=25 FM1B_HOST_SD_CMD_US=1000 FM1B_HOST_SD_SECTOR_US=500 FM1B_HOST_ERASE_US=40000 FM1B_HOST_SD_OPEN_US=3000 \
+FM1B_HOST_SD_BLOCK_US=500 FM1B_HOST_SD_LEND=1 app/build/host/loom-card_host tests/card/bg.xy build/card > build/card/bg.txt 2>&1 \
+    || { cat build/card/bg.txt; exit 1; }
+if grep -q FAIL build/card/bg.txt; then grep FAIL build/card/bg.txt; exit 1; fi
+grep -c "  ok" build/card/bg.txt | sed "s/^/bg.xy: /; s/$/ checks ok/"
 echo "card: ok"

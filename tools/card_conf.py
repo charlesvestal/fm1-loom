@@ -39,5 +39,9 @@ if os.environ.get("LOOM_CARD") == "1":
     print("card_fixed = 20")              # (and the 909 cymbals: three rows the sample knob never shows)
     # the card's files over USB (fm1-base device/files.c): the installer writes the factory files with it
     print("card_files = true")
+    # samples taken while others play, a step a pass (fm1-base card_bg: lib/cards/cards.h CS_BG). LOOM_CS_BG=0: off, each
+    # take whole at once (the streams wait)
+    if os.environ.get("LOOM_CS_BG") != "0":
+        print("card_bg = true")
     if os.environ.get("LOOM_TRK_VOICES"):  # (a measuring build: one track's voices, to count card voices)
         print('o2_cflags = ["-DNVOICE_TRK=%d"]' % int(os.environ["LOOM_TRK_VOICES"]))

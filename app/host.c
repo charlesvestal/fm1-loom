@@ -340,11 +340,12 @@ static uint32_t render_pct(uint32_t t0, uint32_t n)   /* the block's share of it
         cpu_peak = pct;
     return pct;
 }
+uint32_t plat_host_stall_us(void);
 uint32_t plat_cycles(void)   /* the profiler's clock: nanoseconds / 10 here (LOOM_WORK: the FM-1's ticks, modelled) */
 {
     if (work_enabled())                              /* (LOOM_WORK=1: the blocks alone; their timers read nothing) */
         return work_fine ? (uint32_t)((double)host_instr() * work_k) : 0u;
-    return render_t0();
+    return render_t0() + plat_host_stall_us() * 100u;   /* (with the card's and the flash's modelled time: plat_host.c) */
 }   /* the profiler's clock: nanoseconds / 10 here */
 
 /* the store's copy before the current one (storage.c keeps two on the FM-1): kept here beside fm1-base's store */
@@ -881,8 +882,9 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         return 1;
     }
     if (!strcmp(what, "cardcuts")) {                /* expect cardcuts S N: user slot S has N slice starts kept in flash (N+:
-                                                     * N or more) */
-        const int j = atoi(a) - 1, n = j >= 0 && j < SMP_NUSER && csc_slot[j] ? csc_slot[j]->n : 0;
+                                                     * N or more); S tT: the slot track T's sample knob is on */
+        const int j = a[0] == 't' ? (int)proj.trk[atoi(a + 1) - 1].par[1] - (int)smp_factory() : atoi(a) - 1,
+                  n = j >= 0 && j < SMP_NUSER && csc_slot[j] ? csc_slot[j]->n : 0;
         const int good = strchr(b, '+') ? n >= atoi(b) : n == atoi(b);
         extern int cse_cuts_rc(void);
         printf("%s cardcuts %s: %d kept (last write %d, %d ms%s)\n", good ? "  ok" : "FAIL", a, n, cse_cuts_rc(),
@@ -995,12 +997,14 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         host_fails += on != atoi(b);
         return 1;
     }
-    if (!strcmp(what, "cardentries")) {             /* expect cardentries N: N slots have their starts in the flash */
+    if (!strcmp(what, "cardentries")) {             /* expect cardentries N: N slots have their starts in the flash (<N:
+                                                     * fewer) */
         int n = 0;
         for (int j = 0; j < SMP_NUSER; j++)
             n += cse_slot[j] != 0;
-        printf("%s cardentries: %d (%d sectors free)\n", n == atoi(a) ? "  ok" : "FAIL", n, cse_free_sectors());
-        host_fails += n != atoi(a);
+        const int good = a[0] == '<' ? n < atoi(a + 1) : n == atoi(a);
+        printf("%s cardentries: %d (%d sectors free)\n", good ? "  ok" : "FAIL", n, cse_free_sectors());
+        host_fails += !good;
         return 1;
     }
 #endif
