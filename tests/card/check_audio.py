@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """tests/card/card.xy's recordings: the stereo card samples sound for as long as they are held, steadily (no gap), both
 channels at their own pitch (the file's 440 / 660 Hz: a ratio of 3 / 2 whatever the note).
-   tests/card/check_audio.py DIR"""
+   tests/card/check_audio.py DIR [--factory: factory.xy's only]"""
 import sys, wave
 import numpy as np
 
@@ -51,6 +51,11 @@ def kit_from(path):
     return ok
 
 d = sys.argv[1]
+if sys.argv[2:] == ['--factory']:          # (factory.xy's: the piano row from its file, held 1.5 s: sounding throughout,
+    lv = level(d + '/card_factory.wav', 0.05, 1.4)   # past its loop's start at 0.95 s)
+    ok = lv.min() > -60
+    print('%s %s: 0.05 .. 1.4 s level %.1f .. %.1f dB' % ('  ok' if ok else 'FAIL', d + '/card_factory.wav', lv.min(), lv.max()))
+    sys.exit(0 if ok else 1)
 ok = check(d + '/card_pad.wav', 0.1, 2.9) & check(d + '/card_loop.wav', 0.1, 2.0) & check(d + '/card_dd4.wav', 0.1, 2.9)
 ok &= kit(d + '/card_kit.wav', True) & kit(d + '/card_kit16.wav', True) & kit_from(d + '/card_kit16b.wav')
 

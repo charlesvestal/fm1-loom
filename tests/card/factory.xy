@@ -1,0 +1,50 @@
+# the card build's factory rows (app/lcard.c): files in /FM1/FM-1_16/FACTORY, loaded while the project uses them
+sd build/gen/card.img
+cardcheck
+wait 300
+# nothing uses the piano or the upright yet: no start in flash
+expect factory 5 0
+expect factory 6 0
+spin ALGO 2
+expect trk 3
+tap EDIT
+param 3 0 6
+param 3 1 5
+param 3 2 0
+param 3 3 127
+param 3 4 0
+param 3 10 127
+param 3 11 127
+param 3 17 127
+wait 400
+# the piano in use: loaded (its loop from the file's smpl chunk)
+expect factory 5 23662
+expect factory 6 0
+wav card_factory.wav
+key w0 down
+wait 1500
+key w0 up
+wait 300
+wavstop
+# the knob on to the upright: loaded too; the piano kept until its room is wanted
+param 3 1 6
+wait 400
+expect factory 6 14332
+expect factory 5 23662
+# a new project: the rows it doesn't use freed
+projnew
+wait 400
+expect factory 5 0
+expect factory 6 0
+# a row whose file is gone: silent, its name kept
+cardrm /FM1/FM-1_16/FACTORY/flute.wav
+spin ALGO 2
+tap EDIT
+param 3 0 6
+param 3 1 9
+wait 400
+expect factory 9 0
+# another row still loads
+param 3 1 8
+wait 400
+expect factory 8 19646

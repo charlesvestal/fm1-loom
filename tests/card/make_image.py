@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""The card scenarios' SD card: a 64 MiB FAT32 image (mtools) with test WAVs in /samples.
+"""The card scenarios' SD card: a 64 MiB FAT32 image (mtools) with test WAVs in /samples and the factory samples in
+/FM1/FM-1_16/FACTORY (tools/factory_files.py).
    tests/card/make_image.py OUT.img"""
 import math, os, struct, subprocess, sys, tempfile
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+import factory_files
 
 def wav(path, rate, ch, bits, frames, freqs, fmt=1, smpl=None):
     bpf = ch * bits // 8
@@ -36,7 +40,13 @@ def main(out):
         with open(out, 'wb') as f:
             f.truncate(64 << 20)
         subprocess.run(['mformat', '-i', out, '-F', '-v', 'LOOMCARD', '::'], check=True)
-        subprocess.run(['mmd', '-i', out, '::/samples'], check=True)
+        subprocess.run(['mmd', '-i', out, '::/samples', '::/FM1', '::/FM1/FM-1_16', '::/FM1/FM-1_16/FACTORY'], check=True)
+        fd = os.path.join(d, 'factory')
+        os.mkdir(fd)
+        for name, x, rate, root, loop in FACTORY:
+            factory_files.wav(Path(fd) / f'{name}.wav', x, rate, root, loop)
+        subprocess.run(['mcopy', '-i', out] + [os.path.join(fd, n) for n in sorted(os.listdir(fd))] +
+                       ['::/FM1/FM-1_16/FACTORY/'], check=True)
         for n in ('pad.wav', 'tone24.wav', 'float.wav', 'blip.wav', 'loop.wav', 'hit.wav'):
             subprocess.run(['mcopy', '-i', out, os.path.join(d, n), '::/samples/' + n], check=True)
         # the folder list's (list.xy): 250 short files in a folder (three sorting runs, two merges), names in mixed
@@ -53,6 +63,8 @@ def main(out):
         subprocess.run(['mmd', '-i', out, '::/samples/Drums'], check=True)
         subprocess.run(['mcopy', '-i', out] + [os.path.join(m, n) for n in sorted(os.listdir(m))] + ['::/samples/Drums/'],
                        check=True)
+
+FACTORY = factory_files.files()
 
 if __name__ == '__main__':
     main(sys.argv[1])

@@ -70,6 +70,7 @@
 #define SMP_BREAK 12                      /* the factory break (tools/gen_samples.py): the slice engine's default */
 #define SMP_NBREAK 4                      /* the breaks (the pack's: rows SMP_BREAK ..) */
 #define SMP_TEXTURE 16                    /* tulle's texture (the bowl), after the breaks: the factory set's */
+#define SMP_NFROWS (SMP_TEXTURE + 1)      /* the factory rows (samples.h SMP_NFACT) */
 #define SMP_BARS_MAX 16                   /* a user entry's bars above this: not stated */
 
 typedef struct {

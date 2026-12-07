@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* The card build's samples: fm1-base's card samples (base/lib/cards, docs/CARD-SAMPLES.md) as LOOM-8's. A number is
- * a user slot: the sample knob's value smp_factory() + j. Base keeps which file each number holds and its start in
+/* The card build's samples: fm1-base's card samples (base/lib/cards, docs/CARD-SAMPLES.md) as LOOM-8's. A number below
+ * CS_NTAB is a user slot: the sample knob's value smp_factory() + j; the numbers after it (fm1.toml card_fixed) are
+ * the factory rows, files CS_DIR/FACTORY/<name>.wav (tools/factory_files.py), loaded while the project uses them
+ * (lcard_fixed). Base keeps which file each number holds and its start in
  * the user bank's flash windows; here, what a number means to the tracks: which numbers the project uses (its tracks'
  * sample knobs and their locks), where its notes start (slice tracks, kit keys), its smp_t for the voices, and the
  * project's table (PROJ1..3) and the presets' and kits' kept samples. Part of the app's unity build (app.c). */
@@ -44,9 +46,12 @@ void app_card_slot(int j)
     plat_unlock(f0);
 }
 
+_Static_assert(CS_NTAB == SMP_NUSER && CS_NFIX == SMP_NFROWS, "the card's numbers: the user slots, then the factory rows");
+static int lc_num(int v) { return v < smp_factory() ? CS_NTAB + v : v - smp_factory(); }   /* a sample value's number */
+static int lc_val(int j) { return j >= CS_NTAB ? j - CS_NTAB : smp_factory() + j; }      /* ... and back */
 static void used_bit(uint32_t *m, int v)
 {
-    const int j = v - smp_factory();
+    const int j = lc_num(v);
     if (j >= 0 && j < CS_NSLOT)
         m[j >> 5] |= 1u << (j & 31);
 }
@@ -69,13 +74,13 @@ void app_card_used(uint32_t *m)
  * their start knob (as drumline_hit's start, without its random) */
 int app_card_cuts(int j, uint32_t *a, int max)
 {
-    const smp_t *sm = smp_get(smp_factory() + j);
+    const smp_t *sm = smp_get(lc_val(j));
     int na = 0;
     if (!sm || !SMP_CARD(sm))
         return 0;
     for (int t = 0; t < NTRK; t++) {
         const uint8_t *p = proj.trk[t].par;
-        if (p[TP_ENGINE] != EG_SLICE || p[TP_E1] != smp_factory() + j)
+        if (p[TP_ENGINE] != EG_SLICE || p[TP_E1] != lc_val(j))
             continue;
         const uint8_t *own = synth_cuts[t];
         smp_pts_t pt = {0, 0};
@@ -92,13 +97,56 @@ int app_card_cuts(int j, uint32_t *a, int max)
         if (p[TP_ENGINE] != EG_DRUMLINE)
             continue;
         for (int k = 0; k < NDRUM && na < max; k++)
-            if (p[TP_DRUM(k, DP_MODEL)] == DM_SAMPLE && p[TP_DRUM(k, DP_K1)] == smp_factory() + j &&
+            if (p[TP_DRUM(k, DP_MODEL)] == DM_SAMPLE && p[TP_DRUM(k, DP_K1)] == lc_val(j) &&
                 !(p[TP_DRUM(k, DP_K4)] & 1u)) {
                 const float k3 = fm_minf((float)p[TP_DRUM(k, DP_K3)] * (1.0f / 127.0f), 0.99f);
                 a[na++] = (uint32_t)(int32_t)(k3 * (float)sm->n);
             }
     }
     return na;
+}
+
+/* ---- the factory rows: their files loaded while the project uses them ---- */
+#define LC_FACT_DIR CS_DIR "/FACTORY/"
+static uint32_t lc_tried;                         /* the factory rows tried since they came into use (a missing file
+                                                   * not tried again every tick) */
+static uint32_t lc_seen;                          /* plat_ms() of the last look */
+/* every factory row the project uses and the flash has no start for: its file loaded. A row the project stops using
+ * is freed by clib_open (a project opened) or when the room is needed (clib_take) */
+static void lcard_fixed(void)
+{
+    uint32_t used[(CS_NSLOT + 31) / 32];
+    char path[sizeof LC_FACT_DIR + SMP_NAME + 4];
+    if (plat_sd_state() != 1)
+        return;
+    memset(used, 0, sizeof used);
+    app_card_used(used);
+    for (int i = 0; i < SMP_NFROWS; i++) {
+        const int j = CS_NTAB + i;
+        if (!(used[j >> 5] & (1u << (j & 31)))) {
+            lc_tried &= ~(1u << i);
+            continue;
+        }
+        if (cse_ent(j) || (lc_tried & (1u << i)))
+            continue;
+        lc_tried |= 1u << i;
+        const char *n = smp_name(i);
+        uint32_t k = 0;
+        for (const char *d = LC_FACT_DIR; *d; d++)
+            path[k++] = *d;
+        for (; *n && k < sizeof path - 5u; n++)
+            path[k++] = *n;
+        memcpy(path + k, ".wav", 5);
+        cse_load(j, path, 0);
+    }
+}
+/* the main loop's: a look four times a second (a knob turned, a preset or kit loaded, an engine changed) */
+static void lcard_fixed_tick(void)
+{
+    if (plat_ms() - lc_seen < 250u)
+        return;
+    lc_seen = plat_ms();
+    lcard_fixed();
 }
 
 /* ---- the project's table (PROJ1 .. PROJ3: each project as saved) ---- */
@@ -109,13 +157,18 @@ static const char *proj_tab(int slot)
     return n;
 }
 /* the project in proj (slot: its table, from 0; -1 a new one: the numbers as they are) made the numbers' */
-void lcard_project(int slot) { clib_open(slot >= 0 ? proj_tab(slot) : 0); }
+void lcard_project(int slot)
+{
+    clib_open(slot >= 0 ? proj_tab(slot) : 0);
+    lcard_fixed();
+}
 /* a project saved in slot (from 0): its table kept */
 void lcard_saved(int slot) { clib_save(proj_tab(slot)); }
 /* the card read at boot: no tables yet, the slots as they were made every project's (each one's table a copy); then
  * the project open's */
 void lcard_boot(void)
 {
+    lc_tried = 0;
     if (clib_boot())
         for (int s = 0; s < NPROJ; s++)
             if (!clib_exists(proj_tab(s)))

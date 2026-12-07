@@ -209,6 +209,7 @@ void app_loop(void)
     if (plat_sd_state() == 1)
         cs_pump(list, NCS, CS_PUMP_SEC);
     cse_tick();                                     /* (the slots' slice starts kept as the slice tracks want them) */
+    lcard_fixed_tick();                             /* (the factory rows the project uses: their files) */
 }
 /* a card sample sounding (autosave waits: a flash write would hold the pump up and run the streams dry) */
 int card_streaming(void)

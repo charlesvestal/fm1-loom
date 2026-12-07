@@ -1030,6 +1030,14 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         host_fails += bad;
         return 1;
     }
+    if (!strcmp(what, "factory")) {                 /* expect factory R FRAMES: factory row R (from 0) plays FRAMES frames
+                                                     * (0: silent; the card build's rows are files on the card) */
+        const smp_t *sm = smp_get(atoi(a));
+        uint32_t n = sm ? sm->n : 0u;
+        printf("%s factory %s: %u frames (%s)\n", n == (uint32_t)atoi(b) ? "  ok" : "FAIL", a, (unsigned)n, smp_name(atoi(a)));
+        host_fails += n != (uint32_t)atoi(b);
+        return 1;
+    }
     if (!strcmp(what, "cardslot")) {                /* expect cardslot S FRAMES: user slot S plays FRAMES frames (0: silent) */
         const smp_t *sm = smp_get(smp_factory() + atoi(a) - 1);
         uint32_t n = sm ? sm->n : 0u;

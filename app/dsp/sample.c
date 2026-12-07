@@ -8,13 +8,15 @@
 extern cs_stream_t smp_cs[];                 /* (synth.c: the voices' and the kits' streams) */
 #endif
 /* the factory set built in: the host simulator, the DSP tests and the emulator (no flash to fit); on the FM-1 its
- * rows are empty since 0.8 and play the bank's entries of the factory set (the installer puts them there) */
-#if defined(PLAT_HOST) && !defined(SMP_FACT_MOVED)
+ * rows are empty since 0.8 and play the bank's entries of the factory set (the installer puts them there). The card
+ * build's rows (the simulator's too) play files on the card: card numbers CS_NTAB.. (smp_card_put, lcard.c) */
+#if defined(PLAT_HOST) && !defined(SMP_FACT_MOVED) && !FM1B_SD
 #define SMP_FACT_BUILTIN 1
 #else
 #define SMP_FACT_BUILTIN 0
 #endif
 #include "samples.h"                      /* build/gen: tools/gen_samples.py */
+_Static_assert(SMP_NFACT == SMP_NFROWS, "the factory rows (sample.h SMP_NFROWS)");
 _Static_assert(SMP_FACT_BREAK == SMP_BREAK, "the break's place in the factory bank (sample.h SMP_BREAK)");
 _Static_assert(SMP_FACT_NBREAK == SMP_NBREAK && SMP_FACT_TEXTURE == SMP_TEXTURE, "the breaks and the texture (sample.h)");
 _Static_assert(SMP_FACT_NSET + SMP_FACT_NEXTRA == SMP_NFENT && SMP_FACT_NSET == SMP_BREAK,
@@ -163,10 +165,27 @@ const void *smp_card_mips_of(int j) { return j >= 0 && j < CS_NSLOT ? cse_mips_o
 void smp_card_put(int j, const smp_t *t)
 {
     smp_t *u;
-    if (j < 0 || j >= SMP_NUSER)
-        return;
     if (!fact_ready)
         fact_init();
+    if (j >= SMP_NUSER && j < SMP_NUSER + SMP_NFACT) {   /* a factory row's file: its data, the row's own name, root,
+                                                         * loop and bars (the file is the row's samples) */
+        u = &fact[j - SMP_NUSER];
+        u->n = 0;
+        __asm__ volatile("" ::: "memory");
+        u->ck = 0;
+        u->adp = t ? t->adp : 0;
+        u->adp2 = t ? t->adp2 : 0;
+        if (t) {
+            u->rate = t->rate;
+            u->split = t->n;
+            __asm__ volatile("" ::: "memory");
+            u->n = t->n;
+        }
+        smp_gen++;
+        return;
+    }
+    if (j < 0 || j >= SMP_NUSER)
+        return;
     u = &user[j];
     u->n = 0;                                 /* (silent first: the audio reads the slot as it changes) */
     __asm__ volatile("" ::: "memory");

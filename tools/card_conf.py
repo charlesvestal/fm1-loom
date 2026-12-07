@@ -26,5 +26,7 @@ if os.environ.get("LOOM_CARD") == "1":
     # a project's sample (LOOM-8's user slots: smp_factory() + j), copies at lower rates for notes pitched up
     print("card_samples = true")
     print("card_lower_rates = true")
+    # the factory rows as files on the card (CS_DIR/FACTORY, tools/factory_files.py): numbers 32.. (app/lcard.c)
+    print("card_fixed = 17")
     if os.environ.get("LOOM_TRK_VOICES"):  # (a measuring build: one track's voices, to count card voices)
         print('o2_cflags = ["-DNVOICE_TRK=%d"]' % int(os.environ["LOOM_TRK_VOICES"]))
