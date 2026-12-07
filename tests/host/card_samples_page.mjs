@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The card build's samples page (app/web/card_samples/index.html) in a headless Chrome, against the card build's
 // simulator (--serve) on a blank card: its Web MIDI is a stand-in whose port carries the page's SysEx to the simulator
-// and back, so the page talks to LOOM-8's own card files (fm1-base device/files.c). Connect (/samples made), a WAV added
+// and back (behind a loopback port listed first, as macOS's IAC Driver), so the page talks to LOOM-8's own card files (fm1-base device/files.c). Connect (/samples made), a WAV added
 // as it is, a FLAC added as a 16-bit WAV, a folder made and opened, a file deleted; the simulator's sample knob lists
 // the new files a second later without a restart (app/lcard.c lcard_fixed_tick); the layout at 375 px, axe.
 // Silent and offline: no audio out, no real MIDI, no other hosts. Screenshots in build/card_samples_page/.
@@ -98,7 +98,12 @@ function stubs() {
   const output = { id: "out", name: "LOOM-8 card FM-1", state: "connected", open: async () => {},
     send: (d) => window.__sx(Array.from(d).map((b) => b.toString(16).padStart(2, "0")).join("")) };
   window.__rx = (hex) => { const d = new Uint8Array(hex.match(/../g).map((h) => parseInt(h, 16))); if (input.onmidimessage) input.onmidimessage({ data: d }); };
-  navigator.requestMIDIAccess = async () => ({ inputs: new Map([["in", input]]), outputs: new Map([["out", output]]) });
+  // (first a loopback, as macOS's IAC Driver: what is sent to it comes back as it is)
+  const loopIn = { id: "iac-in", name: "IAC Driver Bus 1", state: "connected", onmidimessage: null, open: async () => {} };
+  const loopOut = { id: "iac-out", name: "IAC Driver Bus 1", state: "connected", open: async () => {},
+    send: (d) => setTimeout(() => loopIn.onmidimessage && loopIn.onmidimessage({ data: new Uint8Array(d) }), 1) };
+  navigator.requestMIDIAccess = async () => ({ inputs: new Map([["iac-in", loopIn], ["in", input]]),
+                                               outputs: new Map([["iac-out", loopOut], ["out", output]]) });
 }
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 await ctx.exposeFunction("__sx", (hex) => { sim.stdin.write(`sx ${hex.toUpperCase()}\n`); });
@@ -120,7 +125,7 @@ const idle = () => page.waitForFunction(() => !document.querySelector("#connect"
 await page.goto(`${base}samples/card/`);
 
 await page.locator("#connect").click();
-await page.waitForFunction(() => /^Connected/.test(document.querySelector("#status").textContent));
+await page.waitForFunction(() => /^Connected/.test(document.querySelector("#status").textContent)).catch(async (e) => { console.log("status:", await status(), trouble); throw e; });
 check("connect: /samples, empty", /\/samples: 0 WAVs/.test(await status()), await status());
 await page.screenshot({ path: join(OUT, "connected.png") });
 
