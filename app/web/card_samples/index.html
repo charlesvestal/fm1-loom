@@ -78,9 +78,10 @@
       </div>
       <p class="small">A WAV is copied as it is: 8, 16, 24 or 32-bit, or float, mono or stereo, at any rate. Other sounds your
         browser can read (MP3, AIFF, FLAC, M4A) are copied as 16-bit WAVs. A folder comes with its folders, and LOOM-8
-        lists files up to four folders inside <code>/samples</code>.</p>
+        lists files up to seven folders inside <code>/samples</code>.</p>
     </div>
     <progress id="progress" max="100" value="0" hidden aria-label="Copy progress"></progress>
+    <p id="copying" aria-live="polite"></p>
   </section>
 </main>
 <script type="module">
@@ -156,6 +157,7 @@ async function show(path) {
     li.append(n, s, del); list.append(li);
   }
   if (!shown.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = "No WAVs or folders here yet."; list.append(li); }
+  for (const b of document.querySelectorAll("#list button, #crumbs button")) b.disabled = busy;   // (a copy going: wait for it)
   const n = shown.filter((f) => !f.folder).length;
   say(`Connected. ${path}: ${n} WAV${n === 1 ? "" : "s"}` + (rate ? `. The last copy ran at ${kb(rate)} a second.` : "."));
 }
@@ -231,44 +233,63 @@ async function dropped(dt) {
   return out;
 }
 
+function copying(t) { $("copying").textContent = t; }
 async function add(items) {
-  if (!items.length) { say("No sound files in what you picked."); return; }
-  const files = items;
-  const depth = folder.split("/").length - 2;       // (folders inside /samples already)
-  if (items.some((x) => depth + x.rel.split("/").length - 1 > 4) &&
-      !confirm("Some files are more than four folders inside /samples, and LOOM-8 doesn't list those. Copy anyway?")) return;
+  if (!items.length) { say("No sound files in what you picked."); copying(""); return; }
+  const files = items, start = folder, total = files.reduce((n, x) => n + x.file.size, 0);
+  const depth = start.split("/").length - 2;        // (folders inside /samples already)
+  if (items.some((x) => depth + x.rel.split("/").length - 1 > 7) &&
+      !confirm("Some files are more than seven folders inside /samples, and LOOM-8 doesn't list those. Copy anyway?")) { copying(""); return; }
   $("progress").hidden = false;
-  let done = 0;
-  const made = new Set();
+  $("progress").value = 0;
+  copying(`Copying ${files.length} file${files.length === 1 ? "" : "s"}…`);
+  let done = 0, sent = 0, replace = null;
+  const made = new Set(), failed = [], t0 = performance.now();
+  const left = () => { const s = (performance.now() - t0) / 1000; return s > 1 && sent ? Math.ceil((total - sent) / (sent / s)) : 0; };
   try {
     for (let i = 0; i < files.length; i++) {
       const f = files[i].file, sub = files[i].rel.split("/").slice(0, -1).map((n) => n.replace(/[\\:*?"<>|]/g, "_"));
-      const into = [folder, ...sub].join("/");
-      if (sub.length && !made.has(into)) { await card.mkdir(into); made.add(into); }
-      const raw = new Uint8Array(await f.arrayBuffer());
-      let data = playableWav(raw), name = f.name;
-      if (!data) {
-        say(`Converting ${f.name}…`);
-        try { data = await toWav(raw); } catch (_) { say(`Your browser can't read ${f.name} as a sound. Skipped it.`); continue; }
-        name = f.name.replace(/\.[^.]*$/, "") + ".wav";
+      const into = [start, ...sub].join("/"), what = `${i + 1} of ${files.length}: ${files[i].rel}`;
+      try {
+        if (sub.length && !made.has(into)) { await card.mkdir(into); made.add(into); }
+        const raw = new Uint8Array(await f.arrayBuffer());
+        let data = playableWav(raw), name = f.name;
+        if (!data) {
+          copying(`Converting ${what}…`);
+          try { data = await toWav(raw); } catch (_) { failed.push(`${files[i].rel} (not a sound your browser can read)`); continue; }
+          name = f.name.replace(/\.[^.]*$/, "") + ".wav";
+        }
+        const path = into + "/" + name.replace(/[\\/:*?"<>|]/g, "_");
+        if (await card.stat(path)) {
+          if (replace === null) replace = confirm("Some of these files are already on the card. Replace them? (Cancel skips them.)");
+          if (!replace) continue;
+        }
+        const base = sent, a = performance.now();
+        await card.write(path, data, (at, all) => {
+          const s = left();
+          $("progress").value = total ? ((base + f.size * at / all) / total) * 100 : 0;
+          copying(`Copying ${what}, ${kb(at)} of ${kb(all)}` + (s ? `. About ${s < 90 ? s + " s" : Math.ceil(s / 60) + " min"} left in all.` : "…"));
+        });
+        rate = data.length / Math.max(0.001, (performance.now() - a) / 1000);
+        done++;
+        if (folder === start && !sub.length) await show(start);   // (in sight: on the list as it lands)
+      } catch (e) {
+        failed.push(`${files[i].rel} (${e.message || e})`);
+        if (e instanceof CardError && e.status === -1) break;   // (the FM-1 stopped answering: the rest would too)
+      } finally {
+        sent += f.size;
+        $("progress").value = total ? (sent / total) * 100 : 100;
       }
-      const path = into + "/" + name.replace(/[\\/:*?"<>|]/g, "_");
-      if (await card.stat(path) && !confirm(`${name} is already in this folder. Replace it?`)) continue;
-      const t0 = performance.now();
-      await card.write(path, data, (at, all) => {
-        const s = (performance.now() - t0) / 1000, r = s > 0.5 ? at / s : 0;
-        $("progress").value = (at / all) * 100;
-        say(`Copying ${name} (${i + 1} of ${files.length}): ${kb(at)} of ${kb(all)}` + (r ? `, about ${Math.ceil((all - at) / r)} s left.` : "…"));
-      });
-      rate = data.length / Math.max(0.001, (performance.now() - t0) / 1000);
-      done++;
     }
   } finally {
     $("progress").hidden = true;
-    $("progress").value = 0;
     await show(folder);
   }
-  if (done) say(`Copied ${done} file${done === 1 ? "" : "s"}. They're on the sample knob in a second (with playback stopped).`);
+  const msg = `Copied ${done} of ${files.length} file${files.length === 1 ? "" : "s"}.` +
+    (failed.length ? ` Not copied: ${failed.slice(0, 5).join("; ")}${failed.length > 5 ? ` and ${failed.length - 5} more` : ""}.` :
+      " They're on the sample knob a second later, with playback stopped.");
+  copying(msg);
+  say(msg);
 }
 
 $("connect").onclick = connect;
@@ -287,6 +308,7 @@ drop.ondrop = (e) => {
   e.preventDefault();
   drop.classList.remove("over");
   if (!card) return;
+  copying("Reading what you dropped…");
   const p = dropped(e.dataTransfer);              // (the entries read now: the drop's list is gone after this event)
   run(async () => add(await p));
 };

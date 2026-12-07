@@ -66,6 +66,9 @@ writeFileSync(join(OUT, "kit/snare.wav"), wav(1500));
 writeFileSync(join(OUT, "kit/hats/hat.wav"), wav(800));
 writeFileSync(join(OUT, "kit/notes.txt"), "not a sound");
 writeFileSync(join(OUT, "kit/.DS_Store"), "x");
+const DEEP = "House Samples/Zero-G Deep House/single hits/track 87";   // (as dropped on the FM-1: four folders, long names)
+mkdirSync(join(OUT, DEEP), { recursive: true });
+for (let k = 1; k <= 3; k++) writeFileSync(join(OUT, DEEP, `Zero-G Deep House Kick ${k} long and low tail.wav`), wav(9000));
 
 // ---- the simulator, as an FM-1 on USB
 const sim = spawn(SIM, ["--serve"], { env: { ...process.env, FM1B_SD_IMAGE: IMG }, stdio: ["pipe", "pipe", "inherit"], cwd: OUT });
@@ -102,7 +105,8 @@ const trouble = [];
 function stubs() {
   const input = { id: "in", name: "LOOM-8 card FM-1", state: "connected", onmidimessage: null, open: async () => {} };
   const output = { id: "out", name: "LOOM-8 card FM-1", state: "connected", open: async () => {},
-    send: (d) => window.__sx(Array.from(d).map((b) => b.toString(16).padStart(2, "0")).join("")) };
+    send: (d) => { if (d.length <= 648) window.__sx(Array.from(d).map((b) => b.toString(16).padStart(2, "0")).join("")); else window.__big = (window.__big || 0) + 1; } };
+  // (a SysEx over 648 bytes is lost, as felucca-bsp usb.c FELUCCA_SX_IN drops it on the FM-1: no answer)
   window.__rx = (hex) => { const d = new Uint8Array(hex.match(/../g).map((h) => parseInt(h, 16))); if (input.onmidimessage) input.onmidimessage({ data: d }); };
   // (first a loopback, as macOS's IAC Driver: what is sent to it comes back as it is)
   const loopIn = { id: "iac-in", name: "IAC Driver Bus 1", state: "connected", onmidimessage: null, open: async () => {} };
@@ -137,7 +141,7 @@ await page.screenshot({ path: join(OUT, "connected.png") });
 
 await page.locator("#pick").setInputFiles([join(OUT, "kick.wav"), join(OUT, "tone.flac")]);
 await page.waitForFunction(() => /^Copied/.test(document.querySelector("#status").textContent));
-check("two files copied", /Copied 2 files/.test(await status()), await status());
+check("two files copied", /Copied 2 of 2 files/.test(await status()), await status());
 const names = await page.locator("#list .name").allTextContents();
 check("listed: kick.wav and tone.wav (the FLAC as a WAV)", names.includes("kick.wav") && names.includes("tone.wav"), names);
 await page.screenshot({ path: join(OUT, "added.png") });
@@ -166,7 +170,7 @@ pump = true;
 (async () => { while (pump) await run(5); })();
 await page.locator("#pickdir").setInputFiles(join(OUT, "kit"));
 await page.waitForFunction(() => /^Copied/.test(document.querySelector("#status").textContent));
-check("a folder: its two sounds copied", /Copied 2 files/.test(await status()), await status());
+check("a folder: its two sounds copied", /Copied 2 of 2 files/.test(await status()), await status());
 await page.getByRole("button", { name: "kit/" }).click();
 await page.waitForFunction(() => /\/samples\/kit: 1 WAV/.test(document.querySelector("#status").textContent));
 check("kit/ holds snare.wav and the folder hats/", same(await page.locator("#list .name").allTextContents(), ["Up a folder", "hats/", "snare.wav"]),
@@ -174,6 +178,22 @@ check("kit/ holds snare.wav and the folder hats/", same(await page.locator("#lis
 pump = false;
 await run(1500);
 check("the knob lists the folder's files", /cardlist: 3 files/.test(await expect("cardlist 3 4")), said);
+pump = true;
+(async () => { while (pump) await run(5); })();
+await page.getByRole("button", { name: "Up a folder" }).click();
+await page.waitForFunction(() => /\/samples: 1 WAV/.test(document.querySelector("#status").textContent));
+await page.locator("#pickdir").setInputFiles(join(OUT, "House Samples"));
+await page.waitForFunction(() => /^Copied \d+ of 3/.test(document.querySelector("#copying").textContent), null, { timeout: 90000 });
+check("a deep folder with long names: all three copied", /Copied 3 of 3 files\. They/.test(await page.locator("#copying").textContent()),
+  await page.locator("#copying").textContent());
+check("no request too big for the FM-1", !(await page.evaluate(() => window.__big || 0)), await page.evaluate(() => window.__big));
+await page.getByRole("button", { name: "House Samples/" }).click();
+await page.waitForFunction(() => /House Samples: 0 WAVs/.test(document.querySelector("#status").textContent));
+check("a folder opened shows its own contents", same(await page.locator("#list .name").allTextContents(), ["Up a folder", "Zero-G Deep House/"]),
+  await page.locator("#list .name").allTextContents());
+pump = false;
+await run(1500);
+check("the knob lists them, four folders in", /cardlist: 6 files/.test(await expect("cardlist 6 5")), said);
 
 await page.setViewportSize({ width: 375, height: 800 });
 await page.screenshot({ path: join(OUT, "narrow.png"), fullPage: true });
