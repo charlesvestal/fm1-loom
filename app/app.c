@@ -282,12 +282,20 @@ static void ck_tick(void)
     }
 }
 #endif
+static cs_stream_t *card_list[NCS];
+static void card_gap_pump(void)                  /* (in a flash erase's pauses: the streams' rings kept up) */
+{
+    if (plat_sd_state() == 1)
+        cs_pump(card_list, NCS, 2u);
+}
 void app_loop(void)
 {
-    static cs_stream_t *list[NCS];
-    if (!list[0])
+    cs_stream_t **const list = card_list;
+    if (!list[0]) {
         for (int i = 0; i < NCS; i++)
             list[i] = &smp_cs[i];
+        plat_erase_gap(card_gap_pump);
+    }
     static uint32_t last, seen_gen[NCS], seen_dry[NCS], t_gen[NCS];
     const uint32_t now = plat_cycles();
     if (card_streaming() && last && now - last > cs_stat.gap_worst)

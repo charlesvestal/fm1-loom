@@ -115,3 +115,20 @@ Open: the flash page write speed (~5 ms a page); the file kept open.
 Erases: the card build erased in one window, the sound silenced ~20 ms each (about 20 a write after a pick: gaps the
 counters didn't see). Now FM1B_ERASE_SLICED=1 (app.h, card build): on the FM-1, 0 erases held the sound and 0 xruns over
 a pick. card_stat.py prints "erases that silenced the sound" (plat_flash_held).
+
+## While playing, only the starts the notes hit (2026-12-07, last)
+
+Long file to long file at 32 slices still dropped out: three causes, each fixed.
+
+- Sliced erases hold the main loop 45-90 ms (no stream refills): fm1-base plat_erase_gap(fn), called in the erase's
+  pauses every 4 ms at most (felucca-bsp FLS_GAP_HOOK); LOOM-8 refills the card streams there (app.c card_gap_pump).
+- The background packed copy writes the card while playing: a card write holds reads up, mid-note dry every step.
+  Copies now only when stopped; one begun is given up when playing starts and begun again at the stop.
+- The whole set's write while playing starved the streams on long files (7-18 s of dry). While playing only the short
+  entry of the starts the notes hit is written (added to as new ones are hit); whole sets at the stop.
+
+Also: the sample knob turned again before the last pick had loaded counted from the slot's old file (clib_pos now
+uses the pending take's place). bg.xy's slice phase starts from the list's end (its old expectations matched that bug).
+
+On the FM-1 (long1 / pad / float picks while playing): dry for ~2.5 s after a pick, then 0; no xruns, no held erases.
+Open: the flash page write (~5 ms); an open file (kept-open csc file) breaking a take in the simulator, not explained.

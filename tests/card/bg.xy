@@ -69,14 +69,14 @@ expect carddrysum <100
 expect loop_gap <120
 # (seven picks: the slots no track uses freed at each, the flash's room kept: pad, hit and the last pick)
 expect cardentries <5
-# picks on the slice track itself while it plays (pad.wav, slot 1, not in the table: the knob starts at the list's
-# first): tone24.wav, then float.wav (1 s of float stereo, streamed), then tone24 again and float to rest on; its
-# slices' starts written while it plays, a step a pass. (Its EDIT page is the one open: no second EDIT, the next page)
+# picks on the slice track itself while it plays: to the list's end (tone24.wav, whatever the knob started on), then
+# three back (hit.wav), again and back, to rest on hit; its slices' starts written while it plays, the ones hit first.
+# (Its EDIT page is the one open: no second EDIT, the next page)
 spin ALGO 2
 wait 200
 expect trk 5
 cardstat_reset
-spin K1 254
+spin K1 300
 wait 2000
 expect cardval 5 1 tone24
 spin K1 -3
