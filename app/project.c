@@ -1677,6 +1677,7 @@ int presets_load(void)
             if (!f || user_preset_from(&u, io_buf + 4u + i * lo, f))
                 up_empty(&u);
             memcpy(user_name[j], u.name, NAME_LEN);
+            user_name[j][NAME_LEN - 1] = 0;
             user_engine[j] = u.engine;
         }
     }

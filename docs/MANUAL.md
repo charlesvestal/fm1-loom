@@ -184,7 +184,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | use a throw | Press **FX** and turn **SELECT** to Throws. Hold a key in the lower octave for the drums, or in the upper octave for the melodic tracks. To record throws into the THROW track, hold **REC** while it plays. <!-- hint: press FX; turn SELECT; white 1-16 --> |
 | make a new scene | Press **HOME** and press an empty white key. It becomes a copy of the scene that is playing. Press **OCT+** to put scenes 17 to 32 on the white keys. <!-- hint: press HOME; white 2 --> |
 | clear a scene | On Arrange, hold the scene's white key for about a second. LOOM-8 asks first. |
-| switch scenes while playing | On Arrange, press the scene's white key, and it starts at the next bar. Press it again to switch at once. To wait for the end of T1's pattern instead, set SWITCH SCENES AT in the **SEL** list to "pattern end". <!-- hint: press HOME; white 2 --> |
+| switch scenes while playing | On Arrange, press the scene's white key, and it starts at the next bar. Press it again to switch at once. To wait for the end of T1's pattern instead, set SWITCH SCENES AT in the **SEL** list to "T1 end". <!-- hint: press HOME; white 2 --> |
 | mute a track | On Mix, tap its black key to turn its sound off. Its notes keep playing, so its reverb and echoes ring out. The mute stays on whichever scene plays. To take the track out of one scene's arrangement instead, press its black key on Arrange. Its notes stop in that scene. <!-- hint: press GLO; black 1 --> |
 | hear only a track's reverb and echoes | On Mix, hold **SEL** and tap the track's black key. Its own sound goes off, but its sends to FX I and FX II stay on, so you hear only the wet sound. To bring it back, do it again or tap the key. <!-- hint: press GLO; black 1 --> |
 | mute one drum sound | On Mix, hold the kit track's black key and press white keys 1 to 11 to turn those sounds off in every scene. To mute a sound's notes in one scene only, do the same on Arrange. <!-- hint: press GLO; black 1; white 1-11 --> |
@@ -220,7 +220,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | **SAVE** | Saves. Hold it and press a white key to save to a slot, or to keep a sound. |
 | **OCT−** / **OCT+** | Move the keys an octave. On Steps, they show the bar before or after. Hold **SEQ** and press them to move the pattern an octave, or hold a step and press them to nudge it. In step record, they move the cursor. On Arrange and Song, they put scenes 1 to 16 or 17 to 32 on the white keys. |
 | **SELECT** | Turns to a button's next page. In a list, it moves up and down. |
-| **ALGORITHM** | Chooses the track. On the MOD track's Lanes page, it chooses the lane first. In a list, it changes the row's value. |
+| **ALGORITHM** | Chooses the track. On the MOD track's Lanes page, it chooses the lane first. Turning it past the MOD track brings you back to the page you were on. In a list, it changes the row's value. |
 | **PRESETS** | Steps to the next item of whatever the page shows: a preset, a drum key, an effect (it stops at the list's first and last), a pattern, a drum sound, a scene. On the MOD track's Lanes page, it steps the lane to its next shape. |
 | **KNOB 1–4** | Set the four values at the bottom of the screen. Hold **HOME** and turn one to put it back to its default (see below). |
 
@@ -466,7 +466,7 @@ Each track plays one sound engine, and each engine comes with its own presets. P
 
 - Use PRESET to choose a preset by name. Use ENGINE to change the engine, which also loads that engine's first sound.
 - SCRAMBLE gives you a random sound.
-- Use SAVE AS PRESET to keep the sound as one of your 64 user presets, U1 to U64. Turn **ALGORITHM** to the slot and press **SEL**. If the slot already holds a preset, LOOM-8 asks first. For U1 to U16 there's a shortcut: hold **SAVE** and press a white key. Use RESET SOUND to set the sound back to the engine's defaults.
+- Use SAVE AS PRESET to keep the sound as one of your 64 user presets, U1 to U64. Turn **ALGORITHM** to the slot and press **SEL**. The row shows the preset a slot holds, or "(empty)". If the slot already holds a preset, LOOM-8 asks first. For U1 to U16 there's a shortcut: hold **SAVE** and press a white key. Use RESET SOUND to set the sound back to the engine's defaults.
 - To put the same sound on another track, use COPY SOUND, then PASTE SOUND on that track. As with loading a preset, the track keeps its own level, pan, player and MIDI OUT. You can paste a synth's sound onto a synth track and a kit onto a kit track, and undo takes it back.
 - Use FOLLOWS CONDUCTOR to choose whether the track follows the conductor, and how: no, diatonic, transpose, harmony or degree. For what each one does to the same notes, see [Following the conductor](#following-the-conductor).
 
@@ -1103,11 +1103,11 @@ The 16 white keys are scenes 1 to 16. Press **OCT+** to put scenes 17 to 32 on t
 
 - While stopped, press a scene's key to switch to it at once.
 - While playing, press a scene's key and it starts at the next bar line. Press its key again to switch at once, or press the playing scene's key to cancel the cue.
-- To make a key wait for the end of T1's pattern instead, set SWITCH SCENES AT in the **SEL** list to "pattern end".
+- To make a key wait for the end of T1's pattern instead, set SWITCH SCENES AT in the **SEL** list to "T1 end".
   The tracks can have different lengths and drift apart, so T1's pattern sets the scene's length. On a 64-step T1,
   that's up to four bars.
 - Choose COPY SCENE in the **SEL** list to copy the scene that is playing. Switch to another scene and choose PASTE SCENE to make it the same. It gets the copied scene's patterns, mutes, conductor key and weave. While playing, you hear the change at the next bar.
-- Turn **PRESETS** to cue the next scene for the next bar in the same way. It steps through the scenes you've
+- Turn **PRESETS** to cue the next scene. It starts when a key's scene would, at the next bar or at the end of T1's pattern (T1 end). It steps through the scenes you've
   made and skips the empty ones, so a turn never makes a new scene.
 - Press an empty scene's key to turn it into a copy of the scene that is playing.
 - Hold a white key for a second to clear that scene. The playing scene keeps going while LOOM-8 asks you to
@@ -1426,7 +1426,7 @@ You can keep the three projects, the user presets and kits, and your samples on 
 To keep a track's sound, go to a sound page, hold **SAVE** and press white key 1 to 16. The sound becomes that
 user preset, U1 to U16. For U17 to U64, use SAVE AS PRESET on the page's **SEL** list.
 
-To load preset packs or share your own, use the site's Presets page (<https://charlesvestal.github.io/fm1-loom/presets/>) in Chrome or Edge, with the FM-1 connected by USB. It shows a library beside the FM-1's 64 user presets and 8 user kits. Open a preset pack, a backup, or a Juno-106 or Prophet-5 bank of your own. A bank is a `.syx` file, and the page turns its patches into knit sounds. Drag the presets and kits you want onto the FM-1's slots, or select several and click a slot to fill the slots from there on, then press **Send to the FM-1**. LOOM-8 saves each one and says so. Sending replaces only the slots you filled. To keep what the FM-1 holds as a pack, to share or to put back later, use **Save the FM-1's presets**.
+To load preset packs or share your own, use the site's Presets page (<https://charlesvestal.github.io/fm1-loom/presets/>) in Chrome or Edge, with the FM-1 connected by USB. It shows a library beside the FM-1's 64 user presets and 8 user kits. Open a preset pack, a backup, or a Juno-106 or Prophet-5 bank of your own. A bank is a `.syx` file, and the page turns its patches into knit sounds. Drag the presets and kits you want onto the FM-1's slots, or select several and click a slot to fill the slots from there on, then press **Send to the FM-1**. LOOM-8 saves each one and says so. Sending replaces only the slots you filled. To rename a preset or kit on the FM-1, use **Rename** beside it, type the name (up to 11 characters) and press Enter. To keep what the FM-1 holds as a pack, to share or to put back later, use **Save the FM-1's presets**.
 
 ## Export a song
 

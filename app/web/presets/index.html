@@ -66,7 +66,14 @@
   .slot .was { color: var(--bad); font-size: 13px; }
   .slot .done { color: var(--good); font-size: 13px; }
   .slot .undo { margin-left: auto; padding: 0 6px; background: none; color: var(--muted); border: 0; font: 600 15px "Barlow", sans-serif; }
-  .item:focus-visible, .slot:focus-visible, .filter:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .slotrow { display: flex; gap: 4px; align-items: center; }
+  .slotrow .slot { flex: 1; min-width: 0; }
+  .slotrow > .n { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 2.6rem; font-size: 13px; font-weight: 600;
+                 padding-left: 9px; }
+  .ren { flex: none; padding: 2px 10px; font-size: 13px; }
+  .slotrow input { flex: 1; min-width: 0; font: 400 15px "Barlow", sans-serif; background: var(--ground); color: var(--ink);
+                   border: 1px solid var(--accent); border-radius: 7px; padding: 4px 8px; }
+  .item:focus-visible, .slot:focus-visible, .filter:focus-visible, .slotrow input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .grp { font: 700 13px "Barlow Semi Condensed", sans-serif; letter-spacing: .04em; color: var(--muted); margin: 10px 8px 2px;
          text-transform: uppercase; }
   .grp:first-child { margin-top: 0; }
@@ -93,7 +100,8 @@
     <button id="clear" class="quiet" disabled>Clear what's placed</button>
   </div>
   <p class="small">Drag from the library onto a slot, or select (shift-click for a run) and click a slot: several fill
-    the slots from there on. Presets go to U slots, kits to K slots.</p>
+    the slots from there on. Presets go to U slots, kits to K slots. To rename a preset or kit on the FM-1, use
+    Rename beside it.</p>
   <div class="panes">
     <section class="pane" aria-labelledby="libh">
       <h2 id="libh">Library</h2>
@@ -121,6 +129,7 @@ const $ = (id) => document.getElementById(id);
 let emu = null;                                // (the emulator, for the level fit: booted the first time a bank opens)
 let link = null, names = null, knames = null, lib = [], libName = "", busy = false;
 let sel = [], anchor = -1;                     // the library's selection (indices), shift's anchor
+let editing = null, editText = "";             // the slot being renamed ("U3"), its name as typed
 const placed = new Map(), done = new Map();    // "U3" / "K1" -> library index; -> rc of the last send
 const key = (kind, s) => `${kind === KIT_PUT ? "K" : "U"}${s + 1}`;
 function say(t, bad = false) { $("status").textContent = t; $("status").className = bad ? "bad" : ""; }
@@ -177,7 +186,50 @@ function libItem(i) {
   };
   return b;
 }
+// a slot's row: the slot, and Rename beside a filled one (its name in a field while renamed)
 function slotRow(kind, s, now) {
+  const k = key(kind, s), row = document.createElement("div");
+  row.className = "slotrow";
+  if (editing === k) {
+    const n = document.createElement("span"), f = document.createElement("input");
+    const ok = document.createElement("button"), no = document.createElement("button");
+    n.className = "n"; n.textContent = k;
+    f.value = editText; f.maxLength = PNAME_LEN; f.setAttribute("aria-label", `New name for ${k}, ${now}`);
+    f.oninput = () => { editText = f.value; };
+    ok.textContent = "Save"; ok.className = "ren";
+    no.textContent = "Cancel"; no.className = "ren quiet";
+    const save = () => rename(kind, s);
+    ok.onclick = save;
+    no.onclick = () => { editing = null; render(); };
+    f.onkeydown = (ev) => { if (ev.key === "Enter") save(); else if (ev.key === "Escape") { editing = null; render(); } };
+    ok.disabled = busy;
+    row.append(n, f, ok, no);
+    setTimeout(() => { if (document.activeElement !== f && !busy) f.focus(); });
+    return row;
+  }
+  row.append(slotButton(kind, s, now));
+  if (now && !placed.has(k)) {
+    const r = document.createElement("button");
+    r.className = "ren quiet"; r.textContent = "Rename"; r.disabled = busy || !link;
+    r.setAttribute("aria-label", `Rename ${k}, ${now}`);
+    r.onclick = () => { editing = k; editText = now; render(); };
+    row.append(r);
+  }
+  return row;
+}
+function rename(kind, s) {
+  const k = key(kind, s), name = presetName(editText);
+  if (!name) { say("Give it a name first.", true); return; }
+  run(async () => {
+    say(`Renaming ${k}…`);
+    const rc = await renameSlot(link, kind, s, name);
+    if (rc) { say(`${k} was not renamed: ${PUT_RC[rc] || `error ${rc}`}.`, true); return; }
+    editing = null;
+    await readSlots();
+    say(`${k} is now ${name}.`);
+  });
+}
+function slotButton(kind, s, now) {
   const b = document.createElement("button"), k = key(kind, s), p = placed.get(k), rc = done.get(k);
   b.className = "slot" + (p !== undefined ? " new" : "");
   b.innerHTML = `<span class="n">${k}</span><span class="now"></span>`;
@@ -248,7 +300,7 @@ $("connect").onclick = () => run(async () => {
   say("Reading the presets…");
   try { await readSlots(); }
   catch (_) { throw new Error("This LOOM-8 doesn't know preset packs yet. Update it on the install page, then connect again."); }
-  done.clear();
+  done.clear(); editing = null;
   $("connect").textContent = "Read again";
   say(`Connected: ${names.filter(Boolean).length} of ${NUSER} user presets and ${knames.filter(Boolean).length} of ` +
       `${NKITS} kits in use.` + (lib.length ? " Drag from the library onto a slot." : ""));

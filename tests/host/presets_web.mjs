@@ -46,6 +46,30 @@ check("sent: U11..U13, their data as packed; the newer format refused (9)",
       rc.join() === "0,0,9" && sent.map((a) => a[0]).join() === "10,11,12" &&
       sent[0].slice(3).join() === pack[0].data.join());
 
+// rename: the slot read (USER_GET), its name changed, the rest as it was, sent back (USER_PUT); kits the same
+{
+  const raw = [..."old name"].map((c) => c.charCodeAt(0)).concat(Array(4).fill(0), [3, 200, 7, 129]);
+  const store = { [P.USER_GET]: raw.slice(), [P.KIT_GET]: raw.slice() }, put = [];
+  const rl = {
+    async retry(cmd, args) { return this.req(cmd, args); },
+    async req(cmd, args) {
+      if (cmd === P.USER_GET || cmd === P.KIT_GET) return [args[0], 0, 20, 0, ...P.packBytes(store[cmd])];
+      put.push([cmd, args]); return [args[0], 0];
+    },
+  };
+  const r1 = await P.renameSlot(rl, P.USER_PUT, 5, "  Lead with a long name\u0001 ");
+  const back = P.packUnpack(put[0][1].slice(3));
+  check("renamed U6: 11 characters, ending in 0s, the rest kept, format kept",
+        r1 === 0 && put[0][0] === P.USER_PUT && put[0][1][0] === 5 && put[0][1][1] === 20 &&
+        String.fromCharCode(...back.slice(0, 11)) === "Lead with a" && back[11] === 0 &&
+        back.slice(12).join() === "3,200,7,129");
+  const r2 = await P.renameSlot(rl, P.KIT_PUT, 2, "Hats");
+  const kb = P.packUnpack(put[1][1].slice(3));
+  check("renamed K3: KIT_PUT, the short name padded with 0s", r2 === 0 && put[1][0] === P.KIT_PUT &&
+        String.fromCharCode(...kb.slice(0, 4)) === "Hats" && kb.slice(4, 12).every((x) => x === 0));
+  check("an empty name refused, nothing sent", (await P.renameSlot(rl, P.USER_PUT, 0, "  ")) !== 0 && put.length === 2);
+}
+
 // a backup (presets format 19: tests/fixtures/presets_v19.bkp, a preset and a kit) read as loom_presets.py reads it:
 // the same messages, byte for byte, as its frombackup made (tests/fixtures/kitpack.syx)
 const items = P.parseBackup(new Uint8Array(readFileSync("tests/fixtures/presets_v19.bkp")));
