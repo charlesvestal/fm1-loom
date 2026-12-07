@@ -1321,7 +1321,14 @@ int project_save(int slot)
     proj.send_notes = seq.send_notes;
     proj.metronome = seq.metronome;
     proj.scene = seq.scene;
+#if LOOM_CARD
+    const int rc = project_write(slot);
+    if (rc == 0)
+        clib_saved(slot);                         /* (which files its samples are: a table on the card) */
+    return rc;
+#else
     return project_write(slot);
+#endif
 }
 /* the project as it is in proj and pats, into its slot (project_save takes the sequencer's live values first; a
  * migrated project's first touch does not: just loaded, they are not the sequencer's yet) */

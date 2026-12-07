@@ -161,6 +161,7 @@ void app_ui_init(void)                              /* boot; again after an upda
     {
         cse_check();
         clib_scan();
+        clib_boot();                                /* (the project's samples: its table) */
     } else
         cse_gone();
 #endif

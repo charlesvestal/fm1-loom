@@ -343,19 +343,16 @@ static void name_of(const char *path, char *o)
     o[k] = 0;
 }
 
-/* the packed copy's path for the file at src (as codec): /LOOM8/PACK/NAME_HASH.L8S, the hash of src's path, size,
- * date and the codec (a changed file packs again) */
-static int pack_path(const char *src, int codec, char *o)
+/* the packed copy's path for the file at src (size, date: its own) as codec: /LOOM8/PACK/NAME_HASH.L8S, the hash of
+ * src's path, size, date and the codec (a changed file packs again) */
+static void pack_name(const char *src, uint32_t size, uint32_t date, int codec, char *o)
 {
-    FILINFO fi;
     char nm[SMP_NAME];
     uint32_t h = 2166136261u;
     static const char HX[] = "0123456789ABCDEF";
-    if (f_stat(src, &fi) != FR_OK)
-        return CS_E_IO;
     for (const char *p = src; *p; p++)
         h = (h ^ (uint8_t)*p) * 16777619u;
-    const uint32_t v[3] = {(uint32_t)fi.fsize, (uint32_t)fi.fdate << 16 | fi.ftime, (uint32_t)codec};
+    const uint32_t v[3] = {size, date, (uint32_t)codec};
     for (int i = 0; i < 12; i++)
         h = (h ^ (uint8_t)(v[i / 4] >> (8 * (i % 4)))) * 16777619u;
     name_of(src, nm);
@@ -370,6 +367,13 @@ static int pack_path(const char *src, int codec, char *o)
     for (const char *p = ".L8S"; *p; p++)
         *q++ = *p;
     *q = 0;
+}
+static int pack_path(const char *src, int codec, char *o)
+{
+    FILINFO fi;
+    if (f_stat(src, &fi) != FR_OK)
+        return CS_E_IO;
+    pack_name(src, (uint32_t)fi.fsize, (uint32_t)fi.fdate << 16 | fi.ftime, codec, o);
     return 0;
 }
 

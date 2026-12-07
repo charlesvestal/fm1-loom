@@ -502,6 +502,10 @@ static int preset_apply(int trk, int i)
     if (user_preset_get(i - NPRESETS, &up))
         return 0;
     preset_apply_u(trk, &up);
+#if LOOM_CARD
+    clib_bring(i - NPRESETS, trk);               /* (its card samples, in this project's slots) */
+    engine_set_all(trk);
+#endif
     return 1;
 }
 
@@ -3256,6 +3260,42 @@ static void knob_clear(int k)
     mark_dirty();
     say(n ? "CLEARED" : "NOTHING TO CLEAR", tp_info_par(p, proj.trk[trk].par)->name);
 }
+#if LOOM_CARD
+/* the sample knob in the card build: through the factory samples, then the card's files by name (clib.c). A file is
+ * shown while the knob turns and taken into one of the project's slots once it rests (card_pick_tick) */
+#define CARD_PICK_MS 400u
+static struct { uint8_t on, trk; uint16_t p; uint32_t pos, t; char name[SMP_NAME]; } cpick;
+static void card_turn(int trk, int p, int32_t e)
+{
+    const int32_t n = smp_factory() + (int32_t)clib_count();
+    int32_t pos = (int32_t)(cpick.on && cpick.trk == trk && cpick.p == p ? cpick.pos : clib_pos(proj.trk[trk].par[p])) + e;
+    pos = pos < 0 ? 0 : pos >= n ? n - 1 : pos;
+    cpick.on = 0;
+    if (pos < smp_factory()) {
+        set_tp(trk, p, pos);
+        return;
+    }
+    if (clib_name((uint32_t)pos - smp_factory(), cpick.name))
+        return;
+    cpick.on = 1;
+    cpick.trk = (uint8_t)trk;
+    cpick.p = (uint16_t)p;
+    cpick.pos = (uint32_t)pos;
+    cpick.t = plat_ms();
+}
+const char *card_pick_name(int trk, int p) { return cpick.on && cpick.trk == trk && cpick.p == p ? cpick.name : 0; }
+static void card_pick_tick(void)
+{
+    if (!cpick.on || plat_ms() - cpick.t < CARD_PICK_MS)
+        return;
+    cpick.on = 0;
+    const int v = clib_take(cpick.pos - smp_factory());
+    if (v < 0)
+        say_no(v == -12 ? "NO SLOT LEFT" : v == -8 ? "FLASH FULL" : "CAN'T READ", cpick.name);
+    else
+        set_tp(cpick.trk, cpick.p, v);
+}
+#endif
 /* a track's parameter turned by e: its value then (the centre catch on a centred one) */
 static int tp_turn(int trk, int p, int k, int32_t e)
 {
@@ -3403,6 +3443,12 @@ static void knob_do(int k, int32_t e)
     p = tp_page_param(ui.page, k, trk);
     if (p < 0)
         return;
+#if LOOM_CARD
+    if (!is_aux(trk) && tp_info_par(p, proj.trk[trk].par)->kind == PK_SAMPLE) {
+        card_turn(trk, p, e);
+        return;
+    }
+#endif
     set_tp(trk, p, tp_turn(trk, p, k, e));
     if (seq.rec && playing() && !is_aux(trk))
         seq_rec_knob(&seq, trk, p, proj.trk[trk].par[p]);
@@ -4382,6 +4428,9 @@ static void save_user_preset(int slot)
         say_not_saved();
         return;
     }
+#if LOOM_CARD
+    clib_keep(slot, trk);
+#endif
     num_s((uint32_t)slot + 1u, s_cat(t, "U"));
     say("PRESET SAVED", t);
 }
@@ -4469,6 +4518,12 @@ static void act_kit(int k)
         return;
     }
     kit_apply(trk, img, dev);
+#if LOOM_CARD
+    if (k >= NFKITS) {
+        clib_bring(NUSER_PRESETS + k - NFKITS, trk);
+        engine_set_all(trk);
+    }
+#endif
     kit_label(k, t);
     say("KIT", t);
 }
@@ -4486,6 +4541,9 @@ static void do_save_kit(void)
         say_not_saved();
         return;
     }
+#if LOOM_CARD
+    clib_keep(NUSER_PRESETS + slot, trk);
+#endif
     num_s((uint32_t)slot + 1u, s_cat(t, "K"));
     say("KIT SAVED", t);
 }
@@ -4636,6 +4694,9 @@ static void do_load_proj(void)
     if (proj_slot < NPROJ)                       /* (an older format's project: project_load left no slot) */
         proj_slot = (uint8_t)slot;
     after_load();
+#if LOOM_CARD
+    clib_project(slot);                          /* (its card samples' starts into the flash, the others' freed) */
+#endif
     ui.dirty = 0;
 }
 static uint32_t proj_seed = 1;
@@ -4655,6 +4716,9 @@ static void new_proj(int slot)                   /* slot < 0: the first free one
     project_defaults();
     project_random_sounds(plat_ms() * 2654435761u ^ proj_seed++);   /* a band of its own each time */
     after_load();
+#if LOOM_CARD
+    clib_project(-1);                            /* (no card samples: their starts freed) */
+#endif
     ui.dirty = 1;
     proj_slot = PROJ_NOSLOT;
     if (slot >= 0 && slot < NPROJ)
@@ -6220,6 +6284,9 @@ static void autosave(void)
 }
 void ui_frame(void)
 {
+#if LOOM_CARD
+    card_pick_tick();
+#endif
     input();
     sl_tick();
     tk_predict();

@@ -120,7 +120,8 @@ static uint32_t walk(FIL *l, FIL *o, uint32_t *sig, uint32_t *nb)
             continue;
         }
         const uint32_t a = at[depth], k = len_of(fi.fname);
-        if (fi.fname[0] == '.' || a + k + 2u > CLIB_PATH)          /* (hidden, macOS's ._ files; too long) */
+        if (fi.fname[0] == '.' || a + k + 8u > CLIB_PATH)          /* (hidden, macOS's ._ files; too long for a
+                                                                    * table's whole path) */
             continue;
         memcpy(r->path + a, fi.fname, k + 1u);
         if (fi.fattrib & AM_DIR) {
@@ -255,22 +256,315 @@ int clib_scan(void)
     return (int)(clib_n = n);
 }
 
-uint32_t clib_count(void) { return clib_n; }
+
+/* n bytes at off of a file read (wr 0) or written (wr 1; a file shorter than off is filled with zeros up to it, a
+ * file not there made): 0, or 1 (a read: p zeros) */
+static int file_at(const char *path, uint32_t off, void *p, uint32_t n, int wr)
+{
+    FIL f;
+    UINT k = 0;
+    int bad = f_open(&f, path, wr ? FA_WRITE | FA_OPEN_ALWAYS : FA_READ) != FR_OK;
+    if (!bad) {
+        if (wr && f_size(&f) < off) {             /* (zeros to off: io_buf's first 512 bytes, never p) */
+            memset(io_buf, 0, 512);
+            bad = f_lseek(&f, f_size(&f)) != FR_OK;
+            for (uint32_t z = (uint32_t)f_size(&f); !bad && z < off; z += k)
+                bad = f_write(&f, io_buf, off - z < 512u ? off - z : 512u, &k) != FR_OK || !k;
+        }
+        bad = bad || f_lseek(&f, off) != FR_OK ||
+              (wr ? f_write(&f, p, n, &k) : f_read(&f, p, n, &k)) != FR_OK || k != n;
+        bad |= f_close(&f) != FR_OK;
+    }
+    if (bad && !wr)
+        memset(p, 0, n);
+    return bad;
+}
+/* a table copied (whole: io_buf's) */
+static void clib_copy(const char *src, const char *dst)
+{
+    FIL a, b;
+    UINT n = 0, w;
+    if (f_open(&a, src, FA_READ) != FR_OK)
+        return;
+    if (f_open(&b, dst, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK) {
+        do
+            if (f_read(&a, io_buf, 3584u, &n) != FR_OK || f_write(&b, io_buf, n, &w) != FR_OK)
+                n = 0;
+        while (n == 3584u);
+        f_close(&b);
+    }
+    f_close(&a);
+}
+static int key_at(uint32_t i, clib_key_t *k)
+{
+    return file_at(CLIB_ORDER, i / CLIB_KB * 512u + 8u + i % CLIB_KB * sizeof *k, k, sizeof *k, 0);
+}
 
 /* the file at sorted position i into r: 0, or 1 */
 int clib_get(uint32_t i, clib_rec_t *r)
 {
-    FIL f;
     clib_key_t k;
-    UINT br;
-    if (i >= clib_n || f_open(&f, CLIB_ORDER, FA_READ) != FR_OK)
+    return i >= clib_n || key_at(i, &k) || file_at(CLIB_LIST, sizeof(clib_hdr_t) + k.i * CLIB_REC, r, CLIB_REC, 0);
+}
+
+/* ---- the project's samples (docs/card/LIBRARY.md) ----
+ * A project's card samples are its user slots (dsp/sample.h: the values smp_factory() + j), the flash's starts its
+ * own. Which file each slot holds is a table on the card, a record (clib_rec_t, the file's whole path) a slot:
+ * /LOOM8/CUR the project open, /LOOM8/PROJ1 .. 3 each project as saved (project_save: CUR copied). A project loaded:
+ * its table becomes CUR, the slots nothing in it uses emptied (their starts, slice starts and copies freed), the others
+ * made to hold their files (a file gone: one of the same size and date in the list, renamed, else silent).
+ * Presets and kits keep their card samples' paths in /LOOM8/PRESETS (CLIB_G records a preset, a kit, by the order of
+ * their sample knobs), found again in whatever project loads them. */
+#define CLIB_CUR "/LOOM8/CUR"
+#define CLIB_KEEP "/LOOM8/PRESETS"
+#define CLIB_G (1 + NDRUM)                       /* a sound's sample knobs at most: a synth's one, a kit's keys */
+#define CLIB_E_FULL -12                          /* every slot in use */
+#define CLIB_R ((clib_rec_t *)(void *)(io_buf + 1024))   /* (two records, staged in io_buf: free between frames) */
+static char clib_proj[] = "/LOOM8/PROJ1";
+
+static int tab(const char *t, int j, clib_rec_t *r, int wr) { return file_at(t, (uint32_t)j * CLIB_REC, r, CLIB_REC, wr); }
+static const char *proj_tab(int slot)
+{
+    clib_proj[sizeof clib_proj - 2] = (char)('1' + slot);
+    return clib_proj;
+}
+static void in_dir(char *p)                      /* a path in the list made whole: /LOOM/ before it */
+{
+    for (int i = (int)CLIB_PATH - 7; i >= 0; i--)
+        p[i + 6] = p[i];
+    memcpy(p, CLIB_DIR "/", 6);
+}
+static int same(const char *a, const char *b) { return !memcmp(a, b, len_of(a) + 1u); }
+static uint32_t used_bit(int v) { return (unsigned)(v - smp_factory()) < SMP_NUSER ? 1u << (v - smp_factory()) : 0u; }
+/* the slots the project uses: its tracks' sample knobs and their locks */
+static uint32_t clib_used(void)
+{
+    uint32_t m = 0;
+    for (int t = 0; t < NTRK; t++)
+        for (int p = 0; p < NTP; p++)
+            if (tp_info_par(p, proj.trk[t].par)->kind == PK_SAMPLE)
+                m |= used_bit(proj.trk[t].par[p]);
+    for (int l = 0; l < NLANE; l++) {
+        const lane_t *ln = &pats.lane[l];
+        if (ln->used && ln->trk < NTRK && ln->param < NTP && tp_info_par(ln->param, proj.trk[ln->trk].par)->kind == PK_SAMPLE)
+            for (int i = 0; i < PAGE_STEPS; i++)
+                m |= used_bit(ln->val[i]);
+    }
+    return m;
+}
+/* slot j's entry is the file at path (or its packed copy) */
+static int slot_holds(int j, const char *path)
+{
+    char pk[64];
+    const cs_ent_t *e = cse_slot[j];
+    return e && path[0] && (same(path, e->path) || (pack_path(path, L8S_DD4, pk) == 0 && same(pk, e->path)));
+}
+/* the file r names (a whole path) in a slot of the project: its value (smp_factory() + slot), or CS_E_* / CSE_E_* /
+ * CLIB_E_FULL. A slot holding it already, else an empty one, else one nothing uses (every one nothing uses emptied
+ * when the flash has no room) */
+static int clib_take_rec(clib_rec_t *r)
+{
+    clib_rec_t *t = r + 1;
+    const uint32_t used = clib_used();
+    int j, rc, k = -1;
+    for (j = 0; j < SMP_NUSER; j++) {
+        tab(CLIB_CUR, j, t, 0);
+        if (same(r->path, t->path) && cse_slot[j])
+            return smp_factory() + j;
+        if (!(used >> j & 1u) && (k < 0 || (cse_slot[k] && !cse_slot[j])))
+            k = j;
+    }
+    if (k < 0)
+        return CLIB_E_FULL;
+    rc = cse_load(k, r->path, 0);
+    if (rc == CSE_E_FULL) {
+        for (j = 0; j < SMP_NUSER; j++)
+            if (!(used >> j & 1u) && j != k)
+                cse_clear(j);
+        rc = cse_load(k, r->path, 0);
+    }
+    if (rc)
+        return rc;
+    tab(CLIB_CUR, k, r, 1);
+    return smp_factory() + k;
+}
+/* the list's file i in a slot of the project (clib_take_rec) */
+int clib_take(uint32_t i)
+{
+    clib_rec_t *r = CLIB_R;
+    if (clib_get(i, r) || len_of(r->path) + 7u > CLIB_PATH)
+        return CS_E_IO;
+    in_dir(r->path);
+    return clib_take_rec(r);
+}
+/* the sample knob's place for value v: the factory samples, then the list's files (a slot's file not in the list:
+ * the list's first) */
+uint32_t clib_pos(int v)
+{
+    clib_rec_t *r = CLIB_R;
+    clib_key_t k, m;
+    uint32_t lo = 0, hi = clib_n;
+    if (!used_bit(v) || !clib_n)
+        return v < smp_factory() ? (uint32_t)v : smp_factory();
+    tab(CLIB_CUR, v - smp_factory(), r, 0);
+    if (memcmp(r->path, CLIB_DIR "/", 6))
+        return smp_factory();
+    clib_key(&k, r->path + 6, 0);
+    while (lo < hi) {                            /* (the first key not before it) */
+        const uint32_t mid = (lo + hi) / 2u;
+        if (key_at(mid, &m))
+            return smp_factory();
+        if (key_lt(&m, &k))
+            lo = mid + 1u;
+        else
+            hi = mid;
+    }
+    for (hi = lo; hi < clib_n && !key_at(hi, &m) && !memcmp(m.k, k.k, CLIB_KEY); hi++)   /* (the same key: by path) */
+        if (!clib_get(hi, r + 1) && same(r[1].path, r->path + 6))
+            return smp_factory() + hi;
+    return smp_factory() + (lo < clib_n ? lo : clib_n - 1u);
+}
+
+uint32_t clib_count(void) { return clib_n; }
+int clib_name(uint32_t i, char *o)
+{
+    if (clib_get(i, CLIB_R))
         return 1;
-    int bad = f_lseek(&f, i / CLIB_KB * 512u + 8u + i % CLIB_KB * sizeof k) != FR_OK ||
-              f_read(&f, &k, sizeof k, &br) != FR_OK || br != sizeof k;
-    f_close(&f);
-    if (bad || f_open(&f, CLIB_LIST, FA_READ) != FR_OK)
-        return 1;
-    bad = f_lseek(&f, sizeof(clib_hdr_t) + k.i * CLIB_REC) != FR_OK || f_read(&f, r, CLIB_REC, &br) != FR_OK || br != CLIB_REC;
-    f_close(&f);
-    return bad;
+    name_of(CLIB_R->path, o);
+    return 0;
+}
+
+/* a file missing (r: its path, size and date): one of the same size and date in the list (renamed or moved), its
+ * path into r. 0 found */
+static int moved_to(clib_rec_t *r)
+{
+    clib_rec_t *t = r + 1;
+    for (uint32_t i = 0; i < clib_n; i++)
+        if (!file_at(CLIB_LIST, sizeof(clib_hdr_t) + i * CLIB_REC, t, CLIB_REC, 0) && t->size == r->size &&
+            t->date == r->date && len_of(t->path) + 7u <= CLIB_PATH) {
+            memcpy(r->path, t->path, CLIB_PATH);
+            in_dir(r->path);
+            return 0;
+        }
+    return 1;
+}
+/* a file gone for good (r: its path, size, date): its packed copy and that one's copies at lower rates deleted */
+static void unpack(const clib_rec_t *r)
+{
+    char pk[64], m[64];
+    pack_name(r->path, r->size, r->date, L8S_DD4, pk);
+    for (int c = L8S_HALF; c <= L8S_QUARTER; c++)
+        if (pack_path(pk, c, m) == 0)
+            f_unlink(m);
+    f_unlink(pk);
+}
+/* the project in proj (slot: its table, from 0; -1 none: CUR as it is) made the slots': each slot nothing in it uses
+ * emptied, each one it uses holding its file */
+void clib_project(int slot)
+{
+    clib_rec_t *r = CLIB_R;
+    FILINFO fi;
+    if (plat_sd_state() != 1)
+        return;
+    if (slot >= 0 && f_stat(proj_tab(slot), &fi) == FR_OK)
+        clib_copy(proj_tab(slot), CLIB_CUR);
+    const uint32_t used = clib_used();
+    for (int j = 0; j < SMP_NUSER; j++)          /* (those it doesn't use first: their room) */
+        if (!(used >> j & 1u)) {
+            cse_clear(j);
+            tab(CLIB_CUR, j, r, 0);
+            if (r->path[0]) {
+                memset(r, 0, CLIB_REC);
+                tab(CLIB_CUR, j, r, 1);
+            }
+        }
+    for (int j = 0; j < SMP_NUSER; j++) {
+        if (!(used >> j & 1u) || tab(CLIB_CUR, j, r, 0) || !r->path[0] || slot_holds(j, r->path))
+            continue;
+        if (f_stat(r->path, &fi) != FR_OK) {
+            if (moved_to(r)) {
+                unpack(r);                       /* (gone: the slot silent, cse_check's) */
+                continue;
+            }
+            tab(CLIB_CUR, j, r, 1);              /* (renamed: its new path kept, in the project's own table too) */
+            if (slot >= 0)
+                tab(proj_tab(slot), j, r, 1);
+        }
+        if (cse_load(j, r->path, 0))
+            cse_clear(j);                        /* (not another file's sound) */
+    }
+}
+/* a project saved in slot (from 0): its table kept */
+void clib_saved(int slot)
+{
+    if (plat_sd_state() == 1)
+        clib_copy(CLIB_CUR, proj_tab(slot));
+}
+
+/* the card read at boot: the tables made from the slots if there are none (the slots then shared by every project:
+ * each one's table a copy), then the project open's */
+void clib_boot(void)
+{
+    clib_rec_t *r = CLIB_R;
+    FILINFO fi;
+    char pk[64];
+    if (f_stat(CLIB_CUR, &fi) != FR_OK) {
+        for (int j = 0; j < SMP_NUSER; j++) {
+            const cs_ent_t *e = cse_slot[j];
+            memset(r, 0, CLIB_REC);
+            if (e) {                             /* (its packed copy's: the file it was made from, from the list) */
+                memcpy(r->path, e->path, len_of(e->path) + 1u);
+                r->size = e->fsize;
+                r->date = e->fdate;
+                for (uint32_t i = 0; !memcmp(e->path, "/LOOM8/PACK/", 12) && i < clib_n; i++)
+                    if (!file_at(CLIB_LIST, sizeof(clib_hdr_t) + i * CLIB_REC, r + 1, CLIB_REC, 0) &&
+                        len_of(r[1].path) + 7u <= CLIB_PATH) {
+                        in_dir(r[1].path);
+                        if (pack_name(r[1].path, r[1].size, r[1].date, L8S_DD4, pk), same(pk, e->path)) {
+                            memcpy(r, r + 1, CLIB_REC);
+                            break;
+                        }
+                    }
+            }
+            tab(CLIB_CUR, j, r, 1);
+        }
+        for (int s = 0; s < NPROJ; s++)
+            if (f_stat(proj_tab(s), &fi) != FR_OK)
+                clib_copy(CLIB_CUR, proj_tab(s));
+    }
+    if (proj_slot < NPROJ)
+        clib_project(proj_slot);
+}
+
+/* a track's card samples kept for a preset or kit (g: its group: a user preset k, NUSER_PRESETS + a kit) */
+void clib_keep(int g, int trk)
+{
+    clib_rec_t *r = CLIB_R;
+    int q = 0;
+    if (plat_sd_state() != 1)
+        return;
+    for (int p = 0; p < NTP && q < CLIB_G; p++)
+        if (tp_info_par(p, proj.trk[trk].par)->kind == PK_SAMPLE) {
+            const int v = proj.trk[trk].par[p];
+            memset(r, 0, CLIB_REC);
+            if (used_bit(v))
+                tab(CLIB_CUR, v - smp_factory(), r, 0);
+            file_at(CLIB_KEEP, (uint32_t)(g * CLIB_G + q++) * CLIB_REC, r, CLIB_REC, 1);
+        }
+}
+/* ... and found again: a preset or kit just loaded on trk, its card samples in this project's slots (one kept
+ * without its path: as it is) */
+void clib_bring(int g, int trk)
+{
+    clib_rec_t *r = CLIB_R;
+    int q = 0;
+    if (plat_sd_state() != 1)
+        return;
+    for (int p = 0; p < NTP && q < CLIB_G; p++)
+        if (tp_info_par(p, proj.trk[trk].par)->kind == PK_SAMPLE) {
+            if (file_at(CLIB_KEEP, (uint32_t)(g * CLIB_G + q++) * CLIB_REC, r, CLIB_REC, 0) || !r->path[0])
+                continue;
+            const int v = clib_take_rec(r);
+            proj.trk[trk].par[p] = (uint8_t)(v >= 0 ? v : 0);
+        }
 }

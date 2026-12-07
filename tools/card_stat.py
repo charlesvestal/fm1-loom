@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""The card build on an attached FM-1, for measuring its streams (app/samples.c SMP_CLOAD, SMP_CPARAM, SMP_CSTAT).
+"""The card build on an attached FM-1, for measuring its streams (app/samples.c SMP_CPARAM, SMP_CSTAT). Samples come
+from the card's folder /LOOM (app/clib.c), picked with the sample knob.
 
-  tools/card_stat.py load SLOT PATH [pcm|dd4]   a file on the card into user slot SLOT (1..32), as it is or packed
-                                         (a 16-bit or DD4 copy made in /LOOM8/PACK); prints cse_load's answer
-  tools/card_stat.py clear SLOT          user slot SLOT emptied (its card file stays)
-  tools/card_stat.py streams [N]         each card stream playing: its ring, start, rd, hi, rate, dry (voices 0-15,
-                                         the kits' from 16)
   tools/card_stat.py param T P V         track T's (1..) parameter P (0..) set to V (as the simulator's "param")
   tools/card_stat.py stat [--reset]      the card's counts since the last reset: reads, their time, the main loop's
                                          longest pass while a stream played, dry frames, xruns
@@ -19,7 +15,7 @@ import time
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from perf_read import Port, HDR  # noqa: E402
 
-CLOAD, CPARAM, CSTAT = 35, 36, 37
+CPARAM, CSTAT = 36, 37
 TICK_US = 24.0                      # plat_cycles: the 24 MHz timer
 NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst"]
 
@@ -67,31 +63,12 @@ def main():
     if not a:
         sys.exit(__doc__)
     port = Port()
-    if a[0] == "clear":                      # clear SLOT: the user slot emptied
-        rc = ask(port, CLOAD, [int(a[1]) - 1, 0])[0] - 64
-        print(f"clear {a[1]}: {rc}")
-        sys.exit(1 if rc else 0)
-    if a[0] == "load":
-        codec = {"pcm": 1, "dd4": 3}.get(a[3], 0) if len(a) > 3 else 0
-        rc = ask(port, CLOAD, [int(a[1]) - 1, codec] + [ord(c) & 127 for c in a[2]], timeout=180.0)[0] - 64
-        print(f"load {a[1]} {a[2]}: {rc}")
-        sys.exit(1 if rc else 0)
     if a[0] == "param":
         p = int(a[2])
         rc = ask(port, CPARAM, [int(a[1]) - 1, p & 127, p >> 7, int(a[3]) & 127])[0]
         sys.exit(rc)
     if a[0] == "stat":
         show(stat(port, "--reset" in a))
-        return
-    if a[0] == "streams":                     # every card stream playing (voices 0-15, the kits' 16 on)
-        for i in range(int(a[1]) if len(a) > 1 else 28):
-            d = ask(port, CSTAT, [32, i])
-            v = [sum(d[1 + 5 * k + j] << (7 * j) for j in range(5)) & 0xFFFFFFFF for k in range(d[0])]
-            on, cap, hn, base, rd, hi, end, fps, dry, fl, frames, h0 = v
-            if on or dry:
-                print(f"stream {i}: {'on' if on else 'off'} fmt {fl >> 4} pk {fl & 15} ring {cap} head {hn} at {h0}"
-                      f" base {base} rd {rd} hi {hi} ahead {hi - rd if hi > rd else 0} end {end} of {frames},"
-                      f" {fps} fps, dry {dry}")
         return
     if a[0] == "watch":
         prev = stat(port, True)

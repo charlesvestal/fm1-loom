@@ -1,4 +1,4 @@
-# Card samples without loading (plan, 2026-12-06)
+# Card samples without loading (2026-12-06)
 
 The user's ask: drop WAV files in one folder on the card and they're there to play. No loading step, no slot numbers,
 no limit on how many files the card holds, and nothing kept in the FM-1's flash for a sample no project uses.
@@ -11,7 +11,30 @@ no limit on how many files the card holds, and nothing kept in the FM-1's flash 
 - Picking a long file shows "Preparing sample" while its packed copy is made (as now).
 - A file a project uses that is gone from the card shows as missing (its name, crossed or "missing"), silent.
 
-## How it works
+## As built (2026-12-06)
+
+Built in `app/clib.c`, tested in `tests/card/list.xy` and `tests/card/lib.xy`. Where it differs from the plan below:
+
+- **A project holds up to 32 card samples**: its numbers are the 32 user slots (`SMP_NUSER`), about what the flash's 50
+  sectors of starts hold anyway. The slots are each project's own: loading a project makes them its.
+- **The fingerprint is the file's path, size and date.** A file gone whose size and date match a file in the list is
+  that file renamed or moved; no sector hash.
+- **The tables**: `/LOOM8/CUR` (the project open), `/LOOM8/PROJ1` .. `PROJ3` (as saved), a 256-byte record a slot
+  (`clib_rec_t`: the whole path, its size and date). `/LOOM8/PRESETS`: 12 records a user preset (64) and user kit (8,
+  after them), by the order of the sound's sample knobs.
+- **Picking**: the sample knob goes through the factory samples, then the list; a file is shown while it turns and taken
+  400 ms after it rests (`ui.c card_turn`, `card_pick_tick`). With steps held (a lock) the knob turns through the
+  project's own slots, as before.
+- **First start**: with no tables, the slots as they were become every project's table (a packed copy's file found
+  in the list by its name), then the open project's slots are made its own.
+- **Clearing**: a project loaded (or a new one) empties the slots nothing in it uses (tracks' sample knobs and their
+  locks), their starts, slice starts and lower-rate copies with them. A file a project uses that is gone for good loses
+  its packed copies on the card. Packed copies of files no project uses stay.
+- **Gone from the card build**: loading a slot over USB (`card_stat.py load` / `clear`, `SB_CLOAD`), the stream readout
+  (`card_stat.py streams`), and the crash records across power-offs (fm1-base `crash_history`, for the flash).
+- **Not done**: copying a track between projects (PASTE SOUND copies within a project only, so it needs nothing).
+
+## How it works (the plan)
 
 **One list of the folder, on the card.** `/LOOM8/LIST` holds every WAV under `/LOOM`, sorted by name, fixed-size
 records (name hash, size, date, start and end hash, path). Remade when the card is mounted (boot, card in) if the

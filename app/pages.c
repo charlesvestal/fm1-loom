@@ -1544,6 +1544,13 @@ static void ktp_val(knob_t *k, int trk, int p, int v)
 {
     if (is_fx(trk) && p == TP_CMIX)                  /* (an FX track's mix: its return, a level as a track's fader) */
         p = TP_LEVEL;
+#if LOOM_CARD
+    const char *pn = card_pick_name(trk, p);     /* (a card file shown while the knob turns: ui.c card_turn) */
+    if (pn) {
+        kv(k, short_name(tp_info_par(p, proj.trk[trk].par)->name), pn, 0, 0);
+        return;
+    }
+#endif
     kpar_val(k, proj.trk[trk].par, p, v);
 }
 static void kpar_val(knob_t *k, const uint8_t *par, int p, int v)

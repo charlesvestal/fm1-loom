@@ -39,7 +39,9 @@ static volatile uint8_t wt_n;
 static uint32_t user_bytes;
 static uint32_t user_blk = SMP_BLK;       /* the bank's checkpoints: every SMP_BLK, or SMP_BLK_V2 (a version 2 bank) */
 static const uint8_t *user_reg[SMP_NREG];
+#if !FM1B_SD
 static char empty_name[SMP_NUSER][SMP_NAME];
+#endif
 /* a moved factory sample (its row empty, n 0: the breaks since 0.7, the rest on the FM-1 since 0.8) -> its entry in
  * the bank (the factory set's entry of its name, else the first entry of its name), -1 none; set by smp_user_scan
  * before user_n, read beside it */
@@ -79,6 +81,7 @@ static void fact_init(void)
         }
 #endif
     }
+#if !FM1B_SD                                    /* (the card build: an empty slot is "no sample") */
     for (i = 0; i < SMP_NUSER; i++) {           /* "user 1" .. "user 32" */
         char *e = empty_name[i];
         const char *w = "user ";
@@ -89,6 +92,7 @@ static void fact_init(void)
         *e++ = (char)('0' + (i + 1) % 10);
         *e = 0;
     }
+#endif
     fact_ready = 1;
 }
 
@@ -148,8 +152,10 @@ const char *smp_name(int i)
 #if FM1B_SD
     if (i >= 0 && i < (int)vis_n && user[vis[i]].name[0])
         return user[vis[i]].name;
-#endif
+    return i >= 0 && i < SMP_NUSER ? "no sample" : "-";
+#else
     return i >= 0 && i < SMP_NUSER ? empty_name[i] : "-";
+#endif
 }
 
 #if FM1B_SD

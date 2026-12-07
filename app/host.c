@@ -941,6 +941,51 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         host_fails += !ok;
         return 1;
     }
+#if LOOM_CARD
+    if (!strcmp(what, "cardval")) {                 /* expect cardval T PARAM NAME: track T's sample knob on a card slot
+                                                     * whose sample is NAME */
+        const int t = atoi(a) - 1, p = param_of(b), v = t >= 0 && t < NTRK && p >= 0 ? proj.trk[t].par[p] : -1;
+        const int ok = v >= smp_factory() && !strcmp(smp_name(v), c);
+        printf("%s cardval %s %s: %d (%s)\n", ok ? "  ok" : "FAIL", a, b, v, v >= 0 ? smp_name(v) : "-");
+        host_fails += !ok;
+        return 1;
+    }
+    if (!strcmp(what, "cardtab")) {                 /* expect cardtab J PATH: the project's table's slot J (from 0)
+                                                     * holds PATH ("-": none) */
+        static clib_rec_t r;
+        tab(CLIB_CUR, atoi(a), &r, 0);
+        const int ok = !strcmp(r.path, strcmp(b, "-") ? b : "");
+        printf("%s cardtab %s: %s\n", ok ? "  ok" : "FAIL", a, r.path[0] ? r.path : "-");
+        host_fails += !ok;
+        return 1;
+    }
+    if (!strcmp(what, "cardpick")) {                /* expect cardpick NAME: the file the sample knob shows, not taken yet */
+        const int ok = cpick.on && !strcmp(cpick.name, a);
+        printf("%s cardpick: %s\n", ok ? "  ok" : "FAIL", cpick.on ? cpick.name : "-");
+        host_fails += !ok;
+        return 1;
+    }
+    if (!strcmp(what, "cardpk")) {                  /* expect cardpk J 0|1: the packed copy of the file in the table's
+                                                     * slot J (from 0) is on the card */
+        static clib_rec_t r;
+        char pk[64];
+        FILINFO fi;
+        tab(CLIB_CUR, atoi(a), &r, 0);
+        pack_name(r.path, r.size, r.date, L8S_DD4, pk);
+        const int on = f_stat(pk, &fi) == FR_OK;
+        printf("%s cardpk %s: %d (%s)\n", on == atoi(b) ? "  ok" : "FAIL", a, on, pk);
+        host_fails += on != atoi(b);
+        return 1;
+    }
+    if (!strcmp(what, "cardentries")) {             /* expect cardentries N: N slots have their starts in the flash */
+        int n = 0;
+        for (int j = 0; j < SMP_NUSER; j++)
+            n += cse_slot[j] != 0;
+        printf("%s cardentries: %d (%d sectors free)\n", n == atoi(a) ? "  ok" : "FAIL", n, cse_free_sectors());
+        host_fails += n != atoi(a);
+        return 1;
+    }
+#endif
     if (!strcmp(what, "cardsorted")) {              /* expect cardsorted: every file in the list after the one before
                                                      * (paths case folded, "/" first), and each record's size and hash
                                                      * its file's */
@@ -2346,6 +2391,8 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         if (plat_sd_start() == 0) {
             cse_check();
             clib_scan();
+            if (a[0] == 'b')                        /* cardcheck boot: the project's table too, as at boot */
+                clib_boot();
         } else
             cse_gone();
         run_ms(1);
@@ -2533,6 +2580,11 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         set_tempo_x10((int)(atof(a) * 10.0 + 0.5));     /* the project's tempo (saved with it), as SELECT turns it */
     else if (!strcmp(cmd, "projnew"))              /* as Setup's NEW PROJECT */
         do_new_proj();
+    else if (!strcmp(cmd, "projload")) {           /* projload SLOT: project SLOT (1..) loaded, as LOAD does */
+        ui.ask_arg = (uint8_t)(atoi(a) - 1);
+        do_load_proj();
+        run_ms(1);
+    }
     else if (!strcmp(cmd, "ccreset"))              /* the CCs-out count from 0 (expect ccouts) */
         cc_out_n = 0;
     else if (!strcmp(cmd, "upgrade9")) {           /* upgrade9 SLOT: a format-9 project (before the kit's keys had their

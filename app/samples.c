@@ -366,23 +366,9 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         break;
     }
 #if LOOM_CARD
-    /* the card build's tests on the FM-1 (tools/card_stat.py): a card file into a user slot (slot, codec: 0 the file, 1 a 16-bit copy, 3 DD4, the path's
-     * letters: the answer cse_load's + 64), a track's parameter set (track, parameter (two groups), value: the simulator's
-     * "param"), the card's counts (cs_stat; argument bit 64 zeroes them after) */
-    case SB_CLOAD: {
-        char path[CS_PATH];
-        uint32_t k = 0;
-        for (i = 2; i < na && k + 1u < sizeof path; i++)
-            path[k++] = (char)a[i];
-        path[k] = 0;
-        if (!k && na && a[0] < SMP_NUSER) {      /* (no path: the slot emptied) */
-            cse_clear((int)a[0]);
-            rc = 64;
-        } else
-            rc = (uint32_t)(cse_load(na ? (int)a[0] : -1, path, na > 1u ? (int)a[1] : 0) + 64);
-        rp_byte(rc & 127u);
-        break;
-    }
+    /* the card build's tests on the FM-1 (tools/card_stat.py): a track's parameter set (track, parameter (two groups),
+     * value: the simulator's "param"), the card's counts (cs_stat; argument bit 64 zeroes them after). Samples come
+     * from the card's folder (clib.c), not loaded over USB */
     case SB_CPARAM: {                            /* (track, parameter in two groups of seven bits, value) */
         const uint32_t pi = na > 2u ? rp_arg(a + 1, 2) : 0u;
         if (na < 4u || a[0] >= NALLTRK || pi >= NTP) {
@@ -395,16 +381,6 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         break;
     }
     case SB_CSTAT: {
-        if (na >= 2 && (a[0] & 32u)) {           /* (flag 32, stream i: that card stream's state, card_stat.py streams) */
-            const cs_stream_t *st = &smp_cs[a[1] < NCS ? a[1] : 0];
-            const uint32_t v[] = {st->src != 0, st->cap, st->head_n, st->base, st->rd, st->hi, cs_way_end(st),
-                                  (uint32_t)st->fps, st->dry, st->hpk | (st->src ? st->src->fmt : 0u) << 4,
-                                  st->src ? st->src->frames : 0u, st->h0};
-            rp_byte(sizeof v / sizeof v[0]);
-            for (i = 0; i < sizeof v / sizeof v[0]; i++)
-                rp_num(v[i], 5);
-            break;
-        }
         efx_mask_t m = {0};
         uint32_t noring = 0, used = 0;
         synth_cs_mark(&m);
@@ -511,14 +487,16 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         }
         break;
     }
+#if LOOM_CARD
+    case SB_BEGIN: case SB_ERASE: case SB_WRITE: case SB_READ: case SB_HDR: case SB_END:
+        rp_byte(na ? a[0] : 0u);
+        rp_byte(4);                                  /* (the card build: the bank holds the card samples' starts) */
+        break;
+#else
     case SB_BEGIN: case SB_ERASE:
         if (na < 1u || a[0] != 0u)
             return 1;
         rp_byte(a[0]);
-#if LOOM_CARD
-        rp_byte(4);                                  /* (the card build: the bank holds the card samples' starts) */
-        break;
-#endif
         if (!sb_flash()) {
             rp_byte(2);
             break;
@@ -609,6 +587,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
             ui_say("LOADED", t);
         }
         break;
+#endif
     default:
         return 0;                                    /* not ours */
     }

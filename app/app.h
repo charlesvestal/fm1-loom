@@ -61,6 +61,16 @@ enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPROJ * PROJ_NOB
 #define LOOM_CARD 1
 #define APP_LOOP                                 /* app_loop: the card streams' pump (card.c cs_pump), every pass */
 int card_streaming(void);                        /* a card sample sounding (app.c) */
+/* the card's sample folder and the project's samples (clib.c, docs/card/LIBRARY.md) */
+uint32_t clib_count(void);                       /* the folder's files */
+uint32_t clib_pos(int v);                        /* the sample knob's place for value v (factory, then the files) */
+int clib_name(uint32_t i, char *o);              /* file i's name (SMP_NAME): 0, or 1 */
+int clib_take(uint32_t i);                       /* file i in a slot of the project: its value, or < 0 */
+void clib_project(int slot);                     /* a project loaded (its slot, -1 a new one): the slots made its */
+void clib_saved(int slot);                       /* ... saved */
+void clib_keep(int g, int trk);                  /* a preset (g) or a kit (NUSER_PRESETS + k) saved from trk */
+void clib_bring(int g, int trk);                 /* ... loaded on trk */
+const char *card_pick_name(int trk, int p);      /* the file the sample knob shows while it turns (ui.c), or 0 */
 #define APP_STORE_POOL_BASE 0xA0000u
 #define APP_STORE_POOL_N 11u
 #define APP_STORE_POOL_OLD 11u
