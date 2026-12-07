@@ -351,7 +351,8 @@ param 5 4 20
 param 3 0 6
 param 4 0 6
 wait 1600
-expect cardcuts 1 31
+# (31 slices past the first, and track 3's start knob on the same file: lcard.c app_card_cuts)
+expect cardcuts 1 32
 wav card_slices32.wav
 play 5 61 on
 wait 100

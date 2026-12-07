@@ -98,6 +98,13 @@ grep -c "  ok" build/card/pitched.txt | sed "s/^/pitched.xy: /; s/$/ checks ok/"
 app/build/host/loom-card_host tests/card/cap.xy build/card > build/card/cap.txt 2>&1 || { cat build/card/cap.txt; exit 1; }
 if grep -q FAIL build/card/cap.txt; then grep FAIL build/card/cap.txt; exit 1; fi
 grep -c "  ok" build/card/cap.txt | sed "s/^/cap.xy: /; s/$/ checks ok/"
+# the cache's room in pieces, compacted: a long file's 31 slice starts all kept (tests/card/frag.xy)
+"$PY" tests/card/make_image.py build/gen/card.img
+"$PY" -c "import sys; sys.path[:0] = ['tests/card']; import make_image
+make_image.wav('build/card/long10.wav', 44100, 2, 16, 441000, (220.0, 330.0))"
+app/build/host/loom-card_host tests/card/frag.xy build/card > build/card/frag.txt 2>&1 || { cat build/card/frag.txt; exit 1; }
+if grep -q FAIL build/card/frag.txt; then grep FAIL build/card/frag.txt; exit 1; fi
+grep -c "  ok" build/card/frag.txt | sed "s/^/frag.xy: /; s/$/ checks ok/"
 # the card samples page in Chrome against this simulator (skipped without Playwright)
 if command -v node >/dev/null; then
     node tests/host/card_samples_page.mjs app/build/host/loom-card_host "$PY" > build/card/page.txt 2>&1 || { cat build/card/page.txt; exit 1; }

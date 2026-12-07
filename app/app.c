@@ -173,7 +173,9 @@ void app_ui_init(void)                              /* boot; again after an upda
 #if LOOM_CARD
 /* every pass of the main loop: the voices' streams filled from the card, the most urgent first (card.c), a few reads
  * at a time (the screen's transfers between) */
+#ifndef CS_PUMP_SEC
 #define CS_PUMP_SEC 16u
+#endif
 #define CS_SCREEN_LEAD 0.06f                        /* a stream with less than this ready puts the screen off (s) */
 #define CS_SCREEN_OFF_MS 250u                       /* for this long at most */
 #define CS_SCREEN_EVERY_MS 100u                     /* while a card sample sounds, the screen draws this often at most: each

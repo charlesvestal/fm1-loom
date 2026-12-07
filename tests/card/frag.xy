@@ -1,0 +1,28 @@
+# the cache's free room in pieces (a long file's start, eight short packed hits kept whole, every other one emptied):
+# 31 slice starts at 40 ms fit in all of it but in no one piece, so the cache is compacted once (cstore.c cse_compact:
+# each start taken again into the lowest room that holds it) and all 31 are kept (2026-12-07: the user's FM-1 kept 12
+# of a long file's 31 with 14 sectors free, the longest run 6, and its other slices started dry)
+sd build/gen/card.img
+cardcheck boot
+wait 300
+projnew
+wait 300
+fput build/card/long10.wav /samples/long10.wav
+wait 1500
+cardload 1 3:/samples/long10.wav
+cardload 2 3:/samples/hit.wav
+cardload 3 3:/samples/hit.wav
+cardload 4 3:/samples/hit.wav
+cardload 5 3:/samples/hit.wav
+cardload 6 3:/samples/hit.wav
+cardload 7 3:/samples/hit.wav
+cardload 8 3:/samples/hit.wav
+cardload 9 3:/samples/hit.wav
+cardclear 3
+cardclear 5
+cardclear 7
+param 5 0 7
+param 5 1 17
+param 5 2 3
+wait 70000
+expect cardcuts 1 31+

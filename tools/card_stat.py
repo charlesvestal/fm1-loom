@@ -17,7 +17,7 @@ import time
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from perf_read import Port, HDR  # noqa: E402
 
-CPARAM, CSTAT, CCHECK, CDRY = 36, 37, 38, 39
+CPARAM, CSTAT, CCHECK, CDRY, CCHUNK = 36, 37, 38, 39, 40
 TICK_US = 24.0                      # plat_cycles: the 24 MHz timer
 NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst", "why_token", "why_silent", "token", "dry_start", "cl_j", "cj_j", "csm_job", "which", "p_wall", "p_steps", "p_waits", "p_open", "p_pack", "p_flash", "p_erase", "miss_w", "miss_r", "hot_j", "hot_n", "held"]
 
@@ -77,6 +77,38 @@ def main():
         p = int(a[2])
         rc = ask(port, CPARAM, [int(a[1]) - 1, p & 127, p >> 7, int(a[3]) & 127])[0]
         sys.exit(rc)
+    if a[0] == "flash":                       # the flash's use: each slot's sectors (start, copies, slice starts)
+        v = []
+        for part in range(5):
+            d = ask(port, CCHUNK, [0, 2, part])
+            v += [sum(d[1 + 5 * i + q] << (7 * q) for q in range(5)) & 0xFFFFFFFF for i in range((len(d) - 1) // 5)]
+            if len(v) >= d[0]:
+                break
+        v = v[:d[0]]
+        tot = [0, 0, 0]
+        run = [x & 0xFFFF for x in v if x & 0x40000000 and not x & 0x80000000]
+        v = [x for x in v if not (x & 0x40000000 and not x & 0x80000000)]
+        print(f"longest free run: {run[0] if run else '?'} sectors")
+        for i in range(0, len(v) - 1, 4):
+            print(f"slot {v[i]:>2}: start {v[i + 1]:>2}  copies {v[i + 2]:>2}  slice starts {v[i + 3]:>2}")
+            for q in range(3):
+                tot[q] += v[i + 1 + q]
+        print(f"in all: starts {tot[0]}, copies {tot[1]}, slice starts {tot[2]}, free {v[-1] & 0x7FFFFFFF}")
+        return
+    if a[0] == "chunks":                      # chunks J [want]: slot J's slice starts as stored (or as wanted)
+        j, want, v = int(a[1]), int(len(a) > 2 and a[2] == "want"), []
+        for part in range(4):
+            d = ask(port, CCHUNK, [j, want, part])
+            n = d[0]
+            v += [sum(d[1 + 5 * i + q] << (7 * q) for q in range(5)) & 0xFFFFFFFF for i in range((len(d) - 1) // 5)]
+            if len(v) >= n:
+                break
+        if a[1:2] and len(a) > 2 and a[2] == "use":
+            pass
+        print(f"frames {v[0]}  start {v[1]}  entry {['none', 'this', 'stale'][v[2]]}  starts {v[3]}")
+        for i in range(v[3]):
+            print(f"  {v[4 + 2 * i]:>9}  +{v[5 + 2 * i]}")
+        return
     if a[0] == "dry":                         # the last dry starts (app.c card_dry_log)
         d = ask(port, CDRY, [])
         K = ["stream", "ms", "dry", "frames", "fmt", "hpk", "h0", "head_n", "base", "hi", "fps", "cap"]

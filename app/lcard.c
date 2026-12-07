@@ -131,6 +131,20 @@ int app_card_cuts(int j, uint32_t *a, int max)
         for (int k = 0; k < ns && na < max; k++)
             a[na++] = smp_cut_at(pt, sm->n, ns, k);
     }
+    for (int t = 0; t < NTRK; t++) {             /* the sample engine's start knob (synth.c smp_prep: its region from
+                                                  * start x length; reversed, back from the region's end), the knob as
+                                                  * set (a lock on it moves the start: from the card then) */
+        const uint8_t *p = proj.trk[t].par;
+        if (p[TP_ENGINE] != EG_SAMPLE || p[TP_E1] != lc_val(j) || na >= max)
+            continue;
+        const float n = (float)sm->n, s0 = fm_floorf(fm_minf((float)p[TP_E2] * (1.0f / 127.0f), 0.99f) * n);
+        if (p[TP_E4] == SM_REVERSE) {
+            const float s1 = fm_minf(s0 + fm_maxf(fm_floorf((float)p[TP_E3] * (1.0f / 127.0f) * (n - s0) + 0.5f), 32.0f), n),
+                        back = (float)sm->rate * 0.08f;   /* (a start's length, 80 ms, before the end) */
+            a[na++] = (uint32_t)(s1 > back ? s1 - back : 0.0f);
+        } else if (s0 > 0.0f)
+            a[na++] = (uint32_t)s0;
+    }
     for (int t = 0; t < NTRK; t++) {
         const uint8_t *p = proj.trk[t].par;
         if (p[TP_ENGINE] != EG_DRUMLINE)

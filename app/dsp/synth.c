@@ -2084,7 +2084,9 @@ volatile uint32_t cs_play_t, cs_play_n;          /* (measuring: cs_play's ticks 
 static int8_t cs_at[NCS] = {[0 ... NCS - 1] = -1};
 static uint8_t cs_nb[NCS];                       /* each ring's blocks */
 uint8_t cs_kit_live[CS_NKIT];
+#ifndef CS_RING_DD4
 #define CS_RING_DD4 3                            /* a DD4 ring's blocks: 6 KB, 11 sectors (4928 stereo frames, 112 ms) */
+#endif
 static efx_mask_t cs_held;                       /* the rings' blocks */
 #define CS_RING_NB 4                             /* a ring's blocks: 8 KB (2048 stereo frames, 46 ms; 4096 mono, 93 ms) */
 #define CS_RING_ST 8                             /* a stereo 16-bit (or wider) file's: 16 KB, 93 ms like a mono one's (a screen

@@ -66,7 +66,7 @@
 #define SB_HDR2 0x4C
 #include "dsp/bench.h"
 enum { SB_INFO = 1, SB_BEGIN = 11, SB_WRITE, SB_END, SB_ERASE, SB_SINFO, SB_HDR, SB_READ, SB_PING = 25, SB_PROF, SB_BENCH, SB_SOUND,
-       SB_UPUT, SB_UNAMES, SB_KPUT, SB_UGET, SB_KGET, SB_KNAMES, SB_CLOAD, SB_CPARAM, SB_CSTAT, SB_CCHECK, SB_CDRY };
+       SB_UPUT, SB_UNAMES, SB_KPUT, SB_UGET, SB_KGET, SB_KNAMES, SB_CLOAD, SB_CPARAM, SB_CSTAT, SB_CCHECK, SB_CDRY, SB_CCHUNK };
 #define SB_PART 320u                                 /* SMP_HDR: a header part, bytes */
 #define SB_NPART ((SMP_HDR_USED + SB_PART - 1u) / SB_PART)
 #define SB_INFO_K 12u                                /* SMP_INFO: samples a reply (12 x 18 bytes at most) */
@@ -373,6 +373,17 @@ static int smp_frame(const uint8_t *p, uint32_t n)
     /* the card build's tests on the FM-1 (tools/card_stat.py): a track's parameter set (track, parameter (two groups),
      * value: the simulator's "param"), the card's counts (cs_stat; argument bit 64 zeroes them after). Samples come
      * from the card's folder (clib.c), not loaded over USB */
+    case SB_CCHUNK: {                            /* (slot, 0 its starts as stored / 1 as wanted): cse_chunks_dump, a
+                                                  * part of 30 values from value 32 * the third argument */
+        static uint32_t v[4u * 40u + 8u];   /* (the flash use: 4 a slot) */
+        const int n = cse_chunks_dump(na > 0 ? a[0] : 0, na > 1 ? a[1] : 0, v, (int)(sizeof v / sizeof v[0]));
+        const uint32_t from = na > 2 ? 30u * a[2] : 0u;
+        uint32_t k = 0;
+        rp_byte((uint8_t)n);
+        for (uint32_t q = from; q < (uint32_t)n && k < 30u; q++, k++)
+            rp_num(v[q], 5);
+        break;
+    }
     case SB_CDRY: {                              /* the last dry starts (app.c card_dry_log), oldest first */
         const uint32_t n = card_dry_n < 6u ? card_dry_n : 6u;   /* (6 x 12 numbers: the reply's 400 bytes) */
         rp_byte((uint8_t)n);
