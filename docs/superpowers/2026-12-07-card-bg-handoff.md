@@ -111,3 +111,7 @@ On the FM-1 (T2 myhouse, a pick while playing): dropouts stop ~2 s after the pic
 Tried and dropped: keeping the file open between steps (saves ~1 s) made the simulator's next take fail; not found why.
 
 Open: the flash page write speed (~5 ms a page); the file kept open.
+
+Erases: the card build erased in one window, the sound silenced ~20 ms each (about 20 a write after a pick: gaps the
+counters didn't see). Now FM1B_ERASE_SLICED=1 (app.h, card build): on the FM-1, 0 erases held the sound and 0 xruns over
+a pick. card_stat.py prints "erases that silenced the sound" (plat_flash_held).
