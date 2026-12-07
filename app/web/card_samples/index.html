@@ -251,13 +251,26 @@ async function dropped(dt) {
   };
   const walk = async (e, at) => {
     if (e.name.startsWith(".")) return;
-    if (e.isFile) { if (SOUND.test(e.name)) out.push({ file: await fileOf(e), rel: at + e.name }); }
+    if (e.isFile) { if (SOUND.test(e.name)) out.push({ file: await fileOf(e), rel: at + e.name, fresh: () => fileOf(e) }); }
     else for (const c of await readAll(e)) await walk(c, at + e.name + "/");
   };
   for (const e of entries) await walk(e, "");
   return out;
 }
 
+// a picked or dropped file's bytes. A dropped one is taken again just before (its snapshot is from the drop: a file in
+// iCloud Drive or Dropbox that downloads when opened has changed by then, and Chrome refuses it: NotReadableError)
+async function readFile(x) {
+  for (let t = 0; ; t++) {
+    try {
+      const f = x.fresh ? await x.fresh() : x.file;
+      return new Uint8Array(await f.arrayBuffer());
+    } catch (e) {
+      if (t < 2 && x.fresh && e.name === "NotReadableError") { await new Promise((r) => setTimeout(r, 500)); continue; }
+      throw new Error(e.name === "NotReadableError" ? "it changed on your computer while copying; add it again" : e.message || String(e));
+    }
+  }
+}
 function copying(t) { $("copying").textContent = t; }
 async function add(items) {
   if (!items.length) { say("No sound files in what you picked."); copying(""); return; }
@@ -277,7 +290,7 @@ async function add(items) {
       const into = [start, ...sub].join("/"), what = `${i + 1} of ${files.length}: ${files[i].rel}`;
       try {
         if (sub.length && !made.has(into)) { await card.mkdir(into); made.add(into); }
-        const raw = new Uint8Array(await f.arrayBuffer());
+        const raw = await readFile(files[i]);
         let data = playableWav(raw), name = f.name;
         if (!data) {
           copying(`Converting ${what}…`);
