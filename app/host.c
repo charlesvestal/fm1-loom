@@ -1038,6 +1038,13 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         host_fails += n != (uint32_t)atoi(b);
         return 1;
     }
+    if (!strcmp(what, "cardroot")) {                /* expect cardroot S NOTE: user slot S's root note */
+        const smp_t *sm = smp_get(smp_factory() + atoi(a) - 1);
+        const int r = sm ? sm->root : -1;
+        printf("%s cardroot %s: %d\n", r == atoi(b) ? "  ok" : "FAIL", a, r);
+        host_fails += r != atoi(b);
+        return 1;
+    }
     if (!strcmp(what, "cardslot")) {                /* expect cardslot S FRAMES: user slot S plays FRAMES frames (0: silent) */
         const smp_t *sm = smp_get(smp_factory() + atoi(a) - 1);
         uint32_t n = sm ? sm->n : 0u;

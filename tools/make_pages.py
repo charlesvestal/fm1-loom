@@ -193,7 +193,7 @@ owners; LOOM-8 is not affiliated with any of them.</p>
 """
 
 
-def backup_tools(conf=None):
+def backup_tools(conf=None, card=False):
     """fm1-base's tool pages filled in for LOOM-8 (base_site.tool_pages): the backup page with its sample section
     (app/web/backup/extras.js on the samples page's code)"""
     conf = conf or base_site.read_conf(SRC / "app" / "fm1.toml")
@@ -203,6 +203,9 @@ def backup_tools(conf=None):
     note = ("\n  <li>The samples go in the file too. A restore sends them after LOOM-8 has said yes on its screen, which "
             "takes about 20 seconds more. An older backup has no samples, so a restore from it leaves the samples as they "
             "are.</li>\n  <li>To make a WAV of a song or a scene from a backup, use <a href=\"../export/\">the export page</a>.</li>")
+    if card:
+        note += ("\n  <li>For the card build, use <a href=\"card/\">its backup page</a>. To move to the card build, back up "
+                 "here, install the card build, then restore this backup there.</li>")
     terminal = ("You can also do it from a terminal, in LOOM-8's repository: <code>python3 base/tools/fm1_backup.py</code> "
                 "for the projects and presets (the same files: it leaves their samples alone), and "
                 "<code>python3 tools/loom_samples.py backup</code> / <code>restore</code> for the samples (its restore "
@@ -244,9 +247,56 @@ def web_tables():
         return (Path(d) / "t.json").read_text().strip()
 
 
+def files_js():
+    """fm1-base's web/fm1files.js in a function of its own (its names kept from the pages' others) -> its exports"""
+    body = strip_module((SRC / "base" / "web" / "fm1files.js").read_text(encoding="utf-8"))
+    return ("const { CardFiles, CardError, PortLink, findCard } = (() => {\n" + body +
+            "\nreturn { CardFiles, CardError, PortLink, findCard };\n})();\n")
+
+
+def card_js(*parts):
+    """the card build's page code: app/web/samples/loom_samples.js, fm1files.js, app/web/card_migrate.js, then parts"""
+    return (strip_module((SRC / "app" / "web" / "samples" / "loom_samples.js").read_text(encoding="utf-8")) + "\n" +
+            files_js() + strip_module((SRC / "app" / "web" / "card_migrate.js").read_text(encoding="utf-8")) + "\n" +
+            "\n".join((SRC / "app" / "web" / q).read_text(encoding="utf-8") for q in parts))
+
+
+def factory_files(out):
+    """LOOM-8's own sounds as the card build's files (tools/factory_files.py), in firmware/factory/ with index.json
+    (each one's name, size and CRC-32: the card installer checks what it fetched)"""
+    sys.path.insert(0, str(SRC / "tools"))
+    import factory_files as ff
+    import zlib
+    d = out / "firmware" / "factory"
+    d.mkdir(parents=True)
+    index = []
+    for name, x, rate, root, loop in ff.files():
+        f = d / f"{name}.wav"
+        ff.wav(f, x, rate, root, loop)
+        b = f.read_bytes()
+        index.append({"name": f.name, "size": len(b), "crc": zlib.crc32(b)})
+    (d / "index.json").write_text(json.dumps(index), encoding="utf-8")
+
+
+def card_backup(conf, out):
+    """the card build's backup page (backup/card/): its identity, and a backup's samples restored to the card"""
+    extras = "const EXTRAS = (() => {\n" + card_js("backup/card_extras.js") + "})();"
+    note = ("\n  <li>This page is for the card build. A restore copies the samples in a backup from the standard build to "
+            "the card's <code>/samples/LOOM-8 bank</code> folder, set up so your projects find them. Turn the FM-1 off "
+            "and on after the restore to load them.</li>\n  <li>For the standard build, use <a href=\"STD_BACKUP\">the "
+            "backup page</a>.</li>")
+    terminal = "You can also do it from a terminal, in LOOM-8's repository: <code>python3 base/tools/fm1_backup.py</code>."
+    page = base_site.tool_pages(SRC / "app", dict(conf, id_prefix="FM-1_16"),
+                                {"NAME": "LOOM-8", "EXTRAS_JS": extras, "EXTRA": note, "TERMINAL": terminal})["backup/index.html"]
+    (out / "backup" / "card").mkdir(parents=True)
+    (out / "backup" / "card" / "index.html").write_text(page.replace('href="../', 'href="../../').replace(
+        'STD_BACKUP', '../'), encoding="utf-8")
+
+
 def card_install(card, version, out, page, lib, boot, boot_name):
     """the card build's installer (install/card/): its package and resource region beside the standard build's, the same
-    installer without LOOM-8's own steps (its sample bank holds the card samples' starts, not the factory set)"""
+    installer with the card build's own steps (app/web/install_card.js: LOOM-8's sounds to the card, and the user's
+    samples from a standard LOOM-8 if they want)"""
     card = Path(card)
     raw = card.read_bytes()
     product = product_of(raw)
@@ -269,8 +319,10 @@ def card_install(card, version, out, page, lib, boot, boot_name):
                         'play from the card\'s <code>/samples</code> folder, and the projects you are not using are kept '
                         'on the card. Without an m-card, install <a href="../">the standard build</a>.</p>\n  ' + warn, 1)
     (out / "install" / "card").mkdir(parents=True)
+    app_js = "(() => {\n" + card_js("install_card.js") + "\nreturn { before, after };\n})()"
     (out / "install" / "card" / "index.html").write_text(
-        page.replace("/*LIB*/", lib).replace("/*META*/", meta).replace("/*APP*/", "null"), encoding="utf-8")
+        page.replace("/*LIB*/", lib).replace("/*META*/", meta).replace("/*APP*/", app_js), encoding="utf-8")
+    factory_files(out)
     return name
 
 
@@ -349,7 +401,9 @@ def main(pkg, version, out, card=None):
                      '<a href="card/">the card build</a> instead: samples from the card, and room for bigger projects.</p>'
                      '\n  ' + warn, 1), encoding="utf-8")
     # the backup page's own section: the sample bank (app/web/backup/extras.js on the samples page's code)
-    tools = backup_tools(conf)
+    tools = backup_tools(conf, card=bool(card))
+    if card:
+        card_backup(conf, out)
     (out / "backup" / "index.html").write_text(tools["backup/index.html"], encoding="utf-8")
     # the samples page, its bank code (app/web/samples/loom_samples.js) inlined after fm1-base's web/fm1ports.js (it
     # finds the FM-1 as the installer and the backup page do)
@@ -418,7 +472,7 @@ def main(pkg, version, out, card=None):
              ("backup/index.html", "backup/"), ("samples/index.html", "samples/"),
              ("export/index.html", "export/"), ("emu/index.html", "emu/")]
     if card:
-        pages.append(("install/card/index.html", "install/card/"))
+        pages += [("install/card/index.html", "install/card/"), ("backup/card/index.html", "backup/card/")]
     for path, here in pages:
         f = out / path
         f.write_text(dress(f.read_text(encoding="utf-8"), here), encoding="utf-8")

@@ -29,4 +29,14 @@ app/build/host/loom-card_host tests/card/factory.xy build/card > build/card/fact
 if grep -q FAIL build/card/factory.txt; then grep FAIL build/card/factory.txt; exit 1; fi
 grep -c "  ok" build/card/factory.txt | sed "s/^/factory.xy: /; s/$/ checks ok/"
 "$PY" tests/card/check_audio.py build/card --factory   # (the piano from its file: sounding, its loop holding)
+# from the standard build: a bank's samples to the card over USB (node, card_migrate.js), then played by the card build
+"$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
+"$PY" tools/loom_samples.py build build/card/bank.bin "my piano=app/samples/piano.wav:48" "hat=app/samples/909/hh.wav" >/dev/null
+node tests/card/migrate_test.mjs app/build/host/loom-card_host build/gen/card.img build/card/bank.bin > build/card/migrate.txt || { cat build/card/migrate.txt; exit 1; }
+F1=$(awk '/^slot 1 /{print $3}' build/card/migrate.txt); R1=$(awk '/^slot 1 /{print $4}' build/card/migrate.txt)
+F2=$(awk '/^slot 2 /{print $3}' build/card/migrate.txt)
+sed "s/FRAMES1/$F1/; s/ROOT1/$R1/; s/FRAMES2/$F2/" tests/card/migrate.xy > build/card/migrate.xy
+app/build/host/loom-card_host build/card/migrate.xy build/card > build/card/migrate_xy.txt 2>&1 || { cat build/card/migrate_xy.txt; exit 1; }
+if grep -q FAIL build/card/migrate_xy.txt; then grep FAIL build/card/migrate_xy.txt; exit 1; fi
+echo "migrate: $(grep -c '  ok' build/card/migrate.txt build/card/migrate_xy.txt | awk -F: '{n+=$2} END {print n}') checks ok"
 echo "card: ok"

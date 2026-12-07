@@ -20,32 +20,43 @@ the standard build's sample bank. In the card build the bank holds card starts, 
 - `tools/factory_files.py DIR`: the factory set as WAV files (16-bit, at each sample's rate). The card test image
   gets them.
 
-## 2. User wavetables on the card
+## 2. The resource region (revised)
 
-The standard build keeps jacquard's 16 user wavetables in the bank (`SMP_E_WT`). In the card build they come from
-WAVs in `/samples/wavetables/`, listed in jacquard's table choice by name.
+The resource region (88 KB at 0xAB000) holds the 909 cymbals (71 KB), jacquard's nine wavetables (9 KB) and the
+large letters (6.4 KB). The wavetables and the letters are read in place every sample or frame, so they need flash
+wherever their files come from: moving them to the card frees nothing. The cymbals could free 71 KB, and with them
+the card build's code area could grow by about 70 KB (the pool and the region moved up), but only if d909's hat,
+ride and crash play from card streams like the kits' samples. That rewrites d909's sampler voices; it is left for
+later, after the steps below.
 
-- fm1-base: a codec that keeps a file whole as signed 8-bit mono (`CSW_I8`), for data read in place at any position
-  (a wavetable's frames), within the store's whole-sample limit.
-- LOOM-8: jacquard's user tables are numbers whose entry is that copy.
+## 3. Files over USB (done)
 
-## 3. Files over USB
+- fm1-base: `card_files = true` (`device/files.c`): list a folder, stat with a CRC-32, read, write, delete, rename and
+  make folders on the card, over USB-MIDI SysEx in the update's framing (commands 0x70..0x76). `tools/fm1_files.py`
+  (ls, get, put, sync, rm, mkdir) and `web/fm1files.js` write a file as NAME.part, check it, then rename it.
+- The card build's installer (`app/web/install_card.js`): after the install, LOOM-8's own sounds (the site's
+  `firmware/factory/`, from `tools/factory_files.py`, checked by CRC) go to `/FM1/FM-1_16/FACTORY`, only those
+  missing or different. No card: it says so and asks to install again with the card in.
 
-- fm1-base: a file service over USB-MIDI SysEx on the card (list a folder, read, write with a CRC each chunk, delete,
-  make a folder), for any firmware with `sd = true` (`card_files = true`). `tools/fm1_files.py` and `web/fm1files.js`.
-- The card build's installer: after the install, the factory files written to the card (only those missing or
-  different).
+## 4. From the standard build to the card build (done, on the computer)
 
-## 4. From the standard build to the card build
+The card build has about 1 KB of flash left, so the move is done by the pages, not the firmware
+(`app/web/card_migrate.js`):
 
-The card build's first start with the card in, while the flash still holds a standard build's sample bank:
+- each user sample of a bank becomes `/samples/LOOM-8 bank/NN name.wav` (16-bit, root and loop in smpl);
+- the tables CUR and PROJ1..3 are made so number j is user slot j's file: restored projects play what they played.
+  Tables already holding samples are kept (the files are still written).
 
-- each user sample written to `/samples/LOOM-8 bank/NN name.wav`, each user wavetable to `/samples/wavetables/`;
-- the table seeded so number j is user slot j's file: restored projects play what they played;
-- only then the bank's flash used for card starts.
+Two ways in:
 
-The order a user follows: back up, install the card build, restore with the card in. The restore can come before or
-after the first start.
+- The card installer, when a standard LOOM-8 is running, reads its sample bank first and asks whether to copy the
+  samples to the card after the install.
+- The card build's backup page (`backup/card/`, `app/web/backup/card_extras.js`) restores a standard build's backup:
+  the projects and presets as usual, and its samples section to the card.
+
+The order a user follows: back up on the standard backup page, install the card build (copying the samples), restore
+the backup on the card build's backup page, turn the FM-1 off and on. Tested in `tests/card/run.sh` (migrate): a bank
+written through the simulator's card files, then a project on user slots 1 and 2 plays them at their roots.
 
 ## 5. Projects by name, as many as the card holds
 

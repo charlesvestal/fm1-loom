@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: MPL-2.0
+// The card build's backup page: a backup's samples (its LSMP section, from the standard build) restored to the card as
+// WAV files, with the tables that let the projects find them (app/web/card_migrate.js). The card build keeps its
+// samples on the card, so a backup from it has no samples section (no backup here). tools/make_pages.py inlines
+// app/web/samples/loom_samples.js, base/web/fm1files.js (in a function of its own) and card_migrate.js before this,
+// all inside one function that returns EXTRAS.
+function cardBank(data) {
+  const h = data.length >= BANK_HDR ? parseHeader(data.subarray(0, BANK_HDR)) : null;
+  if (!h || data.length !== BANK_HDR + h.dataLen || crc32(data.subarray(BANK_HDR)) !== h.crc)
+    throw new Error("The samples in this backup are damaged.");
+  return userSlots(data).length;
+}
+const CARD_SAMPLES = {
+  tag: "LSMP",
+  what: "the samples",
+  check(data) {
+    const n = cardBank(data);
+    return n ? `${n} sample${n === 1 ? "" : "s"}, which go to the card's /samples/LOOM-8 bank folder` : "no samples";
+  },
+  async restore(link, data, onProgress = () => {}) {
+    if (!cardBank(data)) { onProgress(1); return; }
+    await bankToCard(new CardFiles(link), data, onProgress);
+  },
+};
+return [CARD_SAMPLES];
