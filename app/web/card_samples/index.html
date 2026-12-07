@@ -118,7 +118,7 @@ async function connect() {
   }
 }
 
-async function show(path) {
+async function show(path, quiet = false) {      // (quiet: a copy going, its progress kept in sight)
   folder = path;
   const items = (await card.ls(path)).sort((a, b) => (b.folder - a.folder) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
   const parts = path.split("/").filter(Boolean), crumbs = $("crumbs");
@@ -173,7 +173,7 @@ async function show(path) {
   if (!shown.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = "No WAVs or folders here yet."; list.append(li); }
   for (const b of document.querySelectorAll("#list button, #crumbs button")) b.disabled = busy;   // (a copy going: wait for it)
   const n = shown.filter((f) => !f.folder).length;
-  say(`Connected. ${path}: ${n} WAV${n === 1 ? "" : "s"}` + (rate ? `. The last copy ran at ${kb(rate)} a second.` : "."));
+  if (!quiet) say(`Connected. ${path}: ${n} WAV${n === 1 ? "" : "s"}` + (rate ? `. The last copy ran at ${kb(rate)} a second.` : "."));
 }
 
 // everything inside the card's folder at: [{ path, folder }], a folder after what it holds (so each is empty when deleted)
@@ -271,7 +271,7 @@ async function readFile(x) {
     }
   }
 }
-function copying(t) { $("copying").textContent = t; }
+function copying(t) { $("copying").textContent = t; $("status").textContent = t; }   // (by the list and at the top)
 async function add(items) {
   if (!items.length) { say("No sound files in what you picked."); copying(""); return; }
   const files = items, start = folder, total = files.reduce((n, x) => n + x.file.size, 0);
@@ -310,7 +310,7 @@ async function add(items) {
         });
         rate = data.length / Math.max(0.001, (performance.now() - a) / 1000);
         done++;
-        if (folder === start && !sub.length) await show(start);   // (in sight: on the list as it lands)
+        if (folder === start) await show(start, true);   // (in sight: on the list as it lands, its folder too)
       } catch (e) {
         failed.push(`${files[i].rel} (${e.message || e})`);
         if (e instanceof CardError && e.status === -1) break;   // (the FM-1 stopped answering: the rest would too)
@@ -321,7 +321,7 @@ async function add(items) {
     }
   } finally {
     $("progress").hidden = true;
-    await show(folder);
+    await show(folder, true);
   }
   const msg = `Copied ${done} of ${files.length} file${files.length === 1 ? "" : "s"}.` +
     (failed.length ? ` Not copied: ${failed.slice(0, 5).join("; ")}${failed.length > 5 ? ` and ${failed.length - 5} more` : ""}.` :
