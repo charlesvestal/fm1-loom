@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 """The card build on an attached FM-1, for measuring its streams (app/samples.c SMP_CPARAM, SMP_CSTAT). Samples come
-from the card's folder /LOOM (app/clib.c), picked with the sample knob.
+from the card's folder /samples (fm1-base cards), picked with the sample knob.
 
   tools/card_stat.py param T P V         track T's (1..) parameter P (0..) set to V (as the simulator's "param")
   tools/card_stat.py stat [--reset]      the card's counts since the last reset: reads, their time, the main loop's

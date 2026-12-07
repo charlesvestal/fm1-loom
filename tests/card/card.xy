@@ -3,18 +3,18 @@
 sd build/gen/card.img
 cardcheck
 wait 300
-cardload 1 /LOOM/pad.wav
+cardload 1 /samples/pad.wav
 expect cardslot 1 132300
 expect cardpacked 1 0
-cardload 2 /LOOM/tone24.wav
+cardload 2 /samples/tone24.wav
 expect cardslot 2 96000
-cardload 3 /LOOM/float.wav
-cardload 4 /LOOM/blip.wav
-cardload 5 /LOOM/loop.wav
-cardload 6 /LOOM/none.wav -1
-cardload 7 3:/LOOM/pad.wav
+cardload 3 /samples/float.wav
+cardload 4 /samples/blip.wav
+cardload 5 /samples/loop.wav
+cardload 6 /samples/none.wav -1
+cardload 7 3:/samples/pad.wav
 expect cardslot 7 132300
-cardload 8 1:/LOOM/tone24.wav
+cardload 8 1:/samples/tone24.wav
 expect cardslot 8 96000
 # a long 16-bit slot plays its packed (DD4) copy once it is made (in the background): slot 1 finds slot 7's at once,
 # slot 2 (24-bit, not packed before) gets its own
@@ -79,9 +79,9 @@ expect cardslot 2 0
 # the kit's sample model on card slots: hit.wav (0.8 s) as DD4 is kept whole in flash and plays to its end (slot 9);
 # as 16-bit it is too long to keep whole (70 KB): its start from flash, the rest streamed (its cache's card stream),
 # to its end too (slot 10)
-cardload 9 3:/LOOM/hit.wav
+cardload 9 3:/samples/hit.wav
 expect cardslot 9 35280
-cardload 10 /LOOM/hit.wav
+cardload 10 /samples/hit.wav
 expect cardslot 10 35280
 spin ALGO -2
 expect trk 1

@@ -53,27 +53,26 @@ enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPROJ * PROJ_NOB
  * sectors, 88 KB) are then free for the 909 samples' resource region */
 #define APP_STORE_POOL
 #if FM1B_SD
-/* the card build (docs/card/STREAMING.md; tools/card_conf.py): the app area to 0xA0000, the pool the 11 sectors after
+/* the card build (docs/card/STREAMING.md; tools/card_conf.py): the app area to 0xA1000, the pool the 10 sectors after
  * it (slot 1, the working copy, and the user presets: the other projects are files on the card; 0x9F000 and 12 until
- * 2026-12-06, a sector more for the card's code: its pool read afresh, back up first). The objects keep
+ * 2026-12-06, 0xA0000 and 11 until 2026-12-07 (fm1-base's card samples): each time a sector more for the card's code,
+ * its pool read afresh, back up first). The objects keep
  * their numbers, so either build reads what the other left as what it is; what the standard build kept in
  * 0x97000..0x9EFFF is the card build's code (back up first: the installer asks) */
 #define LOOM_CARD 1
-#define APP_LOOP                                 /* app_loop: the card streams' pump (card.c cs_pump), every pass */
+#define APP_LOOP                                 /* app_loop: the card streams' pump (fm1-base cards cs_pump), every pass */
 int card_streaming(void);                        /* a card sample sounding (app.c) */
-/* the card's sample folder and the project's samples (clib.c, docs/card/LIBRARY.md) */
-uint32_t clib_count(void);                       /* the folder's files */
-uint32_t clib_pos(int v);                        /* the sample knob's place for value v (factory, then the files) */
-int clib_name(uint32_t i, char *o);              /* file i's name (SMP_NAME): 0, or 1 */
-int clib_take(uint32_t i);                       /* file i in a slot of the project: its value, or < 0 */
-void clib_project(int slot);                     /* a project loaded (its slot, -1 a new one): the slots made its */
-void clib_saved(int slot);                       /* ... saved */
-void clib_keep(int g, int trk);                  /* a preset (g) or a kit (NUSER_PRESETS + k) saved from trk */
-void clib_bring(int g, int trk);                 /* ... loaded on trk */
+/* the card's sample folder and the project's samples (lcard.c, on fm1-base's card samples: base/docs/CARD-SAMPLES.md) */
+static uint32_t lcard_pos(int v);                       /* the sample knob's place for value v (factory, then the files) */
+static int lcard_take(uint32_t i);                      /* file i in a slot of the project: its value, or < 0 */
+static void lcard_project(int slot);                    /* a project loaded (its slot, -1 a new one): the slots made its */
+static void lcard_saved(int slot);                      /* ... saved */
+static void lcard_keep(int g, int trk);                 /* a preset (g) or a kit (NUSER_PRESETS + k) saved from trk */
+static void lcard_bring(int g, int trk);                /* ... loaded on trk */
 const char *card_pick_name(int trk, int p);      /* the file the sample knob shows while it turns (ui.c), or 0 */
-#define APP_STORE_POOL_BASE 0xA0000u
-#define APP_STORE_POOL_N 11u
-#define APP_STORE_POOL_OLD 11u
+#define APP_STORE_POOL_BASE 0xA1000u
+#define APP_STORE_POOL_N 10u
+#define APP_STORE_POOL_OLD 10u
 #else
 #define LOOM_CARD 0
 #define APP_STORE_POOL_BASE 0x97000u

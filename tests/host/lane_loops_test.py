@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[2]
 REVIEWED = {
     "app/cuts.c": {"engine_cuts_room": 1},                       # (a count)
-    "app/clib.c": {"clib_used": 1},                              # (a track's locks of a sample knob: trk < NTRK and param
+    "app/lcard.c": {"app_card_used": 1},                              # (a track's locks of a sample knob: trk < NTRK and param
                                                                  # < NTP, never cuts (trk past NTRK, param LANE_CUT); lib.xy)
     "app/host.c": {"steps_print": 1, "app_host_cmd": 1,           # (upgrade9, before the clamp)
                    "song_cmd": 3},                                # (rawlane's free place, lanefill)

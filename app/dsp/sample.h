@@ -193,15 +193,12 @@ int smp_play(smp_cache_t *c, const smp_t *s, int32_t *pos, float *fr, float inc,
 #if FM1B_SD
 /* the card build (docs/card/STREAMING.md): the user slots are samples on the SD card, played from their start in flash
  * and the rest streamed (dsp/cstream.h); such a slot's smp_t has no checkpoints (ck 0) and its cache entry in adp2
- * (cstore.c cse_t: the file's cs_src_t, then its start: DD4 sectors or int16). smp_play and smp_fill (the kit, slice
+ * (fm1-base cards cs_ent_t: the file's cs_src_t, then its start: DD4 sectors or int16). smp_play and smp_fill (the kit, slice
  * and tulle) play that start, mono, and silence past it: a short sample is there whole */
 #define SMP_CARD(s) ((s)->ck == 0 && (s)->adp2 != 0)
 /* (main loop) user slot j as t, a card sample (t->n 0: silent, its name kept: the file missing), or empty (t 0) */
 void smp_card_put(int j, const smp_t *t);
-/* (main loop) user slot j's slice starts in flash (cstream.h cs_chunks_t), 0 none: its smp_t adp */
-void smp_card_chunks(int j, const void *c);
-void smp_card_mips(int j, const void *m);  /* slot j's copies at lower rates (cstream.h cs_mips_t; 0: none), under plat_lock */
-const void *smp_card_mips_of(int j);       /* (the render's: a note's start) */
+const void *smp_card_mips_of(int j);       /* slot j's copies at lower rates (fm1-base cards cse_mips_of), the render's */
 #endif
 
 /* the user bank's windows: flash offset, size and first virtual offset of window r */

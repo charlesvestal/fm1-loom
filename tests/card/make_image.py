@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""The card scenarios' SD card: a 64 MiB FAT32 image (mtools) with test WAVs in /LOOM.
+"""The card scenarios' SD card: a 64 MiB FAT32 image (mtools) with test WAVs in /samples.
    tests/card/make_image.py OUT.img"""
 import math, os, struct, subprocess, sys, tempfile
 
@@ -36,9 +36,9 @@ def main(out):
         with open(out, 'wb') as f:
             f.truncate(64 << 20)
         subprocess.run(['mformat', '-i', out, '-F', '-v', 'LOOMCARD', '::'], check=True)
-        subprocess.run(['mmd', '-i', out, '::/LOOM'], check=True)
+        subprocess.run(['mmd', '-i', out, '::/samples'], check=True)
         for n in ('pad.wav', 'tone24.wav', 'float.wav', 'blip.wav', 'loop.wav', 'hit.wav'):
-            subprocess.run(['mcopy', '-i', out, os.path.join(d, n), '::/LOOM/' + n], check=True)
+            subprocess.run(['mcopy', '-i', out, os.path.join(d, n), '::/samples/' + n], check=True)
         # the folder list's (list.xy): 250 short files in a folder (three sorting runs, two merges), names in mixed
         # case, numbered out of order; a macOS ._ file and a text file, left out
         m = os.path.join(d, 'many')
@@ -50,8 +50,8 @@ def main(out):
             f.write(b'\0' * 64)
         with open(os.path.join(m, 'notes.txt'), 'w') as f:
             f.write('not a sample')
-        subprocess.run(['mmd', '-i', out, '::/LOOM/Drums'], check=True)
-        subprocess.run(['mcopy', '-i', out] + [os.path.join(m, n) for n in sorted(os.listdir(m))] + ['::/LOOM/Drums/'],
+        subprocess.run(['mmd', '-i', out, '::/samples/Drums'], check=True)
+        subprocess.run(['mcopy', '-i', out] + [os.path.join(m, n) for n in sorted(os.listdir(m))] + ['::/samples/Drums/'],
                        check=True)
 
 if __name__ == '__main__':

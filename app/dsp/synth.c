@@ -30,7 +30,7 @@
 #include "sample.h"
 #include "wavetables.h"
 #if FM1B_SD
-#include "cstream.h"
+#include "cards/cstream.h"
 #endif
 
 #define SUB 16                                /* filter coefficient refresh, steal fade steps */

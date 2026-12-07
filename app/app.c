@@ -13,11 +13,9 @@
 #include "ui.c"
 #include "midicc.c"
 #if LOOM_CARD
-#include "card.c"                                     /* the card build: samples from the SD card */
 extern cs_stream_t smp_cs[NCS];                       /* (dsp/synth.c: the voices' and the kits' streams) */
 extern volatile uint32_t cs_play_t, cs_play_n;        /* (dsp/synth.c: measuring) */
-#include "cstore.c"                                   /* their starts in the flash */
-#include "clib.c"                                     /* the card's sample folder, listed */
+#include "lcard.c"                                    /* the card build: fm1-base's card samples (lib/cards) as LOOM-8's */
 #endif
 #include "samples.c"
 #ifdef PLAT_WEB
@@ -84,7 +82,7 @@ void app_init(void)
         __builtin_trap();
 #endif
 #if LOOM_CARD
-    cse_scan();                                     /* the card build: the slots' starts in the bank's windows (silent
+    lcard_init();                                   /* the card build: the slots' starts in the bank's windows (silent
                                                      * until the card is read: app_ui_init) */
 #else
     {   /* the user bank, read in place through its windows (none without the flash, or over a store object) */
@@ -161,7 +159,7 @@ void app_ui_init(void)                              /* boot; again after an upda
     {
         cse_check();
         clib_scan();
-        clib_boot();                                /* (the project's samples: its table) */
+        lcard_boot();                               /* (the project's samples: its table) */
     } else
         cse_gone();
 #endif
@@ -214,11 +212,8 @@ void app_loop(void)
 /* a card sample sounding (autosave waits: a flash write would hold the pump up and run the streams dry) */
 int card_streaming(void)
 {
-    int n = 0;                           /* (the streams sounding: one still waiting for its ring too, so a packed
-                                          * copy never replaces a slot under a note just begun: 2026-12-06) */
-    for (int i = 0; i < NCS; i++)
-        n += smp_cs[i].src != 0;
-    return n;
+    return cs_streaming();               /* (one still waiting for its ring too, so a packed copy never replaces a
+                                          * slot under a note just begun: 2026-12-06) */
 }
 #endif
 #if FM1B_USB_HOST

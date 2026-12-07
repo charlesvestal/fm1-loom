@@ -1,6 +1,6 @@
-# the card's sample folder listed (app/clib.c, docs/card/LIBRARY.md): every WAV under /LOOM, sorted by path, case
+# the card's sample folder listed (base/lib/cards/clib.c, base/docs/CARD-SAMPLES.md): every WAV under /samples, sorted by path, case
 # folded, a folder's files together; made at boot, again only when the folder changed (a file added, removed,
-# renamed). The test image: six samples in /LOOM, 250 in /LOOM/Drums (three sorting runs, two merges on the card), a
+# renamed). The test image: six samples in /samples, 250 in /samples/Drums (three sorting runs, two merges on the card), a
 # ._ file and a text file left out
 sd build/gen/card.img
 cardcheck
@@ -16,20 +16,20 @@ expect cardfile 255 tone24.wav
 cardlist
 expect cardlist 256 1
 # a file renamed: the list made again, the file in its new place
-cardmv /LOOM/blip.wav /LOOM/zap.wav
+cardmv /samples/blip.wav /samples/zap.wav
 cardlist
 expect cardlist 256 2
 expect cardsorted
 expect cardfile 0 Drums/Kick_000.WAV
 expect cardfile 255 zap.wav
 # a file removed
-cardrm /LOOM/Drums/Kick_001.WAV
+cardrm /samples/Drums/Kick_001.WAV
 cardlist
 expect cardlist 255 3
 expect cardsorted
 expect cardfile 1 Drums/kick_002.wav
 # a file added (a copy of pad.wav, by renaming one back: the simulator has no copy)
-cardmv /LOOM/zap.wav /LOOM/Drums/aaa.wav
+cardmv /samples/zap.wav /samples/Drums/aaa.wav
 cardlist
 expect cardlist 255 4
 expect cardfile 0 Drums/aaa.wav

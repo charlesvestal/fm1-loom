@@ -4,7 +4,7 @@
  * Digital Audio Compatibility in Multimedia Systems", 1992), run a block at a time from the block's checkpoint. */
 #include "sample.h"
 #if FM1B_SD
-#include "cstream.h"
+#include "cards/cstream.h"
 extern cs_stream_t smp_cs[];                 /* (synth.c: the voices' and the kits' streams) */
 #endif
 /* the factory set built in: the host simulator, the DSP tests and the emulator (no flash to fit); on the FM-1 its
@@ -159,18 +159,7 @@ const char *smp_name(int i)
 }
 
 #if FM1B_SD
-static const void *user_mips[SMP_NUSER];
-void smp_card_mips(int j, const void *m)
-{
-    if (j >= 0 && j < SMP_NUSER)
-        user_mips[j] = m;
-}
-const void *smp_card_mips_of(int j) { return j >= 0 && j < SMP_NUSER ? user_mips[j] : 0; }
-void smp_card_chunks(int j, const void *c)
-{
-    if (j >= 0 && j < SMP_NUSER)
-        user[j].adp = (const uint8_t *)c;
-}
+const void *smp_card_mips_of(int j) { return j >= 0 && j < CS_NSLOT ? cse_mips_of[j] : 0; }   /* (fm1-base cards) */
 void smp_card_put(int j, const smp_t *t)
 {
     smp_t *u;

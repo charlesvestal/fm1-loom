@@ -5151,9 +5151,7 @@ static void pic_voile(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
 /* the sample engine: the sample's waveform (each column its lowest and highest), the region that plays bright,
  * the rest faint, the loop's ends marked; its name, root and the mode above */
 #if FM1B_SD
-#include "dsp/cstream.h"                             /* (a card sample's entry: its start in flash) */
-#include "card.h"                                    /* (CS_OL_N: a long card sample's outline) */
-int cse_preparing(int j);                            /* (cstore.c: its copies for high notes still to come) */
+#include "cards/cards.h"                             /* (a card sample's entry, its outline, its copies to come) */
 static int smp_preparing(int idx) { return idx >= smp_factory() && cse_preparing(idx - smp_factory()); }
 #else
 static int smp_preparing(int idx) { (void)idx; return 0; }

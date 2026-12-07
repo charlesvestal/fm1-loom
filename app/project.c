@@ -1324,7 +1324,7 @@ int project_save(int slot)
 #if LOOM_CARD
     const int rc = project_write(slot);
     if (rc == 0)
-        clib_saved(slot);                         /* (which files its samples are: a table on the card) */
+        lcard_saved(slot);                         /* (which files its samples are: a table on the card) */
     return rc;
 #else
     return project_write(slot);

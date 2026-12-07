@@ -971,7 +971,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         char pk[64];
         FILINFO fi;
         tab(CLIB_CUR, atoi(a), &r, 0);
-        pack_name(r.path, r.size, r.date, L8S_DD4, pk);
+        pack_name(r.path, r.size, r.date, CSP_DD4, pk);
         const int on = f_stat(pk, &fi) == FR_OK;
         printf("%s cardpk %s: %d (%s)\n", on == atoi(b) ? "  ok" : "FAIL", a, on, pk);
         host_fails += on != atoi(b);
@@ -995,7 +995,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             FILINFO fi;
             char full[300];
             bad = clib_get(i, &r) != 0;
-            snprintf(full, sizeof full, "/LOOM/%s", r.path);
+            snprintf(full, sizeof full, CS_SAMPLES "/%s", r.path);
             bad = bad || f_stat(full, &fi) != FR_OK || (uint32_t)fi.fsize != r.size ||
                   r.hash != fnv(2166136261u, r.path, (uint32_t)strlen(r.path));
             if (!bad && i) {
@@ -2392,7 +2392,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             cse_check();
             clib_scan();
             if (a[0] == 'b')                        /* cardcheck boot: the project's table too, as at boot */
-                clib_boot();
+                lcard_boot();
         } else
             cse_gone();
         run_ms(1);

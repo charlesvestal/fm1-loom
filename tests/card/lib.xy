@@ -1,4 +1,4 @@
-# the project's card samples (app/clib.c, docs/card/LIBRARY.md): the sample knob goes through the factory samples, then
+# the project's card samples (base/lib/cards/clib.c, base/docs/CARD-SAMPLES.md): the sample knob goes through the factory samples, then
 # the card's files by name; a file rests a moment and is taken into one of the project's slots (its start into the
 # flash). Each project has its own slots: loading one frees the starts it doesn't use and makes those it does. A file
 # renamed is followed; a user preset finds its file in any project
@@ -6,16 +6,16 @@ sd build/gen/card.img
 cardcheck
 # the slots as they were before the tables (a sample loaded into slot 1, a packed one into slot 2), used by project 1:
 # at boot they become every project's table (the packed one's file found in the list), kept
-cardload 1 /LOOM/pad.wav
-cardload 2 3:/LOOM/loop.wav
+cardload 1 /samples/pad.wav
+cardload 2 3:/samples/loop.wav
 param 3 0 6
 param 3 1 17
 param 4 0 6
 param 4 1 18
 projsave 1
 cardcheck boot
-expect cardtab 0 /LOOM/pad.wav
-expect cardtab 1 /LOOM/loop.wav
+expect cardtab 0 /samples/pad.wav
+expect cardtab 1 /samples/loop.wav
 expect cardentries 2
 expect cardval 3 1 pad
 expect cardval 4 1 loop
@@ -34,7 +34,7 @@ expect cardpick blip
 expect cardentries 0
 wait 600
 expect cardval 3 1 blip
-expect cardtab 0 /LOOM/blip.wav
+expect cardtab 0 /samples/blip.wav
 expect cardentries 1
 # on to pad.wav (the list's 255th): a slot of its own, blip's kept until the project is loaded again
 spin K1 254
@@ -44,7 +44,7 @@ expect cardpick pad
 shot card_pick.png
 wait 600
 expect cardval 3 1 pad
-expect cardtab 1 /LOOM/pad.wav
+expect cardtab 1 /samples/pad.wav
 shot card_taken.png
 spin K1 -1
 wait 600
@@ -61,11 +61,11 @@ expect cardval 3 1 loop
 expect cardentries 1
 # loop.wav renamed while project 1 is open: project 2 finds it under its new name
 projload 1
-cardmv /LOOM/loop.wav /LOOM/Drums/groove.wav
+cardmv /samples/loop.wav /samples/Drums/groove.wav
 cardlist
 projload 2
 expect cardval 3 1 groove
-expect cardtab 2 /LOOM/Drums/groove.wav
+expect cardtab 2 /samples/Drums/groove.wav
 # a user preset with a card sample, loaded in another project: its file in that project's slots
 usersave 3 5
 projload 1
@@ -79,7 +79,7 @@ wait 3000
 expect cardpacked 3 1
 expect cardpk 2 1
 projload 1
-cardrm /LOOM/Drums/groove.wav
+cardrm /samples/Drums/groove.wav
 cardlist
 projload 2
 expect cardpk 2 0
@@ -102,8 +102,8 @@ projsave 3
 projload 1
 projload 3
 expect cardentries 2
-expect cardtab 0 /LOOM/blip.wav
-expect cardtab 1 /LOOM/pad.wav
+expect cardtab 0 /samples/blip.wav
+expect cardtab 1 /samples/pad.wav
 # a note begun on a file just loaded, before its packed copy is made, plays to its end on the file itself: the copy
 # waits until no card sample sounds, one still waiting for its ring included (it was swapped in under the note, which
 # stopped, 2026-12-06)
@@ -111,7 +111,7 @@ param 6 0 6
 param 6 1 48
 param 6 3 127
 param 6 4 1
-cardload 32 /LOOM/tone24.wav
+cardload 32 /samples/tone24.wav
 play 6 60 on
 expect cardpacked 32 0
 wait 1000

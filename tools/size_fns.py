@@ -39,7 +39,8 @@ SRC = Path(__file__).resolve().parents[1]
 SIZE_FILES = ["app/ui.c", "app/pages.c", "app/project.c", "app/lz.c", "app/samples.c", "app/gfx_loom.c", "app/app.c",
               "app/plat_loom.c", "base/device/panel.c", "base/device/main_fm1.c", "base/device/gfx.c",
               "base/device/storage.c", "base/bsp/chip/ota.c", "base/device/announce.c", "base/device/backup.c",
-              "app/engine.c", "app/cuts.c", "app/card.c"]   # (engine.c 2026-11-27: its main-loop side; the render and what the audio reaches stay)
+              "app/engine.c", "app/cuts.c", "base/lib/cards/card.c", "base/lib/cards/cstore.c",
+              "base/lib/cards/clib.c", "app/lcard.c"]   # (engine.c 2026-11-27: its main-loop side; the render and what the audio reaches stay)
 # (voice_chunk and voice_subblock left it 2026-11-14: a voice's set-up every 64 / 16 samples, 16 % and 7 % of its time
 # on the FM-1; at -O2 the voices -4 % (pop's both cores 47.1 -> 45.3 %), 2.35 KB of flash)
 # (seq.c's and pattern.c's per-step and per-note code joined 2026-11-14: the six demo songs on the FM-1 the same within
@@ -57,8 +58,8 @@ COLD = {
                      "smp_entry", "smp_user_bytes", "smp_user_attach", "cuts_ok",
                      "cuts_edit"],   # (the samples page's, the boot's)
     "dsp/digisophie.c": ["ds_voice_init"],
-    "dsp/cstream.c": ["cs_stop"],   # (the card build's: a note's end)
-    "dsp/dd4enc.c": [],             # (the card build's encoder: all of it at -O2, packing is all encoding)
+    "../base/lib/cards/cstream.c": ["cs_stop"],   # (the card build's, fm1-base's card samples: a note's end)
+    "../base/lib/cards/dd4enc.c": [],   # (the card build's encoder: all of it at -O2, packing is all encoding)
     "dsp/d909.c": ["d909_start", "d9_biquad_set", "d9_shape_prep", "d9_env_exp", "d909_res_ok"],
     "dsp/bass303.c": ["bass303_init", "rat_coeffs", "bq_low_shelf", "bq_lowpass", "bass303_set", "env_tables",
                       "bass303_note_on", "bass303_cutoff_hz", "fixed_init"],

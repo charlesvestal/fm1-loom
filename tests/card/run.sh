@@ -1,11 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
-# The card build in the simulator (docs/card/STREAMING.md): the streams' checks and timing model, then the app with a
+# The card build in the simulator (docs/card/STREAMING.md; the streams' own checks: fm1-base's tests, cards-stream): the app with a
 # card image (tests/card/card.xy) and its recordings checked. Builds the card build's simulator (./build.sh --card --host).
 set -e
 cd "$(dirname "$0")/../.."
 PY="${PYTHON:-python3}"
-sh tests/host/cstream_test.sh
 ./build.sh --card --host >/dev/null
 mkdir -p build/gen build/card
 "$PY" tests/card/make_image.py build/gen/card.img

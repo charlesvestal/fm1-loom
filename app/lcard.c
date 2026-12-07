@@ -1,0 +1,166 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The card build's samples: fm1-base's card samples (base/lib/cards, docs/CARD-SAMPLES.md) as LOOM-8's. A number is
+ * a user slot: the sample knob's value smp_factory() + j. Base keeps which file each number holds and its start in
+ * the user bank's flash windows; here, what a number means to the tracks: which numbers the project uses (its tracks'
+ * sample knobs and their locks), where its notes start (slice tracks, kit keys), its smp_t for the voices, and the
+ * project's table (PROJ1..3) and the presets' and kits' kept samples. Part of the app's unity build (app.c). */
+
+/* the bank's windows: the start store's flash */
+void lcard_init(void)
+{
+    static const cs_win_t w[2] = {{SMP_REG0, SMP_REG0_SIZE / 4096u}, {SMP_REG1, SMP_REG1_SIZE / 4096u}};
+    cse_init(w, 2, loom_io_buf, smp_cs, NCS);
+    cse_scan();
+}
+
+/* number j as base has it, for the voices (silent while its file is not on the card, its name kept) */
+void app_card_slot(int j)
+{
+    const cs_ent_t *e = cse_ent(j);
+    const cs_chunks_t *c = cse_chunks(j);
+    smp_t t;
+    uint32_t f0;
+    if (!e) {
+        f0 = plat_lock();
+        smp_card_put(j, 0);
+        plat_unlock(f0);
+        return;
+    }
+    memset(&t, 0, sizeof t);
+    t.adp2 = (const uint8_t *)e;
+    t.n = cse_plays(j) ? e->src.frames : 0u;
+    t.split = t.n;
+    if (e->src.le != CS_NO_LOOP) {
+        t.ls = e->src.ls;
+        t.le = e->src.le;
+    }
+    t.rate = (uint16_t)e->src.rate;
+    t.root = e->root;
+    t.adp = (const uint8_t *)c;
+    memcpy(t.name, e->name, SMP_NAME);
+    t.name[SMP_NAME - 1] = 0;
+    f0 = plat_lock();
+    smp_card_put(j, &t);
+    plat_unlock(f0);
+}
+
+static void used_bit(uint32_t *m, int v)
+{
+    const int j = v - smp_factory();
+    if (j >= 0 && j < CS_NSLOT)
+        m[j >> 5] |= 1u << (j & 31);
+}
+/* the numbers the project uses: its tracks' sample knobs and their locks */
+void app_card_used(uint32_t *m)
+{
+    for (int t = 0; t < NTRK; t++)
+        for (int p = 0; p < NTP; p++)
+            if (tp_info_par(p, proj.trk[t].par)->kind == PK_SAMPLE)
+                used_bit(m, proj.trk[t].par[p]);
+    for (int l = 0; l < NLANE; l++) {
+        const lane_t *ln = &pats.lane[l];
+        if (ln->used && ln->trk < NTRK && ln->param < NTP && tp_info_par(ln->param, proj.trk[ln->trk].par)->kind == PK_SAMPLE)
+            for (int i = 0; i < PAGE_STEPS; i++)
+                used_bit(m, ln->val[i]);
+    }
+}
+
+/* where notes start in number j's sample: the slice tracks playing it, and the kits' keys playing it forward from
+ * their start knob (as drumline_hit's start, without its random) */
+int app_card_cuts(int j, uint32_t *a, int max)
+{
+    const smp_t *sm = smp_get(smp_factory() + j);
+    int na = 0;
+    if (!sm || !SMP_CARD(sm))
+        return 0;
+    for (int t = 0; t < NTRK; t++) {
+        const uint8_t *p = proj.trk[t].par;
+        if (p[TP_ENGINE] != EG_SLICE || p[TP_E1] != smp_factory() + j)
+            continue;
+        const uint8_t *own = synth_cuts[t];
+        smp_pts_t pt = {0, 0};
+        int ns = sl_count(p[TP_E2]);
+        if (p[TP_E2] == SL_CUSTOM) {
+            pt = smp_pts(sm, own, smp_from(sm, own));
+            ns = sl_slices(pt, SL_CUSTOM);
+        }
+        for (int k = 0; k < ns && na < max; k++)
+            a[na++] = smp_cut_at(pt, sm->n, ns, k);
+    }
+    for (int t = 0; t < NTRK; t++) {
+        const uint8_t *p = proj.trk[t].par;
+        if (p[TP_ENGINE] != EG_DRUMLINE)
+            continue;
+        for (int k = 0; k < NDRUM && na < max; k++)
+            if (p[TP_DRUM(k, DP_MODEL)] == DM_SAMPLE && p[TP_DRUM(k, DP_K1)] == smp_factory() + j &&
+                !(p[TP_DRUM(k, DP_K4)] & 1u)) {
+                const float k3 = fm_minf((float)p[TP_DRUM(k, DP_K3)] * (1.0f / 127.0f), 0.99f);
+                a[na++] = (uint32_t)(int32_t)(k3 * (float)sm->n);
+            }
+    }
+    return na;
+}
+
+/* ---- the project's table (PROJ1 .. PROJ3: each project as saved) ---- */
+static const char *proj_tab(int slot)
+{
+    static char n[] = "PROJ1";
+    n[4] = (char)('1' + slot);
+    return n;
+}
+/* the project in proj (slot: its table, from 0; -1 a new one: the numbers as they are) made the numbers' */
+void lcard_project(int slot) { clib_open(slot >= 0 ? proj_tab(slot) : 0); }
+/* a project saved in slot (from 0): its table kept */
+void lcard_saved(int slot) { clib_save(proj_tab(slot)); }
+/* the card read at boot: no tables yet, the slots as they were made every project's (each one's table a copy); then
+ * the project open's */
+void lcard_boot(void)
+{
+    if (clib_boot())
+        for (int s = 0; s < NPROJ; s++)
+            if (!clib_exists(proj_tab(s)))
+                clib_save(proj_tab(s));
+    if (proj_slot < NPROJ)
+        lcard_project(proj_slot);
+}
+
+/* ---- the sample knob: the factory samples, then the list's files ---- */
+/* value v's place on the knob (a slot's file not in the list: the list's first) */
+uint32_t lcard_pos(int v)
+{
+    if (v < smp_factory())
+        return (uint32_t)v;
+    const int i = clib_pos(v - smp_factory());
+    return smp_factory() + (uint32_t)(i < 0 ? 0 : i);
+}
+/* the list's file i in a slot of the project: its value, or < 0 (CS_E_*, CSE_E_*, CLIB_E_FULL) */
+int lcard_take(uint32_t i)
+{
+    const int j = clib_take(i);
+    return j < 0 ? j : smp_factory() + j;
+}
+
+/* ---- presets and kits: a track's card samples kept by group (a user preset k, NUSER_PRESETS + a kit), in the order
+ * of its sample knobs ---- */
+void lcard_keep(int g, int trk)
+{
+    int q = 0;
+    for (int p = 0; p < NTP && q < CS_KEEP_G; p++)
+        if (tp_info_par(p, proj.trk[trk].par)->kind == PK_SAMPLE) {
+            const int v = proj.trk[trk].par[p];
+            clib_keep(g, q++, v >= smp_factory() ? v - smp_factory() : -1);
+        }
+}
+/* ... found again: a preset or kit just loaded on trk, its card samples in this project's slots (one kept without
+ * its file: as it is) */
+void lcard_bring(int g, int trk)
+{
+    int q = 0;
+    for (int p = 0; p < NTP && q < CS_KEEP_G; p++)
+        if (tp_info_par(p, proj.trk[trk].par)->kind == PK_SAMPLE) {
+            const int j = clib_bring(g, q++);
+            if (j == CLIB_E_NONE)
+                continue;
+            proj.trk[trk].par[p] = (uint8_t)(j >= 0 ? smp_factory() + j : 0);
+        }
+}
