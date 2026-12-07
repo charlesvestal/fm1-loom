@@ -417,16 +417,21 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         plat_sd_info(&si);
         for (i = 0; i < SMP_NUSER; i++)
             cuts += csc_slot[i] ? csc_slot[i]->n : 0u;
-        int32_t jobs[4];
+        int32_t jobs[8];
         extern void cse_jobs(int32_t *o);
         cse_jobs(jobs);
+        uint32_t pr[8];
+        extern void csc_prof(uint32_t *o);
+        csc_prof(pr);
         const uint32_t v[] = {plat_cycles(), cs_stat.reads, cs_stat.secs, cs_stat.rd_sum, cs_stat.rd_worst,
                               cs_stat.gap_worst, cs_stat.dry, cs_stat.pumps, (uint32_t)card_streaming(),
                               (uint32_t)plat_xruns(), noring, used, EFX_NB, cs_play_t, cs_play_n, cuts,
                               (uint32_t)(cse_cuts_rc() + 64), (uint32_t)cse_free_sectors(), si.khz, si.crc_errors,
                               si.retries, si.timeouts, cs_stat.shared, cs_stat.frame_worst,
                               si.why[SD_WHY_TOKEN], si.why[SD_WHY_SILENT], si.token, card_dry_start,
-                              (uint32_t)jobs[0], (uint32_t)jobs[1], (uint32_t)jobs[2], (uint32_t)jobs[3]};
+                              (uint32_t)jobs[0], (uint32_t)jobs[1], (uint32_t)jobs[2], (uint32_t)jobs[3],
+                              pr[1], pr[2], pr[3], pr[4], pr[5], pr[6], pr[7],
+                              (uint32_t)jobs[4], (uint32_t)jobs[5], (uint32_t)jobs[6], (uint32_t)jobs[7]};
         rp_byte(sizeof v / sizeof v[0]);
         for (i = 0; i < sizeof v / sizeof v[0]; i++)
             rp_num(v[i], 5);

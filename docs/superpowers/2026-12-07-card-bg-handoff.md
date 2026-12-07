@@ -92,3 +92,22 @@ Next: make a fresh pick's slice starts quicker on the device. The step writes on
 (budget 1) and reopens the file every step; 32 slices x ~3 sectors at one a pass plus the erases is the 9 s. Ideas:
 keep the file open across steps, a bigger budget when cs_lead is well ahead, write the slices the pattern hits
 first (in step order) so the first bars sound.
+
+## The 9 s fixed: the slices played written first (2026-12-07, later still)
+
+Where the 9 s went, from the new timers (card_stat.py "starts written in"): not waiting for a turn (5 waits in 180
+steps) but the work: flash 2.4 s (a 256-byte page takes ~5 ms even when stopped: felucca-bsp's flash driver, not
+looked into yet), opening the file every step 1.3 s, packing 1.3 s, erases 0.5 s.
+
+Now: the render notes each hit that finds no slice start (cse_miss, a ring), and while samples play the store writes
+those slices first, at 40 ms, as a short entry placed at the top of the free flash (alloc_top), and rewrites it as new
+slices are hit. The whole set waits until about a bar (2.5 s) brings no new slice, is written beside the short entry
+(which stays live), and replaces it. With no room beside it while playing, the short entry stays and the rest waits for
+the stop. A slot's starts for the file it held before are dropped at once (they hid that the new file had none).
+
+On the FM-1 (T2 myhouse, a pick while playing): dropouts stop ~2 s after the pick (6k frames in all, was 50-70k over
+9 s); the whole set then written in the background, dry 0.
+
+Tried and dropped: keeping the file open between steps (saves ~1 s) made the simulator's next take fail; not found why.
+
+Open: the flash page write speed (~5 ms a page); the file kept open.

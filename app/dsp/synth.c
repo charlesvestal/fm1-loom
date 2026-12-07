@@ -2233,6 +2233,8 @@ static __attribute__((noinline)) void cs_start_at(int i, const smp_t *sm, const 
                 hn = c->c[k].nf;
                 pk = 1;
             }
+    if (!seg)
+        cse_miss(e, a);                          /* (no start in flash: the store writes the ones hit first) */
     cs_start(st, &e->src, seg, h0, hn, a, e->src.frames, 0u, 0u);
     st->hpk = (uint8_t)pk;
     st->cap = st->ring ? cs_cap_of(&e->src, (uint32_t)cs_nb[i] * EFX_INS_N * 2u) : 0u;
