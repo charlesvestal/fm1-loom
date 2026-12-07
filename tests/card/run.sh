@@ -72,6 +72,16 @@ make_image.wav('build/card/longname.wav', 22050, 1, 16, 4000, (200.0,))"
 app/build/host/loom-card_host tests/card/browse.xy build/card > build/card/browse.txt 2>&1 || { cat build/card/browse.txt; exit 1; }
 if grep -q FAIL build/card/browse.txt; then grep FAIL build/card/browse.txt; exit 1; fi
 grep -c "  ok" build/card/browse.txt | sed "s/^/browse.xy: /; s/$/ checks ok/"
+# the page's packer (csp.js) against the FM-1's, byte for byte: the simulator packs, node compares (tests/card/pack.xy)
+"$PY" tests/card/make_image.py build/gen/card.img
+app/build/host/loom-card_host tests/card/pack.xy build/card > build/card/pack.txt 2>&1 || { cat build/card/pack.txt; exit 1; }
+rm -rf build/csp/pack build/csp/wav && mkdir -p build/csp/pack build/csp/wav
+mcopy -n -i build/gen/card.img "::/FM1/FM-1_16/PACK/*" build/csp/pack/
+for f in pad tone24 float loop blip marked; do mcopy -n -i build/gen/card.img ::/samples/$f.wav build/csp/wav/; done
+if command -v node >/dev/null; then
+    node tests/host/csp_test.mjs build/csp > build/card/csp.txt 2>&1 || { cat build/card/csp.txt; exit 1; }
+    tail -1 build/card/csp.txt
+fi
 # the card samples page in Chrome against this simulator (skipped without Playwright)
 if command -v node >/dev/null; then
     node tests/host/card_samples_page.mjs app/build/host/loom-card_host "$PY" > build/card/page.txt 2>&1 || { cat build/card/page.txt; exit 1; }

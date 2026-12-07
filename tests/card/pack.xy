@@ -1,0 +1,14 @@
+# packed copies made by the card build (fm1-base card.c cs_pack), for tests/host/csp_test.mjs: the page's packer
+# (app/web/card_samples/csp.js) must make the same, byte for byte (16-bit stereo, 24-bit, float, a loop, cue markers)
+sd build/gen/card.img
+cardcheck boot
+wait 300
+fput build/card/marked.wav /samples/marked.wav
+wait 1500
+cardload 1 3:/samples/pad.wav
+cardload 2 3:/samples/tone24.wav
+cardload 3 3:/samples/float.wav
+cardload 4 3:/samples/loop.wav
+cardload 5 3:/samples/marked.wav
+cardload 6 3:/samples/blip.wav
+wait 300

@@ -43,7 +43,7 @@ from pathlib import Path
 sys.path.insert(0, "tools")
 import make_pages as m
 page = Path("app/web/card_samples/index.html").read_text(encoding="utf-8")
-lib = m.base_site.ports_js() + "\\n" + m.files_js()
+lib = m.card_page_lib()
 Path("build/card_samples_page/samples/card/index.html").write_text(m.dress(page.replace("/*LIB*/", lib), "samples/card/"), encoding="utf-8")
 `], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
 const IMG = join(OUT, "card.img");
@@ -59,6 +59,7 @@ function wav(n, rate = 22050) {                      // a mono 16-bit WAV
   return w;
 }
 writeFileSync(join(OUT, "kick.wav"), wav(3000));
+writeFileSync(join(OUT, "pad.wav"), wav(30000));      // (60 KB of 16-bit: long, packed on the way, pad.csp)
 writeFileSync(join(OUT, "tone.wav"), wav(2000, 44100));
 execFileSync("flac", ["-s", "-f", "-o", join(OUT, "tone.flac"), join(OUT, "tone.wav")]);
 mkdirSync(join(OUT, "kit/hats"), { recursive: true });   // (a folder picked whole: its folder kept, other files left)
@@ -206,6 +207,46 @@ check("a folder deleted with all it holds, said under the list", !(await page.lo
 pump = false;
 await run(1500);
 check("the knob's list without them", /cardlist: 3 files/.test(await expect("cardlist 3 6")), said);
+
+// a long file over USB: packed in the page (csp.js), on the card as pad.csp, on the knob, and the FM-1 reads it packed
+pump = true;
+(async () => { while (pump) await run(5); })();
+await page.locator("#pick").setInputFiles([join(OUT, "pad.wav")]);
+await page.waitForFunction(() => /^Copied \d+ of 1/.test(document.querySelector("#copying").textContent), null, { timeout: 60000 });
+check("a long file packed on the way: pad.csp", (await page.locator("#list .name").allTextContents()).includes("pad.csp"),
+  await page.locator("#list .name").allTextContents());
+pump = false;
+await run(1500);
+check("the knob lists the packed file", /cardlist: 4 files/.test(await expect("cardlist 4 7")), said);
+
+// the card's drive (the browser's own storage standing in for the m-card in drive mode): a folder copied there, the
+// long file packed, the short one a WAV, in samples/
+await page.evaluate(async () => {
+  const root = await navigator.storage.getDirectory();
+  await root.getDirectoryHandle("FM1", { create: true });
+  window.showDirectoryPicker = async () => root;
+});
+await page.locator("#drive").click();
+await page.waitForFunction(() => /The card's drive/.test(document.querySelector("#status").textContent));
+await page.locator("#pickdir").setInputFiles(join(OUT, "kit"));
+await page.waitForFunction(() => /^Copied \d+ of 2/.test(document.querySelector("#copying").textContent), null, { timeout: 60000 });
+check("on the drive: eject and restart, it says", /Eject the card's drive/.test(await page.locator("#copying").textContent()),
+  await page.locator("#copying").textContent());
+const onDisk = await page.evaluate(async () => {
+  const root = await navigator.storage.getDirectory(), out = [];
+  const walk = async (d, at) => { for await (const [n, h] of d.entries()) h.kind === "directory" ? await walk(h, at + n + "/") : out.push(at + n); };
+  await walk(await root.getDirectoryHandle("samples"), "");
+  return out.sort();
+});
+check("the drive's samples: kit/snare.wav and kit/hats/hat.wav", JSON.stringify(onDisk) === JSON.stringify(["kit/hats/hat.wav", "kit/snare.wav"]), onDisk);
+await page.locator("#pick").setInputFiles([join(OUT, "pad.wav")]);
+await page.waitForFunction(() => /^Copied \d+ of 1/.test(document.querySelector("#copying").textContent), null, { timeout: 60000 });
+const packed = await page.evaluate(async () => {
+  const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("samples");
+  const f = await (await d.getFileHandle("pad.csp")).getFile();
+  return Array.from(new Uint8Array(await f.slice(0, 8).arrayBuffer()));
+});
+check("the drive's long file packed: pad.csp, CSP1 DD4", packed[0] === 0x43 && packed[3] === 0x31 && packed[4] === 3, packed);
 
 await page.setViewportSize({ width: 375, height: 800 });
 await page.screenshot({ path: join(OUT, "narrow.png"), fullPage: true });

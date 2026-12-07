@@ -254,6 +254,24 @@ def files_js():
             "\nreturn { CardFiles, CardError, PortLink, findCard };\n})();\n")
 
 
+def dd4_lut():
+    """fm1-base cstream.c's cs_dd4_lut, its 1024 numbers in order (the page's packer: app/web/card_samples/csp.js)"""
+    src = (SRC / "base" / "lib" / "cards" / "cstream.c").read_text(encoding="utf-8")
+    t = src[src.index("cs_dd4_lut[64][16] = {"):]
+    body = re.sub(r"//[^\n]*", "", t[t.index("{") + 1:t.index("};")])
+    nums = re.findall(r"-?\d+", body)
+    if len(nums) != 1024:
+        raise SystemExit("cstream.c: cs_dd4_lut is not 64 x 16")
+    return "[" + ",".join(nums) + "]"
+
+
+def card_page_lib():
+    """the card samples page's code: fm1ports.js, fm1files.js, csp.js (the packer) and its table"""
+    return (base_site.ports_js() + "\n" + files_js() + "\n" +
+            strip_module((SRC / "app" / "web" / "card_samples" / "csp.js").read_text(encoding="utf-8")) +
+            "\nconst DD4_LUT = " + dd4_lut() + ";\n")
+
+
 def card_js(*parts):
     """the card build's page code: app/web/samples/loom_samples.js, fm1files.js, app/web/card_migrate.js, then parts"""
     return (strip_module((SRC / "app" / "web" / "samples" / "loom_samples.js").read_text(encoding="utf-8")) + "\n" +
@@ -426,7 +444,7 @@ def main(pkg, version, out, card=None):
             raise SystemExit("app/web/card_samples/index.html must contain /*LIB*/ once")
         (out / "samples" / "card").mkdir()
         (out / "samples" / "card" / "index.html").write_text(
-            cpage.replace("/*LIB*/", base_site.ports_js() + "\n" + files_js()), encoding="utf-8")
+            cpage.replace("/*LIB*/", card_page_lib()), encoding="utf-8")
     # the presets page (app/web/presets/): preset packs into U1 .. U64, through the samples page's Link
     ppage = (SRC / "app" / "web" / "presets" / "index.html").read_text(encoding="utf-8")
     if ppage.count("/*LIB*/") != 1:

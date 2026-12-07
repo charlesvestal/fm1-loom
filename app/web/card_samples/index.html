@@ -58,10 +58,16 @@
     copy, so card samples can drop out meanwhile. Copying over USB is slow, about the speed shown below. For many or
     long files, put the card in your computer and copy them to its <code>samples</code> folder instead.</p>
 
+  <p class="small">Long sounds go to the card packed (<code>.csp</code>: 4-bit, a quarter of the size), as the FM-1 would
+    pack them itself, so they play at once. Short ones stay WAVs, kept whole at full quality. Keep your originals on
+    your computer.</p>
   <div class="status" role="status" aria-live="polite" id="status">Not connected.</div>
   <div class="bar">
-    <button class="main" id="connect">Connect</button>
+    <button class="main" id="connect">Connect over USB</button>
+    <button id="drive">Choose the card's drive…</button>
   </div>
+  <p class="small">The card's drive: the m-card in drive mode, or the card in a card reader. Copying there is much faster
+    than over USB. Pick the card itself (or its <code>samples</code> folder), then turn the FM-1 off and on into LOOM-8.</p>
 
   <section id="browser" hidden aria-labelledby="h-files">
     <h2 id="h-files">Files</h2>
@@ -88,14 +94,75 @@
 /*LIB*/
 const $ = (id) => document.getElementById(id);
 const ROOT = "/samples";
+const WHOLE_MAX = 48 * 1024;                      // (fm1-base cstore.c CSE_WHOLE_KB: a 16-bit sample this short kept whole)
 let card = null, folder = ROOT, busy = false, rate = 0;   // rate: bytes a second, the last copy's
 
 function say(t) { $("status").textContent = t; if ($("copying")) $("copying").textContent = t; }   // (also under the list)
 function kb(n) { return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(0) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
 function setBusy(b) {
   busy = b;
-  for (const el of document.querySelectorAll("#browser button, #connect")) el.disabled = b;
+  for (const el of document.querySelectorAll("#browser button, #connect, #drive")) el.disabled = b;
   $("pick").disabled = $("pickdir").disabled = b;
+}
+
+// the card on this computer (the m-card's drive mode, a card reader): its folders through the browser (File System
+// Access), as CardFiles has them over USB: ls, stat, mkdir, write, delete. Picked as the card or as its samples folder
+class DriveFiles {
+  constructor(root) { this.root = root; this.samples = root.name.toLowerCase() === "samples"; }
+  async dir(path, create) {
+    let d = this.root;
+    const parts = path.split("/").filter(Boolean);
+    if (this.samples && parts[0] === "samples") parts.shift();
+    for (const p of parts) d = await d.getDirectoryHandle(p, { create });
+    return d;
+  }
+  async ls(path) {
+    const out = [];
+    for await (const [name, h] of (await this.dir(path, false)).entries())
+      out.push(h.kind === "directory" ? { name, folder: true, size: 0 } : { name, folder: false, size: (await h.getFile()).size });
+    return out;
+  }
+  async stat(path) {
+    const i = path.lastIndexOf("/");
+    try {
+      const d = await this.dir(path.slice(0, i), false), n = path.slice(i + 1);
+      try { return { folder: false, size: (await (await d.getFileHandle(n)).getFile()).size }; }
+      catch (_) { await d.getDirectoryHandle(n); return { folder: true, size: 0 }; }
+    } catch (_) { return null; }
+  }
+  async mkdir(path) { await this.dir(path, true); }
+  async write(path, data, onPart) {
+    const i = path.lastIndexOf("/"), d = await this.dir(path.slice(0, i), true);
+    const w = await (await d.getFileHandle(path.slice(i + 1), { create: true })).createWritable();
+    await w.write(data);
+    await w.close();
+    if (onPart) onPart(data.length, data.length);
+  }
+  async delete(path) {
+    const i = path.lastIndexOf("/");
+    await (await this.dir(path.slice(0, i), false)).removeEntry(path.slice(i + 1), { recursive: true });
+  }
+  close() {}
+}
+let onDrive = false;
+async function chooseDrive() {
+  if (!window.showDirectoryPicker) { say("This browser can't write to a drive. Use Chrome or Edge."); return; }
+  let root;
+  try { root = await showDirectoryPicker({ id: "fm1-card", mode: "readwrite" }); } catch (_) { return; }
+  const d = new DriveFiles(root);
+  if (!d.samples) {
+    let fm1 = false;
+    for await (const [n] of root.entries()) fm1 ||= n === "FM1" || n === "samples";
+    if (!fm1 && !confirm(`${root.name} has no FM1 or samples folder. Is it the FM-1's card? (OK: use it, and make samples there.)`)) return;
+  }
+  if (card) card.close();
+  card = d;
+  onDrive = true;
+  await card.mkdir(ROOT);
+  $("browser").hidden = false;
+  $("connect").textContent = "Connect over USB";
+  await show(ROOT);
+  say(`The card's drive: ${root.name}. ` + $("status").textContent.replace(/^Connected\. /, ""));
 }
 
 async function connect() {
@@ -104,6 +171,8 @@ async function connect() {
   say("Looking for the FM-1…");
   try {
     const midi = await navigator.requestMIDIAccess({ sysex: true });
+    if (card) card.close();
+    onDrive = false;
     card = await findCard(midi, () => true, 800);
     if (!card) { say("No FM-1 with a card answered. Check the cable, that the card build of LOOM-8 is running, and that the card is in."); return; }
     await card.mkdir(ROOT);
@@ -114,7 +183,6 @@ async function connect() {
     say(e instanceof CardError && e.status === 1 ? "The FM-1 has no card in it. Put the m-card in and turn the FM-1 off and on." : String(e.message || e));
   } finally {
     setBusy(false);
-    if (card) $("connect").disabled = true;
   }
 }
 
@@ -136,7 +204,7 @@ async function show(path, quiet = false) {      // (quiet: a copy going, its pro
     n.className = "name"; b.textContent = "Up a folder"; b.onclick = () => run(() => show(path.replace(/\/[^/]+$/, "") || ROOT));
     n.append(b); li.append(n); list.append(li);
   }
-  const shown = items.filter((f) => f.folder || /\.wav$/i.test(f.name)).filter((f) => !f.name.startsWith("."));
+  const shown = items.filter((f) => f.folder || /\.(wav|csp)$/i.test(f.name)).filter((f) => !f.name.startsWith("."));
   for (const f of shown) {
     const li = document.createElement("li"), n = document.createElement("span"), s = document.createElement("span"), del = document.createElement("button");
     n.className = "name"; s.className = "size";
@@ -297,6 +365,16 @@ async function add(items) {
           try { data = await toWav(raw); } catch (_) { failed.push(`${files[i].rel} (not a sound your browser can read)`); continue; }
           name = f.name.replace(/\.[^.]*$/, "") + ".wav";
         }
+        const w = parseWav(data);
+        if (w && w.frames * w.ch * 2 > WHOLE_MAX) {  // (long: packed, as the FM-1 would; a short one stays whole in flash)
+          copying(`Packing ${what}…`);
+          await new Promise((r) => setTimeout(r, 0));
+          const pk = packCsp(data, DD4_LUT);
+          if (pk) {
+            data = pk;
+            name = name.replace(/\.[^.]*$/, "") + ".csp";
+          }
+        }
         const path = into + "/" + name.replace(/[\\/:*?"<>|]/g, "_");
         if (await card.stat(path)) {
           if (replace === null) replace = confirm("Some of these files are already on the card. Replace them? (Cancel skips them.)");
@@ -325,12 +403,14 @@ async function add(items) {
   }
   const msg = `Copied ${done} of ${files.length} file${files.length === 1 ? "" : "s"}.` +
     (failed.length ? ` Not copied: ${failed.slice(0, 5).join("; ")}${failed.length > 5 ? ` and ${failed.length - 5} more` : ""}.` :
+      onDrive ? " Eject the card's drive, then turn the FM-1 off and on into LOOM-8." :
       " They're on the sample knob a second later, with playback stopped.");
   copying(msg);
   say(msg);
 }
 
 $("connect").onclick = connect;
+$("drive").onclick = () => run(chooseDrive);
 $("pick").onchange = (e) => run(() => add(picked(e.target.files))).then(() => { e.target.value = ""; });
 $("pickdir").onchange = (e) => run(() => add(picked(e.target.files))).then(() => { e.target.value = ""; });
 $("mkdir").onclick = () => run(async () => {

@@ -113,7 +113,7 @@ param 6 3 127
 param 6 4 1
 cardload 32 /samples/tone24.wav
 play 6 60 on
-wait 300
+wait 1500
 expect cardpacked 32 1
 expect cardplaying 1
 play 6 60 off
