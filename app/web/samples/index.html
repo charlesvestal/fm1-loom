@@ -833,6 +833,15 @@ async function connect() {
   catch (_) { throw new Error("MIDI with SysEx was not allowed. Allow MIDI in the site settings (the address bar), then try again."); }
   const res = await seekLink(midi);
   if (!res.link) throw new Error(notFound(res));
+  const info = await res.link.retry(1, [], 1500, 1).catch(() => null);   // (SB_INFO: its name, "LOOM-8 card 0.x" the card build's)
+  if (info) {
+    const end = info.indexOf(0), name = String.fromCharCode(...info.slice(0, end < 0 ? info.length : end));
+    if (/^LOOM-8 card\b/.test(name)) {
+      res.link.close();
+      throw new Error("This FM-1 runs the card build of LOOM-8, whose samples are files on the card. Add them on the " +
+                      "card samples page (the link at the top of this page).");
+    }
+  }
   return res.link;
 }
 function forget() {                                  // what the FM-1 holds isn't known until a whole read

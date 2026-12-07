@@ -243,7 +243,11 @@ static int smp_frame(const uint8_t *p, uint32_t n)
     rp_start(cmd);
     switch (cmd) {
     case SB_INFO: {
+#if LOOM_CARD
+        const char *nm = "LOOM-8 card " APP_VERSION;   /* (the samples page sends the card build to its own page) */
+#else
         const char *nm = "LOOM-8 " APP_VERSION;
+#endif
         for (i = 0; nm[i] && i < 24u; i++)
             rp_byte((uint8_t)nm[i]);
         rp_byte(0);

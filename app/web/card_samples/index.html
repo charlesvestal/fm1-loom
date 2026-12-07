@@ -55,7 +55,8 @@
     quarter of the size, the way the FM-1 plays them anyway, so they play the moment you pick them (<code>.csp</code>
     files). Short ones, up to about a quarter of a second, stay WAVs and play at full quality. LOOM-8's sample knob and
     its SEL browser list both, from the <code>samples</code> folder and its folders, sorted by name.</p>
-  <p class="small">Use Chrome or Edge. Keep your own files on your computer: a <code>.csp</code> plays only on the FM-1.</p>
+  <p class="small">Use Chrome or Edge. Keep your own files on your computer: a <code>.csp</code> plays only on the FM-1.
+    For the standard LOOM-8, without a card, add samples on <a href="../">the samples page</a>.</p>
   <div class="status" role="status" aria-live="polite" id="status">Not connected.</div>
   <div class="bar">
     <button class="main" id="drive">Choose the card's drive (its top folder)…</button>
@@ -181,7 +182,11 @@ async function connect() {
     if (card) card.close();
     onDrive = false;
     card = await findCard(midi, () => true, 800);
-    if (!card) { say("No FM-1 with a card answered. Check the cable, that the card build of LOOM-8 is running, and that the card is in."); return; }
+    if (!card) {
+      say("No FM-1 with a card answered. This page is for the card build of LOOM-8: check that it's running and the card is " +
+          "in. For the standard LOOM-8, use the samples page linked above.");
+      return;
+    }
     await card.mkdir(ROOT);
     $("browser").hidden = false;
     $("connect").textContent = "Connected";
@@ -383,7 +388,7 @@ async function add(items) {
   $("progress").hidden = false;
   $("progress").value = 0;
   copying(`Copying ${files.length} file${files.length === 1 ? "" : "s"}…`);
-  let done = 0, sent = 0, replace = true;
+  let done = 0, sent = 0, replace = true, tPack = 0, tWrite = 0, wrote = 0;   // (where the time went: shown at the end)
   const made = new Set(), failed = [], t0 = performance.now();
   const left = () => { const s = (performance.now() - t0) / 1000; return s > 1 && sent ? Math.ceil((total - sent) / (sent / s)) : 0; };
   try {
@@ -403,7 +408,8 @@ async function add(items) {
         if (w && w.frames * w.ch * 2 > WHOLE_MAX) {  // (long: packed, as the FM-1 would; a short one stays whole in flash)
           copying(`Packing ${what}…`);
           await new Promise((r) => setTimeout(r, 0));
-          const pk = packCsp(data, DD4_LUT);
+          const t = performance.now(), pk = packCsp(data, DD4_LUT);
+          tPack += performance.now() - t;
           if (pk) {
             data = pk;
             name = name.replace(/\.[^.]*$/, "") + ".csp";
@@ -411,12 +417,14 @@ async function add(items) {
         }
         const path = into + "/" + name.replace(/[\\/:*?"<>|]/g, "_");
         const base = sent, a = performance.now();
+        wrote += data.length;
         await card.write(path, data, (at, all) => {
           const s = left();
           $("progress").value = total ? ((base + f.size * at / all) / total) * 100 : 0;
           copying(`Copying ${what}, ${kb(at)} of ${kb(all)}` + (s ? `. About ${s < 90 ? s + " s" : Math.ceil(s / 60) + " min"} left in all.` : "…"));
         });
         rate = data.length / Math.max(0.001, (performance.now() - a) / 1000);
+        tWrite += performance.now() - a;
         done++;
         if (folder === start) await show(start, true);   // (in sight: on the list as it lands, its folder too)
       } catch (e) {
@@ -435,8 +443,10 @@ async function add(items) {
     (failed.length ? ` Not copied: ${failed.slice(0, 5).join("; ")}${failed.length > 5 ? ` and ${failed.length - 5} more` : ""}.` :
       onDrive ? " Eject the card's drive, then turn the FM-1 off and on into LOOM-8." :
       " They're on the sample knob a second later, with playback stopped.");
-  copying(msg);
-  say(msg);
+  const speed = wrote && tWrite > 0 ? ` Packing took ${(tPack / 1000).toFixed(1)} s, writing ${kb(wrote)} took ` +
+    `${(tWrite / 1000).toFixed(1)} s (${kb(Math.round(wrote / (tWrite / 1000)))} a second).` : "";
+  copying(msg + speed);
+  say(msg + speed);
 }
 
 // the long WAVs already in this folder and its folders (copied some other way), packed in place: each one's .csp
