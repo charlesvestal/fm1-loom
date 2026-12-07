@@ -90,7 +90,7 @@ const $ = (id) => document.getElementById(id);
 const ROOT = "/samples";
 let card = null, folder = ROOT, busy = false, rate = 0;   // rate: bytes a second, the last copy's
 
-function say(t) { $("status").textContent = t; }
+function say(t) { $("status").textContent = t; if ($("copying")) $("copying").textContent = t; }   // (also under the list)
 function kb(n) { return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(0) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
 function setBusy(b) {
   busy = b;
@@ -148,11 +148,25 @@ async function show(path) {
     del.textContent = "Delete";
     del.setAttribute("aria-label", "Delete " + f.name);
     del.onclick = () => run(async () => {
-      if (!confirm(f.folder ? `Delete the folder ${f.name}? It must be empty.` : `Delete ${f.name} from the card? A track that plays it goes silent.`)) return;
-      try { await card.delete(full); }
-      catch (e) { if (f.folder && e instanceof CardError) throw new Error(`The folder ${f.name} isn't empty. Delete its files first.`); throw e; }
+      if (!f.folder) {
+        if (!confirm(`Delete ${f.name} from the card? A track that plays it goes silent.`)) return;
+        await card.delete(full);
+        await show(path);
+        say(`Deleted ${f.name}.`);
+        return;
+      }
+      say(`Looking inside ${f.name}…`);
+      const all = await tree(full);                 // (its files and folders, the deepest first)
+      const n = all.filter((x) => !x.folder).length;
+      if (!confirm(n ? `Delete the folder ${f.name} and the ${n} file${n === 1 ? "" : "s"} in it? Tracks that play them go silent.`
+                     : `Delete the empty folder ${f.name}?`)) { say(""); return; }
+      for (let i = 0; i < all.length; i++) {
+        say(`Deleting ${f.name}: ${i + 1} of ${all.length + 1}…`);
+        await card.delete(all[i].path);
+      }
+      await card.delete(full);
       await show(path);
-      say(`Deleted ${f.name}.`);
+      say(`Deleted the folder ${f.name}` + (n ? ` and its ${n} file${n === 1 ? "" : "s"}.` : "."));
     });
     li.append(n, s, del); list.append(li);
   }
@@ -160,6 +174,17 @@ async function show(path) {
   for (const b of document.querySelectorAll("#list button, #crumbs button")) b.disabled = busy;   // (a copy going: wait for it)
   const n = shown.filter((f) => !f.folder).length;
   say(`Connected. ${path}: ${n} WAV${n === 1 ? "" : "s"}` + (rate ? `. The last copy ran at ${kb(rate)} a second.` : "."));
+}
+
+// everything inside the card's folder at: [{ path, folder }], a folder after what it holds (so each is empty when deleted)
+async function tree(at) {
+  const out = [];
+  for (const f of await card.ls(at)) {
+    const p = at + "/" + f.name;
+    if (f.folder) out.push(...await tree(p));
+    out.push({ path: p, folder: f.folder });
+  }
+  return out;
 }
 
 async function run(fn) {

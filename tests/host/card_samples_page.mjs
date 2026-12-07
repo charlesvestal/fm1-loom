@@ -194,6 +194,18 @@ check("a folder opened shows its own contents", same(await page.locator("#list .
 pump = false;
 await run(1500);
 check("the knob lists them, four folders in", /cardlist: 6 files/.test(await expect("cardlist 6 5")), said);
+pump = true;
+(async () => { while (pump) await run(5); })();
+await page.getByRole("button", { name: "Up a folder" }).click();
+await page.waitForFunction(() => /\/samples: 1 WAV/.test(document.querySelector("#status").textContent));
+page.once("dialog", (d) => { check("the folder's delete asks with its count", /and the 3 files in it/.test(d.message()), d.message()); d.accept(); });
+await page.getByRole("button", { name: "Delete House Samples" }).click();
+await page.waitForFunction(() => /Deleted the folder House Samples/.test(document.querySelector("#copying").textContent), null, { timeout: 60000 });
+check("a folder deleted with all it holds, said under the list", !(await page.locator("#list .name").allTextContents()).includes("House Samples/"),
+  await page.locator("#list .name").allTextContents());
+pump = false;
+await run(1500);
+check("the knob's list without them", /cardlist: 3 files/.test(await expect("cardlist 3 6")), said);
 
 await page.setViewportSize({ width: 375, height: 800 });
 await page.screenshot({ path: join(OUT, "narrow.png"), fullPage: true });
