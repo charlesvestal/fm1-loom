@@ -443,6 +443,34 @@ void app_splash(void)
     cv_blit(0, 76);
 }
 
+#if LOOM_CARD
+/* (fm1-base clib_scan, as it goes) the card's samples folder being read or its list sorted: the screen says so, five
+ * times a second at most, in the splash's colours (at boot the theme is not read yet); the page drawn again after */
+void app_card_scanning(uint32_t files, int sorting)
+{
+    static uint32_t last;
+    const uint32_t now = plat_ms();
+    const theme_t *t = &THEMES[THEME_BW];
+    char b[32];
+    if (last && now - last < 200u)
+        return;
+    if (!last || now - last > 2000u)                /* (a scan begun: the screen cleared once) */
+        lcd_fill(0, 0, 240, 240, t->bg);
+    last = now;
+    cv_begin(240, 64, t->bg);
+    {
+        const char *h = "Reading the card";
+        int32_t w = text_w(&FONT_B, h);
+        cv_text((240 - w) / 2, 4, &FONT_B, h, t->text);
+        s_cat(num_s(files, s_cat(b, sorting ? "sorting " : "")), files == 1 ? " file" : " files");
+        w = text_w(&FONT_S, b);
+        cv_text((240 - w) / 2, 34, &FONT_S, b, t->dim);
+    }
+    cv_blit(0, 88);
+    ui_redraw();                                    /* (the page whole again once the scan ends) */
+}
+#endif
+
 /* backup and restore over USB (fm1-base's backup.c): the slots and the presets as saved (LOOM-8 saves when asked:
  * what is not saved stays so); no saving while a backup streams; a restore: everything from the flash again */
 int app_backup_playing(void) { return seq.playing != 0; }
