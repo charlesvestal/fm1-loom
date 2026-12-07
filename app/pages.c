@@ -7649,7 +7649,7 @@ static void draw_status(void)
     if (peak > status_peak)
         status_peak = peak;
     uint32_t h = hash_u(2166136261u, 0x57A00u | cpu | peak << 8 | (uint32_t)eng_voices << 16 | (uint32_t)eng_voices_max << 24);
-    h = hash_u(h, xr ^ eng_guard_count << 8 ^ (uint32_t)engine_core2_state() << 28 ^ (uint32_t)d909_res_ok() << 31);
+    h = hash_u(h, xr ^ eng_guard_count << 8 ^ (uint32_t)engine_core2_state() << 28 ^ (uint32_t)CYMBALS_OK() << 31);
     if (!begin_main(h))
         return;
     if (LARGE)                                       /* (large type: the debug build's seven rows at 12 px) */
@@ -7674,7 +7674,7 @@ static void draw_status(void)
         setup_row(66, "dropouts", t);
     }
     setup_row(LY(82, 53), "version", APP_VERSION);
-    setup_row(LY(98, 66), "909 cymbals", d909_res_ok() ? "installed" : "reinstall LOOM-8");
+    setup_row(LY(98, 66), "909 cymbals", CYMBALS_OK() ? "installed" : "reinstall LOOM-8");
     setup_f = 0;   /* (the resource region: the
                                                                                      * installer writes them) */
     main_blit();

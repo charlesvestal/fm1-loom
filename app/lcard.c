@@ -72,6 +72,16 @@ static const uint8_t *lcard_909(int s, uint32_t *n)
     *n = e->src.frames;
     return (const uint8_t *)cs_ent_head(e);
 }
+static uint32_t lc_tried;                         /* the factory rows tried since they came into use (a missing file
+                                                   * not tried again every tick) */
+/* the 909 cymbals there, or not tried yet (loaded once no card sample plays): 0 once a file was missing (ui.c) */
+static int lcard_909_ok(void)
+{
+    for (int s = 0; s < LC_N909; s++)
+        if ((lc_tried >> (SMP_NFROWS + s) & 1u) && !cse_ent(LC_909 + s))
+            return 0;
+    return 1;
+}
 /* the numbers the project uses: its tracks' sample knobs and their locks, and the 909 cymbals its kits play */
 void app_card_used(uint32_t *m)
 {
@@ -133,8 +143,6 @@ int app_card_cuts(int j, uint32_t *a, int max)
 
 /* ---- the factory rows: their files loaded while the project uses them ---- */
 #define LC_FACT_DIR CS_DIR "/FACTORY/"
-static uint32_t lc_tried;                         /* the factory rows tried since they came into use (a missing file
-                                                   * not tried again every tick) */
 static uint32_t lc_seen;                          /* plat_ms() of the last look */
 /* every factory row the project uses and the flash has no start for: its file loaded. A row the project stops using
  * is freed by clib_open (a project opened) or when the room is needed (clib_take) */
@@ -142,7 +150,8 @@ static void lcard_fixed(void)
 {
     uint32_t used[(CS_NSLOT + 31) / 32];
     char path[sizeof LC_FACT_DIR + SMP_NAME + 4];
-    if (plat_sd_state() != 1)
+    if (plat_sd_state() != 1 || cs_streaming())   /* (a load writes the flash at length: the streams would run dry,
+                                                   * 0.7 s on the FM-1, 2026-12-07; so only while none plays) */
         return;
     memset(used, 0, sizeof used);
     app_card_used(used);

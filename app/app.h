@@ -71,6 +71,8 @@ int card_streaming(void);                        /* a card sample sounding (app.
 /* the card's sample folder and the project's samples (lcard.c, on fm1-base's card samples: base/docs/CARD-SAMPLES.md) */
 static uint32_t lcard_pos(int v);                       /* the sample knob's place for value v (factory, then the files) */
 static int lcard_take(uint32_t i);                      /* file i in a slot of the project: its value, or < 0 */
+static int lcard_909_ok(void);                          /* the 909 cymbals on the card (or not tried yet) */
+#define CYMBALS_OK() lcard_909_ok()
 static void lcard_project(int slot);                    /* a project loaded (its slot, -1 a new one): the slots made its */
 static void lcard_saved(int slot);                      /* ... saved */
 static void lcard_keep(int g, int trk);                 /* a preset (g) or a kit (NUSER_PRESETS + k) saved from trk */
@@ -84,6 +86,9 @@ const char *card_pick_name(int trk, int p);      /* the file the sample knob sho
 #define APP_STORE_POOL_BASE 0x97000u
 #define APP_STORE_POOL_N 20u
 #define APP_STORE_POOL_OLD 42u
+#endif
+#ifndef CYMBALS_OK
+#define CYMBALS_OK() d909_res_ok()                /* the 909 cymbals there (the card build's: lcard.c) */
 #endif
 #define APP_STORE_POOL_OBJ0 OBJ_PROJ0
 #define APP_STORE_POOL_OBJN (NPROJ * PROJ_NOBJ + 2)   /* (and OBJ_UP0, OBJ_UP1) */
