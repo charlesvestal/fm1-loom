@@ -139,7 +139,7 @@ await page.goto(`${base}samples/card/`);
 
 await page.locator("#connect").click();
 await page.waitForFunction(() => /^Connected/.test(document.querySelector("#status").textContent)).catch(async (e) => { console.log("status:", await status(), trouble); throw e; });
-check("connect: /samples, empty", /\/samples: 0 WAVs/.test(await status()), await status());
+check("connect: /samples, empty", /\/samples holds 0 samples?/.test(await status()), await status());
 await page.screenshot({ path: join(OUT, "connected.png") });
 
 await page.locator("#pick").setInputFiles([join(OUT, "kick.wav"), join(OUT, "tone.flac")]);
@@ -158,10 +158,10 @@ pump = true;
 dialogs.push((d) => d.accept("drums"));
 await idle();
 await page.locator("#mkdir").click();
-await page.waitForFunction(() => /\/samples\/drums: 0 WAVs/.test(document.querySelector("#status").textContent));
+await page.waitForFunction(() => /\/samples\/drums holds 0 samples?/.test(document.querySelector("#status").textContent));
 check("a new folder, opened", (await page.locator("#crumbs").textContent()).includes("drums"), await page.locator("#crumbs").textContent());
 await page.getByRole("button", { name: "Up a folder" }).click();
-await page.waitForFunction(() => /\/samples: 2 WAVs/.test(document.querySelector("#status").textContent));
+await page.waitForFunction(() => /\/samples holds 2 samples?/.test(document.querySelector("#status").textContent));
 dialogs.push((d) => d.accept());
 await page.getByRole("button", { name: "Delete kick.wav" }).click();
 await page.waitForFunction(() => /Deleted kick.wav/.test(document.querySelector("#status").textContent));
@@ -175,7 +175,7 @@ await page.locator("#pickdir").setInputFiles(join(OUT, "kit"));
 await page.waitForFunction(() => /^Copied/.test(document.querySelector("#status").textContent));
 check("a folder: its two sounds copied", /Copied 2 of 2 files/.test(await status()), await status());
 await page.getByRole("button", { name: "kit/" }).click();
-await page.waitForFunction(() => /\/samples\/kit: 1 WAV/.test(document.querySelector("#status").textContent));
+await page.waitForFunction(() => /\/samples\/kit holds 1 samples?/.test(document.querySelector("#status").textContent));
 check("kit/ holds snare.wav and the folder hats/", same(await page.locator("#list .name").allTextContents(), ["Up a folder", "hats/", "snare.wav"]),
   await page.locator("#list .name").allTextContents());
 pump = false;
@@ -184,14 +184,14 @@ check("the knob lists the folder's files", /cardlist: 3 files/.test(await expect
 pump = true;
 (async () => { while (pump) await run(5); })();
 await page.getByRole("button", { name: "Up a folder" }).click();
-await page.waitForFunction(() => /\/samples: 1 WAV/.test(document.querySelector("#status").textContent));
+await page.waitForFunction(() => /\/samples holds 1 samples?/.test(document.querySelector("#status").textContent));
 await page.locator("#pickdir").setInputFiles(join(OUT, "House Samples"));
 await page.waitForFunction(() => /^Copied \d+ of 3/.test(document.querySelector("#copying").textContent), null, { timeout: 90000 });
 check("a deep folder with long names: all three copied", /Copied 3 of 3 files\. They/.test(await page.locator("#copying").textContent()),
   await page.locator("#copying").textContent());
 check("no request too big for the FM-1", !(await page.evaluate(() => window.__big || 0)), await page.evaluate(() => window.__big));
 await page.getByRole("button", { name: "House Samples/" }).click();
-await page.waitForFunction(() => /House Samples: 0 WAVs/.test(document.querySelector("#status").textContent));
+await page.waitForFunction(() => /House Samples holds 0 samples/.test(document.querySelector("#status").textContent));
 check("a folder opened shows its own contents", same(await page.locator("#list .name").allTextContents(), ["Up a folder", "Zero-G Deep House/"]),
   await page.locator("#list .name").allTextContents());
 pump = false;
@@ -200,7 +200,7 @@ check("the knob lists them, four folders in", /cardlist: 6 files/.test(await exp
 pump = true;
 (async () => { while (pump) await run(5); })();
 await page.getByRole("button", { name: "Up a folder" }).click();
-await page.waitForFunction(() => /\/samples: 1 WAV/.test(document.querySelector("#status").textContent));
+await page.waitForFunction(() => /\/samples holds 1 samples?/.test(document.querySelector("#status").textContent));
 dialogs.push((d) => { check("the folder's delete asks with its count", /and the 3 files in it/.test(d.message()), d.message()); d.accept(); });
 await page.getByRole("button", { name: "Delete House Samples" }).click();
 await page.waitForFunction(() => /Deleted the folder House Samples/.test(document.querySelector("#copying").textContent), null, { timeout: 60000 });
@@ -215,7 +215,7 @@ pump = true;
 (async () => { while (pump) await run(5); })();
 await page.locator("#pick").setInputFiles([join(OUT, "pad.wav")]);
 await page.waitForFunction(() => /^Copied \d+ of 1/.test(document.querySelector("#copying").textContent), null, { timeout: 60000 });
-check("the copy said what it would do: 1 long, packed", asked.some((t) => /Copy 1 file into samples:\n  1 long, packed/.test(t)), asked.slice(-1));
+check("the copy said what it would do: 1 long, packed", asked.some((t) => /Copy 1 file into samples:\n  1 long sound, packed as .csp/.test(t)), asked.slice(-1));
 check("a long file packed on the way: pad.csp", (await page.locator("#list .name").allTextContents()).includes("pad.csp"),
   await page.locator("#list .name").allTextContents());
 pump = false;
@@ -230,7 +230,7 @@ await page.evaluate(async () => {
   window.showDirectoryPicker = async () => root;
 });
 await page.locator("#drive").click();
-await page.waitForFunction(() => /The card's drive/.test(document.querySelector("#status").textContent));
+await page.waitForFunction(() => /Using the card in/.test(document.querySelector("#status").textContent));
 await page.locator("#pickdir").setInputFiles(join(OUT, "kit"));
 await page.waitForFunction(() => /^Copied \d+ of 2/.test(document.querySelector("#copying").textContent), null, { timeout: 60000 });
 check("on the drive: eject and restart, it says", /Eject the card's drive/.test(await page.locator("#copying").textContent()),

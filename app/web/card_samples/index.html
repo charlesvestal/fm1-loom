@@ -51,22 +51,23 @@
 <body>
 <main>
   <h1>Card samples</h1>
-  <p>Put sounds on the card for the card build of LOOM-8, ready to play. Long sounds are packed on the way: 4-bit, a
-    quarter of the size, the way the FM-1 plays them anyway, so they play the moment you pick them (<code>.csp</code>
-    files). Short ones, up to about a quarter of a second, stay WAVs and play at full quality. LOOM-8's sample knob and
-    its SEL browser list both, from the <code>samples</code> folder and its folders, sorted by name.</p>
-  <p class="small">Use Chrome or Edge. Keep your own files on your computer: a <code>.csp</code> plays only on the FM-1.
-    For the standard LOOM-8, without a card, add samples on <a href="../">the samples page</a>.</p>
+  <p>Put sounds on the card for the card build of LOOM-8, ready to play. Long sounds are packed into
+    <code>.csp</code> files, which are 4-bit and a quarter of the size. The FM-1 plays long sounds this way anyway, so a
+    packed file plays the moment you pick it. Short sounds, up to about a quarter of a second, stay as WAVs and play at
+    full quality. LOOM-8's sample knob and SEL browser list both kinds of file in the <code>samples</code> folder and
+    the folders inside it, sorted by name.</p>
+  <p class="small">Use Chrome or Edge. Keep your original files on your computer, because a <code>.csp</code> file plays
+    only on the FM-1. For the standard LOOM-8, without a card, add samples on <a href="../">the samples page</a>.</p>
   <div class="status" role="status" aria-live="polite" id="status">Not connected.</div>
   <div class="bar">
-    <button class="main" id="drive">Choose the card's drive (its top folder)…</button>
+    <button class="main" id="drive">Choose the card's top folder…</button>
     <button id="connect">Connect over USB</button>
   </div>
-  <p class="small">The card's drive is the fast way: start the FM-1 in the m-card's drive mode (or put the card in a card
-    reader), then choose the card's top folder, the one with <code>FM1</code> and <code>samples</code> in it. When you're
-    done, eject it and turn the FM-1 off and on into LOOM-8.</p>
-  <p class="small">Over USB, with LOOM-8 running, is slow (about 20 KB a second), for a few sounds. Stop playback while
-    you copy.</p>
+  <p class="small">Copying to the card's drive is the fast way. Start the FM-1 in the m-card's drive mode, or put the card
+    in a card reader. Then choose the card's top folder, the one with <code>FM1</code> and <code>samples</code> in it.
+    When you're done, eject the drive and turn the FM-1 off and on into LOOM-8.</p>
+  <p class="small">Copying over USB with LOOM-8 running is slow, about 20 KB a second, so use it for a few sounds. Stop
+    playback while you copy.</p>
 
   <section id="browser" hidden aria-labelledby="h-files">
     <h2 id="h-files">Files</h2>
@@ -88,7 +89,8 @@
     </div>
     <div class="bar">
       <button id="packhere">Pack long WAVs here…</button>
-      <span class="small">WAVs already in this folder and its folders (copied there some other way), packed in place.</span>
+      <span class="small">This packs the long WAVs already in this folder and the folders inside it, such as ones you
+        copied in the Finder, and deletes the original WAVs.</span>
     </div>
     <progress id="progress" max="100" value="0" hidden aria-label="Copy progress"></progress>
     <p id="copying" aria-live="polite"></p>
@@ -161,7 +163,7 @@ async function chooseDrive() {
   if (!d.samples) {
     let fm1 = false;
     for await (const [n] of root.entries()) fm1 ||= n === "FM1" || n === "samples";
-    if (!fm1 && !confirm(`${root.name} has no FM1 or samples folder. Is it the FM-1's card? (OK: use it, and make samples there.)`)) return;
+    if (!fm1 && !confirm(`${root.name} has no FM1 or samples folder in it. Is it the FM-1's card? Press OK to use it and make a samples folder there.`)) return;
   }
   if (card) card.close();
   card = d;
@@ -170,7 +172,7 @@ async function chooseDrive() {
   $("browser").hidden = false;
   $("connect").textContent = "Connect over USB";
   await show(ROOT);
-  say(`The card's drive: ${root.name}. ` + $("status").textContent.replace(/^Connected\. /, ""));
+  say(`Using the card in ${root.name}. ` + $("status").textContent.replace(/^Connected\. /, ""));
 }
 
 async function connect() {
@@ -183,8 +185,8 @@ async function connect() {
     onDrive = false;
     card = await findCard(midi, () => true, 800);
     if (!card) {
-      say("No FM-1 with a card answered. This page is for the card build of LOOM-8: check that it's running and the card is " +
-          "in. For the standard LOOM-8, use the samples page linked above.");
+      say("No FM-1 with a card answered. This page is for the card build of LOOM-8, so check that it's running and that " +
+          "the card is in. For the standard LOOM-8, use the samples page linked above.");
       return;
     }
     await card.mkdir(ROOT);
@@ -253,7 +255,7 @@ async function show(path, quiet = false) {      // (quiet: a copy going, its pro
   if (!shown.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = "No WAVs or folders here yet."; list.append(li); }
   for (const b of document.querySelectorAll("#list button, #crumbs button")) b.disabled = busy;   // (a copy going: wait for it)
   const n = shown.filter((f) => !f.folder).length;
-  if (!quiet) say(`Connected. ${path}: ${n} WAV${n === 1 ? "" : "s"}` + (rate ? `. The last copy ran at ${kb(rate)} a second.` : "."));
+  if (!quiet) say(`Connected. ${path} holds ${n} sample${n === 1 ? "" : "s"}` + (rate ? `. The last copy ran at ${kb(rate)} a second.` : "."));
 }
 
 // everything inside the card's folder at: [{ path, folder }], a folder after what it holds (so each is empty when deleted)
@@ -381,8 +383,8 @@ async function add(items) {
   }
   const where = start.replace(/^\//, "");
   const ask = `Copy ${files.length} file${files.length === 1 ? "" : "s"} into ${where}:` +
-    (np ? `\n  ${np} long, packed (.csp)` : "") + (nw ? `\n  ${nw} short, as WAVs` : "") +
-    (nc ? `\n  ${nc} in other formats, turned into WAVs (packed if long)` : "") +
+    (np ? `\n  ${np} long sound${np === 1 ? "" : "s"}, packed as .csp` : "") + (nw ? `\n  ${nw} short sound${nw === 1 ? "" : "s"}, as WAVs` : "") +
+    (nc ? `\n  ${nc} in other formats, converted and packed if long` : "") +
     (there ? `\n\n${there} of them ${there === 1 ? "is" : "are"} already there and will be replaced.` : "");
   if (!confirm(ask)) { copying(""); return; }
   $("progress").hidden = false;
@@ -453,17 +455,17 @@ async function add(items) {
 // written beside it, then the WAV deleted
 async function packHere() {
   const all = (await tree(folder)).filter((x) => !x.folder && /\.wav$/i.test(x.path) && !/\/\._/.test(x.path));
-  if (!all.length) { say("No WAVs in this folder or its folders."); return; }
+  if (!all.length) { say("There are no WAVs in this folder or the folders inside it."); return; }
   const long = [];
   for (const x of all) {
     const st = await card.stat(x.path);
     if (st && st.size > WHOLE_MAX + 44) long.push({ ...x, size: st.size });   // (a WAV this big: long enough to pack)
   }
-  if (!long.length) { say(`All ${all.length} WAVs here are short: they stay as they are.`); return; }
+  if (!long.length) { say(`All ${all.length} WAVs here are short, so they stay as they are.`); return; }
   const bytes = long.reduce((n, x) => n + x.size, 0), slow = !onDrive && rate ? Math.ceil(bytes / rate / 60) : 0;
   if (!confirm(`Pack ${long.length} long WAV${long.length === 1 ? "" : "s"} in ${folder.replace(/^\//, "")} and its folders into ` +
                `.csp files, and delete those WAVs?\n\n${all.length - long.length} short ones stay as they are. Tracks that ` +
-               `played the WAVs need the .csp picked again.` + (slow ? `\n\nOver USB this takes about ${slow} min (reading and writing).` : "")))
+               `played the WAVs need the .csp picked again.` + (slow ? `\n\nOver USB this takes about ${slow} minutes to read and write.` : "")))
     return;
   $("progress").hidden = false;
   let done = 0;
