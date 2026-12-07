@@ -420,6 +420,13 @@ def main(pkg, version, out, card=None):
         strip_module((SRC / "app" / "web" / f).read_text(encoding="utf-8"))       # presets.js's kit messages, kit.js)
         for f in ("presets/presets.js", "samples/kit.js"))), encoding="utf-8")
     shutil.copy(SRC / "app" / "web" / "samples" / "kitdata.json", out / "samples" / "kitdata.json")
+    if card:                                      # the card build's samples page (samples/card/): /samples on the card
+        cpage = (SRC / "app" / "web" / "card_samples" / "index.html").read_text(encoding="utf-8")
+        if cpage.count("/*LIB*/") != 1:
+            raise SystemExit("app/web/card_samples/index.html must contain /*LIB*/ once")
+        (out / "samples" / "card").mkdir()
+        (out / "samples" / "card" / "index.html").write_text(
+            cpage.replace("/*LIB*/", base_site.ports_js() + "\n" + files_js()), encoding="utf-8")
     # the presets page (app/web/presets/): preset packs into U1 .. U64, through the samples page's Link
     ppage = (SRC / "app" / "web" / "presets" / "index.html").read_text(encoding="utf-8")
     if ppage.count("/*LIB*/") != 1:
@@ -475,7 +482,8 @@ def main(pkg, version, out, card=None):
              ("backup/index.html", "backup/"), ("samples/index.html", "samples/"),
              ("export/index.html", "export/"), ("emu/index.html", "emu/")]
     if card:
-        pages += [("install/card/index.html", "install/card/"), ("backup/card/index.html", "backup/card/")]
+        pages += [("install/card/index.html", "install/card/"), ("backup/card/index.html", "backup/card/"),
+                  ("samples/card/index.html", "samples/card/")]
     for path, here in pages:
         f = out / path
         f.write_text(dress(f.read_text(encoding="utf-8"), here), encoding="utf-8")

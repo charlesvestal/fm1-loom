@@ -5245,6 +5245,10 @@ static const char *smp_missing(int idx)
         return "loading";
     if (lcard_fact_loading(idx))                 /* (its file on the card, loading in the background) */
         return "loading";
+    if (plat_sd_state() != 1)
+        return "no card in the FM-1";
+    return idx >= smp_factory() ? "put WAVs in /samples on the card"   /* (the samples page is the standard build's) */
+                                : "reinstall LOOM-8 for its sounds";   /* (the web installer copies them to the card) */
 #endif
     return idx >= smp_factory() ? "load a sample on the samples page"
          : idx >= SMP_BREAK && idx < SMP_BREAK + SMP_NBREAK ? "add the breaks on the samples page"

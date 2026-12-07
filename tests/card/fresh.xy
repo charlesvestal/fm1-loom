@@ -1,0 +1,34 @@
+# a fresh install (docs/card/FRESH.md): a blank card (FAT32 only) and a fresh flash. The first boot makes the card's
+# folders and an empty list; LOOM-8's own sounds and a sample then come over USB as the installer and a page write
+# them (fm1-base files.c), and are played without a restart once the writes rest a second
+wait 2000
+expect trk 1
+expect cardlist 0 1
+# a sample track on the piano row: silent, its file not on the card
+spin ALGO 2
+expect trk 3
+tap EDIT
+param 3 0 6
+param 3 1 5
+wait 500
+expect factory 5 0
+# the installer's copy: the folder, then the file
+fmkdir /FM1/FM-1_16/FACTORY
+fput build/card/fresh/piano.wav /FM1/FM-1_16/FACTORY/piano.wav
+wait 1600
+param 3 1 6
+wait 300
+param 3 1 5
+wait 800
+expect factory 5 23662
+# a page's sample into /samples: on the knob a second later, and taken
+fmkdir /samples/beats
+fput build/card/fresh/beat.wav /samples/beats/beat.wav
+wait 1600
+expect cardlist 1 2
+expect cardfile 0 beats/beat.wav
+param 3 1 0
+wait 200
+turn K1 40
+wait 1500
+expect cardval 3 1 beat

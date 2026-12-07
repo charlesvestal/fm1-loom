@@ -1,0 +1,254 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0
+     The card build's samples page: the WAVs in the m-card's /samples folder over USB (Chrome or Edge, Web MIDI), through
+     fm1-base's card files (web/fm1files.js, inlined at LIB by tools/make_pages.py with web/fm1ports.js): browse the
+     folders, add files (a WAV as it is, any other sound the browser can read as a 16-bit WAV), delete, make folders.
+     LOOM-8 looks at the card again a second after the last change (app/lcard.c lcard_fixed_tick), so new files are on
+     the sample knob without a restart. docs/card/FRESH.md -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card samples · LOOM-8</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+  :root { --ground: #f4f3f1; --ink: #1c1c20; --muted: #5f5f67; --rule: #dcdbd8; --card: #fff; --accent: #c8306f; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --ground: #000; --ink: #ebebee; --muted: #a2a2aa; --rule: #2e2e34; --card: #141418; --accent: #ff5caa; color-scheme: dark; }
+  }
+  :root[data-theme="dark"] { --ground: #000; --ink: #ebebee; --muted: #a2a2aa; --rule: #2e2e34; --card: #141418; --accent: #ff5caa; color-scheme: dark; }
+  body { background: var(--ground); color: var(--ink); margin: 0; padding-inline: 16px; padding-block: 32px 64px;
+         font: 400 17px/1.6 "Barlow", "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 42rem; margin: 0 auto; }
+  h1 { font: 700 2.4rem/1.1 "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0 0 .6rem; }
+  h2 { font: 700 1.3rem "Barlow Semi Condensed", "Barlow", sans-serif; margin: 2rem 0 .5rem; }
+  p { margin: 0 0 .8rem; }
+  .small { font-size: 15px; color: var(--muted); }
+  button, .button { font: 600 15px "Barlow", sans-serif; color: var(--ink); background: var(--card); border: 1px solid var(--rule);
+                    border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, .drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+  .status { border: 1px solid var(--rule); background: var(--card); border-radius: 12px; padding: 10px 14px; margin: 0 0 16px; }
+  .crumbs { font-weight: 600; margin: 0 0 8px; }
+  .crumbs button { border: 0; background: none; padding: 0 2px; color: var(--accent); }
+  ul.files { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); }
+  ul.files li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--rule); }
+  ul.files li:first-child { border-top: 0; }
+  ul.files .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  ul.files .name button { border: 0; background: none; padding: 0; color: var(--ink); text-align: left; font-weight: 600; }
+  ul.files .size { color: var(--muted); font-size: 15px; white-space: nowrap; }
+  ul.files .empty { color: var(--muted); }
+  .drop { border: 2px dashed var(--rule); border-radius: 12px; padding: 14px; text-align: center; margin: 12px 0; }
+  .drop.over { border-color: var(--accent); }
+  progress { width: 100%; height: 10px; }
+  code { font-size: 15px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Card samples</h1>
+  <p>Add WAVs to the <code>/samples</code> folder on the FM-1's card, make folders and delete files, with the card left
+    in the FM-1. LOOM-8's sample knob lists every WAV in <code>/samples</code> and its folders, sorted by name. New files
+    are on the knob a second after they're copied. This page is for the card build of LOOM-8.</p>
+  <p class="small">Use Chrome or Edge, with the FM-1 on USB. Stop playback while you copy: the card is busy with the
+    copy, so card samples can drop out meanwhile. Copying over USB is slow, about the speed shown below. For many or
+    long files, put the card in your computer and copy them to its <code>samples</code> folder instead.</p>
+
+  <div class="status" role="status" aria-live="polite" id="status">Not connected.</div>
+  <div class="bar">
+    <button class="main" id="connect">Connect</button>
+  </div>
+
+  <section id="browser" hidden aria-labelledby="h-files">
+    <h2 id="h-files">Files</h2>
+    <nav class="crumbs" aria-label="Folder" id="crumbs"></nav>
+    <ul class="files" id="list" aria-label="Files and folders"></ul>
+    <div class="drop" id="drop">
+      <p>Drop sound files here, or</p>
+      <div class="bar" style="justify-content:center">
+        <label class="button" for="pick">Add files…</label>
+        <input type="file" id="pick" multiple accept=".wav,audio/*" hidden>
+        <button id="mkdir">New folder…</button>
+      </div>
+      <p class="small">A WAV is copied as it is: 8, 16, 24 or 32-bit, or float, mono or stereo, at any rate. Other sounds your
+        browser can read (MP3, AIFF, FLAC, M4A) are copied as 16-bit WAVs.</p>
+    </div>
+    <progress id="progress" max="100" value="0" hidden aria-label="Copy progress"></progress>
+  </section>
+</main>
+<script type="module">
+/*LIB*/
+const $ = (id) => document.getElementById(id);
+const ROOT = "/samples";
+let card = null, folder = ROOT, busy = false, rate = 0;   // rate: bytes a second, the last copy's
+
+function say(t) { $("status").textContent = t; }
+function kb(n) { return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(0) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
+function setBusy(b) {
+  busy = b;
+  for (const el of document.querySelectorAll("#browser button, #connect")) el.disabled = b;
+  $("pick").disabled = b;
+}
+
+async function connect() {
+  if (!navigator.requestMIDIAccess) { say("This browser has no Web MIDI. Use Chrome or Edge."); return; }
+  setBusy(true);
+  say("Looking for the FM-1…");
+  try {
+    const midi = await navigator.requestMIDIAccess({ sysex: true });
+    card = await findCard(midi, () => true, 800);
+    if (!card) { say("No FM-1 with a card answered. Check the cable, that the card build of LOOM-8 is running, and that the card is in."); return; }
+    await card.mkdir(ROOT);
+    $("browser").hidden = false;
+    $("connect").textContent = "Connected";
+    await show(ROOT);
+  } catch (e) {
+    say(e instanceof CardError && e.status === 1 ? "The FM-1 has no card in it. Put the m-card in and turn the FM-1 off and on." : String(e.message || e));
+  } finally {
+    setBusy(false);
+    if (card) $("connect").disabled = true;
+  }
+}
+
+async function show(path) {
+  folder = path;
+  const items = (await card.ls(path)).sort((a, b) => (b.folder - a.folder) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+  const parts = path.split("/").filter(Boolean), crumbs = $("crumbs");
+  crumbs.textContent = "";
+  parts.forEach((p, i) => {
+    if (i) crumbs.append(" / ");
+    const at = "/" + parts.slice(0, i + 1).join("/");
+    if (i === parts.length - 1) { const s = document.createElement("span"); s.textContent = p; s.setAttribute("aria-current", "location"); crumbs.append(s); }
+    else { const b = document.createElement("button"); b.textContent = p; b.onclick = () => run(() => show(at)); crumbs.append(b); }
+  });
+  const list = $("list");
+  list.textContent = "";
+  if (path !== ROOT) {
+    const li = document.createElement("li"), n = document.createElement("span"), b = document.createElement("button");
+    n.className = "name"; b.textContent = "Up a folder"; b.onclick = () => run(() => show(path.replace(/\/[^/]+$/, "") || ROOT));
+    n.append(b); li.append(n); list.append(li);
+  }
+  const shown = items.filter((f) => f.folder || /\.wav$/i.test(f.name)).filter((f) => !f.name.startsWith("."));
+  for (const f of shown) {
+    const li = document.createElement("li"), n = document.createElement("span"), s = document.createElement("span"), del = document.createElement("button");
+    n.className = "name"; s.className = "size";
+    const full = path + "/" + f.name;
+    if (f.folder) {
+      const b = document.createElement("button"); b.textContent = f.name + "/"; b.onclick = () => run(() => show(full));
+      n.append(b); s.textContent = "folder";
+    } else { n.textContent = f.name; s.textContent = kb(f.size); }
+    del.textContent = "Delete";
+    del.setAttribute("aria-label", "Delete " + f.name);
+    del.onclick = () => run(async () => {
+      if (!confirm(f.folder ? `Delete the folder ${f.name}? It must be empty.` : `Delete ${f.name} from the card? A track that plays it goes silent.`)) return;
+      try { await card.delete(full); }
+      catch (e) { if (f.folder && e instanceof CardError) throw new Error(`The folder ${f.name} isn't empty. Delete its files first.`); throw e; }
+      await show(path);
+      say(`Deleted ${f.name}.`);
+    });
+    li.append(n, s, del); list.append(li);
+  }
+  if (!shown.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = "No WAVs or folders here yet."; list.append(li); }
+  const n = shown.filter((f) => !f.folder).length;
+  say(`Connected. ${path}: ${n} WAV${n === 1 ? "" : "s"}` + (rate ? `. The last copy ran at ${kb(rate)} a second.` : "."));
+}
+
+async function run(fn) {
+  if (busy) return;
+  setBusy(true);
+  try { await fn(); }
+  catch (e) { say(String(e.message || e)); }
+  finally { setBusy(false); }
+}
+
+// a WAV the card build plays as it is (card.c cs_wav_parse: PCM 8/16/24/32-bit or float, extensible too), or null
+function playableWav(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length < 44 || v.getUint32(0) !== 0x52494646 || v.getUint32(8) !== 0x57415645) return null;
+  for (let at = 12; at + 8 <= b.length;) {
+    const id = v.getUint32(at), len = v.getUint32(at + 4, true);
+    if (id === 0x666d7420 && len >= 16) {
+      let fmt = v.getUint16(at + 8, true);
+      const ch = v.getUint16(at + 10, true), bits = v.getUint16(at + 22, true);
+      if (fmt === 0xFFFE && len >= 26) fmt = v.getUint16(at + 32, true);
+      return (fmt === 1 && [8, 16, 24, 32].includes(bits) || fmt === 3 && bits === 32) && (ch === 1 || ch === 2) ? b : null;
+    }
+    at += 8 + len + (len & 1);
+  }
+  return null;
+}
+// any sound the browser decodes, as a 16-bit WAV at its own rate (stereo kept, more channels mixed to two)
+async function toWav(b) {
+  const ctx = new OfflineAudioContext(1, 1, 44100);
+  const a = await ctx.decodeAudioData(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  const ch = a.numberOfChannels > 1 ? 2 : 1, n = a.length, out = new Uint8Array(44 + n * ch * 2), v = new DataView(out.buffer);
+  const w4 = (o, s) => { for (let i = 0; i < 4; i++) out[o + i] = s.charCodeAt(i); };
+  w4(0, "RIFF"); v.setUint32(4, 36 + n * ch * 2, true); w4(8, "WAVE"); w4(12, "fmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, ch, true); v.setUint32(24, a.sampleRate, true); v.setUint32(28, a.sampleRate * ch * 2, true);
+  v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); w4(36, "data"); v.setUint32(40, n * ch * 2, true);
+  const src = [];
+  for (let c = 0; c < ch; c++) src.push(a.numberOfChannels > 2 && ch === 2 ? mix(a, c) : a.getChannelData(c));
+  for (let i = 0, o = 44; i < n; i++)
+    for (let c = 0; c < ch; c++, o += 2) v.setInt16(o, Math.max(-32768, Math.min(32767, Math.round(src[c][i] * 32767))), true);
+  return out;
+}
+function mix(a, side) {                          // (more than two channels: the even ones left, the odd ones right)
+  const o = new Float32Array(a.length);
+  let k = 0;
+  for (let c = side; c < a.numberOfChannels; c += 2, k++) { const d = a.getChannelData(c); for (let i = 0; i < o.length; i++) o[i] += d[i]; }
+  if (k > 1) for (let i = 0; i < o.length; i++) o[i] /= k;
+  return o;
+}
+
+async function add(files) {
+  files = [...files];
+  if (!files.length) return;
+  $("progress").hidden = false;
+  let done = 0;
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i], raw = new Uint8Array(await f.arrayBuffer());
+      let data = playableWav(raw), name = f.name;
+      if (!data) {
+        say(`Converting ${f.name}…`);
+        try { data = await toWav(raw); } catch (_) { say(`Your browser can't read ${f.name} as a sound. Skipped it.`); continue; }
+        name = f.name.replace(/\.[^.]*$/, "") + ".wav";
+      }
+      const path = folder + "/" + name.replace(/[\\/:*?"<>|]/g, "_");
+      if (await card.stat(path) && !confirm(`${name} is already in this folder. Replace it?`)) continue;
+      const t0 = performance.now();
+      await card.write(path, data, (at, all) => {
+        const s = (performance.now() - t0) / 1000, r = s > 0.5 ? at / s : 0;
+        $("progress").value = (at / all) * 100;
+        say(`Copying ${name} (${i + 1} of ${files.length}): ${kb(at)} of ${kb(all)}` + (r ? `, about ${Math.ceil((all - at) / r)} s left.` : "…"));
+      });
+      rate = data.length / Math.max(0.001, (performance.now() - t0) / 1000);
+      done++;
+    }
+  } finally {
+    $("progress").hidden = true;
+    $("progress").value = 0;
+    await show(folder);
+  }
+  if (done) say(`Copied ${done} file${done === 1 ? "" : "s"}. They're on the sample knob in a second (with playback stopped).`);
+}
+
+$("connect").onclick = connect;
+$("pick").onchange = (e) => run(() => add(e.target.files)).then(() => { e.target.value = ""; });
+$("mkdir").onclick = () => run(async () => {
+  const n = (prompt("The new folder's name:") || "").trim().replace(/[\\/:*?"<>|]/g, "_");
+  if (!n) return;
+  await card.mkdir(folder + "/" + n);
+  await show(folder + "/" + n);
+});
+const drop = $("drop");
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); if (card) run(() => add(e.dataTransfer.files)); };
+</script>
+</body>
+</html>

@@ -71,7 +71,8 @@ async function after(midi, ui, state) {
     }
     ui.progress(100);
     ui.say("LOOM-8 is installed, with its sounds on the card" + (copied ? ` and your ${copied} samples` : "") +
-      ". Turn the FM-1 off and on to load them" + (copied ? ", then restore your backup on the backup page." : "."));
+      ". Turn the FM-1 off and on to load them" + (copied ? ", then restore your backup on the backup page." : ".") +
+      " Add your own samples on the card samples page.");
   } catch (e) {
     if (e instanceof CardError && e.status === 1)
       throw new Error("LOOM-8 is installed, but there's no card in the FM-1. Put the m-card in and install again " +

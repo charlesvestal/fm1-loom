@@ -47,4 +47,20 @@ FM1B_HOST_SD_BLOCK_US=500 FM1B_HOST_SD_LEND=1 app/build/host/loom-card_host test
     || { cat build/card/bg.txt; exit 1; }
 if grep -q FAIL build/card/bg.txt; then grep FAIL build/card/bg.txt; exit 1; fi
 grep -c "  ok" build/card/bg.txt | sed "s/^/bg.xy: /; s/$/ checks ok/"
+# a fresh install: a blank card, files over USB played without a restart (tests/card/fresh.xy, docs/card/FRESH.md)
+rm -f build/gen/blank.img && mkdir -p build/card/fresh && truncate -s 64m build/gen/blank.img && mformat -i build/gen/blank.img -F -v BLANK ::
+"$PY" -c "import sys; sys.path[:0] = ['tools', 'tests/card']; import factory_files, make_image
+from pathlib import Path
+for n, x, rate, root, loop in factory_files.files():
+    if n == 'piano': factory_files.wav(Path('build/card/fresh/piano.wav'), x, rate, root, loop)
+make_image.wav('build/card/fresh/beat.wav', 44100, 2, 16, 22050, (220.0, 330.0))"
+FM1B_SD_IMAGE=build/gen/blank.img app/build/host/loom-card_host tests/card/fresh.xy build/card > build/card/fresh.txt 2>&1 \
+    || { cat build/card/fresh.txt; exit 1; }
+if grep -q FAIL build/card/fresh.txt; then grep FAIL build/card/fresh.txt; exit 1; fi
+grep -c "  ok" build/card/fresh.txt | sed "s/^/fresh.xy: /; s/$/ checks ok/"
+# the card samples page in Chrome against this simulator (skipped without Playwright)
+if command -v node >/dev/null; then
+    node tests/host/card_samples_page.mjs app/build/host/loom-card_host "$PY" > build/card/page.txt 2>&1 || { cat build/card/page.txt; exit 1; }
+    tail -1 build/card/page.txt
+fi
 echo "card: ok"

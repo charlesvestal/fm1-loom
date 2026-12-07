@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: MPL-2.0
+// The card build's samples page (app/web/card_samples/index.html) in a headless Chrome, against the card build's
+// simulator (--serve) on a blank card: its Web MIDI is a stand-in whose port carries the page's SysEx to the simulator
+// and back, so the page talks to LOOM-8's own card files (fm1-base device/files.c). Connect (/samples made), a WAV added
+// as it is, a FLAC added as a 16-bit WAV, a folder made and opened, a file deleted; the simulator's sample knob lists
+// the new files a second later without a restart (app/lcard.c lcard_fixed_tick); the layout at 375 px, axe.
+// Silent and offline: no audio out, no real MIDI, no other hosts. Screenshots in build/card_samples_page/.
+//   node tests/host/card_samples_page.mjs SIM [PYTHON]   (Playwright and axe-core: ../fm1-reader/tools/a11y; without: skipped)
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { createInterface } from "node:readline";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const SIM = resolve(process.argv[2] || "app/build/host/loom-card_host");
+const PY = process.argv[3] || process.env.PYTHON || "python3";
+const A11Y = resolve(ROOT, "../fm1-reader/tools/a11y");
+if (!existsSync(join(A11Y, "node_modules/playwright")) || !existsSync(join(A11Y, "node_modules/axe-core"))) {
+  console.log("  skip card-samples-page (no Playwright and axe-core in ../fm1-reader/tools/a11y)");
+  process.exit(0);
+}
+const need = createRequire(join(A11Y, "package.json"));
+const { chromium } = need("playwright");
+const AXE = readFileSync(need.resolve("axe-core/axe.min.js"), "utf8");
+
+let bad = 0;
+const check = (what, ok, saw) => {
+  console.log(`  ${ok ? "ok  " : "FAIL"} ${what}${ok || saw === undefined ? "" : ` (${JSON.stringify(saw)})`}`);
+  if (!ok) bad++;
+};
+
+// ---- the page, as tools/make_pages.py makes it; a blank card; two sounds
+const OUT = join(ROOT, "build/card_samples_page");
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(join(OUT, "samples/card"), { recursive: true });
+execFileSync(PY, ["-c", `
+import sys
+from pathlib import Path
+sys.path.insert(0, "tools")
+import make_pages as m
+page = Path("app/web/card_samples/index.html").read_text(encoding="utf-8")
+lib = m.base_site.ports_js() + "\\n" + m.files_js()
+Path("build/card_samples_page/samples/card/index.html").write_text(m.dress(page.replace("/*LIB*/", lib), "samples/card/"), encoding="utf-8")
+`], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
+const IMG = join(OUT, "card.img");
+writeFileSync(IMG, Buffer.alloc(0));
+execFileSync("truncate", ["-s", "64m", IMG]);
+execFileSync("mformat", ["-i", IMG, "-F", "-v", "BLANK", "::"]);
+function wav(n, rate = 22050) {                      // a mono 16-bit WAV
+  const w = Buffer.alloc(44 + 2 * n);
+  w.write("RIFF", 0); w.writeUInt32LE(36 + 2 * n, 4); w.write("WAVEfmt ", 8); w.writeUInt32LE(16, 16);
+  w.writeUInt16LE(1, 20); w.writeUInt16LE(1, 22); w.writeUInt32LE(rate, 24); w.writeUInt32LE(2 * rate, 28);
+  w.writeUInt16LE(2, 32); w.writeUInt16LE(16, 34); w.write("data", 36); w.writeUInt32LE(2 * n, 40);
+  for (let i = 0; i < n; i++) w.writeInt16LE(Math.round(12000 * Math.sin(i * 0.2) * (1 - i / n)), 44 + 2 * i);
+  return w;
+}
+writeFileSync(join(OUT, "kick.wav"), wav(3000));
+writeFileSync(join(OUT, "tone.wav"), wav(2000, 44100));
+execFileSync("flac", ["-s", "-f", "-o", join(OUT, "tone.flac"), join(OUT, "tone.wav")]);
+
+// ---- the simulator, as an FM-1 on USB
+const sim = spawn(SIM, ["--serve"], { env: { ...process.env, FM1B_SD_IMAGE: IMG }, stdio: ["pipe", "pipe", "inherit"], cwd: OUT });
+const lines = createInterface({ input: sim.stdout });
+let page = null, said = [], waiting = null;
+lines.on("line", (l) => {
+  if (l.startsWith("sx ") && page) page.evaluate((h) => window.__rx(h), l.slice(3).trim()).catch(() => {});
+  if (/^( {2}ok|FAIL) /.test(l)) said.push(l);
+  if (l.startsWith("ok ") && waiting) { const w = waiting; waiting = null; w(); }
+});
+const run = (ms) => new Promise((r) => { waiting = r; sim.stdin.write(`run ${ms}\n`); });
+async function expect(line) {                       // (the simulator's line for it: its values, whatever its verdict
+  said = [];                                          // over --serve, which passes a check only its first value)
+  sim.stdin.write(`expect ${line}\n`);
+  await run(1);
+  await run(1);
+  return said.join(" ");
+}
+await run(2000);                                      // (the boot: the card's folders made)
+let pump = true;
+(async () => { while (pump) await run(5); })();      // (the device's time goes on while the page talks to it)
+
+// ---- the page in Chrome, its Web MIDI the stand-in
+const server = createServer((q, r) => {
+  const p = q.url.split("?")[0].replace(/\/$/, "/index.html"), f = join(OUT, p);
+  if (!f.startsWith(OUT) || !existsSync(f)) { r.writeHead(404); r.end(); return; }
+  r.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+  r.end(readFileSync(f));
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const base = `http://127.0.0.1:${server.address().port}/`;
+const browser = await chromium.launch();
+const trouble = [];
+function stubs() {
+  const input = { id: "in", name: "LOOM-8 card FM-1", state: "connected", onmidimessage: null, open: async () => {} };
+  const output = { id: "out", name: "LOOM-8 card FM-1", state: "connected", open: async () => {},
+    send: (d) => window.__sx(Array.from(d).map((b) => b.toString(16).padStart(2, "0")).join("")) };
+  window.__rx = (hex) => { const d = new Uint8Array(hex.match(/../g).map((h) => parseInt(h, 16))); if (input.onmidimessage) input.onmidimessage({ data: d }); };
+  navigator.requestMIDIAccess = async () => ({ inputs: new Map([["in", input]]), outputs: new Map([["out", output]]) });
+}
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+await ctx.exposeFunction("__sx", (hex) => { sim.stdin.write(`sx ${hex.toUpperCase()}\n`); });
+await ctx.addInitScript(stubs);
+await ctx.route(/.*/, (r) => {
+  const u = r.request().url();
+  if (u.startsWith(base)) return r.continue();
+  if (u.startsWith("https://fonts.googleapis.com/")) return r.fulfill({ status: 200, contentType: "text/css", body: "" });
+  trouble.push(`asked for ${u}`);
+  return r.abort();
+});
+page = await ctx.newPage();
+page.on("pageerror", (e) => trouble.push(String(e.stack || e)));
+page.on("console", (m) => { if (m.type() === "error") trouble.push(m.text()); });
+page.setDefaultTimeout(20000);
+const status = () => page.locator("#status").textContent();
+const idle = () => page.waitForFunction(() => !document.querySelector("#connect").disabled || document.querySelector("#connect").textContent === "Connected"
+  && !document.querySelector("#mkdir").disabled);
+await page.goto(`${base}samples/card/`);
+
+await page.locator("#connect").click();
+await page.waitForFunction(() => /^Connected/.test(document.querySelector("#status").textContent));
+check("connect: /samples, empty", /\/samples: 0 WAVs/.test(await status()), await status());
+await page.screenshot({ path: join(OUT, "connected.png") });
+
+await page.locator("#pick").setInputFiles([join(OUT, "kick.wav"), join(OUT, "tone.flac")]);
+await page.waitForFunction(() => /^Copied/.test(document.querySelector("#status").textContent));
+check("two files copied", /Copied 2 files/.test(await status()), await status());
+const names = await page.locator("#list .name").allTextContents();
+check("listed: kick.wav and tone.wav (the FLAC as a WAV)", names.includes("kick.wav") && names.includes("tone.wav"), names);
+await page.screenshot({ path: join(OUT, "added.png") });
+pump = false;
+await run(1500);                                      // (the writes rest a second: LOOM-8 looks at the card again)
+check("the sample knob lists them without a restart", /cardlist: 2 files/.test(await expect("cardlist 2 2")), said);
+check("the FLAC became tone.wav on the card", /cardfile 1: tone.wav/.test(await expect("cardfile 1 tone.wav")), said);
+pump = true;
+(async () => { while (pump) await run(5); })();
+
+page.once("dialog", (d) => d.accept("drums"));
+await idle();
+await page.locator("#mkdir").click();
+await page.waitForFunction(() => /\/samples\/drums: 0 WAVs/.test(document.querySelector("#status").textContent));
+check("a new folder, opened", (await page.locator("#crumbs").textContent()).includes("drums"), await page.locator("#crumbs").textContent());
+await page.getByRole("button", { name: "Up a folder" }).click();
+await page.waitForFunction(() => /\/samples: 2 WAVs/.test(document.querySelector("#status").textContent));
+page.once("dialog", (d) => d.accept());
+await page.getByRole("button", { name: "Delete kick.wav" }).click();
+await page.waitForFunction(() => /Deleted kick.wav/.test(document.querySelector("#status").textContent));
+check("kick.wav deleted", !(await page.locator("#list .name").allTextContents()).includes("kick.wav"));
+pump = false;
+await run(1500);
+check("the knob's list without it", /cardlist: 1 files/.test(await expect("cardlist 1 3")), said);
+
+await page.setViewportSize({ width: 375, height: 800 });
+await page.screenshot({ path: join(OUT, "narrow.png"), fullPage: true });
+const wide = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+check("375 px: nothing wider than the screen", !wide);
+await page.addScriptTag({ content: AXE });
+const v = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ["violations"] })).violations
+  .map((x) => `${x.id}: ${x.nodes.length}`));
+check("axe: no violations", v.length === 0, v);
+check("no page errors, no other hosts", trouble.length === 0, trouble);
+
+await browser.close();
+server.close();
+sim.stdin.write("quit\n");
+console.log(bad ? `card-samples-page: ${bad} failed` : "card-samples-page: ok");
+process.exit(bad ? 1 : 0);

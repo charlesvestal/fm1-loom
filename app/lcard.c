@@ -159,8 +159,8 @@ static void lc_path(char *path, int i)            /* factory row i's file */
         path[k++] = *n;
     memcpy(path + k, i < SMP_NFROWS ? ".wav" : ".csp", 5);
 }
-/* which factory files the card has (the rest left off the knob): at boot, a project opened, the samples page's files
- * written (lcard_rescan) */
+/* which factory files the card has (the rest left off the knob): at boot, a project opened, files written over USB
+ * (lcard_fixed_tick) */
 static void lc_scan(void)
 {
     char path[sizeof LC_FACT_DIR + SMP_NAME + 4];
@@ -216,9 +216,27 @@ static void lcard_fixed(void)
         }
     }
 }
-/* the main loop's: a look four times a second (a knob turned, a preset or kit loaded, an engine changed) */
+/* the main loop's: a look four times a second (a knob turned, a preset or kit loaded, an engine changed); and once
+ * files written over USB (a page's, the installer's) rest a second with nothing playing: the card looked at again, the
+ * new files on the knob and LOOM-8's own sounds loaded without a restart */
 static void lcard_fixed_tick(void)
 {
+    static uint32_t seen, at;
+    static uint8_t pend;
+    const uint32_t c = plat_card_files_changed();
+    if (c != seen) {
+        seen = c;
+        at = plat_ms();
+        pend = 1;
+    }
+    if (pend && plat_ms() - at >= 1000u && !seq.playing && !cs_streaming() && !cse_loading(-1) &&
+        plat_sd_state() == 1) {
+        pend = 0;
+        cse_check();                              /* (a slot's file replaced: made again; gone: silent) */
+        clib_scan();                              /* (the folder's list, made again if it changed) */
+        lc_tried = 0;
+        lc_scan();
+    }
     if (plat_ms() - lc_seen < 250u)
         return;
     lc_seen = plat_ms();
