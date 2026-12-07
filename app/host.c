@@ -881,6 +881,13 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         host_fails += d > (uint32_t)atoi(a);
         return 1;
     }
+    if (!strcmp(what, "carddrysum")) {              /* expect carddrysum MAX|<N: every stream's frames not there in time
+                                                     * since cardstat_reset (app.c's count, as card_stat.py reads it) */
+        const uint32_t lim = a[0] == '<' ? (uint32_t)atoi(a + 1) - 1u : (uint32_t)atoi(a);   /* (<N: under N) */
+        printf("%s carddrysum: %u (at most %u)\n", cs_stat.dry <= lim ? "  ok" : "FAIL", (unsigned)cs_stat.dry, (unsigned)lim);
+        host_fails += cs_stat.dry > lim;
+        return 1;
+    }
     if (!strcmp(what, "cardcuts")) {                /* expect cardcuts S N: user slot S has N slice starts kept in flash (N+:
                                                      * N or more); S tT: the slot track T's sample knob is on */
         const int j = a[0] == 't' ? (int)proj.trk[atoi(a + 1) - 1].par[1] - (int)smp_factory() : atoi(a) - 1,
@@ -2421,6 +2428,8 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
                        (unsigned)smp_cs[i].h0, (unsigned)smp_cs[i].rd, (unsigned)smp_cs[i].hi, (unsigned)smp_cs[i].end,
                        (double)smp_cs[i].fps, (unsigned)smp_cs[i].dry);
         run_ms(1);
+    } else if (!strcmp(cmd, "cardstat_reset")) {    /* cardstat_reset: expect carddrysum counts from here */
+        memset(&cs_stat, 0, sizeof cs_stat);
     } else if (!strcmp(cmd, "cardclear")) {         /* cardclear SLOT: user slot SLOT emptied */
         cse_clear(atoi(a) - 1);
         run_ms(1);

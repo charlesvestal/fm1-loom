@@ -19,7 +19,7 @@ from perf_read import Port, HDR  # noqa: E402
 
 CPARAM, CSTAT, CCHECK, CDRY = 36, 37, 38, 39
 TICK_US = 24.0                      # plat_cycles: the 24 MHz timer
-NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst", "why_token", "why_silent", "token", "dry_start"]
+NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst", "why_token", "why_silent", "token", "dry_start", "cl_j", "cj_j", "csm_job", "which"]
 
 
 def ask(port, cmd, args, timeout=3.0):
@@ -58,6 +58,7 @@ def show(s, a=None):
           + (f"  shared {d['shared']}" if "shared" in s else "")
           + (f"  failures: error token {s['why_token']} (last 0x{s['token']:02x}), card silent {s['why_silent']}, "
              f"other {max(0, s['retries'] - s['crc'] - s['why_token'] - s['why_silent'])}" if "why_token" in s else "")
+          + ("  jobs: load %d, starts %d, copies %d, waiting %d" % tuple((s[k] ^ 0x80000000) - 0x80000000 for k in ("cl_j", "cj_j", "csm_job", "which")) if "which" in s else "")
           + (f"  worst frame {s['frame_worst'] / TICK_US / 1000:.1f} ms"
              if "frame_worst" in s else ""))
 

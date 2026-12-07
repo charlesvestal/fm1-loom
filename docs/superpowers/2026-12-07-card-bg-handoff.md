@@ -68,3 +68,27 @@ while playing reopens its source each pass (~50 ms a pass in the model, what the
 1. Time it on the FM-1 (with the user's word to flash): picks on a slice track and a kit while playing; card_stat.py
    stat for dry frames and the worst read; the frame times. Compare with the model's numbers above.
 2. Only then hand the build over for listening.
+
+## Device timing (2026-12-07, later)
+
+On the FM-1, myhouse.wav sliced 32 on T2, the kit on T1, playing, MASTER at 0:
+
+- Picks on the kit's key while playing: dry 0, loop gap 30-75 ms, frames under 60 ms. Done.
+- Picks on the slice track while playing: the main loop is fine (gap under 140 ms, frames under 80 ms), but every
+  hit comes from the card until the new file's slice starts are written, about 9 s on the device (1.2 s in the
+  simulator). Those hits run dry at their starts (2-14k frames a second). After that: dry 0.
+
+Fixed on the way:
+
+- csm_room_for compared cs_lead(.., 0) with the wanted lead, so the 3/4-of-a-ring cap never applied: a stereo ring
+  holds 93 ms and the erase lead is 100 ms, so slice starts were never written while the sequencer ran. Now
+  cs_lead(.., lead) >= 0.
+- Slice starts were rewritten (grown) while playing, dropping the old ones first: no growing while cs_busy().
+- Slice starts no track wants (a picked-over file) are dropped first, when no stream plays that slot.
+- jobs diagnostics: cse_jobs() in SB_CSTAT, card_stat.py prints "jobs: load, starts, copies, waiting".
+- Simulator: expect carddrysum (cumulative dry since cardstat_reset); bg.xy bounds the slice-pick phase at <80000.
+
+Next: make a fresh pick's slice starts quicker on the device. The step writes one sector per pass while playing
+(budget 1) and reopens the file every step; 32 slices x ~3 sectors at one a pass plus the erases is the 9 s. Ideas:
+keep the file open across steps, a bigger budget when cs_lead is well ahead, write the slices the pattern hits
+first (in step order) so the first bars sound.

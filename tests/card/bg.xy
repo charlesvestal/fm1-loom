@@ -38,6 +38,7 @@ wait 1000
 expect playing 1
 expect drumhits >0
 loop_gap_reset
+cardstat_reset
 # picks on track 3's sample engine: past the factory samples, one file after another, each left to rest and taken
 spin ALGO 2
 wait 200
@@ -64,6 +65,7 @@ spin K1 1
 wait 1500
 cardstreams
 expect carddry 0
+expect carddrysum <100
 expect loop_gap <120
 # (seven picks: the slots no track uses freed at each, the flash's room kept: pad, hit and the last pick)
 expect cardentries <5
@@ -73,6 +75,7 @@ expect cardentries <5
 spin ALGO 2
 wait 200
 expect trk 5
+cardstat_reset
 spin K1 254
 wait 2000
 expect cardval 5 1 tone24
@@ -83,12 +86,15 @@ spin K1 3
 wait 2000
 spin K1 -3
 wait 2000
+# (hits on a file just picked come from the card until its slice starts are written: ~1.2 s of the 8)
 expect cardval 5 1 hit
-expect carddry 0
+expect carddrysum <80000
 expect loop_gap <120
 wait 3000
 expect cardcuts t5 7+
-expect carddry 0
+cardstat_reset
+wait 2000
+expect carddrysum 0
 expect loop_gap <120
 expect cardentries <5
 # the kit's key b10 on other files while the kit plays it (its sample knob K1 on the key's page): each hit after a pick
@@ -100,13 +106,14 @@ key b10 down
 wait 100
 key b10 up
 wait 200
+cardstat_reset
 spin K1 -250
 wait 1500
 spin K1 2
 wait 1500
 spin K1 251
 wait 2000
-expect carddry 0
+expect carddrysum <1000
 expect loop_gap <120
 expect cardentries <6
 press PLAY
