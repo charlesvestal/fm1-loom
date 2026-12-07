@@ -68,14 +68,17 @@
     <nav class="crumbs" aria-label="Folder" id="crumbs"></nav>
     <ul class="files" id="list" aria-label="Files and folders"></ul>
     <div class="drop" id="drop">
-      <p>Drop sound files here, or</p>
+      <p>Drop sound files or folders here, or</p>
       <div class="bar" style="justify-content:center">
         <label class="button" for="pick">Add files…</label>
         <input type="file" id="pick" multiple accept=".wav,audio/*" hidden>
+        <label class="button" for="pickdir">Add a folder…</label>
+        <input type="file" id="pickdir" webkitdirectory hidden>
         <button id="mkdir">New folder…</button>
       </div>
       <p class="small">A WAV is copied as it is: 8, 16, 24 or 32-bit, or float, mono or stereo, at any rate. Other sounds your
-        browser can read (MP3, AIFF, FLAC, M4A) are copied as 16-bit WAVs.</p>
+        browser can read (MP3, AIFF, FLAC, M4A) are copied as 16-bit WAVs. A folder comes with its folders, and LOOM-8
+        lists files up to four folders inside <code>/samples</code>.</p>
     </div>
     <progress id="progress" max="100" value="0" hidden aria-label="Copy progress"></progress>
   </section>
@@ -91,7 +94,7 @@ function kb(n) { return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(0
 function setBusy(b) {
   busy = b;
   for (const el of document.querySelectorAll("#browser button, #connect")) el.disabled = b;
-  $("pick").disabled = b;
+  $("pick").disabled = $("pickdir").disabled = b;
 }
 
 async function connect() {
@@ -204,21 +207,52 @@ function mix(a, side) {                          // (more than two channels: the
   return o;
 }
 
-async function add(files) {
-  files = [...files];
-  if (!files.length) return;
+const SOUND = /\.(wav|wave|aif|aiff|aifc|flac|mp3|m4a|aac|ogg|oga|opus|caf)$/i;
+// the files of a pick or a drop as [{ file, rel }]: rel its path inside what was picked (folders kept), sounds only
+function picked(list) {
+  return [...list].map((file) => ({ file, rel: file.webkitRelativePath || file.name }))
+    .filter((x) => SOUND.test(x.file.name) && !x.rel.split("/").some((n) => n.startsWith(".")));
+}
+async function dropped(dt) {
+  const entries = [...dt.items].map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+  if (!entries.length) return picked(dt.files);
+  const out = [];
+  const fileOf = (e) => new Promise((res, rej) => e.file(res, rej));
+  const readAll = async (dir) => {                   // (readEntries gives a hundred or so at a time)
+    const r = dir.createReader(), all = [];
+    for (;;) { const b = await new Promise((res, rej) => r.readEntries(res, rej)); if (!b.length) return all; all.push(...b); }
+  };
+  const walk = async (e, at) => {
+    if (e.name.startsWith(".")) return;
+    if (e.isFile) { if (SOUND.test(e.name)) out.push({ file: await fileOf(e), rel: at + e.name }); }
+    else for (const c of await readAll(e)) await walk(c, at + e.name + "/");
+  };
+  for (const e of entries) await walk(e, "");
+  return out;
+}
+
+async function add(items) {
+  if (!items.length) { say("No sound files in what you picked."); return; }
+  const files = items;
+  const depth = folder.split("/").length - 2;       // (folders inside /samples already)
+  if (items.some((x) => depth + x.rel.split("/").length - 1 > 4) &&
+      !confirm("Some files are more than four folders inside /samples, and LOOM-8 doesn't list those. Copy anyway?")) return;
   $("progress").hidden = false;
   let done = 0;
+  const made = new Set();
   try {
     for (let i = 0; i < files.length; i++) {
-      const f = files[i], raw = new Uint8Array(await f.arrayBuffer());
+      const f = files[i].file, sub = files[i].rel.split("/").slice(0, -1).map((n) => n.replace(/[\\:*?"<>|]/g, "_"));
+      const into = [folder, ...sub].join("/");
+      if (sub.length && !made.has(into)) { await card.mkdir(into); made.add(into); }
+      const raw = new Uint8Array(await f.arrayBuffer());
       let data = playableWav(raw), name = f.name;
       if (!data) {
         say(`Converting ${f.name}…`);
         try { data = await toWav(raw); } catch (_) { say(`Your browser can't read ${f.name} as a sound. Skipped it.`); continue; }
         name = f.name.replace(/\.[^.]*$/, "") + ".wav";
       }
-      const path = folder + "/" + name.replace(/[\\/:*?"<>|]/g, "_");
+      const path = into + "/" + name.replace(/[\\/:*?"<>|]/g, "_");
       if (await card.stat(path) && !confirm(`${name} is already in this folder. Replace it?`)) continue;
       const t0 = performance.now();
       await card.write(path, data, (at, all) => {
@@ -238,7 +272,8 @@ async function add(files) {
 }
 
 $("connect").onclick = connect;
-$("pick").onchange = (e) => run(() => add(e.target.files)).then(() => { e.target.value = ""; });
+$("pick").onchange = (e) => run(() => add(picked(e.target.files))).then(() => { e.target.value = ""; });
+$("pickdir").onchange = (e) => run(() => add(picked(e.target.files))).then(() => { e.target.value = ""; });
 $("mkdir").onclick = () => run(async () => {
   const n = (prompt("The new folder's name:") || "").trim().replace(/[\\/:*?"<>|]/g, "_");
   if (!n) return;
@@ -248,7 +283,13 @@ $("mkdir").onclick = () => run(async () => {
 const drop = $("drop");
 drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
-drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); if (card) run(() => add(e.dataTransfer.files)); };
+drop.ondrop = (e) => {
+  e.preventDefault();
+  drop.classList.remove("over");
+  if (!card) return;
+  const p = dropped(e.dataTransfer);              // (the entries read now: the drop's list is gone after this event)
+  run(async () => add(await p));
+};
 </script>
 </body>
 </html>

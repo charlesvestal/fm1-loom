@@ -2,7 +2,7 @@
 // The card build's samples page (app/web/card_samples/index.html) in a headless Chrome, against the card build's
 // simulator (--serve) on a blank card: its Web MIDI is a stand-in whose port carries the page's SysEx to the simulator
 // and back (behind a loopback port listed first, as macOS's IAC Driver), so the page talks to LOOM-8's own card files (fm1-base device/files.c). Connect (/samples made), a WAV added
-// as it is, a FLAC added as a 16-bit WAV, a folder made and opened, a file deleted; the simulator's sample knob lists
+// as it is, a FLAC added as a 16-bit WAV, a folder made and opened, a file deleted, a folder picked whole; the simulator's sample knob lists
 // the new files a second later without a restart (app/lcard.c lcard_fixed_tick); the layout at 375 px, axe.
 // Silent and offline: no audio out, no real MIDI, no other hosts. Screenshots in build/card_samples_page/.
 //   node tests/host/card_samples_page.mjs SIM [PYTHON]   (Playwright and axe-core: ../fm1-reader/tools/a11y; without: skipped)
@@ -27,6 +27,7 @@ const { chromium } = need("playwright");
 const AXE = readFileSync(need.resolve("axe-core/axe.min.js"), "utf8");
 
 let bad = 0;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const check = (what, ok, saw) => {
   console.log(`  ${ok ? "ok  " : "FAIL"} ${what}${ok || saw === undefined ? "" : ` (${JSON.stringify(saw)})`}`);
   if (!ok) bad++;
@@ -60,6 +61,11 @@ function wav(n, rate = 22050) {                      // a mono 16-bit WAV
 writeFileSync(join(OUT, "kick.wav"), wav(3000));
 writeFileSync(join(OUT, "tone.wav"), wav(2000, 44100));
 execFileSync("flac", ["-s", "-f", "-o", join(OUT, "tone.flac"), join(OUT, "tone.wav")]);
+mkdirSync(join(OUT, "kit/hats"), { recursive: true });   // (a folder picked whole: its folder kept, other files left)
+writeFileSync(join(OUT, "kit/snare.wav"), wav(1500));
+writeFileSync(join(OUT, "kit/hats/hat.wav"), wav(800));
+writeFileSync(join(OUT, "kit/notes.txt"), "not a sound");
+writeFileSync(join(OUT, "kit/.DS_Store"), "x");
 
 // ---- the simulator, as an FM-1 on USB
 const sim = spawn(SIM, ["--serve"], { env: { ...process.env, FM1B_SD_IMAGE: IMG }, stdio: ["pipe", "pipe", "inherit"], cwd: OUT });
@@ -156,6 +162,18 @@ check("kick.wav deleted", !(await page.locator("#list .name").allTextContents())
 pump = false;
 await run(1500);
 check("the knob's list without it", /cardlist: 1 files/.test(await expect("cardlist 1 3")), said);
+pump = true;
+(async () => { while (pump) await run(5); })();
+await page.locator("#pickdir").setInputFiles(join(OUT, "kit"));
+await page.waitForFunction(() => /^Copied/.test(document.querySelector("#status").textContent));
+check("a folder: its two sounds copied", /Copied 2 files/.test(await status()), await status());
+await page.getByRole("button", { name: "kit/" }).click();
+await page.waitForFunction(() => /\/samples\/kit: 1 WAV/.test(document.querySelector("#status").textContent));
+check("kit/ holds snare.wav and the folder hats/", same(await page.locator("#list .name").allTextContents(), ["Up a folder", "hats/", "snare.wav"]),
+  await page.locator("#list .name").allTextContents());
+pump = false;
+await run(1500);
+check("the knob lists the folder's files", /cardlist: 3 files/.test(await expect("cardlist 3 4")), said);
 
 await page.setViewportSize({ width: 375, height: 800 });
 await page.screenshot({ path: join(OUT, "narrow.png"), fullPage: true });
