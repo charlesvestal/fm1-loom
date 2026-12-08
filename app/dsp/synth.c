@@ -2199,12 +2199,8 @@ static void smp_prep(voice_t *v)
         return;
     }
 #if FM1B_SD
-    if (SMP_CARD(sm)) {                          /* a card sample: its own channels (smp_card_run); backwards, one (the
-                                                  * flash engine's reader: smp_card_dir) */
-        const cs_ent_t *e = (const cs_ent_t *)(const void *)sm->adp2;
-        const int back = (c->ex[7] == (float)SM_REVERSE || c->ex[7] == (float)SM_PINGPONG) &&
-                         (e->head_n >= sm->n || e->src.fmt == CS_DD4);
-        c->stereo = e->src.ch == 2 && !back;
+    if (SMP_CARD(sm)) {                          /* a card sample: its own channels (smp_card_run, smp_card_back) */
+        c->stereo = ((const cs_ent_t *)(const void *)sm->adp2)->src.ch == 2;
     }
 #endif
     n = (float)sm->n;
@@ -2405,7 +2401,8 @@ static void cs_rings(synth_t *s, int late)
                 cs_held.w[k / 32] &= ~(1u << (k % 32));
             }
             cs_at[i] = -1;
-        } else if (want && cs_at[i] < 0) {
+        } else if (want && cs_at[i] < 0 && !(st->scat && st->h0 == 0u && st->head_n >= st->src->frames)) {   /* (a
+                                                  * scattered stream on a sample kept whole: from flash, no ring) */
             efx_mask_t m = cs_held;
             int k, load = st->src->ch;
             for (int j = 0; j < NCS; j++) {      /* the card's budget: what the voices holding rings read (not one
@@ -2599,10 +2596,10 @@ void synth_cs_mark(efx_mask_t *m)
 }
 #endif
 #if FM1B_SD
-/* a card sample played backwards (reverse, ping-pong): by the flash engine's reader (smp_play, smp_fill: the voice's
- * stream) over a scattered stream (tulle's: cstream.h scat), its tiles asked for ahead in the way it goes; its start
- * the region's end kept in flash (app_card_cuts: a slice start before it). A sample kept whole needs no stream. 1: the
- * flash engine plays it; 0: smp_card_run (forward modes; a file not packed: forward only) */
+/* a card sample played backwards (reverse, ping-pong): smp_card_back over a scattered stream (tulle's: cstream.h
+ * scat), its tiles asked for ahead in the way it goes; its start the region's end kept in flash (app_card_cuts: a slice
+ * start before it). A sample kept whole: its stream reads flash alone (no ring). 1: smp_card_back plays it; 0:
+ * smp_card_run (forward modes; a long file not packed: forward only) */
 static __attribute__((noinline)) int smp_card_dir(voice_t *v, const smp_t *sm)
 {
     const cfg_t *c = &v->c;
@@ -2610,7 +2607,7 @@ static __attribute__((noinline)) int smp_card_dir(voice_t *v, const smp_t *sm)
     cs_stream_t *st = &smp_cs[i];
     const cs_ent_t *e = (const cs_ent_t *)(const void *)sm->adp2;
     const int back = mode == SM_REVERSE || mode == SM_PINGPONG;
-    if (!back || (e->head_n < sm->n && e->src.fmt != CS_DD4)) {
+    if (!back || (e->head_n < sm->n && e->src.fmt != CS_DD4)) {   /* (a long file not packed: forward only) */
         if (st->scat) {                          /* (from backwards to forwards: the note again, smp_card_run's) */
             cs_stop(st);
             st->scat = 0;
@@ -2618,23 +2615,17 @@ static __attribute__((noinline)) int smp_card_dir(voice_t *v, const smp_t *sm)
         }
         return 0;
     }
-    if (e->head_n >= sm->n) {                    /* (kept whole: all from flash) */
-        if (st->src)
-            cs_stop(st);
-        return 1;
-    }
     const int fresh = v->o[4] < 0.5f && v->o[5] < 0.5f;   /* (the note's first sample comes this block) */
     if (fresh || st->src != &e->src || !st->scat) {
         if (!fresh && (st->src != &e->src || !st->scat))
             v->o[4] = 0.0f;                      /* (from smp_card_run's: the note again, its position another kind) */
         const uint32_t s0 = (uint32_t)c->ex[1], s1 = (uint32_t)c->ex[2];
-        const uint32_t a = mode == SM_REVERSE ? (s1 > 320u ? s1 - 320u : 0u) : s0;   /* (reverse: its end's slice start
-                                                  * holds a and 256 frames on) */
+        const uint32_t a = e->head_n >= sm->n ? 0u   /* (kept whole: its start in flash holds it all, no ring) */
+                           : mode == SM_REVERSE ? (s1 > 320u ? s1 - 320u : 0u) : s0;   /* (reverse: its end's slice
+                                                  * start holds a and 256 frames on) */
         cs_start_from(i, sm, e, a & ~31u, 0u);   /* (its way the whole file: read backwards from a) */
         st->scat = 1;
-        smp_cache_reset(&smp_vc[i]);
     }
-    smp_vc[i].st = (uint8_t)(i + 1);             /* (the reader's windows from the voice's stream: smp_fill) */
     return 1;
 }
 /* (scat) the voice at pos going dir: the tiles about it kept, those ahead asked for (the pump reads them first) */
@@ -2666,14 +2657,101 @@ static void smp_scat_pass(cs_stream_t *st, int32_t pos, int dir, float inc)
     t->mk = mk;
     t->nrq = (uint8_t)nrq;
 }
+/* a card sample backwards (smp_card_dir): reverse from the region's end to its start, ping-pong into the loop and back
+ * and forth across it, both channels (cs_play forwards, cs_play_back backwards, from the voice's scattered stream); a
+ * reverse's last SMP_FADE samples faded, as the flash engine's. A retrigger starts again at once (smp_card_run's) */
+static __attribute__((noinline)) void smp_card_back(voice_t *v, const smp_t *sm, float *xl, float *xr, int m)
+{
+    const cfg_t *c = &v->c;
+    const int mode = (int)c->ex[7];
+    const int32_t s0 = (int32_t)c->ex[1], s1 = (int32_t)c->ex[2], ls = (int32_t)c->ex[3], le = (int32_t)c->ex[4];
+    const float inc = c->ex[0];
+    cs_stream_t *st = &smp_cs[v->vi % NVOICE];
+    float *R = c->stereo ? xr : 0;
+    int32_t pos = (int32_t)v->o[0];
+    float fr = v->o[1];
+    int dir = v->o[2] < 0.0f ? -1 : 1, i = 0, turns = 0, done = !sm || inc <= 0.0f || v->o[3] > 0.5f;
+    (void)sm;
+    if (!done && (v->o[4] < 0.5f || v->o[5] > 0.5f)) {   /* the note's start (a retrigger too): the region's start,
+                                                  * reversed its end */
+        v->o[4] = 1.0f;
+        v->o[5] = v->o[6] = 0.0f;
+        pos = mode == SM_REVERSE ? s1 - 1 : s0;
+        fr = 0.0f;
+        dir = mode == SM_REVERSE ? -1 : 1;
+    }
+    while (!done && i < m) {
+        int got;
+        if (dir > 0) {                           /* (ping-pong: into the loop, then up to its end) */
+            const float left = ((float)le - (float)pos - fr) / inc;
+            int n = left > 0.0f ? (int)left + ((float)(int)left < left) : 0;
+            if (n > m - i)
+                n = m - i;
+            uint32_t up = (uint32_t)pos;
+            got = n ? cs_play(st, &up, &fr, inc, xl + i, R ? R + i : 0, n, 0) : 0;
+            pos = (int32_t)up;
+            if (got < n)
+                done = 1;                        /* (the file's end) */
+        } else {
+            const int32_t bot = mode == SM_PINGPONG ? ls : s0;
+            const float p0 = (float)pos - fr;
+            got = cs_play_back(st, &pos, &fr, inc, bot, xl + i, R ? R + i : 0, m - i);
+            if (mode == SM_REVERSE) {            /* the region's last SMP_FADE samples faded: no click at its start */
+                float rem = p0 - (float)s0;
+                for (int j = i; j < i + got; j++, rem -= inc)
+                    if (rem < SMP_FADE) {
+                        const float g = fm_maxf(rem, 0.0f) * (1.0f / SMP_FADE);
+                        xl[j] *= g;
+                        if (R)
+                            R[j] *= g;
+                    }
+            }
+        }
+        i += got;
+        if (i >= m || done)
+            break;
+        if (mode == SM_REVERSE || le - ls < 2 || ++turns > 4)
+            done = 1;                            /* (a loop shorter than the step: once round is enough) */
+        else if (dir > 0) {                      /* back from the loop's end */
+            pos = 2 * (le - 1) - pos - (fr > 0.0f);
+            fr = fr > 0.0f ? 1.0f - fr : 0.0f;
+            dir = -1;
+            if (pos < ls)
+                pos = ls;
+        } else {                                 /* and forth from its start */
+            pos = 2 * ls - pos - (fr > 0.0f);
+            fr = fr > 0.0f ? 1.0f - fr : 0.0f;
+            dir = 1;
+            if (pos >= le)
+                pos = le - 1;
+        }
+    }
+    if (done) {                                  /* the region has played: silence, the voice free */
+        for (; i < m; i++) {
+            xl[i] = 0.0f;
+            if (R)
+                R[i] = 0.0f;
+        }
+        v->o[3] = 1.0f;
+        v->amp.stage = ENV_OFF;
+        v->amp.level = 0.0f;
+    } else
+        smp_scat_pass(st, pos, dir, inc);        /* (what it reads next asked for) */
+    v->o[0] = (float)pos;
+    v->o[1] = fr;
+    v->o[2] = (float)dir;
+}
 #endif
 static __attribute__((noinline)) void smp_run(voice_t *v, float *xl, float *xr, int m)
 {
     const cfg_t *c = &v->c;
     const smp_t *sm = smp_get((int)c->ex[6]);
 #if FM1B_SD
-    if (sm && SMP_CARD(sm) && !smp_card_dir(v, sm)) {
-        smp_card_run(v, sm, xl, xr, m);
+    if (sm && SMP_CARD(sm)) {
+        if (smp_card_dir(v, sm))
+            smp_card_back(v, sm, xl, xr, m);
+        else
+            smp_card_run(v, sm, xl, xr, m);
         return;
     }
     if (!(sm && SMP_CARD(sm)) && smp_cs[v->vi % NVOICE].src)   /* (another sample now: the card's stream let go) */
@@ -2787,10 +2865,6 @@ static __attribute__((noinline)) void smp_run(voice_t *v, float *xl, float *xr, 
     v->o[0] = (float)pos;
     v->o[1] = fr;
     v->o[2] = (float)dir;
-#if FM1B_SD
-    if (!done && sm && SMP_CARD(sm))             /* (backwards from the card: what it reads next asked for) */
-        smp_scat_pass(&smp_cs[v->vi % NVOICE], pos, dir, inc);
-#endif
 }
 
 /* slice: a loop cut into slices (synth.h EG_SLICE; sample.h smp_cut_at: where), the note choosing one:

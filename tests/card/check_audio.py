@@ -34,13 +34,11 @@ def level(path, t0, t1, blk=256):
     return 20 * np.log10(e + 1e-9)
 
 def backward(path, t1):
-    # reverse / ping-pong: sounds within 30 ms of the key and steadily to t1 (one channel: both alike; 46 ms blocks, the
-    # file's two tones beat in one channel)
-    early, late = level(path, 0.0, 0.03), level(path, 0.05, t1, 2048)
-    ok = early.max() > -60 and late.min() > -60 and late.max() - late.min() < 3.0
-    print('%s %s: start %.1f dB, 0.05 .. %.1f s %.1f .. %.1f dB (backwards)' % ('  ok' if ok else 'FAIL', path,
-          early.max(), t1, late.min(), late.max()))
-    return ok
+    # reverse / ping-pong: sounds within 30 ms of the key, then as forwards (check: steady, each channel at its pitch)
+    early = level(path, 0.0, 0.03)
+    ok = early.max() > -60
+    print('%s %s: start %.1f dB (backwards)' % ('  ok' if ok else 'FAIL', path, early.max()))
+    return check(path, 0.05, t1) & ok
 
 def kit(path, whole):
     # the hit sounds from 0.1 to 0.7 s steadily (kept whole, or streamed), or only at its start (its start alone: 25 dB

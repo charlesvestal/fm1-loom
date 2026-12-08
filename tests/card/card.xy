@@ -62,7 +62,7 @@ key w0 up
 wait 200
 wavstop
 expect carddry 0
-# backwards (reverse, ping-pong) the packed copy plays by the flash engine's reader over a scattered stream, mono:
+# backwards (reverse, ping-pong) the packed copy plays from a scattered stream, both channels (smp_card_back):
 # reversed, the region's end is kept in flash (a slice start, app_card_cuts) and the note starts from it at once
 param 3 4 2
 wait 3000
