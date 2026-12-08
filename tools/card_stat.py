@@ -17,7 +17,7 @@ import time
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from perf_read import Port, HDR  # noqa: E402
 
-CPARAM, CSTAT, CCHECK, CDRY, CCHUNK = 36, 37, 38, 39, 40
+CPARAM, CSTAT, CCHECK, CDRY, CCHUNK, CSTALL = 36, 37, 38, 39, 40, 41
 TICK_US = 24.0                      # plat_cycles: the 24 MHz timer
 NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst", "why_token", "why_silent", "token", "dry_start", "cl_j", "cj_j", "csm_job", "which", "p_wall", "p_steps", "p_waits", "p_open", "p_pack", "p_flash", "p_erase", "miss_w", "miss_r", "hot_j", "hot_n", "held"]
 
@@ -77,6 +77,13 @@ def main():
         p = int(a[2])
         rc = ask(port, CPARAM, [int(a[1]) - 1, p & 127, p >> 7, int(a[3]) & 127])[0]
         sys.exit(rc)
+    if a[0] == "stalls":                      # the last main-loop passes past 80 ms: where their time went (us)
+        d = ask(port, CSTALL, [])
+        K = ["at_ms", "gap", "outside", "pump", "cse_tick", "fixed", "frame"]
+        for r in range(d[0]):
+            v = [sum(d[1 + 5 * (r * len(K) + i) + j] << (7 * j) for j in range(5)) & 0xFFFFFFFF for i in range(len(K))]
+            print("  ".join(f"{k} {x}" for k, x in zip(K, v)))
+        return
     if a[0] == "flash":                       # the flash's use: each slot's sectors (start, copies, slice starts)
         v = []
         for part in range(5):
@@ -111,7 +118,7 @@ def main():
         return
     if a[0] == "dry":                         # the last dry starts (app.c card_dry_log)
         d = ask(port, CDRY, [])
-        K = ["stream", "ms", "dry", "frames", "fmt", "hpk", "h0", "head_n", "base", "hi", "fps", "cap"]
+        K = ["stream", "trk", "ms", "dry", "frames", "fmt", "hpk", "h0", "head_n", "base", "hi", "rd", "fps", "cap"]
         for r in range(d[0]):
             v = [sum(d[1 + 5 * (r * len(K) + i) + j] << (7 * j) for j in range(5)) & 0xFFFFFFFF for i in range(len(K))]
             print("  ".join(f"{k} {x}" for k, x in zip(K, v)))

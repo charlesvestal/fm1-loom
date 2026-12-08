@@ -74,7 +74,10 @@ int app_backup_put(uint32_t obj, const void *src, uint32_t len);
 #define APP_LOOP                                 /* app_loop: the card streams' pump (fm1-base cards cs_pump), every pass */
 int card_streaming(void);                        /* a card sample sounding (app.c) */
 extern uint32_t card_dry_start;                  /* ... its dry frames at starts (app.c) */
-typedef struct { uint8_t stream, fmt, hpk; uint16_t ms; uint32_t dry, frames, h0, head_n, base, hi, fps, cap; } card_dry_t;
+typedef struct { uint8_t stream, fmt, hpk, trk; uint16_t ms; uint32_t dry, frames, h0, head_n, base, hi, rd, fps, cap; } card_dry_t;
+typedef struct { uint32_t gap, out, in[4], ms; } card_stall_t;
+extern card_stall_t card_stall_log[4];
+extern uint32_t card_stall_n;
 extern card_dry_t card_dry_log[8];               /* ... the last eight dry starts */
 extern uint32_t card_dry_n;
 void ck_start(int on);                           /* a test build's read check (app.c, FM1B_SD_CHECK) */

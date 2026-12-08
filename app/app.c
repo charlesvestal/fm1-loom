@@ -190,6 +190,11 @@ void app_ui_init(void)                              /* boot; again after an upda
                                                      * a third of the main loop (six DD4 slices: 270 KB/s, short) */
 uint32_t card_dry_start;                            /* dry frames in a start's first 100 ms (card_stat) */
 card_dry_t card_dry_log[8];                         /* the last dry starts (card_stat dry) */
+/* (measuring) main-loop passes past 80 ms: the gap, the part outside app_loop (screen, keys, the rest), and app_loop's
+ * parts in the pass before (pump, cse_tick, lcard_fixed_tick, clib_tick), us; at ms */
+card_stall_t card_stall_log[4];
+uint32_t card_stall_n;
+static uint32_t card_loop_part[4], card_loop_end, card_frame_us;
 uint32_t card_dry_n;
 static uint32_t cs_frame_ms;                        /* the last frame's time, while streaming */
 #if FM1B_SD_CHECK
@@ -302,6 +307,15 @@ void app_loop(void)
     const uint32_t now = plat_cycles();
     if (card_streaming() && last && now - last > cs_stat.gap_worst)
         cs_stat.gap_worst = now - last;
+    if (last && now - last > 80u * 24000u) {     /* (a pass past 80 ms: where its time went, card_stall_log) */
+        card_stall_t *g = &card_stall_log[card_stall_n++ & 3u];
+        g->gap = (now - last) / 24u;
+        g->out = (now - card_loop_end) / 24u;
+        for (int q = 0; q < 3; q++)
+            g->in[q] = card_loop_part[q] / 24u;
+        g->in[3] = card_frame_us;                /* (the last screen frame's) */
+        g->ms = plat_ms();
+    }
     last = now;
     for (int i = 0; i < NCS; i++) {               /* (the voices' dry frames added up, across their starts) */
         const uint32_t g = smp_cs[i].gen, d = smp_cs[i].dry;
@@ -311,13 +325,17 @@ void app_loop(void)
             t_gen[i] = plat_ms();
         }
         if (d > seen_dry[i]) {
-            if (plat_ms() - t_gen[i] < 100u) {      /* (dry in its first 100 ms: a start the flash had no frames for) */
+            if (plat_ms() - t_gen[i] < 100u)        /* (dry in its first 100 ms: a start the flash had no frames for) */
                 card_dry_start += d - seen_dry[i];
+            {                                       /* (every dry one logged: its track, where it read, how far the
+                                                     * ring had come) */
                 const cs_stream_t *c = &smp_cs[i];
                 const cs_src_t *sr = c->src;
                 card_dry_t *e = &card_dry_log[card_dry_n++ & 7u];
                 e->stream = (uint8_t)i;
-                e->ms = (uint16_t)(plat_ms() - t_gen[i]);
+                e->trk = (uint8_t)(i < NVOICE ? synth_voice_trk(SY, i) + 1 : 100 + i - NVOICE);
+                e->rd = c->rd;
+                e->ms = (uint16_t)(plat_ms() - t_gen[i] < 65535u ? plat_ms() - t_gen[i] : 65535u);
                 e->dry = d - seen_dry[i];
                 e->frames = sr ? sr->frames : 0u;
                 e->fmt = sr ? sr->fmt : 0u;
@@ -334,14 +352,23 @@ void app_loop(void)
         }
     }
     cs_stat.pumps++;
+    uint32_t t0 = plat_cycles(), t1;
     if (plat_sd_state() == 1)
         cs_pump(list, NCS, CS_PUMP_SEC);
+    t1 = plat_cycles();
+    card_loop_part[0] = t1 - t0;
     cse_tick();                                     /* (the slots' slice starts kept as the slice tracks want them) */
 #if FM1B_SD_CHECK
     ck_tick();
 #endif
+    t0 = plat_cycles();
+    card_loop_part[1] = t0 - t1;
     lcard_fixed_tick();                             /* (the factory rows the project uses: their files) */
+    t1 = plat_cycles();
+    card_loop_part[2] = t1 - t0;
     clib_tick();                                    /* (a sample taken in the background: its table entry once in) */
+    card_loop_end = plat_cycles();
+    card_loop_part[3] = card_loop_end - t1;
 }
 /* a card sample sounding (autosave waits: a flash write would hold the pump up and run the streams dry) */
 int card_streaming(void)
@@ -410,6 +437,7 @@ void app_frame(void)
     const uint32_t t0 = plat_cycles();
     ui_frame();
     const uint32_t dt = plat_cycles() - t0;
+    card_frame_us = dt / 24u;
     cs_frame_ms = card_streaming() ? dt / 24000u : 0u;   /* (plat_cycles: 24 MHz) */
     if (card_streaming() && dt > cs_stat.frame_worst)
         cs_stat.frame_worst = dt;
