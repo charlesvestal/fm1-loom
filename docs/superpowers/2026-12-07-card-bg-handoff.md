@@ -147,3 +147,5 @@ Open: the flash page write (~5 ms); an open file (kept-open csc file) breaking a
   background like the lower-rate copies (or by the card samples page), reverse plays it forward, ping-pong switches
   between file and copy with starts kept at both loop ends. Not a backward-reading pump.
 - Declined for now: packing kept-whole samples when the flash is short (would free ~16 of 50 sectors on a full project).
+- Tried and reverted (2026-12-08): sliding tulle's window (rd jumped past what was loaded: grains found nothing, the
+  voice sometimes silent). The rhythmic drops remain; they belong to the spray plan above (fetch places on request).
