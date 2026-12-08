@@ -132,3 +132,18 @@ uses the pending take's place). bg.xy's slice phase starts from the list's end (
 
 On the FM-1 (long1 / pad / float picks while playing): dry for ~2.5 s after a pick, then 0; no xruns, no held erases.
 Open: the flash page write (~5 ms); an open file (kept-open csc file) breaking a take in the simulator, not explained.
+
+## State 2026-12-08 (handoff)
+
+- Pushed branches: fm1-loom `mcard`, fm1-base `card-samples`, felucca-bsp `card-erase-gap`. User approved merging all
+  three to main (fast-forward); the pushes were refused by the push guard's hours and wait. Local, not pushed yet:
+  LOOM-8 608e114 (lib.xy flaky-check fix, re-timed) + e2ac8be (base link), fm1-base 94fc46e (resource region written
+  through RAM: its install failed "a flash write" since LOOM-8's backup buffer is in cache RAM; on main too).
+  Push order: bsp card-erase-gap -> main; base card-samples (with 94fc46e) -> card-samples and main; loom mcard -> mcard
+  and main; re-time with bin/retime_linked.py first, re-point links. Then run release.yml on main by hand, no tag.
+- Verified on the user's FM-1: standard build OK (samples, resources); card build installed for the final test.
+- Open: the sample engine's reverse and ping-pong play forward for card samples (smp_card_run). Plan: (1) kept-whole
+  samples played from flash in any direction (small); (2) long files: a reversed packed copy on the card, made in the
+  background like the lower-rate copies (or by the card samples page), reverse plays it forward, ping-pong switches
+  between file and copy with starts kept at both loop ends. Not a backward-reading pump.
+- Declined for now: packing kept-whole samples when the flash is short (would free ~16 of 50 sectors on a full project).
