@@ -112,9 +112,12 @@ param 6 1 48
 param 6 3 127
 param 6 4 1
 cardload 32 /samples/tone24.wav
-play 6 60 on
-wait 1500
+# (the switch to the packed copy is a background load, its steps paced by the host's clock: under a loaded host it
+# took past 1.5 s, so the note waits for it, 2026-12-08)
+wait 4000
 expect cardpacked 32 1
+play 6 60 on
+wait 300
 expect cardplaying 1
 play 6 60 off
 wait 300
