@@ -1312,8 +1312,17 @@ typedef struct {
     uint8_t dl;                       /* where in the block it starts (a grain begun mid-block) */
     int8_t dir;                       /* forward 1, backwards -1 (reverse) */
     float att;                        /* its window's peak (0.5: the sine-squared; shape moves it toward the start) */
+#if FM1B_SD
     uint16_t rl, rn;                  /* (scat) its release: samples left of rn, begun where its frames ran short */
+#endif
 } tl_grain_t;
+#if FM1B_SD
+#define TL_RN(g) ((g)->rn)
+#define TL_RL(g) ((g)->rl)
+#else
+#define TL_RN(g) 0u                   /* (no card: no releases, and no RAM for them) */
+#define TL_RL(g) 0u
+#endif
 /* a grain's window at phase ph, its peak at att: (4u(1-u))^2 of u, the phase stretched so u = 0.5 at att */
 static inline float tl_win(float ph, float att)
 {
@@ -1510,7 +1519,9 @@ static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t
     g->gr = (1.0f + p) * 0.7071f;
     g->own = v->vi;
     g->dl = 0;
+#if FM1B_SD
     g->rl = g->rn = 0;
+#endif
     g->on = 1;
     return g;
 }
@@ -1595,18 +1606,18 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
             }
         }
 #endif
-        if (g->rn && nb > (int)g->rl)
-            nb = g->rl;
+        if (TL_RN(g) && nb > (int)TL_RL(g))
+            nb = (int)TL_RL(g);
         {   /* its window's power over the block (the level below), at the block's middle; a release's gain in it */
             float ph = g->ph + g->dph * (float)nb * 0.5f, w = ph < 1.0f ? tl_win(ph, g->att) : 0.0f;
-            if (g->rn)
-                w *= ((float)g->rl - 0.5f * (float)nb) / (float)g->rn;
+            if (TL_RN(g))
+                w *= ((float)TL_RL(g) - 0.5f * (float)nb) / (float)TL_RN(g);
             pw += w * w * (float)nb / (float)m;
         }
         n = smp_play(&g->c, sm, &g->pos, &g->fr, g->inc, g->dir, 0, end, tmp + s, nb);
         {
-            const float rinv = g->rn ? 1.0f / (float)g->rn : 0.0f;
-            float rg = g->rn ? (float)g->rl * rinv : 1.0f;
+            const float rinv = TL_RN(g) ? 1.0f / (float)TL_RN(g) : 0.0f;
+            float rg = TL_RN(g) ? (float)TL_RL(g) * rinv : 1.0f;
             for (i = s; i < s + n; i++) {
                 float w = tl_win(g->ph, g->att) * rg, x;
                 x = tmp[i] * w;
@@ -1620,11 +1631,13 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
                 }
             }
         }
+#if FM1B_SD
         if (g->rn) {
             g->rl = (uint16_t)(g->rl > (uint32_t)n ? g->rl - (uint32_t)n : 0u);
             if (!g->rl)
                 g->on = 0;
         }
+#endif
         if (n < nb)                              /* (the sample's end) */
             g->on = 0;
     }
