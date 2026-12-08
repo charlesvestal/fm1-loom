@@ -1539,26 +1539,29 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
 #if FM1B_SD
     if (cw && !cw->scat)
         tl_card_rd(v, cw->back);
-    if (cw && cw->scat) {                        /* (the places its grains read now: kept in the stream's cache) */
+    if (cw && cw->scat) {                        /* (the tiles its grains will still read, and the place asked for:
+                                                  * marked read now, so the pump replaces others) */
         cs_stream_t *st = &smp_cs[v->vi % NVOICE];
-        uint8_t nk = 0;
-        for (int q = 0; q < TL_POOL && nk < 7u; q++) {
-            const tl_grain_t *g = &tl_mem[q];
-            if (!g->on || g->own != v->vi)
-                continue;
-            const float left = (1.0f - g->ph) / fm_maxf(g->dph, 1e-6f) * g->inc + 2.0f * SMP_WIN;
-            const float lo = g->dir < 0 ? (float)g->pos - left : (float)g->pos - (float)SMP_WIN,
-                        hi = g->dir < 0 ? (float)g->pos + (float)SMP_WIN : (float)g->pos + left;
-            st->keep_lo[nk] = lo > 0.0f ? (uint32_t)lo : 0u;
-            st->keep_hi[nk] = (uint32_t)hi;
-            nk++;
+        if (st->ring && st->cap > 1u) {
+            cs_tiles_t *t = cs_tiles(st);
+            const uint32_t ns = st->cap;
+            for (int q = 0; q < TL_POOL; q++) {
+                const tl_grain_t *g = &tl_mem[q];
+                if (!g->on || g->own != v->vi)
+                    continue;
+                const float left = (1.0f - g->ph) / fm_maxf(g->dph, 1e-6f) * g->inc + (float)SMP_WIN;
+                const float lo = g->dir < 0 ? (float)g->pos - left : (float)g->pos - (float)SMP_WIN,
+                            hi = g->dir < 0 ? (float)g->pos + (float)SMP_WIN : (float)g->pos + left;
+                const uint32_t a = lo > 0.0f ? (uint32_t)lo : 0u, b = (uint32_t)hi;
+                for (uint32_t r = 0; r < ns; r++)
+                    if (t->n[r] && t->L0[r] < b && t->L0[r] + t->n[r] > a)
+                        t->use[r] = t->clk;
+            }
+            if (st->sw_n)
+                for (uint32_t r = 0; r < ns; r++)
+                    if (t->n[r] && t->L0[r] < st->sw_at + st->sw_n && t->L0[r] + t->n[r] > st->sw_at)
+                        t->use[r] = t->clk;
         }
-        if (st->sw_n) {                          /* (and the place asked for) */
-            st->keep_lo[nk] = st->sw_at;
-            st->keep_hi[nk] = st->sw_at + st->sw_n;
-            nk++;
-        }
-        st->nkeep = nk;
     }
 #endif
     v->o[1] += c->ex[7] * (float)m;              /* the scan */
