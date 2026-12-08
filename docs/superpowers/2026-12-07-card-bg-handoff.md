@@ -149,3 +149,11 @@ Open: the flash page write (~5 ms); an open file (kept-open csc file) breaking a
 - Declined for now: packing kept-whole samples when the flash is short (would free ~16 of 50 sectors on a full project).
 - Tried and reverted (2026-12-08): sliding tulle's window (rd jumped past what was loaded: grains found nothing, the
   voice sometimes silent). The rhythmic drops remain; they belong to the spray plan above (fetch places on request).
+- Tulle scatter (2026-12-08, local commits up to the one after cfc1bed; on the user's FM-1, no crashes since the fix):
+  a DD4 tulle stream is a cache of places (fm1-base `scat`, card.c scat_fill, tiles replaced by last read, tiles.use/clk);
+  grains ask for their place (sw_at/sw_n, one outstanding a voice) and meanwhile start from a place already in
+  (synth.c tl_cached). Open: (1) clicks: card.xy's tulle part still has one tile (448 frames) dry, not the
+  choose-and-write race (fixed under one lock, still 448); look at a fallback grain's first block (SMP_WIN back?) or a
+  reverse grain's range; (2) "doesn't feel granular": one fetch outstanding a voice, 31 tiles (~0.3 s stereo) of
+  variety; allow 2-4 asks queued and bigger tiles/ring for tulle; (3) several notes on one file share nothing: share
+  fetched sectors across a file's scat streams, and let fallbacks use other notes' places.
