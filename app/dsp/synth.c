@@ -1374,6 +1374,16 @@ static inline int tl_free(const tl_grain_t *g)   /* a grain no voice plays (its 
     o = tl_voices ? &tl_voices[g->own % NVOICE] : 0;
     return o && (o->engine != EG_TULLE || o->amp.stage == ENV_OFF);
 }
+#if FM1B_SD
+/* (scat) another note's grain reads stream i (a voice's): its cache kept meanwhile (cs_rings) */
+static int tl_reading(int i)
+{
+    for (int k = 0; k < TL_POOL; k++)
+        if (tl_mem[k].on && tl_mem[k].c.st == (uint8_t)(i + 1) && tl_mem[k].own != (uint8_t)i && !tl_free(&tl_mem[k]))
+            return 1;
+    return 0;
+}
+#endif
 /* the grains a voice may take: its slot's range of the pool, only. The two cores render voices at once, so no voice
  * reaches into another's range (a note borrowing an empty slot's range raced a note starting in it on the other core:
  * both took one grain, its decode window written by both: the FM-1 crashed in the decoder, 2026-11-23) */
@@ -1493,8 +1503,8 @@ static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t
             }
             const float x = tl_cached(vi, fs, lead, &v->rng, &f);   /* (meanwhile a grain from a place already in:
                                                   * the density kept, not one grain a fetch, 2026-12-08) */
-            if (x < back)                        /* (none; or backwards, its stretch would begin before the
-                                                  * sample's start: not from there) */
+            if (x < back || x - back + span > c->ex[1] - 1.0f)   /* (none; or its stretch would begin before the
+                                                  * sample's start or end past its end: cut there, a click) */
                 return 0;
             at = x - back;
         }
@@ -2367,9 +2377,13 @@ static void cs_rings(synth_t *s, int late)
         voice_t *v = i < NVOICE ? &s->v[i] : 0;
         cs_stream_t *st = &smp_cs[i];
         int want;
-        if (v)
+        if (v) {
             want = st->src && (v->engine == EG_SAMPLE || v->engine == EG_SLICE || v->engine == EG_TULLE) &&
                    (v->amp.stage != ENV_OFF || v->steal_phase != 0);
+            if (!want && st->src && st->scat)    /* (a tulle note's cache kept while another note's grains read it:
+                                                  * let go, they were cut, a click, 2026-12-08) */
+                want = tl_reading(i);
+        }
         else {                                   /* (a kit's: while a voice played from it since the last block) */
             want = st->src && cs_kit_live[i - NVOICE];
             cs_kit_live[i - NVOICE] = 0;
