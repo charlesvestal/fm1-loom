@@ -1301,6 +1301,7 @@ extern cs_stream_t smp_cs[NCS];
 #else
 typedef struct { uint32_t lo, hi, win, back; uint8_t scat; } tl_cw_t;
 #endif
+#define TL_REL 256                        /* (scat) a release's length at most where a grain's frames run short */
 typedef struct {
     smp_cache_t c;
     int32_t pos;                      /* where it reads (a whole sample) */
@@ -1311,6 +1312,7 @@ typedef struct {
     uint8_t dl;                       /* where in the block it starts (a grain begun mid-block) */
     int8_t dir;                       /* forward 1, backwards -1 (reverse) */
     float att;                        /* its window's peak (0.5: the sine-squared; shape moves it toward the start) */
+    uint16_t rl, rn;                  /* (scat) its release: samples left of rn, begun where its frames ran short */
 } tl_grain_t;
 /* a grain's window at phase ph, its peak at att: (4u(1-u))^2 of u, the phase stretched so u = 0.5 at att */
 static inline float tl_win(float ph, float att)
@@ -1503,6 +1505,7 @@ static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t
     g->gr = (1.0f + p) * 0.7071f;
     g->own = v->vi;
     g->dl = 0;
+    g->rl = g->rn = 0;
     g->on = 1;
     return g;
 }
@@ -1568,45 +1571,56 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
             continue;
         s = g->dl < m ? g->dl : m;
         g->dl = 0;
-        {   /* its window's power over the block (the level below), at the block's middle */
-            float ph = g->ph + g->dph * (float)(m - s) * 0.5f, w = ph < 1.0f ? tl_win(ph, g->att) : 0.0f;
-            pw += w * w * (float)(m - s) / (float)m;
-        }
-        int fade = 0;                            /* (scat: the samples left before its frames run out, faded to them) */
+        int nb = m - s;                          /* (the samples it plays this block) */
 #if FM1B_SD
-        if (cw && cw->scat) {
+        if (cw && cw->scat && !g->rn) {          /* (scat: its frames short of this block and 6 ms more: a release
+                                                  * over what is there, not a cut, 2026-12-08 clicks) */
             cs_stream_t *gs = &smp_cs[(g->c.st ? g->c.st - 1u : v->vi) % NVOICE];
-            const uint32_t want = (uint32_t)((float)(m - s) * g->inc) + 2u * SMP_WIN + 2u;
+            const uint32_t want = (uint32_t)((float)(m - s + TL_REL) * g->inc) + 2u * SMP_WIN + 2u;
             const uint32_t run = g->pos < 0 || !tl_scat_ok(gs, smp_cs[v->vi % NVOICE].src) ? 0u   /* (its note's stream gone) */
                                  : cs_scat_run(gs, (uint32_t)g->pos, g->dir, want);
             if (run < want) {
                 const float can = (float)(run > 2u * SMP_WIN + 2u ? run - 2u * SMP_WIN - 2u : 0u) / fm_maxf(g->inc, 1e-3f);
-                fade = can < 1.0f ? 1 : (int)can;
-                if (fade > m - s)
-                    fade = 0;
+                const int r = can > 60000.0f ? 60000 : (int)can;
+                if (r < 1) {                     /* (nothing there: no read) */
+                    g->on = 0;
+                    continue;
+                }
+                g->rl = g->rn = (uint16_t)r;
             }
         }
 #endif
-        n = fade == 1 ? 0                        /* (nothing there: no read) */
-            : smp_play(&g->c, sm, &g->pos, &g->fr, g->inc, g->dir, 0, end, tmp + s, fade ? fade : m - s);
-        if (fade) {                              /* (a ramp to nothing over what is there, then the grain ends) */
-            for (i = 0; i < n; i++)
-                tmp[s + i] *= 1.0f - (float)(i + 1) / (float)fade;
-            for (i = s + n; i < m; i++)
-                tmp[i] = 0.0f;
+        if (g->rn && nb > (int)g->rl)
+            nb = g->rl;
+        {   /* its window's power over the block (the level below), at the block's middle; a release's gain in it */
+            float ph = g->ph + g->dph * (float)nb * 0.5f, w = ph < 1.0f ? tl_win(ph, g->att) : 0.0f;
+            if (g->rn)
+                w *= ((float)g->rl - 0.5f * (float)nb) / (float)g->rn;
+            pw += w * w * (float)nb / (float)m;
         }
-        for (i = s; i < s + n; i++) {
-            float w = tl_win(g->ph, g->att), x;
-            x = tmp[i] * w;
-            xl[i] += x * g->gl;
-            xr[i] += x * g->gr;
-            g->ph += g->dph;
-            if (g->ph >= 1.0f) {
-                g->on = 0;
-                break;
+        n = smp_play(&g->c, sm, &g->pos, &g->fr, g->inc, g->dir, 0, end, tmp + s, nb);
+        {
+            const float rinv = g->rn ? 1.0f / (float)g->rn : 0.0f;
+            float rg = g->rn ? (float)g->rl * rinv : 1.0f;
+            for (i = s; i < s + n; i++) {
+                float w = tl_win(g->ph, g->att) * rg, x;
+                x = tmp[i] * w;
+                xl[i] += x * g->gl;
+                xr[i] += x * g->gr;
+                rg -= rinv;
+                g->ph += g->dph;
+                if (g->ph >= 1.0f) {
+                    g->on = 0;
+                    break;
+                }
             }
         }
-        if (n < m - s || fade)                   /* (the sample's end; its frames out) */
+        if (g->rn) {
+            g->rl = (uint16_t)(g->rl > (uint32_t)n ? g->rl - (uint32_t)n : 0u);
+            if (!g->rl)
+                g->on = 0;
+        }
+        if (n < nb)                              /* (the sample's end) */
             g->on = 0;
     }
     if (pw > 1.0f) {                             /* the level: steady however the windows overlap (their power over
