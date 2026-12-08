@@ -140,7 +140,9 @@ int app_card_cuts(int j, uint32_t *a, int max)
         const float n = (float)sm->n, s0 = fm_floorf(fm_minf((float)p[TP_E2] * (1.0f / 127.0f), 0.99f) * n);
         if (p[TP_E4] == SM_REVERSE) {
             const float s1 = fm_minf(s0 + fm_maxf(fm_floorf((float)p[TP_E3] * (1.0f / 127.0f) * (n - s0) + 0.5f), 32.0f), n),
-                        back = (float)sm->rate * 0.08f;   /* (a start's length, 80 ms, before the end) */
+                        back = (float)sm->rate * 0.08f - 64.0f;   /* (a start's length, 80 ms, before the end, less two
+                                                  * of its 32-frame steps: its start is rounded down to one, and it must
+                                                  * reach the end, 2026-12-08) */
             a[na++] = (uint32_t)(s1 > back ? s1 - back : 0.0f);
         } else if (s0 > 0.0f)
             a[na++] = (uint32_t)s0;

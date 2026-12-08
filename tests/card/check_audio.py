@@ -33,6 +33,15 @@ def level(path, t0, t1, blk=256):
     e = np.sqrt((seg[:len(seg) // blk * blk].reshape(-1, blk) ** 2).mean(1))
     return 20 * np.log10(e + 1e-9)
 
+def backward(path, t1):
+    # reverse / ping-pong: sounds within 30 ms of the key and steadily to t1 (one channel: both alike; 46 ms blocks, the
+    # file's two tones beat in one channel)
+    early, late = level(path, 0.0, 0.03), level(path, 0.05, t1, 2048)
+    ok = early.max() > -60 and late.min() > -60 and late.max() - late.min() < 3.0
+    print('%s %s: start %.1f dB, 0.05 .. %.1f s %.1f .. %.1f dB (backwards)' % ('  ok' if ok else 'FAIL', path,
+          early.max(), t1, late.min(), late.max()))
+    return ok
+
 def kit(path, whole):
     # the hit sounds from 0.1 to 0.7 s steadily (kept whole, or streamed), or only at its start (its start alone: 25 dB
     # down after, the key's sends ringing)
@@ -57,6 +66,7 @@ if sys.argv[2:] == ['--factory']:          # (factory.xy's: the piano row from i
     print('%s %s: 0.05 .. 1.4 s level %.1f .. %.1f dB' % ('  ok' if ok else 'FAIL', d + '/card_factory.wav', lv.min(), lv.max()))
     sys.exit(0 if ok else 1)
 ok = check(d + '/card_pad.wav', 0.1, 2.9) & check(d + '/card_loop.wav', 0.1, 2.0) & check(d + '/card_dd4.wav', 0.1, 2.9)
+ok &= backward(d + '/card_rev.wav', 1.9) & backward(d + '/card_pp.wav', 3.9)
 ok &= kit(d + '/card_kit.wav', True) & kit(d + '/card_kit16.wav', True) & kit_from(d + '/card_kit16b.wav')
 
 def slices(path, t1):

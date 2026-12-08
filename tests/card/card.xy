@@ -62,6 +62,26 @@ key w0 up
 wait 200
 wavstop
 expect carddry 0
+# backwards (reverse, ping-pong) the packed copy plays by the flash engine's reader over a scattered stream, mono:
+# reversed, the region's end is kept in flash (a slice start, app_card_cuts) and the note starts from it at once
+param 3 4 2
+wait 3000
+wav card_rev.wav
+key w0 down
+wait 2000
+key w0 up
+wait 200
+wavstop
+expect carddry 0
+param 3 4 3
+wav card_pp.wav
+key w0 down
+wait 4000
+key w0 up
+wait 200
+wavstop
+expect carddry 0
+param 3 4 0
 # the slots survive a restart (the flash read again), and the card read again finds the same files
 cardscan
 expect cardslot 1 0
