@@ -1393,7 +1393,7 @@ static float tl_cached(int own, const cs_src_t *fs, float span, uint32_t *rng, i
     for (int j = 0; j < NVOICE; j++)             /* (the notes on the file: its own and the others) */
         if (tl_scat_ok(&smp_cs[j], fs))
             on[non++] = (int8_t)j;
-    for (int k = 0; k < 6 && non; k++) {
+    for (int k = 0; k < 16 && non; k++) {     /* (the cache in short runs while grains stream: more tries) */
         const int j = k & 1 ? on[xs(rng) % (uint32_t)non] : own;   /* (its own every other try) */
         cs_stream_t *st = &smp_cs[j];
         if (!tl_scat_ok(st, fs))
@@ -1431,7 +1431,9 @@ static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t
     span = c->ex[3] * g->inc + 2.0f;             /* the sample it reads */
     if (cw)                                      /* (and a window more: its reader may fetch the next) */
         span += 2.0f * SMP_WIN;
-    if (cw && span > 0.75f * (float)cw->win) {   /* (a card sample: no longer than 3/4 of the window) */
+    g->dir = (int8_t)(c->ex[17] > 0.0f && (float)(xs(&v->rng) >> 8) * (1.0f / 16777216.0f) < c->ex[17] ? -1 : 1);
+    if (cw && !cw->scat && span > 0.75f * (float)cw->win) {   /* (a card sample: no longer than 3/4 of the window;
+                                                  * scattered, it streams as it plays: any length) */
         span = 0.75f * (float)cw->win;
         len = (span - 2.0f - 2.0f * SMP_WIN) / g->inc;
     }
@@ -1451,33 +1453,34 @@ static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t
         const int vi = v->vi % NVOICE;
         cs_stream_t *st = &smp_cs[vi];
         const cs_src_t *fs = st->src;
+        /* (only its first frames needed to start: the rest streams in as it plays, tl_run's list) */
+        const float lead = fm_minf(span, 2.0f * (float)fs->fps + 2.0f * SMP_WIN + 2.0f);
+        const float back = g->dir < 0 ? span - lead : 0.0f;   /* (backwards: its first frames are its stretch's end) */
         int f;
         if (has_pend[vi]) {
             at = pend[vi];
             if (at + span > c->ex[1] - 1.0f)
                 at = fm_maxf(c->ex[1] - 1.0f - span, 0.0f);
-            if ((f = tl_scat_find(vi, fs, (uint32_t)at, (uint32_t)span)) < 0) {
-                if (++tries[vi] > 64u)           /* (never came: another place) */
-                    has_pend[vi] = 0;
-                else if (!st->sw_n) {
-                    st->sw_at = (uint32_t)at;
-                    st->sw_n = (uint32_t)span;
-                }
-                at = tl_cached(vi, fs, span, &v->rng, &f);   /* (meanwhile a grain from a place already in: the
-                                                      * density kept, not one grain a fetch, 2026-12-08) */
-                if (at < 0.0f)
-                    return 0;
-            } else
+        }
+        if ((f = tl_scat_find(vi, fs, (uint32_t)(at + back), (uint32_t)lead)) >= 0)
+            has_pend[vi] = 0;
+        else {
+            if (!has_pend[vi]) {
+                pend[vi] = at;
+                has_pend[vi] = 1;
+                tries[vi] = 0;
+            } else if (++tries[vi] > 64u)        /* (never came: another place) */
                 has_pend[vi] = 0;
-        } else if ((f = tl_scat_find(vi, fs, (uint32_t)at, (uint32_t)span)) < 0) {
-            pend[vi] = at;
-            has_pend[vi] = 1;
-            tries[vi] = 0;
-            st->sw_at = (uint32_t)at;
-            st->sw_n = (uint32_t)span;
-            at = tl_cached(vi, fs, span, &v->rng, &f);
-            if (at < 0.0f)
+            if (has_pend[vi] && !st->sw_n) {
+                st->sw_at = (uint32_t)(at + back);
+                st->sw_n = (uint32_t)lead;
+            }
+            const float x = tl_cached(vi, fs, lead, &v->rng, &f);   /* (meanwhile a grain from a place already in:
+                                                  * the density kept, not one grain a fetch, 2026-12-08) */
+            if (x < back)                        /* (none; or backwards, its stretch would begin before the
+                                                  * sample's start: not from there) */
                 return 0;
+            at = x - back;
         }
         sfrom = f;
     }
@@ -1488,7 +1491,6 @@ static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t
         g->c.st = (uint8_t)((sfrom >= 0 ? sfrom : v->vi % NVOICE) + 1);   /* (its windows from the voice's stream,
                                                   * or another note's on the file holding its place: smp_fill) */
 #endif
-    g->dir = (int8_t)(c->ex[17] > 0.0f && (float)(xs(&v->rng) >> 8) * (1.0f / 16777216.0f) < c->ex[17] ? -1 : 1);
     g->att = 0.5f - 0.47f * c->ex[16];          /* shape: the peak from the middle to 3 % in (a pluck) */
     if (g->dir < 0)                              /* (backwards: from the stretch's end) */
         at += span - 2.0f;
@@ -1585,7 +1587,8 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
             }
         }
 #endif
-        n = smp_play(&g->c, sm, &g->pos, &g->fr, g->inc, g->dir, 0, end, tmp + s, fade ? fade : m - s);
+        n = fade == 1 ? 0                        /* (nothing there: no read) */
+            : smp_play(&g->c, sm, &g->pos, &g->fr, g->inc, g->dir, 0, end, tmp + s, fade ? fade : m - s);
         if (fade) {                              /* (a ramp to nothing over what is there, then the grain ends) */
             for (i = 0; i < n; i++)
                 tmp[s + i] *= 1.0f - (float)(i + 1) / (float)fade;
@@ -1624,18 +1627,29 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
             cs_tiles_t *t = cs_tiles(st);
             const uint32_t ns = st->cap;
             const uint16_t mk = t->clk;   /* (once: the pump may move it meanwhile, on the other core) */
+            uint32_t nrq = 0;
             for (int q = 0; q < TL_POOL; q++) {  /* (every grain reading this stream: any note's) */
                 const tl_grain_t *g = &tl_mem[q];
                 if (!g->on || g->c.st != (uint8_t)(v->vi % NVOICE + 1u))
                     continue;
-                const float left = (1.0f - g->ph) / fm_maxf(g->dph, 1e-6f) * g->inc + (float)SMP_WIN;
-                const float lo = g->dir < 0 ? (float)g->pos - left : (float)g->pos - (float)SMP_WIN,
-                            hi = g->dir < 0 ? (float)g->pos + (float)SMP_WIN : (float)g->pos + left;
+                const float fps = (float)st->src->fps;
+                const float left = (1.0f - g->ph) / fm_maxf(g->dph, 1e-6f) * g->inc + (float)SMP_WIN,
+                            ah = fm_minf(left, (4.0f + fm_floorf(g->inc)) * fps);   /* (what it reads next: kept,
+                                                  * and asked for; tiles further on may go, and come again) */
+                const float lo = g->dir < 0 ? (float)g->pos - ah : (float)g->pos - (float)SMP_WIN,
+                            hi = g->dir < 0 ? (float)g->pos + (float)SMP_WIN : (float)g->pos + ah;
                 const uint32_t a = lo > 0.0f ? (uint32_t)lo : 0u, b = (uint32_t)hi;
                 for (uint32_t r = 0; r < ns; r++)
                     if (t->n[r] && t->L0[r] < b && t->L0[r] + t->n[r] > a)
                         t->use[r] = mk;
+                if (nrq < 8u && b > a && !cs_scat_has(st, a, b - a)) {
+                    const uint32_t s0 = a / st->src->fps, s1 = (b - 1u) / st->src->fps;
+                    t->rq_sec[nrq] = s0;
+                    t->rq_n[nrq] = (uint8_t)(s1 - s0 + 1u > 255u ? 255u : s1 - s0 + 1u);
+                    nrq++;
+                }
             }
+            t->nrq = (uint8_t)nrq;               /* (the grains' next sectors: the pump reads these first) */
             if (st->sw_n)
                 for (uint32_t r = 0; r < ns; r++)
                     if (t->n[r] && t->L0[r] < st->sw_at + st->sw_n && t->L0[r] + t->n[r] > st->sw_at)
