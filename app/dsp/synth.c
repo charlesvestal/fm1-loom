@@ -1367,6 +1367,22 @@ static unsigned tl_ranges(const voice_t *v)
 {
     return 1u << v->tws;
 }
+#if FM1B_SD
+/* (scat) a place already in st's cache that holds span frames: a tile's start picked at random, or -1 */
+static float tl_cached(cs_stream_t *st, float span, uint32_t *rng)
+{
+    if (!st->ring || st->cap < 2u)
+        return -1.0f;
+    const cs_tiles_t *t = cs_tiles(st);
+    const uint32_t ns = st->wq < st->cap ? st->wq : st->cap;
+    for (int k = 0; k < 4 && ns; k++) {
+        const uint32_t r = xs(rng) % ns;
+        if (t->n[r] && cs_scat_has(st, t->L0[r], (uint32_t)span))
+            return (float)t->L0[r];
+    }
+    return -1.0f;
+}
+#endif
 static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t *cw)
 {
     const cfg_t *c = &v->c;
@@ -1413,16 +1429,21 @@ static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t
                     st->sw_at = (uint32_t)at;
                     st->sw_n = (uint32_t)span;
                 }
-                return 0;
-            }
-            has_pend[vi] = 0;
+                at = tl_cached(st, span, &v->rng);   /* (meanwhile a grain from a place already in: the density kept,
+                                                      * not one grain a fetch, 2026-12-08) */
+                if (at < 0.0f)
+                    return 0;
+            } else
+                has_pend[vi] = 0;
         } else if (!cs_scat_has(st, (uint32_t)at, (uint32_t)span)) {
             pend[vi] = at;
             has_pend[vi] = 1;
             tries[vi] = 0;
             st->sw_at = (uint32_t)at;
             st->sw_n = (uint32_t)span;
-            return 0;
+            at = tl_cached(st, span, &v->rng);
+            if (at < 0.0f)
+                return 0;
         }
     }
 #endif
