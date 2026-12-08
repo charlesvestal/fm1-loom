@@ -184,13 +184,6 @@ void app_ui_init(void)                              /* boot; again after an upda
                                                      * (100 until 2026-12-08: 5.5 frames a second; 33 after the night's
                                                      * fixes: 20 a second, the user's project still clean) */
 #endif
-#ifndef CS_SCREEN_PLAY_MS
-#define CS_SCREEN_PLAY_MS 250u                      /* ... and this often while keys are played (CS_PLAY_MS since the last
-                                                     * change): a key's note starting during a frame waits for its end
-                                                     * (2026-12-06, keys mashed on a slice track: frames of 30 ms, starts
-                                                     * of 40; the user chose fewer frames) */
-#endif
-#define CS_PLAY_MS 300u
 #ifndef CS_SCREEN_SHARE
 #define CS_SCREEN_SHARE 2u                          /* ... and at least this many times the last frame's time apart: under
                                                      * a heavy render a frame takes 70 ms, and ten a second left the card
@@ -426,7 +419,9 @@ void app_frame(void)
             for (int i = 0; i < NCS; i++)
                 list[i] = &smp_cs[i];
         const uint32_t now = plat_ms();
-        uint32_t every = now - ui_input_ms() < CS_PLAY_MS ? CS_SCREEN_PLAY_MS : CS_SCREEN_EVERY_MS;
+        uint32_t every = CS_SCREEN_EVERY_MS;   /* (keys played as MIDI: the tick plays them at once, the streams
+                                                  * refilled between a frame's strips; slower while keys were played
+                                                  * until 2026-12-08) */
         if (every < CS_SCREEN_SHARE * cs_frame_ms)
             every = CS_SCREEN_SHARE * cs_frame_ms;
         if (card_streaming() && now - drawn < every) {
