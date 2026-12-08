@@ -159,6 +159,32 @@ int app_card_cuts(int j, uint32_t *a, int max)
     return na;
 }
 
+/* a card sample's outline for the pictures when its copies are not in the flash (no room for them: the outline is
+ * kept with them, cs_mips_outline): read once from the half copy's file on the card, which holds it at CS_OL_AT
+ * (card.h), and kept in RAM for one sample; 0 while there is none (the picture then shows its start alone).
+ * Main loop only (the pages): one 480-byte read when another sample is asked for */
+static struct { int16_t j; uint32_t seq; uint8_t ok; int8_t ol[2 * CS_OL_N]; } lc_ol = {-1, 0, 0, {0}};
+const int8_t *lcard_outline(int j)
+{
+    const cs_ent_t *e = j >= 0 && j < CS_NSLOT ? cse_slot[j] : 0;
+    char p[64];
+    FIL f;
+    UINT got = 0;
+    if (!e)
+        return 0;
+    if (lc_ol.j == j && lc_ol.seq == e->seq)
+        return lc_ol.ok ? lc_ol.ol : 0;
+    lc_ol.j = (int16_t)j;
+    lc_ol.seq = e->seq;
+    lc_ol.ok = 0;
+    if (plat_sd_state() == 1 && !pack_path(e->path, CSP_HALF, p) && f_open(&f, p, FA_READ) == FR_OK) {
+        lc_ol.ok = f_lseek(&f, CS_OL_AT) == FR_OK && f_read(&f, lc_ol.ol, sizeof lc_ol.ol, &got) == FR_OK &&
+                   got == sizeof lc_ol.ol;
+        f_close(&f);
+    }
+    return lc_ol.ok ? lc_ol.ol : 0;
+}
+
 /* ---- the factory rows: their files loaded while the project uses them ---- */
 #define LC_FACT_DIR CS_DIR "/FACTORY/"
 static uint32_t lc_seen;                          /* plat_ms() of the last look */

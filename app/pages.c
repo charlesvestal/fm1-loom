@@ -5431,6 +5431,8 @@ static void smp_columns(int idx, const smp_t *sm, int vw, int vx)   /* SLV_W col
         const cs_mips_t *m = (const cs_mips_t *)smp_card_mips_of(idx - smp_factory());
         if (m && m->hseq == ((const cs_ent_t *)(const void *)sm->adp2)->seq)
             ol = cs_mips_outline(m);
+        else if (((const cs_ent_t *)(const void *)sm->adp2)->head_n < sm->n)
+            ol = lcard_outline(idx - smp_factory());   /* (its copies not in the flash: the outline from the card) */
     }
     const float olk = (float)CS_OL_N / (float)sm->n;
     gen ^= ol ? 0x80000000u : 0u;               /* (its outline come since: drawn again) */
