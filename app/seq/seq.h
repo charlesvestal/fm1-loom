@@ -221,6 +221,8 @@ typedef struct {                      /* a player (per track; the arp's clock ru
     uint16_t drums_down;              /* a drum track: bit sound = its key is down (released through drum_off) */
     uint8_t type_seen, latch_seen;    /* TP_PLAYER and TP_P4 last seen: a change lets the old player's notes go */
     uint8_t quiet;                    /* the last key came in over MIDI: what the player plays from it is not sent */
+    uint8_t pedal;                    /* the sustain pedal down (MIDI CC 64 on the track's channel): keys let go keep
+                                       * their notes (a direct player's in held[], an arp's stay in it) till it is up */
     volatile uint8_t arp_chords;      /* the arp's KEYS (the UI's): 1 = each key gives it the strum's chord on that key
                                        * (chord_at: in the conductor's key and scale), not its one note (#50) */
     uint8_t sq[SN], nsq;              /* arp: the step's notes, held with the keys for the step's length */
@@ -388,6 +390,9 @@ void seq_key(seq_t *s, int trk, int note, int on, int vel);
  * what a player makes of it: a DAW monitoring the FM-1 would loop) */
 void seq_key_midi(seq_t *s, int trk, int note, int on, int vel);
 void seq_key_all_off(seq_t *s, int trk);
+/* the sustain pedal (MIDI CC 64) on trk: down, keys let go on a synth track keep sounding, and a recorded note lasts,
+ * till it comes up (a kit's keys as before) */
+void seq_pedal(seq_t *s, int trk, int on);
 /* the keys held on trk let go as if lifted (a track left, a USB keyboard gone): a held arp plays on */
 void seq_keys_let_go(seq_t *s, int trk);
 /* ALL NOTES OFF's last word: an off for every MIDI note still on out there (after the tracks' seq_key_all_off) */

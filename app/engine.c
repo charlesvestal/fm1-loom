@@ -1026,6 +1026,11 @@ static void midi_in(uint32_t pkt)
                                                      * key_midi: step record, chord mode, the notes a step writes) */
                 ccq_put(pkt);
         }
+    } else if (ty == 0xB0 && d1 == 64) {            /* the sustain pedal: the tracks on its channel, as notes */
+        int m = engine_ch_tracks(ch);
+        for (int t = 0; t < NTRK; t++)
+            if (m >> t & 1)
+                seq_pedal(&seq, t, d2 >= 64);
     } else if (ty == 0xB0 || ty == 0xC0) {          /* CCs and Program Change: the main loop's (midicc.c) */
         ccq_put(pkt);
     } else if (ty == 0xE0) {                        /* pitch bend: +-2 semitones onto the tracks' bend */
