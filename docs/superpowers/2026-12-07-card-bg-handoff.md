@@ -176,3 +176,4 @@ Open: the flash page write (~5 ms); an open file (kept-open csc file) breaking a
   reversed note right after switching may start late; long 16-bit files unpacked play forward only. Open questions to
   the user: 0.26?, card build marked beta?, the tulle and SWITCH SCENES lines.
 - Not done: a pedal from the FM-1's own keys (MIDI only, as asked); a stray base/midi_out.txt (untracked, a test's).
+- 2026-12-08 evening: USB audio dropouts on loads/saves fixed in the card build (bsp 7d4c772, base 9b43d0e, LOOM-8 1ee8df3): the FM-1 drops a USB packet past ~0.3 ms with interrupts off; flash windows 200 us, store + data writes windowed (updates not), card copy a sector a lock. The standard build still drops on saves (no sliced erase: no RAM). bsp's commit must be re-timed and pushed with the rest.
