@@ -1623,6 +1623,7 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
         if (st->ring && st->cap > 1u) {
             cs_tiles_t *t = cs_tiles(st);
             const uint32_t ns = st->cap;
+            const uint16_t mk = t->clk;   /* (once: the pump may move it meanwhile, on the other core) */
             for (int q = 0; q < TL_POOL; q++) {  /* (every grain reading this stream: any note's) */
                 const tl_grain_t *g = &tl_mem[q];
                 if (!g->on || g->c.st != (uint8_t)(v->vi % NVOICE + 1u))
@@ -1633,12 +1634,16 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
                 const uint32_t a = lo > 0.0f ? (uint32_t)lo : 0u, b = (uint32_t)hi;
                 for (uint32_t r = 0; r < ns; r++)
                     if (t->n[r] && t->L0[r] < b && t->L0[r] + t->n[r] > a)
-                        t->use[r] = t->clk;
+                        t->use[r] = mk;
             }
             if (st->sw_n)
                 for (uint32_t r = 0; r < ns; r++)
                     if (t->n[r] && t->L0[r] < st->sw_at + st->sw_n && t->L0[r] + t->n[r] > st->sw_at)
-                        t->use[r] = t->clk;
+                        t->use[r] = mk;
+            for (uint32_t r = 0; r < ns; r++)    /* (long unread: kept within reach of the 16-bit clock) */
+                if ((int16_t)(uint16_t)(mk - t->use[r]) > 8000)
+                    t->use[r] = (uint16_t)(mk - 8000u);
+            t->mk = mk;                          /* (the pass done: tiles not marked now may be replaced) */
         }
     }
 #endif
