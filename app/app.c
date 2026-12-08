@@ -300,6 +300,14 @@ static void ck_tick(void)
 }
 #endif
 static cs_stream_t *card_list[NCS];
+/* (fm1-base gfx.c, after each strip of a frame) a stream short of frames refilled before the next strip: a frame of
+ * 50 ms (keys played: lights, steps) held every read off for all of it, and new notes started dry (2026-12-08) */
+#define CS_STRIP_LEAD 0.06f
+void app_blit_gap(void)
+{
+    if (card_list[0] && plat_sd_state() == 1 && card_streaming() && cs_lead(card_list, NCS, CS_STRIP_LEAD) < 0.0f)
+        cs_pump(card_list, NCS, 4u);
+}
 static void card_gap_pump(void)                  /* (in a flash erase's pauses: the streams' rings kept up) */
 {
     if (plat_sd_state() == 1)

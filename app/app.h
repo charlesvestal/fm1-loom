@@ -71,6 +71,9 @@ void lproj_mount(void);                          /* the card read: its projects 
 int app_backup_get(uint32_t obj, uint32_t *len, uint32_t *crc);
 int app_backup_read(uint32_t obj, uint32_t off, void *dst, uint32_t n);
 int app_backup_put(uint32_t obj, const void *src, uint32_t len);
+#if LOOM_CARD
+#define APP_BLIT_GAP                             /* app_blit_gap: the card streams refilled between a frame's strips */
+#endif
 #define APP_LOOP                                 /* app_loop: the card streams' pump (fm1-base cards cs_pump), every pass */
 int card_streaming(void);                        /* a card sample sounding (app.c) */
 extern uint32_t card_dry_start;                  /* ... its dry frames at starts (app.c) */
