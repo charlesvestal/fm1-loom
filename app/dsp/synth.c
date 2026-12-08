@@ -1294,11 +1294,12 @@ static void knit_init(voice_t *v)                  /* the voices from random pha
  * the overlap (grains sounding at once, about: its cost) */
 #if FM1B_SD
 /* tulle on a card sample not kept whole (tl_card): its stream's window: the frames ready [lo, hi), its length win */
-typedef struct { uint32_t lo, hi, win, back; } tl_cw_t;
+typedef struct { uint32_t lo, hi, win, back; uint8_t scat; } tl_cw_t;   /* (scat: grains from anywhere, asked for) */
 static int tl_card(voice_t *v, const smp_t *sm, tl_cw_t *cw);
 static void tl_card_rd(voice_t *v, uint32_t a);
+extern cs_stream_t smp_cs[NCS];
 #else
-typedef struct { uint32_t lo, hi, win, back; } tl_cw_t;
+typedef struct { uint32_t lo, hi, win, back; uint8_t scat; } tl_cw_t;
 #endif
 typedef struct {
     smp_cache_t c;
@@ -1386,15 +1387,45 @@ static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t
         span = 0.75f * (float)cw->win;
         len = (span - 2.0f - 2.0f * SMP_WIN) / g->inc;
     }
-    if (cw && (float)(cw->hi - cw->lo) < span)
+    if (cw && !cw->scat && (float)(cw->hi - cw->lo) < span)
         return 0;                                /* (not a grain's frames there yet: the window starting) */
     at = c->ex[2] + v->o[1] + c->ex[5] * 0.5f * frand(&v->rng);
     at -= fm_floorf(at);
     at *= c->ex[1];
     if (at + span > c->ex[1] - 1.0f)
         at = fm_maxf(c->ex[1] - 1.0f - span, 0.0f);
-    if (cw)                                      /* (inside the frames ready: spray reaches no further) */
+    if (cw && !cw->scat)                         /* (inside the frames ready: spray reaches no further) */
         at = fm_clampf(at, (float)cw->lo, fm_maxf((float)cw->hi - span, (float)cw->lo));
+#if FM1B_SD
+    if (cw && cw->scat) {                        /* (its place asked of the card first: the grain when it is in) */
+        static float pend[NVOICE];
+        static uint8_t tries[NVOICE], has_pend[NVOICE];
+        cs_stream_t *st = &smp_cs[v->vi % NVOICE];
+        const int vi = v->vi % NVOICE;
+        if (has_pend[vi]) {
+            at = pend[vi];
+            if (at + span > c->ex[1] - 1.0f)
+                at = fm_maxf(c->ex[1] - 1.0f - span, 0.0f);
+            if (!cs_scat_has(st, (uint32_t)at, (uint32_t)span)) {
+                if (++tries[vi] > 64u)           /* (never came: another place) */
+                    has_pend[vi] = 0;
+                else if (!st->sw_n) {
+                    st->sw_at = (uint32_t)at;
+                    st->sw_n = (uint32_t)span;
+                }
+                return 0;
+            }
+            has_pend[vi] = 0;
+        } else if (!cs_scat_has(st, (uint32_t)at, (uint32_t)span)) {
+            pend[vi] = at;
+            has_pend[vi] = 1;
+            tries[vi] = 0;
+            st->sw_at = (uint32_t)at;
+            st->sw_n = (uint32_t)span;
+            return 0;
+        }
+    }
+#endif
     smp_cache_reset(&g->c);
 #if FM1B_SD
     if (cw)
@@ -1506,8 +1537,29 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
         }
     }
 #if FM1B_SD
-    if (cw)
+    if (cw && !cw->scat)
         tl_card_rd(v, cw->back);
+    if (cw && cw->scat) {                        /* (the places its grains read now: kept in the stream's cache) */
+        cs_stream_t *st = &smp_cs[v->vi % NVOICE];
+        uint8_t nk = 0;
+        for (int q = 0; q < TL_POOL && nk < 7u; q++) {
+            const tl_grain_t *g = &tl_mem[q];
+            if (!g->on || g->own != v->vi)
+                continue;
+            const float left = (1.0f - g->ph) / fm_maxf(g->dph, 1e-6f) * g->inc + 2.0f * SMP_WIN;
+            const float lo = g->dir < 0 ? (float)g->pos - left : (float)g->pos - (float)SMP_WIN,
+                        hi = g->dir < 0 ? (float)g->pos + (float)SMP_WIN : (float)g->pos + left;
+            st->keep_lo[nk] = lo > 0.0f ? (uint32_t)lo : 0u;
+            st->keep_hi[nk] = (uint32_t)hi;
+            nk++;
+        }
+        if (st->sw_n) {                          /* (and the place asked for) */
+            st->keep_lo[nk] = st->sw_at;
+            st->keep_hi[nk] = st->sw_at + st->sw_n;
+            nk++;
+        }
+        st->nkeep = nk;
+    }
 #endif
     v->o[1] += c->ex[7] * (float)m;              /* the scan */
     v->o[1] -= fm_floorf(v->o[1]);
@@ -2308,6 +2360,26 @@ static int tl_card(voice_t *v, const smp_t *sm, tl_cw_t *cw)
     const int mine = st->src == s && st->le == CS_NO_LOOP && st->rdv;
     const uint32_t cap = mine && st->ring ? st->cap : cs_cap_of(s, CS_RING_TL * EFX_INS_N * 2u);
     const uint32_t win = s->fmt == CS_DD4 ? (cap > 1u ? (cap - 1u) * s->fps : 0u) : cap;
+    cw->scat = 0;
+    if (s->fmt == CS_DD4) {                      /* a packed file: the ring a cache of the places the grains ask for,
+                                                  * anywhere in it (spray across the whole file; a grain starts once
+                                                  * its frames are in, tl_grain: 2026-12-08) */
+        if (!mine || !st->scat) {
+            cs_start_at(i, sm, e, 0u);
+            st->rdv = 1;
+            st->scat = 1;
+            for (int k = 0; k < TL_POOL; k++)
+                if (tl_mem[k].own == v->vi)
+                    tl_mem[k].on = 0;
+        }
+        st->fps = (float)CS_SR;
+        cw->lo = 0;
+        cw->hi = s->frames;
+        cw->win = st->cap > 1u ? (st->cap - 1u) * s->fps : (CS_TILES - 1u) * s->fps;
+        cw->back = 0;
+        cw->scat = 1;
+        return 1;
+    }
     float p = v->c.ex[2] + v->o[1];
     p -= fm_floorf(p);
     const uint32_t C = (uint32_t)(p * (float)s->frames);   /* the grains' place */
