@@ -451,6 +451,8 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         uint32_t pr[8];
         extern void csc_prof(uint32_t *o);
         csc_prof(pr);
+        plat_usb_audio_stats_t ua;               /* (USB audio: the computer recording, card_stat's u_ fields) */
+        plat_usb_audio_stats(&ua);
         const uint32_t v[] = {plat_cycles(), cs_stat.reads, cs_stat.secs, cs_stat.rd_sum, cs_stat.rd_worst,
                               cs_stat.gap_worst, cs_stat.dry, cs_stat.pumps, (uint32_t)card_streaming(),
                               (uint32_t)plat_xruns(), noring, used, EFX_NB, cs_play_t, cs_play_n, cuts,
@@ -460,7 +462,8 @@ static int smp_frame(const uint8_t *p, uint32_t n)
                               (uint32_t)jobs[0], (uint32_t)jobs[1], (uint32_t)jobs[2], (uint32_t)jobs[3],
                               pr[1], pr[2], pr[3], pr[4], pr[5], pr[6], pr[7],
                               (uint32_t)jobs[4], (uint32_t)jobs[5], (uint32_t)jobs[6], (uint32_t)jobs[7],
-                              plat_flash_held()};
+                              plat_flash_held(), ua.in_packets, ua.in_underruns, ua.in_overruns, ua.in_missed,
+                              ua.in_stalls, ua.in_alt};
         rp_byte(sizeof v / sizeof v[0]);
         for (i = 0; i < sizeof v / sizeof v[0]; i++)
             rp_num(v[i], 5);

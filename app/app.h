@@ -72,6 +72,9 @@ int app_backup_get(uint32_t obj, uint32_t *len, uint32_t *crc);
 int app_backup_read(uint32_t obj, uint32_t off, void *dst, uint32_t n);
 int app_backup_put(uint32_t obj, const void *src, uint32_t len);
 #if LOOM_CARD
+#define APP_USB_STATS 1                          /* (card_stat: USB audio's counters, base plat_usb_audio_stats) */
+#endif
+#if LOOM_CARD
 #define APP_BLIT_GAP                             /* app_blit_gap: the card streams refilled between a frame's strips */
 #endif
 #define APP_LOOP                                 /* app_loop: the card streams' pump (fm1-base cards cs_pump), every pass */
