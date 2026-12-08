@@ -1368,17 +1368,48 @@ static unsigned tl_ranges(const voice_t *v)
     return 1u << v->tws;
 }
 #if FM1B_SD
-/* (scat) a place already in st's cache that holds span frames: a tile's start picked at random, or -1 */
-static float tl_cached(cs_stream_t *st, float span, uint32_t *rng)
+/* (scat) the tulle streams of file fs (every note's on it: their places shared) */
+static int tl_scat_ok(const cs_stream_t *st, const cs_src_t *fs)
 {
-    if (!st->ring || st->cap < 2u)
-        return -1.0f;
-    const cs_tiles_t *t = cs_tiles(st);
-    const uint32_t ns = st->wq < st->cap ? st->wq : st->cap;
-    for (int k = 0; k < 4 && ns; k++) {
+    return st->src == fs && st->scat && st->ring && st->cap > 1u;
+}
+/* (scat) the stream (its index) whose cache holds [at, at + span): the voice's own first, then another note's on the
+ * same file; -1 none */
+static int tl_scat_find(int own, const cs_src_t *fs, uint32_t at, uint32_t span)
+{
+    if (tl_scat_ok(&smp_cs[own], fs) && cs_scat_has(&smp_cs[own], at, span))
+        return own;
+    for (int j = 0; j < NVOICE; j++)
+        if (j != own && tl_scat_ok(&smp_cs[j], fs) && cs_scat_has(&smp_cs[j], at, span))
+            return j;
+    return -1;
+}
+/* (scat) a place already in some note's cache that holds span frames, anywhere in a run of tiles there (not on a
+ * tile's start: a grid), or -1; *si its stream */
+static float tl_cached(int own, const cs_src_t *fs, float span, uint32_t *rng, int *si)
+{
+    int8_t on[NVOICE];
+    int non = 0;
+    for (int j = 0; j < NVOICE; j++)             /* (the notes on the file: its own and the others) */
+        if (tl_scat_ok(&smp_cs[j], fs))
+            on[non++] = (int8_t)j;
+    for (int k = 0; k < 6 && non; k++) {
+        const int j = k & 1 ? on[xs(rng) % (uint32_t)non] : own;   /* (its own every other try) */
+        cs_stream_t *st = &smp_cs[j];
+        if (!tl_scat_ok(st, fs))
+            continue;
+        const cs_tiles_t *t = cs_tiles(st);
+        const uint32_t ns = st->wq < st->cap ? st->wq : st->cap;
+        if (!ns)
+            continue;
         const uint32_t r = xs(rng) % ns;
-        if (t->n[r] && cs_scat_has(st, t->L0[r], (uint32_t)span))
-            return (float)t->L0[r];
+        if (!t->n[r])
+            continue;
+        const uint32_t run = cs_scat_run(st, t->L0[r], 1, 1u << 20), sp = (uint32_t)span;
+        if (run < sp)
+            continue;
+        *si = j;
+        return (float)(t->L0[r] + (run > sp ? xs(rng) % (run - sp + 1u) : 0u));
     }
     return -1.0f;
 }
@@ -1388,6 +1419,7 @@ static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t
     const cfg_t *c = &v->c;
     tl_grain_t *g = 0;
     float span, at, p, len = c->ex[3];
+    int sfrom = -1;                              /* (scat: the stream its place is in) */
     if (mine >= TL_VOICE_MAX)                    /* (a note's grains at most: its core's budget) */
         return 0;
     for (int k = 0; k < TL_POOL && !g; k++)
@@ -1416,41 +1448,45 @@ static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t
     if (cw && cw->scat) {                        /* (its place asked of the card first: the grain when it is in) */
         static float pend[NVOICE];
         static uint8_t tries[NVOICE], has_pend[NVOICE];
-        cs_stream_t *st = &smp_cs[v->vi % NVOICE];
         const int vi = v->vi % NVOICE;
+        cs_stream_t *st = &smp_cs[vi];
+        const cs_src_t *fs = st->src;
+        int f;
         if (has_pend[vi]) {
             at = pend[vi];
             if (at + span > c->ex[1] - 1.0f)
                 at = fm_maxf(c->ex[1] - 1.0f - span, 0.0f);
-            if (!cs_scat_has(st, (uint32_t)at, (uint32_t)span)) {
+            if ((f = tl_scat_find(vi, fs, (uint32_t)at, (uint32_t)span)) < 0) {
                 if (++tries[vi] > 64u)           /* (never came: another place) */
                     has_pend[vi] = 0;
                 else if (!st->sw_n) {
                     st->sw_at = (uint32_t)at;
                     st->sw_n = (uint32_t)span;
                 }
-                at = tl_cached(st, span, &v->rng);   /* (meanwhile a grain from a place already in: the density kept,
-                                                      * not one grain a fetch, 2026-12-08) */
+                at = tl_cached(vi, fs, span, &v->rng, &f);   /* (meanwhile a grain from a place already in: the
+                                                      * density kept, not one grain a fetch, 2026-12-08) */
                 if (at < 0.0f)
                     return 0;
             } else
                 has_pend[vi] = 0;
-        } else if (!cs_scat_has(st, (uint32_t)at, (uint32_t)span)) {
+        } else if ((f = tl_scat_find(vi, fs, (uint32_t)at, (uint32_t)span)) < 0) {
             pend[vi] = at;
             has_pend[vi] = 1;
             tries[vi] = 0;
             st->sw_at = (uint32_t)at;
             st->sw_n = (uint32_t)span;
-            at = tl_cached(st, span, &v->rng);
+            at = tl_cached(vi, fs, span, &v->rng, &f);
             if (at < 0.0f)
                 return 0;
         }
+        sfrom = f;
     }
 #endif
     smp_cache_reset(&g->c);
 #if FM1B_SD
     if (cw)
-        g->c.st = (uint8_t)(v->vi % NVOICE + 1u);   /* (its windows from the voice's stream: smp_fill) */
+        g->c.st = (uint8_t)((sfrom >= 0 ? sfrom : v->vi % NVOICE) + 1);   /* (its windows from the voice's stream,
+                                                  * or another note's on the file holding its place: smp_fill) */
 #endif
     g->dir = (int8_t)(c->ex[17] > 0.0f && (float)(xs(&v->rng) >> 8) * (1.0f / 16777216.0f) < c->ex[17] ? -1 : 1);
     g->att = 0.5f - 0.47f * c->ex[16];          /* shape: the peak from the middle to 3 % in (a pluck) */
@@ -1537,9 +1573,10 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
         int fade = 0;                            /* (scat: the samples left before its frames run out, faded to them) */
 #if FM1B_SD
         if (cw && cw->scat) {
-            cs_stream_t *gs = &smp_cs[v->vi % NVOICE];
+            cs_stream_t *gs = &smp_cs[(g->c.st ? g->c.st - 1u : v->vi) % NVOICE];
             const uint32_t want = (uint32_t)((float)(m - s) * g->inc) + 2u * SMP_WIN + 2u;
-            const uint32_t run = g->pos < 0 ? 0u : cs_scat_run(gs, (uint32_t)g->pos, g->dir, want);
+            const uint32_t run = g->pos < 0 || !tl_scat_ok(gs, smp_cs[v->vi % NVOICE].src) ? 0u   /* (its note's stream gone) */
+                                 : cs_scat_run(gs, (uint32_t)g->pos, g->dir, want);
             if (run < want) {
                 const float can = (float)(run > 2u * SMP_WIN + 2u ? run - 2u * SMP_WIN - 2u : 0u) / fm_maxf(g->inc, 1e-3f);
                 fade = can < 1.0f ? 1 : (int)can;
@@ -1586,9 +1623,9 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
         if (st->ring && st->cap > 1u) {
             cs_tiles_t *t = cs_tiles(st);
             const uint32_t ns = st->cap;
-            for (int q = 0; q < TL_POOL; q++) {
+            for (int q = 0; q < TL_POOL; q++) {  /* (every grain reading this stream: any note's) */
                 const tl_grain_t *g = &tl_mem[q];
-                if (!g->on || g->own != v->vi)
+                if (!g->on || g->c.st != (uint8_t)(v->vi % NVOICE + 1u))
                     continue;
                 const float left = (1.0f - g->ph) / fm_maxf(g->dph, 1e-6f) * g->inc + (float)SMP_WIN;
                 const float lo = g->dir < 0 ? (float)g->pos - left : (float)g->pos - (float)SMP_WIN,
