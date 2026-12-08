@@ -1344,6 +1344,9 @@ static void tl_prep(voice_t *v)
     c->ex[2] = fm_minf(c->e[1], 0.99f);
     size = 0.01f * fm_exp2f(c->ex[10] * (5.643856f / 127.0f));   /* 10 ms .. 500 ms (its Sub page) */
     dens = 2.0f * fm_exp2f(c->ex[11] * (4.906891f / 127.0f));    /* 2 .. 60 a second */
+    size = fm_minf(size, (float)TL_VOICE_MAX / dens);   /* (at most as long as keeps density's grains coming with a
+                                                  * note's TL_VOICE_MAX at once: long grains at a high density were fewer
+                                                  * a second, the cap's, 2026-12-08) */
     c->ex[3] = size * SY_SR;
     c->ex[4] = SY_SR / dens;
     c->ex[5] = c->e[2];                                          /* spray (its Engine page) */
@@ -1421,7 +1424,9 @@ static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t
     const cfg_t *c = &v->c;
     tl_grain_t *g = 0;
     float span, at, p, len = c->ex[3];
+#if FM1B_SD
     int sfrom = -1;                              /* (scat: the stream its place is in) */
+#endif
     if (mine >= TL_VOICE_MAX)                    /* (a note's grains at most: its core's budget) */
         return 0;
     for (int k = 0; k < TL_POOL && !g; k++)
