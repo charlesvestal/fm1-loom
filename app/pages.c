@@ -6074,8 +6074,10 @@ static void draw_brain(void)
         if (chord) {                         /* the active chord: the tones harmony plays */
             brain_tones(230, 44, chord);
         }
-        if (p[TP_E4])
-            text_r(230, 48, &FONT_XS, LINK_NAME[p[TP_E4] % 9], K_DIM), text_r(230 - text_w(&FONT_XS, LINK_NAME[p[TP_E4] % 9]) - 4, 48, &FONT_XS, "keys to", K_FAINT);
+        if (p[TP_E4]) {                      /* top right, under "chords from" when that shows */
+            int32_t ky = src ? 20 : 6;
+            text_r(230, ky, &FONT_XS, LINK_NAME[p[TP_E4] % 9], K_DIM), text_r(230 - text_w(&FONT_XS, LINK_NAME[p[TP_E4] % 9]) - 4, ky, &FONT_XS, "keys to", K_FAINT);
+        }
     }
     cv_text(12, 70, F_CAP, src ? "tracks that follow; the source in color" : "tracks that follow", K_DIM);
     brain_chips(src, 86, 90);
