@@ -157,3 +157,22 @@ Open: the flash page write (~5 ms); an open file (kept-open csc file) breaking a
   reverse grain's range; (2) "doesn't feel granular": one fetch outstanding a voice, 31 tiles (~0.3 s stereo) of
   variety; allow 2-4 asks queued and bigger tiles/ring for tulle; (3) several notes on one file share nothing: share
   fetched sectors across a file's scat streams, and let fallbacks use other notes' places.
+
+## Paused 2026-12-08 (afternoon)
+
+- On the user's FM-1: the card build with the mirror (`./build.sh --card --dev`, loom-card-usb.fwsc), LOOM-8 6980871.
+- Done since the tulle notes above, all local commits, nothing pushed:
+  - tulle: grains stream as they play (requests list in the tiles' sector), shared across notes on one file, releases
+    where frames run short, size limited by density (both builds), a let-go note's cache kept while others read it,
+    fallbacks only if they end inside the sample;
+  - the sample engine's reverse and ping-pong on card files, stereo (smp_card_back, base cs_play_back); a reversed
+    region's end kept in flash (app_card_cuts, 64 frames later so it reaches the end); card tests card_rev, card_pp;
+  - MIDI sustain pedal (CC 64), both builds (seq_pedal, seq_test "record");
+  - the card build's screen no longer slowed while keys play (was 4 fps; the tick plays keys, the strips refill).
+- Release planned as 0.26 when the push window opens (push order above). Notes agreed in outline: new LOOM-8 card
+  (samples from the SD card, card samples page, every engine, factory sounds on the card); both builds: sustain pedal,
+  SEL + PLAY stops every sound, presets page (free slots, rename), tulle density holds with long grains (a sound
+  change), slice poly cut, SWITCH SCENES AT "T1 end" (#54), ALGORITHM past MOD keeps its page. Limits: a first
+  reversed note right after switching may start late; long 16-bit files unpacked play forward only. Open questions to
+  the user: 0.26?, card build marked beta?, the tulle and SWITCH SCENES lines.
+- Not done: a pedal from the FM-1's own keys (MIDI only, as asked); a stray base/midi_out.txt (untracked, a test's).
