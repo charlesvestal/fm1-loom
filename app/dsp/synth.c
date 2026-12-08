@@ -1534,7 +1534,27 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
             float ph = g->ph + g->dph * (float)(m - s) * 0.5f, w = ph < 1.0f ? tl_win(ph, g->att) : 0.0f;
             pw += w * w * (float)(m - s) / (float)m;
         }
-        n = smp_play(&g->c, sm, &g->pos, &g->fr, g->inc, g->dir, 0, end, tmp + s, m - s);
+        int fade = 0;                            /* (scat: the samples left before its frames run out, faded to them) */
+#if FM1B_SD
+        if (cw && cw->scat) {
+            cs_stream_t *gs = &smp_cs[v->vi % NVOICE];
+            const uint32_t want = (uint32_t)((float)(m - s) * g->inc) + 2u * SMP_WIN + 2u;
+            const uint32_t run = g->pos < 0 ? 0u : cs_scat_run(gs, (uint32_t)g->pos, g->dir, want);
+            if (run < want) {
+                const float can = (float)(run > 2u * SMP_WIN + 2u ? run - 2u * SMP_WIN - 2u : 0u) / fm_maxf(g->inc, 1e-3f);
+                fade = can < 1.0f ? 1 : (int)can;
+                if (fade > m - s)
+                    fade = 0;
+            }
+        }
+#endif
+        n = smp_play(&g->c, sm, &g->pos, &g->fr, g->inc, g->dir, 0, end, tmp + s, fade ? fade : m - s);
+        if (fade) {                              /* (a ramp to nothing over what is there, then the grain ends) */
+            for (i = 0; i < n; i++)
+                tmp[s + i] *= 1.0f - (float)(i + 1) / (float)fade;
+            for (i = s + n; i < m; i++)
+                tmp[i] = 0.0f;
+        }
         for (i = s; i < s + n; i++) {
             float w = tl_win(g->ph, g->att), x;
             x = tmp[i] * w;
@@ -1546,7 +1566,7 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
                 break;
             }
         }
-        if (n < m - s)                           /* (the sample's end) */
+        if (n < m - s || fade)                   /* (the sample's end; its frames out) */
             g->on = 0;
     }
     if (pw > 1.0f) {                             /* the level: steady however the windows overlap (their power over
