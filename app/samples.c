@@ -376,6 +376,8 @@ static int smp_frame(const uint8_t *p, uint32_t n)
     case SB_CSTALL: {                            /* the last main-loop passes past 80 ms (app.c card_stall_log) */
         const uint32_t n = card_stall_n < 4u ? card_stall_n : 4u;
         rp_byte((uint8_t)n);
+        rp_num(card_frames_drawn, 5);            /* (the screen frames drawn so far) */
+        rp_num(plat_ms(), 5);
         for (uint32_t k = card_stall_n - n; k != card_stall_n; k++) {
             const card_stall_t *g = &card_stall_log[k & 3u];
             const uint32_t v[] = {g->ms, g->gap, g->out, g->in[0], g->in[1], g->in[2], g->in[3]};

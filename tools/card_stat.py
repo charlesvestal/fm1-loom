@@ -80,8 +80,10 @@ def main():
     if a[0] == "stalls":                      # the last main-loop passes past 80 ms: where their time went (us)
         d = ask(port, CSTALL, [])
         K = ["at_ms", "gap", "outside", "pump", "cse_tick", "fixed", "frame"]
+        num = lambda o: sum(d[o + j] << (7 * j) for j in range(5)) & 0xFFFFFFFF
+        print(f"frames drawn {num(1)}  at {num(6)} ms")
         for r in range(d[0]):
-            v = [sum(d[1 + 5 * (r * len(K) + i) + j] << (7 * j) for j in range(5)) & 0xFFFFFFFF for i in range(len(K))]
+            v = [num(11 + 5 * (r * len(K) + i)) for i in range(len(K))]
             print("  ".join(f"{k} {x}" for k, x in zip(K, v)))
         return
     if a[0] == "flash":                       # the flash's use: each slot's sectors (start, copies, slice starts)

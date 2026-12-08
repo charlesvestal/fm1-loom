@@ -78,6 +78,7 @@ typedef struct { uint8_t stream, fmt, hpk, trk; uint16_t ms; uint32_t dry, frame
 typedef struct { uint32_t gap, out, in[4], ms; } card_stall_t;
 extern card_stall_t card_stall_log[4];
 extern uint32_t card_stall_n;
+extern uint32_t card_frames_drawn;
 extern card_dry_t card_dry_log[8];               /* ... the last eight dry starts */
 extern uint32_t card_dry_n;
 void ck_start(int on);                           /* a test build's read check (app.c, FM1B_SD_CHECK) */

@@ -178,23 +178,33 @@ void app_ui_init(void)                              /* boot; again after an upda
 #endif
 #define CS_SCREEN_LEAD 0.06f                        /* a stream with less than this ready puts the screen off (s) */
 #define CS_SCREEN_OFF_MS 250u                       /* for this long at most */
-#define CS_SCREEN_EVERY_MS 100u                     /* while a card sample sounds, the screen draws this often at most: each
-                                                     * frame holds the card off for 15 to 35 ms, and ends its open read */
+#ifndef CS_SCREEN_EVERY_MS
+#define CS_SCREEN_EVERY_MS 33u                      /* while a card sample sounds, the screen draws this often at most: each
+                                                     * frame holds the card off for 15 to 35 ms, and ends its open read
+                                                     * (100 until 2026-12-08: 5.5 frames a second; 33 after the night's
+                                                     * fixes: 20 a second, the user's project still clean) */
+#endif
+#ifndef CS_SCREEN_PLAY_MS
 #define CS_SCREEN_PLAY_MS 250u                      /* ... and this often while keys are played (CS_PLAY_MS since the last
                                                      * change): a key's note starting during a frame waits for its end
                                                      * (2026-12-06, keys mashed on a slice track: frames of 30 ms, starts
                                                      * of 40; the user chose fewer frames) */
+#endif
 #define CS_PLAY_MS 300u
-#define CS_SCREEN_SHARE 8u                          /* ... and at least this many times the last frame's time apart: under
+#ifndef CS_SCREEN_SHARE
+#define CS_SCREEN_SHARE 2u                          /* ... and at least this many times the last frame's time apart: under
                                                      * a heavy render a frame takes 70 ms, and ten a second left the card
-                                                     * a third of the main loop (six DD4 slices: 270 KB/s, short) */
+                                                     * a third of the main loop (six DD4 slices: 270 KB/s, short); 2 since 2026-12-08 */
+#endif
 uint32_t card_dry_start;                            /* dry frames in a start's first 100 ms (card_stat) */
 card_dry_t card_dry_log[8];                         /* the last dry starts (card_stat dry) */
-/* (measuring) main-loop passes past 80 ms: the gap, the part outside app_loop (screen, keys, the rest), and app_loop's
+/* (measuring) main-loop passes past 50 ms: the gap, the part outside app_loop (screen, keys, the rest), and app_loop's
  * parts in the pass before (pump, cse_tick, lcard_fixed_tick, clib_tick), us; at ms */
 card_stall_t card_stall_log[4];
 uint32_t card_stall_n;
 static uint32_t card_loop_part[4], card_loop_end, card_frame_us;
+uint32_t card_frames_drawn;                       /* (measuring: the screen frames drawn) */
+static uint8_t redraw_due;                         /* (a full redraw asked for while card samples sounded) */
 uint32_t card_dry_n;
 static uint32_t cs_frame_ms;                        /* the last frame's time, while streaming */
 #if FM1B_SD_CHECK
@@ -307,7 +317,7 @@ void app_loop(void)
     const uint32_t now = plat_cycles();
     if (card_streaming() && last && now - last > cs_stat.gap_worst)
         cs_stat.gap_worst = now - last;
-    if (last && now - last > 80u * 24000u) {     /* (a pass past 80 ms: where its time went, card_stall_log) */
+    if (last && now - last > 50u * 24000u) {     /* (a pass past 50 ms: where its time went, card_stall_log) */
         card_stall_t *g = &card_stall_log[card_stall_n++ & 3u];
         g->gap = (now - last) / 24u;
         g->out = (now - card_loop_end) / 24u;
@@ -427,6 +437,12 @@ void app_frame(void)
         drawn = now;
     }
 #endif
+#if LOOM_CARD
+    if (redraw_due && !card_streaming() && !seq.playing) {
+        redraw_due = 0;
+        ui_redraw();
+    }
+#endif
     plat_usb_audio_full(proj.usb_full != 0);        /* Setup's USB AUDIO: follows the knob, full, or stereo (full,
                                                      * the master alone) */
     eng_usb_stereo = proj.usb_full == 2;
@@ -438,6 +454,7 @@ void app_frame(void)
     ui_frame();
     const uint32_t dt = plat_cycles() - t0;
     card_frame_us = dt / 24u;
+    card_frames_drawn++;
     cs_frame_ms = card_streaming() ? dt / 24000u : 0u;   /* (plat_cycles: 24 MHz) */
     if (card_streaming() && dt > cs_stat.frame_worst)
         cs_stat.frame_worst = dt;
@@ -450,7 +467,20 @@ void app_input_only(void)
     ui_input_only();
 }
 void app_say(const char *a, const char *b) { ui_say(a, b); }
+#if LOOM_CARD
+/* a full redraw asked for (the mirror's refresh): not while card samples sound, as a whole screen holds the card's bus
+ * 130-170 ms and every stream ran dry (2026-12-08, the dev build's mirror page asking after 4 s of quiet); at the stop.
+ * The mirror gets the screen's changes meanwhile */
+void app_redraw(void)
+{
+    if (card_streaming() || seq.playing)
+        redraw_due = 1;
+    else
+        ui_redraw();
+}
+#else
 void app_redraw(void) { ui_redraw(); }
+#endif
 int app_sysex(const uint8_t *p, uint32_t n) { return smp_frame(p, n); }
 
 /* the name over the eight tracks' inks woven as threads, in the default theme (pages.c THEME_BW: the splash comes
