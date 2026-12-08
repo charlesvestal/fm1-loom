@@ -2312,24 +2312,12 @@ static int tl_card(voice_t *v, const smp_t *sm, tl_cw_t *cw)
     p -= fm_floorf(p);
     const uint32_t C = (uint32_t)(p * (float)s->frames);   /* the grains' place */
     const uint32_t a = (C > win / 4u ? C - win / 4u : 0u) & ~31u;
-    if (!mine || C < st->rd || C >= st->rd + 2u * win) {   /* (a new note's stream, or the place jumped: again from
-                                                          * there) */
+    if (!mine || C < st->rd || C >= st->rd + win) {   /* (a new note's stream, or the place jumped: again from there) */
         cs_start_at(i, sm, e, a);
         st->rdv = 1;
         for (int k = 0; k < TL_POOL; k++)        /* (its grains of the old place let go: their frames are gone) */
             if (tl_mem[k].own == v->vi)
                 tl_mem[k].on = 0;
-    } else if (C >= st->rd + win) {              /* the place drifted past the window (a long grain held its back): the
-                                                  * window slid on, only the grains it leaves behind let go. Starting
-                                                  * again let every grain go, in a rhythm as the scan moved (2026-12-08) */
-        const uint32_t nr = a > SMP_WIN ? (a - SMP_WIN) & ~(uint32_t)(SMP_WIN - 1) : 0u;
-        for (int k = 0; k < TL_POOL; k++) {
-            tl_grain_t *g = &tl_mem[k];
-            if (g->on && g->own == v->vi && (g->pos < 0 || (uint32_t)g->pos < nr + SMP_WIN))
-                g->on = 0;
-        }
-        if (nr > st->rd)
-            st->rd = nr;
     }
     st->fps = fm_maxf(v->c.ex[7] * (float)s->frames * CS_SR, 0.05f * CS_SR);   /* (the scan's pace: the pump's urgency) */
     uint32_t hi = st->hi;

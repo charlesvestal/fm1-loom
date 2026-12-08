@@ -147,8 +147,3 @@ Open: the flash page write (~5 ms); an open file (kept-open csc file) breaking a
   background like the lower-rate copies (or by the card samples page), reverse plays it forward, ping-pong switches
   between file and copy with starts kept at both loop ends. Not a backward-reading pump.
 - Declined for now: packing kept-whole samples when the flash is short (would free ~16 of 50 sectors on a full project).
-- Tulle on a streamed file: grains only from the voice's ring (~0.3 s around the playhead), so spray has no effect;
-  grains are clamped into the ring (synth.c tl_grains, cw->lo/hi). Plan: sprayed grains ask the pump for their place
-  (the DD4 ring's tiles are tagged by position: several scattered places), the grain starts when its data is in
-  (30-60 ms: fine for a cloud); one extra read a grain (~5 ms). Fixed 2026-12-08: the window slides as the scan drifts
-  (was: a restart dropping every grain, in a rhythm).
