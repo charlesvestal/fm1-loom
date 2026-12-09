@@ -3114,13 +3114,26 @@ static void t_midi_out(void)
         S.send_notes = 1;
         par[0][TP_ENGINE] = EG_DRUMLINE;
         par[0][TP_CHAN] = 1;
-        seq_key(&S, 0, 1, 1, 100);                /* the kick: GM 36 */
+        seq_key(&S, 0, 1, 1, 100);                /* the kick: note 36 */
         run(100);
         seq_key_all_off(&S, 0);
         run(100);
         seq_key(&S, 0, 1, 0, 0);
         run(100);
         CHECK(midi_n(0x90) == 1 && midi_n(0x80) == 1);
+        for (i = 0; i < nev; i++)                 /* a kit's sounds go out on 36 up (C1): the kick on 36 */
+            if (ev[i].kind == E_MIDI && (ev[i].a & 0xE0) == 0x80)
+                CHECK(ev[i].b == 36);
+        reset();
+        S.send_notes = 1;
+        par[0][TP_ENGINE] = EG_DRUMLINE;
+        par[0][TP_CHAN] = 1;
+        seq_key(&S, 0, 11, 1, 100);               /* the last sound: 46 (A#1) */
+        run(100);
+        CHECK(midi_n(0x90) == 1);
+        for (i = 0; i < nev; i++)
+            if (ev[i].kind == E_MIDI && ev[i].a == 0x90)
+                CHECK(ev[i].b == 46);
     }
     {                                             /* ALL NOTES OFF: every note still on out there gets its off, even one
                                                    * nothing else remembers (hold keeps sixteen: the seventeenth) */

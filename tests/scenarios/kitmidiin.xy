@@ -1,0 +1,25 @@
+# a kit's sounds from MIDI in: notes 36 to 46 (C1 to A#1) play black keys 1 to 11; other notes do nothing on a kit
+wait 300
+wait 60
+expect drumhits 0
+# the old range (notes 1 to 11) and a GM note past the kit: nothing
+midi 90 01 64
+wait 20
+midi 80 01 00
+midi 90 2F 64
+wait 20
+midi 80 2F 00
+wait 60
+expect drumhits 0
+# C1 (36): the first sound
+midi 90 24 64
+wait 20
+midi 80 24 00
+wait 60
+expect drumhits 1
+# A#1 (46): the eleventh
+midi 90 2E 64
+wait 20
+midi 80 2E 00
+wait 60
+expect drumhits 2

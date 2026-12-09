@@ -155,7 +155,7 @@ static void cc_scene(int n)                   /* as a white key on Arrange: made
  * track):
  *  - step record (REC tapped while stopped, ui.c rec_tap): it writes the cursor step through step_rec_key /
  *    step_rec_key_up as the keys do: held together, a chord; the last release moves on; the first note's velocity the
- *    step's (the keys write 100); a kit's sounds 1-11;
+ *    step's (the keys write 100); a kit's sounds on notes 36-46 (C1 up);
  *  - chord mode (a step held, SEQ tapped: ui.chordmode on Steps): it writes the chord onto the held steps
  *    (step_chord_key; with the pool picker, the pitch class);
  *  - else the notes a step writes: the notes down are what the next step tap writes (chord_add, ui.rem: what the
@@ -170,6 +170,8 @@ static void key_midi(int ch, int note, int on, int vel)
     int trk = sel_trk(), t = engine_ch_tracks(ch) >> trk & 1 ? trk : -1;
     int srec = ui.rec_armed && !playing(), cmode = ui.chordmode && ui.page == P_STEPS && !is_drum(trk);
     uint8_t *m = &md[note & 127];
+    if (is_drum(trk))                              /* a kit: sound i on note 36 + i (C1 up), the key i + 1 */
+        note = note - KIT_NOTE0 + 1;
     if (!on) {                                     /* a release: let go from whatever counted it */
         if ((*m & MD_SREC) && srec)
             step_rec_key_up();
