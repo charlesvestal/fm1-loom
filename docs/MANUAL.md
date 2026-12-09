@@ -944,6 +944,23 @@ at once. When size and density ask for more, the grains spread out evenly instea
 a field recording or a pad of your own. LOOM-8's own sounds are short. There are nine presets: tulle, frozen keys,
 flute glow, brass haze, vinyl dust, hit stutter, thick cloud, backwards and bowl rain.
 
+### Samples on the card (LOOM-8 card)
+
+LOOM-8 card is a second build of LOOM-8 for an FM-1 with an m-card. Use it to play samples from the SD card, as
+long as you like. Your samples are WAV files in the card's /samples folder. LOOM-8's own sounds come on the card too.
+Install it from the card build's install page.
+
+Use the card samples page to add samples. Drop files or whole folders on it, and it packs long sounds in the
+browser to a quarter of their size. Press **Listen** to hear a sound as the FM-1 will play it. You can also copy
+WAVs to /samples with a card reader or the FM-1's drive mode.
+
+Every engine that plays samples plays the card's: the sample engine, the slice engine, tulle and the kits' sample
+model. Each sample's start is kept on the FM-1, so a note starts at once, and the card gives the rest as it plays.
+A long sample's picture fills in a few seconds after you pick it.
+
+A few things take a moment. Right after you switch a sample to reverse, its first note may start a little late. A
+long 16-bit WAV plays once its packed copy is made, which the screen shows as "preparing".
+
 ### MIDI
 
 Use the **midi** engine to play an outside synth instead of one of LOOM-8's own sounds. The track makes no sound
@@ -1334,6 +1351,10 @@ Use Setup's **CLOCK** knob to decide who keeps time:
 A project from 0.7 or older opens on send if it sent the clock, and on internal if it didn't.
 
 Each track has its own channel. T1 to T8 start on channels 1 to 8. To put a track on another channel, use MIDI CHANNEL on the track's **SEL** list (**EDIT**). The track sends its notes and CCs on that channel, and notes and CCs that come in on it play the track. Several tracks can share a channel: they all send on it, and a note that comes in plays them all. FX I is on 9, FX II on 10, and the master and the scenes on 11, as long as no track is set to that channel. Notes on any channel that no track is set to (12 to 16 to start with) play whichever instrument track is selected. If the conductor or the throws track is selected, those notes play the last instrument track you had selected. Notes on 9 and 10 do nothing while FX I and FX II have them. Pitch bend on a track's channel (or on a channel no track is set to) bends that track up to 2 semitones either way.
+
+A sustain pedal (CC 64) works on the tracks of its channel, the same as their notes. While it's down, keys you let
+go keep sounding until the pedal comes up. Notes you record while it's down last until it comes up, so they play
+back the same without the pedal. A kit's keys ignore it.
 
 You can also record LOOM-8 on a computer over USB, where it appears as an audio input with ten channels at 44.1 kHz. Channels 1 and 2 carry the master, as you hear it. Channels 3 to 10 carry tracks 1 to 8, one track each, so you can record every track on its own. Each track's channel has the track at its level, before its pan, with its own filter and inserts. The send effects and the master's EQ, Master FX, filters, compressor and pump are only on channels 1 and 2. A track muted on Arrange or at the mixer is silent on its channel. To set the level of all ten, use USB audio on Setup's **SEL** list. With **follows volume**, MASTER sets it. With **full level**, the speaker follows MASTER and the recording stays at full level. With **stereo**, the master is recorded at full level, as with **full level**, and channels 3 to 10 are silent. Use **stereo** when you only record the master, because sending the tracks takes some of LOOM-8's time, which a busy song may need.
 

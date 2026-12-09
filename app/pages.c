@@ -5411,6 +5411,22 @@ static void prep_s(char *b, int prep) { s_cat(num_s((uint32_t)(prep - 1), s_cat(
 static int smp_preparing(int idx) { (void)idx; return 0; }
 static void prep_s(char *b, int prep) { (void)b; (void)prep; }
 #endif
+#if FM1B_SD
+static int lc_num(int v);                            /* (lcard.c: a sample's card number, a factory sound's too) */
+static int smp_has_outline(int idx)                  /* a card sample's outline there (its picture past its start) */
+{
+    const smp_t *sm = smp_get(idx);
+    if (!sm || !SMP_CARD(sm))
+        return 0;
+    const cs_ent_t *e = (const cs_ent_t *)(const void *)sm->adp2;
+    const cs_mips_t *m = (const cs_mips_t *)smp_card_mips_of(lc_num(idx));
+    if (m && m->hseq == e->seq && cs_mips_outline(m))
+        return 1;
+    return e->head_n < sm->n && lcard_outline(lc_num(idx)) != 0 ? 1 + (int)lcard_outline_done() : 0;
+}
+#else
+static int smp_has_outline(int idx) { (void)idx; return 0; }
+#endif
 static int8_t smp_col_lo[200], smp_col_hi[200];
 static int smp_col_for = -1;
 static uint32_t smp_col_bank;
@@ -5427,15 +5443,15 @@ static void smp_columns(int idx, const smp_t *sm, int vw, int vx)   /* SLV_W col
      * main loop up, and the card's streams with it) */
     const int32_t top = SMP_CARD(sm) ? (int32_t)((const cs_ent_t *)(const void *)sm->adp2)->head_n : (int32_t)sm->n;
     const int8_t *ol = 0;
-    if (SMP_CARD(sm) && idx >= smp_factory()) {
-        const cs_mips_t *m = (const cs_mips_t *)smp_card_mips_of(idx - smp_factory());
+    if (SMP_CARD(sm)) {                          /* (a factory sound on the card too, 2026-12-09) */
+        const cs_mips_t *m = (const cs_mips_t *)smp_card_mips_of(lc_num(idx));
         if (m && m->hseq == ((const cs_ent_t *)(const void *)sm->adp2)->seq)
             ol = cs_mips_outline(m);
         else if (((const cs_ent_t *)(const void *)sm->adp2)->head_n < sm->n)
-            ol = lcard_outline(idx - smp_factory());   /* (its copies not in the flash: the outline from the card) */
+            ol = lcard_outline(lc_num(idx));   /* (its copies not in the flash: the outline from the card) */
     }
     const float olk = (float)CS_OL_N / (float)sm->n;
-    gen ^= ol ? 0x80000000u : 0u;               /* (its outline come since: drawn again) */
+    gen ^= ol ? 0x80000000u ^ lcard_outline_done() << 20 : 0u;   /* (its outline come since, or more of it: drawn again) */
 #else
     const int32_t top = (int32_t)sm->n;
 #endif
@@ -6147,8 +6163,14 @@ static void draw_engine(void)
         for (int k = 0; k < 8; k++)
             h = hash_u(h, (uint32_t)p[k < 4 ? TP_E1 + k : TP_X1 + k - 4] | (uint32_t)p[midi_cc_par(k)] << 8 |
                               (uint32_t)ui.page << 16);
-    if (eg == EG_SAMPLE || eg == EG_SLICE || eg == EG_TULLE)   /* (the bank: an upload changes what the picture shows) */
-        h = hash_u(h, (uint32_t)smp_user_count() << 16 ^ smp_user_bytes());
+    if (eg == EG_SAMPLE || eg == EG_SLICE || eg == EG_TULLE)   /* (the bank: an upload changes what the picture shows;
+                                                  * a card sample's outline come: drawn past its start) */
+        h = hash_u(h, (uint32_t)smp_user_count() << 16 ^ smp_user_bytes() ^ (uint32_t)smp_has_outline(smp_index(p)) << 20);
+    if (eg == EG_SAMPLE || eg == EG_SLICE || eg == EG_TULLE) {   /* (a sample come in: a card file loaded, the
+                                                  * picture drawn again, not "loading" till a note played, 2026-12-09) */
+        const smp_t *sw = smp_get(smp_index(p));
+        h = hash_u(h, sw ? sw->n : 0u);
+    }
     if (eg == EG_SAMPLE || eg == EG_SLICE)           /* (a card sample's copies being made: said in its line) */
         h = hash_u(h, (uint32_t)smp_preparing(smp_index(p)));
     if (eg == EG_TULLE) {                            /* (its Sub page's spray and scan are drawn; its grains, live) */

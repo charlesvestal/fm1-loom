@@ -165,7 +165,65 @@ int app_card_cuts(int j, uint32_t *a, int max)
  * kept with them, cs_mips_outline): read once from the half copy's file on the card, which holds it at CS_OL_AT
  * (card.h), and kept in RAM for one sample; 0 while there is none (the picture then shows its start alone).
  * Main loop only (the pages): one 480-byte read when another sample is asked for */
-static struct { int16_t j; uint32_t seq; uint8_t ok; int8_t ol[2 * CS_OL_N]; } lc_ol = {-1, 0, 0, {0}};
+static struct { int16_t j; uint32_t seq; uint8_t ok; uint16_t done; int8_t ol[2 * CS_OL_N]; } lc_ol = {-1, 0, 0, 0, {0}};
+/* (no half copy yet: a quick outline from the sample's own file, a sector at 4 columns a call, while no card sample
+ * plays: the picture fills in over ~3 s after a load, not when its copies are made, 2026-12-09; the copies' exact
+ * outline takes over once made) */
+static void lc_quick(const cs_ent_t *e)
+{
+    const cs_src_t *s = &e->src;
+    uint8_t sec[512] __attribute__((aligned(4)));
+    int16_t blk[64];
+    static FIL f;                                /* (kept open across calls: a seek on from the last is short; a new
+                                                  * open's seek walks the cluster chain from the start, ~0.2 s a frame
+                                                  * on a long file. FF_FS_TINY: a FIL is small) */
+    static const cs_ent_t *fe;
+    static uint32_t fseq;
+    UINT got;
+    /* (the card idle only: stopped, nothing loading. Its reads between a song's hits held the main loop up, bg.xy) */
+    if (card_streaming() || app_card_soon() || cse_loading(-1) || plat_sd_state() != 1 ||
+        (s->fmt != CS_DD4 && s->fmt != CS_S16) || !s->frames)
+        return;
+    if (fe != e || fseq != e->seq) {
+        if (fe)
+            f_close(&f);
+        fe = 0;
+        if (f_open(&f, e->path, FA_READ) != FR_OK)
+            return;
+        fe = e;
+        fseq = e->seq;
+    }
+    for (int k = 0; k < 2 && lc_ol.done < CS_OL_N; k++) {
+        const uint32_t q = lc_ol.done, fr = (uint32_t)(((float)q + 0.5f) * (float)s->frames * (1.0f / (float)CS_OL_N));
+        const uint32_t at = s->fmt == CS_DD4 ? s->data + fr / s->fps * 512u : s->data + fr * s->bpf;
+        int lo = 0, hi = 0;
+        if (f_lseek(&f, at) != FR_OK || f_read(&f, sec, sizeof sec, &got) != FR_OK)
+            break;
+        if (s->fmt == CS_DD4) {
+            if (got == 512u)
+                for (uint32_t j = 0; j + 32u <= s->fps; j += 32u) {
+                    cs_dd4_block(sec, j, s->ch, blk);
+                    for (int i = 0; i < 64; i++) {
+                        lo = blk[i] < lo ? blk[i] : lo;
+                        hi = blk[i] > hi ? blk[i] : hi;
+                    }
+                }
+        } else
+            for (uint32_t i = 0; i + 2u <= got; i += 2u) {
+                const int v = (int16_t)(sec[i] | sec[i + 1u] << 8);
+                lo = v < lo ? v : lo;
+                hi = v > hi ? v : hi;
+            }
+        lc_ol.ol[2 * q] = (int8_t)(lo >> 8);
+        lc_ol.ol[2 * q + 1] = (int8_t)(hi >> 8);
+        lc_ol.done++;
+    }
+    if (lc_ol.done >= CS_OL_N) {
+        f_close(&f);
+        fe = 0;
+    }
+}
+uint32_t lcard_outline_done(void) { return lc_ol.done; }
 const int8_t *lcard_outline(int j)
 {
     const cs_ent_t *e = j >= 0 && j < CS_NSLOT ? cse_slot[j] : 0;
@@ -174,17 +232,34 @@ const int8_t *lcard_outline(int j)
     UINT got = 0;
     if (!e)
         return 0;
-    if (lc_ol.j == j && lc_ol.seq == e->seq)
-        return lc_ol.ok ? lc_ol.ol : 0;
-    lc_ol.j = (int16_t)j;
-    lc_ol.seq = e->seq;
+    static uint32_t tried;                       /* (no half copy: tried again 2 s on; the quick outline meanwhile) */
+    if (lc_ol.j == j && lc_ol.seq == e->seq) {
+        if (lc_ol.ok)
+            return lc_ol.ol;
+        if (lc_ol.done < CS_OL_N)
+            lc_quick(e);
+        if (plat_ms() - tried < 2000u || card_streaming())   /* (no card reads for it while samples play: a read in
+                                                  * the main loop held the streams up, 2026-12-09) */
+            return lc_ol.done ? lc_ol.ol : 0;
+    } else {
+        if (card_streaming())
+            return 0;                            /* (another sample's: looked for once nothing plays) */
+        lc_ol.j = (int16_t)j;
+        lc_ol.seq = e->seq;
+        lc_ol.done = 0;
+        for (uint32_t i = 0; i < sizeof lc_ol.ol; i++)
+            lc_ol.ol[i] = 0;
+    }
+    tried = plat_ms();
     lc_ol.ok = 0;
     if (plat_sd_state() == 1 && !pack_path(e->path, CSP_HALF, p) && f_open(&f, p, FA_READ) == FR_OK) {
         lc_ol.ok = f_lseek(&f, CS_OL_AT) == FR_OK && f_read(&f, lc_ol.ol, sizeof lc_ol.ol, &got) == FR_OK &&
                    got == sizeof lc_ol.ol;
         f_close(&f);
     }
-    return lc_ol.ok ? lc_ol.ol : 0;
+    if (lc_ol.ok)
+        lc_ol.done = CS_OL_N;
+    return lc_ol.ok || lc_ol.done ? lc_ol.ol : 0;
 }
 
 /* ---- the factory rows: their files loaded while the project uses them ---- */

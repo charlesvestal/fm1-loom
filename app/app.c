@@ -301,9 +301,11 @@ void app_blit_gap(void)
     if (card_list[0] && plat_sd_state() == 1 && card_streaming() && cs_lead(card_list, NCS, CS_STRIP_LEAD) < 0.0f)
         cs_pump(card_list, NCS, 4u);
 }
-static void card_gap_pump(void)                  /* (in a flash erase's pauses: the streams' rings kept up) */
+static void card_gap_pump(void)                  /* (in a flash erase's or write's pauses: a stream short of frames kept
+                                                  * up; not at every pause: they come every 0.2 ms, and pumping each one
+                                                  * made a write of 1 KB take ~38 ms, the main loop held up, 2026-12-09) */
 {
-    if (plat_sd_state() == 1)
+    if (plat_sd_state() == 1 && card_streaming() && cs_lead(card_list, NCS, CS_STRIP_LEAD) < 0.0f)
         cs_pump(card_list, NCS, 2u);
 }
 void app_loop(void)
@@ -419,15 +421,7 @@ void app_frame(void)
             for (int i = 0; i < NCS; i++)
                 list[i] = &smp_cs[i];
         const uint32_t now = plat_ms();
-        uint32_t every = CS_SCREEN_EVERY_MS;   /* (keys played as MIDI: the tick plays them at once, the streams
-                                                  * refilled between a frame's strips; slower while keys were played
-                                                  * until 2026-12-08) */
-        if (every < CS_SCREEN_SHARE * cs_frame_ms)
-            every = CS_SCREEN_SHARE * cs_frame_ms;
-        if (card_streaming() && now - drawn < every) {
-            ui_input_only();
-            return;
-        }
+        uint32_t every = CS_SCREEN_EVERY_MS;
         if (cs_lead(list, NCS, CS_SCREEN_LEAD) < 0.0f) {
             if (!off_since)
                 off_since = now | 1u;

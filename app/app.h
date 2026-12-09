@@ -92,7 +92,8 @@ void ck_counts(uint32_t *v);                     /* ... its 10 counts */
 /* the card's sample folder and the project's samples (lcard.c, on fm1-base's card samples: base/docs/CARD-SAMPLES.md) */
 static uint32_t lcard_pos(int v);                       /* the sample knob's place for value v (factory, then the files) */
 static int lcard_take(uint32_t i);
-const int8_t *lcard_outline(int j);              /* card number j's outline, from its half copy's file (lcard.c) */                      /* file i in a slot of the project: its value, or < 0 */
+const int8_t *lcard_outline(int j);
+uint32_t lcard_outline_done(void);              /* (its columns so far: the picture drawn again as they come) */              /* card number j's outline, from its half copy's file (lcard.c) */                      /* file i in a slot of the project: its value, or < 0 */
 static int lcard_909_ok(void);                          /* the 909 cymbals on the card (or not tried yet) */
 static int lcard_fact_have(int i);                      /* factory sample i's file on the card (or the card not read) */
 static int lcard_fact_loading(int i);                   /* ... on the card and not loaded yet */

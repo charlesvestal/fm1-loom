@@ -1665,16 +1665,18 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
     if (cw && cw->scat) {                        /* (the tiles its grains will still read, and the place asked for:
                                                   * marked read now, so the pump replaces others) */
         cs_stream_t *st = &smp_cs[v->vi % NVOICE];
-        if (st->ring && st->cap > 1u) {
-            cs_tiles_t *t = cs_tiles(st);
-            const uint32_t ns = st->cap;
+        const cs_src_t *const ssrc = st->src;    /* (each read once: the other core may stop it meanwhile) */
+        void *const sring = st->ring;
+        const uint32_t ns = st->cap;
+        if (ssrc && sring && ns > 1u) {
+            cs_tiles_t *t = (cs_tiles_t *)(void *)((uint8_t *)sring + ns * 512u);
             const uint16_t mk = t->clk;   /* (once: the pump may move it meanwhile, on the other core) */
             uint32_t nrq = 0;
             for (int q = 0; q < TL_POOL; q++) {  /* (every grain reading this stream: any note's) */
                 const tl_grain_t *g = &tl_mem[q];
                 if (!g->on || g->c.st != (uint8_t)(v->vi % NVOICE + 1u))
                     continue;
-                const float fps = (float)st->src->fps;
+                const float fps = (float)ssrc->fps;
                 const float left = (1.0f - g->ph) / fm_maxf(g->dph, 1e-6f) * g->inc + (float)SMP_WIN,
                             ah = fm_minf(left, (4.0f + fm_floorf(g->inc)) * fps);   /* (what it reads next: kept,
                                                   * and asked for; tiles further on may go, and come again) */
@@ -1685,7 +1687,7 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
                     if (t->n[r] && t->L0[r] < b && t->L0[r] + t->n[r] > a)
                         t->use[r] = mk;
                 if (nrq < 8u && b > a && !cs_scat_has(st, a, b - a)) {
-                    const uint32_t s0 = a / st->src->fps, s1 = (b - 1u) / st->src->fps;
+                    const uint32_t s0 = a / ssrc->fps, s1 = (b - 1u) / ssrc->fps;
                     t->rq_sec[nrq] = s0;
                     t->rq_n[nrq] = (uint8_t)(s1 - s0 + 1u > 255u ? 255u : s1 - s0 + 1u);
                     nrq++;
@@ -2280,7 +2282,9 @@ static int8_t cs_at[NCS] = {[0 ... NCS - 1] = -1};
 static uint8_t cs_nb[NCS];                       /* each ring's blocks */
 uint8_t cs_kit_live[CS_NKIT];
 #ifndef CS_RING_DD4
-#define CS_RING_DD4 3                            /* a DD4 ring's blocks: 6 KB, 11 sectors (4928 stereo frames, 112 ms) */
+#define CS_RING_DD4 5                            /* a DD4 ring's blocks: 10 KB, 19 sectors (8512 stereo frames, 193 ms:
+                                                  * past a main-loop pass under a heavy render, ~130 ms; 3 till 2026-12-09,
+                                                  * 112 ms, ran dry; 6 held the simulator's main loop too long, bg.xy) */
 #endif
 static efx_mask_t cs_held;                       /* the rings' blocks */
 #define CS_RING_NB 4                             /* a ring's blocks: 8 KB (2048 stereo frames, 46 ms; 4096 mono, 93 ms) */
@@ -2631,10 +2635,14 @@ static __attribute__((noinline)) int smp_card_dir(voice_t *v, const smp_t *sm)
 /* (scat) the voice at pos going dir: the tiles about it kept, those ahead asked for (the pump reads them first) */
 static void smp_scat_pass(cs_stream_t *st, int32_t pos, int dir, float inc)
 {
-    if (!st->scat || !st->src || !st->ring || st->cap < 2u)
+    const cs_src_t *const src = st->src;         /* (each read once: the other core may stop the stream meanwhile, src
+                                                  * then 0; read twice, the second core's fault, 2026-12-09) */
+    void *const ring = st->ring;
+    const uint32_t ns = st->cap;
+    if (!st->scat || !src || !ring || ns < 2u)
         return;
-    cs_tiles_t *t = cs_tiles(st);
-    const uint32_t ns = st->cap, fps = st->src->fps, nfr = st->src->frames;
+    cs_tiles_t *t = (cs_tiles_t *)(void *)((uint8_t *)ring + ns * 512u);
+    const uint32_t fps = src->fps, nfr = src->frames;
     const uint16_t mk = t->clk;
     const float ah = (8.0f + fm_floorf(inc)) * (float)fps;   /* (80 ms and more: the screen holds the card up to 35) */
     const float lo = (float)pos - ah, hi = (float)pos + ah;
