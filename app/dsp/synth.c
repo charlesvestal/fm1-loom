@@ -1395,7 +1395,7 @@ static unsigned tl_ranges(const voice_t *v)
 /* (scat) the tulle streams of file fs (every note's on it: their places shared) */
 static int tl_scat_ok(const cs_stream_t *st, const cs_src_t *fs)
 {
-    return st->src == fs && st->scat && st->ring && st->cap > 1u;
+    return st->src == fs && fs && fs->fmt == CS_DD4 && st->scat && st->ring && st->cap > 1u;
 }
 /* (scat) the stream (its index) whose cache holds [at, at + span): the voice's own first, then another note's on the
  * same file; -1 none */
@@ -2640,6 +2640,9 @@ static __attribute__((noinline)) int smp_card_dir(voice_t *v, const smp_t *sm)
                            : mode == SM_REVERSE ? (s1 > 320u ? s1 - 320u : 0u) : s0;   /* (reverse: its end's slice
                                                   * start holds a and 256 frames on) */
         cs_start_from(i, sm, e, a & ~31u, 0u);   /* (its way the whole file: read backwards from a) */
+        if (e->head_n >= sm->n)
+            st->cap = 0;                         /* (kept whole: a ring the voice still holds goes unused; its cap
+                                                  * was counted as tiles, past the ring's end: 2026-12-09 a crash) */
         st->scat = 1;
     }
     return 1;
@@ -2651,7 +2654,8 @@ static void smp_scat_pass(cs_stream_t *st, int32_t pos, int dir, float inc)
                                                   * then 0; read twice, the second core's fault, 2026-12-09) */
     void *const ring = st->ring;
     const uint32_t ns = st->cap;
-    if (!st->scat || !src || !ring || ns < 2u)
+    if (!st->scat || !src || src->fmt != CS_DD4 || !ring || ns < 2u)   /* (tiles only on a packed file's ring: a
+                                                  * 16-bit one's cap counts frames, 2026-12-09 a crash) */
         return;
     cs_tiles_t *t = (cs_tiles_t *)(void *)((uint8_t *)ring + ns * 512u);
     const uint32_t fps = src->fps, nfr = src->frames;
