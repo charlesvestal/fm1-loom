@@ -1395,7 +1395,7 @@ static unsigned tl_ranges(const voice_t *v)
 /* (scat) the tulle streams of file fs (every note's on it: their places shared) */
 static int tl_scat_ok(const cs_stream_t *st, const cs_src_t *fs)
 {
-    return st->src == fs && fs && fs->fmt == CS_DD4 && st->scat && st->ring && st->cap > 1u;
+    return st->src == fs && fs && fs->fmt == CS_DD4 && st->scat && st->ring && CS_TILES_OK(st->cap);
 }
 /* (scat) the stream (its index) whose cache holds [at, at + span): the voice's own first, then another note's on the
  * same file; -1 none */
@@ -1668,7 +1668,7 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
         const cs_src_t *const ssrc = st->src;    /* (each read once: the other core may stop it meanwhile) */
         void *const sring = st->ring;
         const uint32_t ns = st->cap;
-        if (ssrc && sring && ns > 1u) {
+        if (ssrc && ssrc->fmt == CS_DD4 && st->scat && sring && CS_TILES_OK(ns)) {   /* (tiles only on a packed file's ring) */
             cs_tiles_t *t = (cs_tiles_t *)(void *)((uint8_t *)sring + ns * 512u);
             const uint16_t mk = t->clk;   /* (once: the pump may move it meanwhile, on the other core) */
             uint32_t nrq = 0;
@@ -2323,7 +2323,7 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, 
         cs_start(st, src0, lv0 ? cs_mips_head(mp, lv0 - 1) : cs_ent_head(e), 0u, lv0 ? mp->head_n[lv0 - 1] : e->head_n,
                  s0 >> lv0, s1 >> lv0, loop ? (uint32_t)c->ex[3] >> lv0 : 0u, loop ? (uint32_t)c->ex[4] >> lv0 : 0u);
         st->cap = st->ring ? cs_cap_of(src0, (uint32_t)cs_nb[v->vi % NVOICE] * EFX_INS_N * 2u) : 0u;
-        if (st->cap && src0->fmt == CS_DD4)
+        if (src0->fmt == CS_DD4 && CS_TILES_OK(st->cap))
             cs_tiles(st)->b.gen = st->gen - 1u;  /* (the ring's block: none yet) */
         pos = s0 >> lv0;
         fr = 0.0f;
@@ -2448,9 +2448,13 @@ static void cs_rings(synth_t *s, int late)
                 efx_mark(&cs_held, k, nb);
                 cs_at[i] = (int8_t)k;
                 cs_nb[i] = (uint8_t)nb;
+                const cs_src_t *const s0 = st->src;   /* (once: the render may restart it on another file meanwhile,
+                                                  * its cap then counted one way and its tiles found the other) */
+                if (!s0)
+                    continue;
                 st->ring = efx_pool[k];
-                st->cap = cs_cap_of(st->src, (uint32_t)nb * EFX_INS_N * 2u);
-                if (st->src->fmt == CS_DD4)
+                st->cap = cs_cap_of(s0, (uint32_t)nb * EFX_INS_N * 2u);
+                if (s0->fmt == CS_DD4 && CS_TILES_OK(st->cap))
                     cs_tiles(st)->b.gen = st->gen - 1u;
             }
         }
@@ -2485,7 +2489,7 @@ static __attribute__((noinline)) void cs_start_from(int i, const smp_t *sm, cons
     cs_start(st, &e->src, seg, h0, hn, w0, e->src.frames, 0u, 0u);
     st->hpk = (uint8_t)pk;
     st->cap = st->ring ? cs_cap_of(&e->src, (uint32_t)cs_nb[i] * EFX_INS_N * 2u) : 0u;
-    if (st->cap && e->src.fmt == CS_DD4)
+    if (e->src.fmt == CS_DD4 && CS_TILES_OK(st->cap))
         cs_tiles(st)->b.gen = st->gen - 1u;
 }
 /* (the slice engine) voice v's card stream from the file's frame `at` (a slice's start) of sm, at inc frames a frame: from
@@ -2654,7 +2658,7 @@ static void smp_scat_pass(cs_stream_t *st, int32_t pos, int dir, float inc)
                                                   * then 0; read twice, the second core's fault, 2026-12-09) */
     void *const ring = st->ring;
     const uint32_t ns = st->cap;
-    if (!st->scat || !src || src->fmt != CS_DD4 || !ring || ns < 2u)   /* (tiles only on a packed file's ring: a
+    if (!st->scat || !src || src->fmt != CS_DD4 || !ring || !CS_TILES_OK(ns))   /* (tiles only on a packed file's ring: a
                                                   * 16-bit one's cap counts frames, 2026-12-09 a crash) */
         return;
     cs_tiles_t *t = (cs_tiles_t *)(void *)((uint8_t *)ring + ns * 512u);
