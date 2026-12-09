@@ -1298,7 +1298,6 @@ typedef struct { uint32_t lo, hi, win, back; uint8_t scat; } tl_cw_t;   /* (scat
 static int tl_card(voice_t *v, const smp_t *sm, tl_cw_t *cw);
 static void tl_card_rd(voice_t *v, uint32_t a);
 extern cs_stream_t smp_cs[NCS];
-void cs_bounce(uint8_t *b, uint32_t n);          /* (base cards card.c: the pump's read buffer, ours) */
 #else
 typedef struct { uint32_t lo, hi, win, back; uint8_t scat; } tl_cw_t;
 #endif
@@ -2285,7 +2284,7 @@ uint8_t cs_kit_live[CS_NKIT];
 #ifndef CS_RING_DD4
 #define CS_RING_DD4 5                            /* a DD4 ring's blocks: 10 KB, 19 sectors (8512 stereo frames, 193 ms:
                                                   * past a main-loop pass under a heavy render, ~130 ms; 3 till 2026-12-09,
-                                                  * 112 ms, ran dry; 6 held the simulator's main loop too long, bg.xy) */
+                                                  * 112 ms, ran dry; 6 left room for six card voices, not seven: cap.xy) */
 #endif
 static efx_mask_t cs_held;                       /* the rings' blocks */
 #define CS_RING_NB 4                             /* a ring's blocks: 8 KB (2048 stereo frames, 46 ms; 4096 mono, 93 ms) */
@@ -2377,24 +2376,8 @@ static void cs_ring_steal(synth_t *s, int i);
 #define CS_CARD_BUDGET 14
 #endif
 static void cs_rings(synth_t *s, int late);
-void synth_cs_rings(synth_t *s)
-{
-    static uint8_t bounce;                       /* (the pump's read buffer: 4 blocks of the pool, 8 KB, 16 sectors a
-                                                  * read; kept for good, taken once there is room) */
-    if (!bounce) {
-        efx_mask_t m = cs_held;
-        for (int w = 0; w < EFX_NW; w++)
-            m.w[w] |= efx_send_used.w[w];
-        synth_slots_mark(s, &m, -1);
-        const int k = efx_fit(&m, 4);
-        if (k >= 0) {
-            efx_mark(&cs_held, k, 4);
-            cs_bounce((uint8_t *)(void *)efx_pool[k], 4u * EFX_INS_N * 2u / 512u);
-            bounce = 1;
-        }
-    }
-    cs_rings(s, 0);
-}
+void synth_cs_rings(synth_t *s) { cs_rings(s, 0); }   /* (a bigger read buffer for the pump, 16 sectors, tried
+                                                  * 2026-12-09: one stream's long read kept the others waiting, dry) */
 void synth_cs_rings_new(synth_t *s) { cs_rings(s, 1); }
 /* late: after the voices, rings for the voices begun this block only (nothing given back, the kits' left to the next
  * block's pass: their "played since the last block" is read and cleared once a block) */
