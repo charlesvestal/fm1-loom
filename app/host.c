@@ -507,6 +507,8 @@ int app_expect(const char *what, int *got)
     }
     if (!strcmp(what, "playing"))
         *got = seq.playing;
+    else if (!strcmp(what, "rec"))                  /* recording now (live: REC held, latched, or REC + PLAY) */
+        *got = seq.rec != 0;
     else if (!strcmp(what, "scene"))
         *got = seq.scene + 1;
     else if (!strcmp(what, "mute"))                 /* the scene's note mutes (bit t-1 for track t) */

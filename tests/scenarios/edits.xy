@@ -170,12 +170,12 @@ expect lane 2 1 e1 2
 tap OCT-
 key w2 down
 tap SEL
-turn SELECT 1
+row COPY STEP
 tap SEL
 key w2 up
 key w5 down
 tap SEL
-turn SELECT 1
+row PASTE STEP
 tap SEL
 key w5 up
 wait 40
@@ -185,7 +185,7 @@ expect lane 2 1 e1 3
 step 2 1 8 67 100
 key w7 down
 tap SEL
-turn SELECT 3
+row PASTE LOCKS ONLY
 tap SEL
 key w7 up
 wait 40
@@ -196,12 +196,13 @@ turn ALGO -1
 expect trk 1
 key w0 down
 tap SEL
+row COPY STEP
 tap SEL
 key w0 up
 turn ALGO 1
 key w9 down
 tap SEL
-turn SELECT 1
+row PASTE STEP
 tap SEL
 key w9 up
 wait 40

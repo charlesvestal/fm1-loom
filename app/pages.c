@@ -338,7 +338,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
        A_MOD_LANE, A_MOD_REMOVE, A_MOD_CLEAR, A_MOD_TRK, A_MOD_PG, A_MOD_KNOB, A_MOD_ADD, A_MOD_LEARN,
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
-       A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, A_RISE, A_TAIL, A_TEMPO, A_DEL_BAR, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
+       A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, A_RISE, A_TAIL, A_TEMPO, A_DEL_BAR, A_CLEAR_STEP, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
                                                      * set as A_SLOT_X* are) */   /* (A_SLOT_X*: a slot page's
                                                      * extras; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
 static const char *const ACTION_NAME[NACTIONS] = {
@@ -355,7 +355,7 @@ static const char *const ACTION_NAME[NACTIONS] = {
     "MOD VIEW", "CPU", "PROJ 1", "PROJ 2", "PROJ 3", "LANE", "REMOVE LANE", "CLEAR LANE", "TRACK", "PAGE", "KNOB",
     "ADD LANE", "LEARN", "SHAPE", "TARGET TRACK", "TARGET PAGE", "TARGET KNOB", "LEARN TARGET", "FX I", "FX II", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
     "TARGET", "RELEASE", "LOOP", "TARGET", "RELEASE", "LOOP", "SPLIT SLICE", "MERGE SLICE", "EVEN SLICES",
-    "USE SAMPLE'S SLICES", "MIDI CHANNEL", "LOOP LEAD-IN", "RISER", "RISER TAIL", "TEMPO", "DELETE BAR"};
+    "USE SAMPLE'S SLICES", "MIDI CHANNEL", "LOOP LEAD-IN", "RISER", "RISER TAIL", "TEMPO", "DELETE BAR", "CLEAR STEP"};
 _Static_assert(NPROJ == 3, "GLO's list: an action a slot (A_PROJ1..A_PROJ3)");
 static const char *const CLEAR_WHAT[3] = {"notes", "locks", "notes and locks"};
 /* a pick ALGORITHM sets at once (a setting: SEL only leaves the list), as against a choice SEL then carries out */
@@ -3430,8 +3430,8 @@ static const struct { uint8_t btn; uint64_t pages; const char *title, *l1, *l2; 
     {B_SAVE, PG_SOUND, "Save", "Tap to save the project.",
      "Hold SAVE and press a white key to save the sound as a preset."},
     {B_SAVE, PG_ANY, "Save", "Tap to save now. LOOM-8 also saves when stopped and quiet.", "Hold SAVE and press white key 1 to 3 to save to that project."},
-    {B_REC, PG_ANY, "Recording", "When stopped, tap REC and play keys to write steps.",
-     "Hold REC and play to record live, or turn knobs to set it up."},
+    {B_REC, PG_ANY, "Recording", "While playing, tap REC to record. Tap again to stop.",
+     "Stopped: tap REC to write steps, or hold it to set up recording."},
     {B_PLAY, PG(P_SONG), "Play", "Press to play the song from the chosen slot. Press again to stop.", "Hold SEQ and press PLAY to loop the change into the slot."},
     {B_PLAY, PG_ANY, "Play", "Press to start or stop. Press twice quickly to play from the top.", "Hold HOME and press PLAY to redo."},
     {B_OCTDN, PG_STEPS, "Bar", "Navigate to previous bar. Hold a step and tap to nudge earlier.",
@@ -3571,9 +3571,10 @@ static void list_midi_out(int trk)                 /* the track's notes out, on 
     list_add(ACTION_NAME[A_MIDI_OUT], proj.trk[trk].par[TP_CHAN] & 1u ? "on" : "off", LK_PICK, A_MIDI_OUT);
     list_midi_ch(trk);
 }
-static void list_clip_step(void)                   /* a held step's list, after its notes: copy it, paste a step, its
-                                                    * locks cleared */
+static void list_clip_step(void)                   /* a held step's list, after its notes: clear it, copy it, paste a
+                                                    * step, its locks cleared */
 {
+    list_add(ACTION_NAME[A_CLEAR_STEP], 0, LK_ACTION, A_CLEAR_STEP);
     list_add(ACTION_NAME[A_COPY_STEP], 0, LK_ACTION, A_COPY_STEP);
     if (clip_ok && clip_kind == CK_STEP) {
         list_add(ACTION_NAME[A_PASTE_STEP], 0, LK_ACTION, A_PASTE_STEP);

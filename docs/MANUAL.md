@@ -175,7 +175,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | put an effect on the whole mix | Press **GLO** and turn **SELECT** to Master FX. Turn **PRESETS** to choose the effect and **KNOB 4** to set the mix. |
 | play | Press **PLAY** to start every track from step 1. To start from the bar on screen, hold **SEQ** on Steps and press **PLAY**. |
 | record live | Hold **REC** and press **PLAY**. Recording starts from step 1 straight away, or after the count-in if you set one. With COUNT on "first note", nothing moves until you play, and your first note lands on step 1. |
-| record while playing | While it plays, hold **REC** and play. LOOM-8 records for as long as you hold **REC**. To leave recording on, hold **REC** and press **PLAY**. |
+| record while playing | While it plays, tap **REC** and play. Recording stays on until you tap **REC** again. To record only for a moment, hold **REC** and play: it records for as long as you hold it. |
 | record a knob's motion | While it plays, on a sound page, hold **REC** and turn the knob. The motion is recorded for as long as you hold **REC**. |
 | set the click, count-in, quantize | While stopped, hold **REC** and turn the knobs to set CLICK, COUNT, QUANT and MODE (auto, overdub, replace or extend). |
 | record step by step | While stopped, on Steps, tap **REC**. The red cursor starts after the last note. Each note or chord you play is written there, and the cursor moves on. Press **OCT+** to skip a step and **OCT−** to go back. Hold **REC** and press **OCT+** to clear a step and move on, or **OCT−** to go back and clear one. Tap **REC** again to finish. |
@@ -207,7 +207,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | Control | What it does |
 | --- | --- |
 | **PLAY** | Starts and stops. Every track starts from step 1. To start from the bar on screen instead, hold **SEQ** on Steps and press **PLAY**. If you change a track's scale or length, it stays in time with the others. On the Song page, it plays the song from the selected slot; hold **SEQ** and press **PLAY** there to loop the change into it. Hold **REC** and press **PLAY** to record live. |
-| **REC** | While it plays, hold **REC** to record for as long as you hold it. On a sound page, the knobs you turn are recorded too. While stopped, tap it to start step recording. Hold it while stopped (or on Steps) to set up recording with the knobs: click, count-in, quantize and mode. |
+| **REC** | While it plays, tap **REC** to record, and tap it again to stop. Hold it to record for as long as you hold it. On a sound page, the knobs you turn are recorded too. While stopped, tap it to start step recording. Hold it while stopped (or on Steps) to set up recording with the knobs: click, count-in, quantize and mode. |
 | **SEL** | Opens a list of this page's settings and actions. Hold a step and press it to see the step's notes. When LOOM-8 asks a question, **SEL** means yes. |
 | **HOME** | Opens Arrange. On Arrange, it opens the Song page. Hold it as a shift key. With **HOME** held, **REC** undoes, **PLAY** redoes, **PRESETS** changes scenes, and turning a knob puts it back to its default. On Arrange, holding **HOME** and turning **KNOB 1** sets the tempo in tenths instead. When LOOM-8 asks a question, **HOME** means no. |
 | **SEQ** | Opens Steps. Turn **SELECT** for a second page of knobs. On the MOD track, it opens Lanes. Hold it on Steps to play the track on the keys and set what a step writes. While you hold it, **PRESETS** changes the track's sound, and **OCT−** / **OCT+** move the whole pattern an octave. Hold it on Steps or Bar and press **PLAY** to start from the bar on screen. On the Song page, it loops the change into the selected slot. |
@@ -296,7 +296,7 @@ next bar.
   or a third step, is always added to the steps held.
 - **Hold a step and press a black key** on a drum track to put that sound on the step, or take it off. With
   several steps held, it goes on all of them or off all of them.
-- **Hold a step and press SEL** for a list of its notes. Choose one and press **SEL** to remove it. The list also has COPY STEP. After you copy, hold another step (or several), and its list has PASTE STEP and PASTE LOCKS ONLY. PASTE STEP pastes the notes and locks. PASTE LOCKS ONLY pastes just the locks onto the notes already there.
+- **Hold a step and press SEL** for a list of its notes. Choose one and press **SEL** to remove it. Choose CLEAR STEP to clear the step's notes and locks (with several steps held, all of them). The list opens on the action you used last, so the next time it's hold, **SEL**, **SEL**. The list also has COPY STEP. After you copy, hold another step (or several), and its list has PASTE STEP and PASTE LOCKS ONLY. PASTE STEP pastes the notes and locks. PASTE LOCKS ONLY pastes just the locks onto the notes already there.
 - **Hold a step and press ARP** for its tricks (below).
 - **Hold a step and tap SEQ** to play a new chord into it on a melodic track. The screen shows the keys with the step's notes lit. The keys you play together become the step's notes and replace what it held. Its length, tricks and locks stay. You can let go of the step, and it stays in this mode until you tap **SEQ** again. In this mode, press **OCT−** or **OCT+** to change the keys' octave.
 
@@ -442,8 +442,8 @@ To keep a weave, press **SEL** on the Weave page and choose KEEP AS PATTERN. It 
   after the count-in if you set one. The keys write steps as you play, quantized by QUANT, and a chord lands
   together on one step. Press **PLAY** to stop. With COUNT on "first note", the header shows "Play a note" and nothing
   moves until you play. That note lands on step 1, and everything runs from there.
-- To record while it plays, hold **REC** and play. It records only while you hold **REC**. To keep recording on,
-  hold **REC** and press **PLAY**. Press **REC** again to turn it off.
+- To record while it plays, tap **REC** and play. Recording stays on until you tap **REC** again. To record only
+  for a moment, hold **REC** and play. It records only while you hold **REC**.
 - While you record, any knob you turn on a sound page (Engine, Envelope, Filter, Insert 1, Sends, LFO ...) writes
   its motion onto the steps as locks as they play. To punch it in, hold **REC** while it plays and turn the knob.
   It records while you hold **REC**, and the keys record too.
