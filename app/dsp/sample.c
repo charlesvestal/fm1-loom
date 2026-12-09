@@ -5,7 +5,8 @@
 #include "sample.h"
 #if FM1B_SD
 #include "cards/cstream.h"
-extern cs_stream_t smp_cs[];                 /* (synth.c: the voices' and the kits' streams) */
+extern cs_stream_t smp_cs[];
+int smp_card_loading(int i);                 /* (lcard.c: user slot i's file coming in) */
 #endif
 /* the factory set built in: the host simulator, the DSP tests and the emulator (no flash to fit); on the FM-1 its
  * rows are empty since 0.8 and play the bank's entries of the factory set (the installer puts them there). The card
@@ -154,6 +155,8 @@ const char *smp_name(int i)
 #if FM1B_SD
     if (i >= 0 && i < (int)vis_n && user[vis[i]].name[0])
         return user[vis[i]].name;
+    if (i >= 0 && i < SMP_NUSER && smp_card_loading(i))
+        return "loading";                     /* (its file coming in: not "no sample", 2026-12-09) */
     return i >= 0 && i < SMP_NUSER ? "no sample" : "-";
 #else
     return i >= 0 && i < SMP_NUSER ? empty_name[i] : "-";

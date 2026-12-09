@@ -55,6 +55,7 @@ void app_card_slot(int j)
 #define LC_N909 3
 _Static_assert(CS_NTAB == SMP_NUSER && CS_NFIX == SMP_NFROWS + LC_N909,
                "the card's numbers: the user slots, the factory rows, the 909 cymbals");
+int smp_card_loading(int i) { return cse_loading(i); }   /* (sample.c smp_name: "loading", not "no sample") */
 static int lc_num(int v) { return v < smp_factory() ? CS_NTAB + v : v - smp_factory(); }   /* a sample value's number */
 static int lc_val(int j) { return j >= CS_NTAB ? j - CS_NTAB : smp_factory() + j; }      /* ... and back */
 static void used_bit(uint32_t *m, int v)

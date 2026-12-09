@@ -1298,6 +1298,7 @@ typedef struct { uint32_t lo, hi, win, back; uint8_t scat; } tl_cw_t;   /* (scat
 static int tl_card(voice_t *v, const smp_t *sm, tl_cw_t *cw);
 static void tl_card_rd(voice_t *v, uint32_t a);
 extern cs_stream_t smp_cs[NCS];
+void cs_bounce(uint8_t *b, uint32_t n);          /* (base cards card.c: the pump's read buffer, ours) */
 #else
 typedef struct { uint32_t lo, hi, win, back; uint8_t scat; } tl_cw_t;
 #endif
@@ -2311,7 +2312,11 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, 
     if (mp && mp->hseq != e->seq)
         mp = 0;
     if (v->o[3] < 0.5f && (v->o[4] < 0.5f || v->o[5] > 0.5f)) {   /* the note's start (a retrigger too) */
-        const int lv0 = mp ? (c->ex[0] >= 4.0f ? 2 : c->ex[0] >= 2.0f ? 1 : 0) : 0;
+        /* (the copies are 16-bit: for a packed file the half one reads twice the file's bytes a second, never taken;
+         * the quarter one about the same, and its start in flash covers four times as long: taken from 2.83 times up,
+         * where its highs land past ~15.6 kHz. Three notes at 3x ran the card dry on the half one, 2026-12-09) */
+        const int lv0 = !mp ? 0 : e->src.fmt == CS_DD4 ? (c->ex[0] >= 2.828f ? 2 : 0)
+                                                       : (c->ex[0] >= 4.0f ? 2 : c->ex[0] >= 2.0f ? 1 : 0);
         const cs_src_t *src0 = lv0 ? &mp->src[lv0 - 1] : &e->src;
         v->o[4] = 1.0f;
         v->o[5] = v->o[6] = 0.0f;
@@ -2372,7 +2377,24 @@ static void cs_ring_steal(synth_t *s, int i);
 #define CS_CARD_BUDGET 14
 #endif
 static void cs_rings(synth_t *s, int late);
-void synth_cs_rings(synth_t *s) { cs_rings(s, 0); }
+void synth_cs_rings(synth_t *s)
+{
+    static uint8_t bounce;                       /* (the pump's read buffer: 4 blocks of the pool, 8 KB, 16 sectors a
+                                                  * read; kept for good, taken once there is room) */
+    if (!bounce) {
+        efx_mask_t m = cs_held;
+        for (int w = 0; w < EFX_NW; w++)
+            m.w[w] |= efx_send_used.w[w];
+        synth_slots_mark(s, &m, -1);
+        const int k = efx_fit(&m, 4);
+        if (k >= 0) {
+            efx_mark(&cs_held, k, 4);
+            cs_bounce((uint8_t *)(void *)efx_pool[k], 4u * EFX_INS_N * 2u / 512u);
+            bounce = 1;
+        }
+    }
+    cs_rings(s, 0);
+}
 void synth_cs_rings_new(synth_t *s) { cs_rings(s, 1); }
 /* late: after the voices, rings for the voices begun this block only (nothing given back, the kits' left to the next
  * block's pass: their "played since the last block" is read and cleared once a block) */
@@ -2408,16 +2430,23 @@ static void cs_rings(synth_t *s, int late)
         } else if (want && cs_at[i] < 0 && !(st->scat && st->h0 == 0u && st->head_n >= st->src->frames)) {   /* (a
                                                   * scattered stream on a sample kept whole: from flash, no ring) */
             efx_mask_t m = cs_held;
-            int k, load = st->src->ch;
+            /* (each voice counted by what it reads: its channels times its speed past 1.3; a stereo note at 3x reads
+             * as six channels: three such on a long file ran the card dry, 2026-12-09) */
+            const float f0 = v && (v->engine == EG_SAMPLE || v->engine == EG_SLICE) ? v->c.ex[0] : 1.0f;
+            int k;
+            float load = (float)st->src->ch * (f0 < 1.3f ? 1.0f : f0);   /* (up to 1.3 times counted as one) */
             for (int j = 0; j < NCS; j++) {      /* the card's budget: what the voices holding rings read (not one
                                                   * done or being cut short: its ring is on its way, 2026-12-07) */
                 const voice_t *o = j < NVOICE ? &s->v[j] : 0;
                 if (cs_at[j] < 0 || !smp_cs[j].src ||
                     (o && ((o->amp.stage == ENV_OFF && !o->steal_phase) || o->pend_note == 0xFFu)))   /* (0xFF: CHOKE, below) */
                     continue;
-                load += smp_cs[j].src->ch;
+                {
+                    const float fj = smp_cs[j].scat ? 1.0f : smp_cs[j].fps * (1.0f / CS_SR);
+                    load += (float)smp_cs[j].src->ch * (fj < 1.3f ? 1.0f : fj);
+                }
             }
-            if (load > CS_CARD_BUDGET) {         /* (past it: a card voice cut short, this one's ring when it's done) */
+            if (load > (float)CS_CARD_BUDGET + 0.01f) {         /* (past it: a card voice cut short, this one's ring when it's done) */
                 if (v)
                     cs_ring_steal(s, i);
                 continue;
