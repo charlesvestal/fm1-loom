@@ -433,6 +433,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         break;
     }
     case SB_CSTAT: {
+        extern volatile uint32_t cs_held_frames;
         efx_mask_t m = {0};
         uint32_t noring = 0, used = 0;
         synth_cs_mark(&m);
@@ -463,7 +464,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
                               pr[1], pr[2], pr[3], pr[4], pr[5], pr[6], pr[7],
                               (uint32_t)jobs[4], (uint32_t)jobs[5], (uint32_t)jobs[6], (uint32_t)jobs[7],
                               plat_flash_held(), ua.in_packets, ua.in_underruns, ua.in_overruns, ua.in_missed,
-                              ua.in_stalls, ua.in_alt, (uint32_t)(cse_load_rc() + 1000)};
+                              ua.in_stalls, ua.in_alt, (uint32_t)(cse_load_rc() + 1000), cs_held_frames};
         rp_byte(sizeof v / sizeof v[0]);
         for (i = 0; i < sizeof v / sizeof v[0]; i++)
             rp_num(v[i], 5);
