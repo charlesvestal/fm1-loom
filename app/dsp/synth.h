@@ -57,7 +57,8 @@ enum { EG_KNIT, EG_RAYON, EG_JACQUARD, EG_BELLOWS, EG_CANE, EG_VOILE, EG_SAMPLE,
 #define MS_VOICES 10                                 /* a multi track's notes at once (others: NVOICE_TRK) */
 #define MS_NINST 8                                   /* instruments a project */
 #ifndef MS_NREG
-#define MS_NREG 40                                   /* regions loaded at once, all instruments (card numbers) */
+#define MS_NREG 48                                   /* regions loaded at once, all instruments (card numbers; 40 until
+                                                      * 2026-12-10, the code's spare sectors to the start cache) */
 #endif
 typedef struct {
     const void *e;                                   /* its entry (fm1-base cards cs_ent_t), 0: silent (not loaded) */

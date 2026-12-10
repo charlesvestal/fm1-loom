@@ -56,3 +56,26 @@ wait 500
 play 4 60 off
 wait 300
 wavstop
+# the regions shared: with both in use, feat keeps its 4, layers whole layers in the rest (four of ten: 40 of 44)
+expect msregs 1 4
+expect msregs 2 40
+# the other way round, in a new project (the instruments keep their numbers): layers first, then feat picked gets its 4
+projnew
+wait 300
+param 4 0 14
+param 4 2 0
+param 4 3 64
+param 4 4 0
+msload 4 Feat/layers.sfz 2
+wait 3000
+expect msregs 2 40
+expect msregs 1 0
+param 3 0 14
+param 3 2 0
+param 3 3 64
+param 3 4 0
+msload 3 Feat/feat.sfz 1
+wait 3000
+expect msregs 1 4
+expect msloaded 1 4
+expect msregs 2 40

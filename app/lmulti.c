@@ -527,18 +527,17 @@ static int ms_choose(int in, int nrec, uint16_t *sel, int room)
     f_close(&f);
     return k;
 }
-/* instrument in made from its .sfz: its regions read and taken (the ones that fit), its name, its mod. trk >= 0: the
- * track that picked it gets the file's envelope. 0, or < 0: CS_E_IO (unreadable), CLIB_E_FULL (no region free) */
+/* instrument in read from its .sfz: its regions to its file (ms_nrec of them), its name, its mod. trk >= 0: the track
+ * that picked it gets the file's envelope. Its regions are taken by ms_balance. 0, or CS_E_IO (unreadable) */
+static uint16_t ms_nrec[MS_NINST];               /* each instrument's regions in its file (0: none, or not read) */
 static int ms_build(int in, int trk)
 {
     char path[MS_PATH];
-    uint16_t sel[MS_NREG];
     ms_rd_t rd;
     sfz_t sp, *p = &sp;                          /* (1.5 KB of the main loop's stack while it reads) */
     FIL f;
     UINT got;
-    int room = 0, k;
-    ms_free_inst(in);
+    ms_nrec[in - 1] = 0;
     if (ms_inst_path(in, path))
         return CS_E_IO;
     ms_short(path, ms_name[in - 1]);
@@ -568,6 +567,7 @@ static int ms_build(int in, int trk)
     f_close(&rd.f);
     if (rd.bad || !rd.n)
         return rd.bad ? CS_E_IO : 0;
+    ms_nrec[in - 1] = rd.n;
     {
         const uint32_t f0 = plat_lock();
         ms_inst_t *m = &synth_ms_inst[in - 1];
@@ -591,49 +591,115 @@ static int ms_build(int in, int trk)
             engine_set(trk, q, par[q]);
         engine_set(trk, TP_PAN, par[TP_PAN]);
     }
-    int back = 0, flash;                         /* (the flash's room: a region's start is a sector; a free region
-                                                  * holding an old file gives its own sector back when loaded) */
-    for (int r = 0; r < MS_NREG; r++) {
-        room += synth_ms[r].inst == 0;
-        back += synth_ms[r].inst == 0 && cse_ent(MS_J0 + r);
-    }
-    flash = cse_free_sectors() + back;
-    if (flash < rd.n && flash < room && csm_give_up_all())   /* (too little: the copies at lower rates go first) */
-        flash = cse_free_sectors() + back;
-    if (flash < room)
-        room = flash > 0 ? flash : 0;
-    if (!room)
-        return CLIB_E_FULL;
-    k = ms_choose(in, rd.n, sel, room);
-    if (f_open(&f, ms_regs(in), FA_READ) != FR_OK)
-        return CS_E_IO;
-    for (int i = 0, r = 0; i < k; i++) {
-        ms_rec_t rec;
-        while (r < MS_NREG && synth_ms[r].inst)
-            r++;
-        if (r >= MS_NREG || f_lseek(&f, (FSIZE_t)sel[i] * MS_REC) != FR_OK || f_read(&f, &rec, sizeof rec, &got) != FR_OK ||
-            got != sizeof rec)
-            break;
-        rec.r.e = 0;
-        rec.r.inst = (uint8_t)in;
-        ms_rec[r] = sel[i];
-        ms_fail[r] = 0;
-        {
-            const char *held = cse_path(MS_J0 + r);   /* (its number holding the file already: at boot, say) */
-            const cs_ent_t *he = cse_ent(MS_J0 + r);
-            const int same = held && he && cse_ready(MS_J0 + r) && !ms_cmp_ci(held, rec.path) &&
-                             he->h0u == (rec.r.offs / CS_H0_UNIT(&he->src) > 255u ? 255u : rec.r.offs / CS_H0_UNIT(&he->src));
-            const uint32_t f0 = plat_lock();
-            synth_ms[r] = rec.r;
-            if (same)
-                synth_ms[r].e = cse_ent(MS_J0 + r);
-            plat_unlock(f0);
-            if (same)
-                ms_ok |= 1ull << r;
-        }
-    }
-    f_close(&f);
     return 0;
+}
+/* region r given record rec of instrument in, from the record's place at in its file: its file kept when r's number
+ * holds it already (at the same start) */
+static void ms_put(int r, int in, uint16_t at, ms_rec_t *rec)
+{
+    const char *held = cse_path(MS_J0 + r);
+    const cs_ent_t *he = cse_ent(MS_J0 + r);
+    const int same = held && he && cse_ready(MS_J0 + r) && !ms_cmp_ci(held, rec->path) &&
+                     he->h0u == (rec->r.offs / CS_H0_UNIT(&he->src) > 255u ? 255u : rec->r.offs / CS_H0_UNIT(&he->src));
+    rec->r.e = same ? he : 0;
+    rec->r.inst = (uint8_t)in;
+    const uint32_t f0 = plat_lock();
+    synth_ms[r] = rec->r;
+    plat_unlock(f0);
+    ms_rec[r] = at;
+    ms_fail[r] = 0;
+    if (same)
+        ms_ok |= 1ull << r;
+    else
+        ms_ok &= ~(1ull << r);
+    if (ms_pend == r && !same)
+        ms_pend = -1;
+}
+/* the regions shared by the instruments the project uses (and `also`, a bit each from bit 1): as many as the regions
+ * and the flash's room hold, each instrument an equal share, the share an instrument doesn't need the others'
+ * (ms_choose picks within each share). A region chosen again stays where it is (a note playing it plays on); the
+ * others' given up. The instruments not in use give theirs up. 0, or CLIB_E_FULL: `also` got none */
+static int ms_balance(uint32_t also)
+{
+    const uint32_t used = ms_used_insts() | also;
+    uint16_t sel[MS_NREG];
+    uint8_t own[MS_NREG], q[MS_NINST + 1] = {0};
+    int ns = 0, nu = 0, budget = MS_NREG, held = 0;
+    for (int r = 0; r < MS_NREG; r++)            /* (the flash's room: free sectors, and each region's own start) */
+        held += cse_ent(MS_J0 + r) != 0;
+    {
+        int need = 0;
+        for (int in = 1; in <= MS_NINST; in++)
+            need += (used >> in & 1u) ? ms_nrec[in - 1] : 0;
+        int flash = cse_free_sectors() + held;
+        if (flash < need && flash < budget && csm_give_up_all())   /* (too little: the copies at lower rates go first) */
+            flash = cse_free_sectors() + held;
+        if (flash < budget)
+            budget = flash > 0 ? flash : 0;
+    }
+    for (int in = 1; in <= MS_NINST; in++)
+        nu += (used >> in & 1u) && ms_nrec[in - 1];
+    for (int left = nu; left > 0; left--) {      /* the shares: the smallest need first, each up to an equal part */
+        int pick = -1;
+        for (int in = 1; in <= MS_NINST; in++)
+            if ((used >> in & 1u) && ms_nrec[in - 1] && !q[in] && (pick < 0 || ms_nrec[in - 1] < ms_nrec[pick - 1]))
+                pick = in;
+        const int part = budget / left, n = ms_nrec[pick - 1] < part ? ms_nrec[pick - 1] : part;
+        q[pick] = (uint8_t)(n > 0 ? n : 0);
+        budget -= q[pick];
+        if (!q[pick])
+            q[pick] = 0xFF;                      /* (none: marked as done) */
+    }
+    for (int in = 1; in <= MS_NINST; in++) {
+        if (!(used >> in & 1u) || !ms_nrec[in - 1] || q[in] == 0xFF)
+            continue;
+        const int k = ms_choose(in, ms_nrec[in - 1], sel + ns, q[in] < MS_NREG - ns ? q[in] : MS_NREG - ns);
+        for (int i = 0; i < k; i++)
+            own[ns + i] = (uint8_t)in;
+        ns += k;
+    }
+    for (int r = 0; r < MS_NREG; r++) {          /* those chosen again kept; the rest given up */
+        const uint8_t in = synth_ms[r].inst;
+        int keep = -1;
+        for (int i = 0; in && i < ns && keep < 0; i++)
+            if (own[i] == in && sel[i] == ms_rec[r])
+                keep = i;
+        if (keep < 0) {
+            if (in)
+                ms_free_reg(r);
+            continue;
+        }
+        ms_rec_t rec;                            /* (its record read again: the file may have changed) */
+        if (ms_rw(ms_regs(in), (uint32_t)sel[keep] * MS_REC, &rec, sizeof rec, 0))
+            ms_free_reg(r);
+        else
+            ms_put(r, in, sel[keep], &rec);
+        own[keep] = 0;
+    }
+    int got_also = 0;
+    for (int i = 0; i < ns; i++) {               /* the rest placed: in a free region holding its file, else one holding
+                                                  * none, else any free one */
+        if (!own[i])
+            continue;
+        ms_rec_t rec;
+        if (ms_rw(ms_regs(own[i]), (uint32_t)sel[i] * MS_REC, &rec, sizeof rec, 0))
+            continue;
+        int r = -1;
+        for (int pass = 0; pass < 3 && r < 0; pass++)
+            for (int j = 0; j < MS_NREG && r < 0; j++) {
+                if (synth_ms[j].inst)
+                    continue;
+                const char *hp = cse_path(MS_J0 + j);
+                if (pass == 2 || (pass == 0 && hp && !ms_cmp_ci(hp, rec.path)) || (pass == 1 && !cse_ent(MS_J0 + j)))
+                    r = j;
+            }
+        if (r < 0)
+            break;
+        ms_put(r, own[i], sel[i], &rec);
+    }
+    for (int r = 0; r < MS_NREG; r++)
+        got_also |= synth_ms[r].inst && (also >> synth_ms[r].inst & 1u);
+    return also && !got_also ? CLIB_E_FULL : 0;
 }
 
 /* ---- picking: the list's file i as an instrument of the project ---- */
@@ -647,8 +713,9 @@ int ms_take(uint32_t i, int trk)
         return CS_E_IO;
     for (int k = 1; k <= MS_NINST; k++)          /* (one holding it already: read again, its envelope on the track) */
         if (!ms_inst_path(k, have) && !ms_cmp_ci(have, path)) {
-            rc = ms_build(k, trk);
-            return rc == CLIB_E_FULL ? MS_E_NOREG : rc < 0 ? rc : k;
+            if ((rc = ms_build(k, trk)) < 0)
+                return rc;
+            return ms_balance(1u << k) ? MS_E_NOREG : k;
         }
     for (int k = 1; k <= MS_NINST && in < 0; k++)
         if (!(used >> k & 1u))
@@ -661,8 +728,9 @@ int ms_take(uint32_t i, int trk)
     f_mkdir(MS_INST_DIR);
     if (ms_rw(ms_tab(-1), (uint32_t)(in - 1) * MS_PATH, path, MS_PATH, 1))
         return CS_E_IO;
-    rc = ms_build(in, trk);
-    return rc == CLIB_E_FULL ? MS_E_NOREG : rc < 0 ? rc : in;
+    if ((rc = ms_build(in, trk)) < 0)
+        return rc;
+    return ms_balance(1u << in) ? MS_E_NOREG : in;   /* (the regions shared again, this one's share among them) */
 }
 /* the knob's place for value v: 0 none, then the list from 1 (an instrument not in the list: none) */
 uint32_t ms_pos(int v)
@@ -746,9 +814,12 @@ static void ms_rebuild(void)
             ms_short(path, ms_name[in - 1]);
         if (used >> in & 1u)
             ms_build(in, -1);
-        else
+        else {
+            ms_nrec[in - 1] = 0;
             ms_free_inst(in);
+        }
     }
+    ms_balance(0);
 }
 /* table src copied to dst (src missing: dst emptied) */
 static void ms_copy(const char *src, const char *dst)

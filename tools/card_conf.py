@@ -27,7 +27,10 @@ if os.environ.get("LOOM_CARD") == "1":
     # LOOM_SD_AHEAD=N: N blocks ahead, to find out why
     if os.environ.get("LOOM_SD_AHEAD"):
         print("sd_read_ahead = %d" % int(os.environ["LOOM_SD_AHEAD"]))
-    print("app_end = 0xB3000")
+    # the app area's end: what the code needs and ~8 KB (a package holds 0x5044 B more than its image); the sectors up
+    # to the resource region at 0xB3000 are the card's start cache's too (app/lcard.c LC_WIN2): a release leaves the
+    # diagnostics out (app/diag.h), 8 sectors; a development build 5 (2026-12-10)
+    print("app_end = %s" % ("0xAB000" if os.environ.get("LOOM_RELEASE") == "1" else "0xAE000"))
     # the resource region without the 909 cymbals (their files on the card: tools/factory_files.py)
     print('resources_what = "the jacquard wavetables and the large text"')
     print("resources_base = 0xB3000")     # (app.h's second APP_RES_BASE)
@@ -38,8 +41,8 @@ if os.environ.get("LOOM_CARD") == "1":
     # the factory rows as files on the card (CS_DIR/FACTORY, tools/factory_files.py): numbers 32.. (app/lcard.c)
     # (and the 909 cymbals: three rows the sample knob never shows); then the multisample engine's regions, lean (only
     # their start in flash: app/lmulti.c, synth.h MS_NREG)
-    print("card_fixed = %d" % (20 + 40))
-    print("card_lean = 40")
+    print("card_fixed = %d" % (20 + 48))
+    print("card_lean = 48")
     # the card's files over USB (fm1-base device/files.c): the installer writes the factory files with it
     print("card_files = true")
     # samples taken while others play, a step a pass (fm1-base card_bg: lib/cards/cards.h CS_BG). LOOM_CS_BG=0: off, each
