@@ -26,6 +26,8 @@ async function readFM1(midi, on = {}) {
     try { got = await PB.backup(link, () => progress(null)); } catch (e) { throw again(e); }
     const sections = [];
     for (const ex of EXTRAS) {
+      if (!ex.backup)
+        continue;                                // (a mark, LOOM-8 SD's: nothing to read)
       status(`Reading ${ex.what} from LOOM-8. This can take up to a minute.`);
       progress(0);
       try { sections.push({ tag: ex.tag, data: await ex.backup(link, (f) => progress(f)) }); } catch (e) { throw again(e); }
