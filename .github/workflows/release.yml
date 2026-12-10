@@ -114,8 +114,10 @@ jobs:
           if [ -n "$rel" ]; then cp "$rel" app/build/loom.fwsc; else ./build.sh; fi
         fi
         sh tests/run_tests.sh
-        # the card build in the simulator, on a FAT image (mtools)
+        # the card build in the simulator, on a FAT image (mtools); its checks read audio with numpy, and the
+        # instrument packer resamples layers with soxr (tools/sfz_pack.py)
         sudo apt-get install -y -qq mtools
+        python3 -m pip install --quiet numpy soxr || python3 -m pip install --quiet --break-system-packages numpy soxr
         sh tests/card/run.sh
       packages: build/release-assets/*
 
