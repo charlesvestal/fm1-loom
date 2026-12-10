@@ -758,8 +758,12 @@ static void ms_tick(int start)
                                                   * again; else a try more) */
             while (r2 < MS_NREG && (synth_ms[r2].inst || !cse_ent(MS_J0 + r2)))
                 r2++;
+            uint32_t um[(CS_NSLOT + 31) / 32] = {0};
             if (cse_load_rc() == CSE_E_FULL && r2 < MS_NREG)
                 cse_clear(MS_J0 + r2);
+            else if (cse_load_rc() == CSE_E_FULL && (app_card_used(um), cse_make_room(um)))
+                ;                                /* (the samples' copies and slice starts the project doesn't use gave
+                                                  * room: tried again; a region stuck at "0 of 1", 2026-12-10) */
             else
                 ms_fail[ms_pend]++;
         }
