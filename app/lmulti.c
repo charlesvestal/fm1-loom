@@ -419,8 +419,8 @@ static void ms_track_sound(uint8_t *par, const sfz_region_t *g)
 }
 /* the regions instrument in's file holds (nrec), chosen up to `room`: their records' places in sel; how many. All when
  * they fit; else whole velocity layers of the played regions (not releases, a round robin's first turn): the one that
- * holds MS_VEL first, then the one furthest from those taken that fits, and so on; then release regions of the layers
- * taken, then their round robins' other turns, while there is room. The first layer bigger than the room: spread
+ * holds MS_VEL first with its own release regions, then the one furthest from those taken that fits, and so on; then
+ * the other layers' release regions, then their round robins' other turns, while there is room. The first layer bigger than the room: spread
  * evenly over it */
 #define MS_NLAY 16
 static int ms_choose(int in, int nrec, uint16_t *sel, int room)
@@ -476,6 +476,13 @@ static int ms_choose(int in, int nrec, uint16_t *sel, int room)
     }
     took = 1u << base;
     left -= cnt[base];
+    {   /* (its own release regions kept with it: a key let go sounds; the other layers after) */
+        int nrb = 0;
+        f_lseek(&f, 0);
+        for (int i = 0; i < nrec && f_read(&f, &rec, sizeof rec, &w) == FR_OK && w == sizeof rec; i++)
+            nrb += rec.r.rel && rec.r.lovel <= hi[base] && rec.r.hivel >= lo[base];
+        left -= nrb < left ? nrb : left;
+    }
     for (;;) {                                   /* (then the layer furthest from those taken, that fits) */
         int best = -1, bd = -1;
         for (int l = 0; l < nl; l++) {
@@ -497,17 +504,22 @@ static int ms_choose(int in, int nrec, uint16_t *sel, int room)
         took |= 1u << best;
         left -= cnt[best];
     }
-    for (int pass = 0; pass < 3; pass++) {       /* the layers' played regions; their releases; their other turns */
+    for (int pass = 0; pass < 4; pass++) {       /* the layers' played regions; the first layer's releases, the others';
+                                                  * their other turns */
+        const uint32_t ls = pass == 1 ? 1u << base : took;
         f_lseek(&f, 0);
         for (int i = 0; i < nrec && k < room && f_read(&f, &rec, sizeof rec, &w) == FR_OK && w == sizeof rec; i++) {
-            if ((pass == 0) != (!rec.r.rel && rec.r.seq_pos <= 1) || (pass == 1 && !rec.r.rel) ||
-                (pass == 2 && (rec.r.rel || rec.r.seq_pos <= 1)))
+            const int isrel = pass == 1 || pass == 2;
+            if ((pass == 0) != (!rec.r.rel && rec.r.seq_pos <= 1) || (isrel && !rec.r.rel) ||
+                (pass == 3 && (rec.r.rel || rec.r.seq_pos <= 1)))
                 continue;
             int l = 0, in_l = 0;
             for (; l < nl; l++)                  /* (a release's velocities: a layer taken that they overlap) */
-                if (took >> l & 1u && (pass == 1 ? rec.r.lovel <= hi[l] && rec.r.hivel >= lo[l]
-                                                 : lo[l] == rec.r.lovel && hi[l] == rec.r.hivel))
+                if (ls >> l & 1u && (isrel ? rec.r.lovel <= hi[l] && rec.r.hivel >= lo[l]
+                                           : lo[l] == rec.r.lovel && hi[l] == rec.r.hivel))
                     in_l = 1;
+            if (pass == 2 && rec.r.lovel <= hi[base] && rec.r.hivel >= lo[base])
+                in_l = 0;                        /* (taken in pass 1) */
             if (in_l)
                 sel[k++] = (uint16_t)i;
         }

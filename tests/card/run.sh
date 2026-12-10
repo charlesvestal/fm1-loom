@@ -112,7 +112,7 @@ if grep -q FAIL build/card/multi.txt; then grep FAIL build/card/multi.txt; exit 
 grep -c "  ok" build/card/multi.txt | sed "s/^/multi.xy: /; s/$/ checks ok/"
 "$PY" tests/card/check_multi.py build/card
 # region kinds: round robins, an offset, a release region, velocity layers too many to keep (tests/card/multi2.xy)
-"$PY" tests/card/make_image.py build/gen/card.img --multi
+"$PY" tests/card/make_image.py build/gen/card.img --multi2
 app/build/host/loom-card_host tests/card/multi2.xy build/card > build/card/multi2.txt 2>&1 || { cat build/card/multi2.txt; exit 1; }
 if grep -q FAIL build/card/multi2.txt; then grep FAIL build/card/multi2.txt; exit 1; fi
 grep -c "  ok" build/card/multi2.txt | sed "s/^/multi2.xy: /; s/$/ checks ok/"

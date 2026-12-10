@@ -7,11 +7,12 @@ WAV: 8, 16, 24 or 32-bit PCM or 32-bit float, mono or stereo; its smpl loop and 
 copied, or with --mono folded (tools/unpack_csp.c). Other files copied as they are; macOS ._ files left out.
 --mono: stereo samples folded to mono (L+R)/2: a note then reads half as much from the card, so twice the notes fit
 (the card reads about 470 KB/s: seven packed stereo notes, fourteen mono).
-Each .sfz is written flat, as the FM-1 reads it (app/sfz.c, through tools/sfz_dump.c): regions that share keys,
+Each region starts at its offset, as the file says (--trim-start: where its sample sounds, the first frame within 40 dB
+of its peak less 3 ms, from its offset on: a library whose offsets leave silence). Each .sfz is written flat, as the FM-1 reads it (app/sfz.c, through tools/sfz_dump.c): regions that share keys,
 velocities, round robin turn and trigger (a converted instrument's mic or amp layers, mixed by its own knobs) mixed into
 one sample at their levels, each from its offset; the instrument's envelope, filter and LFOs in <global>; the knobs'
 defaults (set_hdccN) applied. Only the samples its regions play are written.
-   tools/sfz_pack.py [--mono] SRC DST"""
+   tools/sfz_pack.py [--mono] [--trim-start] SRC DST"""
 import array, os, re, shutil, struct, subprocess, sys, tempfile
 from pathlib import Path
 
@@ -133,6 +134,16 @@ def audio(f, unp):
     return np.frombuffer(x, "<i2").reshape(-1, ch), rate, root, loop
 
 
+def onset(x, rate, at):
+    """the first frame from `at` within 40 dB of the sample's peak, less 3 ms (its attack kept whole): where it sounds"""
+    import numpy as np
+    a = np.abs(x[at:].astype(np.int32)).max(axis=1) if len(x) > at else np.zeros(0)
+    if not len(a) or not a.max():
+        return at
+    k = int(np.argmax(a >= a.max() * 0.01))
+    return at + max(0, k - int(0.003 * rate))
+
+
 FIL = {1: "lpf_2p", 2: "lpf_4p", 3: "hpf_2p", 4: "bpf_2p"}
 LOOP = {1: "no_loop", 2: "one_shot", 3: "loop_continuous", 4: "loop_sustain"}
 
@@ -141,7 +152,7 @@ def g(v):
     return ("%.4f" % v).rstrip("0").rstrip(".")
 
 
-def flatten(sfz, rs, src, dst, exe, unp, mono):
+def flatten(sfz, rs, src, dst, exe, unp, mono, trim=False):
     """the flat .sfz for regions rs, its samples packed into dst (mixed where regions share a zone): how many samples"""
     import numpy as np
     zones = {}
@@ -187,15 +198,20 @@ def flatten(sfz, rs, src, dst, exe, unp, mono):
                 made[key] = (name, x, rate, root, loop, r0["path"])
             name, x, rate, root, loop, _ = made[key]
             vol, off, mixed = r0["volume"], int(r0["offset"]), False
+            if trim and r0["trigger"] == 0:      # (its silence after the offset skipped too)
+                off = onset(x, rate, off)
         else:                                    # layers mixed at their levels, each from its offset
-            parts, rate = [], None
+            parts, rate, got = [], None, []
             for r in rr:
                 x, rt, root, loop = audio(r["path"], unp)
                 rate = rate or rt
-                if rt != rate:
-                    continue
+                if rt == rate:
+                    got.append((r, x, loop))
+            shift = min(onset(x, rate, int(r["offset"])) - int(r["offset"]) for r, x, _ in got) if trim and r0["trigger"] == 0 else 0
+            for r, x, loop in got:               # (each from its offset, all later by the same: their timing kept)
                 gain = 10 ** (r["volume"] / 20) * r["amp"] / 100
-                parts.append((x[int(r["offset"]):].astype(np.float64) * gain, loop, int(r["offset"])))
+                at = int(r["offset"]) + shift
+                parts.append((x[at:].astype(np.float64) * gain, loop, at))
             ch = max(p[0].shape[1] for p in parts)
             m = np.zeros((max(len(p[0]) for p in parts), ch))
             for p, _, _ in parts:
@@ -223,8 +239,8 @@ def flatten(sfz, rs, src, dst, exe, unp, mono):
             reg.append("loop_mode=" + LOOP[int(r0["loop"])])
         if r0["le"] != 0xFFFFFFFF and not mixed:
             reg += ["loop_start=%d" % r0["ls"], "loop_end=%d" % r0["le"]]
-        elif r0["le"] != 0xFFFFFFFF and mixed and r0["ls"] >= r0["offset"]:
-            reg += ["loop_start=%d" % (r0["ls"] - r0["offset"]), "loop_end=%d" % (r0["le"] - r0["offset"])]
+        elif r0["le"] != 0xFFFFFFFF and mixed and r0["ls"] >= parts[0][2]:
+            reg += ["loop_start=%d" % (r0["ls"] - parts[0][2]), "loop_end=%d" % (r0["le"] - parts[0][2])]
         if r0["trigger"] == 1:
             reg.append("trigger=release")
         if turns[z[:4] + z[5:]] > 1:
@@ -245,7 +261,7 @@ def flatten(sfz, rs, src, dst, exe, unp, mono):
     return len(made)
 
 
-def main(src, dst, mono=False):
+def main(src, dst, mono=False, trim=False):
     src, dst = Path(src), Path(dst)
     with tempfile.TemporaryDirectory() as d:
         exe, unp, dump = packer(d), unpacker(d), dumper(d)
@@ -254,7 +270,7 @@ def main(src, dst, mono=False):
             if f.name.startswith("."):
                 continue
             rs = regions(dump, f)
-            k = flatten(f, rs, src, dst, exe, unp, mono)
+            k = flatten(f, rs, src, dst, exe, unp, mono, trim)
             print(f"{f.relative_to(src)}: {len(rs)} regions, {k} samples")
             n += k
         print(f"{n} samples packed into {dst}" + (" (mono)" if mono else ""))
@@ -262,8 +278,8 @@ def main(src, dst, mono=False):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    mono = "--mono" in a
-    a = [x for x in a if x != "--mono"]
+    mono, trim = "--mono" in a, "--trim-start" in a
+    a = [x for x in a if x not in ("--mono", "--trim-start")]
     if len(a) != 2:
         sys.exit(__doc__)
-    main(a[0], a[1], mono)
+    main(a[0], a[1], mono, trim)

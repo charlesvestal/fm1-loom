@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """The card scenarios' SD card: a 64 MiB FAT32 image (mtools) with test WAVs in /samples and the factory samples in
 /FM1/FM-1_16/FACTORY (tools/factory_files.py).
-   tests/card/make_image.py OUT.img [--multi: multi.xy's instruments too]"""
+   tests/card/make_image.py OUT.img [--multi: multi.xy's instruments too] [--multi2: multi2.xy's]"""
 import math, os, struct, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
@@ -33,7 +33,7 @@ def wav(path, rate, ch, bits, frames, freqs, fmt=1, smpl=None, cues=()):
     with open(path, 'wb') as f:
         f.write(b'RIFF' + struct.pack('<I', 4 + len(chunks)) + b'WAVE' + chunks)
 
-def main(out, multi=False):
+def main(out, multi=False, multi2=False):
     with tempfile.TemporaryDirectory() as d:
         wav(os.path.join(d, 'pad.wav'), 44100, 2, 16, 3 * 44100, (440.0, 660.0))
         wav(os.path.join(d, 'tone24.wav'), 48000, 1, 24, 2 * 48000, (330.0,))
@@ -71,6 +71,8 @@ def main(out, multi=False):
                        check=True)
         if multi:
             add_multi(d, out)
+        if multi2:
+            add_multi2(d, out)
 
 def add_multi(d, out):
     # the multisample's (multi.xy): an .sfz with two velocity layers, a release region, its samples in a
@@ -96,6 +98,8 @@ def add_multi(d, out):
                    check=True)
     subprocess.run(['mcopy', '-i', out, os.path.join(d, 'tone.sfz'), '::/samples/Inst/tone.sfz'], check=True)
     subprocess.run(['mcopy', '-i', out, os.path.join(d, 'b.sfz'), '::/samples/A/b.sfz'], check=True)
+
+def add_multi2(d, out):
     # multi2.xy's: round robins (220 / 330 Hz), an offset past 0.2 s of 100 Hz into 440 Hz, a release region (880 Hz at
     # A4); and 60 regions in six velocity layers (layer L at 200 * (L + 1) Hz), too many for MS_NREG
     j = os.path.join(d, 'feat')
@@ -131,4 +135,4 @@ def add_multi(d, out):
 FACTORY = factory_files.files()
 
 if __name__ == '__main__':
-    main(sys.argv[1], '--multi' in sys.argv[2:])
+    main(sys.argv[1], '--multi' in sys.argv[2:], '--multi2' in sys.argv[2:])
