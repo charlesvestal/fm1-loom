@@ -1,0 +1,58 @@
+# the multisample engine's region kinds (app/lmulti.c, synth.c ms_pick): round robins taking turns, a region starting at
+# its offset (its start in flash from there: fm1-base cse_load_bg_from), a release region when the key is let go, and
+# an instrument of six velocity layers, too many: whole layers kept, the loudest-but-one's first, then the furthest
+sd build/gen/card.img
+cardcheck boot
+wait 300
+param 3 0 14
+param 3 2 0
+param 3 3 64
+param 3 4 0
+msload 3 Feat/feat.sfz 1
+wait 3000
+expect msregs 1 4
+expect msloaded 1 4
+# round robins: A3 twice, the first turn then the second (220, then 330 Hz)
+wav card_ms_rr1.wav
+play 3 57 on 100
+wait 500
+play 3 57 off
+wait 300
+wavstop
+wav card_ms_rr2.wav
+play 3 57 on 100
+wait 500
+play 3 57 off
+wait 300
+wavstop
+# the offset: A4 plays 440 Hz from its first frames (the 100 Hz before the offset never heard)
+wav card_ms_off.wav
+play 3 69 on 100
+wait 500
+wavstop
+# its release: let go, the release region (880 Hz) sounds
+wav card_ms_rel.wav
+play 3 69 off
+wait 400
+wavstop
+wait 500
+# six layers of ten regions: 40 at most, whole layers (a soft note: the softest layer, 200 Hz; a loud one: the layer of
+# velocity 100, 1000 Hz, the loudest not taken)
+param 4 0 14
+param 4 2 0
+param 4 3 64
+param 4 4 0
+msload 4 Feat/layers.sfz 2
+wait 5000
+wav card_ms_soft.wav
+play 4 60 on 10
+wait 500
+play 4 60 off
+wait 300
+wavstop
+wav card_ms_top.wav
+play 4 60 on 125
+wait 500
+play 4 60 off
+wait 300
+wavstop

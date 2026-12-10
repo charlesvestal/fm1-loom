@@ -12,8 +12,8 @@ param 3 4 0
 msload 3 Inst/tone.sfz 1
 wait 3000
 # three regions (the release one left out), all loaded
-expect msregs 1 3
-expect msloaded 1 3
+expect msregs 1 4
+expect msloaded 1 4
 # the soft layer's low zone: A3 at its root (220 Hz)
 wav card_ms_lo.wav
 play 3 57 on 40
@@ -51,8 +51,8 @@ wait 300
 expect msregs 1 0
 projload 1
 wait 2000
-expect msregs 1 3
-expect msloaded 1 3
+expect msregs 1 4
+expect msloaded 1 4
 # the knob on the Engine page: the files shown while it turns, the one it rests on taken (b.sfz: one region, into the
 # track's own instrument, no other track using it)
 spin ALGO 2
@@ -77,6 +77,6 @@ spin K1 1
 wait 1500
 spin K1 -1
 wait 1500
-expect msregs 2 3
+expect msregs 2 4
 expect msregs 1 1
 expect mslist 2 0 b

@@ -73,7 +73,7 @@ def main(out, multi=False):
             add_multi(d, out)
 
 def add_multi(d, out):
-    # the multisample's (multi.xy): an .sfz with two velocity layers, a release region (left out), its samples in a
+    # the multisample's (multi.xy): an .sfz with two velocity layers, a release region, its samples in a
     # folder of their own; and a second .sfz, before it in the list
     i = os.path.join(d, 'inst')
     os.mkdir(i)
@@ -96,6 +96,37 @@ def add_multi(d, out):
                    check=True)
     subprocess.run(['mcopy', '-i', out, os.path.join(d, 'tone.sfz'), '::/samples/Inst/tone.sfz'], check=True)
     subprocess.run(['mcopy', '-i', out, os.path.join(d, 'b.sfz'), '::/samples/A/b.sfz'], check=True)
+    # multi2.xy's: round robins (220 / 330 Hz), an offset past 0.2 s of 100 Hz into 440 Hz, a release region (880 Hz at
+    # A4); and 60 regions in six velocity layers (layer L at 200 * (L + 1) Hz), too many for MS_NREG
+    j = os.path.join(d, 'feat')
+    os.mkdir(j)
+    wav(os.path.join(j, 'ra.wav'), 44100, 1, 16, 44100, (220.0,))
+    wav(os.path.join(j, 'rb.wav'), 44100, 1, 16, 44100, (330.0,))
+    pre, body = int(0.2 * 44100), 44100
+    x = bytearray()
+    for i in range(pre + body):
+        x += struct.pack('<h', int(round(16000 * math.sin(2 * math.pi * (100.0 if i < pre else 440.0) * i / 44100))))
+    with open(os.path.join(j, 'off.wav'), 'wb') as f:
+        ch = struct.pack('<4sIHHIIHH', b'fmt ', 16, 1, 1, 44100, 88200, 2, 16) + struct.pack('<4sI', b'data', len(x)) + x
+        f.write(b'RIFF' + struct.pack('<I', 4 + len(ch)) + b'WAVE' + ch)
+    wav(os.path.join(j, 'rel.wav'), 44100, 1, 16, 22050, (880.0,))
+    for L in range(6):
+        wav(os.path.join(j, 'v%d.wav' % L), 22050, 1, 16, 22050, (200.0 * (L + 1),))
+    with open(os.path.join(d, 'feat.sfz'), 'w') as f:
+        f.write('<group> seq_length=2\n'
+                '<region> sample=ra.wav lokey=0 hikey=59 pitch_keycenter=57 seq_position=1\n'
+                '<region> sample=rb.wav lokey=0 hikey=59 pitch_keycenter=57 seq_position=2\n'
+                '<group>\n<region> sample=off.wav lokey=60 hikey=127 pitch_keycenter=69 offset=%d\n'
+                '<group> trigger=release\n<region> sample=rel.wav lokey=60 hikey=127 pitch_keycenter=69\n' % pre)
+    with open(os.path.join(d, 'layers.sfz'), 'w') as f:
+        for L in range(6):
+            lo, hi = 1 + L * 21, 127 if L == 5 else 21 + L * 21
+            for z in range(10):
+                f.write('<region> sample=v%d.wav lokey=%d hikey=%d pitch_keycenter=%d lovel=%d hivel=%d\n' %
+                        (L, z * 12, z * 12 + 11, z * 12, lo, hi))
+    subprocess.run(['mmd', '-i', out, '::/samples/Feat'], check=True)
+    subprocess.run(['mcopy', '-i', out] + [os.path.join(j, n) for n in sorted(os.listdir(j))] +
+                   [os.path.join(d, 'feat.sfz'), os.path.join(d, 'layers.sfz'), '::/samples/Feat/'], check=True)
 
 FACTORY = factory_files.files()
 

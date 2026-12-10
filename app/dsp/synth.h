@@ -66,9 +66,16 @@ typedef struct {
     uint8_t loop;                                    /* sfz.h SFZ_LOOP_* */
     int8_t vol;                                      /* dB */
     int16_t cents;                                   /* tune and transpose */
+    uint16_t offs;                                   /* frames into its sample it starts (offset; its start in flash
+                                                      * from there: fm1-base cse_load_bg_from) */
     uint32_t ls, le;                                 /* the file's loop said in the .sfz (le 0xFFFFFFFF: the WAV's) */
+    uint8_t seq_len, seq_pos;                        /* a round robin: its turn of seq_len (1, 1: none) */
+    uint8_t rel;                                     /* 1: played when the key is let go (trigger=release) */
+    uint8_t rsv;
 } ms_reg_t;
-typedef struct { int16_t amp, cc1_amp, cc1_pitch, cc1_cut, veltrack; } ms_inst_t;   /* amplitude (%), the mod's (%,
+#define MS_REL_TAG 0x80000000u                       /* a release region's note (its tag; the seq's never have it) */
+typedef struct { int16_t amp, cc1_amp, cc1_pitch, cc1_cut, veltrack; uint16_t rr; } ms_inst_t;   /* (rr: its notes so far, the
+                                                     * round robins' turn) */   /* amplitude (%), the mod's (%,
                                                      * cents), amp_veltrack (%: how much velocity moves the level) */
 extern ms_reg_t synth_ms[MS_NREG];                   /* the render's; the main loop writes them under plat_lock */
 extern ms_inst_t synth_ms_inst[MS_NINST];
@@ -566,6 +573,7 @@ extern volatile uint16_t synth_notes_cut[4];               /* notes cut for a ne
 #ifndef CS_CARD_BUDGET
 #define CS_CARD_BUDGET 14                            /* the card voices that may stream at once, in channels (synth.c) */
 #endif
+void synth_trk_notes(const synth_t *s, int trk, uint32_t m[4]);   /* the card build's: the keys track trk sounds */
 float synth_card_load(void);                         /* the card build: the card's load in channels (of CS_CARD_BUDGET) */                            /* notes that took a sounding voice by the load check */
 /* what voice vi costs to render, in rough units for the cores' split (engine.c split_at): 0 silent, 4 an
  * ordinary voice (bellows 5), knit 3 + its unison (+ 1 osc 2, + 1 sub or noise); the Braids engines by their model

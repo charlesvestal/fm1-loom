@@ -919,7 +919,11 @@ static int group_n(int g)
         return is_midi(trk) ? 1 : 4;                 /* (grp_page: Insert 1, Insert 2, Sends, Throws; a MIDI track the
                                                       * throws alone) */
     if (b == B_GLO)
-        return (DEBUG_BUILD ? 10 : 9) + FM1B_SD;     /* Debug last, in a debug build only; Voices the card build's */
+#if FM1B_SD
+        return DEBUG_BUILD ? 11 : 10;                /* Debug last, in a debug build only; Voices the card build's */
+#else
+        return DEBUG_BUILD ? 10 : 9;
+#endif
     return PAGE_BTN[g].n;
 }
 /* a button's i-th page now (ARP's depend on the player: the arp has Hold before Weave; the conductor and the
@@ -5300,37 +5304,72 @@ static void pic_acid(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t
         }
 }
 #if LOOM_CARD
-/* multi: the instrument's map, keys across, velocity up: each region a box, solid once its sample is in, outlined while
- * it loads; the velocity knob, when it fixes one, a line across */
-static void pic_multi(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p)
+/* multi: the instrument's name, its regions loading (or how many; the velocity the second knob fixes), its range on a
+ * bar of all 128 notes with the four octaves the keyboard shows marked, and the keyboard: four octaves from the C below
+ * the keys' octave (OCT), a mark under each region's root key (where its own sample is), the keys the track sounds lit */
+static void pic_multi(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p, int trk)
 {
     const int in = p[TP_E1];
-    int n = 0;
-    cv_rect(x0, y0 + h - 1, w, 1, K_LINE);
+    int n = 0, got = 0, lo = 127, hi = 0;
+    uint32_t root[4] = {0, 0, 0, 0}, on[4];
+    char t[32], *e;
     for (int r = 0; r < MS_NREG; r++) {
         const ms_reg_t *g = &synth_ms[r];
         if (!in || g->inst != in)
             continue;
-        const int32_t xa = x0 + (int32_t)g->lokey * w / 128, xb = x0 + ((int32_t)g->hikey + 1) * w / 128,
-                      ya = y0 + 2 + (127 - (int32_t)g->hivel) * (h - 4) / 127,
-                      yb = y0 + 2 + (128 - (int32_t)g->lovel) * (h - 4) / 127;
-        const int32_t bw = xb - xa > 2 ? xb - xa - 1 : 1, bh = yb - ya > 2 ? yb - ya - 1 : 1;
-        if (g->e)
-            cv_rect(xa, ya, bw, bh, K_LINE);
-        else {
-            cv_rect(xa, ya, bw, 1, K_DIM);
-            cv_rect(xa, ya + bh - 1, bw, 1, K_DIM);
-            cv_rect(xa, ya, 1, bh, K_DIM);
-            cv_rect(xa + bw - 1, ya, 1, bh, K_DIM);
-        }
         n++;
+        got += g->e != 0;
+        lo = g->lokey < lo ? g->lokey : lo;
+        hi = g->hikey > hi ? g->hikey : hi;
+        if (g->root < 128)
+            root[g->root >> 5] |= 1u << (g->root & 31);
     }
-    if (!n) {
+    if (!in || !n) {
         text_c(x0 + w / 2, y0 + h / 2 - 6, &FONT_S, in ? "reading" : "no instrument", K_DIM);
         return;
     }
-    if (p[TP_E2])
-        cv_rect(x0, y0 + 2 + (127 - (int32_t)p[TP_E2]) * (h - 4) / 127, w, 1, K_NOW);
+    if (got < n) {                                   /* "loading 12 of 30", else "30 regions" */
+        e = num_s((uint32_t)got, s_cat(t, "loading "));
+        e = num_s((uint32_t)n, s_cat(e, " of "));
+    } else
+        e = s_cat(num_s((uint32_t)n, t), n == 1 ? " region" : " regions");
+    if (p[TP_E2])                                    /* (the velocity knob: a fixed one) */
+        num_s(p[TP_E2], s_cat(e, ", velocity "));
+    {
+        const int32_t rw = text_w(&FONT_XS, t);
+        text_fit(x0, y0 + 2, &FONT_B, ms_inst_name(in), w - rw - 8, K_TEXT);
+        text_r(x0 + w, y0 + 5, &FONT_XS, t, K_DIM);
+    }
+    {   /* the range bar: the instrument's notes of 128, the keyboard's four octaves over it */
+        const int32_t by = y0 + 22, v0 = KEY_BASE + ui.oct * 12 - (KEY_BASE + ui.oct * 12) % 12 - 12;
+        cv_rect(x0, by, w, 2, K_LINE);
+        cv_rect(x0 + lo * w / 128, by, ((hi + 1) - lo) * w / 128 > 1 ? ((hi + 1) - lo) * w / 128 : 1, 2, K_DIM);
+        cv_rect(x0 + (v0 < 0 ? 0 : v0) * w / 128, by - 1, 48 * w / 128, 1, K_NOW);
+        lo = v0 < 0 ? 0 : v0;
+        hi = lo + 47 > 127 ? 127 : lo + 47;
+    }
+    engine_trk_notes(trk, on);
+    int nw = 0;
+    for (int k = lo; k <= hi; k++)
+        nw += !((0x54Au >> (k % 12)) & 1u);
+    const int32_t ww = nw ? w / nw : w, kx = x0 + (w - nw * ww) / 2, ky = y0 + 28, kh = h - 36,
+                  bw = ww * 2 / 3 > 2 ? ww * 2 / 3 : 2, bh = kh * 3 / 5;
+    for (int pass = 0; pass < 2; pass++)             /* white keys, then the black over them */
+        for (int k = lo, wi = 0; k <= hi; k++) {
+            const int blk = (0x54Au >> (k % 12)) & 1u, lit = on[k >> 5] >> (k & 31) & 1u,
+                      rt = root[k >> 5] >> (k & 31) & 1u;
+            const int32_t cx = blk ? kx + wi * ww : kx + wi * ww + ww / 2;   /* (the key's middle) */
+            if (!blk && pass == 0) {
+                cv_rect(kx + wi * ww, ky, ww - 1, kh, lit ? K_NOW : K_TINT);
+                if (rt)
+                    cv_rect(cx - 1, ky + kh + 3, 2, 2, K_DIM);
+            } else if (blk && pass == 1) {
+                cv_rect(cx - bw / 2, ky, bw, bh, lit ? K_NOW : K_LINE);
+                if (rt)
+                    cv_rect(cx - 1, ky + kh + 3, 2, 2, K_DIM);
+            }
+            wi += !blk;
+        }
 }
 #endif
 /* cane: the model's instrument. pluck: a string bent at color's place, swinging (longer at a higher timbre); bow:
@@ -6203,6 +6242,11 @@ static void draw_engine(void)
     if (eg == EG_MULTI)                              /* (its regions coming in: the map drawn again) */
         for (int r = 0; r < MS_NREG; r++)
             h = hash_u(h, (uint32_t)synth_ms[r].inst | (synth_ms[r].e ? 0x100u : 0u) | (uint32_t)synth_ms[r].lokey << 9);
+    if (eg == EG_MULTI) {                            /* (and the keys it sounds, the keys' octave) */
+        uint32_t on[4];
+        engine_trk_notes(trk, on);
+        h = hash_u(hash_u(hash_u(hash_u(hash_u(h, on[0]), on[1]), on[2]), on[3]), (uint32_t)ui.oct + 8u);
+    }
 #endif
     if (eg == EG_ACID)                               /* (its picture draws its filter page too) */
         h = hash_u(h, (uint32_t)p[TP_CUT] | (uint32_t)p[TP_RES] << 8 | (uint32_t)p[TP_FENV] << 16 | (uint32_t)p[TP_D] << 24);
@@ -6318,7 +6362,7 @@ static void draw_engine(void)
     case EG_MIDI: pic_midi(24, 30, p, ui.page == P_SUB, eng_midi_hit[trk]); break;
     case EG_ACID: pic_acid(20, 24, 200, PIC_H, p); break;
 #if LOOM_CARD
-    case EG_MULTI: pic_multi(20, 24, 200, PIC_H, p); break;
+    case EG_MULTI: pic_multi(20, 24, 200, PIC_H, p, trk); break;
 #endif
     default:                                         /* the kit (large type: the pads fill the band, 4 px in) */
     {

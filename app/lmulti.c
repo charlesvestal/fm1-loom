@@ -9,8 +9,11 @@
  * - Regions: an instrument's .sfz read (sfz.c), its regions written to CS_DIR/INST/R1..R8 (each its path and its
  *   ms_reg_t), the ones that fit taken into the render's regions (synth_ms, MS_NREG), each a lean card number
  *   (fm1-base cards CS_NLEAN: MS_J0 + r) loaded in the background, one at a time.
- * - Too many regions: those that hold velocity MS_VEL first, then spread evenly over the list (a note plays the nearest
- *   region when none holds it: synth.c ms_pick). */
+ * - Too many regions (ms_choose): whole velocity layers, the one that holds velocity MS_VEL first, then those furthest
+ *   from the ones taken; then release regions, then round robins; one layer too big for the room: spread evenly over it
+ *   (a note plays the nearest region when none holds it: synth.c ms_pick).
+ * - A region's offset: its start in flash begins there (fm1-base cse_load_bg_from); release regions play when a key is
+ *   let go, round robins take turns (synth.c). */
 #include "sfz.c"                                  /* (the reader: in the unity build) */
 
 #define MS_J0 (CS_NSLOT - CS_NLEAN)              /* the regions' first card number */
@@ -317,14 +320,17 @@ static void ms_on_region(void *u, const sfz_region_t *g, const char *path)
     ms_rd_t *d = (ms_rd_t *)u;
     ms_rec_t rec;
     UINT w;
-    /* (release samples, round robins after the first and other keyswitches' regions left out: a region a note) */
-    if (d->bad || g->trigger == SFZ_TRIG_RELEASE || g->seq_pos != 1 || (g->sw_last >= 0 && d->sw >= 0 && g->sw_last != d->sw) ||
-        g->volume <= -60.0f || g->amp <= 0.0f)
-        return;                                  /* (and those muted: a layer whose knob is down) */
+    /* (other keyswitches' regions left out, and those muted: a layer whose knob is down) */
+    if (d->bad || (g->sw_last >= 0 && d->sw >= 0 && g->sw_last != d->sw) || g->volume <= -60.0f || g->amp <= 0.0f ||
+        g->trigger == SFZ_TRIG_FIRST || g->trigger == SFZ_TRIG_LEGATO)
+        return;
     if (g->sw_last >= 0 && d->sw < 0)
         d->sw = g->sw_last;                      /* (no default said: the first keyswitch's) */
     {
-        const uint32_t z = (uint32_t)g->lokey | (uint32_t)g->hikey << 8 | (uint32_t)g->lovel << 16 | (uint32_t)g->hivel << 24;
+        const uint32_t z = (uint32_t)(g->lokey & 127u) | (uint32_t)(g->hikey & 127u) << 7 | (uint32_t)(g->lovel & 127u) << 14 |
+                           (uint32_t)(g->hivel & 127u) << 21 | (uint32_t)(g->seq_pos & 7u) << 28 |
+                           (uint32_t)(g->trigger == SFZ_TRIG_RELEASE) << 31;   /* (a round robin's turn, a release:
+                                                  * zones of their own) */
         for (int i = 0; i < d->nseen; i++)
             if (d->seen[i] == z)
                 return;
@@ -342,11 +348,15 @@ static void ms_on_region(void *u, const sfz_region_t *g, const char *path)
     rec.r.loop = g->loop;
     rec.r.vol = (int8_t)(g->volume < -60.0f ? -60 : g->volume > 12.0f ? 12 : (int)g->volume);
     rec.r.cents = g->cents;
+    rec.r.offs = (uint16_t)(g->offset > 65535u ? 0u : g->offset);
+    rec.r.seq_len = (uint8_t)(g->seq_len ? g->seq_len : 1u);
+    rec.r.seq_pos = (uint8_t)(g->seq_pos ? g->seq_pos : 1u);
+    rec.r.rel = g->trigger == SFZ_TRIG_RELEASE;
     rec.r.ls = g->ls;
     rec.r.le = g->le;
     memcpy(rec.path, path, ms_len(path) + 1u);
-    if (!d->n)
-        d->first = *g;
+    if (!d->n || (d->first.trigger == SFZ_TRIG_RELEASE && g->trigger != SFZ_TRIG_RELEASE))
+        d->first = *g;                           /* (the instrument's envelope: its first played region's) */
     if (f_write(&d->f, &rec, sizeof rec, &w) != FR_OK || w != sizeof rec)
         d->bad = 1;
     else
@@ -407,15 +417,21 @@ static void ms_track_sound(uint8_t *par, const sfz_region_t *g)
         par[TP_LTYPE] = LT_OFF;
     par[TP_PAN] = ms_bip(g->pan * 0.01f);
 }
-/* the regions instrument in's file holds (nrec), chosen up to `room`: their records' places in sel, in order; how
- * many. All when they fit; else the layer that holds velocity MS_VEL, whole if it fits, else spread evenly over it (no
- * region holds MS_VEL: over all of them) */
+/* the regions instrument in's file holds (nrec), chosen up to `room`: their records' places in sel; how many. All when
+ * they fit; else whole velocity layers of the played regions (not releases, a round robin's first turn): the one that
+ * holds MS_VEL first, then the one furthest from those taken that fits, and so on; then release regions of the layers
+ * taken, then their round robins' other turns, while there is room. The first layer bigger than the room: spread
+ * evenly over it */
+#define MS_NLAY 16
 static int ms_choose(int in, int nrec, uint16_t *sel, int room)
 {
     ms_rec_t rec;
     FIL f;
     UINT w;
-    int k = 0, nv = 0, np, t = 0;
+    uint8_t lo[MS_NLAY], hi[MS_NLAY];
+    uint16_t cnt[MS_NLAY];
+    uint32_t took = 0;                           /* (the layers taken: a bit each) */
+    int nl = 0, k = 0, left = room, base = -1;
     if (nrec <= room) {
         for (int i = 0; i < nrec; i++)
             sel[i] = (uint16_t)i;
@@ -423,16 +439,78 @@ static int ms_choose(int in, int nrec, uint16_t *sel, int room)
     }
     if (f_open(&f, ms_regs(in), FA_READ) != FR_OK)
         return 0;
-    for (int i = 0; i < nrec && f_read(&f, &rec, sizeof rec, &w) == FR_OK && w == sizeof rec; i++)
-        nv += rec.r.lovel <= MS_VEL && rec.r.hivel >= MS_VEL;
-    np = nv ? nv : nrec;                         /* (the pool: the layer, or all) */
-    f_lseek(&f, 0);
-    for (int i = 0; i < nrec && k < room && f_read(&f, &rec, sizeof rec, &w) == FR_OK && w == sizeof rec; i++) {
-        if (nv && !(rec.r.lovel <= MS_VEL && rec.r.hivel >= MS_VEL))
+    for (int i = 0; i < nrec && f_read(&f, &rec, sizeof rec, &w) == FR_OK && w == sizeof rec; i++) {
+        if (rec.r.rel || rec.r.seq_pos > 1)
             continue;
-        if (np <= room || t == (int)((uint32_t)k * (uint32_t)np / (uint32_t)room))
-            sel[k++] = (uint16_t)i;
-        t++;
+        int l = 0;
+        while (l < nl && !(lo[l] == rec.r.lovel && hi[l] == rec.r.hivel))
+            l++;
+        if (l == nl && nl < MS_NLAY) {
+            lo[nl] = rec.r.lovel;
+            hi[nl] = rec.r.hivel;
+            cnt[nl++] = 0;
+        }
+        if (l < nl)
+            cnt[l]++;
+    }
+    for (int l = 0; l < nl; l++)                 /* (the layer of MS_VEL; else the biggest) */
+        if (base < 0 || (lo[l] <= MS_VEL && hi[l] >= MS_VEL) > (lo[base] <= MS_VEL && hi[base] >= MS_VEL) ||
+            ((lo[l] <= MS_VEL && hi[l] >= MS_VEL) == (lo[base] <= MS_VEL && hi[base] >= MS_VEL) && cnt[l] > cnt[base]))
+            base = l;
+    if (base < 0) {
+        f_close(&f);
+        return 0;
+    }
+    if (cnt[base] > room) {                      /* (one layer, spread over the room) */
+        int t = 0;
+        f_lseek(&f, 0);
+        for (int i = 0; i < nrec && k < room && f_read(&f, &rec, sizeof rec, &w) == FR_OK && w == sizeof rec; i++) {
+            if (rec.r.rel || rec.r.seq_pos > 1 || rec.r.lovel != lo[base] || rec.r.hivel != hi[base])
+                continue;
+            if (t == (int)((uint32_t)k * cnt[base] / (uint32_t)room))
+                sel[k++] = (uint16_t)i;
+            t++;
+        }
+        f_close(&f);
+        return k;
+    }
+    took = 1u << base;
+    left -= cnt[base];
+    for (;;) {                                   /* (then the layer furthest from those taken, that fits) */
+        int best = -1, bd = -1;
+        for (int l = 0; l < nl; l++) {
+            if (took >> l & 1u || cnt[l] > left)
+                continue;
+            int d = 255;
+            for (int m = 0; m < nl; m++)
+                if (took >> m & 1u) {
+                    const int dm = (lo[l] + hi[l]) / 2 - (lo[m] + hi[m]) / 2;
+                    d = (dm < 0 ? -dm : dm) < d ? (dm < 0 ? -dm : dm) : d;
+                }
+            if (d > bd) {
+                bd = d;
+                best = l;
+            }
+        }
+        if (best < 0)
+            break;
+        took |= 1u << best;
+        left -= cnt[best];
+    }
+    for (int pass = 0; pass < 3; pass++) {       /* the layers' played regions; their releases; their other turns */
+        f_lseek(&f, 0);
+        for (int i = 0; i < nrec && k < room && f_read(&f, &rec, sizeof rec, &w) == FR_OK && w == sizeof rec; i++) {
+            if ((pass == 0) != (!rec.r.rel && rec.r.seq_pos <= 1) || (pass == 1 && !rec.r.rel) ||
+                (pass == 2 && (rec.r.rel || rec.r.seq_pos <= 1)))
+                continue;
+            int l = 0, in_l = 0;
+            for (; l < nl; l++)                  /* (a release's velocities: a layer taken that they overlap) */
+                if (took >> l & 1u && (pass == 1 ? rec.r.lovel <= hi[l] && rec.r.hivel >= lo[l]
+                                                 : lo[l] == rec.r.lovel && hi[l] == rec.r.hivel))
+                    in_l = 1;
+            if (in_l)
+                sel[k++] = (uint16_t)i;
+        }
     }
     f_close(&f);
     return k;
@@ -530,7 +608,9 @@ static int ms_build(int in, int trk)
         ms_fail[r] = 0;
         {
             const char *held = cse_path(MS_J0 + r);   /* (its number holding the file already: at boot, say) */
-            const int same = held && cse_ready(MS_J0 + r) && !ms_cmp_ci(held, rec.path);
+            const cs_ent_t *he = cse_ent(MS_J0 + r);
+            const int same = held && he && cse_ready(MS_J0 + r) && !ms_cmp_ci(held, rec.path) &&
+                             he->h0u == (rec.r.offs / CS_H0_UNIT(&he->src) > 255u ? 255u : rec.r.offs / CS_H0_UNIT(&he->src));
             const uint32_t f0 = plat_lock();
             synth_ms[r] = rec.r;
             if (same)
@@ -636,7 +716,7 @@ static void ms_tick(int start)
             ms_fail[r] = 3;
             continue;
         }
-        if (cse_load_bg(MS_J0 + r, rec.path) == 0) {
+        if (cse_load_bg_from(MS_J0 + r, rec.path, rec.r.offs) == 0) {
             ms_pend = (int8_t)r;
             return;
         }

@@ -2253,3 +2253,6 @@ int engine_fits(int trk, int q, int need)
     }
     return efx_fit(&m, need) >= 0;
 }
+#if FM1B_SD
+void engine_trk_notes(int trk, uint32_t m[4]) { synth_trk_notes(SY, trk, m); }   /* (the multi page's keyboard) */
+#endif

@@ -2346,7 +2346,8 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const cs_ent_t *e
         v->o[4] = 1.0f;
         v->o[5] = v->o[6] = 0.0f;
         v->o[12] = (float)lv0;
-        cs_start(st, src0, lv0 ? cs_mips_head(mp, lv0 - 1) : cs_ent_head(e), 0u, lv0 ? mp->head_n[lv0 - 1] : e->head_n,
+        cs_start(st, src0, lv0 ? cs_mips_head(mp, lv0 - 1) : cs_ent_head(e), lv0 ? 0u : cs_ent_h0(e),
+                 lv0 ? mp->head_n[lv0 - 1] : e->head_n,
                  s0 >> lv0, s1 >> lv0, loop ? (uint32_t)c->ex[3] >> lv0 : 0u, loop ? (uint32_t)c->ex[4] >> lv0 : 0u);
         {
             uint8_t *const rg = (uint8_t *)st->ring;   /* (once: the main loop may hand one out meanwhile) */
@@ -2397,19 +2398,23 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const cs_ent_t *e
 /* multi (synth.h EG_MULTI): the regions and instruments, the main loop's (app/lmulti.c) under plat_lock */
 ms_reg_t synth_ms[MS_NREG];
 ms_inst_t synth_ms_inst[MS_NINST];
-/* the region instrument `in` plays for key and vel: the one they fall in, else the nearest by key, then by velocity
- * (a loaded one before one still loading); -1 none */
-static int ms_pick(int in, int key, int vel)
+/* the region instrument `in` plays for key and vel (rel: a release region, at the key's release; turn: the round
+ * robins' turn): the one they fall in, else the nearest by key, then by velocity (a loaded one before one still
+ * loading; the turn's before another round robin); -1 none */
+static int ms_pick(int in, int key, int vel, int rel, uint32_t turn)
 {
     int best = -1;
     uint32_t bd = 0xFFFFFFFFu;
     for (int r = 0; r < MS_NREG; r++) {
         const ms_reg_t *g = &synth_ms[r];
-        if (g->inst != in)
+        if (g->inst != in || g->rel != rel)
             continue;
         const int dk = key < g->lokey ? g->lokey - key : key > g->hikey ? key - g->hikey : 0,
                   dv = vel < g->lovel ? g->lovel - vel : vel > g->hivel ? vel - g->hivel : 0;
-        const uint32_t d = (g->e ? 0u : 1u << 20) + (uint32_t)dk * 256u + (uint32_t)dv;
+        const int rr = g->seq_len > 1 && g->seq_pos != turn % g->seq_len + 1u;
+        if (rel && dk)                           /* (a release region: its own keys only) */
+            continue;
+        const uint32_t d = (g->e ? 0u : 1u << 20) + (rr ? 1u << 19 : 0u) + (uint32_t)dk * 256u + (uint32_t)dv;
         if (d < bd) {
             bd = d;
             best = r;
@@ -2419,6 +2424,16 @@ static int ms_pick(int in, int key, int vel)
 }
 /* the note's region chosen at its start (o[13]: it + 1, 0 not yet), then as the sample engine's card samples: ex[0] the
  * rate, ex[1] / ex[2] the whole file, ex[3] / ex[4] its loop, ex[7] the mode; ex[10] its gain */
+/* instrument in has a release region for key (loaded) */
+static int ms_has_rel(int in, int key)
+{
+    for (int r = 0; r < MS_NREG; r++) {
+        const ms_reg_t *g = &synth_ms[r];
+        if (g->inst == in && g->rel && g->e && key >= g->lokey && key <= g->hikey)
+            return 1;
+    }
+    return 0;
+}
 static void ms_prep(voice_t *v)
 {
     cfg_t *c = &v->c;
@@ -2430,7 +2445,8 @@ static void ms_prep(voice_t *v)
         return;
     if (r < 0) {
         const int vel = c->ek[1] >= 0.5f ? (int)(c->ek[1] + 0.5f) : (int)(v->vel * 127.0f + 0.5f);
-        r = ms_pick(in, v->note, vel);
+        const int rel = (v->tag & MS_REL_TAG) != 0;
+        r = ms_pick(in, v->note, vel, rel, rel ? 0u : synth_ms_inst[in - 1].rr++);
         v->o[13] = (float)(r + 1);
         if (r < 0)
             return;
@@ -2454,9 +2470,9 @@ static void ms_prep(voice_t *v)
         ls = (float)e->src.ls;
         le = (float)e->src.le;
     }
-    if (le > ls + 32.0f)
+    if (le > ls + 32.0f && !g->rel)              /* (a release region plays once, to its end) */
         loop = g->loop == SFZ_LOOP_FILE || g->loop == SFZ_LOOP_CONT || g->loop == SFZ_LOOP_SUSTAIN;
-    c->ex[1] = 0.0f;
+    c->ex[1] = (float)(g->offs < e->src.frames ? g->offs : 0u);   /* (its offset: its start in flash begins there) */
     c->ex[2] = n;
     c->ex[3] = loop ? ls : 0.0f;
     c->ex[4] = loop ? le : n;
@@ -3755,7 +3771,7 @@ static void cs_ring_steal(synth_t *s, int i, int why)
         else if (o->pend_note >= CHOKE_CARD)
             coming++;                            /* (a ring on its way) */
         else if (j != i) {                       /* a fading voice first, the quietest of them; else the oldest held */
-            const int rel = o->amp.stage == ENV_RELEASE;
+            const int rel = o->amp.stage == ENV_RELEASE || (o->tag & MS_REL_TAG);   /* (a release region's: first) */
             if (best < 0 || rel > brel ||
                 (rel == brel && (rel ? o->amp.level < s->v[best].amp.level : o->age < s->v[best].age))) {
                 best = j;
@@ -4059,15 +4075,26 @@ void synth_note_off(synth_t *s, int trk, uint32_t tag)
         }
         return;
     }
+    int rn = -1, rv = 0, ri = 0;                 /* (a multi note let go: its release region, if it has one) */
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &s->v[i];
         if (v->trk != trk)
             continue;
-        if (v->held && v->tag == tag && v->steal_phase != 1)
+        if (v->held && v->tag == tag && v->steal_phase != 1) {
             key_release(v);
+            if (SY_MULTI(v->engine) && !(tag & MS_REL_TAG) && rn < 0) {
+                rn = v->note;
+                rv = (int)(v->vel * 127.0f + 0.5f);
+                ri = (int)(v->c.ek[0] + 0.5f);
+            }
+        }
         if (v->steal_phase == 1 && v->pend_tag == tag)
             v->pend_held = 0;                    /* let go before its steal finished: just its release */
     }
+#if FM1B_SD
+    if (rn >= 0 && ms_has_rel(ri, rn))
+        voice_take(s, find_voice(s, trk), trk, rn, rv, 0, MS_REL_TAG | tag);   /* (a note of its own, to its end) */
+#endif
 }
 
 void synth_cut(synth_t *s)
@@ -4086,6 +4113,18 @@ void synth_cut(synth_t *s)
         eng_init(v);                             /* (o[]: the engine's state; a crossfade's cache free) */
     }
 }
+#if FM1B_SD
+void synth_trk_notes(const synth_t *s, int trk, uint32_t m[4])   /* (the multi page's keyboard) the keys track trk
+                                                  * sounds, held or ringing out: bit n of m for note n */
+{
+    m[0] = m[1] = m[2] = m[3] = 0;
+    for (int i = 0; i < NVOICE; i++) {
+        const voice_t *v = &s->v[i];
+        if (v->trk == trk && v_sounding(v) && v->steal_phase == 0 && v->pend_note < CHOKE_CARD && v->note < 128)
+            m[v->note >> 5] |= 1u << (v->note & 31);
+    }
+}
+#endif
 #ifdef PLAT_HOST
 int synth_held_trk(const synth_t *s, int trk)    /* (the simulator's heldT) track trk's voices held: a key or a step
                                                   * down, or waiting to be once a steal ends */

@@ -7,8 +7,12 @@ WAV: 8, 16, 24 or 32-bit PCM or 32-bit float, mono or stereo; its smpl loop and 
 copied, or with --mono folded (tools/unpack_csp.c). Other files copied as they are; macOS ._ files left out.
 --mono: stereo samples folded to mono (L+R)/2: a note then reads half as much from the card, so twice the notes fit
 (the card reads about 470 KB/s: seven packed stereo notes, fourteen mono).
+Each .sfz is written flat, as the FM-1 reads it (app/sfz.c, through tools/sfz_dump.c): regions that share keys,
+velocities, round robin turn and trigger (a converted instrument's mic or amp layers, mixed by its own knobs) mixed into
+one sample at their levels, each from its offset; the instrument's envelope, filter and LFOs in <global>; the knobs'
+defaults (set_hdccN) applied. Only the samples its regions play are written.
    tools/sfz_pack.py [--mono] SRC DST"""
-import array, re, shutil, struct, subprocess, sys, tempfile
+import array, os, re, shutil, struct, subprocess, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -89,43 +93,170 @@ def to_mono(x):
         return m.tobytes()
 
 
+def dumper(d):
+    exe = Path(d, "sfz_dump")
+    subprocess.run(["cc", "-O2", "-std=c99", "-I", str(HERE.parent / "app"), "-o", str(exe), str(HERE / "sfz_dump.c"),
+                    str(HERE.parent / "app" / "sfz.c")], check=True)
+    return exe
+
+
+def regions(dump, sfz):
+    """the regions the FM-1 plays (as lmulti.c takes them): dicts of numbers, and 'path'"""
+    out, sw = [], -1
+    for line in subprocess.run([str(dump), str(sfz)], capture_output=True, check=True, text=True).stdout.splitlines():
+        if line.startswith("sw "):
+            sw = int(line[3:])
+            continue
+        r = {}
+        for kv in line.split("\t"):
+            k, v = kv.split("=", 1)
+            r[k] = v if k == "path" else float(v)
+        out.append(r)
+    sw = sw if sw >= 0 else next((int(r["sw"]) for r in out if r["sw"] >= 0), -1)
+    keep = [r for r in out if not (r["sw"] >= 0 and r["sw"] != sw) and r["volume"] > -60 and r["amp"] > 0 and
+            r["trigger"] in (0, 1)]
+    return keep
+
+
+def audio(f, unp):
+    """a sample's int16 frames (n x ch numpy), its rate, root and loop ((ls, le) or None)"""
+    import numpy as np
+    b = Path(f).read_bytes()
+    if b[:4] == b"CSP1":
+        r = subprocess.run([str(unp)], input=b, capture_output=True, check=True)
+        h = r.stderr
+        ch, root = h[5], h[6]
+        rate, _, ls, le = struct.unpack_from("<IIII", h, 8)
+        x = np.frombuffer(r.stdout, "<i2").reshape(-1, ch)
+        return x, rate, root, (ls, le) if le > ls else None
+    rate, ch, x, root, loop = read_wav(Path(f))
+    return np.frombuffer(x, "<i2").reshape(-1, ch), rate, root, loop
+
+
+FIL = {1: "lpf_2p", 2: "lpf_4p", 3: "hpf_2p", 4: "bpf_2p"}
+LOOP = {1: "no_loop", 2: "one_shot", 3: "loop_continuous", 4: "loop_sustain"}
+
+
+def g(v):
+    return ("%.4f" % v).rstrip("0").rstrip(".")
+
+
+def flatten(sfz, rs, src, dst, exe, unp, mono):
+    """the flat .sfz for regions rs, its samples packed into dst (mixed where regions share a zone): how many samples"""
+    import numpy as np
+    zones = {}
+    for r in rs:
+        z = (r["lokey"], r["hikey"], r["lovel"], r["hivel"], r["seq_pos"], r["trigger"])
+        zones.setdefault(z, []).append(r)
+    turns = {}                                   # (a round robin's length: the turns it has, whatever seq_length says)
+    for z in zones:
+        turns[z[:4] + z[5:]] = max(turns.get(z[:4] + z[5:], 1), int(z[4]))
+    first = next((r for r in rs if r["trigger"] == 0), rs[0] if rs else None)
+    lines = ["// written by tools/sfz_pack.py from %s" % sfz.name, "<global>"]
+    if first:
+        for k, op in (("amp_a", "ampeg_attack"), ("amp_d", "ampeg_decay"), ("amp_s", "ampeg_sustain"),
+                      ("amp_r", "ampeg_release"), ("fil_a", "fileg_attack"), ("fil_d", "fileg_decay"),
+                      ("fil_s", "fileg_sustain"), ("fil_r", "fileg_release")):
+            if first[k] >= 0:
+                lines.append("%s=%s" % (op, g(first[k])))
+        for k, op in (("veltrack", "amp_veltrack"), ("amp", "amplitude"), ("cc1_amp", "amplitude_oncc1"),
+                      ("cc1_pitch", "pitch_oncc1"), ("cc1_cut", "cutoff_oncc1"), ("res", "resonance"),
+                      ("fil_keytrack", "fil_keytrack"), ("fil_depth", "fileg_depth"), ("plfo_hz", "pitchlfo_freq"),
+                      ("plfo_depth", "pitchlfo_depth"), ("plfo_delay", "pitchlfo_delay"), ("alfo_hz", "amplfo_freq"),
+                      ("alfo_depth", "amplfo_depth"), ("flfo_hz", "fillfo_freq"), ("flfo_depth", "fillfo_depth"),
+                      ("pan", "pan")):
+            if first[k] != 0 or k in ("veltrack", "amp"):
+                lines.append("%s=%s" % (op, g(first[k])))
+        if first["fil"]:
+            lines.append("fil_type=" + FIL[int(first["fil"])])
+        if first["cutoff"] >= 0:
+            lines.append("cutoff=" + g(first["cutoff"]))
+    n, made = 0, {}
+    out_dir = dst / sfz.parent.relative_to(src)
+    for z, rr in zones.items():
+        r0 = rr[0]
+        same = all(r["root"] == r0["root"] and abs(r["cents"] - r0["cents"]) <= 5 for r in rr)
+        if len(rr) > 1 and not same:             # (layers at other pitches: the loudest alone)
+            rr = [max(rr, key=lambda r: r["volume"])]
+        if len(rr) == 1:                         # one sample: packed as it is, its offset and volume as opcodes
+            rel = os.path.relpath(r0["path"], sfz.parent)
+            key = r0["path"]
+            name = os.path.splitext(rel)[0] + ".csp"
+            if key not in made:
+                x, rate, root, loop = audio(r0["path"], unp)
+                made[key] = (name, x, rate, root, loop, r0["path"])
+            name, x, rate, root, loop, _ = made[key]
+            vol, off, mixed = r0["volume"], int(r0["offset"]), False
+        else:                                    # layers mixed at their levels, each from its offset
+            parts, rate = [], None
+            for r in rr:
+                x, rt, root, loop = audio(r["path"], unp)
+                rate = rate or rt
+                if rt != rate:
+                    continue
+                gain = 10 ** (r["volume"] / 20) * r["amp"] / 100
+                parts.append((x[int(r["offset"]):].astype(np.float64) * gain, loop, int(r["offset"])))
+            ch = max(p[0].shape[1] for p in parts)
+            m = np.zeros((max(len(p[0]) for p in parts), ch))
+            for p, _, _ in parts:
+                m[:len(p)] += p if p.shape[1] == ch else np.repeat(p, ch, axis=1)
+            peak = np.abs(m).max() or 1.0
+            scale = min(1.0, 32000.0 / peak)
+            x = np.round(m * scale).astype("<i2")
+            vol = -20 * np.log10(scale) if scale < 1.0 else 0.0
+            lp = parts[0][1]
+            loop = (lp[0] - parts[0][2], lp[1] - parts[0][2]) if lp and lp[0] >= parts[0][2] else None
+            stem = os.path.splitext(os.path.relpath(r0["path"], sfz.parent))[0]
+            name = "%s_mix%d.csp" % (stem, n)
+            made[name] = (name, x, rate, root, loop, None)
+            off, mixed = 0, True
+        n += 1
+        reg = ["<region>", "sample=" + name, "lokey=%d" % z[0], "hikey=%d" % z[1], "lovel=%d" % z[2],
+               "hivel=%d" % z[3], "pitch_keycenter=%d" % r0["root"]]
+        if r0["cents"]:
+            reg.append("tune=%d" % r0["cents"])
+        if abs(vol) > 0.01:
+            reg.append("volume=" + g(vol))
+        if off:
+            reg.append("offset=%d" % off)
+        if r0["loop"]:
+            reg.append("loop_mode=" + LOOP[int(r0["loop"])])
+        if r0["le"] != 0xFFFFFFFF and not mixed:
+            reg += ["loop_start=%d" % r0["ls"], "loop_end=%d" % r0["le"]]
+        elif r0["le"] != 0xFFFFFFFF and mixed and r0["ls"] >= r0["offset"]:
+            reg += ["loop_start=%d" % (r0["ls"] - r0["offset"]), "loop_end=%d" % (r0["le"] - r0["offset"])]
+        if r0["trigger"] == 1:
+            reg.append("trigger=release")
+        if turns[z[:4] + z[5:]] > 1:
+            reg += ["seq_length=%d" % turns[z[:4] + z[5:]], "seq_position=%d" % z[4]]
+        lines.append(" ".join(reg))
+    for name, x, rate, root, loop, orig in made.values():   # the samples (a packed one left as it is, unless folded)
+        o = out_dir / name
+        o.parent.mkdir(parents=True, exist_ok=True)
+        if orig and Path(orig).read_bytes()[:4] == b"CSP1" and not (mono and x.shape[1] == 2):
+            shutil.copyfile(orig, o)
+            continue
+        if mono and x.shape[1] == 2:
+            x = ((x[:, 0].astype(np.int32) + x[:, 1]) >> 1).astype("<i2").reshape(-1, 1)
+        args = [str(exe), str(rate), str(root), str(x.shape[1])] + ([str(loop[0]), str(loop[1])] if loop else [])
+        o.write_bytes(subprocess.run(args, input=x.tobytes(), capture_output=True, check=True).stdout)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / sfz.name).write_text("\n".join(lines) + "\n")
+    return len(made)
+
+
 def main(src, dst, mono=False):
     src, dst = Path(src), Path(dst)
     with tempfile.TemporaryDirectory() as d:
-        exe = packer(d)
-        unp = unpacker(d) if mono else None
+        exe, unp, dump = packer(d), unpacker(d), dumper(d)
         n = 0
-        for f in sorted(src.rglob("*")):
-            if f.name.startswith(".") or not f.is_file():
+        for f in sorted(src.rglob("*.sfz")):
+            if f.name.startswith("."):
                 continue
-            rel = f.relative_to(src)
-            out = dst / rel
-            out.parent.mkdir(parents=True, exist_ok=True)
-            if f.suffix.lower() == ".wav":
-                rate, ch, x, root, loop = read_wav(f)
-                if mono and ch == 2:
-                    x, ch = to_mono(x), 1
-                args = [str(exe), str(rate), str(root), str(ch)] + ([str(loop[0]), str(loop[1])] if loop else [])
-                r = subprocess.run(args, input=x, capture_output=True, check=True)
-                out.with_suffix(".csp").write_bytes(r.stdout)
-                n += 1
-            elif f.suffix.lower() == ".csp":     # (packed already: --mono folds a stereo one, else as it is)
-                b = f.read_bytes()
-                if mono and b[:4] == b"CSP1" and b[4] == 3 and b[5] == 2:
-                    r = subprocess.run([str(unp)], input=b, capture_output=True, check=True)
-                    h = r.stderr
-                    rate, _, ls, le = struct.unpack_from("<IIII", h, 8)
-                    args = [str(exe), str(rate), str(h[6]), "1"] + ([str(ls), str(le)] if le > ls else [])
-                    b = subprocess.run(args, input=to_mono(r.stdout), capture_output=True, check=True).stdout
-                    n_csp = 1
-                else:
-                    n_csp = 0
-                out.write_bytes(b)
-                n += n_csp
-            elif f.suffix.lower() == ".sfz":     # (sample=NAME.wav, any case: NAME.csp)
-                t = f.read_text(errors="replace")
-                t = re.sub(r"(sample\s*=\s*[^\r\n<]*?)\.wav\b", r"\1.csp", t, flags=re.I)
-                out.write_text(t)
+            rs = regions(dump, f)
+            k = flatten(f, rs, src, dst, exe, unp, mono)
+            print(f"{f.relative_to(src)}: {len(rs)} regions, {k} samples")
+            n += k
         print(f"{n} samples packed into {dst}" + (" (mono)" if mono else ""))
 
 
