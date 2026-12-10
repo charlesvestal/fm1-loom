@@ -144,6 +144,7 @@ static void ms_scan(void)
     FIL t, o;
     UINT w;
     int n;
+    ms_list_done();                              /* (made again: the reader's file closed first) */
     ms_n = 0;
     if (plat_sd_state() != 1)
         return;
@@ -167,7 +168,32 @@ static void ms_scan(void)
     f_close(&t);
     f_unlink(MS_LIST_TMP);
 }
-static int ms_list_get(uint32_t i, char *path) { return i >= ms_n || ms_rw(MS_LIST, i * MS_PATH, path, MS_PATH, 0); }
+/* the list kept open for reading (ms_list_done: closed; the list made again: closed first), so going through it is a
+ * seek and a read a file, not an open (each walked CS_DIR's folders: the browser's rows held the main loop) */
+static FIL ms_lf;
+static uint8_t ms_lfo;
+void ms_list_done(void)
+{
+    if (ms_lfo)
+        f_close(&ms_lf);
+    ms_lfo = 0;
+}
+static int ms_list_get(uint32_t i, char *path)
+{
+    UINT got;
+    if (i >= ms_n)
+        return 1;
+    if (!ms_lfo) {
+        if (f_open(&ms_lf, MS_LIST, FA_READ) != FR_OK)
+            return 1;
+        ms_lfo = 1;
+    }
+    if (f_lseek(&ms_lf, (FSIZE_t)i * MS_PATH) != FR_OK || f_read(&ms_lf, path, MS_PATH, &got) != FR_OK || got != MS_PATH) {
+        ms_list_done();
+        return 1;
+    }
+    return 0;
+}
 uint32_t ms_count(void) { return ms_n; }
 /* the list's file i, from under the samples folder ("a/b.sfz"), in path (MS_PATH): its start there, or 0 */
 static const char *ms_rel(uint32_t i, char *path)

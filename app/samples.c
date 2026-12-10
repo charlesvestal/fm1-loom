@@ -401,10 +401,10 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         break;
     }
     case SB_CDRY: {                              /* the last dry starts (app.c card_dry_log), oldest first */
-        const uint32_t n = card_dry_n < 5u ? card_dry_n : 5u;   /* (5 x 14 numbers: the reply's 400 bytes) */
+        const uint32_t n = card_dry_n < 4u ? card_dry_n : 4u;   /* (5 x 14 numbers: the reply's 400 bytes) */
         rp_byte((uint8_t)n);
         for (uint32_t k = card_dry_n - n; k != card_dry_n; k++) {
-            const card_dry_t *e = &card_dry_log[k & 7u];
+            const card_dry_t *e = &card_dry_log[k & 3u];
             const uint32_t v[] = {e->stream, e->trk, e->ms, e->dry, e->frames, e->fmt, e->hpk, e->h0, e->head_n,
                                   e->base, e->hi, e->rd, e->fps, e->cap};
             for (i = 0; i < sizeof v / sizeof v[0]; i++)

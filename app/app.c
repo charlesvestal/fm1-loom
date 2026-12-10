@@ -198,7 +198,7 @@ static uint32_t card_loop_part[4], card_loop_end, card_frame_us;
 uint32_t card_frames_drawn;                       /* (measuring: the screen frames drawn) */
 static uint8_t redraw_due;                         /* (a full redraw asked for while card samples sounded) */
 #if LOOM_DIAG
-card_dry_t card_dry_log[8];                         /* the last dry starts (card_stat dry; development builds) */
+card_dry_t card_dry_log[4];                         /* the last dry starts (card_stat dry; development builds) */
 uint32_t card_dry_n;
 #endif
 static uint32_t cs_frame_ms;                        /* the last frame's time, while streaming */
@@ -347,7 +347,7 @@ void app_loop(void)
 #if LOOM_DIAG
                 const cs_stream_t *c = &smp_cs[i];
                 const cs_src_t *sr = c->src;
-                card_dry_t *e = &card_dry_log[card_dry_n++ & 7u];
+                card_dry_t *e = &card_dry_log[card_dry_n++ & 3u];
                 e->stream = (uint8_t)i;
                 e->trk = (uint8_t)(i < NVOICE ? synth_voice_trk(SY, i) + 1 : 100 + i - NVOICE);
                 e->rd = c->rd;

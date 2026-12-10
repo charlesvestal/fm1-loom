@@ -3498,12 +3498,18 @@ static void fb_enter(void)
             set_tp(cfb.trk, cfb.p, v);
     }
 }
+static void fb_done(void)                          /* the browser shut: the lists' files it kept open closed */
+{
+    cfb.on = 0;
+    clib_rows_done();
+    ms_list_done();
+}
 static void fb_back(void)
 {
     if (cfb.dir[0])
         fb_up();
     else
-        cfb.on = 0;                                /* (the SEL list again) */
+        fb_done();                                 /* (the SEL list again) */
 }
 const char *card_pick_name(int trk, int p) { return cpick.on && cpick.trk == trk && cpick.p == p ? cpick.name : 0; }
 static void card_pick_tick(void)
@@ -6631,7 +6637,7 @@ void ui_frame(void)
     card_pick_tick();
 #if LOOM_CARD
     if (cfb.on && (!lst.open || ui.page != cfb_page || plat_sd_state() != 1))
-        cfb.on = 0;                                /* (another page, the list closed, the card out) */
+        fb_done();                                 /* (another page, the list closed, the card out) */
 #endif
 #endif
     input();

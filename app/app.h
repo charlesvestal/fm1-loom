@@ -86,7 +86,7 @@ typedef struct { uint32_t gap, out, in[4], ms; } card_stall_t;
 extern card_stall_t card_stall_log[4];
 extern uint32_t card_stall_n;
 extern uint32_t card_frames_drawn;
-extern card_dry_t card_dry_log[8];               /* ... the last eight dry starts */
+extern card_dry_t card_dry_log[4];               /* ... the last four dry starts */
 extern uint32_t card_dry_n;
 void ck_start(int on);                           /* a test build's read check (app.c, FM1B_SD_CHECK) */
 void ck_counts(uint32_t *v);                     /* ... its 10 counts */
@@ -99,6 +99,7 @@ static int lcard_909_ok(void);                          /* the 909 cymbals on th
 /* the multisample engine's instruments (lmulti.c): the card's .sfz files, the project's MS_NINST */
 static uint32_t ms_pos(int v);                          /* the instrument knob's place for value v (0 none, then the list) */
 static uint32_t ms_count(void);                         /* .sfz files in the list */
+static void ms_list_done(void);                         /* the browser shut: the list's file closed */
 static int ms_list_name(uint32_t i, char *o);           /* file i's name for the screen (SMP_NAME bytes): 0, or 1 */
 static int ms_take(uint32_t i, int trk);                /* file i as an instrument of the project: its value, or < 0 */
 static int ms_rows(const char *dir, uint32_t *pos, uint8_t *fold, int max);   /* a folder of them for the browser */
