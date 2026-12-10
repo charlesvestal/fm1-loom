@@ -107,8 +107,12 @@ jobs:
         cp app/build/firmware.json build/release-assets/
       test: |
         set -euo pipefail
-        # (the update-path check flashes the last package over an older one: it needs app/build/loom.fwsc)
-        [ -f app/build/loom.fwsc ] || ./build.sh
+        # (the update-path check flashes the last package over an older one: it needs app/build/loom.fwsc; a release's
+        # package is loom-X.Y.fwsc: that one, not a development build, which with its diagnostics is over the slot)
+        if [ ! -f app/build/loom.fwsc ]; then
+          rel=$(ls app/build/loom-[0-9]*.fwsc 2>/dev/null | head -1)
+          if [ -n "$rel" ]; then cp "$rel" app/build/loom.fwsc; else ./build.sh; fi
+        fi
         sh tests/run_tests.sh
         # the card build in the simulator, on a FAT image (mtools)
         sudo apt-get install -y -qq mtools
