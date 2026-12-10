@@ -2495,7 +2495,7 @@ float synth_card_load(void)
  * 10 MHz: seven stereo voices clean, eight dry all at once, 2026-12-07). Past it a card voice is cut short (the quietest
  * fading one first, else the oldest) rather than every one running dry */
 #ifndef CS_CARD_BUDGET
-#define CS_CARD_BUDGET 14
+#define CS_CARD_BUDGET 20
 #endif
 /* 1: st has no source now, or is a scattered stream on a sample kept whole (from flash, no ring); its source read
  * once (the render may stop it meanwhile) */
@@ -3768,7 +3768,7 @@ static int find_voice(synth_t *s, int trk)
         return best;
     if (P(s, trk, TP_ENGINE) == EG_ACID && (best = acid_find(s, trk)) >= 0)
         return best;
-    if (track_voices(s, trk) >= (P(s, trk, TP_ENGINE) == EG_TARTAN ? TT_VOICES : NVOICE_TRK)) {   /* (tartan: a chord
+    if (track_voices(s, trk) >= (P(s, trk, TP_ENGINE) == EG_TARTAN ? TT_VOICES : P(s, trk, TP_ENGINE) == EG_MULTI ? MS_VOICES : NVOICE_TRK)) {   /* (tartan: a chord
                                                   * and the last one's tail; each note four oscillators) */
         for (i = 0; i < s->max_voices; i++)
             if (s->v[i].trk == trk && s->v[i].steal_phase == 0 && s->v[i].age < oldest) {

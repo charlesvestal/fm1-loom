@@ -6542,7 +6542,7 @@ static void draw_play(void)
     char t[40];
     if (!begin_main(h))
         return;
-    const char *sub = p[TP_ENGINE] == EG_ACID ? "one voice, held notes slide" : p[TP_VMODE] % 4 == VM_POLY ? (p[TP_ENGINE] == EG_TARTAN ? "one chord at a time, with a tail" : "up to 6 notes at once")
+    const char *sub = p[TP_ENGINE] == EG_ACID ? "one voice, held notes slide" : p[TP_VMODE] % 4 == VM_POLY ? (p[TP_ENGINE] == EG_TARTAN ? "one chord at a time, with a tail" : p[TP_ENGINE] == EG_MULTI ? "up to 10 notes at once" : "up to 6 notes at once")
                     : p[TP_VMODE] % 4 == VM_MONO ? "one voice, every key restarts it"
                     : p[TP_VMODE] % 4 == VM_RETRIG ? "one voice, each note from silence" : "one voice, held keys glide";
     int32_t ty;
@@ -8017,7 +8017,7 @@ static void draw_voices(void)
     num_s(CS_CARD_BUDGET / 2, s_cat(e, " of "));
     cv_text(12, ty + rh, LY(F_CAP, &FONT_XS), t, K_DIM);
     for (int v = 0; v < CS_CARD_BUDGET / 2; v++)    /* (a dot two channels: a stereo voice) */
-        cv_round(12 + v * st * 2, ty + rh + LY(23, 24), d, d, 3, 2 * v < cch ? K_NOW : K_LINE);
+        cv_round(12 + v * st, ty + rh + LY(23, 24), d, d, 3, 2 * v < cch ? K_NOW : K_LINE);
 #endif
     e = num_s(c0, s_cat(t, "notes cut: track "));
     e = num_s(c1, s_cat(e, ", all "));

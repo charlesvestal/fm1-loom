@@ -54,6 +54,7 @@ enum { EG_KNIT, EG_RAYON, EG_JACQUARD, EG_BELLOWS, EG_CANE, EG_VOILE, EG_SAMPLE,
  * amplitude_oncc1, pitch_oncc1, cutoff_oncc1: as CC 1 at this value). Each note plays the region its key and velocity
  * fall in (none: the nearest by key), at the region's root and tune, with its loop; each region a card number of its
  * own (MS_NREG of them, lean: fm1-base cards CS_NLEAN), streamed as the sample engine's card samples */
+#define MS_VOICES 10                                 /* a multi track's notes at once (others: NVOICE_TRK) */
 #define MS_NINST 8                                   /* instruments a project */
 #ifndef MS_NREG
 #define MS_NREG 40                                   /* regions loaded at once, all instruments (card numbers) */
@@ -563,7 +564,7 @@ extern uint32_t synth_load_steals;
 enum { SC_TRACK, SC_ALL, SC_CARD };                  /* synth_notes_cut: a track's NVOICE_TRK, all NVOICE (or the load), the card's */
 extern volatile uint16_t synth_notes_cut[3];               /* notes cut for a new one, by what was full */
 #ifndef CS_CARD_BUDGET
-#define CS_CARD_BUDGET 14                            /* the card voices that may stream at once, in channels (synth.c) */
+#define CS_CARD_BUDGET 20                            /* the card voices that may stream at once, in channels (synth.c) */
 #endif
 float synth_card_load(void);                         /* the card build: the card's load in channels (of CS_CARD_BUDGET) */                            /* notes that took a sounding voice by the load check */
 /* what voice vi costs to render, in rough units for the cores' split (engine.c split_at): 0 silent, 4 an
