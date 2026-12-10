@@ -398,12 +398,6 @@ def main(pkg, version, out, card=None):
     warn = '<p data-t="warn">'
     if page.count(warn) != 1:
         raise SystemExit(f"base/web/installer.html must contain {warn} once")
-    page = page.replace(warn, '<p class="note"><b>LOOM-8\'s sounds now live in the sample bank.</b> From 0.8, its own '
-                        'sounds (the kits\' drums, the instruments, the sweep and the vinyl: 86 KB) are no longer built '
-                        'into the firmware, to make room for Bluetooth MIDI. The installer adds them to the sample bank '
-                        'after your samples, which keep their numbers; if your samples leave no room for them, it asks '
-                        'first. The four breaks (from 0.7) are on <a href="../samples/">the samples page</a>: "Add the '
-                        'breaks".</p>\n  ' + warn)
     page = page.replace("</style>", "  .note { border-left: 4px solid var(--accent); padding: 4px 0 4px 12px; }\n</style>", 1)
     # the installer's own steps for LOOM-8 (base/web/installer.html APP): the factory set into the sample bank
     app_js = ("(() => {\n" + strip_module((SRC / "app" / "web" / "samples" / "loom_samples.js").read_text(encoding="utf-8"))
