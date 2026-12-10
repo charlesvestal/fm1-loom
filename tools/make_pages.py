@@ -53,6 +53,8 @@ PALETTE = {
 }
 
 
+MCARD = "https://github.com/jvitkauskas/m-card"   # the m-card mod (a microSD card for the FM-1): the card build needs it
+
 def tokens(p):
     """the palette under every name the site's pages use for it (the landing's, the manual's, the installer's, the
     backup's, the emulator's, the samples page's)"""
@@ -327,9 +329,13 @@ def card_install(card, version, out, page, lib, boot, boot_name):
                        "boot": {"pkg": "../../firmware/" + boot_name, "version": base_site.MBOOT_VERSION,
                                 "sha256": hashlib.sha256(boot.read_bytes()).hexdigest()}})
     warn = '<p data-t="warn">'
-    page = page.replace('href="../', 'href="../../').replace(warn, '<p class="note"><b>The card build</b> is LOOM-8 for an FM-1 with an m-card: samples '
-                        'play from the card\'s <code>/samples</code> folder, and the projects you are not using are kept '
-                        'on the card. Without an m-card, install <a href="../">the standard build</a>.</p>\n  ' + warn, 1)
+    page = page.replace('href="../', 'href="../../').replace(warn, '<p class="note"><b>The card build needs the '
+                        '<a href="' + MCARD + '">m-card</a></b>, a mod that adds a microSD card to the FM-1. Without one, '
+                        'install <a href="../">the standard build</a>: the card build keeps its samples, LOOM-8\'s own '
+                        'sounds and the 909\'s cymbals on the card.'
+                        '</p>\n  <p>The card build is LOOM-8 for an FM-1 with an m-card: samples play from the card\'s '
+                        '<code>/samples</code> folder, and the projects you are not using are kept on the card.</p>\n  '
+                        + warn, 1)
     (out / "install" / "card").mkdir(parents=True)
     app_js = "(() => {\n" + card_js("install_card.js") + "\nreturn { before, after };\n})()"
     (out / "install" / "card" / "index.html").write_text(
@@ -409,8 +415,9 @@ def main(pkg, version, out, card=None):
     if card:                                      # the card build's own installer (install/card/), linked from the other
         card_install(card, version, out, page, lib, boot, boot_name)
         f = out / "install" / "index.html"
-        f.write_text(f.read_text(encoding="utf-8").replace(warn, '<p class="note">Have an m-card in your FM-1? Install '
-                     '<a href="card/">the card build</a> instead: samples from the card, and room for bigger projects.</p>'
+        f.write_text(f.read_text(encoding="utf-8").replace(warn, '<p class="note">Have the <a href="' + MCARD + '">m-card</a> mod in your FM-1? '
+                     'Install <a href="card/">the card build</a> instead: samples from the card, and room for bigger '
+                     'projects. Without the m-card, stay with this build.</p>'
                      '\n  ' + warn, 1), encoding="utf-8")
     # the backup page's own section: the sample bank (app/web/backup/extras.js on the samples page's code)
     tools = backup_tools(conf, card=bool(card))
@@ -457,7 +464,7 @@ def main(pkg, version, out, card=None):
     threads = "".join(f'<span style="background:{c}"></span>' for c in TRACKS)
     landing = LANDING
     if card:                                      # (the card build: its installer beside the other)
-        landing = landing.replace('''  <a href="samples/">''', '''  <a href="install/card/"><strong>Install the card build</strong><span>For an FM-1 with an m-card: samples play from the card, and your projects can be bigger.</span></a>
+        landing = landing.replace('''  <a href="samples/">''', '''  <a href="install/card/"><strong>Install the card build</strong><span>Needs the m-card mod, which adds a microSD card to the FM-1. Samples play from the card, and your projects can be bigger.</span></a>
   <a href="samples/">''', 1)
     (out / "index.html").write_text(landing.replace("__VERSION__", html.escape(version)).replace("__PKG__", name)
                                     .replace("__REPO__", REPO).replace("__THREADS__", threads), encoding="utf-8")
