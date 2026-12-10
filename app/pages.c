@@ -155,7 +155,7 @@ static void mst_par(uint8_t *par)
 }
 static const struct { uint8_t btn, first, n; } PAGE_BTN[] = {
     {B_HOME, P_ARRANGE, 2}, {B_SEQ, P_STEPS, 2}, {B_EDIT, P_ENGINE, 6}, {B_ENV, P_ENV, 6}, {B_FX, P_CHARACTER, 6},
-    {B_LFO, P_LFO, 2}, {B_ARP, P_PLAYERS, 4}, {B_GLO, P_MIX, 8}, {B_SEQ, P_MOD, 1}};   /* (ranges; FX I and FX II
+    {B_LFO, P_LFO, 2}, {B_ARP, P_PLAYERS, 4}, {B_GLO, P_MIX, 9}, {B_SEQ, P_MOD, 1}};   /* (ranges; FX I and FX II
                                                      * are GLO's: page_group) */   /* (the last: the MOD track's,
                                                      * page_button) */
 #define NPAGE_BTN (sizeof PAGE_BTN / sizeof PAGE_BTN[0])

@@ -564,7 +564,7 @@ extern uint32_t synth_load_steals;
 enum { SC_TRACK, SC_ALL, SC_CARD };                  /* synth_notes_cut: a track's NVOICE_TRK, all NVOICE (or the load), the card's */
 extern volatile uint16_t synth_notes_cut[3];               /* notes cut for a new one, by what was full */
 #ifndef CS_CARD_BUDGET
-#define CS_CARD_BUDGET 20                            /* the card voices that may stream at once, in channels (synth.c) */
+#define CS_CARD_BUDGET 14                            /* the card voices that may stream at once, in channels (synth.c) */
 #endif
 float synth_card_load(void);                         /* the card build: the card's load in channels (of CS_CARD_BUDGET) */                            /* notes that took a sounding voice by the load check */
 /* what voice vi costs to render, in rough units for the cores' split (engine.c split_at): 0 silent, 4 an

@@ -2495,7 +2495,7 @@ float synth_card_load(void)
  * 10 MHz: seven stereo voices clean, eight dry all at once, 2026-12-07). Past it a card voice is cut short (the quietest
  * fading one first, else the oldest) rather than every one running dry */
 #ifndef CS_CARD_BUDGET
-#define CS_CARD_BUDGET 20
+#define CS_CARD_BUDGET 14
 #endif
 /* 1: st has no source now, or is a scattered stream on a sample kept whole (from flash, no ring); its source read
  * once (the render may stop it meanwhile) */
