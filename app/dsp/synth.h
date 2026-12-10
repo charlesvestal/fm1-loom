@@ -46,8 +46,32 @@
  * velocity ACID_ACCENT or more is accented; a note that starts while the last one is still held slides to it, and so
  * does a note with a glide (a step's glide trick, the arp's glide) after a short one: on the same pitch, a tie. */
 enum { EG_KNIT, EG_RAYON, EG_JACQUARD, EG_BELLOWS, EG_CANE, EG_VOILE, EG_SAMPLE, EG_SLICE, EG_DRUMLINE, EG_MIDI,
-       EG_ACID, EG_TULLE, EG_LACE, EG_TARTAN, NENGINE };                           /* (saved by number: PROJ_FORMAT 10 renumbered them; a new one
+       EG_ACID, EG_TULLE, EG_LACE, EG_TARTAN, EG_MULTI, NENGINE };                           /* (saved by number: PROJ_FORMAT 10 renumbered them; a new one
                                                       * goes last) */
+/* EG_MULTI (the card build, 2026-12-08): a multisample, an SFZ file on the card (app/lmulti.c, app/sfz.c). E1 the
+ * instrument (the project's MS_NINST, 1.., 0 none: its file's name; the knob goes through the card's .sfz files), E2
+ * velocity (0: the note's, else this one: which layer plays), E3 tune (+-50 cents about 64), E4 mod (the file's
+ * amplitude_oncc1, pitch_oncc1, cutoff_oncc1: as CC 1 at this value). Each note plays the region its key and velocity
+ * fall in (none: the nearest by key), at the region's root and tune, with its loop; each region a card number of its
+ * own (MS_NREG of them, lean: fm1-base cards CS_NLEAN), streamed as the sample engine's card samples */
+#define MS_NINST 8                                   /* instruments a project */
+#ifndef MS_NREG
+#define MS_NREG 40                                   /* regions loaded at once, all instruments (card numbers) */
+#endif
+typedef struct {
+    const void *e;                                   /* its entry (fm1-base cards cs_ent_t), 0: silent (not loaded) */
+    uint8_t inst;                                    /* its instrument, 1..MS_NINST; 0: a free region */
+    uint8_t lokey, hikey, lovel, hivel, root;
+    uint8_t loop;                                    /* sfz.h SFZ_LOOP_* */
+    int8_t vol;                                      /* dB */
+    int16_t cents;                                   /* tune and transpose */
+    uint32_t ls, le;                                 /* the file's loop said in the .sfz (le 0xFFFFFFFF: the WAV's) */
+} ms_reg_t;
+typedef struct { int16_t amp, cc1_amp, cc1_pitch, cc1_cut, veltrack; } ms_inst_t;   /* amplitude (%), the mod's (%,
+                                                     * cents), amp_veltrack (%: how much velocity moves the level) */
+extern ms_reg_t synth_ms[MS_NREG];                   /* the render's; the main loop writes them under plat_lock */
+extern ms_inst_t synth_ms_inst[MS_NINST];
+const char *ms_inst_name(int v);                     /* instrument v's name (app/lmulti.c; "-" none) */
 #define NACID 2
 #define ACID_ACCENT 112
 /* EG_TULLE (2026-11-23): grains of a sample of the bank. Its Engine page the playhead: E1 the sample, E2 position (where
@@ -314,7 +338,8 @@ enum { PK_NUM, PK_PCT, PK_BIP, PK_NAMES, PK_SEMI, PK_SWITCH, PK_MS, PK_HZ_SYNC, 
        PK_LAGMS,                                   /* 0..127 = 0..60 ms */
        PK_FADER,                                   /* a track's level: dB by tp_level_gain, 0 = "off" */
        PK_CENT,                                    /* cents about 64: "+12 ct" */
-       PK_LOWCUT };                                /* the low cut: 0 = "off", else 20 Hz .. 2 kHz */
+       PK_LOWCUT,                                  /* the low cut: 0 = "off", else 20 Hz .. 2 kHz */
+       PK_INST };                                  /* a multisample's instrument: its name (ms_inst_name) */
 typedef struct {
     const char *name;                 /* short, as on the knob row (<= 8 chars) */
     uint8_t lo, hi, def;

@@ -95,6 +95,14 @@ static int lcard_take(uint32_t i);
 const int8_t *lcard_outline(int j);
 uint32_t lcard_outline_done(void);              /* (its columns so far: the picture drawn again as they come) */              /* card number j's outline, from its half copy's file (lcard.c) */                      /* file i in a slot of the project: its value, or < 0 */
 static int lcard_909_ok(void);                          /* the 909 cymbals on the card (or not tried yet) */
+/* the multisample engine's instruments (lmulti.c): the card's .sfz files, the project's MS_NINST */
+static uint32_t ms_pos(int v);                          /* the instrument knob's place for value v (0 none, then the list) */
+static uint32_t ms_count(void);                         /* .sfz files in the list */
+static int ms_list_name(uint32_t i, char *o);           /* file i's name for the screen (SMP_NAME bytes): 0, or 1 */
+static int ms_take(uint32_t i, int trk);                /* file i as an instrument of the project: its value, or < 0 */
+static int ms_rows(const char *dir, uint32_t *pos, uint8_t *fold, int max);   /* a folder of them for the browser */
+static int ms_row_name(const char *dir, uint32_t i, int fold, char *o, uint32_t max);
+static int ms_dir_of(uint32_t i, char *dir, uint32_t max);   /* file i's folder (for the browser) */
 static int lcard_fact_have(int i);                      /* factory sample i's file on the card (or the card not read) */
 static int lcard_fact_loading(int i);                   /* ... on the card and not loaded yet */
 #define CYMBALS_OK() lcard_909_ok()

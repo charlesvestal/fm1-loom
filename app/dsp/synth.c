@@ -31,6 +31,7 @@
 #include "wavetables.h"
 #if FM1B_SD
 #include "cards/cstream.h"
+#include "../sfz.h"                              /* (multi: its loop modes) */
 #endif
 
 #define SUB 16                                /* filter coefficient refresh, steal fade steps */
@@ -72,14 +73,15 @@ static inline float glide_to(float from, float to)
 const char *const RL_NAME[NRL] = {"bass", "lead", "pad", "keys", "pluck", "bell", "stab", "strings", "brass", "voice",
                                   "chord", "fx", "drum", "loop"};
 const char *const EG_NAME[NENGINE] = {"knit", "rayon", "jacquard", "bellows", "cane", "voile", "sample", "slice",
-                                      "kit", "midi", "acid", "tulle", "lace", "tartan"};
+                                      "kit", "midi", "acid", "tulle", "lace", "tartan", "multi"};
 const char *const EG_KNOB[NENGINE][4] = {
     {"wave", "detune", "voices", "width"}, {"bright", "ratio", "edge", "tine"},     {"table", "scan", "bend", "ripple"},
     {"stops", "pedal", "rotor", "rate"},   {"model", "timbre", "color", "damp"},   {"model", "timbre", "color", "breath"},
     {"sample", "start", "length", "mode"}, {"sample", "slices", "pitch", "gate"},  {"-", "-", "-", "-"},
     {"cc", "cc", "cc", "cc"},                    /* (midi: each knob named by its CC, tp_info_par) */
     {"wave", "accent", "slide", "tune"},  {"sample", "position", "spray", "scan"},
-    {"material", "bright", "damp", "position"}, {"chord", "spread", "rotate", "detune"}};
+    {"material", "bright", "damp", "position"}, {"chord", "spread", "rotate", "detune"},
+    {"inst", "vel", "tune", "mod"}};
 /* each engine's plain sound (INIT), 0..127; bellows' four are discrete 1..8, knit's voices 1..7, the Braids engines'
  * models a name each (synth.h NCANE ...) */
 static const uint8_t EG_DEF[NENGINE][4] = {{0, 20, 1, 0},  {40, 25, 0, 0}, {0, 40, 0, 0},  {3, 4, 2, 5},
@@ -87,7 +89,8 @@ static const uint8_t EG_DEF[NENGINE][4] = {{0, 20, 1, 0},  {40, 25, 0, 0}, {0, 4
                                            {0, 0, 0, 0}, {64, 64, 64, 64}, {0, 64, 21, 64},   /* (acid: X0X's) */
                                            {SMP_TEXTURE, 40, 30, 0},        /* (tulle: the bowl, its texture) */
                                            {0, 64, 50, 30},                 /* (lace: a bar) */
-                                           {6, 64, 0, 10}};   /* (tartan: Chordism's major, as it was) */
+                                           {6, 64, 0, 10},    /* (tartan: Chordism's major, as it was) */
+                                           {0, 0, 64, 0}};    /* (multi: no instrument, the note's velocity) */
 static const char *const VMODE_N[4] = {"poly", "mono", "legato", "retrig"};
 static const char *const FTYPE_N[NFT] = {"lp24", "ladder", "lp12", "hp12", "bp12", "off"};   /* FT_DYNAMIC: no
                                                                           * filter on a synth track; the kit's
@@ -2299,10 +2302,9 @@ static efx_mask_t cs_held;                       /* the rings' blocks */
                                                   * 16-bit: 93 ms of stereo) */
 static inline uint32_t f2u(float f) { uint32_t u; __builtin_memcpy(&u, &f, 4); return u; }
 static inline float u2f(uint32_t u) { float f; __builtin_memcpy(&f, &u, 4); return f; }
-static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, float *xl, float *xr, int m)
+static __attribute__((noinline)) void smp_card_run(voice_t *v, const cs_ent_t *e, float *xl, float *xr, int m)
 {
     const cfg_t *c = &v->c;
-    const cs_ent_t *e = (const cs_ent_t *)(const void *)sm->adp2;
     cs_stream_t *st = &smp_cs[v->vi % NVOICE];
     const int mode = (int)c->ex[7], loop = mode == SM_LOOP || mode == SM_PINGPONG;
     const uint32_t s0 = (uint32_t)c->ex[1], s1 = (uint32_t)c->ex[2];
@@ -2372,6 +2374,103 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, 
     v->o[0] = u2f(pos);
     v->o[1] = fr;
 }
+/* multi (synth.h EG_MULTI): the regions and instruments, the main loop's (app/lmulti.c) under plat_lock */
+ms_reg_t synth_ms[MS_NREG];
+ms_inst_t synth_ms_inst[MS_NINST];
+/* the region instrument `in` plays for key and vel: the one they fall in, else the nearest by key, then by velocity
+ * (a loaded one before one still loading); -1 none */
+static int ms_pick(int in, int key, int vel)
+{
+    int best = -1;
+    uint32_t bd = 0xFFFFFFFFu;
+    for (int r = 0; r < MS_NREG; r++) {
+        const ms_reg_t *g = &synth_ms[r];
+        if (g->inst != in)
+            continue;
+        const int dk = key < g->lokey ? g->lokey - key : key > g->hikey ? key - g->hikey : 0,
+                  dv = vel < g->lovel ? g->lovel - vel : vel > g->hivel ? vel - g->hivel : 0;
+        const uint32_t d = (g->e ? 0u : 1u << 20) + (uint32_t)dk * 256u + (uint32_t)dv;
+        if (d < bd) {
+            bd = d;
+            best = r;
+        }
+    }
+    return best;
+}
+/* the note's region chosen at its start (o[13]: it + 1, 0 not yet), then as the sample engine's card samples: ex[0] the
+ * rate, ex[1] / ex[2] the whole file, ex[3] / ex[4] its loop, ex[7] the mode; ex[10] its gain */
+static void ms_prep(voice_t *v)
+{
+    cfg_t *c = &v->c;
+    const int in = (int)(c->ek[0] + 0.5f);
+    int r = (int)v->o[13] - 1;
+    c->stereo = 0;
+    c->ex[0] = 0.0f;
+    if (in < 1 || in > MS_NINST)
+        return;
+    if (r < 0) {
+        const int vel = c->ek[1] >= 0.5f ? (int)(c->ek[1] + 0.5f) : (int)(v->vel * 127.0f + 0.5f);
+        r = ms_pick(in, v->note, vel);
+        v->o[13] = (float)(r + 1);
+        if (r < 0)
+            return;
+    }
+    const ms_reg_t *g = &synth_ms[r];
+    const cs_ent_t *e = (const cs_ent_t *)g->e;
+    if (!e || g->inst != in)
+        return;
+    const ms_inst_t *im = &synth_ms_inst[in - 1];
+    const float mod = c->e[3], n = (float)e->src.frames,
+                cents = (float)g->cents + (c->ek[2] - 64.0f) + (float)im->cc1_pitch * mod;
+    float ls = 0.0f, le = 0.0f;
+    int loop = 0;
+    c->stereo = e->src.ch == 2;
+    c->ex[0] = fm_minf(c->freq / (440.0f * fm_exp2f(((float)g->root - 69.0f + cents * 0.01f) * (1.0f / 12.0f))) *
+                       ((float)e->src.rate / SY_SR), 8.0f);
+    if (g->le != 0xFFFFFFFFu && g->le > g->ls) {     /* (the .sfz's loop: its end inclusive) */
+        ls = (float)g->ls;
+        le = fm_minf((float)g->le + 1.0f, n);
+    } else if (e->src.le != CS_NO_LOOP && e->src.le > e->src.ls) {
+        ls = (float)e->src.ls;
+        le = (float)e->src.le;
+    }
+    if (le > ls + 32.0f)
+        loop = g->loop == SFZ_LOOP_FILE || g->loop == SFZ_LOOP_CONT || g->loop == SFZ_LOOP_SUSTAIN;
+    c->ex[1] = 0.0f;
+    c->ex[2] = n;
+    c->ex[3] = loop ? ls : 0.0f;
+    c->ex[4] = loop ? le : n;
+    c->ex[7] = (float)(loop ? SM_LOOP : SM_ONESHOT);
+    c->ex[10] = fm_exp2f((float)g->vol * 0.16609640474f) *
+                fm_clampf(((float)im->amp + (float)im->cc1_amp * mod) * 0.01f, 0.0f, 4.0f);
+    {   /* amp_veltrack: the voice's own velocity curve (0.25 + 0.75 vel^2, voice_chunk) as far as the file wants it */
+        const float vg = 0.25f + 0.75f * v->vel * v->vel, t = fm_clampf((float)im->veltrack * 0.01f, 0.0f, 1.0f);
+        c->ex[10] *= (1.0f - t + t * vg) / vg;
+    }
+}
+static __attribute__((noinline)) void ms_run(voice_t *v, float *xl, float *xr, int m)
+{
+    const int r = (int)v->o[13] - 1;
+    const cs_ent_t *e = r >= 0 && r < MS_NREG ? (const cs_ent_t *)synth_ms[r].e : 0;
+    const float g = v->c.ex[10];
+    if (!e || v->c.ex[0] <= 0.0f) {              /* (no region, or not loaded yet: the note silent) */
+        cs_stream_t *st = &smp_cs[v->vi % NVOICE];
+        for (int j = 0; j < m; j++)
+            xl[j] = xr[j] = 0.0f;
+        if (st->src)
+            cs_stop(st);
+        v->o[3] = 1.0f;
+        v->amp.stage = ENV_OFF;
+        v->amp.level = 0.0f;
+        return;
+    }
+    smp_card_run(v, e, xl, xr, m);
+    for (int j = 0; j < m; j++)
+        xl[j] *= g;
+    if (v->c.stereo)
+        for (int j = 0; j < m; j++)
+            xr[j] *= g;
+}
 static void cs_ring_steal(synth_t *s, int i);
 /* (the render, before the voices) a ring for each card voice sounding without one, from the pool's blocks no one
  * holds; a ring given back when its voice is done. No room: the oldest card voice holding one is choked (cs_ring_steal)
@@ -2403,7 +2502,8 @@ static void cs_rings(synth_t *s, int late)
         cs_stream_t *st = &smp_cs[i];
         int want;
         if (v) {
-            want = st->src && (v->engine == EG_SAMPLE || v->engine == EG_SLICE || v->engine == EG_TULLE) &&
+            want = st->src && (v->engine == EG_SAMPLE || v->engine == EG_SLICE || v->engine == EG_TULLE ||
+                               v->engine == EG_MULTI) &&
                    (v->amp.stage != ENV_OFF || v->steal_phase != 0);
             if (!want && st->src && st->scat)    /* (a tulle note's cache kept while another note's grains read it:
                                                   * let go, they were cut, a click, 2026-12-08) */
@@ -2434,7 +2534,8 @@ static void cs_rings(synth_t *s, int late)
             efx_mask_t m = cs_held;
             /* (each voice counted by what it reads: its channels times its speed past 1.3; a stereo note at 3x reads
              * as six channels: three such on a long file ran the card dry, 2026-12-09) */
-            const float f0 = v && (v->engine == EG_SAMPLE || v->engine == EG_SLICE) ? v->c.ex[0] : 1.0f;
+            const float f0 = v && (v->engine == EG_SAMPLE || v->engine == EG_SLICE ||
+                                  v->engine == EG_MULTI) ? v->c.ex[0] : 1.0f;
             int k;
             float load = (float)sr->ch * (f0 < 1.3f ? 1.0f : f0);   /* (up to 1.3 times counted as one) */
             for (int j = 0; j < NCS; j++) {      /* the card's budget: what the voices holding rings read (not one
@@ -2642,6 +2743,14 @@ void synth_cs_mark(efx_mask_t *m)
     for (int w = 0; w < EFX_NW; w++)
         m->w[w] |= cs_held.w[w];
 }
+#else
+static void ms_prep(voice_t *v) { v->c.ex[0] = 0.0f; }   /* (multi: the card build's) */
+static void ms_run(voice_t *v, float *xl, float *xr, int m)
+{
+    for (int j = 0; j < m; j++)
+        xl[j] = xr[j] = 0.0f;
+    v->amp.stage = ENV_OFF;
+}
 #endif
 #if FM1B_SD
 /* a card sample played backwards (reverse, ping-pong): smp_card_back over a scattered stream (tulle's: cstream.h
@@ -2807,7 +2916,7 @@ static __attribute__((noinline)) void smp_run(voice_t *v, float *xl, float *xr, 
         if (smp_card_dir(v, sm))
             smp_card_back(v, sm, xl, xr, m);
         else
-            smp_card_run(v, sm, xl, xr, m);
+            smp_card_run(v, (const cs_ent_t *)(const void *)sm->adp2, xl, xr, m);
         return;
     }
     if (!(sm && SMP_CARD(sm)) && smp_cs[v->vi % NVOICE].src)   /* (another sample now: the card's stream let go) */
@@ -3265,6 +3374,7 @@ static void eng_prep(voice_t *v, const synth_t *s)
     case EG_TULLE: tl_prep(v); break;
     case EG_LACE: lc_prep(v); break;
     case EG_TARTAN: tt_prep(v); break;
+    case EG_MULTI: ms_prep(v); break;
     default: knit_prep(v); break;
     }
 }
@@ -3283,6 +3393,7 @@ static void eng_run(voice_t *v, float *xl, float *xr, int m)
     case EG_TULLE: tl_run(v, xl, xr, m); break;
     case EG_LACE: lc_run(v, xl, xr, m); break;
     case EG_TARTAN: tt_run(v, xl, xr, m); break;
+    case EG_MULTI: ms_run(v, xl, xr, m); break;
     default: knit_run(v, xl, xr, m); break;
     }
 }
@@ -3336,11 +3447,14 @@ static void voice_start(synth_t *s, voice_t *v, int note, int vel, int glide_ms,
     v->tsec = 0.0f;
     if (v->engine == EG_RAYON)                   /* its fall and its tine from the top, every note */
         v->o[5] = v->o[7] = 1.0f;
-    if (v->engine == EG_SAMPLE || v->engine == EG_SLICE) {   /* from the region's (the slice's) start again */
+    if (v->engine == EG_SAMPLE || v->engine == EG_SLICE || v->engine == EG_MULTI) {   /* from the region's (the
+                                                  * slice's) start again */
         if (v->engine == EG_SAMPLE)
             smp_xf_free(v);                      /* (a crossing it was in: its cache free) */
         v->o[3] = v->o[4] = 0.0f;
         v->o[6] = v->o[7] = 0.0f;
+        if (v->engine == EG_MULTI)
+            v->o[13] = 0.0f;                     /* (its region chosen again) */
     }
     if (v->engine == EG_TULLE)                   /* tulle: its grains afresh (tl_run) */
         v->o[2] = 1.0f;
@@ -3806,8 +3920,10 @@ void synth_note_on(synth_t *s, int trk, int note, int vel, int glide_ms, uint32_
                 v->tsec = 0.0f;
                 if (v->engine == EG_RAYON)
                     v->o[5] = v->o[7] = 1.0f;
-                if (v->engine == EG_SAMPLE)
+                if (v->engine == EG_SAMPLE || v->engine == EG_MULTI)
                     smp_retrigger(v);
+                if (v->engine == EG_MULTI)
+                    v->o[13] = 0.0f;             /* (its region chosen again, for the new note) */
                 if (v->engine == EG_SLICE)
                     slc_retrigger(v);
                 if (sound_new(v)) {              /* (another sound since: afresh) */
@@ -4636,6 +4752,10 @@ static void voice_chunk(synth_t *s, voice_t *v)
                    + pf(s, trk, TP_KTRK, dest, off) * (1.0f / 127.0f) * (v->pitch - 60.0f) * (1.0f / 12.0f);
         if (v->engine == EG_KNIT && v->kanalog)   /* (analog: this note's cutoff up to 0.35 octave apart) */
             co += v->kan_c * (float)v->kanalog * (0.35f / 127.0f);
+#if FM1B_SD
+        if (v->engine == EG_MULTI && c->ek[0] >= 0.5f && c->ek[0] <= (float)MS_NINST + 0.5f)   /* (cutoff_oncc1) */
+            co += (float)synth_ms_inst[(int)(c->ek[0] + 0.5f) - 1].cc1_cut * c->e[3] * (1.0f / 1200.0f);
+#endif
         c->cut_oct = v->fresh ? co : glide_to(c->cut_oct, co);
     }
     c->fenv_oct = (pf(s, trk, TP_FENV, dest, off) - 64.0f) * (6.0f / 64.0f) * (0.5f + 0.5f * v->vel);
@@ -6257,6 +6377,14 @@ static void eknob_init(void)
                 i->kind = PK_NAMES;
                 i->names = LACE_N;
             }
+            if (e == EG_MULTI) {               /* instrument, velocity (0: the note's), tune (cents), mod */
+                i->kind = k == 0 ? PK_INST : k == 2 ? PK_CENT : k == 1 ? PK_NUM : PK_PCT;
+                i->hi = (uint8_t)(k == 0 ? MS_NINST : 127);
+                if (k == 2) {
+                    i->lo = 14;                /* (+-50 cents) */
+                    i->hi = 114;
+                }
+            }
             if (e == EG_TULLE) {               /* sample, position, spray, scan */
                 i->kind = k == 0 ? PK_SAMPLE : k == 3 ? PK_NN : PK_PCT;
                 i->hi = (uint8_t)(k == 0 ? smp_slots() - 1 : 127);
@@ -6577,6 +6705,10 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
         put_s(num, "off");
         return;
     }
+    if (p == TP_E2 && engine == EG_MULTI && v == 0) {   /* (the velocity: the note's own) */
+        put_s(num, "note");
+        return;
+    }
     if (engine == EG_ACID && (p == TP_CUT || p == TP_KTRK || (p >= TP_A && p <= TP_R) || p == TP_E3 || p == TP_E4)) {
         float n = (float)(v > 127 ? 127 : v) * (1.0f / 127.0f), ms;   /* (bass303.c's ranges) */
         if (p == TP_CUT || p == TP_KTRK) {
@@ -6713,6 +6845,11 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
         break;
     }
     case PK_SAMPLE: put_s(num, smp_name(v)); break;
+#if FM1B_SD
+    case PK_INST: put_s(num, ms_inst_name(v)); break;
+#else
+    case PK_INST: put_s(num, "-"); break;
+#endif
     case PK_BIPST: case PK_CENT:
         if (v - 64 > 0)
             *num++ = '+';

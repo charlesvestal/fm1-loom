@@ -969,6 +969,26 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         return 1;
     }
 #if LOOM_CARD
+    if (!strcmp(what, "mslist")) {                  /* expect mslist N [I NAME]: N .sfz files in the list; file I's name */
+        char nm[SMP_NAME] = "-";
+        int ok = (int)ms_count() == atoi(a);
+        if (b[0]) {
+            ms_list_name((uint32_t)atoi(b), nm);
+            ok = ok && !strcmp(nm, c);
+        }
+        printf("%s mslist: %u files%s%s\n", ok ? "  ok" : "FAIL", (unsigned)ms_count(), b[0] ? ", " : "", b[0] ? nm : "");
+        host_fails += !ok;
+        return 1;
+    }
+    if (!strcmp(what, "msregs") || !strcmp(what, "msloaded")) {   /* expect msregs IN N: instrument IN's regions taken;
+                                                     * msloaded IN N: ... of them playing (their files in) */
+        int n = 0;
+        for (int r = 0; r < MS_NREG; r++)
+            n += synth_ms[r].inst == atoi(a) && (what[2] == 'r' || synth_ms[r].e);
+        printf("%s %s %s: %d (%s)\n", n == atoi(b) ? "  ok" : "FAIL", what, a, n, ms_inst_name(atoi(a)));
+        host_fails += n != atoi(b);
+        return 1;
+    }
     if (!strcmp(what, "cardval")) {                 /* expect cardval T PARAM NAME: track T's sample knob on a card slot
                                                      * whose sample is NAME */
         const int t = atoi(a) - 1, p = param_of(b), v = t >= 0 && t < NTRK && p >= 0 ? proj.trk[t].par[p] : -1;
@@ -2463,6 +2483,21 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         engine_set(t, p, v);
         run_ms(1);
 #if LOOM_CARD
+    } else if (!strcmp(cmd, "msload")) {            /* msload T PATH [WANT]: the .sfz at PATH (under the samples folder)
+                                                     * picked on track T's instrument knob; WANT its value expected */
+        char full[300], at[MS_PATH];
+        int v = -1, t = atoi(a) - 1;
+        snprintf(full, sizeof full, CS_SAMPLES "/%s", b);
+        for (uint32_t i = 0; i < ms_count(); i++)
+            if (!ms_list_get(i, at) && !strcmp(at, full))
+                v = ms_take(i, t);
+        if (v > 0) {
+            proj.trk[t].par[TP_E1] = (uint8_t)v;
+            engine_set(t, TP_E1, v);
+        }
+        printf("%s msload %s %s: %d\n", !c[0] || v == atoi(c) ? "  ok" : "FAIL", a, b, v);
+        host_fails += c[0] && v != atoi(c);
+        run_ms(1);
     } else if (!strcmp(cmd, "cardload")) {          /* cardload SLOT PATH [RC]: the card's file into user slot SLOT (from
                                                      * 1), its start into the flash (cstore.c); RC the answer expected
                                                      * (default 0) */

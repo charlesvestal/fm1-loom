@@ -1,0 +1,684 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The card build's multisample engine (synth.h EG_MULTI), the main loop's side: the card's .sfz files, the project's
+ * instruments, their regions as card numbers. Part of the app's unity build (app.c, after lcard.c).
+ *
+ * - The list: every .sfz under CS_SAMPLES, sorted by path, in CS_DIR/SFZLIST (a record of MS_PATH bytes each), made
+ *   again when the folder may have changed (lcard_fixed_tick's look). The E1 knob goes through it.
+ * - Instruments: a project holds MS_NINST, a track's E1 the one it plays (1.., 0 none). Their .sfz paths are a table on
+ *   the card, CS_DIR/INST/CUR (the project open) and INST/PROJ1..3 (as saved), as clib's tables.
+ * - Regions: an instrument's .sfz read (sfz.c), its regions written to CS_DIR/INST/R1..R8 (each its path and its
+ *   ms_reg_t), the ones that fit taken into the render's regions (synth_ms, MS_NREG), each a lean card number
+ *   (fm1-base cards CS_NLEAN: MS_J0 + r) loaded in the background, one at a time.
+ * - Too many regions: those that hold velocity MS_VEL first, then spread evenly over the list (a note plays the nearest
+ *   region when none holds it: synth.c ms_pick). */
+#include "sfz.c"                                  /* (the reader: in the unity build) */
+
+#define MS_J0 (CS_NSLOT - CS_NLEAN)              /* the regions' first card number */
+_Static_assert(CS_NLEAN == MS_NREG, "a lean card number a region (fm1.toml card_lean, tools/card_conf.py)");
+_Static_assert(MS_J0 == CS_NTAB + SMP_NFROWS + 3, "the regions' numbers after the factory rows and the 909 cymbals");
+#define MS_PATH 232u                             /* a region's path, with its 0 (its record: the path, its ms_reg_t) */
+#define MS_REC 256u
+#define MS_LMAX 128                              /* .sfz files the list holds at most */
+#define MS_SEEN 256                              /* zones told apart while reading (past it, every one taken) */
+#define MS_VEL 100                               /* the velocity whose layer stays when there are too many regions */
+#define MS_LIST CS_DIR "/SFZLIST"
+#define MS_LIST_TMP CS_DIR "/SFZLIST.TMP"
+#define MS_INST_DIR CS_DIR "/INST"
+#define MS_E_NOREG (-20)                         /* (ms_take) every region in use by other instruments */
+typedef struct {
+    ms_reg_t r;                                  /* (r.e and r.inst not kept) */
+    char path[MS_REC - sizeof(ms_reg_t)];
+} ms_rec_t;
+_Static_assert(sizeof(ms_rec_t) == MS_REC, "a region's record");
+
+static uint16_t ms_n;                            /* files in the list */
+static char ms_name[MS_NINST][SMP_NAME];         /* each instrument's name for the screen ("" none) */
+static uint16_t ms_rec[MS_NREG];                 /* each region's record in its instrument's file */
+static uint64_t ms_ok;                           /* the regions whose card numbers hold their files */
+static int8_t ms_pend = -1;                      /* the region loading */
+static uint8_t ms_fail[MS_NREG];                 /* its loads that ended without it */
+_Static_assert(MS_NREG <= 64, "ms_ok: a bit a region");
+
+static uint32_t ms_len(const char *s)
+{
+    uint32_t n = 0;
+    while (s[n])
+        n++;
+    return n;
+}
+/* the name for the screen: the file's name without its folders and ".sfz" */
+static void ms_short(const char *path, char *o)
+{
+    const char *b = path;
+    for (const char *s = path; *s; s++)
+        if (*s == '/')
+            b = s + 1;
+    uint32_t n = ms_len(b);
+    if (n > 4 && b[n - 4] == '.')
+        n -= 4;
+    if (n > SMP_NAME - 1u)
+        n = SMP_NAME - 1u;
+    memcpy(o, b, n);
+    o[n] = 0;
+}
+static int ms_rw(const char *path, uint32_t off, void *p, uint32_t n, int wr)   /* a record read or written: 0 */
+{
+    FIL f;
+    UINT got = 0;
+    if (f_open(&f, path, wr ? FA_WRITE | FA_OPEN_ALWAYS : FA_READ) != FR_OK)
+        return 1;
+    int bad = f_lseek(&f, off) != FR_OK || (wr ? f_write(&f, p, n, &got) : f_read(&f, p, n, &got)) != FR_OK || got != n;
+    bad |= f_close(&f) != FR_OK;
+    return bad;
+}
+static int ms_cmp_ci(const char *a, const char *b)   /* paths compared, case folded */
+{
+    for (;; a++, b++) {
+        int x = *a, y = *b;
+        x += x >= 'A' && x <= 'Z' ? 32 : 0;
+        y += y >= 'A' && y <= 'Z' ? 32 : 0;
+        if (x != y || !x)
+            return x - y;
+    }
+}
+
+/* ---- the list ---- */
+static int ms_is_sfz(const char *n)
+{
+    const uint32_t k = ms_len(n);
+    return k > 4 && n[k - 4] == '.' && (n[k - 3] | 32) == 's' && (n[k - 2] | 32) == 'f' && (n[k - 1] | 32) == 'z' &&
+           n[0] != '.';
+}
+/* the folder's .sfz files into MS_LIST_TMP, their order by path in ord (an insertion sort, each comparison a record
+ * read): the count */
+static int ms_walk(FIL *t, uint8_t *ord, char *path, char *cmp, int n, int depth)
+{
+    DIR d;
+    FILINFO fi;
+    const uint32_t at = ms_len(path);
+    UINT w;
+    if (f_opendir(&d, path) != FR_OK)
+        return n;
+    while (n < MS_LMAX && f_readdir(&d, &fi) == FR_OK && fi.fname[0]) {
+        const uint32_t k = ms_len(fi.fname);
+        if (fi.fname[0] == '.' || at + 1u + k >= MS_PATH)
+            continue;
+        path[at] = '/';
+        memcpy(path + at + 1, fi.fname, k + 1u);
+        if (fi.fattrib & AM_DIR) {
+            if (depth < 4)
+                n = ms_walk(t, ord, path, cmp, n, depth + 1);
+        } else if (ms_is_sfz(fi.fname)) {
+            int lo = 0, hi = n;
+            while (lo < hi) {                    /* (its place among the ones found) */
+                const int mid = (lo + hi) / 2;
+                if (f_lseek(t, (FSIZE_t)ord[mid] * MS_PATH) != FR_OK || f_read(t, cmp, MS_PATH, &w) != FR_OK)
+                    break;
+                if (ms_cmp_ci(cmp, path) <= 0)
+                    lo = mid + 1;
+                else
+                    hi = mid;
+            }
+            if (f_lseek(t, (FSIZE_t)n * MS_PATH) != FR_OK || f_write(t, path, MS_PATH, &w) != FR_OK || w != MS_PATH)
+                break;
+            for (int q = n; q > lo; q--)
+                ord[q] = ord[q - 1];
+            ord[lo] = (uint8_t)n;
+            n++;
+            app_blit_gap();                      /* (the streams kept up) */
+        }
+        path[at] = 0;
+    }
+    path[at] = 0;
+    f_closedir(&d);
+    return n;
+}
+/* the list made again (quiet times: a moment's card reads) */
+static void ms_scan(void)
+{
+    uint8_t ord[MS_LMAX];
+    char path[MS_PATH], cmp[MS_PATH];
+    FIL t, o;
+    UINT w;
+    int n;
+    ms_n = 0;
+    if (plat_sd_state() != 1)
+        return;
+    f_mkdir("/FM1");
+    f_mkdir(CS_DIR);
+    if (f_open(&t, MS_LIST_TMP, FA_READ | FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
+        return;
+    memset(path, 0, sizeof path);
+    memcpy(path, CS_SAMPLES, sizeof CS_SAMPLES);
+    n = ms_walk(&t, ord, path, cmp, 0, 0);
+    if (f_open(&o, MS_LIST, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK) {
+        for (int i = 0; i < n; i++)
+            if (f_lseek(&t, (FSIZE_t)ord[i] * MS_PATH) != FR_OK || f_read(&t, path, MS_PATH, &w) != FR_OK ||
+                f_write(&o, path, MS_PATH, &w) != FR_OK || w != MS_PATH) {
+                n = i;
+                break;
+            }
+        f_close(&o);
+        ms_n = (uint16_t)n;
+    }
+    f_close(&t);
+    f_unlink(MS_LIST_TMP);
+}
+static int ms_list_get(uint32_t i, char *path) { return i >= ms_n || ms_rw(MS_LIST, i * MS_PATH, path, MS_PATH, 0); }
+uint32_t ms_count(void) { return ms_n; }
+/* the list's file i, from under the samples folder ("a/b.sfz"), in path (MS_PATH): its start there, or 0 */
+static const char *ms_rel(uint32_t i, char *path)
+{
+    if (ms_list_get(i, path) || memcmp(path, CS_SAMPLES "/", sizeof CS_SAMPLES))
+        return 0;
+    return path + sizeof CS_SAMPLES;
+}
+/* a folder of the list for the browser (dir "" or "a/b/", as clib_rows): its rows in order, each a file (fold 0) or a
+ * folder (1) at list place pos (a folder: its first file's). The count */
+int ms_rows(const char *dir, uint32_t *pos, uint8_t *fold, int max)
+{
+    char path[MS_PATH], last[MS_PATH];
+    const uint32_t dn = ms_len(dir);
+    int n = 0;
+    last[0] = 0;
+    for (uint32_t i = 0; i < ms_n && n < max; i++) {
+        const char *r = ms_rel(i, path);
+        if (!r || memcmp(r, dir, dn))
+            continue;
+        const char *rest = r + dn, *sl = rest;
+        while (*sl && *sl != '/')
+            sl++;
+        if (*sl) {                               /* (a folder: once, at its first file) */
+            const uint32_t k = (uint32_t)(sl - rest);
+            if (ms_len(last) == k && !memcmp(last, rest, k))
+                continue;
+            memcpy(last, rest, k);
+            last[k] = 0;
+        }
+        pos[n] = i;
+        fold[n++] = *sl ? 1 : 0;
+    }
+    return n;
+}
+/* the list's file i's folder, from under the samples folder ("" or "a/b/"), cut to max: 0, or 1 */
+int ms_dir_of(uint32_t i, char *dir, uint32_t max)
+{
+    char path[MS_PATH];
+    const char *r = ms_rel(i, path);
+    uint32_t e = 0;
+    if (!r)
+        return 1;
+    for (uint32_t k = 0; r[k]; k++)
+        if (r[k] == '/')
+            e = k + 1u;
+    if (e >= max)
+        return 1;
+    memcpy(dir, r, e);
+    dir[e] = 0;
+    return 0;
+}
+/* row (i, fold) of dir: its name (a folder's without its "/", a file's without ".sfz"), cut to max with its 0: 0, or 1 */
+int ms_row_name(const char *dir, uint32_t i, int fold, char *o, uint32_t max)
+{
+    char path[MS_PATH];
+    const char *r = ms_rel(i, path);
+    uint32_t k = 0;
+    if (!r || !max)
+        return 1;
+    r += ms_len(dir);
+    while (r[k] && r[k] != '/')
+        k++;
+    if (!fold && k > 4 && r[k - 4] == '.')
+        k -= 4;
+    if (k > max - 1u)
+        k = max - 1u;
+    memcpy(o, r, k);
+    o[k] = 0;
+    return 0;
+}
+int ms_list_name(uint32_t i, char *o)
+{
+    char path[MS_PATH];
+    if (ms_list_get(i, path))
+        return 1;
+    ms_short(path, o);
+    return 0;
+}
+
+/* ---- the instruments ---- */
+static const char *ms_tab(int slot)              /* a table's file: CUR, or PROJ1.. (slot from 0) */
+{
+    static char p[] = MS_INST_DIR "/PROJ1";
+    static const char cur[] = MS_INST_DIR "/CUR";
+    if (slot < 0)
+        return cur;
+    p[sizeof p - 2] = (char)('1' + slot);
+    return p;
+}
+static const char *ms_regs(int in)               /* instrument in's regions (in from 1) */
+{
+    static char p[] = MS_INST_DIR "/R1";
+    p[sizeof p - 2] = (char)('0' + in);
+    return p;
+}
+static int ms_inst_path(int in, char *path)      /* instrument in's .sfz: 0, or 1 (none) */
+{
+    return in < 1 || in > MS_NINST || ms_rw(ms_tab(-1), (uint32_t)(in - 1) * MS_PATH, path, MS_PATH, 0) || !path[0];
+}
+const char *ms_inst_name(int v) { return v >= 1 && v <= MS_NINST && ms_name[v - 1][0] ? ms_name[v - 1] : "-"; }
+
+/* the instruments the project's tracks use (a bit each, from bit 1): their E1 and its locks; but track `but`'s knob */
+static uint32_t ms_used_but(int but)
+{
+    uint32_t m = 0;
+    for (int t = 0; t < NTRK; t++)
+        if (t != but && proj.trk[t].par[TP_ENGINE] == EG_MULTI)
+            m |= 1u << proj.trk[t].par[TP_E1];
+    for (int l = 0; l < NLANE; l++) {
+        const lane_t *ln = &pats.lane[l];
+        if (ln->used && ln->trk < NTRK && ln->param == TP_E1 && proj.trk[ln->trk].par[TP_ENGINE] == EG_MULTI)
+            for (int i = 0; i < PAGE_STEPS; i++)
+                m |= 1u << (ln->val[i] & 31u);
+    }
+    return m & (((1u << MS_NINST) - 1u) << 1);
+}
+static uint32_t ms_used_insts(void) { return ms_used_but(-1); }
+/* region r silent and free (its card number left to base, freed when wanted) */
+static void ms_free_reg(int r)
+{
+    const uint32_t f0 = plat_lock();
+    synth_ms[r].e = 0;
+    synth_ms[r].inst = 0;
+    plat_unlock(f0);
+    ms_ok &= ~(1ull << r);
+    if (ms_pend == r)
+        ms_pend = -1;
+}
+static void ms_free_inst(int in)
+{
+    for (int r = 0; r < MS_NREG; r++)
+        if (synth_ms[r].inst == in)
+            ms_free_reg(r);
+}
+
+/* reading a .sfz: its regions to the instrument's file, the first one's envelope and mod kept */
+typedef struct {
+    FIL f;
+    uint16_t n;                                  /* regions written */
+    int8_t sw;                                   /* the keyswitch kept (-1: the default's, or none) */
+    uint8_t bad;
+    uint16_t nseen;
+    sfz_region_t first;
+    uint32_t seen[MS_SEEN];                      /* the zones taken (keys and velocities): a layer of the same zone
+                                                  * left out (mic mixes: the first in the file plays) */
+} ms_rd_t;
+static void ms_on_region(void *u, const sfz_region_t *g, const char *path)
+{
+    ms_rd_t *d = (ms_rd_t *)u;
+    ms_rec_t rec;
+    UINT w;
+    /* (release samples, round robins after the first and other keyswitches' regions left out: a region a note) */
+    if (d->bad || g->trigger == SFZ_TRIG_RELEASE || g->seq_pos != 1 || (g->sw_last >= 0 && d->sw >= 0 && g->sw_last != d->sw) ||
+        g->volume <= -60.0f || g->amp <= 0.0f)
+        return;                                  /* (and those muted: a layer whose knob is down) */
+    if (g->sw_last >= 0 && d->sw < 0)
+        d->sw = g->sw_last;                      /* (no default said: the first keyswitch's) */
+    {
+        const uint32_t z = (uint32_t)g->lokey | (uint32_t)g->hikey << 8 | (uint32_t)g->lovel << 16 | (uint32_t)g->hivel << 24;
+        for (int i = 0; i < d->nseen; i++)
+            if (d->seen[i] == z)
+                return;
+        if (d->nseen < MS_SEEN)
+            d->seen[d->nseen++] = z;
+    }
+    if (ms_len(path) >= sizeof rec.path)
+        return;
+    memset(&rec, 0, sizeof rec);
+    rec.r.lokey = g->lokey;
+    rec.r.hikey = g->hikey;
+    rec.r.lovel = g->lovel;
+    rec.r.hivel = g->hivel;
+    rec.r.root = g->root;
+    rec.r.loop = g->loop;
+    rec.r.vol = (int8_t)(g->volume < -60.0f ? -60 : g->volume > 12.0f ? 12 : (int)g->volume);
+    rec.r.cents = g->cents;
+    rec.r.ls = g->ls;
+    rec.r.le = g->le;
+    memcpy(rec.path, path, ms_len(path) + 1u);
+    if (!d->n)
+        d->first = *g;
+    if (f_write(&d->f, &rec, sizeof rec, &w) != FR_OK || w != sizeof rec)
+        d->bad = 1;
+    else
+        d->n++;
+    app_blit_gap();
+}
+/* a seconds value as an envelope knob (synth.c env_seconds: 1 ms .. 10 s over 0..127) */
+static int ms_env_knob(float sec)
+{
+    if (sec <= 0.001f)
+        return 0;
+    const int v = (int)(fm_log2f(sec * 1000.0f) * (127.0f / 13.2877124f) + 0.5f);
+    return v < 0 ? 0 : v > 127 ? 127 : v;
+}
+static uint8_t ms_k(float v) { return (uint8_t)(v < 0.0f ? 0 : v > 127.0f ? 127 : (int)(v + 0.5f)); }
+static uint8_t ms_bip(float f) { return ms_k(64.0f + fm_clampf(f, -1.0f, 1.0f) * 63.0f); }   /* -1..1 about 64 */
+static uint8_t ms_lfo_speed(float hz)            /* the LFO's free rate (efx_lfo_hz: 8..127 = 0.1 .. 30 Hz) */
+{
+    return ms_k(8.0f + fm_log2f(fm_maxf(hz, 0.1f) * 10.0f) * (119.0f / 8.22881869f));
+}
+/* the file's filter, its envelope, one LFO and pan on the track (the first region's: the instrument's); what it doesn't
+ * say neutral, so the last sound's filter and LFO don't stay */
+static void ms_track_sound(uint8_t *par, const sfz_region_t *g)
+{
+    if (g->fil != SFZ_FIL_NONE || g->cutoff >= 0.0f) {   /* (a cutoff alone: SFZ's default, a 2-pole low-pass) */
+        const float hz = g->cutoff >= 0.0f ? g->cutoff : 20000.0f;
+        par[TP_FTYPE] = g->fil == SFZ_FIL_LP24 ? FT_LP24 : g->fil == SFZ_FIL_HP ? FT_HP12 : g->fil == SFZ_FIL_BP ? FT_BP12
+                                                                                                         : FT_LP12;
+        par[TP_CUT] = ms_k(fm_log2f(fm_maxf(hz, 50.0f) * (1.0f / 50.0f)) * (127.0f / 8.64385619f));
+        par[TP_RES] = ms_k(g->res * (127.0f / 24.0f));   /* (0 .. 24 dB over the knob) */
+        par[TP_KTRK] = ms_k(g->fil_keytrack * 1.27f);    /* (100 cents a key: the knob's top) */
+    } else {
+        par[TP_FTYPE] = FT_DYNAMIC;                      /* (a synth track's "off") */
+        par[TP_CUT] = 127;
+        par[TP_RES] = 0;
+        par[TP_KTRK] = 0;
+    }
+    par[TP_FENV] = ms_bip(g->fil_depth * (1.0f / 1200.0f) * (1.0f / 6.0f));   /* (64 = none; 6 octaves each way) */
+    par[TP_FA] = (uint8_t)ms_env_knob(g->fil_a > 0.0f ? g->fil_a : 0.0f);
+    par[TP_FD] = (uint8_t)ms_env_knob(g->fil_d > 0.0f ? g->fil_d : 0.0f);
+    par[TP_FS] = (uint8_t)(g->fil_s < 0.0f || g->fil_s >= 100.0f ? 127 : (int)(g->fil_s * 1.27f + 0.5f));
+    par[TP_FR] = (uint8_t)ms_env_knob(g->fil_r > 0.0f ? g->fil_r : 0.001f);
+    if ((g->plfo_hz > 0.0f && g->plfo_depth != 0.0f) || (g->alfo_hz > 0.0f && g->alfo_depth != 0.0f)) {
+        par[TP_LTYPE] = LT_WOBBLE;                       /* vibrato (100 % a semitone) and tremolo (100 % taken as 6 dB) */
+        par[TP_LSPEED] = ms_lfo_speed(g->plfo_hz > 0.0f ? g->plfo_hz : g->alfo_hz);
+        par[TP_LAMT] = ms_bip(g->plfo_hz > 0.0f ? g->plfo_depth * 0.01f : 0.0f);
+        par[TP_LDEST] = ms_bip(g->alfo_hz > 0.0f ? g->alfo_depth * (1.0f / 6.0f) : 0.0f);
+        par[TP_LX] = g->plfo_delay > 0.0f ? ms_k(63.0f - g->plfo_delay * 21.0f) : 64;   /* (a delay: faded in, 3 s at 0) */
+        par[TP_LX2] = 0;                                 /* (sine) */
+    } else if (g->flfo_hz > 0.0f && g->flfo_depth != 0.0f) {
+        par[TP_LTYPE] = LT_WAVE;                         /* the cutoff (100 % the knob's 8.6 octaves) */
+        par[TP_LSPEED] = ms_lfo_speed(g->flfo_hz);
+        par[TP_LAMT] = ms_bip(g->flfo_depth * (1.0f / 1200.0f) * (1.0f / 8.64385619f));
+        par[TP_LDEST] = LD_FILTER;
+        par[TP_LX] = 0;
+        par[TP_LX2] = 1;                                 /* (sine) */
+    } else
+        par[TP_LTYPE] = LT_OFF;
+    par[TP_PAN] = ms_bip(g->pan * 0.01f);
+}
+/* the regions instrument in's file holds (nrec), chosen up to `room`: their records' places in sel, in order; how
+ * many. All when they fit; else the layer that holds velocity MS_VEL, whole if it fits, else spread evenly over it (no
+ * region holds MS_VEL: over all of them) */
+static int ms_choose(int in, int nrec, uint16_t *sel, int room)
+{
+    ms_rec_t rec;
+    FIL f;
+    UINT w;
+    int k = 0, nv = 0, np, t = 0;
+    if (nrec <= room) {
+        for (int i = 0; i < nrec; i++)
+            sel[i] = (uint16_t)i;
+        return nrec;
+    }
+    if (f_open(&f, ms_regs(in), FA_READ) != FR_OK)
+        return 0;
+    for (int i = 0; i < nrec && f_read(&f, &rec, sizeof rec, &w) == FR_OK && w == sizeof rec; i++)
+        nv += rec.r.lovel <= MS_VEL && rec.r.hivel >= MS_VEL;
+    np = nv ? nv : nrec;                         /* (the pool: the layer, or all) */
+    f_lseek(&f, 0);
+    for (int i = 0; i < nrec && k < room && f_read(&f, &rec, sizeof rec, &w) == FR_OK && w == sizeof rec; i++) {
+        if (nv && !(rec.r.lovel <= MS_VEL && rec.r.hivel >= MS_VEL))
+            continue;
+        if (np <= room || t == (int)((uint32_t)k * (uint32_t)np / (uint32_t)room))
+            sel[k++] = (uint16_t)i;
+        t++;
+    }
+    f_close(&f);
+    return k;
+}
+/* instrument in made from its .sfz: its regions read and taken (the ones that fit), its name, its mod. trk >= 0: the
+ * track that picked it gets the file's envelope. 0, or < 0: CS_E_IO (unreadable), CLIB_E_FULL (no region free) */
+static int ms_build(int in, int trk)
+{
+    char path[MS_PATH];
+    uint16_t sel[MS_NREG];
+    ms_rd_t rd;
+    sfz_t sp, *p = &sp;                          /* (1.5 KB of the main loop's stack while it reads) */
+    FIL f;
+    UINT got;
+    int room = 0, k;
+    ms_free_inst(in);
+    if (ms_inst_path(in, path))
+        return CS_E_IO;
+    ms_short(path, ms_name[in - 1]);
+    f_mkdir(MS_INST_DIR);
+    if (f_open(&f, path, FA_READ) != FR_OK)
+        return CS_E_IO;
+    if (f_open(&rd.f, ms_regs(in), FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) {
+        f_close(&f);
+        return CS_E_IO;
+    }
+    rd.n = 0;
+    rd.bad = 0;
+    rd.nseen = 0;
+    {
+        uint8_t blk[256];
+        sfz_begin(p, path, ms_on_region, &rd);
+        rd.sw = p->sw_default;
+        while (f_read(&f, blk, sizeof blk, &got) == FR_OK && got) {
+            if (rd.sw < 0)
+                rd.sw = p->sw_default;
+            sfz_feed(p, (const char *)blk, got);
+            app_blit_gap();
+        }
+        sfz_end(p);
+    }
+    f_close(&f);
+    f_close(&rd.f);
+    if (rd.bad || !rd.n)
+        return rd.bad ? CS_E_IO : 0;
+    {
+        const uint32_t f0 = plat_lock();
+        ms_inst_t *m = &synth_ms_inst[in - 1];
+        m->amp = (int16_t)rd.first.amp;
+        m->cc1_amp = (int16_t)rd.first.cc1_amp;
+        m->cc1_pitch = (int16_t)rd.first.cc1_pitch;
+        m->cc1_cut = (int16_t)rd.first.cc1_cut;
+        m->veltrack = (int16_t)rd.first.veltrack;
+        plat_unlock(f0);
+    }
+    if (trk >= 0) {                              /* (the file's amp envelope; what it doesn't say, SFZ's defaults:
+                                                  * attack 0, decay 0, sustain 100 %, release 1 ms) */
+        uint8_t *par = proj.trk[trk].par;
+        const float a = rd.first.amp_a, d = rd.first.amp_d, su = rd.first.amp_s, re = rd.first.amp_r;
+        par[TP_A] = (uint8_t)ms_env_knob(a > 0.0f ? a : 0.0f);
+        par[TP_D] = (uint8_t)ms_env_knob(d > 0.0f ? d : 0.0f);
+        par[TP_S] = (uint8_t)(su < 0.0f || su >= 100.0f ? 127 : (int)(su * 1.27f + 0.5f));
+        par[TP_R] = (uint8_t)ms_env_knob(re > 0.0f ? re : 0.001f);
+        ms_track_sound(par, &rd.first);
+        for (int q = TP_A; q <= TP_LX2; q++)
+            engine_set(trk, q, par[q]);
+        engine_set(trk, TP_PAN, par[TP_PAN]);
+    }
+    int back = 0, flash;                         /* (the flash's room: a region's start is a sector; a free region
+                                                  * holding an old file gives its own sector back when loaded) */
+    for (int r = 0; r < MS_NREG; r++) {
+        room += synth_ms[r].inst == 0;
+        back += synth_ms[r].inst == 0 && cse_ent(MS_J0 + r);
+    }
+    flash = cse_free_sectors() + back;
+    if (flash < rd.n && flash < room && csm_give_up_all())   /* (too little: the copies at lower rates go first) */
+        flash = cse_free_sectors() + back;
+    if (flash < room)
+        room = flash > 0 ? flash : 0;
+    if (!room)
+        return CLIB_E_FULL;
+    k = ms_choose(in, rd.n, sel, room);
+    if (f_open(&f, ms_regs(in), FA_READ) != FR_OK)
+        return CS_E_IO;
+    for (int i = 0, r = 0; i < k; i++) {
+        ms_rec_t rec;
+        while (r < MS_NREG && synth_ms[r].inst)
+            r++;
+        if (r >= MS_NREG || f_lseek(&f, (FSIZE_t)sel[i] * MS_REC) != FR_OK || f_read(&f, &rec, sizeof rec, &got) != FR_OK ||
+            got != sizeof rec)
+            break;
+        rec.r.e = 0;
+        rec.r.inst = (uint8_t)in;
+        ms_rec[r] = sel[i];
+        ms_fail[r] = 0;
+        {
+            const char *held = cse_path(MS_J0 + r);   /* (its number holding the file already: at boot, say) */
+            const int same = held && cse_ready(MS_J0 + r) && !ms_cmp_ci(held, rec.path);
+            const uint32_t f0 = plat_lock();
+            synth_ms[r] = rec.r;
+            if (same)
+                synth_ms[r].e = cse_ent(MS_J0 + r);
+            plat_unlock(f0);
+            if (same)
+                ms_ok |= 1ull << r;
+        }
+    }
+    f_close(&f);
+    return 0;
+}
+
+/* ---- picking: the list's file i as an instrument of the project ---- */
+/* its value (1..MS_NINST), or < 0 (CS_E_IO, CLIB_E_FULL: every instrument in use, MS_E_NOREG: every region) */
+int ms_take(uint32_t i, int trk)
+{
+    char path[MS_PATH], have[MS_PATH];
+    const uint32_t used = ms_used_but(trk);      /* (the track's own: given up for the new one, unless another uses it) */
+    int in = -1, rc;
+    if (ms_list_get(i, path))
+        return CS_E_IO;
+    for (int k = 1; k <= MS_NINST; k++)          /* (one holding it already: read again, its envelope on the track) */
+        if (!ms_inst_path(k, have) && !ms_cmp_ci(have, path)) {
+            rc = ms_build(k, trk);
+            return rc == CLIB_E_FULL ? MS_E_NOREG : rc < 0 ? rc : k;
+        }
+    for (int k = 1; k <= MS_NINST && in < 0; k++)
+        if (!(used >> k & 1u))
+            in = k;
+    if (in < 0)
+        return CLIB_E_FULL;
+    for (int k = 1; k <= MS_NINST; k++)          /* (the regions of instruments no track uses: free for this one) */
+        if (!(used >> k & 1u))
+            ms_free_inst(k);
+    f_mkdir(MS_INST_DIR);
+    if (ms_rw(ms_tab(-1), (uint32_t)(in - 1) * MS_PATH, path, MS_PATH, 1))
+        return CS_E_IO;
+    rc = ms_build(in, trk);
+    return rc == CLIB_E_FULL ? MS_E_NOREG : rc < 0 ? rc : in;
+}
+/* the knob's place for value v: 0 none, then the list from 1 (an instrument not in the list: none) */
+uint32_t ms_pos(int v)
+{
+    char path[MS_PATH], at[MS_PATH];
+    if (ms_inst_path(v, path))
+        return 0;
+    for (uint32_t i = 0; i < ms_n; i++)
+        if (!ms_list_get(i, at) && !ms_cmp_ci(at, path))
+            return i + 1u;
+    return 0;
+}
+
+/* ---- the card numbers (lcard.c's base callbacks) ---- */
+static void ms_card_slot(int j)                  /* (app_card_slot) region j - MS_J0's entry changed */
+{
+    const int r = j - MS_J0;
+    const cs_ent_t *e = cse_ent(j);
+    const uint32_t f0 = plat_lock();
+    synth_ms[r].e = (ms_ok >> r & 1u) && e && cse_plays(j) && cse_ready(j) ? e : 0;
+    plat_unlock(f0);
+}
+static void ms_card_used(uint32_t *m)            /* (app_card_used) the regions of instruments in use */
+{
+    const uint32_t used = ms_used_insts();
+    for (int r = 0; r < MS_NREG; r++)
+        if (synth_ms[r].inst && (used >> synth_ms[r].inst & 1u)) {
+            const int j = MS_J0 + r;
+            m[j >> 5] |= 1u << (j & 31);
+        }
+}
+/* (the main loop, every pass) a region of an instrument in use without its file: loaded, one at a time; `start` 0: the
+ * last one's end noted, none begun */
+static void ms_tick(int start)
+{
+    ms_rec_t rec;
+    if (plat_sd_state() != 1 || (!CS_BG && cs_streaming()))
+        return;
+    if (ms_pend >= 0) {
+        const int j = MS_J0 + ms_pend;
+        if (cse_loading(j))
+            return;
+        if (cse_ent(j) && !cse_load_rc())
+            ms_ok |= 1ull << ms_pend;
+        else
+            ms_fail[ms_pend]++;
+        ms_card_slot(j);
+        ms_pend = -1;
+    }
+    if (!start || cse_loading(-1))
+        return;
+    int want = 0;                                /* (nothing to load: the tracks not looked at, every pass) */
+    for (int r = 0; r < MS_NREG && !want; r++)
+        want = synth_ms[r].inst && !(ms_ok >> r & 1u) && ms_fail[r] < 3u;
+    if (!want)
+        return;
+    const uint32_t used = ms_used_insts();
+    for (int r = 0; r < MS_NREG; r++) {
+        const uint8_t in = synth_ms[r].inst;
+        if (!in || !(used >> in & 1u) || (ms_ok >> r & 1u) || ms_fail[r] >= 3u)
+            continue;
+        if (ms_rw(ms_regs(in), (uint32_t)ms_rec[r] * MS_REC, &rec, sizeof rec, 0)) {
+            ms_fail[r] = 3;
+            continue;
+        }
+        if (cse_load_bg(MS_J0 + r, rec.path) == 0) {
+            ms_pend = (int8_t)r;
+            return;
+        }
+        ms_fail[r]++;
+    }
+}
+/* every instrument the project uses made again from its file (a project opened, the card in) */
+static void ms_rebuild(void)
+{
+    const uint32_t used = ms_used_insts();
+    for (int in = 1; in <= MS_NINST; in++) {
+        char path[MS_PATH];
+        ms_name[in - 1][0] = 0;
+        if (!ms_inst_path(in, path))
+            ms_short(path, ms_name[in - 1]);
+        if (used >> in & 1u)
+            ms_build(in, -1);
+        else
+            ms_free_inst(in);
+    }
+}
+/* table src copied to dst (src missing: dst emptied) */
+static void ms_copy(const char *src, const char *dst)
+{
+    char path[MS_PATH];
+    f_mkdir(MS_INST_DIR);
+    f_unlink(dst);
+    for (uint32_t i = 0; i < MS_NINST; i++)
+        if (!ms_rw(src, i * MS_PATH, path, MS_PATH, 0) && ms_rw(dst, i * MS_PATH, path, MS_PATH, 1))
+            break;
+}
+/* a project opened (slot from 0; -1 a new one: the instruments as they are) */
+static void ms_project(int slot)
+{
+    if (plat_sd_state() != 1)
+        return;
+    if (slot >= 0)
+        ms_copy(ms_tab(slot), ms_tab(-1));
+    ms_rebuild();
+}
+static void ms_saved(int slot)                   /* a project saved in slot: its instruments' table kept */
+{
+    if (plat_sd_state() == 1)
+        ms_copy(ms_tab(-1), ms_tab(slot));
+}

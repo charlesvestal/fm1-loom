@@ -393,6 +393,7 @@ static const char *const WEAVE_NAME[NWV] = {"bars", "steps", "rhythm", "pitch"};
 #define FB_ROWS ((LIST_SHOWN * 20 - FB_FULL_H) / LIST_RH)   /* (LIST_VIS: in large type, fewer) */
 static struct {
     uint8_t on, trk, up;                             /* up: a ".." row first (a folder inside /samples) */
+    uint8_t sfz;                                     /* 1: a multisample's instruments (the card's .sfz files), not WAVs */
     uint16_t p;                                      /* the knob's parameter */
     int16_t n, sel, top, ctop;                       /* rows; the picked one; the first shown; ctop: names kept from */
     char dir[CLIB_PATH];                             /* the folder: "" (/samples) or "a/b/" */
@@ -1366,7 +1367,7 @@ static void draw_header(void)
         const char *pn = lst.open && lst.bt ? (lst.bt == 1 ? "Audio devices" : "MIDI devices") : page_name_of(ui.page, sel_trk());
 #if LOOM_CARD
         if (cfb.on)
-            pn = cfb.dir[0] ? fb_dir_name() : "samples";   /* (the folder open) */
+            pn = cfb.dir[0] ? fb_dir_name() : cfb.sfz ? "instruments" : "samples";   /* (the folder open) */
 #endif
         int32_t w = text_w(&FONT_XS, bn) + 6;
         if (((ui.page >= P_STEPS && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE || ui.page == P_MOD) &&
@@ -1622,7 +1623,7 @@ static void kpar_val(knob_t *k, const uint8_t *par, int p, int v)
         s_cat(e, unit);
     }
     kv(k, short_name(in->name), val, v - in->lo,
-       in->kind == PK_NAMES || in->kind == PK_SWITCH || in->kind == PK_SAMPLE ? 0 : in->hi - in->lo);
+       in->kind == PK_NAMES || in->kind == PK_SWITCH || in->kind == PK_SAMPLE || in->kind == PK_INST ? 0 : in->hi - in->lo);
 }
 static void ktp(knob_t *k, int trk, int p)
 {
@@ -1683,7 +1684,8 @@ static int mod_target_ok(int tgt, int p)
         (tp_is_dkey(p) && ((p - TP_DRUM0) % DP_N == DP_MODEL || (p - TP_DRUM0) % DP_N == DP_FTYPE)))
         return 0;
     in = tp_info_par(p, proj.trk[tgt].par);
-    return in && in->name && in->name[0] && in->name[0] != '-' && in->kind != PK_NAMES && in->kind != PK_SAMPLE;
+    return in && in->name && in->name[0] && in->name[0] != '-' && in->kind != PK_NAMES && in->kind != PK_SAMPLE &&
+           in->kind != PK_INST;
 }
 /* a target's knob: its name and the value v as its page shows them */
 static void mod_knob_v(knob_t *k, int tgt, int p, int v)
@@ -4298,7 +4300,8 @@ static void fb_row_name(int r, char *o, uint32_t max)
         s_cat(o, "..");
         return;
     }
-    if (clib_row_name(cfb.dir, cfb.pos[r], cfb.fold[r], o, max))
+    if (cfb.sfz ? ms_row_name(cfb.dir, cfb.pos[r], cfb.fold[r], o, max)
+                : clib_row_name(cfb.dir, cfb.pos[r], cfb.fold[r], o, max))
         s_cat(o, "?");
 
 }
@@ -4319,7 +4322,8 @@ static void fb_names(void)                           /* the rows shown and the p
 static void fb_load(void)                            /* the folder's rows read (from the card: once a folder) */
 {
     cfb.up = cfb.dir[0] != 0;
-    cfb.n = (int16_t)(cfb.up + clib_rows(cfb.dir, cfb.pos + cfb.up, cfb.fold + cfb.up, FB_MAX - cfb.up));
+    cfb.n = (int16_t)(cfb.up + (cfb.sfz ? ms_rows(cfb.dir, cfb.pos + cfb.up, cfb.fold + cfb.up, FB_MAX - cfb.up)
+                                        : clib_rows(cfb.dir, cfb.pos + cfb.up, cfb.fold + cfb.up, FB_MAX - cfb.up)));
     cfb.sel = cfb.top = 0;
     cfb.ctop = cfb.fsel = -1;
     cfb.usev = -1;
@@ -4338,7 +4342,7 @@ static int fb_in_use(int r)                          /* row r: the file the knob
     const int v = proj.trk[cfb.trk].par[cfb.p];
     if (v != cfb.usev) {                             /* (its place looked up once a value: a search on the card) */
         cfb.usev = (int16_t)v;
-        cfb.use = v >= smp_factory() ? clib_pos(v - smp_factory()) : -1;
+        cfb.use = cfb.sfz ? (int32_t)ms_pos(v) - 1 : v >= smp_factory() ? clib_pos(v - smp_factory()) : -1;
     }
     return cfb.use >= 0 && (uint32_t)cfb.use == cfb.pos[r];
 }
@@ -4433,7 +4437,8 @@ static int list_row_sample(int r)
     if (lst.row[r].kind != LK_KNOB || is_aux(sel_trk()))
         return 0;
     const int p = tp_page_param(lst.row[r].id >> 2, lst.row[r].id & 3, sel_trk());
-    return p >= 0 && tp_info_par(p, proj.trk[sel_trk()].par)->kind == PK_SAMPLE;
+    return p >= 0 && (tp_info_par(p, proj.trk[sel_trk()].par)->kind == PK_SAMPLE ||
+                      tp_info_par(p, proj.trk[sel_trk()].par)->kind == PK_INST);
 }
 static void draw_fb(void)
 {
@@ -5285,6 +5290,40 @@ static void pic_acid(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t
                 pen_to(&pn, (float)(x0 + x), cy - fm_clampf(lo, -1.6f, 1.6f) * amp, K_NOW);
         }
 }
+#if LOOM_CARD
+/* multi: the instrument's map, keys across, velocity up: each region a box, solid once its sample is in, outlined while
+ * it loads; the velocity knob, when it fixes one, a line across */
+static void pic_multi(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p)
+{
+    const int in = p[TP_E1];
+    int n = 0;
+    cv_rect(x0, y0 + h - 1, w, 1, K_LINE);
+    for (int r = 0; r < MS_NREG; r++) {
+        const ms_reg_t *g = &synth_ms[r];
+        if (!in || g->inst != in)
+            continue;
+        const int32_t xa = x0 + (int32_t)g->lokey * w / 128, xb = x0 + ((int32_t)g->hikey + 1) * w / 128,
+                      ya = y0 + 2 + (127 - (int32_t)g->hivel) * (h - 4) / 127,
+                      yb = y0 + 2 + (128 - (int32_t)g->lovel) * (h - 4) / 127;
+        const int32_t bw = xb - xa > 2 ? xb - xa - 1 : 1, bh = yb - ya > 2 ? yb - ya - 1 : 1;
+        if (g->e)
+            cv_rect(xa, ya, bw, bh, K_LINE);
+        else {
+            cv_rect(xa, ya, bw, 1, K_DIM);
+            cv_rect(xa, ya + bh - 1, bw, 1, K_DIM);
+            cv_rect(xa, ya, 1, bh, K_DIM);
+            cv_rect(xa + bw - 1, ya, 1, bh, K_DIM);
+        }
+        n++;
+    }
+    if (!n) {
+        text_c(x0 + w / 2, y0 + h / 2 - 6, &FONT_S, in ? "reading" : "no instrument", K_DIM);
+        return;
+    }
+    if (p[TP_E2])
+        cv_rect(x0, y0 + 2 + (127 - (int32_t)p[TP_E2]) * (h - 4) / 127, w, 1, K_NOW);
+}
+#endif
 /* cane: the model's instrument. pluck: a string bent at color's place, swinging (longer at a higher timbre); bow:
  * the string and the bow across it at color's place, heavier with timbre; reed and flute: the tube and its
  * holes, the breath's specks at the mouth (fewer as timbre steadies it), the flute's embouchure at color; bell:
@@ -6151,6 +6190,11 @@ static void draw_engine(void)
     h = hash_u(h, (uint32_t)(pic_lvl * 32.0f));
     for (int i = 0; i < 4; i++)
         h = hash_u(h, p[TP_E1 + i]);
+#if LOOM_CARD
+    if (eg == EG_MULTI)                              /* (its regions coming in: the map drawn again) */
+        for (int r = 0; r < MS_NREG; r++)
+            h = hash_u(h, (uint32_t)synth_ms[r].inst | (synth_ms[r].e ? 0x100u : 0u) | (uint32_t)synth_ms[r].lokey << 9);
+#endif
     if (eg == EG_ACID)                               /* (its picture draws its filter page too) */
         h = hash_u(h, (uint32_t)p[TP_CUT] | (uint32_t)p[TP_RES] << 8 | (uint32_t)p[TP_FENV] << 16 | (uint32_t)p[TP_D] << 24);
     if (eg == EG_MIDI) {                             /* (the second page's values, the eight CCs, which page; a note
@@ -6264,6 +6308,9 @@ static void draw_engine(void)
     case EG_KNIT: pic_knit(20, 24, 200, PIC_H, p, pic_f, ui.page == P_OSC2); break;
     case EG_MIDI: pic_midi(24, 30, p, ui.page == P_SUB, eng_midi_hit[trk]); break;
     case EG_ACID: pic_acid(20, 24, 200, PIC_H, p); break;
+#if LOOM_CARD
+    case EG_MULTI: pic_multi(20, 24, 200, PIC_H, p); break;
+#endif
     default:                                         /* the kit (large type: the pads fill the band, 4 px in) */
     {
         int silent = eng_kit_silent >> trk & 1u;     /* a fourth kit: no drum unit for it (engine.c NDL) */
@@ -6804,7 +6851,8 @@ static void draw_sub(void)
         draw_rayon_fall();
     else if (eg == EG_ACID)
         draw_acid_x();
-    else if (eg == EG_SAMPLE || eg == EG_SLICE || eg == EG_MIDI || eg == EG_TULLE || eg == EG_LACE || eg == EG_TARTAN)
+    else if (eg == EG_SAMPLE || eg == EG_SLICE || eg == EG_MIDI || eg == EG_TULLE || eg == EG_LACE || eg == EG_TARTAN ||
+             eg == EG_MULTI)
         draw_engine();                           /* (the sample's Loop page: the waveform, its loop marked; Slices; MIDI's
                                                   * knobs 5..8: its eight bars) */
     else
