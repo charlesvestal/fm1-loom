@@ -23,6 +23,7 @@
  * models (Copyright 2012 Emilie Gillet, MIT), ported in dsp/braids.h (MIT), included below. acid is X0X's TB-303
  * (dsp/bass303.c, GPL-3.0-only: its own unit, so a LOOM-8 built with it is GPL-3.0 as a whole). */
 #include "synth.h"
+#include "../diag.h"
 #include "efx.h"
 #include "bass303.h"
 #include "fastmath.h"
@@ -327,11 +328,15 @@ volatile uint16_t synth_peak[NTRK];
 const uint8_t *synth_cuts[NTRK + 1];
 volatile synth_mod_t synth_mod = {.trk = 0xFFu, .of = NTRK, .mp = {-1, -1}};
 uint32_t (*synth_clock)(void);
+#if LOOM_DIAG                                         /* (a release leaves the profiler out: diag.h) */
 volatile uint32_t synth_prof[2][SY_NPROF];
 volatile uint32_t synth_vblk[NVOICE];                 /* each voice's time this block (the profiler; engine.c clears it) */
+#endif
 volatile uint8_t synth_vinfo[NVOICE];                 /* and what it was: engine | 32 started this block | 64 core 1 | 128 sounded */
+#if LOOM_DIAG
 volatile uint32_t synth_vworst[3];                   /* the slowest voice render since the reader cleared it: its time, its
                                                       * engine, its frames */
+#endif
 
 /* ------------------------------------------------------------ small maths --- */
 static inline uint32_t xs(uint32_t *r)
@@ -5500,14 +5505,16 @@ static __attribute__((noinline)) void slc_choice(const synth_t *s, voice_t *v)
 static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float *s1, float *s2, uint32_t n, int tap)
 {
     uint32_t (*clk)(void) = synth_clock;
+#if LOOM_DIAG
     volatile uint32_t *prof = synth_prof[core != 0];
+#endif
     voice_t *v = &s->v[vi];
     uint32_t i = 0, t0 = 0, tc = 0, tk = 0;
     const int timed = clk && (v_sounding(v) || v->pos == 0);
     if (timed) {
         t0 = clk();
         synth_vinfo[vi] = (uint8_t)((synth_vinfo[vi] & 32u) | (v->engine & 31u) | (v->fresh & 2 ? 32u : 0u) |
-                                    (prof == synth_prof[1] ? 64u : 0u) | 128u);
+                                    (core != 0 ? 64u : 0u) | 128u);
     }
     if (v->fresh & 2) {                      /* a note started since the last render: its parameters now, from
                                               * this stretch's first slot (at a chunk's start the chunk's own
@@ -5515,10 +5522,10 @@ static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float
         v->fresh &= (uint8_t)~2u;
         if (v->pos != 0) {
             uint8_t ck = v->ck;
-            if (timed)
+            if (LOOM_DIAG && timed)              /* (the chunks' time: the profiler's alone) */
                 tk = clk();
             voice_chunk(s, v);
-            if (timed)
+            if (LOOM_DIAG && timed)
                 tc += clk() - tk;
             v->ck = ck;
             v->nchunk = (uint8_t)(v->nchunk - 1);
@@ -5531,10 +5538,10 @@ static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float
         if (m > n - i)
             m = n - i;
         if (v->pos == 0) {
-            if (timed)
+            if (LOOM_DIAG && timed)              /* (the chunks' time: the profiler's alone) */
                 tk = clk();
             voice_chunk(s, v);
-            if (timed)
+            if (LOOM_DIAG && timed)
                 tc += clk() - tk;
         }
         if (v_sounding(v) && tap && synth_tap[core != 0].p && v->trk < NTRK) {   /* (the USB audio input's tracks) */
@@ -5553,7 +5560,9 @@ static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float
     }
     if (timed) {
         tk = clk() - t0;
+#if LOOM_DIAG
         synth_vblk[vi] += tk;
+#endif
         if (n >= 32u && !(synth_vinfo[vi] & 32u) && v_sounding(v)) {   /* the split's costs: a running mean of
                                                                       * the voice's time a frame, not its first
                                                                       * render's (its set-up) */
@@ -5561,6 +5570,7 @@ static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float
             v->cost_m = v->cost_m > 0.0f ? v->cost_m + (x - v->cost_m) * 0.25f : x;
             s->t[v->trk < NTRK ? v->trk : 0].cost_m = v->cost_m;
         }
+#if LOOM_DIAG
         prof[SY_NPROF - 1] += tc;
         prof[v->engine < SY_NPROF - 1 ? v->engine : 0] += tk - tc;
         if (tk > synth_vworst[0]) {
@@ -5568,6 +5578,9 @@ static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float
             synth_vworst[1] = v->engine;
             synth_vworst[2] = n;
         }
+#else
+        (void)tc;
+#endif
     }
 }
 /* a track's slots on its bus (the synth tracks'; a kit's on its own pair, synth_kit_slots): the track's whole sound

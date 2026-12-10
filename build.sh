@@ -14,6 +14,13 @@ case $0 in */*) cd -- "${0%/*}";; esac      # (the repository: this script's fol
 : "${FM1B_OPEN_LDFLAGS=-O2 --icf=safe}" "${FM1B_OPEN_CFLAGS=-faddrsig}"
 export JIELI_TOOLCHAIN AC79_SDK FM1B_OPEN_LDFLAGS FM1B_OPEN_CFLAGS
 PY="${PYTHON:-python3}"
+# a release leaves the diagnostics out (app/diag.h LOOM_DIAG; tools/gen_build.py), DEVTEST keeps them
+LOOM_RELEASE=0; prev=
+for x in "$@"; do
+    if [ "$prev" = --release ]; then case $x in [Dd][Ee][Vv]*) ;; *) LOOM_RELEASE=1;; esac; fi
+    prev=$x
+done
+export LOOM_RELEASE
 [ -f base/tools/build.py ] || { echo "build.sh: no fm1-base in base/ (git submodule update --init --recursive)"; exit 1; }
 "$PY" -c 'import PIL' 2>/dev/null || { echo "build.sh: $PY has no Pillow (pip3 install Pillow)"; exit 1; }
 case " $* " in                              # --dev: no Bluetooth, the screen mirrored (fm1-base's web/mirror/)

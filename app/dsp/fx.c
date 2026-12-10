@@ -22,6 +22,7 @@
  * stack locals stay small (a 32-sample block). */
 #include "fx.h"
 #include "fastmath.h"
+#include "../diag.h"
 
 #define SR 44100.0f
 #define SUB 32                                /* the block: parameter glides step here */
@@ -917,14 +918,23 @@ static uint32_t mp_still(void) { return 0u; }
 static volatile uint32_t mp_none[MP_N];
 uint32_t (*master_clock)(void) = mp_still;
 volatile uint32_t *master_prof = mp_none;
+#if LOOM_DIAG
+#define MP_CLK() master_clock()
+#else
+#define MP_CLK() 0u                              /* (a release: the detail not timed, diag.h) */
+#endif
 /* the mix's filter over a stretch when it is on (from the flash: master_tail_f calls it through dsp_far, its RAM code
  * kept small) */
 static void mf_stage(master_t *m, float *L, float *R, uint32_t n)
 {
     if (mf_on(m, MF_MIX)) {
-        const uint32_t t = master_clock();
+        const uint32_t t = MP_CLK();
         mf_run(&m->mf[MF_MIX], &m->mfm[MF_MIX], m->pot[MS_MFILT], m->pot[MS_FRES], L, R, 0, 0, 0, n);
-        master_prof[MP_MFILT] += master_clock() - t;
+#if LOOM_DIAG
+        master_prof[MP_MFILT] += MP_CLK() - t;
+#else
+        (void)t;
+#endif
     }
 }
 #define MF_STAGE(m, L, R, n) ((__typeof__(&mf_stage))dsp_far((void *)&mf_stage))(m, L, R, n)
@@ -1051,7 +1061,7 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
     float gp = m->gp_c, gm = m->gm_c, grmax, pmax = 0.0f;
     const int eq_on = m->eq_on;
     uint32_t tk[MP_TAIL + 2], f0;                /* (the profiler's detail: the clock between the parts) */
-    tk[0] = master_clock();
+    tk[0] = MP_CLK();
     /* the groups into the bus, then the EQ a band at a time, in place in mel. (Every state is a local in its loop: a
      * load from RAM costs this core more than a multiply.) */
     {   /* (with the PUMP, X0X's, on the groups as they meet: a kit's hit ducks the melodic group alone, so the kick
@@ -1089,7 +1099,7 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
         m->pg_step = pg_step;
         m->pcr = (uint8_t)pcr;
     }
-    tk[1 + MP_GROUPS] = master_clock();
+    tk[1 + MP_GROUPS] = MP_CLK();
     if (eq_on && STAGE(1)) {
         int b;
         for (b = 0; b < 3; b++)
@@ -1098,20 +1108,24 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
                 biq_block(&m->eq[b], &m->eqs[1][b], mel_r, n);
             }
     }
-    tk[1 + MP_EQ] = master_clock();
+    tk[1 + MP_EQ] = MP_CLK();
     if (m->sl.ef != EF_OFF && STAGE(2))          /* the slot (dsp/efx.c, from the flash) */
         ((__typeof__(&efx_slot_run))dsp_far((void *)&efx_slot_run))(&m->sl, 1, m->bpm, 0, m->mrun, mel_l, mel_r, n);
     for (i = 0; !m->sl.live && i < n; i++)       /* (off while the sound plays: an effect set starts from dry) */
         m->sl.live = mel_l[i] != 0.0f || mel_r[i] != 0.0f;
-    tk[1 + MP_SLOT] = master_clock();
-    f0 = master_prof[MP_MFILT];
+    tk[1 + MP_SLOT] = MP_CLK();
+    f0 = LOOM_DIAG ? master_prof[MP_MFILT] : 0u;
     grmax = master_tail(m, mel_l, mel_r, out_l, out_r, n,      /* (the mix's filter on: two passes; its knob read
                                                                 * here, not through MF_KNOB, a table in the flash) */
                         m->mfm[MF_MIX] != MFM_OFF || (unsigned)(m->pot[MS_MFILT] - (MS_FILT_OFF - 2)) > 4u);
-    tk[1 + MP_TAIL] = master_clock();
+#if LOOM_DIAG
+    tk[1 + MP_TAIL] = MP_CLK();
     tk[1 + MP_TAIL] -= master_prof[MP_MFILT] - f0;   /* (the tail less the mix's filter inside it: MP_MFILT's) */
     for (i = 0; i <= MP_TAIL; i++)
         master_prof[i] += tk[i + 1] - tk[i];
+#else
+    (void)tk, (void)f0;
+#endif
     m->gp_c = gp;
     m->gm_c = gm;
     m->gr_view = grmax > m->gr_view ? grmax : m->gr_view * 0.93f;

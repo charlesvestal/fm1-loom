@@ -4,6 +4,7 @@
 #pragma once
 #include <stdint.h>
 #include "plat.h"
+#include "diag.h"                             /* LOOM_DIAG: the diagnostics, development builds only */
 #include "seq/pattern.h"
 #include "seq/seq.h"
 #include "dsp/synth.h"

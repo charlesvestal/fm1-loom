@@ -8043,6 +8043,8 @@ static uint32_t status_peak;                          /* the highest peak shown 
 static void draw_status(void)
 {
     char t[24], *e;
+    if (!LOOM_DIAG)                                  /* (a release has no Debug page: diag.h) */
+        return;
     uint32_t cpu = plat_cpu_pct(), peak = plat_cpu_peak_pct(), xr = plat_xruns();
     if (peak > status_peak)
         status_peak = peak;

@@ -2984,6 +2984,8 @@ static void setup_knob(int k, int32_t e)
 }
 static void debug_knob(int k, int32_t e)         /* Debug: KNOB 1 the cores */
 {
+    if (!LOOM_DIAG)
+        return;
     if (k)
         return;
     proj.one_core = (uint8_t)(e > 0);
@@ -6126,7 +6128,7 @@ static void sp_main(void)
         sp_int(synth_notes_cut[SC_RING]);
 #endif
 #endif
-    } else if (ui.page == P_STATUS) {
+    } else if (LOOM_DIAG && ui.page == P_STATUS) {
         sp_cat("audio load ");
         sp_int((int)plat_cpu_pct());
         sp_cat(" percent, voices ");

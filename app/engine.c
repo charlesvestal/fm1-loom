@@ -21,6 +21,7 @@ static inline void *dsp_far(void *p) { void *volatile q = p; return q; }
 
 /* time per stage of the render, in plat_cycles() units: running totals (wrapping; the Status page
  * takes differences) and the frames rendered */
+#if LOOM_DIAG                                      /* (a release leaves the profiler out: diag.h) */
 volatile uint32_t eng_prof[ENG_PROF_N], eng_prof_frames, eng_prof_worst[ENG_PROF_N];
 volatile uint32_t eng_vworst[NVOICE + 2];          /* (engine.h) */
 volatile uint8_t eng_prof_reset;
@@ -30,12 +31,23 @@ uint16_t trace[TRACE_N][TRACE_K], trace_worst[TRACE_N][TRACE_K];   /* (engine.h)
 static uint32_t trace_w, trace_take;
 #define PROF_T(v) uint32_t v = plat_cycles()
 #define PROF_ADD(k, t0) (eng_prof[k] += plat_cycles() - (t0))
+#define PROF_DO(x) x                                /* a profiler-only statement */
+#define PROF_NOW() plat_cycles()
 /* the detail (engine.h PD_*): a part's time since t, and t moved on to now (one clock read) */
 volatile uint32_t eng_pd[ENG_PD_N];
 volatile uint16_t eng_pd_worst[ENG_PD_N], eng_pd_max[ENG_PD_N];
 static uint32_t pd_block0[ENG_PD_N] PLAT_SPARE;          /* (NOINIT's spare room: outside the SRAM budget) */
 _Static_assert(PD_MFILT - PD_MGROUPS == MP_MFILT - MP_GROUPS && PD_MC2 == PD_MGROUPS + MP_N, "the master's parts (fx.h MP_*)");
 #define PD_LAP(k, t) do { uint32_t t_ = plat_cycles(); eng_pd[k] += t_ - (t); (t) = t_; } while (0)
+#define PD_ADD(k, v) (eng_pd[k] += (v))
+#else
+#define PROF_T(v) uint32_t v = 0u
+#define PROF_ADD(k, t0) ((void)(t0))
+#define PROF_DO(x)
+#define PROF_NOW() 0u
+#define PD_LAP(k, t) ((void)(t))
+#define PD_ADD(k, v) ((void)(v))
+#endif
 
 /* ---------------------------------------------------------------- state --- */
 seq_t seq;
@@ -1203,7 +1215,8 @@ static volatile uint8_t c2_chained;
 static void core2_job(uint32_t arg);
 static void fx_job_timed(uint32_t arg)                     /* the effects' job (on either core; arg 0x100: the second) */
 {
-    uint32_t pt = plat_cycles(), a;
+    uint32_t a;
+    PROF_T(pt);
     fx_job();
     PROF_ADD(PR_FXJ, pt);
     if (arg & 0x100u) {
@@ -1353,7 +1366,6 @@ static void pool_sends(void)
         fx_memory(FXS(k), snd_at[k] >= 0 ? efx_pool[(int)snd_at[k]] : 0, snd_nb[k]);
     master_memory(MST, mpl_at >= 0 ? efx_pool[(int)mpl_at] : 0, mpl_nb);
 }
-static volatile uint32_t c2_took;                          /* the last job's time (plat_cycles) */
 /* the voices shared out as the cores go (render_sub): the stretch's voices in ws_ord (grouped by engine: each core
  * fetches an engine's code once), the second core taking from the bottom, the first from the top, until they meet;
  * neither decides the split ahead, so neither waits on the other's misjudged half (a whole knit voice is ~12 % of a
@@ -1391,7 +1403,8 @@ static int ws_take0(void)                                  /* the first core's n
 }
 static void core2_job(uint32_t arg)
 {
-    uint32_t n = arg & 0xFFu ? arg & 0xFFu : 256u, pt = plat_cycles(), p0 = pt;   /* (the clock: a timer both cores read) */
+    uint32_t n = arg & 0xFFu ? arg & 0xFFu : 256u;
+    PROF_T(pt);                                           /* (the clock: a timer both cores read) */
     int vi;
     zerof(c2_l, n);
     zerof(c2_r, n);
@@ -1411,7 +1424,6 @@ static void core2_job(uint32_t arg)
         synth_render_on(SY, 1, vi, vi + 1, c2_l, c2_r, c2_s1, c2_s2, n);
     }
     PROF_ADD(PR_SYNTH1, pt);
-    c2_took = plat_cycles() - p0;
 }
 
 /* (the host's load model's estimate of the split, app/host.c load_model; the FM-1 shares the voices out as the cores
@@ -1492,11 +1504,10 @@ static void render_drums(uint32_t n, float *d1, float *d2)
     PROF_T(pd);
     for (t = 0; t < NTRK; t++) {
         float g, gl, gr, dry;
-        uint32_t pt1;
         int rumble;
         if (!eng_drum[t] || !synth_slots_ring(SY, t, drumline_sounding(DL(t)), n))
             continue;                                     /* (silent, its slots rung out) */
-        pt1 = plat_cycles();
+        PROF_T(pt1);
         zerof(tl, n);
         zerof(tr, n);
         zerof(ts1, n);
@@ -1525,7 +1536,8 @@ static void render_drums(uint32_t n, float *d1, float *d2)
         add_glide(d1, ts1, &trk_glide[t][GL_SEND], n);
         add_glide(d2, ts2, &trk_glide[t][GL_SEND], n);
         meter(t, tl, tr, g * gl, g * gr, n);
-        eng_prof_drum[t] += plat_cycles() - pt1;
+        PROF_DO(eng_prof_drum[t] += plat_cycles() - pt1);
+        (void)pt1;
     }
     for (int k = 0; k < dg_n; k++)                        /* the drums group's synth tracks, into the drums' sum */
         synth_render_on(SY, 0, dg_ord[k], dg_ord[k] + 1, perc_l, perc_r, d1, d2, n);
@@ -1563,13 +1575,16 @@ static uint32_t mst_at, mst_k;
 static volatile uint8_t mst_ran;
 static void mst_job(uint32_t arg)
 {
-    uint32_t pm = plat_cycles();
+    PROF_T(pm);
     (void)arg;
     mst_ran = 1;
     DSP_FAR(master_process)(MST, perc_l, perc_r, mel_l, mel_r, mix_l + mst_at, mix_r + mst_at, mst_k);
+#if LOOM_DIAG
     pm = plat_cycles() - pm;
     eng_prof[PR_MST] += pm;
     eng_pd[PD_MC2] += pm;                                 /* (the detail: the master's time on the second core) */
+#endif
+    (void)pm;
 }
 static void mst_finish(void)
 {
@@ -1661,7 +1676,7 @@ static void render_sub(uint32_t n, uint32_t at)
     int on2 = 0, t, k, vi, i, late, late_at0;
     const int melf = master_group_on(MST, MF_MEL);       /* the melodic filter: the kits' sends kept apart till it ran */
     PROF_T(pp);
-    eng_prof[PR_SUBS]++;
+    PROF_DO(eng_prof[PR_SUBS]++);
     zerof(perc_l, n);
     zerof(perc_r, n);
     zerof(mel_l, n);
@@ -1706,7 +1721,7 @@ static void render_sub(uint32_t n, uint32_t at)
         plat_cpu2_sync();
     }
     PROF_ADD(PR_PREP, pp);
-    pp = plat_cycles();
+    pp = PROF_NOW();
     if (melf) {
         zerof(mix_l + at, n);
         zerof(mix_r + at, n);
@@ -1716,10 +1731,10 @@ static void render_sub(uint32_t n, uint32_t at)
                                                            * the voices both cores can take are left for the end (with
                                                            * the drums last, the second core, late from the effects,
                                                            * found the queue empty and waited while this one did them) */
-    pp = plat_cycles();
+    pp = PROF_NOW();
     synth_split_ready(SY, n);                             /* (its split pairs, the drums' scratch until now, cleared) */
-    ps = plat_cycles();
-    eng_pd[PD_GAPS] += ps - pp;
+    ps = PROF_NOW();
+    PD_ADD(PD_GAPS, ps - pp);
     if (late)
         late = c2_late(arg, &on2);
     while ((vi = ws_take0()) >= 0) {
@@ -1728,7 +1743,7 @@ static void render_sub(uint32_t n, uint32_t at)
             late = c2_late(arg, &on2);
     }
     PROF_ADD(PR_SYNTH0, ps);
-    pt = plat_cycles();
+    pt = PROF_NOW();
     fx_done();                                            /* (the voices all done here first: the effects' job) */
     if (on2 && c2_wait()) {                               /* the second failed: what it took, here (it may not have) */
         synth_bus_reset(SY, 1);
@@ -1750,9 +1765,10 @@ static void render_sub(uint32_t n, uint32_t at)
         zerof(c2_s1, n);
         zerof(c2_s2, n);
     }
-    ps = plat_cycles();                                   /* (the detail: what follows to the mix, PD_GAPS) */
+    ps = PROF_NOW();                                      /* (the detail: what follows to the mix, PD_GAPS) */
     for (i = ws_a; i < ws_n - ws_b; i++)                  /* any both gave back */
         synth_render_on(SY, 0, ws_ord[i], ws_ord[i] + 1, mel_l, mel_r, s1, s2, n);
+#if LOOM_DIAG
     split_last[0] = (uint8_t)ws_a;                        /* (the profiler: the voices each core took) */
     split_last[1] = (uint8_t)ws_b;
     split_last[2] = (uint8_t)(late_at0 ? 128u : 0u);
@@ -1761,8 +1777,10 @@ static void render_sub(uint32_t n, uint32_t at)
         split_blk[1] = split_last[1];
         split_blk[2] = split_last[2];
     }
-    pt = plat_cycles();
-    eng_pd[PD_GAPS] += pt - ps;
+#endif
+    (void)late_at0;
+    pt = PROF_NOW();
+    PD_ADD(PD_GAPS, pt - ps);
     ps = pt;                                              /* (ps: the detail's laps) */
     add_in(mel_l, c2_l, n);
     add_in(mel_r, c2_r, n);
@@ -1793,7 +1811,7 @@ static void render_sub(uint32_t n, uint32_t at)
                 trk_peak[t] = v;
         }
     PD_LAP(PD_MMETER, ps);
-    eng_prof[PR_MIX] += ps - pt;
+    PROF_DO(eng_prof[PR_MIX] += ps - pt);
     {
         for (k = 0; k < 2; k++) {                         /* (timed apart: FX I, FX II) */
             PROF_T(pf);                         /* FX I, then FX II (which hears FX I's return) */
@@ -1820,7 +1838,7 @@ static void render_sub(uint32_t n, uint32_t at)
             }
             PROF_ADD(k ? PR_FX2 : PR_FX, pf);
         }
-        pt = plat_cycles();
+        pt = PROF_NOW();
         for (k = 0; k < (int)n; k++) {                    /* the sends, gathered for the next block's effects */
             snd_acc[0][at + (uint32_t)k] = s1[k];
             snd_acc[1][at + (uint32_t)k] = s2[k];
@@ -1901,10 +1919,10 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
     glfo_kits();
     if (n > 256u)
         n = 256u;
-    eng_prof_frames += n;
+    PROF_DO(eng_prof_frames += n);
     guard_frames += n;
     for (i = 0; i < NVOICE; i++) {                       /* (the profiler: each voice's time this block) */
-        synth_vblk[i] = 0;
+        PROF_DO(synth_vblk[i] = 0);
         synth_vinfo[i] = 0;
     }
     guard_apply();
@@ -1992,7 +2010,7 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
         done += k;
     }
     {   /* the next block, ahead: while playing on its own clock (else live, from where it is) */
-        PROF_T(pt);
+        uint32_t pt = plat_cycles();                     /* (la_pct, the guard's hint: in a release too) */
         la_pct = 0;
         la_n = 0;
         la_ok = 0;
@@ -2067,6 +2085,7 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
     eng_voices = (uint8_t)synth_voices_used(SY);
     PROF_ADD(PR_OUT, po);
     PROF_ADD(PR_ALL, pa);
+#if LOOM_DIAG
     {   /* the slowest block's stages since the reader asked (its whole render the measure) */
         uint32_t d = eng_prof[PR_ALL] - prof_block0[PR_ALL];
         if (eng_prof_reset) {
@@ -2116,6 +2135,7 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
         for (p = 0; p < ENG_PROF_N; p++)
             prof_block0[p] = eng_prof[p];
     }
+#endif
 }
 
 /* ----------------------------------------------------------------- init --- */
@@ -2133,11 +2153,15 @@ void engine_init(patterns_t *P, uint8_t (*par)[NTP])
     {
         extern uint32_t (*seq_clock)(void);
         extern volatile uint32_t *seq_prof;
+#if LOOM_DIAG
         seq_clock = plat_cycles;
         seq_prof = &eng_prof[PR_SIX];
+#endif
     }
+#if LOOM_DIAG
     master_prof = &eng_pd[PD_MGROUPS];                    /* (the master's parts: the detail's) */
     master_clock = plat_cycles;
+#endif
     synth_init(SY, par);
     synth_kpar = (const uint8_t (*)[NTP])epar;            /* (a kit's slots follow its locks, MOD lanes and LFOs) */
     synth_split(SY, 2);                                   /* (a big bus track's voices on both cores: synth_bus_join below;
