@@ -12,7 +12,7 @@
 
 int main(int argc, char **argv)
 {
-    static int16_t x[1 << 22];
+    static int16_t x[1 << 25];                        /* (6 minutes of stereo at 44.1 kHz) */
     uint8_t o[512];
     if (argc != 3 && argc != 4 && argc != 6)
         return 2;
