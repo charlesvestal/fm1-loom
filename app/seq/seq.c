@@ -57,7 +57,6 @@
 /* a track scale in half sixteenths: TS_HALF .. TS_16 */
 static const uint8_t TS_HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};
 static const uint8_t SC_VEL[9] = {4, 8, 16, 32, 64, 100, 112, 127, 0};
-static const uint8_t GM_DRUM[NDRUM] = {36, 38, 42, 46, 39, 45, 50, 63, 70, 67, 75};
 /* grooves: for each type a timing offset in ticks (PPS = 24 a sixteenth, late when positive) and a velocity
  * offset for each sixteenth of the bar (0-based: 0 = beat 1, 2 = its "and", 4 = beat 2 ...), at the full amount
  * (99). For the types in GROOVE_RND_T / GROOVE_RND_V the table entry is a range: the hit rolls a value in -x..x.
@@ -468,7 +467,7 @@ static void fire_off(seq_t *s, int t, seq_off_t *e, const seq_sink_t *o)
         if (o->drum_off)
             o->drum_off(o->ctx, t, (int)e->note - 1);
         if (e->note >= 1 && e->note <= NDRUM)   /* its MIDI note ends with it (midi_off: if it went out) */
-            midi_off(s, t, GM_DRUM[e->note - 1], o);
+            midi_off(s, t, KIT_NOTE0 + e->note - 1, o);
         break;
     default:
         if (o->note_off)
@@ -958,9 +957,9 @@ static void emit_drum(seq_t *s, int t, int sound, int vel, int semi, uint32_t ta
     }
     if (o->drum)
         o->drum(o->ctx, t, sound, vel, semi + (fx_on(s, t, PX_OCTAVE) ? 12 : 0), fx_on(s, t, PX_CHOP), fx_on(s, t, PX_RING));
-    midi_on(s, t, GM_DRUM[sound], vel, o);   /* the MIDI note: off with the hit's (fire_off), or with its key */
+    midi_on(s, t, KIT_NOTE0 + sound, vel, o);   /* the MIDI note: off with the hit's (fire_off), or with its key */
     if (!len_q8 && tag != TAG_KEY)
-        midi_off(s, t, GM_DRUM[sound], o);
+        midi_off(s, t, KIT_NOTE0 + sound, o);
     if (len_q8)
         add_off(s, t, tag | (uint32_t)sound, OFF_DRUM, sound + 1, len_q8, o);
 }
@@ -3432,7 +3431,7 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, int raw, const se
             pl->drums_down &= (uint16_t)~(1u << (note - 1));
             if (o->drum_off)
                 o->drum_off(o->ctx, t, note - 1);
-            midi_off(s, t, GM_DRUM[note - 1], o);
+            midi_off(s, t, KIT_NOTE0 + note - 1, o);
         }
         return;
     }
@@ -3530,7 +3529,7 @@ static void keys_all_off(seq_t *s, int t, const seq_sink_t *o)
         if (pl->drums_down >> i & 1u) {
             if (o->drum_off)
                 o->drum_off(o->ctx, t, i);
-            midi_off(s, t, GM_DRUM[i], o);
+            midi_off(s, t, KIT_NOTE0 + i, o);
         }
     pl->drums_down = 0;
     keys_direct_off(s, t, s->par[t][TP_PLAYER], o);
@@ -3553,7 +3552,7 @@ static void keys_let_go(seq_t *s, int t, const seq_sink_t *o)
         if (pl->drums_down >> i & 1u) {
             if (o->drum_off)
                 o->drum_off(o->ctx, t, i);
-            midi_off(s, t, GM_DRUM[i], o);
+            midi_off(s, t, KIT_NOTE0 + i, o);
         }
     pl->drums_down = 0;
     for (int n = 1; n < 128; n++)

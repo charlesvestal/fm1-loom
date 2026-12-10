@@ -87,7 +87,6 @@ static rm_ev_t rm_ev[SONG_BARS * 32 * NDRUM];    /* a song slot of a track: half
 static int render_midi(int t, int k)
 {
     static const uint8_t HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};
-    static const uint8_t GM[NDRUM] = {36, 38, 42, 46, 39, 45, 50, 63, 70, 67, 75};   /* (seq.c GM_DRUM) */
     const song_t *sg = &pats.song;
     const int kit = t >= 0 && t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_DRUMLINE;
     uint32_t from = 0, at = 0, to, step, len, km = 0;
@@ -126,7 +125,7 @@ static int render_midi(int t, int k)
             continue;
         len = st->len ? (uint32_t)step_len_q(st->len) * step / 4u : step * (p->nlen > 100 ? 100u : p->nlen) / 100u;
         for (int i = 0; i < (kit ? NDRUM : SN); i++) {
-            int note = kit ? (kit_has(st, i + 1) && !(km >> i & 1u) ? GM[i] : 0) : st->note[i], v = st->vel ? st->vel : 100;
+            int note = kit ? (kit_has(st, i + 1) && !(km >> i & 1u) ? KIT_NOTE0 + i : 0) : st->note[i], v = st->vel ? st->vel : 100;
             if (!note || note > 127 || n >= (int)(sizeof rm_ev / sizeof rm_ev[0]))
                 continue;
             if (kit) {                               /* a sound's own velocity */

@@ -25,6 +25,7 @@ enum { AUX_BRAIN = NTRK, AUX_PUNCH, AUX_FX1, AUX_FX2, AUX_WEAVE, NALLTRK };   /*
 #define SONG_BARS 64                  /* the most bars a song slot plays */
 #define NLANE 96                      /* parameter lock lanes (the whole project) */
 #define NDRUM 11                      /* drumline keys: the black keys (a model instance each) */
+#define KIT_NOTE0 36                  /* a kit's sounds over MIDI, in and out: sound i on note 36 + i (C1 up) */
 #define PPS 24                        /* ticks a step (a sixteenth at scale 1): nudge and lengths count in these */
 
 /* step components: the OP-XY's 14, in the cheat sheet's order, then LOOM-8's flam (append only: saved with the

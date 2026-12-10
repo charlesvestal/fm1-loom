@@ -1032,8 +1032,15 @@ static void midi_in(uint32_t pkt)
         } else {                                    /* played and recorded on every track on the channel, not sent
                                                      * back out (seq_key_midi) */
             for (int t = 0; t < NTRK; t++)
-                if (m >> t & 1)
-                    seq_key_midi(&seq, t, d1, ty == 0x90, d2);
+                if (m >> t & 1) {
+                    int n = d1;
+                    if (epar[t][TP_ENGINE] == EG_DRUMLINE) {   /* a kit: sound i on note 36 + i (C1 up), the key i + 1 */
+                        n = d1 - KIT_NOTE0 + 1;
+                        if (n < 1 || n > NDRUM)
+                            continue;
+                    }
+                    seq_key_midi(&seq, t, n, ty == 0x90, d2);
+                }
             if (m >> eng_midi_trk & 1)              /* the track on the screen: the main loop's key too (midicc.c
                                                      * key_midi: step record, chord mode, the notes a step writes) */
                 ccq_put(pkt);
