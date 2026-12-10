@@ -57,6 +57,13 @@ On Linux x86-64 the toolchain runs natively and Docker is not needed.
 `./build.sh --release 0.1` makes a release build: the package is `app/build/loom-0.1.fwsc`, its identity
 FM-1_10XXYYZZ (a dev build's is FM-1_1000).
 
+A release build leaves the diagnostics out (`app/diag.h`: `LOOM_DIAG` 0): the render's profiler, the SysEx commands
+`PROF` and `SOUND`, the card build's test commands and GLO's Debug page. That saves about 3.5 KB of flash and 1.5 KB of
+SRAM. `tools/perf_read.py`, `tools/preset_prof.py`, `tools/card_stat.py` and `tools/demos/device_load.py` need a
+development build (`./build.sh`, or `./build.sh --release devtest`, which keeps them). The simulator always has them.
+The crash history and the logs that "Report a problem" reads are in every build. To measure a release with the
+diagnostics in, run `base/tools/build.py app --release X.Y` with `LOOM_RELEASE=0` (`build.sh` sets it from `--release`).
+
 The build generates `app/build/gen/` (fm1-base's fonts for its own screens, LOOM-8's fonts, the wavetables, the
 factory samples, the screen reader's words link, this build's number). It runs LOOM-8's size pass
 (`tools/size_fns.py`: the code that never runs per sample built with LLVM's `minsize`), and checks: no
