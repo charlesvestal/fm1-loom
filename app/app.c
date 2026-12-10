@@ -246,7 +246,7 @@ void ck_counts(uint32_t *v)
 }
 static void ck_tick(void)
 {
-    if (!ck.on || card_streaming())
+    if (!ck.on || (card_streaming() && FM1B_SD_CHECK < 2))   /* (FM1B_SD_CHECK=2: on while samples play too) */
         return;
     const uint32_t t0 = plat_cycles(), nsec = (ck.src.data + ck.src.frames * ck.src.bpf) / 512u;   /* (whole sectors:
                                                      * the last part one and the cluster's rest unmarked) */

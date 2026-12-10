@@ -19,7 +19,7 @@ from perf_read import Port, HDR  # noqa: E402
 
 CPARAM, CSTAT, CCHECK, CDRY, CCHUNK, CSTALL = 36, 37, 38, 39, 40, 41
 TICK_US = 24.0                      # plat_cycles: the 24 MHz timer
-NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst", "why_token", "why_silent", "token", "dry_start", "cl_j", "cj_j", "csm_job", "which", "p_wall", "p_steps", "p_waits", "p_open", "p_pack", "p_flash", "p_erase", "miss_w", "miss_r", "hot_j", "hot_n", "held", "u_pkts", "u_under", "u_over", "u_missed", "u_stalls", "u_alt", "load_rc", "hold_f"]
+NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst", "why_token", "why_silent", "token", "dry_start", "cl_j", "cj_j", "csm_job", "which", "p_wall", "p_steps", "p_waits", "p_open", "p_pack", "p_flash", "p_erase", "miss_w", "miss_r", "hot_j", "hot_n", "held", "u_pkts", "u_under", "u_over", "u_missed", "u_stalls", "u_alt", "load_rc", "hold_f", "hs", "slow_us", "slow_ms", "lend_us", "lend_ms", "now_ms", "stops", "stop_late", "stop_bad", "stop_raw", "garbled"]
 
 
 def ask(port, cmd, args, timeout=3.0):
@@ -150,7 +150,16 @@ def main():
               f"read-ahead runs ended by an error {ahead_errs}, stale interrupts dropped {stale}")
         return
     if a[0] == "stat":
-        show(stat(port, "--reset" in a))
+        s = stat(port, "--reset" in a)
+        show(s)
+        if "slow_us" in s:                       # (the longest card session and LCD wait since power-on, and when)
+            print(f"card: High Speed {s['hs']}, longest session {s['slow_us'] / 1000:.1f} ms at {s['slow_ms']} ms, "
+                  f"longest LCD wait {s['lend_us'] / 1000:.1f} ms at {s['lend_ms']} ms (now {s['now_ms']} ms)")
+        if "stops" in s:
+            print(f"card {s['khz']} kHz: start tokens garbled {s.get('garbled', 0)}, error tokens {s['why_token']}, "
+                  f"CRC errors {s['crc']}, card silent {s['why_silent']}")
+            print(f"stops (CMD12) {s['stops']}: answered late {s['stop_late']}, badly {s['stop_bad']} "
+                  f"(last bad answers {s['stop_raw']:08x})")
         return
     if a[0] == "watch":
         prev = stat(port, True)

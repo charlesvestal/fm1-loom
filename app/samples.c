@@ -468,7 +468,9 @@ static int smp_frame(const uint8_t *p, uint32_t n)
                               pr[1], pr[2], pr[3], pr[4], pr[5], pr[6], pr[7],
                               (uint32_t)jobs[4], (uint32_t)jobs[5], (uint32_t)jobs[6], (uint32_t)jobs[7],
                               plat_flash_held(), ua.in_packets, ua.in_underruns, ua.in_overruns, ua.in_missed,
-                              ua.in_stalls, ua.in_alt, (uint32_t)(cse_load_rc() + 1000), cs_held_frames};
+                              ua.in_stalls, ua.in_alt, (uint32_t)(cse_load_rc() + 1000), cs_held_frames,
+                              si.hs, si.slow_us, si.slow_ms, si.lend_us, si.lend_ms, plat_ms(),
+                              si.stops, si.stop_late, si.stop_bad, si.stop_raw, si.why[SD_WHY_GARBLED]};
         rp_byte(sizeof v / sizeof v[0]);
         for (i = 0; i < sizeof v / sizeof v[0]; i++)
             rp_num(v[i], 5);
