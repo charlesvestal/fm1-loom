@@ -8001,23 +8001,23 @@ static void draw_voices(void)
                                             (uint32_t)cch << 24), c0 | c1 << 11 | c2 << 22);
     if (!begin_main(h))
         return;
-    const int32_t ty = title_sub("voices", "notes sounding now, and the limits", K_DIM) + LY(4, 2), d = LY(10, 13),
-                  st = LY(13, 16), rh = LY(28, 32);
+    const int32_t ty = LARGE ? title_sub("voices", "", K_DIM) : (cv_text(12, 4, &FONT_B, "voices", K_TEXT), 27), d = LY(10, 13), st = LY(13, 16),
+                  rh = LY(38, 40);
     e = num_s((uint32_t)eng_voices, s_cat(t, "all tracks: "));
     e = num_s((uint32_t)eng_voices_max, s_cat(e, " of "));
     cv_text(12, ty, LY(F_CAP, &FONT_XS), t, K_DIM);
     for (int v = 0; v < NVOICE; v++)                 /* (past the guard's cap: an outline) */
         if (v < eng_voices_max)
-            cv_round(12 + v * st, ty + LY(14, 16), d, d, 3, v < eng_voices ? K_NOW : K_LINE);
+            cv_round(12 + v * st, ty + LY(23, 24), d, d, 3, v < eng_voices ? K_NOW : K_LINE);
         else
-            cv_frame(12 + v * st, ty + LY(14, 16), d, d, 3, K_LINE, K_BG);
+            cv_frame(12 + v * st, ty + LY(23, 24), d, d, 3, K_LINE, K_BG);
 #if FM1B_SD
     e = num_s((uint32_t)(cch / 2), s_cat(t, "card: "));
     e = s_cat(e, cch & 1 ? ".5" : "");
     num_s(CS_CARD_BUDGET / 2, s_cat(e, " of "));
     cv_text(12, ty + rh, LY(F_CAP, &FONT_XS), t, K_DIM);
     for (int v = 0; v < CS_CARD_BUDGET / 2; v++)    /* (a dot two channels: a stereo voice) */
-        cv_round(12 + v * st * 2, ty + rh + LY(14, 16), d, d, 3, 2 * v < cch ? K_NOW : K_LINE);
+        cv_round(12 + v * st * 2, ty + rh + LY(23, 24), d, d, 3, 2 * v < cch ? K_NOW : K_LINE);
 #endif
     e = num_s(c0, s_cat(t, "notes cut: track "));
     e = num_s(c1, s_cat(e, ", all "));
