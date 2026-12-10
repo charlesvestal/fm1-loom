@@ -559,7 +559,13 @@ typedef struct {
 } synth_mod_t;
 extern volatile synth_mod_t synth_mod;
 void synth_load_hint(synth_t *s, uint32_t pct);              /* the last block's load, %: the note-start check */
-extern uint32_t synth_load_steals;                            /* notes that took a sounding voice by the load check */
+extern uint32_t synth_load_steals;
+enum { SC_TRACK, SC_ALL, SC_CARD };                  /* synth_notes_cut: a track's NVOICE_TRK, all NVOICE (or the load), the card's */
+extern volatile uint16_t synth_notes_cut[3];               /* notes cut for a new one, by what was full */
+#ifndef CS_CARD_BUDGET
+#define CS_CARD_BUDGET 14                            /* the card voices that may stream at once, in channels (synth.c) */
+#endif
+float synth_card_load(void);                         /* the card build: the card's load in channels (of CS_CARD_BUDGET) */                            /* notes that took a sounding voice by the load check */
 /* what voice vi costs to render, in rough units for the cores' split (engine.c split_at): 0 silent, 4 an
  * ordinary voice (bellows 5), knit 3 + its unison (+ 1 osc 2, + 1 sub or noise); the Braids engines by their model
  * (braids.h: 3 .. 8, cane's bell the most) */

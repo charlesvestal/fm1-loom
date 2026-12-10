@@ -3606,6 +3606,7 @@ static void knob_do(int k, int32_t e)
     case P_BAR: bar_knob(k, e); return;
     case P_MASTER: case P_MFILT: case P_MASTER3: master_knob(k, e); return;
     case P_SETUP: setup_knob(k, e); return;
+    case P_VOICES: return;
     case P_STATUS: debug_knob(k, e); return;
     case P_GLFO: glfo_knob(k, e); return;
     default: break;
@@ -6063,6 +6064,28 @@ static void sp_main(void)
         sp_text(t);
         sp_cat(", version ");                    /* (its row's: the list's VERSION is a note, the cursor passes it) */
         sp_cat(APP_VERSION);
+    } else if (ui.page == P_VOICES) {           /* (draw_voices: its numbers) */
+        sp_cat("all tracks ");
+        sp_int(eng_voices);
+        sp_cat(" of ");
+        sp_int(eng_voices_max);
+#if FM1B_SD
+        {
+            const int cch = (int)(synth_card_load() + 0.5f);
+            sp_cat(", card ");
+            sp_int(cch / 2);
+            sp_cat(cch & 1 ? " and a half of " : " of ");
+            sp_int(CS_CARD_BUDGET / 2);
+        }
+#endif
+        sp_cat(", notes cut: track ");
+        sp_int(synth_notes_cut[SC_TRACK]);
+        sp_cat(", all ");
+        sp_int(synth_notes_cut[SC_ALL]);
+#if FM1B_SD
+        sp_cat(", card ");
+        sp_int(synth_notes_cut[SC_CARD]);
+#endif
     } else if (ui.page == P_STATUS) {
         sp_cat("audio load ");
         sp_int((int)plat_cpu_pct());

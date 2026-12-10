@@ -109,13 +109,13 @@ static uint16_t col_mix(uint16_t a, uint16_t b, uint32_t s)   /* a moved s/16 of
  * Engine and Play; the conductor Engine, Play (routing), Sub (Follow) */
 enum { P_ARRANGE, P_SONG, P_STEPS, P_BAR, P_ENGINE, P_PLAY, P_PLAY2, P_SUB, P_OSC2, P_KMOD, P_ENV, P_FILTER, P_ENV2, P_KITF, P_MENV1, P_MENV2, P_CHARACTER, P_INSERT, P_SENDS,
        P_FX1, P_FX2, P_THROWS, P_LFO, P_LFO2, P_PLAYERS, P_PLAYERS2, P_PLAYERS3, P_WEAVE, P_MIX, P_MASTER, P_MASTER2, P_MFILT, P_MASTER3, P_GLFO, P_SETUP,
-       P_STATUS, P_MOD, NPAGES };   /* (P_MOD: the MOD track's one page, SEQ's when it is picked) */
+       P_VOICES, P_STATUS, P_MOD, NPAGES };   /* (P_MOD: the MOD track's one page, SEQ's when it is picked) */
 static const char *const PAGE_NAME[NPAGES] = {"Arrange", "Song", "Steps", "Steps 2", "Engine", "Play", "Play 2", "Sub", "Osc 2", "Mod",
                                               "Envelope",
                                               "Filter", "Filter env", "Kit filter", "Mod env 1", "Mod env 2", "Insert 1", "Insert 2", "Sends", "FX I",
                                               "FX II", "Throws", "LFO", "LFO 2", "Players", "Players 2", "Hold", "Weave", "Mix",
                                               "Master EQ", "Master FX", "Master filter", "Master out", "LFO", "Setup",
-                                              "Debug", "Lanes"};
+                                              "Voices", "Debug", "Lanes"};
 static char *s_cat(char *b, const char *s);
 static char *num_s(uint32_t v, char *b);
 static const char *const GLFO_SHAPE[NGS + 1] = {"off", "sine", "triangle", "saw up", "saw down", "square", "random"};
@@ -919,7 +919,7 @@ static int group_n(int g)
         return is_midi(trk) ? 1 : 4;                 /* (grp_page: Insert 1, Insert 2, Sends, Throws; a MIDI track the
                                                       * throws alone) */
     if (b == B_GLO)
-        return DEBUG_BUILD ? 10 : 9;                 /* Debug last, in a debug build only */
+        return DEBUG_BUILD ? 11 : 10;                /* Debug last, in a debug build only */
     return PAGE_BTN[g].n;
 }
 /* a button's i-th page now (ARP's depend on the player: the arp has Hold before Weave; the conductor and the
@@ -983,10 +983,11 @@ static int grp_page(int g, int i)
         static const uint8_t FXP[4] = {P_CHARACTER, P_INSERT, P_SENDS, P_THROWS};
         return is_midi(sel_trk()) ? P_THROWS : FXP[i & 3];
     }
-    if (PAGE_BTN[g].btn == B_GLO) {                  /* Mix, the two effects, the master's, the LFO, Setup, Debug */
-        static const uint8_t GLP[10] = {P_MIX, P_FX1, P_FX2, P_MASTER, P_MASTER2, P_MFILT, P_MASTER3, P_GLFO, P_SETUP,
-                                        P_STATUS};
-        return GLP[i >= 0 && i < 10 ? i : 0];
+    if (PAGE_BTN[g].btn == B_GLO) {                  /* Mix, the two effects, the master's, the LFO, Setup, Voices,
+                                                      * Debug */
+        static const uint8_t GLP[11] = {P_MIX, P_FX1, P_FX2, P_MASTER, P_MASTER2, P_MFILT, P_MASTER3, P_GLFO, P_SETUP,
+                                        P_VOICES, P_STATUS};
+        return GLP[i >= 0 && i < 11 ? i : 0];
     }
     if (PAGE_BTN[g].btn == B_ARP) {
         static const uint8_t ARPP[4] = {P_PLAYERS, P_PLAYERS2, P_PLAYERS3, P_WEAVE};
@@ -2516,6 +2517,8 @@ static void page_knobs(knob_t *k)
         kname(&k[2], "NOTES", ONOFF, proj.send_notes != 0, 2);
         kv(&k[3], "THEME", THEME_OF_PROJ()->name, 0, 0);
         break;
+    case P_VOICES:
+        break;
     case P_STATUS:
         kv(&k[0], "CORES", proj.one_core ? "one" : "two", 0, 0);
         break;
@@ -2803,7 +2806,7 @@ static void page_tag(char *t)
             s_cat(s_cat(e, ">"), RV_NAME[par[TP_SLOT[q][SL_X1]] % NRV]);
         break;
     }
-    case P_MASTER: case P_MFILT: case P_MASTER3: case P_GLFO: case P_SETUP: case P_STATUS:
+    case P_MASTER: case P_MFILT: case P_MASTER3: case P_GLFO: case P_SETUP: case P_VOICES: case P_STATUS:
         s_cat(t, "all tracks");
         break;
     default:
@@ -3078,7 +3081,7 @@ static void page_footer(char *t)
     case P_SETUP:
         s_cat(t, "SEL Bluetooth|KEYS play");
         break;
-    case P_MASTER: case P_MFILT: case P_STATUS:
+    case P_MASTER: case P_MFILT: case P_VOICES: case P_STATUS:
         s_cat(t, "KEYS play");
         break;
     case P_SENDS:
@@ -3990,7 +3993,7 @@ static void list_mix(int g)
     static char by[8], rel[12], lev[8];
     for (int gi = 0; gi < group_n(g); gi++) {
         int p = grp_page(g, gi);
-        if (p == P_SETUP || p == P_STATUS || fx_page(p))   /* (FX I and FX II: their own lists, the effects) */
+        if (p == P_SETUP || p == P_VOICES || p == P_STATUS || fx_page(p))   /* (FX I and FX II: their own lists, the effects) */
             continue;
         list_page_section(p);
         if (p == P_MASTER3) {
@@ -7982,6 +7985,48 @@ static void draw_setup(void)
                                                 * version was the Debug page's alone, a release without it) */
     main_blit();
 }
+/* Voices (GLO, after Setup): the notes sounding of the most at once (16, fewer while the guard holds them), in the
+ * card build the card's voices of CS_CARD_BUDGET (a dot a stereo voice: a mono one half, a fast one more), and the
+ * notes cut for new ones by what was full: a track's six, all sixteen, the card */
+static void draw_voices(void)
+{
+    char t[48], *e;
+#if FM1B_SD
+    const int cch = (int)(synth_card_load() + 0.5f);
+#else
+    const int cch = 0;
+#endif
+    const uint32_t c0 = synth_notes_cut[SC_TRACK], c1 = synth_notes_cut[SC_ALL], c2 = synth_notes_cut[SC_CARD];
+    uint32_t h = hash_u(hash_u(2166136261u, 0x7C1Eu ^ (uint32_t)eng_voices << 8 ^ (uint32_t)eng_voices_max << 16 ^
+                                            (uint32_t)cch << 24), c0 | c1 << 11 | c2 << 22);
+    if (!begin_main(h))
+        return;
+    const int32_t ty = title_sub("voices", "notes sounding now, and the limits", K_DIM) + LY(4, 2), d = LY(10, 13),
+                  st = LY(13, 16), rh = LY(28, 32);
+    e = num_s((uint32_t)eng_voices, s_cat(t, "all tracks: "));
+    e = num_s((uint32_t)eng_voices_max, s_cat(e, " of "));
+    cv_text(12, ty, LY(F_CAP, &FONT_XS), t, K_DIM);
+    for (int v = 0; v < NVOICE; v++)                 /* (past the guard's cap: an outline) */
+        if (v < eng_voices_max)
+            cv_round(12 + v * st, ty + LY(14, 16), d, d, 3, v < eng_voices ? K_NOW : K_LINE);
+        else
+            cv_frame(12 + v * st, ty + LY(14, 16), d, d, 3, K_LINE, K_BG);
+#if FM1B_SD
+    e = num_s((uint32_t)(cch / 2), s_cat(t, "card: "));
+    e = s_cat(e, cch & 1 ? ".5" : "");
+    num_s(CS_CARD_BUDGET / 2, s_cat(e, " of "));
+    cv_text(12, ty + rh, LY(F_CAP, &FONT_XS), t, K_DIM);
+    for (int v = 0; v < CS_CARD_BUDGET / 2; v++)    /* (a dot two channels: a stereo voice) */
+        cv_round(12 + v * st * 2, ty + rh + LY(14, 16), d, d, 3, 2 * v < cch ? K_NOW : K_LINE);
+#endif
+    e = num_s(c0, s_cat(t, "notes cut: track "));
+    e = num_s(c1, s_cat(e, ", all "));
+#if FM1B_SD
+    num_s(c2, s_cat(e, ", card "));
+#endif
+    cv_text(12, ty + (FM1B_SD ? 2 : 1) * rh, LY(F_CAP, &FONT_XS), t, K_DIM);
+    main_blit();
+}
 static uint32_t status_peak;                          /* the highest peak shown since the screen reader said it (ui.c) */
 static void draw_status(void)
 {
@@ -8457,6 +8502,7 @@ static void draw_main(int trk)
     case P_MASTER2: draw_slot(P_MASTER2); break;
     case P_GLFO: draw_glfo(); break;
     case P_SETUP: draw_setup(); break;
+    case P_VOICES: draw_voices(); break;
     default: draw_status(); break;
     }
 }
