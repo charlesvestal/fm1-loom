@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The page's packer (app/web/card_samples/csp.js) against the FM-1's (fm1-base card.c cs_pack): each WAV packed by the
 // card build's simulator (tests/card/run.sh: build/csp/pack/NAME_HASH.CSP from build/csp/wav/NAME.wav) and by csp.js
-// the same, byte for byte (header, slice points from cue markers, every DD4 sector).
+// the same, byte for byte (header, slice points from cue markers, every packed sector).
 //   node tests/host/csp_test.mjs DIR     (DIR: build/csp, with wav/ and pack/)
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
@@ -9,15 +9,9 @@ import { fileURLToPath } from "node:url";
 import { packCsp, unpackCsp } from "../../app/web/card_samples/csp.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-export function lutOf(src) {                        // cstream.c's cs_dd4_lut: its 1024 numbers in order
-  const t = src.slice(src.indexOf("cs_dd4_lut[64][16] = {"));
-  const body = t.slice(t.indexOf("{") + 1, t.indexOf("};"));
-  return body.replace(/\/\/[^\n]*/g, "").match(/-?\d+/g).map(Number);
-}
 const dir = resolve(process.argv[2] || "build/csp");
-const lut = lutOf(readFileSync(join(ROOT, "base/lib/cards/cstream.c"), "utf8"));
+const lut = null;                                    // (the old format's table: none now)
 let bad = 0, n = 0;
-if (lut.length !== 1024) { console.log(`  FAIL the table: ${lut.length} numbers`); process.exit(1); }
 for (const f of readdirSync(join(dir, "pack"))) {
   const name = f.replace(/_[0-9A-F]{8}\.CSP$/, "");
   const want = new Uint8Array(readFileSync(join(dir, "pack", f)));

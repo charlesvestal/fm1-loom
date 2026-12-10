@@ -1,17 +1,13 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* A sample as fm1-base's packed card file (CSP1, DDPCM 4-bit: base/lib/cards card.c cs_pack_begin, the same header
+/* A sample as fm1-base's packed card file (CSP1, cdd.h's 4-bit DPCM: base/lib/cards card.c cs_pack_begin, the same header
  * and sectors), for files the card build reads packed from the start (tools/factory_files.py: the 909 cymbals).
  *   pack_csp RATE ROOT [CH [LS LE]] < int16 samples (CH 1 or 2, interleaved) > file.csp   (LS LE: its loop, frames;
  *   none: no loop)
- * Built on the computer by factory_files.py, with fm1-base's own encoder (dd4enc.c) and its table (lut.inc, taken from
- * cstream.c). */
+ * Built on the computer by factory_files.py and sfz_pack.py, with fm1-base's own encoder (dd4enc.c). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "cstream.h"
-const int16_t cs_dd4_lut[64][16] = {
-#include "lut.inc"
-};
 #include "dd4enc.c"
 
 int main(int argc, char **argv)
@@ -31,6 +27,7 @@ int main(int argc, char **argv)
     o[4] = 3;                                         /* CSP_DD4 */
     o[5] = (uint8_t)ch;
     o[6] = (uint8_t)root;
+    o[7] = 1;                                         /* (the format's version) */
     for (int i = 0; i < 4; i++) {
         o[8 + i] = (uint8_t)(rate >> (8 * i));
         o[12 + i] = (uint8_t)(n >> (8 * i));

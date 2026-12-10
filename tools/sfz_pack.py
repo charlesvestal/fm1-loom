@@ -20,18 +20,20 @@ HERE = Path(__file__).resolve().parent
 CARDS = HERE.parent / "base" / "lib" / "cards"
 
 
+def csp_v1(b):
+    """a packed card file in the format this packs (fm1-base card.h: "CSP1", version 1)"""
+    return len(b) >= 8 and b[:4] == b"CSP1" and b[7] == 1
+
+
 def unpacker(d):
     exe = Path(d, "unpack_csp")
-    subprocess.run(["cc", "-O2", "-I", d, "-o", str(exe), str(HERE / "unpack_csp.c")], check=True)
+    subprocess.run(["cc", "-O2", "-I", str(CARDS), "-o", str(exe), str(HERE / "unpack_csp.c")], check=True)
     return exe
 
 
 def packer(d):
-    src = (CARDS / "cstream.c").read_text()
-    lut = re.search(r"cs_dd4_lut\[64\]\[16\] = \{(.*?)\n\};", src, re.S).group(1)
-    Path(d, "lut.inc").write_text(lut)
     exe = Path(d, "pack_csp")
-    subprocess.run(["cc", "-O2", "-I", d, "-I", str(CARDS), "-o", str(exe), str(HERE / "pack_csp.c")], check=True)
+    subprocess.run(["cc", "-O2", "-I", str(CARDS), "-o", str(exe), str(HERE / "pack_csp.c")], check=True)
     return exe
 
 
@@ -136,7 +138,7 @@ def audio(f, unp):
     """a sample's int16 frames (n x ch numpy), its rate, root and loop ((ls, le) or None)"""
     import numpy as np
     b = Path(f).read_bytes()
-    if b[:4] == b"CSP1":
+    if csp_v1(b):
         r = subprocess.run([str(unp)], input=b, capture_output=True, check=True)
         h = r.stderr
         ch, root = h[5], h[6]
@@ -269,7 +271,7 @@ def flatten(sfz, rs, src, dst, exe, unp, mono, trim=False):
     for name, x, rate, root, loop, orig in made.values():   # the samples (a packed one left as it is, unless folded)
         o = out_dir / name
         o.parent.mkdir(parents=True, exist_ok=True)
-        if orig and Path(orig).read_bytes()[:4] == b"CSP1" and not (mono and x.shape[1] == 2):
+        if orig and csp_v1(Path(orig).read_bytes()[:8]) and not (mono and x.shape[1] == 2):
             shutil.copyfile(orig, o)
             continue
         if mono and x.shape[1] == 2:

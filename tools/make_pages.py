@@ -254,24 +254,13 @@ def files_js():
             "\nreturn { CardFiles, CardError, PortLink, findCard };\n})();\n")
 
 
-def dd4_lut():
-    """fm1-base cstream.c's cs_dd4_lut, its 1024 numbers in order (the page's packer: app/web/card_samples/csp.js)"""
-    src = (SRC / "base" / "lib" / "cards" / "cstream.c").read_text(encoding="utf-8")
-    t = src[src.index("cs_dd4_lut[64][16] = {"):]
-    body = re.sub(r"//[^\n]*", "", t[t.index("{") + 1:t.index("};")])
-    nums = re.findall(r"-?\d+", body)
-    if len(nums) != 1024:
-        raise SystemExit("cstream.c: cs_dd4_lut is not 64 x 16")
-    return "[" + ",".join(nums) + "]"
-
-
 def card_page_lib():
     """the card samples page's code: fm1ports.js, fm1files.js, csp.js (the packer), sfz.js, sf2.js and instrument.js (the
     instruments), the packer's table"""
     return (base_site.ports_js() + "\n" + files_js() + "\n" +
             "".join(strip_module((SRC / "app" / "web" / "card_samples" / f).read_text(encoding="utf-8")) + "\n"
                     for f in ("csp.js", "sfz.js", "sf2.js", "instrument.js")) +
-            "\nconst DD4_LUT = " + dd4_lut() + ";\n")
+            "\nconst DD4_LUT = null;\n")                 # (the old format's table: the packer needs none now)
 
 
 def card_js(*parts):

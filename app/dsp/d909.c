@@ -346,38 +346,23 @@ static inline float d9s_at(const uint8_t *blk, uint32_t i)   /* sample i, -1 .. 
     return (float)((int32_t)(c & 31u) - 16) * d9s_step[b[0] & 31u];
 }
 #if FM1B_SD
-/* a packed sample (DDPCM 4-bit, mono, as the card store keeps it: base/lib/cards cstream.h): blocks of 32 samples, 18
- * bytes each, 28 to a 512-byte sector. Decoded forward, a sample at a time: the voice keeps the last two */
-extern const int16_t cs_dd4_lut[64][16];
-static inline const uint8_t *d9d_block(const uint8_t *p, uint32_t i) { return p + i / 896u * 512u + (i % 896u >> 5) * 18u; }
+#include "cards/cdd.h"
+/* a packed sample (mono, as the card store keeps it: base/lib/cards cdd.h): units of 128 samples, 7 to a 512-byte
+ * sector. Decoded forward, a sample at a time: the voice keeps the last three */
 static void d9d_to(d909_t *v, uint32_t i)            /* the decoder at sample i: s1 it, pv the one before (i > 0) */
 {
     uint32_t k = v->smp.dk;
-    if (i < k || i - k > 64u) {                     /* (back, or far: from the block before i) */
-        k = (i ? i - 1u : 0u) & ~31u;
-        const uint8_t *b = d9d_block(v->smp.blk, k);
-        v->smp.s1 = v->smp.pv = (int16_t)(b[0] | b[1] << 8);
+    int h[3] = {v->smp.s1, v->smp.pv, v->smp.s3};
+    if (i < k || i - k > 128u) {                    /* (back, or far: from the start of the unit before i) */
+        k = (i ? i - 1u : 0u) / 128u * 128u;
+        cdd_mono_next(v->smp.blk, k, h);
     }
-    int s1 = v->smp.s1, pv = v->smp.pv;
-    while (k < i) {
-        k++;
-        const uint8_t *b = d9d_block(v->smp.blk, k);
-        if (!(k & 31u)) {                                /* a block's first sample: as it is kept */
-            pv = s1;
-            s1 = (int16_t)(b[0] | b[1] << 8);
-            continue;
-        }
-        const uint32_t q = k & 31u;
-        const int code = q == 1u ? b[2] & 15 : q & 1u ? b[2 + (q >> 1)] & 15 : b[2 + (q >> 1)] >> 4;
-        const int s2 = q == 1u ? s1 : pv;
-        const int p = b[2] >> 4 & 1 ? 2 * s1 - s2 : s1;
-        int y = p + cs_dd4_lut[((b[0] << 3) & 0x38) | (b[2] >> 5)][code];
-        pv = s1;
-        s1 = y > 32767 ? 32767 : y < -32768 ? -32768 : y;
-    }
+    while (k < i)
+        cdd_mono_next(v->smp.blk, ++k, h);
     v->smp.dk = k;
-    v->smp.s1 = (int16_t)s1;
-    v->smp.pv = (int16_t)pv;
+    v->smp.s1 = (int16_t)h[0];
+    v->smp.pv = (int16_t)h[1];
+    v->smp.s3 = (int16_t)h[2];
 }
 static inline float d9v_at(d909_t *v, uint32_t i)    /* sample i, -1 .. 1 */
 {

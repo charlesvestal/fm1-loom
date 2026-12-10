@@ -53,11 +53,8 @@ def cymbals():
     here = Path(__file__).resolve().parent
     cards = here.parent / "base" / "lib" / "cards"
     with tempfile.TemporaryDirectory() as d:
-        src = (cards / "cstream.c").read_text()
-        lut = re.search(r"cs_dd4_lut\[64\]\[16\] = \{(.*?)\n\};", src, re.S).group(1)
-        Path(d, "lut.inc").write_text(lut)
         exe = Path(d, "pack_csp")
-        subprocess.run(["cc", "-O2", "-I", d, "-I", str(cards), "-o", str(exe), str(here / "pack_csp.c")], check=True)
+        subprocess.run(["cc", "-O2", "-I", str(cards), "-o", str(exe), str(here / "pack_csp.c")], check=True)
         out = []
         for n in CYMBALS:
             x = gen_909res.read16(gen_909res.SRC / f"{n}.wav")

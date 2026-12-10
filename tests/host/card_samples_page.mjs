@@ -290,7 +290,7 @@ const packed = await page.evaluate(async () => {
   const f = await (await d.getFileHandle("pad.csp")).getFile();
   return Array.from(new Uint8Array(await f.slice(0, 8).arrayBuffer()));
 });
-check("the drive's long file packed: pad.csp, CSP1 DD4", packed[0] === 0x43 && packed[3] === 0x31 && packed[4] === 3, packed);
+check("the drive's long file packed: pad.csp, CSP1", packed[0] === 0x43 && packed[3] === 0x31 && packed[4] === 3, packed);
 await page.locator("#pick").setInputFiles([join(OUT, "pad.wav")]);
 await page.waitForFunction(() => /^Copied \d+ of 1/.test(document.querySelector("#copying").textContent) && !document.querySelector("#connect").disabled, null, { timeout: 60000 });
 check("copied again: it said pad.csp was there and would be replaced", /1 of them is already there and will be replaced/.test(asked[asked.length - 1]), asked.slice(-1));

@@ -17,8 +17,7 @@ const val = (f) => { const i = a.indexOf(f); if (i < 0) return null; const v = a
 const list = flag("--list"), mono = flag("--mono"), trim = flag("--trim-start"), melodic = flag("--melodic"), pick = val("--presets");
 const [file, dst] = a;
 if (!file || (!list && !dst)) { console.log(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 7).join("\n")); process.exit(2); }
-const src = readFileSync(join(ROOT, "base/lib/cards/cstream.c"), "utf8"), t = src.slice(src.indexOf("cs_dd4_lut[64][16] = {"));
-const lut = t.slice(t.indexOf("{") + 1, t.indexOf("};")).replace(/\/\/[^\n]*/g, "").match(/-?\d+/g).map(Number);
+const lut = null;                                    // (the old packed format's table: none now)
 const sf = parseSf2(new Uint8Array(readFileSync(file)));
 const ps = sf.presets.map((p, i) => ({ ...p, i })).filter((p) => p.regions.length);
 if (list) { for (const p of ps) console.log(`${p.i} ${p.bank}:${p.program} ${p.name} (${p.regions.length} regions)`); process.exit(0); }

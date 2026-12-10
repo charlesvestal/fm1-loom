@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-// fm1-base's packed card file (CSP1, DDPCM 4-bit: base/lib/cards card.c cs_pack_begin / cs_pack_step, dd4enc.c) made in
+// fm1-base's packed card file (CSP1, cdd.h's 4-bit DPCM: base/lib/cards card.c cs_pack_begin / cs_pack_step, dd4enc.c) made in
 // the browser, so a long sample goes to the card packed and the FM-1 plays it at once (no packing on the device). The
 // same as the FM-1's, byte for byte (tests/host/csp_test.mjs checks it against tools/pack_csp.c's encoder):
 //   parseWav(bytes)       the WAV as card.c cs_wav_parse reads it: { ch, rate, frames, fmt, data, bpf, root, ls, le,
 //                         ncut, cut } or null (not one the FM-1 plays)
 //   int16Frames(b, w)     its frames as int16, channels interleaved (card.c cs_conv)
-//   packCsp(bytes, lut)   the CSP1 file (Uint8Array), or null; lut: cstream.c cs_dd4_lut, 64 x 16 numbers in order
-//   packFrames(x, w, lut) int16 frames packed as a CSP1 file: w { ch, rate, frames, root, ls, le }
-//   unpackCsp(bytes, lut) a CSP1 file decoded as the FM-1 plays it (card.c dd_sector): { rate, ch, x: Int16Array } or null
+//   packCsp(bytes)        the CSP1 file (Uint8Array), or null (a second argument, the old format's table, not read)
+//   packFrames(x, w)      int16 frames packed as a CSP1 file: w { ch, rate, frames, root, ls, le }
+//   unpackCsp(bytes)      a CSP1 file decoded as the FM-1 plays it (card.c dd_sector): { rate, ch, x: Int16Array } or null
 
 const CS_U8 = 1, CS_S16 = 2, CS_S24 = 3, CS_S32 = 4, CS_F32 = 5;
 const CS_NCUT = 32, CS_CUT_MIN = 64, CSP_DD4 = 3;
@@ -110,83 +110,84 @@ export function int16Frames(b, w) {
   return x;
 }
 
-// ---- DDPCM 4-bit (dd4enc.c), its float sums in single precision as C's
+// ---- the packed format (fm1-base cdd.h, dd4enc.c), integers only as the FM-1's
 const c16 = (v) => (v > 32767 ? 32767 : v < -32768 ? -32768 : v);
-const F = Math.fround;
-function ddTry(L, x, map, pr, o, lim, tie) {
-  const m = L[map], s = x[0], st = ((s >> 3) << 3) | (map >> 3);
-  let bst = st;
-  for (let k = -8; k <= 8; k += 16) {
-    const v = st + k;
-    if (v >= -32768 && v <= 32767 && Math.abs(v - s) < Math.abs(bst - s)) bst = v;
+const UK = (ch) => (ch === 1 ? 4 : 7), UF = (ch) => 32 * UK(ch), UB = (ch) => 5 + 17 * UK(ch);
+const MANT = [256, 304, 362, 431];
+const step = (k) => MANT[k & 3] << (k >> 2);
+const pred = (pr, s1, s2, s3) => c16(pr === 0 ? s1 : pr === 1 ? 2 * s1 - s2 : 3 * (s1 - s2) + s3);
+const EMAX = 2047, NEAR = [0, -1, 1, -2, -3];
+function cddTry(v, i0, h, pr, k, q, h2, lim) {
+  const st = step(k), half = st >> 1;
+  let s1 = h[0], s2 = h[1], s3 = h[2], err = 0;
+  for (let i = i0; i < 32; i++) {
+    const p = pred(pr, s1, s2, s3), d = v[i] - p, a = (d < 0 ? -d : d) * 256;
+    let c = Math.floor((a + half) / st);
+    if (d < 0) c = c > 8 ? -8 : -c;
+    else if (c > 7) c = 7;
+    const y = c16(p + ((c * st) >> 8));
+    let e = v[i] - y;
+    e = e < -EMAX ? -EMAX : e > EMAX ? EMAX : e;
+    err += e * e;
+    if (err >= lim) return err;
+    q[i] = c;
+    s3 = s2; s2 = s1; s1 = y;
   }
-  let err = F(F(bst - s) * F(bst - s));
-  o.fill(0, 0, 18);
-  o[0] = bst & 0xFF;
-  o[1] = (bst >> 8) & 0xFF;
-  o[2] = ((map & 7) << 5) | (pr << 4);
-  let s1 = bst, s2 = bst;
-  for (let k = 1; k < 32; k++) {
-    const p = pr ? 2 * s1 - s2 : s1, d = x[k] - p, a = d < 0 ? -d : d;
-    let c = 0;
-    if (m[4] <= a) c = 4;
-    if (m[c + 2] <= a) c += 2;
-    if (m[c + 1] <= a) c += 1;
-    if (c < 7 && m[c + 1] - a < a - m[c]) c++;
-    if (d < 0) c += 8;
-    const r = c16(p + m[c]), e = x[k] - r;
-    err = F(err + F(F(e) * F(e)));
-    if (err > lim || (err === lim && !tie)) return err;
-    s2 = s1;
-    s1 = r;
-    if (k === 1) o[2] |= c;
-    else o[3 + ((k - 2) >> 1)] |= (k - 2) & 1 ? c : c << 4;
-  }
+  h2[0] = s1; h2[1] = s2; h2[2] = s3;
   return err;
 }
-function ddNearest(L, mx) {
-  let lo = 0, hi = 64;
-  while (lo < hi) {
-    const m = (lo + hi) >> 1;
-    if (L[m][7] < mx) lo = m + 1;
-    else hi = m;
+// one channel's unit: x[at], x[at + stride] .. into o at u (zeroed)
+function cddUnit(x, at, stride, uk, o, u) {
+  const v = new Int16Array(32), q = new Int8Array(32), bq = new Int8Array(32), h2 = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    const s = x[at + i * stride];
+    o[u + 2 * i] = s & 0xFF;
+    o[u + 2 * i + 1] = (s >> 8) & 0xFF;
   }
-  if (lo === 64) return 63;
-  if (lo === 0) return 0;
-  return L[lo][7] - mx < mx - L[lo - 1][7] ? lo : lo - 1;
-}
-function ddEnc(L, x, o, at) {
-  const t = new Uint8Array(18), m0 = [0, 0];
-  let bk = 1 << 30, best = F(3.4e38);
-  for (let pr = 0; pr < 2; pr++) {
-    let mx = 0;
-    for (let k = 1; k < 32; k++) {
-      const d = x[k] - (pr && k >= 2 ? 2 * x[k - 1] - x[k - 2] : x[k - 1]), a = d < 0 ? -d : d;
-      if (a > mx) mx = a;
-    }
-    m0[pr] = ddNearest(L, mx);
-  }
-  for (let pass = 0; pass < 2; pass++)
-    for (let pr = 0; pr < 2; pr++)
-      for (let m = m0[pr] - 6 < 0 ? 0 : m0[pr] - 6; m <= m0[pr] + 1 && m < 64; m++) {
-        if ((m === m0[pr]) !== !pass) continue;
-        const key = pr * 64 + m, e = ddTry(L, x, m, pr, t, best, key < bk);
-        if (e < best || (e === best && key < bk)) {
-          best = e;
-          bk = key;
-          o.set(t, at);
+  const h = [x[at + 2 * stride], x[at + stride], x[at]];
+  for (let b = 0; b < uk; b++) {
+    const i0 = b ? 0 : 3;
+    let best = 0xFFFFFFFF, bk = 0, bp = 0;
+    const bh = [h[0], h[1], h[2]];
+    for (let i = 0; i < 32; i++) v[i] = x[at + (b * 32 + i) * stride];
+    bq.fill(0);
+    for (let pr = 0; pr < 3; pr++) {
+      let mx = 0, s1 = h[0], s2 = h[1], s3 = h[2];
+      for (let i = i0; i < 32; i++) {
+        const d = v[i] - pred(pr, s1, s2, s3), a = d < 0 ? -d : d;
+        if (a > mx) mx = a;
+        s3 = s2; s2 = s1; s1 = v[i];
+      }
+      let k0 = 0;
+      while (k0 < 63 && step(k0) * 15 < mx * 512) k0++;
+      for (const t of NEAR) {
+        const k = k0 + t;
+        if (k < 0 || k > 63) continue;
+        const e = cddTry(v, i0, h, pr, k, q, h2, best);
+        if (e < best) {
+          best = e; bk = k; bp = pr;
+          bh[0] = h2[0]; bh[1] = h2[1]; bh[2] = h2[2];
+          for (let i = i0; i < 32; i++) bq[i] = q[i];
         }
       }
-}
-// frames x[0 .. n) (ch interleaved) as one 512-byte sector (cs_dd_put)
-function ddPut(L, x, n, ch, o) {
-  const blk = new Int16Array(32);
-  o.fill(0);
-  for (let j = 0; j < fpsOf(ch); j += 32)
-    for (let c = 0; c < ch; c++) {
-      for (let k = 0; k < 32; k++) blk[k] = j + k < n ? x[(j + k) * ch + c] : 0;
-      ddEnc(L, blk, o, ((j >> 5) * ch + c) * 18);
     }
+    o[u + 6 + b] = bk | (bp << 6);
+    for (let i = i0; i < 32; i++) {
+      const nb = b ? 29 + 32 * (b - 1) + i : i - 3, c = u + 6 + uk + (nb >> 1);
+      o[c] |= nb & 1 ? bq[i] & 15 : (bq[i] & 15) << 4;
+    }
+    h[0] = bh[0]; h[1] = bh[1]; h[2] = bh[2];
+  }
+}
+const unitOff = (j, ch, c) => (Math.floor(j / UF(ch)) * ch + c) * UB(ch);
+// frames x[0 .. n) (ch interleaved) as one 512-byte sector (cs_dd_put)
+function ddPut(x, n, ch, o) {
+  const uf = UF(ch), w = new Int16Array(uf * ch);
+  o.fill(0);
+  for (let j = 0; j < fpsOf(ch); j += uf) {
+    for (let k = 0; k < uf * ch; k++) w[k] = j + Math.floor(k / ch) < n ? x[j * ch + k] : 0;
+    for (let c = 0; c < ch; c++) cddUnit(w, c, ch, UK(ch), o, unitOff(j, ch, c));
+  }
 }
 
 export function packCsp(bytes, lut, onPart) {
@@ -197,14 +198,13 @@ export function packCsp(bytes, lut, onPart) {
 // frames already as int16 (channels interleaved) packed: w { ch, rate, frames, root, ls, le, ncut, cut } (ls = le: no
 // loop; ncut 0: no slice points)
 export function packFrames(x, w, lut, onPart) {
-  const L = [];
-  for (let i = 0; i < 64; i++) L.push(lut.slice(i * 16, i * 16 + 16));
   const per = fpsOf(w.ch), nsec = Math.ceil(w.frames / per), out = new Uint8Array(512 * (nsec + 1));
   const h = out.subarray(0, 512), put32 = (o, v) => { for (let i = 0; i < 4; i++) h[o + i] = (v >>> (8 * i)) & 0xFF; };
   h.set([0x43, 0x53, 0x50, 0x31]);                  // "CSP1"
   h[4] = CSP_DD4;
   h[5] = w.ch;
   h[6] = w.root;
+  h[7] = 1;                                          // (the format's version)
   put32(8, w.rate);
   put32(12, w.frames);
   put32(16, w.ls);
@@ -213,40 +213,47 @@ export function packFrames(x, w, lut, onPart) {
   if (w.cut) h.set(w.cut, 25);
   for (let s = 0; s < nsec; s++) {
     const f0 = s * per, n = Math.min(per, w.frames - f0);
-    ddPut(L, x.subarray(f0 * w.ch, (f0 + n) * w.ch), n, w.ch, out.subarray(512 * (s + 1), 512 * (s + 2)));
+    ddPut(x.subarray(f0 * w.ch, (f0 + n) * w.ch), n, w.ch, out.subarray(512 * (s + 1), 512 * (s + 2)));
     if (onPart && !(s & 63)) onPart(s, nsec);
   }
   return out;
 }
 
-// ---- the decoder (card.c dd_block, dd_sector): what the FM-1 plays
-function ddBlock(L, b, at, o, oat, stride) {
-  let s1 = (b[at] | (b[at + 1] << 8)) << 16 >> 16, s2 = s1;
-  const m = L[((s1 << 3) & 0x38) | (b[at + 2] >> 5)], pr = (b[at + 2] >> 4) & 1;
-  o[oat] = s1;
-  for (let k = 1; k < 32; k++) {
-    const jj = k - 2, code = k === 1 ? b[at + 2] & 15 : jj & 1 ? b[at + 3 + (jj >> 1)] & 15 : b[at + 3 + (jj >> 1)] >> 4;
-    const p = pr ? 2 * s1 - s2 : s1;
-    s2 = s1;
-    s1 = c16(p + m[code]);
-    o[oat + k * stride] = s1;
+// ---- the decoder (cdd.h, card.c dd_sector): what the FM-1 plays
+// block b of the unit at u (uk blocks) into o[oat + k * stride]; h the three before it, updated
+function cddBlock(bytes, u, uk, b, h, o, oat, stride) {
+  const hd = bytes[u + 6 + b], st = step(hd & 63), pr = hd >> 6;
+  let s1 = h[0], s2 = h[1], s3 = h[2], i = 0;
+  if (b === 0) {
+    s3 = ((bytes[u] | (bytes[u + 1] << 8)) << 16) >> 16;
+    s2 = ((bytes[u + 2] | (bytes[u + 3] << 8)) << 16) >> 16;
+    s1 = ((bytes[u + 4] | (bytes[u + 5] << 8)) << 16) >> 16;
+    o[oat] = s3; o[oat + stride] = s2; o[oat + 2 * stride] = s1;
+    i = 3;
   }
+  for (; i < 32; i++) {
+    const n = b ? 29 + 32 * (b - 1) + i : i - 3, v = bytes[u + 6 + uk + (n >> 1)];
+    const q = (((n & 1 ? v << 4 : v) & 0xF0) << 24) >> 28;
+    const y = c16(pred(pr, s1, s2, s3) + ((q * st) >> 8));
+    s3 = s2; s2 = s1; s1 = y;
+    o[oat + i * stride] = y;
+  }
+  h[0] = s1; h[1] = s2; h[2] = s3;
 }
-export function unpackCsp(bytes, lut) {
-  if (bytes.length < 1024 || tag(bytes, 0) !== "CSP1" || bytes[4] !== CSP_DD4) return null;
+export function unpackCsp(bytes) {
+  if (bytes.length < 1024 || tag(bytes, 0) !== "CSP1" || bytes[4] !== CSP_DD4 || bytes[7] !== 1) return null;
   const ch = bytes[5], rate = le32(bytes, 8), frames = le32(bytes, 12), per = fpsOf(ch);
   if (ch < 1 || ch > 2 || !rate || !frames) return null;
-  const L = [];
-  for (let i = 0; i < 64; i++) L.push(lut.slice(i * 16, i * 16 + 16));
-  const x = new Int16Array(frames * ch), blk = new Int16Array(64);
+  const x = new Int16Array(frames * ch), uk = UK(ch), uf = UF(ch), h = [0, 0, 0];
   for (let f0 = 0; f0 < frames; f0 += per) {
     const sec = 512 * (1 + f0 / per);
     if (sec + 512 > bytes.length) break;
-    for (let j = 0; j < per && f0 + j < frames; j += 32) {
-      for (let c = 0; c < ch; c++) ddBlock(L, bytes, sec + ((j >> 5) * ch + c) * 18, blk, c, ch);
-      for (let k = 0; k < 32 && f0 + j + k < frames; k++)
-        for (let c = 0; c < ch; c++) x[(f0 + j + k) * ch + c] = blk[k * ch + c];
-    }
+    for (let j = 0; j < per && f0 + j < frames; j += uf)
+      for (let c = 0; c < ch; c++) {
+        const u = sec + unitOff(j, ch, c), t = new Int16Array(uf);
+        for (let b = 0; b < uk; b++) cddBlock(bytes, u, uk, b, h, t, 32 * b, 1);
+        for (let k = 0; k < uf && f0 + j + k < frames; k++) x[(f0 + j + k) * ch + c] = t[k];
+      }
   }
   return { rate, ch, x };
 }

@@ -215,7 +215,7 @@ static void lc_quick(const cs_ent_t *e)
         if (s->fmt == CS_DD4) {
             if (got == 512u)
                 for (uint32_t j = 0; j + 32u <= s->fps; j += 32u) {
-                    cs_dd4_block(sec, j, s->ch, blk);
+                    cs_dd4_block(sec, j, s->ch, blk, j ? blk : 0);   /* (on from the block before) */
                     for (int i = 0; i < 64; i++) {
                         lo = blk[i] < lo ? blk[i] : lo;
                         hi = blk[i] > hi ? blk[i] : hi;

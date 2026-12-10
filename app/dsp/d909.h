@@ -73,9 +73,9 @@ typedef struct {
         struct {                      /* the sampler (9W9's render_sampler): its sample's blocks, read in place */
             const uint8_t *blk;
             uint32_t len, pos, frac, inc, incf;
-            uint32_t dk;              /* (a packed sample, d909_card_get's: the sample s1 is, pv the one before it) */
-            int16_t s1, pv;
-            uint8_t dd;               /* 1: blk is a packed sample (DDPCM 4-bit), not the region's blocks */
+            uint32_t dk;              /* (a packed sample, d909_card_get's: the sample s1 is, pv and s3 the two before) */
+            int16_t s1, pv, s3;
+            uint8_t dd;               /* 1: blk is a packed sample (fm1-base cdd.h), not the region's blocks */
             d9_env_t out;
             float pre;                /* into the shape: 1 + drive / 2 */
         } smp;

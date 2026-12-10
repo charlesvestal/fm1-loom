@@ -269,10 +269,15 @@ void smp_fill(smp_cache_t *c, const smp_t *s, int32_t w)
                                                        * past it: a short one is there whole, cstore.c) */
         const cs_ent_t *e = (const cs_ent_t *)(const void *)s->adp2;
         cs_stream_t *st = c->st ? &smp_cs[c->st - 1] : 0;
-        if (st && st->src == &e->src && st->le == CS_NO_LOOP)
+        if (st && st->src == &e->src && st->le == CS_NO_LOOP) {
             cs_win(st, (uint32_t)w, c->b);
-        else
-            cs_head_win(&e->src, cs_ent_head(e), e->head_n < s->n ? e->head_n : s->n, (uint32_t)w, c->b);
+            c->idx = 0;                              /* (its frames not the head's: may be held or faded) */
+        } else
+        {                                            /* (the window before, from the head too: carried on from) */
+            const int on = c->s == s && c->w + (int32_t)SMP_WIN == w && c->idx == 1u;
+            cs_head_win(&e->src, cs_ent_head(e), e->head_n < s->n ? e->head_n : s->n, (uint32_t)w, c->b, on ? c->b : 0);
+            c->idx = 1;
+        }
         c->w = w;
         c->s = s;
         return;
