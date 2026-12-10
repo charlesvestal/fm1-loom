@@ -171,6 +171,14 @@ had a catch: a track holds 6 voices (NVOICE_TRK), so more keys stole voices. Mea
 9 stereo ADPCM voices are clean. At 11 the render's share leaves the main loop too little time (its pumps fall) and
 the pool has room for 11 rings at most. The 16-bit figures above (6 clean) also hit the 6-voice limit: to measure again.
 
+**A packed format of our own in place of DD4** (2026-12-10). DD4 began every block of 32 afresh, so its step had to
+cover the jump at a block's start: a tone at the block rate (1378 Hz, +8 dB over its noise) and hiss in quiet tails.
+fm1-base's `cdd.h` carries the prediction from block to block within a unit (3 samples whole, then blocks with a step
+and one of three predictors), at the same size: an electric piano note 78 dB (DD4 57), its tail exact; a Rhodes 76 dB
+(59). The sectors hold the same frames as before (896 mono, 448 stereo), so the rest of this page holds. Tried and
+dropped: 6-bit codes (67 dB, 1.4 times the bytes), mid/side with a thinned side channel, QOA (its own noise floor),
+WavPack (too slow to decode for 14 voices). Not yet measured on the FM-1: the decoder's time a frame.
+
 **DD4 in place of IMA ADPCM** (2026-12-05). Compared on the computer in our sector layout (stereo 44.1 kHz; SNR in dB;
 the user's Roam keys and pads, the schwung breakbeat samples, synthetic decay, fade and noise):
 

@@ -961,6 +961,34 @@ A long sample's picture fills in a few seconds after you pick it.
 A few things take a moment. Right after you switch a sample to reverse, its first note may start a little late. A
 long 16-bit WAV plays once its packed copy is made, which the screen shows as "preparing".
 
+### Instruments on the card (LOOM-8 card)
+
+Use the **multi** engine to play a multisampled instrument from the card, such as a piano sampled note by note. An
+instrument is an SFZ file and its samples, anywhere in the card's /samples folder. Each note plays the sample its key
+and velocity fall on, with the instrument's loops, round robins and release samples.
+
+To choose an instrument, press **SEL** on the Engine page. The list shows the card's folders and instruments, and it
+holds as many as the card does. Turn **inst** to step through the instruments in the same folder as the one you have.
+The Engine page shows the instrument's name. While its samples load, it shows "loading" and how many are in. A note
+whose sample is still loading plays the nearest one that is in. A project holds up to 8 instruments, and they share
+48 samples on the FM-1 at a time.
+
+The other knobs are **vel**, **tune** and **mod**. **vel** at 0 plays each note at the velocity you play it. Turn it
+up to play every note at one velocity. **tune** moves the instrument up to 50 cents either way. **mod** works like a
+mod wheel (MIDI CC 1) for instruments that use one. Picking an instrument also sets the track's envelope from the
+instrument's own. A multi track plays up to 10 notes at once.
+
+Use the card samples page's Instruments section to add instruments. Drop an SFZ folder or an SF2 SoundFont on it, and
+choose which of the SoundFont's instruments you want. The page writes each instrument flat for the FM-1: layers that
+sound together on one key are mixed into one sample, each at its own pitch, and everything is packed. Mono is the
+default, because a stereo note reads twice as much from the card. You can also copy an SFZ folder to /samples
+yourself. LOOM-8 plays it as it is, but an instrument that stacks layers on one key then plays one of them, and its
+samples read four times as much from the card as packed ones.
+
+How many card notes play at once depends on the card and on your effects. The Voices page, the last page of **GLO**,
+shows the card notes sounding and the notes cut, and why each was cut. Card notes share memory with the delays and
+reverbs: in a project with several of them, a sixth held note may cut the oldest.
+
 ### MIDI
 
 Use the **midi** engine to play an outside synth instead of one of LOOM-8's own sounds. The track makes no sound
