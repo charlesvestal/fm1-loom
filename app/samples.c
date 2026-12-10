@@ -23,6 +23,7 @@
  *                                       samples page reads a bank back to keep it as it is: app/web/samples/); rc 1
  *                                       offset, 4 the bank being written (no data)
  *   PING       25                    -> 0
+ *   (PROF, SOUND and the card build's tests: development builds only, diag.h LOOM_DIAG; a release does not answer)
  *   PROF       26 part               -> part, count, then count 32-bit values (5 bytes each, 7 bits, low first): the
  *                                       profiler's running totals (tools/perf_read.py takes differences). part 0:
  *                                       the clock, the frames, engine.h's stages, the slowest block's stages, the
@@ -258,6 +259,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
     case SB_PING:
         rp_byte(0);
         break;
+#if LOOM_DIAG                                         /* (development builds only: diag.h) */
     case SB_PROF: {
         uint32_t part = na ? a[0] & 63u : 0u, v[2 + 2 * ENG_PROF_N + 7], nv = 0;
         _Static_assert(2 * ENG_PD_N <= 2 + 2 * ENG_PROF_N + 7, "part 6 fits the reply's values");
@@ -277,8 +279,8 @@ static int smp_frame(const uint8_t *p, uint32_t n)
             v[nv++] = plat_xruns();
             v[nv++] = synth_load_steals;
         } else if (part == 1u) {
-            for (i = 0; i < 2u * (NENGINE + 1u); i++)
-                v[nv++] = synth_prof[i / (NENGINE + 1u)][i % (NENGINE + 1u)];
+            for (i = 0; i < 2u * SY_NPROF; i++)
+                v[nv++] = synth_prof[i / SY_NPROF][i % SY_NPROF];
             for (i = 0; i < 3u; i++)
                 v[nv++] = synth_vworst[i];
             if (na && (a[0] & 64u))
@@ -329,6 +331,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         rp_text(PRESETS[k].name, SMP_NAME);
         break;
     }
+#endif
     case SB_KPUT: {
         uint8_t b[KIT_LEN];
         const uint32_t k = na ? a[0] : 127u, fmt = na > 2u ? rp_arg(a + 1, 2) : 0u;
@@ -369,7 +372,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         rp_pack(img, KIT_LEN);
         break;
     }
-#if LOOM_CARD
+#if LOOM_CARD && LOOM_DIAG
     /* the card build's tests on the FM-1 (tools/card_stat.py): a track's parameter set (track, parameter (two groups),
      * value: the simulator's "param"), the card's counts (cs_stat; argument bit 64 zeroes them after). Samples come
      * from the card's folder (clib.c), not loaded over USB */
@@ -433,6 +436,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         break;
     }
     case SB_CSTAT: {
+        extern volatile uint32_t cs_held_frames;
         efx_mask_t m = {0};
         uint32_t noring = 0, used = 0;
         synth_cs_mark(&m);
@@ -463,7 +467,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
                               pr[1], pr[2], pr[3], pr[4], pr[5], pr[6], pr[7],
                               (uint32_t)jobs[4], (uint32_t)jobs[5], (uint32_t)jobs[6], (uint32_t)jobs[7],
                               plat_flash_held(), ua.in_packets, ua.in_underruns, ua.in_overruns, ua.in_missed,
-                              ua.in_stalls, ua.in_alt};
+                              ua.in_stalls, ua.in_alt, (uint32_t)(cse_load_rc() + 1000), cs_held_frames};
         rp_byte(sizeof v / sizeof v[0]);
         for (i = 0; i < sizeof v / sizeof v[0]; i++)
             rp_num(v[i], 5);

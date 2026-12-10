@@ -14,6 +14,8 @@ REVIEWED = {
     "app/cuts.c": {"engine_cuts_room": 1},                       # (a count)
     "app/lcard.c": {"app_card_used": 1},                              # (a track's locks of a sample knob: trk < NTRK and param
                                                                  # < NTP, never cuts (trk past NTRK, param LANE_CUT); lib.xy)
+    "app/lmulti.c": {"ms_used_but": 1},                       # (a track's locks of its instrument knob: trk < NTRK and
+                                                                 # param TP_E1, never cuts; multi.xy)
     "app/host.c": {"steps_print": 1, "app_host_cmd": 1,           # (upgrade9, before the clamp)
                    "song_cmd": 3},                                # (rawlane's free place, lanefill)
     "app/pages.c": {"mv_take": 1, "hits_gc": 1},

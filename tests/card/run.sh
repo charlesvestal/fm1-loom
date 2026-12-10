@@ -105,6 +105,18 @@ make_image.wav('build/card/long10.wav', 44100, 2, 16, 441000, (220.0, 330.0))"
 app/build/host/loom-card_host tests/card/frag.xy build/card > build/card/frag.txt 2>&1 || { cat build/card/frag.txt; exit 1; }
 if grep -q FAIL build/card/frag.txt; then grep FAIL build/card/frag.txt; exit 1; fi
 grep -c "  ok" build/card/frag.txt | sed "s/^/frag.xy: /; s/$/ checks ok/"
+# the multisample engine: an .sfz's regions as lean card numbers, each note its region at its pitch (tests/card/multi.xy)
+"$PY" tests/card/make_image.py build/gen/card.img --multi
+app/build/host/loom-card_host tests/card/multi.xy build/card > build/card/multi.txt 2>&1 || { cat build/card/multi.txt; exit 1; }
+if grep -q FAIL build/card/multi.txt; then grep FAIL build/card/multi.txt; exit 1; fi
+grep -c "  ok" build/card/multi.txt | sed "s/^/multi.xy: /; s/$/ checks ok/"
+"$PY" tests/card/check_multi.py build/card
+# region kinds: round robins, an offset, a release region, velocity layers too many to keep (tests/card/multi2.xy)
+"$PY" tests/card/make_image.py build/gen/card.img --multi
+app/build/host/loom-card_host tests/card/multi2.xy build/card > build/card/multi2.txt 2>&1 || { cat build/card/multi2.txt; exit 1; }
+if grep -q FAIL build/card/multi2.txt; then grep FAIL build/card/multi2.txt; exit 1; fi
+grep -c "  ok" build/card/multi2.txt | sed "s/^/multi2.xy: /; s/$/ checks ok/"
+"$PY" tests/card/check_multi2.py build/card
 # the card samples page in Chrome against this simulator (skipped without Playwright)
 if command -v node >/dev/null; then
     node tests/host/card_samples_page.mjs app/build/host/loom-card_host "$PY" > build/card/page.txt 2>&1 || { cat build/card/page.txt; exit 1; }

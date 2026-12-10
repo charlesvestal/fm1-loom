@@ -3397,7 +3397,7 @@ int main(void)
         }
     }
     for (e = 0; e < NENGINE; e++) {
-        if (!eg_synth(e))
+        if (!eg_synth(e) || e == EG_MULTI)       /* (multi: its sound a file on the card, no presets) */
             continue;
         int n = 0;
         for (k = 0; k < NPRESETS; k++)
@@ -3448,7 +3448,7 @@ int main(void)
     /* every engine, default sound */
     reset();
     for (e = 0; e < NENGINE; e++) {
-        if (!eg_synth(e))
+        if (!eg_synth(e) || e == EG_MULTI)       /* (multi: the card build's, tests/card/multi.xy) */
             continue;
         char what[64];
         sound_default(par[0], e);

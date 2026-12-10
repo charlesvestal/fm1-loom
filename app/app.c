@@ -190,7 +190,6 @@ void app_ui_init(void)                              /* boot; again after an upda
                                                      * a third of the main loop (six DD4 slices: 270 KB/s, short); 2 since 2026-12-08 */
 #endif
 uint32_t card_dry_start;                            /* dry frames in a start's first 100 ms (card_stat) */
-card_dry_t card_dry_log[8];                         /* the last dry starts (card_stat dry) */
 /* (measuring) main-loop passes past 50 ms: the gap, the part outside app_loop (screen, keys, the rest), and app_loop's
  * parts in the pass before (pump, cse_tick, lcard_fixed_tick, clib_tick), us; at ms */
 card_stall_t card_stall_log[4];
@@ -198,7 +197,10 @@ uint32_t card_stall_n;
 static uint32_t card_loop_part[4], card_loop_end, card_frame_us;
 uint32_t card_frames_drawn;                       /* (measuring: the screen frames drawn) */
 static uint8_t redraw_due;                         /* (a full redraw asked for while card samples sounded) */
+#if LOOM_DIAG
+card_dry_t card_dry_log[8];                         /* the last dry starts (card_stat dry; development builds) */
 uint32_t card_dry_n;
+#endif
 static uint32_t cs_frame_ms;                        /* the last frame's time, while streaming */
 #if FM1B_SD_CHECK
 /* a test build's check of the card's read stream (FM1B_SD_CHECK=1; tools/card_stat.py check): /samples/sdck.wav, each
@@ -301,9 +303,11 @@ void app_blit_gap(void)
     if (card_list[0] && plat_sd_state() == 1 && card_streaming() && cs_lead(card_list, NCS, CS_STRIP_LEAD) < 0.0f)
         cs_pump(card_list, NCS, 4u);
 }
-static void card_gap_pump(void)                  /* (in a flash erase's pauses: the streams' rings kept up) */
+static void card_gap_pump(void)                  /* (in a flash erase's or write's pauses: a stream short of frames kept
+                                                  * up; not at every pause: they come every 0.2 ms, and pumping each one
+                                                  * made a write of 1 KB take ~38 ms, the main loop held up, 2026-12-09) */
 {
-    if (plat_sd_state() == 1)
+    if (plat_sd_state() == 1 && card_streaming() && cs_lead(card_list, NCS, CS_STRIP_LEAD) < 0.0f)
         cs_pump(card_list, NCS, 2u);
 }
 void app_loop(void)
@@ -340,6 +344,7 @@ void app_loop(void)
                 card_dry_start += d - seen_dry[i];
             {                                       /* (every dry one logged: its track, where it read, how far the
                                                      * ring had come) */
+#if LOOM_DIAG
                 const cs_stream_t *c = &smp_cs[i];
                 const cs_src_t *sr = c->src;
                 card_dry_t *e = &card_dry_log[card_dry_n++ & 7u];
@@ -357,6 +362,7 @@ void app_loop(void)
                 e->hi = c->hi;
                 e->fps = (uint32_t)c->fps;
                 e->cap = c->cap;
+#endif
             }
             cs_stat.dry += d - seen_dry[i];
             seen_dry[i] = d;
@@ -419,15 +425,7 @@ void app_frame(void)
             for (int i = 0; i < NCS; i++)
                 list[i] = &smp_cs[i];
         const uint32_t now = plat_ms();
-        uint32_t every = CS_SCREEN_EVERY_MS;   /* (keys played as MIDI: the tick plays them at once, the streams
-                                                  * refilled between a frame's strips; slower while keys were played
-                                                  * until 2026-12-08) */
-        if (every < CS_SCREEN_SHARE * cs_frame_ms)
-            every = CS_SCREEN_SHARE * cs_frame_ms;
-        if (card_streaming() && now - drawn < every) {
-            ui_input_only();
-            return;
-        }
+        uint32_t every = CS_SCREEN_EVERY_MS;
         if (cs_lead(list, NCS, CS_SCREEN_LEAD) < 0.0f) {
             if (!off_since)
                 off_since = now | 1u;

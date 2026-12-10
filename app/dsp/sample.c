@@ -5,7 +5,8 @@
 #include "sample.h"
 #if FM1B_SD
 #include "cards/cstream.h"
-extern cs_stream_t smp_cs[];                 /* (synth.c: the voices' and the kits' streams) */
+extern cs_stream_t smp_cs[];
+int smp_card_loading(int i);                 /* (lcard.c: user slot i's file coming in) */
 #endif
 /* the factory set built in: the host simulator, the DSP tests and the emulator (no flash to fit); on the FM-1 its
  * rows are empty since 0.8 and play the bank's entries of the factory set (the installer puts them there). The card
@@ -32,7 +33,12 @@ static const int8_t IMA_IDX[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
 
 static smp_t fact[SMP_NFACT];
 static uint8_t fact_ready;
-static smp_t user[SMP_NENT];              /* the bank's entries, in its order */
+#if FM1B_SD
+#define SMP_NENT_RAM SMP_NUSER                /* (the card build: its slots only, no bank: 520 B of RAM) */
+#else
+#define SMP_NENT_RAM SMP_NENT
+#endif
+static smp_t user[SMP_NENT_RAM];          /* the bank's entries, in its order */
 static volatile uint8_t user_n;           /* how many */
 static uint8_t vis[SMP_NUSER];            /* user slot j -> its entry (the factory set's entries are no slots) */
 static volatile uint8_t vis_n;
@@ -154,6 +160,8 @@ const char *smp_name(int i)
 #if FM1B_SD
     if (i >= 0 && i < (int)vis_n && user[vis[i]].name[0])
         return user[vis[i]].name;
+    if (i >= 0 && i < SMP_NUSER && smp_card_loading(i))
+        return "loading";                     /* (its file coming in: not "no sample", 2026-12-09) */
     return i >= 0 && i < SMP_NUSER ? "no sample" : "-";
 #else
     return i >= 0 && i < SMP_NUSER ? empty_name[i] : "-";
@@ -277,7 +285,7 @@ void smp_fill(smp_cache_t *c, const smp_t *s, int32_t w)
         c->b[0] = c->b[SMP_WIN];
         ima_span(s, (uint32_t)w + 1u, n - 1u, &pred, &idx, c->b + 1);
     } else {                                         /* from the checkpoint before it */
-        uint32_t blk = s >= user && s < user + SMP_NENT ? user_blk : SMP_BLK;   /* (a user sample: its bank's) */
+        uint32_t blk = s >= user && s < user + SMP_NENT_RAM ? user_blk : SMP_BLK;   /* (a user sample: its bank's) */
         uint32_t ck = s->ck[(uint32_t)w / blk], skip = (uint32_t)w % blk;
         pred = (int16_t)(ck & 0xFFFFu);
         idx = (int32_t)(ck >> 16);
@@ -568,7 +576,7 @@ int smp_user_scan(void)
     user_blk = blk;                           /* (no user sample plays meanwhile: user_n is 0) */
     cnt = h[6];
     len = rd32(h + 8);
-    if (!cnt || cnt > SMP_NENT || len > SMP_BANK_SIZE - SMP_BANK_HDR)
+    if (!cnt || cnt > SMP_NENT_RAM || len > SMP_BANK_SIZE - SMP_BANK_HDR)
         return 0;
     if (smp_bank_crc(len, &crc) || crc != rd32(h + 12))
         return 0;

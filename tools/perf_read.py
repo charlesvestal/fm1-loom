@@ -85,6 +85,8 @@ def snap(port, reset_worst=True, detail=False):
     s = {"t": a[0], "frames": a[1], "stage": dict(zip(STAGES, a[2:2 + n])), "worst": dict(zip(STAGES, a[2 + n:2 + 2 * n]))}
     s.update(dict(zip(TRAIL, a[2 + 2 * n:])))
     e = ask(port, 1 | (64 if reset_worst else 0))
+    if len(e) == 2 * (len(ENGINES) + 1) + 3:   # (the card build: multi's slot before the chunks')
+        ENGINES[-1:] = ["multi", "chunk"]
     k = len(ENGINES)
     s["eng"] = [e[:k], e[k:2 * k]]
     s["vworst"] = e[2 * k:2 * k + 3]

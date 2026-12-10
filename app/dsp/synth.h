@@ -46,8 +46,40 @@
  * velocity ACID_ACCENT or more is accented; a note that starts while the last one is still held slides to it, and so
  * does a note with a glide (a step's glide trick, the arp's glide) after a short one: on the same pitch, a tie. */
 enum { EG_KNIT, EG_RAYON, EG_JACQUARD, EG_BELLOWS, EG_CANE, EG_VOILE, EG_SAMPLE, EG_SLICE, EG_DRUMLINE, EG_MIDI,
-       EG_ACID, EG_TULLE, EG_LACE, EG_TARTAN, NENGINE };                           /* (saved by number: PROJ_FORMAT 10 renumbered them; a new one
+       EG_ACID, EG_TULLE, EG_LACE, EG_TARTAN, EG_MULTI, NENGINE };                           /* (saved by number: PROJ_FORMAT 10 renumbered them; a new one
                                                       * goes last) */
+/* EG_MULTI (the card build, 2026-12-08): a multisample, an SFZ file on the card (app/lmulti.c, app/sfz.c). E1 the
+ * instrument (the project's MS_NINST, 1.., 0 none: its file's name; the knob goes through the card's .sfz files), E2
+ * velocity (0: the note's, else this one: which layer plays), E3 tune (+-50 cents about 64), E4 mod (the file's
+ * amplitude_oncc1, pitch_oncc1, cutoff_oncc1: as CC 1 at this value). Each note plays the region its key and velocity
+ * fall in (none: the nearest by key), at the region's root and tune, with its loop; each region a card number of its
+ * own (MS_NREG of them, lean: fm1-base cards CS_NLEAN), streamed as the sample engine's card samples */
+#define MS_VOICES 10                                 /* a multi track's notes at once (others: NVOICE_TRK) */
+#define MS_NINST 8                                   /* instruments a project */
+#ifndef MS_NREG
+#define MS_NREG 40                                   /* regions loaded at once, all instruments (card numbers) */
+#endif
+typedef struct {
+    const void *e;                                   /* its entry (fm1-base cards cs_ent_t), 0: silent (not loaded) */
+    uint8_t inst;                                    /* its instrument, 1..MS_NINST; 0: a free region */
+    uint8_t lokey, hikey, lovel, hivel, root;
+    uint8_t loop;                                    /* sfz.h SFZ_LOOP_* */
+    int8_t vol;                                      /* dB */
+    int16_t cents;                                   /* tune and transpose */
+    uint16_t offs;                                   /* frames into its sample it starts (offset; its start in flash
+                                                      * from there: fm1-base cse_load_bg_from) */
+    uint32_t ls, le;                                 /* the file's loop said in the .sfz (le 0xFFFFFFFF: the WAV's) */
+    uint8_t seq_len, seq_pos;                        /* a round robin: its turn of seq_len (1, 1: none) */
+    uint8_t rel;                                     /* 1: played when the key is let go (trigger=release) */
+    uint8_t rsv;
+} ms_reg_t;
+#define MS_REL_TAG 0x80000000u                       /* a release region's note (its tag; the seq's never have it) */
+typedef struct { int16_t amp, cc1_amp, cc1_pitch, cc1_cut, veltrack; uint16_t rr; } ms_inst_t;   /* (rr: its notes so far, the
+                                                     * round robins' turn) */   /* amplitude (%), the mod's (%,
+                                                     * cents), amp_veltrack (%: how much velocity moves the level) */
+extern ms_reg_t synth_ms[MS_NREG];                   /* the render's; the main loop writes them under plat_lock */
+extern ms_inst_t synth_ms_inst[MS_NINST];
+const char *ms_inst_name(int v);                     /* instrument v's name (app/lmulti.c; "-" none) */
 #define NACID 2
 #define ACID_ACCENT 112
 /* EG_TULLE (2026-11-23): grains of a sample of the bank. Its Engine page the playhead: E1 the sample, E2 position (where
@@ -314,7 +346,8 @@ enum { PK_NUM, PK_PCT, PK_BIP, PK_NAMES, PK_SEMI, PK_SWITCH, PK_MS, PK_HZ_SYNC, 
        PK_LAGMS,                                   /* 0..127 = 0..60 ms */
        PK_FADER,                                   /* a track's level: dB by tp_level_gain, 0 = "off" */
        PK_CENT,                                    /* cents about 64: "+12 ct" */
-       PK_LOWCUT };                                /* the low cut: 0 = "off", else 20 Hz .. 2 kHz */
+       PK_LOWCUT,                                  /* the low cut: 0 = "off", else 20 Hz .. 2 kHz */
+       PK_INST };                                  /* a multisample's instrument: its name (ms_inst_name) */
 typedef struct {
     const char *name;                 /* short, as on the knob row (<= 8 chars) */
     uint8_t lo, hi, def;
@@ -534,7 +567,14 @@ typedef struct {
 } synth_mod_t;
 extern volatile synth_mod_t synth_mod;
 void synth_load_hint(synth_t *s, uint32_t pct);              /* the last block's load, %: the note-start check */
-extern uint32_t synth_load_steals;                            /* notes that took a sounding voice by the load check */
+extern uint32_t synth_load_steals;
+enum { SC_TRACK, SC_ALL, SC_CARD, SC_RING };       /* (SC_RING: no room in the pool for its ring) */                  /* synth_notes_cut: a track's NVOICE_TRK, all NVOICE (or the load), the card's */
+extern volatile uint16_t synth_notes_cut[4];               /* notes cut for a new one, by what was full */
+#ifndef CS_CARD_BUDGET
+#define CS_CARD_BUDGET 14                            /* the card voices that may stream at once, in channels (synth.c) */
+#endif
+void synth_trk_notes(const synth_t *s, int trk, uint32_t m[4]);   /* the card build's: the keys track trk sounds */
+float synth_card_load(void);                         /* the card build: the card's load in channels (of CS_CARD_BUDGET) */                            /* notes that took a sounding voice by the load check */
 /* what voice vi costs to render, in rough units for the cores' split (engine.c split_at): 0 silent, 4 an
  * ordinary voice (bellows 5), knit 3 + its unison (+ 1 osc 2, + 1 sub or noise); the Braids engines by their model
  * (braids.h: 3 .. 8, cane's bell the most) */
@@ -544,7 +584,12 @@ extern volatile uint16_t synth_peak[NTRK];                     /* per track mete
  * units (engine.c sets it: plat_cycles; none, no timing), running totals (wrapping) for each half of the pool: [0] the
  * first core's voices, [1] the second core's; [.][NENGINE] every voice's control-rate work (voice_chunk) */
 extern uint32_t (*synth_clock)(void);
-extern volatile uint32_t synth_prof[2][NENGINE + 1];
+#if FM1B_SD
+#define SY_NPROF (NENGINE + 1)                       /* synth_prof's slots: each engine's, then the chunks' (SY_NPROF - 1) */
+#else
+#define SY_NPROF NENGINE                             /* (the standard build: multi never plays, its slot the chunks') */
+#endif
+extern volatile uint32_t synth_prof[2][SY_NPROF];
 extern volatile uint32_t synth_vworst[3];
 extern volatile uint32_t synth_vblk[NVOICE];
 extern volatile uint8_t synth_vinfo[NVOICE];

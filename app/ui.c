@@ -2984,6 +2984,8 @@ static void setup_knob(int k, int32_t e)
 }
 static void debug_knob(int k, int32_t e)         /* Debug: KNOB 1 the cores */
 {
+    if (!LOOM_DIAG)
+        return;
     if (k)
         return;
     proj.one_core = (uint8_t)(e > 0);
@@ -3314,7 +3316,27 @@ static void knob_clear(int k)
  * shown while the knob turns and taken into one of the project's slots once it rests (card_pick_tick) */
 #define CARD_PICK_MS 800u                         /* (a take holds the streams up ~0.6 s: only where the knob
                                                     * really stops, not each file it passes) */
-static struct { uint8_t on, trk; uint16_t p; uint32_t pos, t; char name[SMP_NAME]; } cpick;
+static struct { uint8_t on, trk, inst; uint16_t p; uint32_t pos, t; char name[SMP_NAME]; } cpick;
+/* the multisample engine's instrument knob: none, then the card's .sfz files by path; the file shown while the knob
+ * turns, taken (read, its regions loaded) once it rests */
+static void inst_turn(int trk, int p, int32_t e)
+{
+    int32_t pos = (int32_t)(cpick.on && cpick.inst && cpick.trk == trk && cpick.p == p ? cpick.pos
+                                                                                      : ms_pos(proj.trk[trk].par[p]));
+    pos = clampi(pos + (int)e, 0, (int)ms_count());
+    cpick.on = 0;
+    if (pos == 0) {
+        set_tp(trk, p, 0);
+        return;
+    }
+    if (ms_list_name((uint32_t)pos - 1u, cpick.name))
+        return;
+    cpick.on = cpick.inst = 1;
+    cpick.trk = (uint8_t)trk;
+    cpick.p = (uint16_t)p;
+    cpick.pos = (uint32_t)pos;
+    cpick.t = plat_ms();
+}
 static void card_turn(int trk, int p, int32_t e)
 {
     const int32_t n = smp_factory() + (int32_t)clib_count();
@@ -3335,6 +3357,7 @@ static void card_turn(int trk, int p, int32_t e)
     if (clib_name((uint32_t)pos - smp_factory(), cpick.name))
         return;
     cpick.on = 1;
+    cpick.inst = 0;
     cpick.trk = (uint8_t)trk;
     cpick.p = (uint16_t)p;
     cpick.pos = (uint32_t)pos;
@@ -3361,7 +3384,12 @@ static void fb_open(int trk, int p)
     cfb.trk = (uint8_t)trk;
     cfb.p = (uint16_t)p;
     cfb.dir[0] = 0;
-    {                                              /* (the file in use: its folder open, it picked) */
+    cfb.sfz = tp_info_par(p, proj.trk[trk].par)->kind == PK_INST;   /* (an instrument knob: the .sfz files) */
+    if (cfb.sfz) {                                 /* (the instrument in use: its folder open, it picked) */
+        const uint32_t q = ms_pos(proj.trk[trk].par[p]);
+        if (q && !ms_dir_of(q - 1u, cfb.dir, sizeof cfb.dir))
+            at = (int32_t)q - 1;
+    } else {                                       /* (the file in use: its folder open, it picked) */
         const int v = proj.trk[trk].par[p];
         const int i = v >= smp_factory() ? clib_pos(v - smp_factory()) : -1;
         if (i >= 0 && !clib_get((uint32_t)i, &r)) {
@@ -3384,7 +3412,10 @@ static void fb_open(int trk, int p)
         fb_load();
     }
     if (!cfb.n) {
-        say_no("NO SAMPLES", "put WAVs in /samples on the card");
+        if (cfb.sfz)
+            say_no("NO INSTRUMENTS", "put .sfz files in /samples on the card");
+        else
+            say_no("NO SAMPLES", "put WAVs in /samples on the card");
         return;
     }
     fb_pick_pos(at < 0 ? 0xFFFFFFFFu : (uint32_t)at);
@@ -3451,6 +3482,14 @@ static void fb_enter(void)
         fb_scroll();
         return;
     }
+    if (cfb.sfz) {                                 /* an instrument: read, its regions loaded in the background */
+        const int v = ms_take(cfb.pos[r], cfb.trk);
+        if (v < 0)
+            say_no(v == -12 ? "NO INSTRUMENT LEFT" : v == -20 ? "NO REGIONS LEFT" : "CAN'T READ", cfb.full);
+        else
+            set_tp(cfb.trk, cfb.p, v);
+        return;
+    }
     {                                              /* a file: taken for the knob (loaded in the background) */
         const int v = lcard_take(cfb.pos[r]);
         if (v < 0)
@@ -3472,6 +3511,14 @@ static void card_pick_tick(void)
     if (!cpick.on || plat_ms() - cpick.t < CARD_PICK_MS)
         return;
     cpick.on = 0;
+    if (cpick.inst) {                              /* (an instrument: its .sfz read, its regions loading) */
+        const int v = ms_take(cpick.pos - 1u, cpick.trk);
+        if (v < 0)
+            say_no(v == -12 ? "NO INSTRUMENT LEFT" : v == -20 ? "NO REGIONS LEFT" : "CAN'T READ", cpick.name);
+        else
+            set_tp(cpick.trk, cpick.p, v);
+        return;
+    }
     const int v = lcard_take(cpick.pos - smp_factory());
     if (v < 0)
         say_no(v == -12 ? "NO SLOT LEFT" : v == -8 ? "FLASH FULL" : "CAN'T READ", cpick.name);
@@ -3588,6 +3635,7 @@ static void knob_do(int k, int32_t e)
     case P_BAR: bar_knob(k, e); return;
     case P_MASTER: case P_MFILT: case P_MASTER3: master_knob(k, e); return;
     case P_SETUP: setup_knob(k, e); return;
+    case P_VOICES: return;
     case P_STATUS: debug_knob(k, e); return;
     case P_GLFO: glfo_knob(k, e); return;
     default: break;
@@ -3629,6 +3677,10 @@ static void knob_do(int k, int32_t e)
 #if LOOM_CARD
     if (!is_aux(trk) && tp_info_par(p, proj.trk[trk].par)->kind == PK_SAMPLE) {
         card_turn(trk, p, e);
+        return;
+    }
+    if (!is_aux(trk) && tp_info_par(p, proj.trk[trk].par)->kind == PK_INST) {
+        inst_turn(trk, p, e);
         return;
     }
 #endif
@@ -3786,14 +3838,19 @@ static int list_pickable(int r) { return lst.row[r].kind != LK_NOTE && lst.row[r
 /* the engines in the picker's order, midi always last: an engine is saved by its number (a new one goes last in
  * synth.h's enum), its place in the picker is here (a new one before midi) */
 static const uint8_t EG_ORDER[NENGINE] = {EG_KNIT, EG_RAYON, EG_JACQUARD, EG_BELLOWS, EG_TARTAN, EG_CANE,
-                                          EG_LACE, EG_VOILE, EG_SAMPLE, EG_SLICE, EG_TULLE, EG_DRUMLINE, EG_ACID,
-                                          EG_MIDI};
+                                          EG_LACE, EG_VOILE, EG_SAMPLE, EG_SLICE, EG_TULLE, EG_MULTI, EG_DRUMLINE,
+                                          EG_ACID, EG_MIDI};
 static int eg_step(int e, int d)
 {
     int i = 0;
     while (i < NENGINE - 1 && EG_ORDER[i] != e)
         i++;
-    return EG_ORDER[clampi(i + d, 0, NENGINE - 1)];
+    i = clampi(i + d, 0, NENGINE - 1);
+#if !LOOM_CARD
+    if (EG_ORDER[i] == EG_MULTI)                 /* (multi: the card build's) */
+        i = clampi(i + (d < 0 ? -1 : 1), 0, NENGINE - 1);
+#endif
+    return EG_ORDER[i];
 }
 static void list_open(void)
 {
@@ -5275,7 +5332,10 @@ static void action_run(int a)
         if (f >= 0) {
             preset_apply(sel_trk(), f);
             ui.preset_i = (uint16_t)f;
-        }
+        } else                                   /* (multi: no presets, its sound a file on the card: its knobs' own
+                                                  * defaults, no instrument) */
+            for (int q = TP_E1; q <= TP_E4; q++)
+                set_tp(sel_trk(), q, tp_info(q, ui.pick_engine)->def);
         if (ui.pick_engine == EG_SLICE)          /* its notes pick slices: the conductor's chords would move them */
             set_tp(sel_trk(), TP_BRAIN, 0);
         say("ENGINE", EG_NAME[ui.pick_engine % NENGINE]);
@@ -5416,7 +5476,8 @@ static void list_sel(void)
     if (lst.row[lst.sel].kind == LK_KNOB) {          /* a sample knob's row: the card's files to pick from */
         const int pg = lst.row[lst.sel].id >> 2, k = lst.row[lst.sel].id & 3, trk = sel_trk();
         const int p = tp_page_param(pg, k, trk);
-        if (p >= 0 && !is_aux(trk) && tp_info_par(p, proj.trk[trk].par)->kind == PK_SAMPLE) {
+        if (p >= 0 && !is_aux(trk) && (tp_info_par(p, proj.trk[trk].par)->kind == PK_SAMPLE ||
+                                       tp_info_par(p, proj.trk[trk].par)->kind == PK_INST)) {
             fb_open(trk, p);
             return;
         }
@@ -6041,7 +6102,33 @@ static void sp_main(void)
         sp_text(t);
         sp_cat(", version ");                    /* (its row's: the list's VERSION is a note, the cursor passes it) */
         sp_cat(APP_VERSION);
-    } else if (ui.page == P_STATUS) {
+#if FM1B_SD
+    } else if (ui.page == P_VOICES) {           /* (draw_voices: its numbers) */
+        sp_cat("all tracks ");
+        sp_int(eng_voices);
+        sp_cat(" of ");
+        sp_int(eng_voices_max);
+#if FM1B_SD
+        {
+            const int cch = (int)(synth_card_load() + 0.5f);
+            sp_cat(", card ");
+            sp_int(cch / 2);
+            sp_cat(cch & 1 ? " and a half of " : " of ");
+            sp_int(CS_CARD_BUDGET / 2);
+        }
+#endif
+        sp_cat(", notes cut: track ");
+        sp_int(synth_notes_cut[SC_TRACK]);
+        sp_cat(", all ");
+        sp_int(synth_notes_cut[SC_ALL]);
+#if FM1B_SD
+        sp_cat(", card ");
+        sp_int(synth_notes_cut[SC_CARD]);
+        sp_cat(", rings ");
+        sp_int(synth_notes_cut[SC_RING]);
+#endif
+#endif
+    } else if (LOOM_DIAG && ui.page == P_STATUS) {
         sp_cat("audio load ");
         sp_int((int)plat_cpu_pct());
         sp_cat(" percent, voices ");

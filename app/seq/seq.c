@@ -34,6 +34,7 @@
  * chop and ring); the engine gets the union of held and sequenced FX through the sink (and seq_punch_mask per
  * track) and does the rest (wobble, pan). */
 #include "seq.h"
+#include "../diag.h"
 
 #define NEVER 0xFFFFFFFFu
 /* due: an event fires when its timer is under SEQ_DUE, so the events of the next few samples fire together at the
@@ -2396,8 +2397,13 @@ static void kit_step(seq_t *s, int t, const step_t *st, int p, uint32_t L, uint3
 
 uint32_t (*seq_clock)(void);
 volatile uint32_t *seq_prof;                 /* the profiler (engine.c: eng_prof PR_SIX..): [0] six_tick, [1] fire_step, [2] fire_sub */
+#if LOOM_DIAG
 #define SQ_T(v) uint32_t v = seq_prof ? seq_clock() : 0
 #define SQ_ADD(k, v) do { if (seq_prof) seq_prof[k] += seq_clock() - (v); } while (0)
+#else
+#define SQ_T(v) uint32_t v = 0                   /* (a release: not timed, diag.h) */
+#define SQ_ADD(k, v) ((void)(v))
+#endif
 static void fire_step(seq_t *s, int t, const seq_sink_t *o)
 {
     seq_trk_t *tr = &s->t[t];

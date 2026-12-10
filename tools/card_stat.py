@@ -19,7 +19,7 @@ from perf_read import Port, HDR  # noqa: E402
 
 CPARAM, CSTAT, CCHECK, CDRY, CCHUNK, CSTALL = 36, 37, 38, 39, 40, 41
 TICK_US = 24.0                      # plat_cycles: the 24 MHz timer
-NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst", "why_token", "why_silent", "token", "dry_start", "cl_j", "cj_j", "csm_job", "which", "p_wall", "p_steps", "p_waits", "p_open", "p_pack", "p_flash", "p_erase", "miss_w", "miss_r", "hot_j", "hot_n", "held", "u_pkts", "u_under", "u_over", "u_missed", "u_stalls", "u_alt"]
+NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst", "why_token", "why_silent", "token", "dry_start", "cl_j", "cj_j", "csm_job", "which", "p_wall", "p_steps", "p_waits", "p_open", "p_pack", "p_flash", "p_erase", "miss_w", "miss_r", "hot_j", "hot_n", "held", "u_pkts", "u_under", "u_over", "u_missed", "u_stalls", "u_alt", "load_rc", "hold_f"]
 
 
 def ask(port, cmd, args, timeout=3.0):
@@ -66,6 +66,8 @@ def show(s, a=None):
           + ("  jobs: load %d, starts %d, copies %d, waiting %d" % tuple((s[k] ^ 0x80000000) - 0x80000000 for k in ("cl_j", "cj_j", "csm_job", "which")) if "which" in s else "")
           + (f"  USB audio to the computer (alt {s['u_alt']}): {s['u_pkts']} packets, {s['u_under']} run dry, "
              f"{s['u_over']} overfull, {s['u_missed']} missed, {s['u_stalls']} stalls" if "u_alt" in s else "")
+          + (f"  last load {s['load_rc'] - 1000}" if "load_rc" in s else "")
+          + (f"  frames held waiting {s['hold_f']}" if "hold_f" in s else "")
           + (f"  worst frame {s['frame_worst'] / TICK_US / 1000:.1f} ms"
              if "frame_worst" in s else ""))
 

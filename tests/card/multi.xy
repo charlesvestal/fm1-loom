@@ -1,0 +1,82 @@
+# the multisample engine (app/lmulti.c): the card's .sfz files, an instrument on a track, its regions as lean card
+# numbers loaded in the background, a note playing the region its key and velocity fall in
+sd build/gen/card.img
+cardcheck boot
+wait 300
+expect mslist 2 0 b
+expect mslist 2 1 tone
+param 3 0 14
+param 3 2 0
+param 3 3 64
+param 3 4 0
+msload 3 Inst/tone.sfz 1
+wait 3000
+# three regions (the release one left out), all loaded
+expect msregs 1 4
+expect msloaded 1 4
+# the soft layer's low zone: A3 at its root (220 Hz)
+wav card_ms_lo.wav
+play 3 57 on 40
+wait 600
+play 3 57 off
+wait 500
+wavstop
+# the soft layer's high zone: E5 from A5's sample (659 Hz)
+wav card_ms_hi.wav
+play 3 76 on 40
+wait 600
+play 3 76 off
+wait 500
+wavstop
+# the loud layer: stereo, A4 at its root (440 / 660 Hz), held past its loop's start
+wav card_ms_loud.wav
+play 3 69 on 110
+wait 1500
+play 3 69 off
+wait 500
+wavstop
+# velocity fixed on the knob: a soft note plays the loud layer (A3: 220 / 330 Hz)
+param 3 2 100
+wav card_ms_vel.wav
+play 3 57 on 20
+wait 600
+play 3 57 off
+wait 500
+wavstop
+param 3 2 0
+# the project saved, a new one, the first loaded again: the instrument back, its regions in flash still
+projsave 1
+projnew
+wait 300
+expect msregs 1 0
+projload 1
+wait 2000
+expect msregs 1 4
+expect msloaded 1 4
+# the knob on the Engine page: the files shown while it turns, the one it rests on taken (b.sfz: one region, into the
+# track's own instrument, no other track using it)
+spin ALGO 2
+expect trk 3
+tap EDIT
+wait 300
+shot card_multi.png
+spin K1 -1
+wait 100
+shot card_multi_pick.png
+wait 1500
+expect msregs 1 1
+expect msloaded 1 1
+shot card_multi_b.png
+# tone again on track 4 too, then track 3 to b: tone (track 4's) kept, b in an instrument of its own
+param 4 0 14
+param 4 2 0
+param 4 3 64
+param 4 4 0
+msload 4 Inst/tone.sfz 2
+spin K1 1
+wait 1500
+spin K1 -1
+wait 1500
+expect msregs 2 4
+expect msregs 1 1
+expect mslist 2 0 b

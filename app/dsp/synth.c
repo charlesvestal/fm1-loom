@@ -23,6 +23,7 @@
  * models (Copyright 2012 Emilie Gillet, MIT), ported in dsp/braids.h (MIT), included below. acid is X0X's TB-303
  * (dsp/bass303.c, GPL-3.0-only: its own unit, so a LOOM-8 built with it is GPL-3.0 as a whole). */
 #include "synth.h"
+#include "../diag.h"
 #include "efx.h"
 #include "bass303.h"
 #include "fastmath.h"
@@ -31,6 +32,7 @@
 #include "wavetables.h"
 #if FM1B_SD
 #include "cards/cstream.h"
+#include "../sfz.h"                              /* (multi: its loop modes) */
 #endif
 
 #define SUB 16                                /* filter coefficient refresh, steal fade steps */
@@ -72,14 +74,15 @@ static inline float glide_to(float from, float to)
 const char *const RL_NAME[NRL] = {"bass", "lead", "pad", "keys", "pluck", "bell", "stab", "strings", "brass", "voice",
                                   "chord", "fx", "drum", "loop"};
 const char *const EG_NAME[NENGINE] = {"knit", "rayon", "jacquard", "bellows", "cane", "voile", "sample", "slice",
-                                      "kit", "midi", "acid", "tulle", "lace", "tartan"};
+                                      "kit", "midi", "acid", "tulle", "lace", "tartan", "multi"};
 const char *const EG_KNOB[NENGINE][4] = {
     {"wave", "detune", "voices", "width"}, {"bright", "ratio", "edge", "tine"},     {"table", "scan", "bend", "ripple"},
     {"stops", "pedal", "rotor", "rate"},   {"model", "timbre", "color", "damp"},   {"model", "timbre", "color", "breath"},
     {"sample", "start", "length", "mode"}, {"sample", "slices", "pitch", "gate"},  {"-", "-", "-", "-"},
     {"cc", "cc", "cc", "cc"},                    /* (midi: each knob named by its CC, tp_info_par) */
     {"wave", "accent", "slide", "tune"},  {"sample", "position", "spray", "scan"},
-    {"material", "bright", "damp", "position"}, {"chord", "spread", "rotate", "detune"}};
+    {"material", "bright", "damp", "position"}, {"chord", "spread", "rotate", "detune"},
+    {"inst", "vel", "tune", "mod"}};
 /* each engine's plain sound (INIT), 0..127; bellows' four are discrete 1..8, knit's voices 1..7, the Braids engines'
  * models a name each (synth.h NCANE ...) */
 static const uint8_t EG_DEF[NENGINE][4] = {{0, 20, 1, 0},  {40, 25, 0, 0}, {0, 40, 0, 0},  {3, 4, 2, 5},
@@ -87,7 +90,8 @@ static const uint8_t EG_DEF[NENGINE][4] = {{0, 20, 1, 0},  {40, 25, 0, 0}, {0, 4
                                            {0, 0, 0, 0}, {64, 64, 64, 64}, {0, 64, 21, 64},   /* (acid: X0X's) */
                                            {SMP_TEXTURE, 40, 30, 0},        /* (tulle: the bowl, its texture) */
                                            {0, 64, 50, 30},                 /* (lace: a bar) */
-                                           {6, 64, 0, 10}};   /* (tartan: Chordism's major, as it was) */
+                                           {6, 64, 0, 10},    /* (tartan: Chordism's major, as it was) */
+                                           {0, 0, 64, 0}};    /* (multi: no instrument, the note's velocity) */
 static const char *const VMODE_N[4] = {"poly", "mono", "legato", "retrig"};
 static const char *const FTYPE_N[NFT] = {"lp24", "ladder", "lp12", "hp12", "bp12", "off"};   /* FT_DYNAMIC: no
                                                                           * filter on a synth track; the kit's
@@ -302,6 +306,18 @@ struct synth {
                                        * their voices render on the first core into the drums' sum, their buses whole */
 };
 uint32_t synth_load_steals;           /* new notes that took a sounding voice to stay inside LOAD_ADMIT (synth.h) */
+#if FM1B_SD
+volatile uint16_t synth_notes_cut[4]; /* notes cut for a new one: by its track's limit, by all voices busy (or the load), by
+                                       * the card's budget, for want of ring room (synth.h SC_*; the Voices page) */
+#define SY_CUT(k, n) (synth_notes_cut[k] += (n))
+#else
+#define SY_CUT(k, n) ((void)0)        /* (the standard build: no Voices page) */
+#endif
+#if FM1B_SD
+#define SY_MULTI(e) ((e) == EG_MULTI)
+#else
+#define SY_MULTI(e) 0                 /* (multi: the card build's) */
+#endif
 _Static_assert(sizeof(struct synth) <= SYNTH_BYTES, "synth_t outgrew SYNTH_BYTES");
 #ifdef PLAT_HOST
 uint16_t synth_host_solo = 0xFFFFu;           /* the host's stems: bits 0-7 the tracks, 8 / 9 the FX returns */
@@ -312,11 +328,15 @@ volatile uint16_t synth_peak[NTRK];
 const uint8_t *synth_cuts[NTRK + 1];
 volatile synth_mod_t synth_mod = {.trk = 0xFFu, .of = NTRK, .mp = {-1, -1}};
 uint32_t (*synth_clock)(void);
-volatile uint32_t synth_prof[2][NENGINE + 1];
+#if LOOM_DIAG                                         /* (a release leaves the profiler out: diag.h) */
+volatile uint32_t synth_prof[2][SY_NPROF];
 volatile uint32_t synth_vblk[NVOICE];                 /* each voice's time this block (the profiler; engine.c clears it) */
+#endif
 volatile uint8_t synth_vinfo[NVOICE];                 /* and what it was: engine | 32 started this block | 64 core 1 | 128 sounded */
+#if LOOM_DIAG
 volatile uint32_t synth_vworst[3];                   /* the slowest voice render since the reader cleared it: its time, its
                                                       * engine, its frames */
+#endif
 
 /* ------------------------------------------------------------ small maths --- */
 static inline uint32_t xs(uint32_t *r)
@@ -1395,7 +1415,7 @@ static unsigned tl_ranges(const voice_t *v)
 /* (scat) the tulle streams of file fs (every note's on it: their places shared) */
 static int tl_scat_ok(const cs_stream_t *st, const cs_src_t *fs)
 {
-    return st->src == fs && st->scat && st->ring && st->cap > 1u;
+    return st->src == fs && fs && fs->fmt == CS_DD4 && st->scat && st->ring && CS_TILES_OK(st->cap);
 }
 /* (scat) the stream (its index) whose cache holds [at, at + span): the voice's own first, then another note's on the
  * same file; -1 none */
@@ -1422,8 +1442,12 @@ static float tl_cached(int own, const cs_src_t *fs, float span, uint32_t *rng, i
         cs_stream_t *st = &smp_cs[j];
         if (!tl_scat_ok(st, fs))
             continue;
-        const cs_tiles_t *t = cs_tiles(st);
-        const uint32_t ns = st->wq < st->cap ? st->wq : st->cap;
+        const uint8_t *const rg = (const uint8_t *)st->ring;   /* (once each: the other core may change them) */
+        const uint32_t cp = st->cap, wq = st->wq;
+        if (!rg || !CS_TILES_OK(cp))
+            continue;
+        const cs_tiles_t *t = (const cs_tiles_t *)(const void *)(rg + cp * 512u);
+        const uint32_t ns = wq < cp ? wq : cp;
         if (!ns)
             continue;
         const uint32_t r = xs(rng) % ns;
@@ -1665,16 +1689,18 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
     if (cw && cw->scat) {                        /* (the tiles its grains will still read, and the place asked for:
                                                   * marked read now, so the pump replaces others) */
         cs_stream_t *st = &smp_cs[v->vi % NVOICE];
-        if (st->ring && st->cap > 1u) {
-            cs_tiles_t *t = cs_tiles(st);
-            const uint32_t ns = st->cap;
+        const cs_src_t *const ssrc = st->src;    /* (each read once: the other core may stop it meanwhile) */
+        void *const sring = st->ring;
+        const uint32_t ns = st->cap;
+        if (ssrc && ssrc->fmt == CS_DD4 && st->scat && sring && CS_TILES_OK(ns)) {   /* (tiles only on a packed file's ring) */
+            cs_tiles_t *t = (cs_tiles_t *)(void *)((uint8_t *)sring + ns * 512u);
             const uint16_t mk = t->clk;   /* (once: the pump may move it meanwhile, on the other core) */
             uint32_t nrq = 0;
             for (int q = 0; q < TL_POOL; q++) {  /* (every grain reading this stream: any note's) */
                 const tl_grain_t *g = &tl_mem[q];
                 if (!g->on || g->c.st != (uint8_t)(v->vi % NVOICE + 1u))
                     continue;
-                const float fps = (float)st->src->fps;
+                const float fps = (float)ssrc->fps;
                 const float left = (1.0f - g->ph) / fm_maxf(g->dph, 1e-6f) * g->inc + (float)SMP_WIN,
                             ah = fm_minf(left, (4.0f + fm_floorf(g->inc)) * fps);   /* (what it reads next: kept,
                                                   * and asked for; tiles further on may go, and come again) */
@@ -1685,7 +1711,7 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
                     if (t->n[r] && t->L0[r] < b && t->L0[r] + t->n[r] > a)
                         t->use[r] = mk;
                 if (nrq < 8u && b > a && !cs_scat_has(st, a, b - a)) {
-                    const uint32_t s0 = a / st->src->fps, s1 = (b - 1u) / st->src->fps;
+                    const uint32_t s0 = a / ssrc->fps, s1 = (b - 1u) / ssrc->fps;
                     t->rq_sec[nrq] = s0;
                     t->rq_n[nrq] = (uint8_t)(s1 - s0 + 1u > 255u ? 255u : s1 - s0 + 1u);
                     nrq++;
@@ -2280,8 +2306,13 @@ static int8_t cs_at[NCS] = {[0 ... NCS - 1] = -1};
 static uint8_t cs_nb[NCS];                       /* each ring's blocks */
 uint8_t cs_kit_live[CS_NKIT];
 #ifndef CS_RING_DD4
-#define CS_RING_DD4 3                            /* a DD4 ring's blocks: 6 KB, 11 sectors (4928 stereo frames, 112 ms) */
+#define CS_RING_DD4 5                            /* a DD4 ring's blocks: 10 KB, 19 sectors (8512 stereo frames, 193 ms:
+                                                  * past a main-loop pass under a heavy render, ~130 ms; 3 till 2026-12-09,
+                                                  * 112 ms, ran dry; 6 left room for six card voices, not seven: cap.xy) */
 #endif
+#define CS_RING_DD4M 3                           /* a mono one's: 6 KB, 11 sectors (9856 frames, 223 ms: longer than a
+                                                  * stereo one's 5; with 5, five mono notes filled what the effects
+                                                  * leave of the pool, 2026-12-10) */
 static efx_mask_t cs_held;                       /* the rings' blocks */
 #define CS_RING_NB 4                             /* a ring's blocks: 8 KB (2048 stereo frames, 46 ms; 4096 mono, 93 ms) */
 #define CS_RING_ST 8                             /* a stereo 16-bit (or wider) file's: 16 KB, 93 ms like a mono one's (a screen
@@ -2291,10 +2322,9 @@ static efx_mask_t cs_held;                       /* the rings' blocks */
                                                   * 16-bit: 93 ms of stereo) */
 static inline uint32_t f2u(float f) { uint32_t u; __builtin_memcpy(&u, &f, 4); return u; }
 static inline float u2f(uint32_t u) { float f; __builtin_memcpy(&f, &u, 4); return f; }
-static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, float *xl, float *xr, int m)
+static __attribute__((noinline)) void smp_card_run(voice_t *v, const cs_ent_t *e, float *xl, float *xr, int m)
 {
     const cfg_t *c = &v->c;
-    const cs_ent_t *e = (const cs_ent_t *)(const void *)sm->adp2;
     cs_stream_t *st = &smp_cs[v->vi % NVOICE];
     const int mode = (int)c->ex[7], loop = mode == SM_LOOP || mode == SM_PINGPONG;
     const uint32_t s0 = (uint32_t)c->ex[1], s1 = (uint32_t)c->ex[2];
@@ -2307,16 +2337,25 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, 
     if (mp && mp->hseq != e->seq)
         mp = 0;
     if (v->o[3] < 0.5f && (v->o[4] < 0.5f || v->o[5] > 0.5f)) {   /* the note's start (a retrigger too) */
-        const int lv0 = mp ? (c->ex[0] >= 4.0f ? 2 : c->ex[0] >= 2.0f ? 1 : 0) : 0;
+        /* (the copies are 16-bit: for a packed file the half one reads twice the file's bytes a second, never taken;
+         * the quarter one about the same, and its start in flash covers four times as long: taken from 2.83 times up,
+         * where its highs land past ~15.6 kHz. Three notes at 3x ran the card dry on the half one, 2026-12-09) */
+        const int lv0 = !mp ? 0 : e->src.fmt == CS_DD4 ? (c->ex[0] >= 2.828f ? 2 : 0)
+                                                       : (c->ex[0] >= 4.0f ? 2 : c->ex[0] >= 2.0f ? 1 : 0);
         const cs_src_t *src0 = lv0 ? &mp->src[lv0 - 1] : &e->src;
         v->o[4] = 1.0f;
         v->o[5] = v->o[6] = 0.0f;
         v->o[12] = (float)lv0;
-        cs_start(st, src0, lv0 ? cs_mips_head(mp, lv0 - 1) : cs_ent_head(e), 0u, lv0 ? mp->head_n[lv0 - 1] : e->head_n,
+        cs_start(st, src0, lv0 ? cs_mips_head(mp, lv0 - 1) : cs_ent_head(e), lv0 ? 0u : cs_ent_h0(e),
+                 lv0 ? mp->head_n[lv0 - 1] : e->head_n,
                  s0 >> lv0, s1 >> lv0, loop ? (uint32_t)c->ex[3] >> lv0 : 0u, loop ? (uint32_t)c->ex[4] >> lv0 : 0u);
-        st->cap = st->ring ? cs_cap_of(src0, (uint32_t)cs_nb[v->vi % NVOICE] * EFX_INS_N * 2u) : 0u;
-        if (st->cap && src0->fmt == CS_DD4)
-            cs_tiles(st)->b.gen = st->gen - 1u;  /* (the ring's block: none yet) */
+        {
+            uint8_t *const rg = (uint8_t *)st->ring;   /* (once: the main loop may hand one out meanwhile) */
+            const uint32_t cp = rg ? cs_cap_of(src0, (uint32_t)cs_nb[v->vi % NVOICE] * EFX_INS_N * 2u) : 0u;
+            st->cap = cp;
+            if (src0->fmt == CS_DD4 && rg && CS_TILES_OK(cp))
+                ((cs_tiles_t *)(void *)(rg + cp * 512u))->b.gen = st->gen - 1u;   /* (the ring's block: none yet) */
+        }
         pos = s0 >> lv0;
         fr = 0.0f;
     }
@@ -2356,19 +2395,152 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, 
     v->o[0] = u2f(pos);
     v->o[1] = fr;
 }
-static void cs_ring_steal(synth_t *s, int i);
+/* multi (synth.h EG_MULTI): the regions and instruments, the main loop's (app/lmulti.c) under plat_lock */
+ms_reg_t synth_ms[MS_NREG];
+ms_inst_t synth_ms_inst[MS_NINST];
+/* the region instrument `in` plays for key and vel (rel: a release region, at the key's release; turn: the round
+ * robins' turn): the one they fall in, else the nearest by key, then by velocity (a loaded one before one still
+ * loading; the turn's before another round robin); -1 none */
+static int ms_pick(int in, int key, int vel, int rel, uint32_t turn)
+{
+    int best = -1;
+    uint32_t bd = 0xFFFFFFFFu;
+    for (int r = 0; r < MS_NREG; r++) {
+        const ms_reg_t *g = &synth_ms[r];
+        if (g->inst != in || g->rel != rel)
+            continue;
+        const int dk = key < g->lokey ? g->lokey - key : key > g->hikey ? key - g->hikey : 0,
+                  dv = vel < g->lovel ? g->lovel - vel : vel > g->hivel ? vel - g->hivel : 0;
+        const int rr = g->seq_len > 1 && g->seq_pos != turn % g->seq_len + 1u;
+        if (rel && dk)                           /* (a release region: its own keys only) */
+            continue;
+        const uint32_t d = (g->e ? 0u : 1u << 20) + (rr ? 1u << 19 : 0u) + (uint32_t)dk * 256u + (uint32_t)dv;
+        if (d < bd) {
+            bd = d;
+            best = r;
+        }
+    }
+    return best;
+}
+/* the note's region chosen at its start (o[13]: it + 1, 0 not yet), then as the sample engine's card samples: ex[0] the
+ * rate, ex[1] / ex[2] the whole file, ex[3] / ex[4] its loop, ex[7] the mode; ex[10] its gain */
+/* instrument in has a release region for key (loaded) */
+static int ms_has_rel(int in, int key)
+{
+    for (int r = 0; r < MS_NREG; r++) {
+        const ms_reg_t *g = &synth_ms[r];
+        if (g->inst == in && g->rel && g->e && key >= g->lokey && key <= g->hikey)
+            return 1;
+    }
+    return 0;
+}
+static void ms_prep(voice_t *v)
+{
+    cfg_t *c = &v->c;
+    const int in = (int)(c->ek[0] + 0.5f);
+    int r = (int)v->o[13] - 1;
+    c->stereo = 0;
+    c->ex[0] = 0.0f;
+    if (in < 1 || in > MS_NINST)
+        return;
+    if (r < 0) {
+        const int vel = c->ek[1] >= 0.5f ? (int)(c->ek[1] + 0.5f) : (int)(v->vel * 127.0f + 0.5f);
+        const int rel = (v->tag & MS_REL_TAG) != 0;
+        r = ms_pick(in, v->note, vel, rel, rel ? 0u : synth_ms_inst[in - 1].rr++);
+        v->o[13] = (float)(r + 1);
+        if (r < 0)
+            return;
+    }
+    const ms_reg_t *g = &synth_ms[r];
+    const cs_ent_t *e = (const cs_ent_t *)g->e;
+    if (!e || g->inst != in)
+        return;
+    const ms_inst_t *im = &synth_ms_inst[in - 1];
+    const float mod = c->e[3], n = (float)e->src.frames,
+                cents = (float)g->cents + (c->ek[2] - 64.0f) + (float)im->cc1_pitch * mod;
+    float ls = 0.0f, le = 0.0f;
+    int loop = 0;
+    c->stereo = e->src.ch == 2;
+    c->ex[0] = fm_minf(c->freq / (440.0f * fm_exp2f(((float)g->root - 69.0f + cents * 0.01f) * (1.0f / 12.0f))) *
+                       ((float)e->src.rate / SY_SR), 8.0f);
+    if (g->le != 0xFFFFFFFFu && g->le > g->ls) {     /* (the .sfz's loop: its end inclusive) */
+        ls = (float)g->ls;
+        le = fm_minf((float)g->le + 1.0f, n);
+    } else if (e->src.le != CS_NO_LOOP && e->src.le > e->src.ls) {
+        ls = (float)e->src.ls;
+        le = (float)e->src.le;
+    }
+    if (le > ls + 32.0f && !g->rel)              /* (a release region plays once, to its end) */
+        loop = g->loop == SFZ_LOOP_FILE || g->loop == SFZ_LOOP_CONT || g->loop == SFZ_LOOP_SUSTAIN;
+    c->ex[1] = (float)(g->offs < e->src.frames ? g->offs : 0u);   /* (its offset: its start in flash begins there) */
+    c->ex[2] = n;
+    c->ex[3] = loop ? ls : 0.0f;
+    c->ex[4] = loop ? le : n;
+    c->ex[7] = (float)(loop ? SM_LOOP : SM_ONESHOT);
+    c->ex[10] = fm_exp2f((float)g->vol * 0.16609640474f) *
+                fm_clampf(((float)im->amp + (float)im->cc1_amp * mod) * 0.01f, 0.0f, 4.0f);
+    {   /* amp_veltrack: the voice's own velocity curve (0.25 + 0.75 vel^2, voice_chunk) as far as the file wants it */
+        const float vg = 0.25f + 0.75f * v->vel * v->vel, t = fm_clampf((float)im->veltrack * 0.01f, 0.0f, 1.0f);
+        c->ex[10] *= (1.0f - t + t * vg) / vg;
+    }
+}
+static __attribute__((noinline)) void ms_run(voice_t *v, float *xl, float *xr, int m)
+{
+    const int r = (int)v->o[13] - 1;
+    const cs_ent_t *e = r >= 0 && r < MS_NREG ? (const cs_ent_t *)synth_ms[r].e : 0;
+    const float g = v->c.ex[10];
+    if (!e || v->c.ex[0] <= 0.0f) {              /* (no region, or not loaded yet: the note silent) */
+        cs_stream_t *st = &smp_cs[v->vi % NVOICE];
+        for (int j = 0; j < m; j++)
+            xl[j] = xr[j] = 0.0f;
+        if (st->src)
+            cs_stop(st);
+        v->o[3] = 1.0f;
+        v->amp.stage = ENV_OFF;
+        v->amp.level = 0.0f;
+        return;
+    }
+    smp_card_run(v, e, xl, xr, m);
+    for (int j = 0; j < m; j++)
+        xl[j] *= g;
+    if (v->c.stereo)
+        for (int j = 0; j < m; j++)
+            xr[j] *= g;
+}
+static void cs_ring_steal(synth_t *s, int i, int why);
+/* (the main loop: the Voices page) the card's load now, in channels as the budget counts them (CS_CARD_BUDGET) */
+float synth_card_load(void)
+{
+    float load = 0.0f;
+    for (int j = 0; j < NCS; j++) {
+        const cs_src_t *const sj = smp_cs[j].src;   /* (once: the render may stop it meanwhile) */
+        if (cs_at[j] < 0 || !sj)
+            continue;
+        const float fj = smp_cs[j].scat ? 1.0f : smp_cs[j].fps * (1.0f / CS_SR);
+        load += (float)sj->ch * (fj < 1.3f ? 1.0f : fj);
+    }
+    return load;
+}
 /* (the render, before the voices) a ring for each card voice sounding without one, from the pool's blocks no one
  * holds; a ring given back when its voice is done. No room: the oldest card voice holding one is choked (cs_ring_steal)
  * and its ring goes to the voice at a later block, which plays its start meanwhile; a kit's stream waits (it has no
  * voice to steal for it) */
 /* the card voices that may stream at once, in channels: 14, seven stereo or fourteen mono (the user's FM-1 and card,
- * 10 MHz: seven stereo voices clean, eight dry all at once, 2026-12-07). Past it the oldest card voice is cut short (a
- * fading one first) rather than every one running dry */
+ * 10 MHz: seven stereo voices clean, eight dry all at once, 2026-12-07). Past it a card voice is cut short (the quietest
+ * fading one first, else the oldest) rather than every one running dry */
 #ifndef CS_CARD_BUDGET
 #define CS_CARD_BUDGET 14
 #endif
+/* 1: st has no source now, or is a scattered stream on a sample kept whole (from flash, no ring); its source read
+ * once (the render may stop it meanwhile) */
+static int cs_whole_scat(const cs_stream_t *st)
+{
+    const cs_src_t *const s = st->src;
+    return !s || (st->scat && st->h0 == 0u && st->head_n >= s->frames);
+}
 static void cs_rings(synth_t *s, int late);
-void synth_cs_rings(synth_t *s) { cs_rings(s, 0); }
+void synth_cs_rings(synth_t *s) { cs_rings(s, 0); }   /* (a bigger read buffer for the pump, 16 sectors, tried
+                                                  * 2026-12-09: one stream's long read kept the others waiting, dry) */
 void synth_cs_rings_new(synth_t *s) { cs_rings(s, 1); }
 /* late: after the voices, rings for the voices begun this block only (nothing given back, the kits' left to the next
  * block's pass: their "played since the last block" is read and cleared once a block) */
@@ -2379,7 +2551,8 @@ static void cs_rings(synth_t *s, int late)
         cs_stream_t *st = &smp_cs[i];
         int want;
         if (v) {
-            want = st->src && (v->engine == EG_SAMPLE || v->engine == EG_SLICE || v->engine == EG_TULLE) &&
+            want = st->src && (v->engine == EG_SAMPLE || v->engine == EG_SLICE || v->engine == EG_TULLE ||
+                               v->engine == EG_MULTI) &&
                    (v->amp.stage != ENV_OFF || v->steal_phase != 0);
             if (!want && st->src && st->scat)    /* (a tulle note's cache kept while another note's grains read it:
                                                   * let go, they were cut, a click, 2026-12-08) */
@@ -2401,41 +2574,63 @@ static void cs_rings(synth_t *s, int late)
                 cs_held.w[k / 32] &= ~(1u << (k % 32));
             }
             cs_at[i] = -1;
-        } else if (want && cs_at[i] < 0 && !(st->scat && st->h0 == 0u && st->head_n >= st->src->frames)) {   /* (a
+        } else if (want && cs_at[i] < 0 && !cs_whole_scat(st)) {   /* (a
                                                   * scattered stream on a sample kept whole: from flash, no ring) */
+            const cs_src_t *const sr = st->src;  /* (once: the render, on either core, may stop it meanwhile: src 0,
+                                                  * read again, the null page, 2026-12-09) */
+            if (!sr)
+                continue;
             efx_mask_t m = cs_held;
-            int k, load = st->src->ch;
+            /* (each voice counted by what it reads: its channels times its speed past 1.3; a stereo note at 3x reads
+             * as six channels: three such on a long file ran the card dry, 2026-12-09) */
+            const float f0 = v && (v->engine == EG_SAMPLE || v->engine == EG_SLICE ||
+                                  v->engine == EG_MULTI) ? v->c.ex[0] : 1.0f;
+            int k;
+            float load = (float)sr->ch * (f0 < 1.3f ? 1.0f : f0);   /* (up to 1.3 times counted as one) */
             for (int j = 0; j < NCS; j++) {      /* the card's budget: what the voices holding rings read (not one
                                                   * done or being cut short: its ring is on its way, 2026-12-07) */
                 const voice_t *o = j < NVOICE ? &s->v[j] : 0;
-                if (cs_at[j] < 0 || !smp_cs[j].src ||
-                    (o && ((o->amp.stage == ENV_OFF && !o->steal_phase) || o->pend_note == 0xFFu)))   /* (0xFF: CHOKE, below) */
+                const cs_src_t *const sj = smp_cs[j].src;   /* (once) */
+                if (cs_at[j] < 0 || !sj ||
+                    (o && ((o->amp.stage == ENV_OFF && !o->steal_phase) || o->pend_note >= 0xFEu)))   /* (CHOKE or CHOKE_CARD, below) */
                     continue;
-                load += smp_cs[j].src->ch;
+                {
+                    const float fj = smp_cs[j].scat ? 1.0f : smp_cs[j].fps * (1.0f / CS_SR);
+                    load += (float)sj->ch * (fj < 1.3f ? 1.0f : fj);
+                }
             }
-            if (load > CS_CARD_BUDGET) {         /* (past it: a card voice cut short, this one's ring when it's done) */
+            if (load > (float)CS_CARD_BUDGET + 0.01f) {         /* (past it: a card voice cut short, this one's ring when it's done) */
                 if (v)
-                    cs_ring_steal(s, i);
+                    cs_ring_steal(s, i, SC_CARD);
                 continue;
             }
             for (int w = 0; w < EFX_NW; w++)
                 m.w[w] |= efx_send_used.w[w];
             synth_slots_mark(s, &m, -1);
-            int nb = v && (v->engine == EG_TULLE || st->scat) ? CS_RING_TL : st->src->fmt == CS_DD4 ? CS_RING_DD4
-                     : st->src->ch == 2 ? CS_RING_ST : CS_RING_NB;
+            int nb = v && (v->engine == EG_TULLE || st->scat) ? CS_RING_TL
+                     : sr->fmt == CS_DD4 ? (sr->ch == 1 ? CS_RING_DD4M : CS_RING_DD4)
+                     : sr->ch == 2 ? CS_RING_ST : CS_RING_NB;
             k = efx_fit(&m, nb);
             if (k < 0 && nb == CS_RING_ST)
                 k = efx_fit(&m, nb = CS_RING_NB);
             if (k < 0 && v)
-                cs_ring_steal(s, i);
+                cs_ring_steal(s, i, SC_RING);
             if (k >= 0) {
                 efx_mark(&cs_held, k, nb);
                 cs_at[i] = (int8_t)k;
                 cs_nb[i] = (uint8_t)nb;
-                st->ring = efx_pool[k];
-                st->cap = cs_cap_of(st->src, (uint32_t)nb * EFX_INS_N * 2u);
-                if (st->src->fmt == CS_DD4)
-                    cs_tiles(st)->b.gen = st->gen - 1u;
+                const cs_src_t *const s0 = st->src;   /* (once: the render may restart it on another file meanwhile,
+                                                  * its cap then counted one way and its tiles found the other) */
+                if (!s0)
+                    continue;
+                {
+                    uint8_t *const rg = (uint8_t *)(void *)efx_pool[k];
+                    const uint32_t cp = cs_cap_of(s0, (uint32_t)nb * EFX_INS_N * 2u);
+                    if (s0->fmt == CS_DD4 && CS_TILES_OK(cp))
+                        ((cs_tiles_t *)(void *)(rg + cp * 512u))->b.gen = st->gen - 1u;
+                    st->ring = (void *)rg;
+                    st->cap = cp;
+                }
             }
         }
     }
@@ -2468,9 +2663,13 @@ static __attribute__((noinline)) void cs_start_from(int i, const smp_t *sm, cons
         cse_miss(e, a);                          /* (no start in flash: the store writes the ones hit first) */
     cs_start(st, &e->src, seg, h0, hn, w0, e->src.frames, 0u, 0u);
     st->hpk = (uint8_t)pk;
-    st->cap = st->ring ? cs_cap_of(&e->src, (uint32_t)cs_nb[i] * EFX_INS_N * 2u) : 0u;
-    if (st->cap && e->src.fmt == CS_DD4)
-        cs_tiles(st)->b.gen = st->gen - 1u;
+    {
+        uint8_t *const rg = (uint8_t *)st->ring;   /* (once: the main loop may hand one out meanwhile) */
+        const uint32_t cp = rg ? cs_cap_of(&e->src, (uint32_t)cs_nb[i] * EFX_INS_N * 2u) : 0u;
+        st->cap = cp;
+        if (e->src.fmt == CS_DD4 && rg && CS_TILES_OK(cp))
+            ((cs_tiles_t *)(void *)(rg + cp * 512u))->b.gen = st->gen - 1u;
+    }
 }
 /* (the slice engine) voice v's card stream from the file's frame `at` (a slice's start) of sm, at inc frames a frame: from
  * its start in flash or a slice start kept (cstore.c cs_chunks_t), the rest from the card; smp_fill reads it (the
@@ -2594,6 +2793,14 @@ void synth_cs_mark(efx_mask_t *m)
     for (int w = 0; w < EFX_NW; w++)
         m->w[w] |= cs_held.w[w];
 }
+#else
+static void ms_prep(voice_t *v) { v->c.ex[0] = 0.0f; }   /* (multi: the card build's) */
+static void ms_run(voice_t *v, float *xl, float *xr, int m)
+{
+    for (int j = 0; j < m; j++)
+        xl[j] = xr[j] = 0.0f;
+    v->amp.stage = ENV_OFF;
+}
 #endif
 #if FM1B_SD
 /* a card sample played backwards (reverse, ping-pong): smp_card_back over a scattered stream (tulle's: cstream.h
@@ -2624,6 +2831,9 @@ static __attribute__((noinline)) int smp_card_dir(voice_t *v, const smp_t *sm)
                            : mode == SM_REVERSE ? (s1 > 320u ? s1 - 320u : 0u) : s0;   /* (reverse: its end's slice
                                                   * start holds a and 256 frames on) */
         cs_start_from(i, sm, e, a & ~31u, 0u);   /* (its way the whole file: read backwards from a) */
+        if (e->head_n >= sm->n)
+            st->cap = 0;                         /* (kept whole: a ring the voice still holds goes unused; its cap
+                                                  * was counted as tiles, past the ring's end: 2026-12-09 a crash) */
         st->scat = 1;
     }
     return 1;
@@ -2631,10 +2841,15 @@ static __attribute__((noinline)) int smp_card_dir(voice_t *v, const smp_t *sm)
 /* (scat) the voice at pos going dir: the tiles about it kept, those ahead asked for (the pump reads them first) */
 static void smp_scat_pass(cs_stream_t *st, int32_t pos, int dir, float inc)
 {
-    if (!st->scat || !st->src || !st->ring || st->cap < 2u)
+    const cs_src_t *const src = st->src;         /* (each read once: the other core may stop the stream meanwhile, src
+                                                  * then 0; read twice, the second core's fault, 2026-12-09) */
+    void *const ring = st->ring;
+    const uint32_t ns = st->cap;
+    if (!st->scat || !src || src->fmt != CS_DD4 || !ring || !CS_TILES_OK(ns))   /* (tiles only on a packed file's ring: a
+                                                  * 16-bit one's cap counts frames, 2026-12-09 a crash) */
         return;
-    cs_tiles_t *t = cs_tiles(st);
-    const uint32_t ns = st->cap, fps = st->src->fps, nfr = st->src->frames;
+    cs_tiles_t *t = (cs_tiles_t *)(void *)((uint8_t *)ring + ns * 512u);
+    const uint32_t fps = src->fps, nfr = src->frames;
     const uint16_t mk = t->clk;
     const float ah = (8.0f + fm_floorf(inc)) * (float)fps;   /* (80 ms and more: the screen holds the card up to 35) */
     const float lo = (float)pos - ah, hi = (float)pos + ah;
@@ -2751,7 +2966,7 @@ static __attribute__((noinline)) void smp_run(voice_t *v, float *xl, float *xr, 
         if (smp_card_dir(v, sm))
             smp_card_back(v, sm, xl, xr, m);
         else
-            smp_card_run(v, sm, xl, xr, m);
+            smp_card_run(v, (const cs_ent_t *)(const void *)sm->adp2, xl, xr, m);
         return;
     }
     if (!(sm && SMP_CARD(sm)) && smp_cs[v->vi % NVOICE].src)   /* (another sample now: the card's stream let go) */
@@ -3209,6 +3424,7 @@ static void eng_prep(voice_t *v, const synth_t *s)
     case EG_TULLE: tl_prep(v); break;
     case EG_LACE: lc_prep(v); break;
     case EG_TARTAN: tt_prep(v); break;
+    case EG_MULTI: ms_prep(v); break;
     default: knit_prep(v); break;
     }
 }
@@ -3227,6 +3443,7 @@ static void eng_run(voice_t *v, float *xl, float *xr, int m)
     case EG_TULLE: tl_run(v, xl, xr, m); break;
     case EG_LACE: lc_run(v, xl, xr, m); break;
     case EG_TARTAN: tt_run(v, xl, xr, m); break;
+    case EG_MULTI: ms_run(v, xl, xr, m); break;
     default: knit_run(v, xl, xr, m); break;
     }
 }
@@ -3280,11 +3497,14 @@ static void voice_start(synth_t *s, voice_t *v, int note, int vel, int glide_ms,
     v->tsec = 0.0f;
     if (v->engine == EG_RAYON)                   /* its fall and its tine from the top, every note */
         v->o[5] = v->o[7] = 1.0f;
-    if (v->engine == EG_SAMPLE || v->engine == EG_SLICE) {   /* from the region's (the slice's) start again */
+    if (v->engine == EG_SAMPLE || v->engine == EG_SLICE || v->engine == EG_MULTI) {   /* from the region's (the
+                                                  * slice's) start again */
         if (v->engine == EG_SAMPLE)
             smp_xf_free(v);                      /* (a crossing it was in: its cache free) */
         v->o[3] = v->o[4] = 0.0f;
         v->o[6] = v->o[7] = 0.0f;
+        if (v->engine == EG_MULTI)
+            v->o[13] = 0.0f;                     /* (its region chosen again) */
     }
     if (v->engine == EG_TULLE)                   /* tulle: its grains afresh (tl_run) */
         v->o[2] = 1.0f;
@@ -3531,14 +3751,15 @@ static float load_add(const synth_t *s, int trk)
 /* a voice for a new note: a free one (inside the load check); else the track's oldest if it holds NVOICE_TRK
  * already; else the quietest releasing; else the oldest of all. A stolen voice fades out first (up to 6 ms). knit and cane
  * first keep to their own caps (knit_find, cn_find). */
+#define CHOKE_CARD 0xFEu                         /* the same, choked to free its card ring (cs_ring_steal) */
 #define CHOKE 0xFFu                              /* pend_note while no steal is pending: the voice choked (a cane string
                                                   * struck again at its pitch, synth_note_on): its release ~8 ms */
 #if FM1B_SD
-/* voice i (a card voice) found no room for its ring: a fading card voice holding one (else the oldest) choked (~8 ms), its ring then
+/* voice i (a card voice) found no room for its ring: the quietest fading card voice holding one (else the oldest) choked (~8 ms), its ring then
  * free (synth_cs_rings), unless as many are choking already as voices wait for one (each waiting note gets its ring a
  * block or two later, within its start in flash). A note stolen, never one cut to its start and then silence
  * (2026-12-06, the user) */
-static void cs_ring_steal(synth_t *s, int i)
+static void cs_ring_steal(synth_t *s, int i, int why)
 {
     int best = -1, wait = 0, coming = 0, brel = 0;
     for (int j = 0; j < NVOICE; j++) {
@@ -3547,11 +3768,12 @@ static void cs_ring_steal(synth_t *s, int i)
             continue;
         if (cs_at[j] < 0)
             wait += smp_cs[j].src != 0;
-        else if (o->pend_note == CHOKE)
+        else if (o->pend_note >= CHOKE_CARD)
             coming++;                            /* (a ring on its way) */
-        else if (j != i) {                       /* a fading voice first, then the oldest */
-            const int rel = o->amp.stage == ENV_RELEASE;
-            if (best < 0 || rel > brel || (rel == brel && o->age < s->v[best].age)) {
+        else if (j != i) {                       /* a fading voice first, the quietest of them; else the oldest held */
+            const int rel = o->amp.stage == ENV_RELEASE || (o->tag & MS_REL_TAG);   /* (a release region's: first) */
+            if (best < 0 || rel > brel ||
+                (rel == brel && (rel ? o->amp.level < s->v[best].amp.level : o->age < s->v[best].age))) {
                 best = j;
                 brel = rel;
             }
@@ -3566,7 +3788,8 @@ static void cs_ring_steal(synth_t *s, int i)
     }
     o->held = 0;
     o->amp.stage = ENV_RELEASE;
-    o->pend_note = CHOKE;
+    o->pend_note = CHOKE_CARD;
+    synth_notes_cut[why]++;
 }
 #endif
 static int find_voice(synth_t *s, int trk)
@@ -3580,15 +3803,17 @@ static int find_voice(synth_t *s, int trk)
         return best;
     if (P(s, trk, TP_ENGINE) == EG_ACID && (best = acid_find(s, trk)) >= 0)
         return best;
-    if (track_voices(s, trk) >= (P(s, trk, TP_ENGINE) == EG_TARTAN ? TT_VOICES : NVOICE_TRK)) {   /* (tartan: a chord
+    if (track_voices(s, trk) >= (P(s, trk, TP_ENGINE) == EG_TARTAN ? TT_VOICES : SY_MULTI(P(s, trk, TP_ENGINE)) ? MS_VOICES : NVOICE_TRK)) {   /* (tartan: a chord
                                                   * and the last one's tail; each note four oscillators) */
         for (i = 0; i < s->max_voices; i++)
             if (s->v[i].trk == trk && s->v[i].steal_phase == 0 && s->v[i].age < oldest) {
                 oldest = s->v[i].age;
                 best = i;
             }
-        if (best >= 0)
+        if (best >= 0) {
+            SY_CUT(SC_TRACK, v_sounding(&s->v[best]));
             return best;
+        }
     }
     for (i = 0; i < s->max_voices; i++)          /* (one pass: the first free voice, the quietest tail) */
         if (!v_sounding(&s->v[i])) {
@@ -3608,6 +3833,7 @@ static int find_voice(synth_t *s, int trk)
     }
     if (best >= 0) {
         synth_load_steals += (uint32_t)over;
+        SY_CUT(SC_ALL, 1);
         return best;
     }
     for (i = 0; i < s->max_voices; i++)
@@ -3615,6 +3841,7 @@ static int find_voice(synth_t *s, int trk)
             oldest = s->v[i].age;
             best = i;
         }
+    SY_CUT(SC_ALL, 1);
     if (best >= 0)
         return best;
     for (i = 0, oldest = 0xFFFFFFFFu; i < s->max_voices; i++)
@@ -3750,8 +3977,10 @@ void synth_note_on(synth_t *s, int trk, int note, int vel, int glide_ms, uint32_
                 v->tsec = 0.0f;
                 if (v->engine == EG_RAYON)
                     v->o[5] = v->o[7] = 1.0f;
-                if (v->engine == EG_SAMPLE)
+                if (v->engine == EG_SAMPLE || v->engine == EG_MULTI)
                     smp_retrigger(v);
+                if (v->engine == EG_MULTI)
+                    v->o[13] = 0.0f;             /* (its region chosen again, for the new note) */
                 if (v->engine == EG_SLICE)
                     slc_retrigger(v);
                 if (sound_new(v)) {              /* (another sound since: afresh) */
@@ -3846,15 +4075,26 @@ void synth_note_off(synth_t *s, int trk, uint32_t tag)
         }
         return;
     }
+    int rn = -1, rv = 0, ri = 0;                 /* (a multi note let go: its release region, if it has one) */
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &s->v[i];
         if (v->trk != trk)
             continue;
-        if (v->held && v->tag == tag && v->steal_phase != 1)
+        if (v->held && v->tag == tag && v->steal_phase != 1) {
             key_release(v);
+            if (SY_MULTI(v->engine) && !(tag & MS_REL_TAG) && rn < 0) {
+                rn = v->note;
+                rv = (int)(v->vel * 127.0f + 0.5f);
+                ri = (int)(v->c.ek[0] + 0.5f);
+            }
+        }
         if (v->steal_phase == 1 && v->pend_tag == tag)
             v->pend_held = 0;                    /* let go before its steal finished: just its release */
     }
+#if FM1B_SD
+    if (rn >= 0 && ms_has_rel(ri, rn))
+        voice_take(s, find_voice(s, trk), trk, rn, rv, 0, MS_REL_TAG | tag);   /* (a note of its own, to its end) */
+#endif
 }
 
 void synth_cut(synth_t *s)
@@ -3873,6 +4113,18 @@ void synth_cut(synth_t *s)
         eng_init(v);                             /* (o[]: the engine's state; a crossfade's cache free) */
     }
 }
+#if FM1B_SD
+void synth_trk_notes(const synth_t *s, int trk, uint32_t m[4])   /* (the multi page's keyboard) the keys track trk
+                                                  * sounds, held or ringing out: bit n of m for note n */
+{
+    m[0] = m[1] = m[2] = m[3] = 0;
+    for (int i = 0; i < NVOICE; i++) {
+        const voice_t *v = &s->v[i];
+        if (v->trk == trk && v_sounding(v) && v->steal_phase == 0 && v->pend_note < CHOKE_CARD && v->note < 128)
+            m[v->note >> 5] |= 1u << (v->note & 31);
+    }
+}
+#endif
 #ifdef PLAT_HOST
 int synth_held_trk(const synth_t *s, int trk)    /* (the simulator's heldT) track trk's voices held: a key or a step
                                                   * down, or waiting to be once a steal ends */
@@ -4557,8 +4809,9 @@ static void voice_chunk(synth_t *s, voice_t *v)
         co[4] = &c->flt_ar; co[5] = &c->flt_dc; co[6] = &c->flt_sl; co[7] = &c->flt_rc;
         for (i = 0; i < 8; i++) {
             float x = pf(s, trk, EP[i], dest, off) * (1.0f / 127.0f);
-            if (i == 3 && v->pend_note == CHOKE && !v->steal_phase) {   /* (choked: its release ~8 ms, the knob's again
-                                                  * at its next note) */
+            if (i == 3 && v->pend_note >= CHOKE_CARD && !v->steal_phase) {   /* (choked: its release ~8 ms, the knob's
+                                                  * again at its next note; a card ring's too: the budget leaves a
+                                                  * choked voice out, and 20 ms let an eighth stereo voice in, cap.xy) */
                 *co[3] = env_coef(0.008f);
                 v->env_in[3] = -1.0f;
                 continue;
@@ -4580,6 +4833,10 @@ static void voice_chunk(synth_t *s, voice_t *v)
                    + pf(s, trk, TP_KTRK, dest, off) * (1.0f / 127.0f) * (v->pitch - 60.0f) * (1.0f / 12.0f);
         if (v->engine == EG_KNIT && v->kanalog)   /* (analog: this note's cutoff up to 0.35 octave apart) */
             co += v->kan_c * (float)v->kanalog * (0.35f / 127.0f);
+#if FM1B_SD
+        if (v->engine == EG_MULTI && c->ek[0] >= 0.5f && c->ek[0] <= (float)MS_NINST + 0.5f)   /* (cutoff_oncc1) */
+            co += (float)synth_ms_inst[(int)(c->ek[0] + 0.5f) - 1].cc1_cut * c->e[3] * (1.0f / 1200.0f);
+#endif
         c->cut_oct = v->fresh ? co : glide_to(c->cut_oct, co);
     }
     c->fenv_oct = (pf(s, trk, TP_FENV, dest, off) - 64.0f) * (6.0f / 64.0f) * (0.5f + 0.5f * v->vel);
@@ -5287,14 +5544,16 @@ static __attribute__((noinline)) void slc_choice(const synth_t *s, voice_t *v)
 static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float *s1, float *s2, uint32_t n, int tap)
 {
     uint32_t (*clk)(void) = synth_clock;
+#if LOOM_DIAG
     volatile uint32_t *prof = synth_prof[core != 0];
+#endif
     voice_t *v = &s->v[vi];
     uint32_t i = 0, t0 = 0, tc = 0, tk = 0;
     const int timed = clk && (v_sounding(v) || v->pos == 0);
     if (timed) {
         t0 = clk();
         synth_vinfo[vi] = (uint8_t)((synth_vinfo[vi] & 32u) | (v->engine & 31u) | (v->fresh & 2 ? 32u : 0u) |
-                                    (prof == synth_prof[1] ? 64u : 0u) | 128u);
+                                    (core != 0 ? 64u : 0u) | 128u);
     }
     if (v->fresh & 2) {                      /* a note started since the last render: its parameters now, from
                                               * this stretch's first slot (at a chunk's start the chunk's own
@@ -5302,10 +5561,10 @@ static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float
         v->fresh &= (uint8_t)~2u;
         if (v->pos != 0) {
             uint8_t ck = v->ck;
-            if (timed)
+            if (LOOM_DIAG && timed)              /* (the chunks' time: the profiler's alone) */
                 tk = clk();
             voice_chunk(s, v);
-            if (timed)
+            if (LOOM_DIAG && timed)
                 tc += clk() - tk;
             v->ck = ck;
             v->nchunk = (uint8_t)(v->nchunk - 1);
@@ -5318,10 +5577,10 @@ static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float
         if (m > n - i)
             m = n - i;
         if (v->pos == 0) {
-            if (timed)
+            if (LOOM_DIAG && timed)              /* (the chunks' time: the profiler's alone) */
                 tk = clk();
             voice_chunk(s, v);
-            if (timed)
+            if (LOOM_DIAG && timed)
                 tc += clk() - tk;
         }
         if (v_sounding(v) && tap && synth_tap[core != 0].p && v->trk < NTRK) {   /* (the USB audio input's tracks) */
@@ -5340,7 +5599,9 @@ static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float
     }
     if (timed) {
         tk = clk() - t0;
+#if LOOM_DIAG
         synth_vblk[vi] += tk;
+#endif
         if (n >= 32u && !(synth_vinfo[vi] & 32u) && v_sounding(v)) {   /* the split's costs: a running mean of
                                                                       * the voice's time a frame, not its first
                                                                       * render's (its set-up) */
@@ -5348,13 +5609,17 @@ static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float
             v->cost_m = v->cost_m > 0.0f ? v->cost_m + (x - v->cost_m) * 0.25f : x;
             s->t[v->trk < NTRK ? v->trk : 0].cost_m = v->cost_m;
         }
-        prof[NENGINE] += tc;
-        prof[v->engine < NENGINE ? v->engine : 0] += tk - tc;
+#if LOOM_DIAG
+        prof[SY_NPROF - 1] += tc;
+        prof[v->engine < SY_NPROF - 1 ? v->engine : 0] += tk - tc;
         if (tk > synth_vworst[0]) {
             synth_vworst[0] = tk;
             synth_vworst[1] = v->engine;
             synth_vworst[2] = n;
         }
+#else
+        (void)tc;
+#endif
     }
 }
 /* a track's slots on its bus (the synth tracks'; a kit's on its own pair, synth_kit_slots): the track's whole sound
@@ -6201,6 +6466,14 @@ static void eknob_init(void)
                 i->kind = PK_NAMES;
                 i->names = LACE_N;
             }
+            if (e == EG_MULTI) {               /* instrument, velocity (0: the note's), tune (cents), mod */
+                i->kind = k == 0 ? PK_INST : k == 2 ? PK_CENT : k == 1 ? PK_NUM : PK_PCT;
+                i->hi = (uint8_t)(k == 0 ? MS_NINST : 127);
+                if (k == 2) {
+                    i->lo = 14;                /* (+-50 cents) */
+                    i->hi = 114;
+                }
+            }
             if (e == EG_TULLE) {               /* sample, position, spray, scan */
                 i->kind = k == 0 ? PK_SAMPLE : k == 3 ? PK_NN : PK_PCT;
                 i->hi = (uint8_t)(k == 0 ? smp_slots() - 1 : 127);
@@ -6521,6 +6794,10 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
         put_s(num, "off");
         return;
     }
+    if (p == TP_E2 && engine == EG_MULTI && v == 0) {   /* (the velocity: the note's own) */
+        put_s(num, "note");
+        return;
+    }
     if (engine == EG_ACID && (p == TP_CUT || p == TP_KTRK || (p >= TP_A && p <= TP_R) || p == TP_E3 || p == TP_E4)) {
         float n = (float)(v > 127 ? 127 : v) * (1.0f / 127.0f), ms;   /* (bass303.c's ranges) */
         if (p == TP_CUT || p == TP_KTRK) {
@@ -6657,6 +6934,11 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
         break;
     }
     case PK_SAMPLE: put_s(num, smp_name(v)); break;
+#if FM1B_SD
+    case PK_INST: put_s(num, ms_inst_name(v)); break;
+#else
+    case PK_INST: put_s(num, "-"); break;
+#endif
     case PK_BIPST: case PK_CENT:
         if (v - 64 > 0)
             *num++ = '+';

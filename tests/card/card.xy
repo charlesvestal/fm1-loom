@@ -207,10 +207,10 @@ key b10 up
 wait 100
 wavstop
 expect carddry 0
-# a note well above the sample's root plays a copy of it at a lower rate (docs/card/MIPS.md): pad.wav (slot 1, 16-bit
-# stereo, streamed) gets its copies at half and a quarter of its rate in the background, then two octaves up (TP_OCT
-# 4: 2.7 times its rate) it plays the half copy, and higher (white key 5: 4.5 times) the quarter, each at its pitch and
-# steady
+# a note well above the sample's root plays a copy of it at a lower rate (docs/card/MIPS.md): pad.wav (slot 1, played
+# from its packed copy) gets its copies at half and a quarter of its rate in the background, then two octaves up (TP_OCT
+# 4: 2.7 times its rate) it plays the packed file itself (the half copy, 16-bit, would read twice its bytes), and higher
+# (white key 5: 4.5 times) the quarter copy, each at its pitch and steady
 spin ALGO 2
 expect trk 3
 param 3 0 6
@@ -227,7 +227,7 @@ shot card_outline.png
 wav card_half.wav
 key w0 down
 wait 300
-expect cardcopy 1 1
+expect cardcopy 1 0
 wait 900
 key w0 up
 wait 100
