@@ -208,9 +208,11 @@ def flatten(sfz, rs, src, dst, exe, unp, mono, trim=False):
             r0 = dict(r0, cents=round(sum(r["cents"] for r in rr) / len(rr)),
                       volume=10 * np.log10(sum(10 ** (r["volume"] / 10) for r in rr)))
             rr = [r0]
-        same = all(r["root"] == r0["root"] and abs(r["cents"] - r0["cents"]) <= 5 for r in rr)
-        if len(rr) > 1 and not same:             # (layers at other pitches: the loudest alone)
-            rr = [max(rr, key=lambda r: r["volume"])]
+        if len(rr) > 1:                          # (layers at other pitches: the region plays at the loudest one's
+            ref = max(rr, key=lambda r: r["volume"])   # root and tuning, each other layer resampled so it still sounds
+                                                 # at its own: one recording's microphones tuned a few cents apart)
+            rr = [ref] + [r for r in rr if r is not ref]
+            r0 = ref
         if len(rr) == 1:                         # one sample: packed as it is, its offset and volume as opcodes
             rel = os.path.relpath(r0["path"], sfz.parent)
             key = r0["path"]
@@ -227,8 +229,17 @@ def flatten(sfz, rs, src, dst, exe, unp, mono, trim=False):
             for r in rr:
                 x, rt, root, loop = audio(r["path"], unp)
                 rate = rate or rt
-                if rt == rate:
-                    got.append((r, x, loop))
+                if rt != rate:
+                    continue
+                d = (r["root"] - r0["root"]) * 100 + r["cents"] - r0["cents"]   # (its pitch over the first's, cents)
+                if d:                            # (resampled by its difference: played at the first's root and tuning, it
+                                                 # sounds at its own pitch, as in the original)
+                    import soxr
+                    f = 2 ** (-d / 1200)
+                    x = soxr.resample(x.astype(np.float64), rate, rate * f, quality="VHQ")
+                    r = dict(r, offset=int(r["offset"] * f))
+                    loop = (int(loop[0] * f), int(loop[1] * f)) if loop else loop
+                got.append((r, x, loop))
             shift = min(onset(x, rate, int(r["offset"])) - int(r["offset"]) for r, x, _ in got) if trim and r0["trigger"] == 0 else 0
             for r, x, loop in got:               # (each from its offset, all later by the same: their timing kept)
                 gain = 10 ** (r["volume"] / 20) * r["amp"] / 100

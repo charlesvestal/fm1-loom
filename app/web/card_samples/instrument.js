@@ -36,6 +36,28 @@ function foldMono(x) {                                 // stereo interleaved to 
   return m;
 }
 
+// x (ch interleaved) resampled by f (its frames times f: f > 1 lower when played at the same rate): a windowed sinc,
+// 16 taps a side, Blackman, its cutoff at the lower rate's Nyquist (a few cents' change: no change heard but the pitch)
+function resample(x, ch, f) {
+  const n = x.length / ch, m = Math.floor(n * f), y = new Float64Array(m * ch), fc = Math.min(1, f), W = 16;
+  for (let i = 0; i < m; i++) {
+    const t = i / f, t0 = Math.floor(t);
+    for (let c = 0; c < ch; c++) {
+      let acc = 0, ws = 0;
+      for (let k = t0 - W + 1; k <= t0 + W; k++) {
+        const u = t - k, v = (u / W + 1) / 2;
+        if (v <= 0 || v >= 1) continue;
+        const w = 0.42 - 0.5 * Math.cos(2 * Math.PI * v) + 0.08 * Math.cos(4 * Math.PI * v);
+        const sc = u === 0 ? fc : Math.sin(Math.PI * fc * u) / (Math.PI * u), h = sc * w;
+        ws += h;
+        if (k >= 0 && k < n) acc += x[k * ch + c] * h;
+      }
+      y[i * ch + c] = ws ? acc / ws : 0;
+    }
+  }
+  return y;
+}
+
 export async function flatInstrument(name, regions, swDefault, audio, opt) {
   const base = opt.base || "Samples";
   const sw = swDefault >= 0 ? swDefault : (regions.find((r) => r.sw >= 0) || { sw: -1 }).sw;
@@ -101,9 +123,11 @@ export async function flatInstrument(name, regions, swDefault, audio, opt) {
       const vol = 10 * Math.log10(rr.reduce((a, r) => a + Math.pow(10, r.volume / 10), 0));
       rr = [{ ...r0, cents, volume: vol }];
     }
-    if (rr.length > 1 && !rr.every((r) => r.root === r0.root && Math.abs(r.cents - r0.cents) <= 5))
-      rr = [rr.reduce((a, b) => (b.volume > a.volume ? b : a))];   // (layers at other pitches: the loudest alone)
-    const rz = rr[0];                              // (the zone's region as it plays: its tuning, after a pair's merge)
+    if (rr.length > 1) {                           // (layers: the region plays at the loudest one's root and tuning,
+      const ref = rr.reduce((a, b) => (b.volume > a.volume ? b : a));   // each other one resampled so it still
+      rr = [ref, ...rr.filter((r) => r !== ref)];  // sounds at its own pitch: microphones tuned a few cents apart)
+    }
+    const rz = rr[0];                              // (the zone's region as it plays: its root and tuning)
     let file, vol, off, loopAt = 0, mixed = false;
     const rel = r0.trigger === 1;
     if (rr.length === 1) {                         // one sample: packed as it is, its offset and volume as opcodes
@@ -117,7 +141,17 @@ export async function flatInstrument(name, regions, swDefault, audio, opt) {
       off = opt.trim && !rel ? soundsAt(a, Math.min(r.offset, a.x.length / a.ch)) : r.offset;
     } else {                                       // layers mixed at their levels, each from its offset
       const got = [];
-      for (const r of rr) { const a = await get(r); if (!got.length || a.rate === got[0].a.rate) got.push({ r, a }); }
+      for (const r0_ of rr) {
+        let r = r0_, a = await get(r);
+        if (got.length && a.rate !== got[0].a.rate) continue;
+        const d = (r.root - rz.root) * 100 + r.cents - rz.cents;   // (its pitch over the first's, cents)
+        if (d) {
+          const f = Math.pow(2, -d / 1200);
+          a = { ...a, x: resample(a.x, a.ch, f) };
+          r = { ...r, offset: Math.floor(r.offset * f) };
+        }
+        got.push({ r, a });
+      }
       const shift = opt.trim && !rel ? Math.min(...got.map(({ r, a }) => soundsAt(a, r.offset) - r.offset)) : 0;
       const ch = Math.max(...got.map(({ a }) => a.ch));
       const len = Math.max(...got.map(({ r, a }) => Math.max(0, a.x.length / a.ch - r.offset - shift)));
@@ -134,7 +168,7 @@ export async function flatInstrument(name, regions, swDefault, audio, opt) {
       const a0 = got[0].a;
       loopAt = got[0].r.offset + shift;
       const ls = a0.le !== SFZ_NONE && a0.ls >= loopAt ? a0.ls - loopAt : SFZ_NONE, le = ls === SFZ_NONE ? SFZ_NONE : a0.le - loopAt;
-      file = nameFor(stemOf(r0) + "_mix");
+      file = nameFor(stemOf(rz) + "_mix");
       made.set("mix:" + file, { name: file, a: { x, ch, rate: a0.rate, root: a0.root, ls, le } });
       vol = scale < 1 ? -20 * Math.log10(scale) : 0;
       off = 0;
@@ -142,13 +176,13 @@ export async function flatInstrument(name, regions, swDefault, audio, opt) {
     }
     n++;
     const reg = ["<region>", "sample=" + file, `lokey=${zz[0]}`, `hikey=${zz[1]}`, `lovel=${zz[2]}`, `hivel=${zz[3]}`,
-      `pitch_keycenter=${r0.root}`];
+      `pitch_keycenter=${rz.root}`];
     if (rz.cents) reg.push(`tune=${rz.cents}`);
     if (Math.abs(vol) > 0.01) reg.push("volume=" + fmtNum(vol));
     if (off) reg.push(`offset=${off}`);
-    if (r0.loop) reg.push("loop_mode=" + SFZ_LOOP_NAME[r0.loop]);
-    if (r0.le !== SFZ_NONE && !mixed) reg.push(`loop_start=${r0.ls}`, `loop_end=${r0.le}`);
-    else if (r0.le !== SFZ_NONE && mixed && r0.ls >= loopAt) reg.push(`loop_start=${r0.ls - loopAt}`, `loop_end=${r0.le - loopAt}`);
+    if (rz.loop) reg.push("loop_mode=" + SFZ_LOOP_NAME[rz.loop]);
+    if (rz.le !== SFZ_NONE && !mixed) reg.push(`loop_start=${rz.ls}`, `loop_end=${rz.le}`);
+    else if (rz.le !== SFZ_NONE && mixed && rz.ls >= loopAt) reg.push(`loop_start=${rz.ls - loopAt}`, `loop_end=${rz.le - loopAt}`);
     if (rel) reg.push("trigger=release");
     const t = turns.get([zz[0], zz[1], zz[2], zz[3], zz[5]].join(" "));
     if (t > 1) reg.push(`seq_length=${t}`, `seq_position=${zz[4]}`);
