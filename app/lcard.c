@@ -412,6 +412,9 @@ void lcard_boot(void)
                 clib_save(proj_tab(s));
     if (proj_slot < NPROJ)
         lcard_project(proj_slot);
+    else
+        ms_project(-1);                           /* (a project not saved to a slot: its instruments made all the same,
+                                                   * the regions' flash past their share given back) */
 }
 
 /* ---- the sample knob: the factory samples, then the list's files ---- */

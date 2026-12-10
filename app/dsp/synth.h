@@ -575,7 +575,9 @@ extern volatile uint16_t synth_notes_cut[4];               /* notes cut for a ne
 #define CS_CARD_BUDGET 14                            /* the card voices that may stream at once, in channels (synth.c) */
 #endif
 void synth_trk_notes(const synth_t *s, int trk, uint32_t m[4]);   /* the card build's: the keys track trk sounds */
-float synth_card_load(void);                         /* the card build: the card's load in channels (of CS_CARD_BUDGET) */                            /* notes that took a sounding voice by the load check */
+float synth_card_load(void);
+extern volatile float synth_card_budget;             /* the card build: the budget now, in channels: CS_CARD_BUDGET, less
+                                                      * while streams run dry (app.c card_budget_tick) */                         /* the card build: the card's load in channels (of CS_CARD_BUDGET) */                            /* notes that took a sounding voice by the load check */
 /* what voice vi costs to render, in rough units for the cores' split (engine.c split_at): 0 silent, 4 an
  * ordinary voice (bellows 5), knit 3 + its unison (+ 1 osc 2, + 1 sub or noise); the Braids engines by their model
  * (braids.h: 3 .. 8, cane's bell the most) */

@@ -310,6 +310,29 @@ static void card_gap_pump(void)                  /* (in a flash erase's or write
     if (plat_sd_state() == 1 && card_streaming() && cs_lead(card_list, NCS, CS_STRIP_LEAD) < 0.0f)
         cs_pump(card_list, NCS, 2u);
 }
+/* the card's budget fitted to what it gives now: a stream dry past its start in the last second (the card, or the main
+ * loop under a heavy render, too slow for the voices) a stereo voice less, down to three; five seconds clean, half a
+ * voice back, up to CS_CARD_BUDGET. Past the budget the oldest card note is cut, not every one starved (a buzz) */
+static void card_budget_tick(void)
+{
+    static uint32_t at, clean, dry0, start0;
+    const uint32_t now = plat_ms();
+    if (now - at < 1000u)
+        return;
+    at = now;
+    const uint32_t mid = (cs_stat.dry - dry0) - (card_dry_start - start0);
+    dry0 = cs_stat.dry;
+    start0 = card_dry_start;
+    float b = synth_card_budget;
+    if (mid > 2205u) {                           /* (50 ms of frames, past their starts) */
+        b = b - 2.0f < 6.0f ? 6.0f : b - 2.0f;
+        clean = now;
+    } else if (now - clean >= 5000u) {
+        b = b + 1.0f > (float)CS_CARD_BUDGET ? (float)CS_CARD_BUDGET : b + 1.0f;
+        clean = now;
+    }
+    synth_card_budget = b;
+}
 void app_loop(void)
 {
     cs_stream_t **const list = card_list;
@@ -368,6 +391,7 @@ void app_loop(void)
             seen_dry[i] = d;
         }
     }
+    card_budget_tick();
     cs_stat.pumps++;
     uint32_t t0 = plat_cycles(), t1;
     if (plat_sd_state() == 1)

@@ -392,7 +392,8 @@ static int smp_frame(const uint8_t *p, uint32_t n)
     case SB_CCHUNK: {                            /* (slot, 0 its starts as stored / 1 as wanted): cse_chunks_dump, a
                                                   * part of 30 values from value 32 * the third argument */
         static uint32_t v[4u * 40u + 8u];   /* (the flash use: 4 a slot) */
-        const int n = cse_chunks_dump(na > 0 ? a[0] : 0, na > 1 ? a[1] : 0, v, (int)(sizeof v / sizeof v[0]));
+        const int n = na > 1 && a[1] == 3 ? ms_debug(v)   /* (3: the multi engine's regions, lmulti.c ms_debug) */
+                    : cse_chunks_dump(na > 0 ? a[0] : 0, na > 1 ? a[1] : 0, v, (int)(sizeof v / sizeof v[0]));
         const uint32_t from = na > 2 ? 30u * a[2] : 0u;
         uint32_t k = 0;
         rp_byte((uint8_t)n);

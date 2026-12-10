@@ -2,7 +2,7 @@
 /* The card build's multisample engine (synth.h EG_MULTI), the main loop's side: the card's .sfz files, the project's
  * instruments, their regions as card numbers. Part of the app's unity build (app.c, after lcard.c).
  *
- * - The list: every .sfz under CS_SAMPLES, sorted by path, in CS_DIR/SFZLIST (a record of MS_PATH bytes each), made
+ * - The list: every .sfz under CS_SAMPLES, sorted by path: fm1-base's instruments' list (cards.h cls_*, any number), made
  *   again when the folder may have changed (lcard_fixed_tick's look). The E1 knob goes through it.
  * - Instruments: a project holds MS_NINST, a track's E1 the one it plays (1.., 0 none). Their .sfz paths are a table on
  *   the card, CS_DIR/INST/CUR (the project open) and INST/PROJ1..3 (as saved), as clib's tables.
@@ -21,11 +21,14 @@ _Static_assert(CS_NLEAN == MS_NREG, "a lean card number a region (fm1.toml card_
 _Static_assert(MS_J0 == CS_NTAB + SMP_NFROWS + 3, "the regions' numbers after the factory rows and the 909 cymbals");
 #define MS_PATH 232u                             /* a region's path, with its 0 (its record: the path, its ms_reg_t) */
 #define MS_REC 256u
-#define MS_LMAX 128                              /* .sfz files the list holds at most */
 #define MS_SEEN 256                              /* zones told apart while reading (past it, every one taken) */
+#define MS_KEEP 4                                /* the start cache's sectors the regions leave the card samples past
+                                                  * what they want (cse_samples_need: starts, slice starts) when the
+                                                  * project plays any: a project's 32 slices had one sector when the
+                                                  * regions took the rest, every hit late (2026-12-10) */
+#define MS_FLOOR 8                               /* the regions' sectors however much the card samples want (a multi
+                                                  * track never silent) */
 #define MS_VEL 100                               /* the velocity whose layer stays when there are too many regions */
-#define MS_LIST CS_DIR "/SFZLIST"
-#define MS_LIST_TMP CS_DIR "/SFZLIST.TMP"
 #define MS_INST_DIR CS_DIR "/INST"
 #define MS_E_NOREG (-20)                         /* (ms_take) every region in use by other instruments */
 typedef struct {
@@ -34,7 +37,6 @@ typedef struct {
 } ms_rec_t;
 _Static_assert(sizeof(ms_rec_t) == MS_REC, "a region's record");
 
-static uint16_t ms_n;                            /* files in the list */
 static char ms_name[MS_NINST][SMP_NAME];         /* each instrument's name for the screen ("" none) */
 static uint16_t ms_rec[MS_NREG];                 /* each region's record in its instrument's file */
 static uint64_t ms_ok;                           /* the regions whose card numbers hold their files */
@@ -85,116 +87,25 @@ static int ms_cmp_ci(const char *a, const char *b)   /* paths compared, case fol
     }
 }
 
-/* ---- the list ---- */
-static int ms_is_sfz(const char *n)
-{
-    const uint32_t k = ms_len(n);
-    return k > 4 && n[k - 4] == '.' && (n[k - 3] | 32) == 's' && (n[k - 2] | 32) == 'f' && (n[k - 1] | 32) == 'z' &&
-           n[0] != '.';
-}
-/* the folder's .sfz files into MS_LIST_TMP, their order by path in ord (an insertion sort, each comparison a record
- * read): the count */
-static int ms_walk(FIL *t, uint8_t *ord, char *path, char *cmp, int n, int depth)
-{
-    DIR d;
-    FILINFO fi;
-    const uint32_t at = ms_len(path);
-    UINT w;
-    if (f_opendir(&d, path) != FR_OK)
-        return n;
-    while (n < MS_LMAX && f_readdir(&d, &fi) == FR_OK && fi.fname[0]) {
-        const uint32_t k = ms_len(fi.fname);
-        if (fi.fname[0] == '.' || at + 1u + k >= MS_PATH)
-            continue;
-        path[at] = '/';
-        memcpy(path + at + 1, fi.fname, k + 1u);
-        if (fi.fattrib & AM_DIR) {
-            if (depth < 4)
-                n = ms_walk(t, ord, path, cmp, n, depth + 1);
-        } else if (ms_is_sfz(fi.fname)) {
-            int lo = 0, hi = n;
-            while (lo < hi) {                    /* (its place among the ones found) */
-                const int mid = (lo + hi) / 2;
-                if (f_lseek(t, (FSIZE_t)ord[mid] * MS_PATH) != FR_OK || f_read(t, cmp, MS_PATH, &w) != FR_OK)
-                    break;
-                if (ms_cmp_ci(cmp, path) <= 0)
-                    lo = mid + 1;
-                else
-                    hi = mid;
-            }
-            if (f_lseek(t, (FSIZE_t)n * MS_PATH) != FR_OK || f_write(t, path, MS_PATH, &w) != FR_OK || w != MS_PATH)
-                break;
-            for (int q = n; q > lo; q--)
-                ord[q] = ord[q - 1];
-            ord[lo] = (uint8_t)n;
-            n++;
-            app_blit_gap();                      /* (the streams kept up) */
-        }
-        path[at] = 0;
-    }
-    path[at] = 0;
-    f_closedir(&d);
-    return n;
-}
-/* the list made again (quiet times: a moment's card reads) */
+/* ---- the list: fm1-base's instruments' list (cards.h cls_*: every .sfz under CS_SAMPLES, sorted by path, any number
+ * of them, made and read on the card as the samples' list) ---- */
 static void ms_scan(void)
 {
-    uint8_t ord[MS_LMAX];
-    char path[MS_PATH], cmp[MS_PATH];
-    FIL t, o;
-    UINT w;
-    int n;
-    ms_list_done();                              /* (made again: the reader's file closed first) */
-    ms_n = 0;
-    if (plat_sd_state() != 1)
-        return;
-    f_mkdir("/FM1");
-    f_mkdir(CS_DIR);
-    if (f_open(&t, MS_LIST_TMP, FA_READ | FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
-        return;
-    memset(path, 0, sizeof path);
-    memcpy(path, CS_SAMPLES, sizeof CS_SAMPLES);
-    n = ms_walk(&t, ord, path, cmp, 0, 0);
-    if (f_open(&o, MS_LIST, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK) {
-        for (int i = 0; i < n; i++)
-            if (f_lseek(&t, (FSIZE_t)ord[i] * MS_PATH) != FR_OK || f_read(&t, path, MS_PATH, &w) != FR_OK ||
-                f_write(&o, path, MS_PATH, &w) != FR_OK || w != MS_PATH) {
-                n = i;
-                break;
-            }
-        f_close(&o);
-        ms_n = (uint16_t)n;
-    }
-    f_close(&t);
-    f_unlink(MS_LIST_TMP);
+    if (plat_sd_state() == 1)
+        cls_scan();
 }
-/* the list kept open for reading (ms_list_done: closed; the list made again: closed first), so going through it is a
- * seek and a read a file, not an open (each walked CS_DIR's folders: the browser's rows held the main loop) */
-static FIL ms_lf;
-static uint8_t ms_lfo;
-void ms_list_done(void)
-{
-    if (ms_lfo)
-        f_close(&ms_lf);
-    ms_lfo = 0;
-}
+void ms_list_done(void) { clib_rows_done(); }
+/* the list's file i's whole path into path (MS_PATH): 0, or 1 */
 static int ms_list_get(uint32_t i, char *path)
 {
-    UINT got;
-    if (i >= ms_n)
+    clib_rec_t r;
+    if (cls_get(i, &r) || ms_len(r.path) + sizeof CS_SAMPLES + 1u > MS_PATH)
         return 1;
-    if (!ms_lfo) {
-        if (f_open(&ms_lf, MS_LIST, FA_READ) != FR_OK)
-            return 1;
-        ms_lfo = 1;
-    }
-    if (f_lseek(&ms_lf, (FSIZE_t)i * MS_PATH) != FR_OK || f_read(&ms_lf, path, MS_PATH, &got) != FR_OK || got != MS_PATH) {
-        ms_list_done();
-        return 1;
-    }
+    memcpy(path, CS_SAMPLES "/", sizeof CS_SAMPLES);
+    memcpy(path + sizeof CS_SAMPLES, r.path, ms_len(r.path) + 1u);
     return 0;
 }
-uint32_t ms_count(void) { return ms_n; }
+uint32_t ms_count(void) { return cls_count(); }
 /* the list's file i, from under the samples folder ("a/b.sfz"), in path (MS_PATH): its start there, or 0 */
 static const char *ms_rel(uint32_t i, char *path)
 {
@@ -204,31 +115,7 @@ static const char *ms_rel(uint32_t i, char *path)
 }
 /* a folder of the list for the browser (dir "" or "a/b/", as clib_rows): its rows in order, each a file (fold 0) or a
  * folder (1) at list place pos (a folder: its first file's). The count */
-int ms_rows(const char *dir, uint32_t *pos, uint8_t *fold, int max)
-{
-    char path[MS_PATH], last[MS_PATH];
-    const uint32_t dn = ms_len(dir);
-    int n = 0;
-    last[0] = 0;
-    for (uint32_t i = 0; i < ms_n && n < max; i++) {
-        const char *r = ms_rel(i, path);
-        if (!r || memcmp(r, dir, dn))
-            continue;
-        const char *rest = r + dn, *sl = rest;
-        while (*sl && *sl != '/')
-            sl++;
-        if (*sl) {                               /* (a folder: once, at its first file) */
-            const uint32_t k = (uint32_t)(sl - rest);
-            if (ms_len(last) == k && !memcmp(last, rest, k))
-                continue;
-            memcpy(last, rest, k);
-            last[k] = 0;
-        }
-        pos[n] = i;
-        fold[n++] = *sl ? 1 : 0;
-    }
-    return n;
-}
+int ms_rows(const char *dir, uint32_t *pos, uint8_t *fold, int max) { return cls_rows(dir, pos, fold, max); }
 /* the list's file i's folder, from under the samples folder ("" or "a/b/"), cut to max: 0, or 1 */
 int ms_dir_of(uint32_t i, char *dir, uint32_t max)
 {
@@ -249,20 +136,11 @@ int ms_dir_of(uint32_t i, char *dir, uint32_t max)
 /* row (i, fold) of dir: its name (a folder's without its "/", a file's without ".sfz"), cut to max with its 0: 0, or 1 */
 int ms_row_name(const char *dir, uint32_t i, int fold, char *o, uint32_t max)
 {
-    char path[MS_PATH];
-    const char *r = ms_rel(i, path);
-    uint32_t k = 0;
-    if (!r || !max)
+    if (cls_row_name(dir, i, fold, o, max))
         return 1;
-    r += ms_len(dir);
-    while (r[k] && r[k] != '/')
-        k++;
-    if (!fold && k > 4 && r[k - 4] == '.')
-        k -= 4;
-    if (k > max - 1u)
-        k = max - 1u;
-    memcpy(o, r, k);
-    o[k] = 0;
+    const uint32_t k = ms_len(o);
+    if (!fold && k > 4 && o[k - 4] == '.')
+        o[k - 4] = 0;
     return 0;
 }
 int ms_list_name(uint32_t i, char *o)
@@ -556,6 +434,7 @@ static int ms_choose(int in, int nrec, uint16_t *sel, int room)
 /* instrument in read from its .sfz: its regions to its file (ms_nrec of them), its name, its mod. trk >= 0: the track
  * that picked it gets the file's envelope. Its regions are taken by ms_balance. 0, or CS_E_IO (unreadable) */
 static uint16_t ms_nrec[MS_NINST];               /* each instrument's regions in its file (0: none, or not read) */
+int ms_inst_regions(int in) { return in >= 1 && in <= MS_NINST ? ms_nrec[in - 1] : 0; }   /* (the Engine page's) */
 static int ms_build(int in, int trk)
 {
     char path[MS_PATH];
@@ -645,14 +524,48 @@ static void ms_put(int r, int in, uint16_t at, ms_rec_t *rec)
  * and the flash's room hold, each instrument an equal share, the share an instrument doesn't need the others'
  * (ms_choose picks within each share). A region chosen again stays where it is (a note playing it plays on); the
  * others' given up. The instruments not in use give theirs up. 0, or CLIB_E_FULL: `also` got none */
+static int ms_last_samples, ms_last_most, ms_last_budget;   /* (measuring: the last share's numbers) */
+/* a record of instrument in's file read through one file kept open while a share is made (each open walks CS_DIR's
+ * folders: a share of 48 regions held the main loop ~0.2 s, a note's start late, 2026-12-10); in 0 closes it */
+typedef struct { FIL f; int in; } ms_rf_t;      /* (ms_balance's, on its stack: in 0 none open) */
+static int ms_recf(ms_rf_t *c, int in, uint32_t i, ms_rec_t *rec)
+{
+    UINT got;
+    if (c->in && c->in != in) {
+        f_close(&c->f);
+        c->in = 0;
+    }
+    if (!in)
+        return 0;
+    if (!c->in) {
+        if (f_open(&c->f, ms_regs(in), FA_READ) != FR_OK)
+            return 1;
+        c->in = in;
+    }
+    return f_lseek(&c->f, (FSIZE_t)i * MS_REC) != FR_OK || f_read(&c->f, rec, sizeof *rec, &got) != FR_OK ||
+           got != sizeof *rec;
+}
 static int ms_balance(uint32_t also)
 {
     const uint32_t used = ms_used_insts() | also;
     uint16_t sel[MS_NREG];
     uint8_t own[MS_NREG], q[MS_NINST + 1] = {0};
+    ms_rf_t rf = {.in = 0};
     int ns = 0, nu = 0, budget = MS_NREG, held = 0;
     for (int r = 0; r < MS_NREG; r++)            /* (the flash's room: free sectors, and each region's own start) */
         held += cse_ent(MS_J0 + r) != 0;
+    int samples;                                 /* (what the card samples the project plays besides want kept: their
+                                                  * starts and slice starts whole, and a little over) */
+    {
+        uint32_t m[(CS_NSLOT + 31) / 32] = {0};
+        app_card_used(m);
+        for (int j = MS_J0; j < CS_NSLOT; j++)
+            m[j >> 5] &= ~(1u << (j & 31));
+        samples = cse_samples_need(m);
+        samples += samples ? MS_KEEP : 0;
+    }
+    const int most = cse_sectors() - samples < MS_FLOOR ? MS_FLOOR : cse_sectors() - samples;   /* (never more than
+                                                  * the cache less their share; never less than MS_FLOOR) */
     {
         int need = 0;
         for (int in = 1; in <= MS_NINST; in++)
@@ -660,9 +573,14 @@ static int ms_balance(uint32_t also)
         int flash = cse_free_sectors() + held;
         if (flash < need && flash < budget && csm_give_up_all())   /* (too little: the copies at lower rates go first) */
             flash = cse_free_sectors() + held;
+        if (flash > most)
+            flash = most;
         if (flash < budget)
             budget = flash > 0 ? flash : 0;
     }
+    ms_last_samples = samples;
+    ms_last_most = most;
+    ms_last_budget = budget;
     for (int in = 1; in <= MS_NINST; in++)
         nu += (used >> in & 1u) && ms_nrec[in - 1];
     for (int left = nu; left > 0; left--) {      /* the shares: the smallest need first, each up to an equal part */
@@ -696,7 +614,7 @@ static int ms_balance(uint32_t also)
             continue;
         }
         ms_rec_t rec;                            /* (its record read again: the file may have changed) */
-        if (ms_rw(ms_regs(in), (uint32_t)sel[keep] * MS_REC, &rec, sizeof rec, 0))
+        if (ms_recf(&rf, in, sel[keep], &rec))
             ms_free_reg(r);
         else
             ms_put(r, in, sel[keep], &rec);
@@ -708,7 +626,7 @@ static int ms_balance(uint32_t also)
         if (!own[i])
             continue;
         ms_rec_t rec;
-        if (ms_rw(ms_regs(own[i]), (uint32_t)sel[i] * MS_REC, &rec, sizeof rec, 0))
+        if (ms_recf(&rf, own[i], sel[i], &rec))
             continue;
         int r = -1;
         for (int pass = 0; pass < 3 && r < 0; pass++)
@@ -723,6 +641,19 @@ static int ms_balance(uint32_t also)
             break;
         ms_put(r, own[i], sel[i], &rec);
     }
+    {   /* the regions' flash no more than their cap: the starts of regions given up dropped, so the card samples get
+         * theirs (kept otherwise, for an instrument picked again) */
+        int have = 0;                            /* (the regions placed, loaded or to come, and the starts kept of
+                                                  * regions given up: those dropped till all fit the cap) */
+        for (int r = 0; r < MS_NREG; r++)
+            have += synth_ms[r].inst != 0 || cse_ent(MS_J0 + r) != 0;
+        for (int r = 0; r < MS_NREG && have > (most > 0 ? most : 0); r++)
+            if (!synth_ms[r].inst && cse_ent(MS_J0 + r)) {
+                cse_clear(MS_J0 + r);
+                have--;
+            }
+    }
+    ms_recf(&rf, 0, 0, 0);                       /* (its file closed) */
     for (int r = 0; r < MS_NREG; r++)
         got_also |= synth_ms[r].inst && (also >> synth_ms[r].inst & 1u);
     return also && !got_also ? CLIB_E_FULL : 0;
@@ -764,10 +695,11 @@ uint32_t ms_pos(int v)
     char path[MS_PATH], at[MS_PATH];
     if (ms_inst_path(v, path))
         return 0;
-    for (uint32_t i = 0; i < ms_n; i++)
-        if (!ms_list_get(i, at) && !ms_cmp_ci(at, path))
-            return i + 1u;
-    return 0;
+    (void)at;
+    if (memcmp(path, CS_SAMPLES "/", sizeof CS_SAMPLES))
+        return 0;
+    const int i = cls_find(path + sizeof CS_SAMPLES);   /* (a search of the sorted list, not a walk through it) */
+    return i < 0 ? 0 : (uint32_t)i + 1u;
 }
 
 /* ---- the card numbers (lcard.c's base callbacks) ---- */
@@ -795,14 +727,38 @@ static void ms_tick(int start)
     ms_rec_t rec;
     if (plat_sd_state() != 1 || (!CS_BG && cs_streaming()))
         return;
+    {   /* (once a second: the card samples the project plays besides changed, their share of the flash with them: the
+         * regions shared again) */
+        static uint32_t sig, at;
+        const uint32_t now = plat_ms();
+        if (now - at >= 1000u && ms_pend < 0 && !cs_streaming()) {   /* (not while card notes sound: a share
+                                                  * reads the card; the regions catch up once they stop) */
+            uint32_t m[(CS_NSLOT + 31) / 32] = {0}, h = 2166136261u;
+            at = now;
+            app_card_used(m);
+            for (int j = 0; j < MS_J0; j++)
+                h = (h ^ (m[j >> 5] >> (j & 31) & 1u) ^ (uint32_t)j << 1) * 16777619u;
+            if (sig && h != sig && ms_used_insts())
+                ms_balance(0);
+            sig = h;
+        }
+    }
     if (ms_pend >= 0) {
         const int j = MS_J0 + ms_pend;
         if (cse_loading(j))
             return;
         if (cse_ent(j) && !cse_load_rc())
             ms_ok |= 1ull << ms_pend;
-        else
-            ms_fail[ms_pend]++;
+        else {
+            int r2 = 0;                          /* (no room: a region given up gives its start back, and it's tried
+                                                  * again; else a try more) */
+            while (r2 < MS_NREG && (synth_ms[r2].inst || !cse_ent(MS_J0 + r2)))
+                r2++;
+            if (cse_load_rc() == CSE_E_FULL && r2 < MS_NREG)
+                cse_clear(MS_J0 + r2);
+            else
+                ms_fail[ms_pend]++;
+        }
         ms_card_slot(j);
         ms_pend = -1;
     }
@@ -871,3 +827,26 @@ static void ms_saved(int slot)                   /* a project saved in slot: its
     if (plat_sd_state() == 1)
         ms_copy(ms_tab(-1), ms_tab(slot));
 }
+#if LOOM_DIAG
+/* (measuring, card_stat regions) the regions placed, loaded, failed (a load given up 3 times), the instruments' counts in
+ * their files, the last share's numbers: the card samples' want, the regions' most, their budget */
+int ms_debug(uint32_t *o)
+{
+    int k = 0, placed = 0, failed = 0;
+    for (int r = 0; r < MS_NREG; r++) {
+        placed += synth_ms[r].inst != 0;
+        failed += synth_ms[r].inst && ms_fail[r] >= 3u;
+    }
+    o[k++] = (uint32_t)placed;
+    o[k++] = (uint32_t)__builtin_popcountll(ms_ok);
+    o[k++] = (uint32_t)failed;
+    o[k++] = (uint32_t)ms_last_samples;
+    o[k++] = (uint32_t)ms_last_most;
+    o[k++] = (uint32_t)ms_last_budget;
+    o[k++] = (uint32_t)(ms_pend + 1);
+    o[k++] = (uint32_t)cse_loading(-1);
+    for (int in = 1; in <= MS_NINST; in++)
+        o[k++] = ms_nrec[in - 1];
+    return k;
+}
+#endif

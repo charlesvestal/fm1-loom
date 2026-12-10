@@ -97,6 +97,9 @@ def add_multi(d, out):
     subprocess.run(['mcopy', '-i', out] + [os.path.join(i, n) for n in sorted(os.listdir(i))] + ['::/samples/Inst/s/'],
                    check=True)
     subprocess.run(['mcopy', '-i', out, os.path.join(d, 'tone.sfz'), '::/samples/Inst/tone.sfz'], check=True)
+    with open(os.path.join(d, 'b2.sfz'), 'w') as f:  # (a second in tone's folder: the knob's next there)
+        f.write('<region> sample=s/lo.wav\n')
+    subprocess.run(['mcopy', '-i', out, os.path.join(d, 'b2.sfz'), '::/samples/Inst/b2.sfz'], check=True)
     subprocess.run(['mcopy', '-i', out, os.path.join(d, 'b.sfz'), '::/samples/A/b.sfz'], check=True)
 
 def add_multi2(d, out):
@@ -141,6 +144,15 @@ def add_multi2(d, out):
             f.write('<global> ampeg_release=3\n<region> sample=sus.wav pitch_keycenter=60 loop_mode=%s '
                     'loop_start=4410 loop_end=17639\n' % mode)
     subprocess.run(['mmd', '-i', out, '::/samples/Feat'], check=True)
+    # 150 more instruments in a folder of their own (the list has no limit: fm1-base cls_*)
+    m = os.path.join(d, 'many_sfz')
+    os.mkdir(m)
+    for k in range(150):
+        with open(os.path.join(m, 'inst_%03d.sfz' % ((k * 37) % 150)), 'w') as f:
+            f.write('<region> sample=../Feat/ra.wav\n')
+    subprocess.run(['mmd', '-i', out, '::/samples/Many'], check=True)
+    subprocess.run(['mcopy', '-i', out] + [os.path.join(m, n) for n in sorted(os.listdir(m))] + ['::/samples/Many/'],
+                   check=True)
 
     subprocess.run(['mcopy', '-i', out] + [os.path.join(j, n) for n in sorted(os.listdir(j))] +
                    [os.path.join(d, n) for n in ('feat.sfz', 'layers.sfz', 'sus.sfz', 'cont.sfz')] + ['::/samples/Feat/'],

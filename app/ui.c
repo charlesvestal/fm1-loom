@@ -3317,13 +3317,50 @@ static void knob_clear(int k)
 #define CARD_PICK_MS 800u                         /* (a take holds the streams up ~0.6 s: only where the knob
                                                     * really stops, not each file it passes) */
 static struct { uint8_t on, trk, inst; uint16_t p; uint32_t pos, t; char name[SMP_NAME]; } cpick;
-/* the multisample engine's instrument knob: none, then the card's .sfz files by path; the file shown while the knob
- * turns, taken (read, its regions loaded) once it rests */
+/* the multisample engine's instrument knob: the .sfz files in the folder of the one it plays (none: the browser's last
+ * folder, else the list's first), by name, then none below the first; the file shown while the knob turns, taken
+ * (read, its regions loaded) once it rests. Any folder through SEL's browser */
+static int inst_dir_is(uint32_t pos, const char *dir)   /* list place pos (from 1) in folder dir ("" or "a/b/") */
+{
+    char d[FB_NAME * 2];
+    return pos >= 1u && pos <= ms_count() && !ms_dir_of(pos - 1u, d, sizeof d) && s_eq(d, dir);
+}
 static void inst_turn(int trk, int p, int32_t e)
 {
     int32_t pos = (int32_t)(cpick.on && cpick.inst && cpick.trk == trk && cpick.p == p ? cpick.pos
                                                                                       : ms_pos(proj.trk[trk].par[p]));
-    pos = clampi(pos + (int)e, 0, (int)ms_count());
+    char dir[FB_NAME * 2];
+    if (pos > 0 && ms_dir_of((uint32_t)pos - 1u, dir, sizeof dir))
+        dir[0] = 0;
+    for (const int32_t s = e < 0 ? -1 : 1; e; e -= s) {
+        if (pos == 0) {                            /* (none: the first in the browser's last folder, or the list's) */
+            if (s < 0)
+                break;
+            uint32_t rp[8];
+            uint8_t rf[8];
+            const int n = cfb.sfz && cfb.dir[0] ? ms_rows(cfb.dir, rp, rf, 8) : 0;
+            pos = 1;
+            for (int r = 0; r < n; r++)
+                if (!rf[r]) {
+                    pos = (int32_t)rp[r] + 1;
+                    break;
+                }
+            if (pos > (int32_t)ms_count())
+                pos = 0;
+            if (pos && ms_dir_of((uint32_t)pos - 1u, dir, sizeof dir))
+                dir[0] = 0;
+            continue;
+        }
+        int32_t q = pos + s;                       /* (the next file of this folder: its subfolders' files skipped) */
+        for (int k = 0; k < 256 && q >= 1 && q <= (int32_t)ms_count() && !inst_dir_is((uint32_t)q, dir); k++)
+            q += s;
+        if (q >= 1 && q <= (int32_t)ms_count() && inst_dir_is((uint32_t)q, dir))
+            pos = q;
+        else if (s < 0)
+            pos = 0;                               /* (below the folder's first: none) */
+        else
+            break;
+    }
     cpick.on = 0;
     if (pos == 0) {
         set_tp(trk, p, 0);
@@ -3488,6 +3525,8 @@ static void fb_enter(void)
             say_no(v == -12 ? "NO INSTRUMENT LEFT" : v == -20 ? "NO REGIONS LEFT" : "CAN'T READ", cfb.full);
         else
             set_tp(cfb.trk, cfb.p, v);
+        cfb.usev = -1;                             /* (the row in use looked up again: a new file often keeps the
+                                                    * instrument's value) */
         return;
     }
     {                                              /* a file: taken for the knob (loaded in the background) */
@@ -3496,6 +3535,7 @@ static void fb_enter(void)
             say_no(v == -12 ? "NO SLOT LEFT" : v == -8 ? "FLASH FULL" : "CAN'T READ", cfb.full);
         else
             set_tp(cfb.trk, cfb.p, v);
+        cfb.usev = -1;                             /* (... a slot's value kept for its new file too) */
     }
 }
 static void fb_done(void)                          /* the browser shut: the lists' files it kept open closed */
@@ -6120,7 +6160,7 @@ static void sp_main(void)
             sp_cat(", card ");
             sp_int(cch / 2);
             sp_cat(cch & 1 ? " and a half of " : " of ");
-            sp_int(CS_CARD_BUDGET / 2);
+            sp_int((int)(synth_card_budget * 0.5f));
         }
 #endif
         sp_cat(", notes cut: track ");

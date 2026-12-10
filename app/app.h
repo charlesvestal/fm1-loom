@@ -100,6 +100,8 @@ static int lcard_909_ok(void);                          /* the 909 cymbals on th
 static uint32_t ms_pos(int v);                          /* the instrument knob's place for value v (0 none, then the list) */
 static uint32_t ms_count(void);                         /* .sfz files in the list */
 static void ms_list_done(void);                         /* the browser shut: the list's file closed */
+int ms_debug(uint32_t *o);
+int ms_inst_regions(int in);                             /* instrument in's regions in its file (lmulti.c) */                               /* (measuring) the regions' state: card_stat regions */
 static int ms_list_name(uint32_t i, char *o);           /* file i's name for the screen (SMP_NAME bytes): 0, or 1 */
 static int ms_take(uint32_t i, int trk);                /* file i as an instrument of the project: its value, or < 0 */
 static int ms_rows(const char *dir, uint32_t *pos, uint8_t *fold, int max);   /* a folder of them for the browser */

@@ -3,8 +3,8 @@
 sd build/gen/card.img
 cardcheck boot
 wait 300
-expect mslist 2 0 b
-expect mslist 2 1 tone
+expect mslist 3 0 b
+expect mslist 3 2 tone
 param 3 0 14
 param 3 2 0
 param 3 3 64
@@ -53,8 +53,8 @@ projload 1
 wait 2000
 expect msregs 1 4
 expect msloaded 1 4
-# the knob on the Engine page: the files shown while it turns, the one it rests on taken (b.sfz: one region, into the
-# track's own instrument, no other track using it)
+# the knob on the Engine page: the files of the instrument's folder (Inst/: b2, tone) shown while it turns, the one it
+# rests on taken (b2.sfz: one region, into the track's own instrument, no other track using it)
 spin ALGO 2
 expect trk 3
 tap EDIT
@@ -67,7 +67,7 @@ wait 1500
 expect msregs 1 1
 expect msloaded 1 1
 shot card_multi_b.png
-# tone again on track 4 too, then track 3 to b: tone (track 4's) kept, b in an instrument of its own
+# tone again on track 4 too, then track 3 to b2: tone (track 4's) kept, b2 in an instrument of its own
 param 4 0 14
 param 4 2 0
 param 4 3 64
@@ -79,4 +79,4 @@ spin K1 -1
 wait 1500
 expect msregs 2 4
 expect msregs 1 1
-expect mslist 2 0 b
+expect mslist 3 0 b

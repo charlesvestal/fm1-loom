@@ -4458,7 +4458,8 @@ static void draw_fb(void)
     uint32_t h = hash_u(hash_u(2166136261u, 0x46u), (uint32_t)cfb.sel | (uint32_t)cfb.top << 16);
     fb_names();
     h = hash_s(hash_u(h, (uint32_t)cfb.n), cfb.dir);
-    h = hash_u(h, (uint32_t)proj.trk[cfb.trk].par[cfb.p]);
+    h = hash_u(h, (uint32_t)proj.trk[cfb.trk].par[cfb.p] | (uint32_t)(cfb.usev < 0) << 8);   /* (a pick: drawn
+                                                     * again, the row in use found again) */
     ui.sig[2] = ui.sig[3] = ui.sig[5] = 0;
     if (h == ui.sig[1])
         return;
@@ -5328,9 +5329,14 @@ static void pic_multi(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
         text_c(x0 + w / 2, y0 + h / 2 - 6, &FONT_S, in ? "reading" : "no instrument", K_DIM);
         return;
     }
-    if (got < n) {                                   /* "loading 12 of 30", else "30 regions" */
+    const int all = ms_inst_regions(in);
+    if (got < n) {                                   /* "loading 6 of 14" (its share), else "14 of 144 regions" (the
+                                                      * file's: the share less than all), or "30 regions" */
         e = num_s((uint32_t)got, s_cat(t, "loading "));
         e = num_s((uint32_t)n, s_cat(e, " of "));
+    } else if (all > n) {
+        e = num_s((uint32_t)n, t);
+        e = s_cat(num_s((uint32_t)all, s_cat(e, " of ")), " regions");
     } else
         e = s_cat(num_s((uint32_t)n, t), n == 1 ? " region" : " regions");
     if (p[TP_E2])                                    /* (the velocity knob: a fixed one) */
@@ -8068,10 +8074,13 @@ static void draw_voices(void)
 #if FM1B_SD
     e = num_s((uint32_t)(cch / 2), s_cat(t, "card: "));
     e = s_cat(e, cch & 1 ? ".5" : "");
-    num_s(CS_CARD_BUDGET / 2, s_cat(e, " of "));
+    num_s((uint32_t)(synth_card_budget * 0.5f), s_cat(e, " of "));
     cv_text(12, ty + rh, LY(F_CAP, &FONT_XS), t, K_DIM);
-    for (int v = 0; v < CS_CARD_BUDGET / 2; v++)    /* (a dot two channels: a stereo voice) */
-        cv_round(12 + v * st, ty + rh + LY(23, 24), d, d, 3, 2 * v < cch ? K_NOW : K_LINE);
+    for (int v = 0; v < CS_CARD_BUDGET / 2; v++)    /* (a dot two channels: a stereo voice; past the budget now: dim) */
+        if (2 * v < (int)synth_card_budget)
+            cv_round(12 + v * st, ty + rh + LY(23, 24), d, d, 3, 2 * v < cch ? K_NOW : K_LINE);
+        else
+            cv_frame(12 + v * st, ty + rh + LY(23, 24), d, d, 3, K_LINE, K_BG);
 #endif
     e = num_s(c0, s_cat(t, "notes cut: track "));
     e = num_s(c1, s_cat(e, ", all "));

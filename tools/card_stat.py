@@ -90,9 +90,16 @@ def main():
             v = [num(11 + 5 * (r * len(K) + i)) for i in range(len(K))]
             print("  ".join(f"{k} {x}" for k, x in zip(K, v)))
         return
+    if a[0] == "regions":                     # the multi engine's regions: placed, loaded, failed, the share's numbers
+        d = ask(port, CCHUNK, [0, 3, 0])
+        v = [sum(d[1 + 5 * i + q] << (7 * q) for q in range(5)) & 0xFFFFFFFF for i in range((len(d) - 1) // 5)][:d[0]]
+        print(f"regions placed {v[0]}, loaded {v[1]}, failed {v[2]}; card samples want {v[3]} sectors, regions at most "
+              f"{v[4]}, budget {v[5]}; loading region {int(v[6]) - 1}, a card load going {v[7]}")
+        print("instruments' regions in their files: " + " ".join(str(x) for x in v[8:]))
+        return
     if a[0] == "flash":                       # the flash's use: each slot's sectors (start, copies, slice starts)
         v = []
-        for part in range(5):
+        for part in range(40):                   # (a part a reply: as many as the slots need)
             d = ask(port, CCHUNK, [0, 2, part])
             v += [sum(d[1 + 5 * i + q] << (7 * q) for q in range(5)) & 0xFFFFFFFF for i in range((len(d) - 1) // 5)]
             if len(v) >= d[0]:
@@ -100,9 +107,12 @@ def main():
         v = v[:d[0]]
         tot = [0, 0, 0]
         run = [x & 0xFFFF for x in v if x & 0x40000000 and not x & 0x80000000]
-        v = [x for x in v if not (x & 0x40000000 and not x & 0x80000000)]
+        lean = [x for x in v if x & 0x20000000 and not x & 0xC0000000]
+        v = [x for x in v if not (x & 0x60000000 and not x & 0x80000000)]
+        if lean:
+            print(f"lean numbers (the multi engine's regions): {(lean[0] >> 16) & 0xFF} entries, {lean[0] & 0xFFFF} sectors")
         print(f"longest free run: {run[0] if run else '?'} sectors")
-        for i in range(0, len(v) - 1, 4):
+        for i in range(0, len(v) - 4, 4):
             print(f"slot {v[i]:>2}: start {v[i + 1]:>2}  copies {v[i + 2]:>2}  slice starts {v[i + 3]:>2}")
             for q in range(3):
                 tot[q] += v[i + 1 + q]

@@ -313,6 +313,9 @@ volatile uint16_t synth_notes_cut[4]; /* notes cut for a new one: by its track's
 #else
 #define SY_CUT(k, n) ((void)0)        /* (the standard build: no Voices page) */
 #endif
+#define CHOKE_CARD 0xFEu                         /* the same, choked to free its card ring (cs_ring_steal) */
+#define CHOKE 0xFFu                              /* pend_note while no steal is pending: the voice choked (a cane string
+                                                  * struck again at its pitch, synth_note_on): its release ~8 ms */
 #if FM1B_SD
 #define SY_MULTI(e) ((e) == EG_MULTI)
 #else
@@ -2310,7 +2313,7 @@ uint8_t cs_kit_live[CS_NKIT];
                                                   * past a main-loop pass under a heavy render, ~130 ms; 3 till 2026-12-09,
                                                   * 112 ms, ran dry; 6 left room for six card voices, not seven: cap.xy) */
 #endif
-#define CS_RING_DD4M 3                           /* a mono one's: 6 KB, 11 sectors (9856 frames, 223 ms: longer than a
+#define CS_RING_DD4M 5                           /* a mono one's: 6 KB, 11 sectors (9856 frames, 223 ms: longer than a
                                                   * stereo one's 5; with 5, five mono notes filled what the effects
                                                   * leave of the pool, 2026-12-10) */
 static efx_mask_t cs_held;                       /* the rings' blocks */
@@ -2346,6 +2349,7 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const cs_ent_t *e
         v->o[4] = 1.0f;
         v->o[5] = v->o[6] = 0.0f;
         v->o[12] = (float)lv0;
+        v->o[14] = 0.0f;
         cs_start(st, src0, lv0 ? cs_mips_head(mp, lv0 - 1) : cs_ent_head(e), lv0 ? 0u : cs_ent_h0(e),
                  lv0 ? mp->head_n[lv0 - 1] : e->head_n,
                  s0 >> lv0, s1 >> lv0, loop ? (uint32_t)c->ex[3] >> lv0 : 0u, loop ? (uint32_t)c->ex[4] >> lv0 : 0u);
@@ -2358,6 +2362,17 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const cs_ent_t *e
         }
         pos = s0 >> lv0;
         fr = 0.0f;
+    }
+    v->o[14] = st->cap ? 0.0f : v->o[14] + 1.0f;   /* (render calls since the note began without a ring) */
+    if (!st->cap && st->src && v->o[3] < 0.5f && v->pend_note < CHOKE_CARD && !v->steal_phase && v->o[14] > 16.0f &&
+        pos + 512u >= st->h0 + st->head_n) {     /* (no ring a while after its start (rings come a block or two
+                                                  * late), its start in flash nearly played: the card has no room for
+                                                  * it, so it fades out, not a held value, a buzz, until a ring comes,
+                                                  * 2026-12-10) */
+        v->held = 0;
+        v->amp.stage = ENV_RELEASE;
+        v->pend_note = CHOKE;
+        SY_CUT(SC_CARD, 1);
     }
     const int lv = (int)v->o[12];
     const cs_src_t *src = lv && mp ? &mp->src[lv - 1] : lv ? 0 : &e->src;
@@ -2515,6 +2530,7 @@ static __attribute__((noinline)) void ms_run(voice_t *v, float *xl, float *xr, i
             xr[j] *= g;
 }
 static void cs_ring_steal(synth_t *s, int i, int why);
+volatile float synth_card_budget = CS_CARD_BUDGET;
 /* (the main loop: the Voices page) the card's load now, in channels as the budget counts them (CS_CARD_BUDGET) */
 float synth_card_load(void)
 {
@@ -2606,7 +2622,7 @@ static void cs_rings(synth_t *s, int late)
                     load += (float)sj->ch * (fj < 1.3f ? 1.0f : fj);
                 }
             }
-            if (load > (float)CS_CARD_BUDGET + 0.01f) {         /* (past it: a card voice cut short, this one's ring when it's done) */
+            if (load > synth_card_budget + 0.01f) {         /* (past it: a card voice cut short, this one's ring when it's done) */
                 if (v)
                     cs_ring_steal(s, i, SC_CARD);
                 continue;
@@ -3758,9 +3774,6 @@ static float load_add(const synth_t *s, int trk)
 /* a voice for a new note: a free one (inside the load check); else the track's oldest if it holds NVOICE_TRK
  * already; else the quietest releasing; else the oldest of all. A stolen voice fades out first (up to 6 ms). knit and cane
  * first keep to their own caps (knit_find, cn_find). */
-#define CHOKE_CARD 0xFEu                         /* the same, choked to free its card ring (cs_ring_steal) */
-#define CHOKE 0xFFu                              /* pend_note while no steal is pending: the voice choked (a cane string
-                                                  * struck again at its pitch, synth_note_on): its release ~8 ms */
 #if FM1B_SD
 /* voice i (a card voice) found no room for its ring: the quietest fading card voice holding one (else the oldest) choked (~8 ms), its ring then
  * free (synth_cs_rings), unless as many are choking already as voices wait for one (each waiting note gets its ring a

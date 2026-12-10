@@ -4,6 +4,9 @@
 sd build/gen/card.img
 cardcheck boot
 wait 300
+# every instrument on the card listed: Feat's 4 and Many's 150 (past the old 128), sorted by path
+expect mslist 154 0 cont
+expect mslist 154 153 inst_149
 param 3 0 14
 param 3 2 0
 param 3 3 64
@@ -56,7 +59,8 @@ wait 500
 play 4 60 off
 wait 300
 wavstop
-# the regions shared: with both in use, feat keeps its 4, layers whole layers in the rest (four of ten: 40 of 44)
+# the regions shared: with both in use, feat keeps its 4, layers whole layers in the rest (no card samples played
+# besides: no share kept for them, four layers of ten in the 44 left)
 expect msregs 1 4
 expect msregs 2 40
 # the other way round, in a new project (the instruments keep their numbers): layers first, then feat picked gets its 4
