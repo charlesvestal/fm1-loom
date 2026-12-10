@@ -7996,9 +7996,10 @@ static void draw_voices(void)
 #else
     const int cch = 0;
 #endif
-    const uint32_t c0 = synth_notes_cut[SC_TRACK], c1 = synth_notes_cut[SC_ALL], c2 = synth_notes_cut[SC_CARD];
+    const uint32_t c0 = synth_notes_cut[SC_TRACK], c1 = synth_notes_cut[SC_ALL], c2 = synth_notes_cut[SC_CARD],
+                   c3 = synth_notes_cut[SC_RING];
     uint32_t h = hash_u(hash_u(2166136261u, 0x7C1Eu ^ (uint32_t)eng_voices << 8 ^ (uint32_t)eng_voices_max << 16 ^
-                                            (uint32_t)cch << 24), c0 | c1 << 11 | c2 << 22);
+                                            (uint32_t)cch << 24), c0 | c1 << 11 | c2 << 22 ^ c3 << 5);
     if (!begin_main(h))
         return;
     const int32_t ty = LARGE ? title_sub("voices", "", K_DIM) : (cv_text(12, 4, &FONT_B, "voices", K_TEXT), 27), d = LY(10, 13), st = LY(13, 16),
@@ -8022,7 +8023,8 @@ static void draw_voices(void)
     e = num_s(c0, s_cat(t, "notes cut: track "));
     e = num_s(c1, s_cat(e, ", all "));
 #if FM1B_SD
-    num_s(c2, s_cat(e, ", card "));
+    e = num_s(c2, s_cat(e, ", card "));
+    num_s(c3, s_cat(e, ", rings "));
 #endif
     cv_text(12, ty + (FM1B_SD ? 2 : 1) * rh, LY(F_CAP, &FONT_XS), t, K_DIM);
     main_blit();

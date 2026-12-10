@@ -6085,6 +6085,8 @@ static void sp_main(void)
 #if FM1B_SD
         sp_cat(", card ");
         sp_int(synth_notes_cut[SC_CARD]);
+        sp_cat(", rings ");
+        sp_int(synth_notes_cut[SC_RING]);
 #endif
     } else if (ui.page == P_STATUS) {
         sp_cat("audio load ");

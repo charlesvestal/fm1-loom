@@ -561,8 +561,8 @@ typedef struct {
 extern volatile synth_mod_t synth_mod;
 void synth_load_hint(synth_t *s, uint32_t pct);              /* the last block's load, %: the note-start check */
 extern uint32_t synth_load_steals;
-enum { SC_TRACK, SC_ALL, SC_CARD };                  /* synth_notes_cut: a track's NVOICE_TRK, all NVOICE (or the load), the card's */
-extern volatile uint16_t synth_notes_cut[3];               /* notes cut for a new one, by what was full */
+enum { SC_TRACK, SC_ALL, SC_CARD, SC_RING };       /* (SC_RING: no room in the pool for its ring) */                  /* synth_notes_cut: a track's NVOICE_TRK, all NVOICE (or the load), the card's */
+extern volatile uint16_t synth_notes_cut[4];               /* notes cut for a new one, by what was full */
 #ifndef CS_CARD_BUDGET
 #define CS_CARD_BUDGET 14                            /* the card voices that may stream at once, in channels (synth.c) */
 #endif

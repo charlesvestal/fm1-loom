@@ -305,7 +305,7 @@ struct synth {
                                        * their voices render on the first core into the drums' sum, their buses whole */
 };
 uint32_t synth_load_steals;
-volatile uint16_t synth_notes_cut[3];       /* notes cut for a new one: by its track's limit, by all voices busy (or the load), by
+volatile uint16_t synth_notes_cut[4];       /* notes cut for a new one: by its track's limit, by all voices busy (or the load), by
                                          * the card's (synth.h SC_*; the Voices page) */           /* new notes that took a sounding voice to stay inside LOAD_ADMIT (synth.h) */
 _Static_assert(sizeof(struct synth) <= SYNTH_BYTES, "synth_t outgrew SYNTH_BYTES");
 #ifdef PLAT_HOST
@@ -2295,6 +2295,9 @@ uint8_t cs_kit_live[CS_NKIT];
                                                   * past a main-loop pass under a heavy render, ~130 ms; 3 till 2026-12-09,
                                                   * 112 ms, ran dry; 6 left room for six card voices, not seven: cap.xy) */
 #endif
+#define CS_RING_DD4M 3                           /* a mono one's: 6 KB, 11 sectors (9856 frames, 223 ms: longer than a
+                                                  * stereo one's 5; with 5, five mono notes filled what the effects
+                                                  * leave of the pool, 2026-12-10) */
 static efx_mask_t cs_held;                       /* the rings' blocks */
 #define CS_RING_NB 4                             /* a ring's blocks: 8 KB (2048 stereo frames, 46 ms; 4096 mono, 93 ms) */
 #define CS_RING_ST 8                             /* a stereo 16-bit (or wider) file's: 16 KB, 93 ms like a mono one's (a screen
@@ -2473,7 +2476,7 @@ static __attribute__((noinline)) void ms_run(voice_t *v, float *xl, float *xr, i
         for (int j = 0; j < m; j++)
             xr[j] *= g;
 }
-static void cs_ring_steal(synth_t *s, int i);
+static void cs_ring_steal(synth_t *s, int i, int why);
 /* (the main loop: the Voices page) the card's load now, in channels as the budget counts them (CS_CARD_BUDGET) */
 float synth_card_load(void)
 {
@@ -2567,19 +2570,20 @@ static void cs_rings(synth_t *s, int late)
             }
             if (load > (float)CS_CARD_BUDGET + 0.01f) {         /* (past it: a card voice cut short, this one's ring when it's done) */
                 if (v)
-                    cs_ring_steal(s, i);
+                    cs_ring_steal(s, i, SC_CARD);
                 continue;
             }
             for (int w = 0; w < EFX_NW; w++)
                 m.w[w] |= efx_send_used.w[w];
             synth_slots_mark(s, &m, -1);
-            int nb = v && (v->engine == EG_TULLE || st->scat) ? CS_RING_TL : sr->fmt == CS_DD4 ? CS_RING_DD4
+            int nb = v && (v->engine == EG_TULLE || st->scat) ? CS_RING_TL
+                     : sr->fmt == CS_DD4 ? (sr->ch == 1 ? CS_RING_DD4M : CS_RING_DD4)
                      : sr->ch == 2 ? CS_RING_ST : CS_RING_NB;
             k = efx_fit(&m, nb);
             if (k < 0 && nb == CS_RING_ST)
                 k = efx_fit(&m, nb = CS_RING_NB);
             if (k < 0 && v)
-                cs_ring_steal(s, i);
+                cs_ring_steal(s, i, SC_RING);
             if (k >= 0) {
                 efx_mark(&cs_held, k, nb);
                 cs_at[i] = (int8_t)k;
@@ -3716,15 +3720,15 @@ static float load_add(const synth_t *s, int trk)
 /* a voice for a new note: a free one (inside the load check); else the track's oldest if it holds NVOICE_TRK
  * already; else the quietest releasing; else the oldest of all. A stolen voice fades out first (up to 6 ms). knit and cane
  * first keep to their own caps (knit_find, cn_find). */
-#define CHOKE_CARD 0xFEu                         /* the same, choked to free its card ring: a softer release (~20 ms) */
+#define CHOKE_CARD 0xFEu                         /* the same, choked to free its card ring (cs_ring_steal) */
 #define CHOKE 0xFFu                              /* pend_note while no steal is pending: the voice choked (a cane string
                                                   * struck again at its pitch, synth_note_on): its release ~8 ms */
 #if FM1B_SD
-/* voice i (a card voice) found no room for its ring: the quietest fading card voice holding one (else the oldest) choked (~20 ms), its ring then
+/* voice i (a card voice) found no room for its ring: the quietest fading card voice holding one (else the oldest) choked (~8 ms), its ring then
  * free (synth_cs_rings), unless as many are choking already as voices wait for one (each waiting note gets its ring a
  * block or two later, within its start in flash). A note stolen, never one cut to its start and then silence
  * (2026-12-06, the user) */
-static void cs_ring_steal(synth_t *s, int i)
+static void cs_ring_steal(synth_t *s, int i, int why)
 {
     int best = -1, wait = 0, coming = 0, brel = 0;
     for (int j = 0; j < NVOICE; j++) {
@@ -3754,7 +3758,7 @@ static void cs_ring_steal(synth_t *s, int i)
     o->held = 0;
     o->amp.stage = ENV_RELEASE;
     o->pend_note = CHOKE_CARD;
-    synth_notes_cut[SC_CARD]++;
+    synth_notes_cut[why]++;
 }
 #endif
 static int find_voice(synth_t *s, int trk)
@@ -4751,10 +4755,10 @@ static void voice_chunk(synth_t *s, voice_t *v)
         co[4] = &c->flt_ar; co[5] = &c->flt_dc; co[6] = &c->flt_sl; co[7] = &c->flt_rc;
         for (i = 0; i < 8; i++) {
             float x = pf(s, trk, EP[i], dest, off) * (1.0f / 127.0f);
-            if (i == 3 && v->pend_note >= CHOKE_CARD && !v->steal_phase) {   /* (choked: its release ~8 ms, ~20 for
-                                                  * its card ring (the new note plays its start in flash meanwhile);
-                                                  * the knob's again at its next note) */
-                *co[3] = env_coef(v->pend_note == CHOKE ? 0.008f : 0.020f);
+            if (i == 3 && v->pend_note >= CHOKE_CARD && !v->steal_phase) {   /* (choked: its release ~8 ms, the knob's
+                                                  * again at its next note; a card ring's too: the budget leaves a
+                                                  * choked voice out, and 20 ms let an eighth stereo voice in, cap.xy) */
+                *co[3] = env_coef(0.008f);
                 v->env_in[3] = -1.0f;
                 continue;
             }
