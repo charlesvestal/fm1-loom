@@ -189,6 +189,8 @@ def flatten(sfz, rs, src, dst, exe, unp, mono, trim=False):
                       ("plfo_depth", "pitchlfo_depth"), ("plfo_delay", "pitchlfo_delay"), ("alfo_hz", "amplfo_freq"),
                       ("alfo_depth", "amplfo_depth"), ("flfo_hz", "fillfo_freq"), ("flfo_depth", "fillfo_depth"),
                       ("pan", "pan")):
+            if k == "pan" and any(r["pan"] != first["pan"] for r in rs):
+                continue                         # (regions panned apart, a stereo pair of mono samples: centred)
             if first[k] != 0 or k in ("veltrack", "amp"):
                 lines.append("%s=%s" % (op, g(first[k])))
         if first["fil"]:
@@ -199,6 +201,11 @@ def flatten(sfz, rs, src, dst, exe, unp, mono, trim=False):
     out_dir = dst / sfz.parent.relative_to(src)
     for z, rr in zones.items():
         r0 = rr[0]
+        if len(rr) > 1 and all(r["path"] == r0["path"] and r["root"] == r0["root"] for r in rr):
+            # one sample played as a pair, detuned and panned apart (a chorus): one region, the tuning's middle
+            r0 = dict(r0, cents=round(sum(r["cents"] for r in rr) / len(rr)),
+                      volume=10 * np.log10(sum(10 ** (r["volume"] / 10) for r in rr)))
+            rr = [r0]
         same = all(r["root"] == r0["root"] and abs(r["cents"] - r0["cents"]) <= 5 for r in rr)
         if len(rr) > 1 and not same:             # (layers at other pitches: the loudest alone)
             rr = [max(rr, key=lambda r: r["volume"])]

@@ -73,8 +73,11 @@ export async function flatInstrument(name, regions, swDefault, audio, opt) {
       ["cc1_pitch", "pitch_oncc1"], ["cc1_cut", "cutoff_oncc1"], ["res", "resonance"], ["fil_keytrack", "fil_keytrack"],
       ["fil_depth", "fileg_depth"], ["plfo_hz", "pitchlfo_freq"], ["plfo_depth", "pitchlfo_depth"],
       ["plfo_delay", "pitchlfo_delay"], ["alfo_hz", "amplfo_freq"], ["alfo_depth", "amplfo_depth"],
-      ["flfo_hz", "fillfo_freq"], ["flfo_depth", "fillfo_depth"], ["pan", "pan"]])
+      ["flfo_hz", "fillfo_freq"], ["flfo_depth", "fillfo_depth"], ["pan", "pan"]]) {
+      if (k === "pan" && !keep.every((r) => r.pan === first.pan)) continue;   // (regions panned apart, a stereo
+                                                   // pair of mono samples: mixed, so the instrument centred)
       if (first[k] !== 0 || k === "veltrack" || k === "amp") lines.push(`${op}=${fmtNum(first[k])}`);
+    }
     if (first.fil) lines.push("fil_type=" + SFZ_FIL_NAME[first.fil]);
     if (first.cutoff >= 0) lines.push("cutoff=" + fmtNum(first.cutoff));
   }
@@ -91,8 +94,16 @@ export async function flatInstrument(name, regions, swDefault, audio, opt) {
   for (const [z, rr0] of zones) {
     const zz = z.split(" ").map(Number), r0 = rr0[0];
     let rr = rr0;
+    if (rr.length > 1 && rr.every((r) => (r.sample ?? r.path) === (r0.sample ?? r0.path) && r.root === r0.root)) {
+      // one sample played as a pair (or more), detuned and panned apart (a SoundFont's chorus): one region at their
+      // tuning's middle, their levels' sum (as two copies sum)
+      const cents = Math.round(rr.reduce((a, r) => a + r.cents, 0) / rr.length);
+      const vol = 10 * Math.log10(rr.reduce((a, r) => a + Math.pow(10, r.volume / 10), 0));
+      rr = [{ ...r0, cents, volume: vol }];
+    }
     if (rr.length > 1 && !rr.every((r) => r.root === r0.root && Math.abs(r.cents - r0.cents) <= 5))
       rr = [rr.reduce((a, b) => (b.volume > a.volume ? b : a))];   // (layers at other pitches: the loudest alone)
+    const rz = rr[0];                              // (the zone's region as it plays: its tuning, after a pair's merge)
     let file, vol, off, loopAt = 0, mixed = false;
     const rel = r0.trigger === 1;
     if (rr.length === 1) {                         // one sample: packed as it is, its offset and volume as opcodes
@@ -132,7 +143,7 @@ export async function flatInstrument(name, regions, swDefault, audio, opt) {
     n++;
     const reg = ["<region>", "sample=" + file, `lokey=${zz[0]}`, `hikey=${zz[1]}`, `lovel=${zz[2]}`, `hivel=${zz[3]}`,
       `pitch_keycenter=${r0.root}`];
-    if (r0.cents) reg.push(`tune=${r0.cents}`);
+    if (rz.cents) reg.push(`tune=${rz.cents}`);
     if (Math.abs(vol) > 0.01) reg.push("volume=" + fmtNum(vol));
     if (off) reg.push(`offset=${off}`);
     if (r0.loop) reg.push("loop_mode=" + SFZ_LOOP_NAME[r0.loop]);
