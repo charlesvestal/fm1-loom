@@ -110,7 +110,7 @@ LANDING = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LOOM-8</title>
-<meta name="description" content="LOOM-8 turns the M-VAVE FM-1 into a pocket groovebox, with eight tracks, a 64-step sequencer with tricks and locks, weave, throws, a conductor and a song.">
+<meta name="description" content="LOOM-8 turns the M-VAVE FM-1 into a pocket groovebox, with eight tracks, a sequencer of up to 256 steps with tricks and locks, weave, throws, a conductor and a song.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
@@ -151,7 +151,7 @@ code { font-size: .9em; }
 <h1>LOOM-8</h1>
 <div class="threads" aria-hidden="true">__THREADS__</div>
 <p class="lede">LOOM-8 turns your M-VAVE FM-1 into a pocket groovebox. Fill eight tracks with synths, samples,
-chopped-up breaks or drums, and sequence them over 64 steps, with tricks and parameter locks on any step. Then weave
+chopped-up breaks or drums, and sequence them over as many as 256 steps, with tricks and parameter locks on any step. Then weave
 two patterns together to get a third.</p>
 <div class="video"><iframe src="https://www.youtube-nocookie.com/embed/d84QXnfulRE" title="LOOM-8 video" loading="lazy"
   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
@@ -176,7 +176,7 @@ firmware, and the installer can always put M-VAVE's own firmware back. Install a
 
 <h2>What's in it</h2>
 <ul class="feat">
-  <li><b>Eight tracks</b>, each with eight patterns of up to 64 steps. Give a track one of nine synths: knit (an everyday subtractive voice with supersaw unison, oscillator sync, cross-modulation and an analog knob), rayon (FM, with an optional second pair of operators), jacquard (wavetables), bellows (an organ), tartan (Chordism's chords: four voices a key, morphing), lace (a resonator: bars, bells, bowls, glass and strings, struck, blown or bowed), cane and voile (physical models and voices from Mutable Instruments Braids) or acid (a TB-303 bass line, with accent and slide). Or play the sample bank with sample, chop up breaks with slice, spin it into clouds of grains with tulle, put eleven drums on the black keys with the kit, or play another synth over USB or Bluetooth with midi. Start from 169 factory presets, and save 64 of your own (or bring them in as preset packs).</li>
+  <li><b>Eight tracks</b>, each with eight patterns of up to 256 steps. Give a track one of nine synths: knit (an everyday subtractive voice with supersaw unison, oscillator sync, cross-modulation and an analog knob), rayon (FM, with an optional second pair of operators), jacquard (wavetables), bellows (an organ), tartan (Chordism's chords: four voices a key, morphing), lace (a resonator: bars, bells, bowls, glass and strings, struck, blown or bowed), cane and voile (physical models and voices from Mutable Instruments Braids) or acid (a TB-303 bass line, with accent and slide). Or play the sample bank with sample, chop up breaks with slice, spin it into clouds of grains with tulle, put eleven drums on the black keys with the kit, or play another synth over USB or Bluetooth with midi. Start from 176 factory presets, and save 64 of your own (or bring them in as preset packs).</li>
   <li>Add <b>tricks</b> to any step: pulse, hold, multiply, ramps, bends, jumps, skips and more. <b>Lock</b> any knob to its own value on any step.</li>
   <li><b>Weave</b> two patterns together. They can take turns bar by bar or step by step, or one can play its rhythm with the other's notes.</li>
   <li>Use the <b>players</b> to arpeggiate, to strum a recorded chord from a single key, or to hold notes.</li>

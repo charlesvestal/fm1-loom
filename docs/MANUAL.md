@@ -1,6 +1,6 @@
 # LOOM-8 manual
 
-LOOM-8 turns your M-VAVE FM-1 into a pocket groovebox: eight threads of sound on a 64-step loom.
+LOOM-8 turns your M-VAVE FM-1 into a pocket groovebox: eight threads of sound on a loom of up to 256 steps.
 
 Each track can play one of nine synths, a sample, a chopped-up break, a cloud of grains, a drum kit, or another synth over MIDI. Write patterns of up to 256 steps and give each step its own tricks and knob settings. Let the conductor lead the band through a chord progression, throw in effects as it plays, and weave two patterns into a third. Then mix it all and arrange your scenes into a song.
 
@@ -109,7 +109,7 @@ second.
 - A **song** is a chain of scenes, each played for a number of bars.
 - An **engine** is the way a track makes its sound. There are nine synths (knit, rayon, jacquard, bellows, tartan,
   cane, lace, voile and acid), three sample engines (sample, slice and tulle) and a drum synth called the kit.
-- A **preset** is a sound to load. 169 come with LOOM-8, from seven to forty for each engine, and 64 are your own.
+- A **preset** is a sound to load. 176 come with LOOM-8, from seven to forty-two for each engine, and 64 are your own.
 - A **player** sets what the keys do on a track: arp, strum, hold or random.
 - The **conductor** is an aux track that sets the key, scale and chords for the other tracks. It plays its own
   chords, or takes them from a track's notes.
