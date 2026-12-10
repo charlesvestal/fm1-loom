@@ -58,6 +58,12 @@ FM1B_SD_IMAGE=build/gen/blank.img app/build/host/loom-card_host tests/card/fresh
     || { cat build/card/fresh.txt; exit 1; }
 if grep -q FAIL build/card/fresh.txt; then grep FAIL build/card/fresh.txt; exit 1; fi
 grep -c "  ok" build/card/fresh.txt | sed "s/^/fresh.xy: /; s/$/ checks ok/"
+# a blank card gets the /samples folder at its first boot (tests/card/blank.xy)
+rm -f build/gen/blank.img && truncate -s 64m build/gen/blank.img && mformat -i build/gen/blank.img -F -v BLANK ::
+FM1B_SD_IMAGE=build/gen/blank.img app/build/host/loom-card_host tests/card/blank.xy build/card > build/card/blank.txt 2>&1 \
+    || { cat build/card/blank.txt; exit 1; }
+mdir -i build/gen/blank.img ::/samples >/dev/null 2>&1 || { echo "blank.xy: no /samples folder made on a blank card"; exit 1; }
+echo "blank.xy: /samples made"
 # custom slices on a card sample: the track's own edits, their starts kept in flash (tests/card/slices.xy)
 "$PY" tests/card/make_image.py build/gen/card.img
 "$PY" -c "import sys; sys.path[:0] = ['tools', 'tests/card']; import make_image

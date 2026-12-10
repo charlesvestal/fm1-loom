@@ -947,12 +947,21 @@ flute glow, brass haze, vinyl dust, hit stutter, thick cloud, backwards and bowl
 ### Samples on the card (LOOM-8 SD)
 
 LOOM-8 SD is a second build of LOOM-8 for an FM-1 with the m-card mod, which adds a microSD card. Use it to play samples from the SD card, as
-long as you like. Your samples are WAV files in the card's /samples folder. LOOM-8's own sounds come on the card too.
-Install it from the LOOM-8 SD install page.
+long as you like. It needs the m-card: without one, install the standard LOOM-8. Install LOOM-8 SD from
+[its install page](https://charlesvestal.github.io/fm1-loom/install/card/), not with M-Flasher or another tool: the
+page also copies LOOM-8's own sounds and the 909 cymbals to the card.
 
-Use the card samples page to add samples. Drop files or whole folders on it, and it packs long sounds in the
-browser to a quarter of their size. Press **Listen** to hear a sound as the FM-1 will play it. You can also copy
-WAVs to /samples with a card reader or the FM-1's drive mode.
+Use [the card samples page](https://charlesvestal.github.io/fm1-loom/samples/card/) to add your samples. Open it in
+Chrome or Edge with the FM-1 connected by USB and LOOM-8 SD running, and press Connect. Drop files or whole folders on
+it. It packs long sounds in the browser to a quarter of their size, so more of them play at once, and puts them in the
+card's /samples folder. Press **Listen** to hear a sound as the FM-1 will play it.
+
+To play a sample, turn the sample knob on a sample, slice or tulle track, or on a kit key set to the sample model.
+After LOOM-8's own samples come yours from the card, sorted by folder and name. To pick from the card's folders
+instead, press **SEL**, choose the sample row and press **SEL** again.
+
+You can also copy WAV files to the card's /samples folder yourself, with a card reader or the FM-1's drive mode.
+LOOM-8 SD makes the folder the first time it starts with the card in. It plays WAVs as they are, unpacked.
 
 Every engine that plays samples plays the card's: the sample engine, the slice engine, tulle and the kits' sample
 model. Each sample's start is kept on the FM-1, so a note starts at once, and the card gives the rest as it plays.

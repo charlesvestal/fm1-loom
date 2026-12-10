@@ -1,0 +1,3 @@
+# a blank card: the first boot makes the /samples folder for the user's files (run.sh checks the image after)
+wait 2000
+expect trk 1
