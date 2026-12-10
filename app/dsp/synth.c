@@ -1422,8 +1422,12 @@ static float tl_cached(int own, const cs_src_t *fs, float span, uint32_t *rng, i
         cs_stream_t *st = &smp_cs[j];
         if (!tl_scat_ok(st, fs))
             continue;
-        const cs_tiles_t *t = cs_tiles(st);
-        const uint32_t ns = st->wq < st->cap ? st->wq : st->cap;
+        const uint8_t *const rg = (const uint8_t *)st->ring;   /* (once each: the other core may change them) */
+        const uint32_t cp = st->cap, wq = st->wq;
+        if (!rg || !CS_TILES_OK(cp))
+            continue;
+        const cs_tiles_t *t = (const cs_tiles_t *)(const void *)(rg + cp * 512u);
+        const uint32_t ns = wq < cp ? wq : cp;
         if (!ns)
             continue;
         const uint32_t r = xs(rng) % ns;
@@ -2322,9 +2326,13 @@ static __attribute__((noinline)) void smp_card_run(voice_t *v, const smp_t *sm, 
         v->o[12] = (float)lv0;
         cs_start(st, src0, lv0 ? cs_mips_head(mp, lv0 - 1) : cs_ent_head(e), 0u, lv0 ? mp->head_n[lv0 - 1] : e->head_n,
                  s0 >> lv0, s1 >> lv0, loop ? (uint32_t)c->ex[3] >> lv0 : 0u, loop ? (uint32_t)c->ex[4] >> lv0 : 0u);
-        st->cap = st->ring ? cs_cap_of(src0, (uint32_t)cs_nb[v->vi % NVOICE] * EFX_INS_N * 2u) : 0u;
-        if (src0->fmt == CS_DD4 && CS_TILES_OK(st->cap))
-            cs_tiles(st)->b.gen = st->gen - 1u;  /* (the ring's block: none yet) */
+        {
+            uint8_t *const rg = (uint8_t *)st->ring;   /* (once: the main loop may hand one out meanwhile) */
+            const uint32_t cp = rg ? cs_cap_of(src0, (uint32_t)cs_nb[v->vi % NVOICE] * EFX_INS_N * 2u) : 0u;
+            st->cap = cp;
+            if (src0->fmt == CS_DD4 && rg && CS_TILES_OK(cp))
+                ((cs_tiles_t *)(void *)(rg + cp * 512u))->b.gen = st->gen - 1u;   /* (the ring's block: none yet) */
+        }
         pos = s0 >> lv0;
         fr = 0.0f;
     }
@@ -2375,6 +2383,13 @@ static void cs_ring_steal(synth_t *s, int i);
 #ifndef CS_CARD_BUDGET
 #define CS_CARD_BUDGET 14
 #endif
+/* 1: st has no source now, or is a scattered stream on a sample kept whole (from flash, no ring); its source read
+ * once (the render may stop it meanwhile) */
+static int cs_whole_scat(const cs_stream_t *st)
+{
+    const cs_src_t *const s = st->src;
+    return !s || (st->scat && st->h0 == 0u && st->head_n >= s->frames);
+}
 static void cs_rings(synth_t *s, int late);
 void synth_cs_rings(synth_t *s) { cs_rings(s, 0); }   /* (a bigger read buffer for the pump, 16 sectors, tried
                                                   * 2026-12-09: one stream's long read kept the others waiting, dry) */
@@ -2410,23 +2425,28 @@ static void cs_rings(synth_t *s, int late)
                 cs_held.w[k / 32] &= ~(1u << (k % 32));
             }
             cs_at[i] = -1;
-        } else if (want && cs_at[i] < 0 && !(st->scat && st->h0 == 0u && st->head_n >= st->src->frames)) {   /* (a
+        } else if (want && cs_at[i] < 0 && !cs_whole_scat(st)) {   /* (a
                                                   * scattered stream on a sample kept whole: from flash, no ring) */
+            const cs_src_t *const sr = st->src;  /* (once: the render, on either core, may stop it meanwhile: src 0,
+                                                  * read again, the null page, 2026-12-09) */
+            if (!sr)
+                continue;
             efx_mask_t m = cs_held;
             /* (each voice counted by what it reads: its channels times its speed past 1.3; a stereo note at 3x reads
              * as six channels: three such on a long file ran the card dry, 2026-12-09) */
             const float f0 = v && (v->engine == EG_SAMPLE || v->engine == EG_SLICE) ? v->c.ex[0] : 1.0f;
             int k;
-            float load = (float)st->src->ch * (f0 < 1.3f ? 1.0f : f0);   /* (up to 1.3 times counted as one) */
+            float load = (float)sr->ch * (f0 < 1.3f ? 1.0f : f0);   /* (up to 1.3 times counted as one) */
             for (int j = 0; j < NCS; j++) {      /* the card's budget: what the voices holding rings read (not one
                                                   * done or being cut short: its ring is on its way, 2026-12-07) */
                 const voice_t *o = j < NVOICE ? &s->v[j] : 0;
-                if (cs_at[j] < 0 || !smp_cs[j].src ||
+                const cs_src_t *const sj = smp_cs[j].src;   /* (once) */
+                if (cs_at[j] < 0 || !sj ||
                     (o && ((o->amp.stage == ENV_OFF && !o->steal_phase) || o->pend_note == 0xFFu)))   /* (0xFF: CHOKE, below) */
                     continue;
                 {
                     const float fj = smp_cs[j].scat ? 1.0f : smp_cs[j].fps * (1.0f / CS_SR);
-                    load += (float)smp_cs[j].src->ch * (fj < 1.3f ? 1.0f : fj);
+                    load += (float)sj->ch * (fj < 1.3f ? 1.0f : fj);
                 }
             }
             if (load > (float)CS_CARD_BUDGET + 0.01f) {         /* (past it: a card voice cut short, this one's ring when it's done) */
@@ -2437,8 +2457,8 @@ static void cs_rings(synth_t *s, int late)
             for (int w = 0; w < EFX_NW; w++)
                 m.w[w] |= efx_send_used.w[w];
             synth_slots_mark(s, &m, -1);
-            int nb = v && (v->engine == EG_TULLE || st->scat) ? CS_RING_TL : st->src->fmt == CS_DD4 ? CS_RING_DD4
-                     : st->src->ch == 2 ? CS_RING_ST : CS_RING_NB;
+            int nb = v && (v->engine == EG_TULLE || st->scat) ? CS_RING_TL : sr->fmt == CS_DD4 ? CS_RING_DD4
+                     : sr->ch == 2 ? CS_RING_ST : CS_RING_NB;
             k = efx_fit(&m, nb);
             if (k < 0 && nb == CS_RING_ST)
                 k = efx_fit(&m, nb = CS_RING_NB);
@@ -2452,10 +2472,14 @@ static void cs_rings(synth_t *s, int late)
                                                   * its cap then counted one way and its tiles found the other) */
                 if (!s0)
                     continue;
-                st->ring = efx_pool[k];
-                st->cap = cs_cap_of(s0, (uint32_t)nb * EFX_INS_N * 2u);
-                if (s0->fmt == CS_DD4 && CS_TILES_OK(st->cap))
-                    cs_tiles(st)->b.gen = st->gen - 1u;
+                {
+                    uint8_t *const rg = (uint8_t *)(void *)efx_pool[k];
+                    const uint32_t cp = cs_cap_of(s0, (uint32_t)nb * EFX_INS_N * 2u);
+                    if (s0->fmt == CS_DD4 && CS_TILES_OK(cp))
+                        ((cs_tiles_t *)(void *)(rg + cp * 512u))->b.gen = st->gen - 1u;
+                    st->ring = (void *)rg;
+                    st->cap = cp;
+                }
             }
         }
     }
@@ -2488,9 +2512,13 @@ static __attribute__((noinline)) void cs_start_from(int i, const smp_t *sm, cons
         cse_miss(e, a);                          /* (no start in flash: the store writes the ones hit first) */
     cs_start(st, &e->src, seg, h0, hn, w0, e->src.frames, 0u, 0u);
     st->hpk = (uint8_t)pk;
-    st->cap = st->ring ? cs_cap_of(&e->src, (uint32_t)cs_nb[i] * EFX_INS_N * 2u) : 0u;
-    if (e->src.fmt == CS_DD4 && CS_TILES_OK(st->cap))
-        cs_tiles(st)->b.gen = st->gen - 1u;
+    {
+        uint8_t *const rg = (uint8_t *)st->ring;   /* (once: the main loop may hand one out meanwhile) */
+        const uint32_t cp = rg ? cs_cap_of(&e->src, (uint32_t)cs_nb[i] * EFX_INS_N * 2u) : 0u;
+        st->cap = cp;
+        if (e->src.fmt == CS_DD4 && rg && CS_TILES_OK(cp))
+            ((cs_tiles_t *)(void *)(rg + cp * 512u))->b.gen = st->gen - 1u;
+    }
 }
 /* (the slice engine) voice v's card stream from the file's frame `at` (a slice's start) of sm, at inc frames a frame: from
  * its start in flash or a slice start kept (cstore.c cs_chunks_t), the rest from the card; smp_fill reads it (the
