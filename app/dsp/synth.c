@@ -2559,7 +2559,9 @@ float synth_card_load(void)
 static int cs_whole_scat(const cs_stream_t *st)
 {
     const cs_src_t *const s = st->src;
-    return !s || (st->scat && st->h0 == 0u && st->head_n >= s->frames);
+    return !s || (st->h0 == 0u && st->head_n >= s->frames);   /* (any note on a sample kept whole in flash: it
+                                                  * never reads the card; a ring each took the pool from the sixth
+                                                  * note on, 2026-12-10) */
 }
 static void cs_rings(synth_t *s, int late);
 void synth_cs_rings(synth_t *s) { cs_rings(s, 0); }   /* (a bigger read buffer for the pump, 16 sectors, tried
@@ -2636,6 +2638,8 @@ static void cs_rings(synth_t *s, int late)
             k = efx_fit(&m, nb);
             if (k < 0 && nb == CS_RING_ST)
                 k = efx_fit(&m, nb = CS_RING_NB);
+            if (k < 0 && (nb == CS_RING_DD4M || nb == CS_RING_DD4))
+                k = efx_fit(&m, nb = 3);         /* (a shorter ring, not a note cut: the effects hold the rest) */
             if (k < 0 && v)
                 cs_ring_steal(s, i, SC_RING);
             if (k >= 0) {
