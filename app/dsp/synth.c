@@ -4114,6 +4114,9 @@ void synth_note_off(synth_t *s, int trk, uint32_t tag)
 #if FM1B_SD
     if (rn >= 0 && ms_has_rel(ri, rn))
         voice_take(s, find_voice(s, trk), trk, rn, rv, 0, MS_REL_TAG | tag);   /* (a note of its own, to its end) */
+#else
+    (void)rv;
+    (void)ri;                                    /* (the standard build: no multi engine) */
 #endif
 }
 
