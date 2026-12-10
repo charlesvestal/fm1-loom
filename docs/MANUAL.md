@@ -958,6 +958,10 @@ Every engine that plays samples plays the card's: the sample engine, the slice e
 model. Each sample's start is kept on the FM-1, so a note starts at once, and the card gives the rest as it plays.
 A long sample's picture fills in a few seconds after you pick it.
 
+To back up LOOM-8 SD, use its backup page for the open project and your presets, and copy the card's FM1 and
+samples folders to your computer for the rest: your other projects, your samples and the lists that tie them
+together.
+
 A few things take a moment. Right after you switch a sample to reverse, its first note may start a little late. A
 long 16-bit WAV plays once its packed copy is made, which the screen shows as "preparing".
 
