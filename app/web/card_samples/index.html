@@ -51,7 +51,7 @@
 <body>
 <main>
   <h1>Card samples</h1>
-  <p>Put sounds on the card for the card build of LOOM-8, ready to play. Long sounds are packed into
+  <p>Put sounds on the card for LOOM-8 SD, ready to play. Long sounds are packed into
     <code>.csp</code> files, which are 4-bit and a quarter of the size. The FM-1 plays long sounds this way anyway, so a
     packed file plays the moment you pick it. Short sounds, up to about a quarter of a second, stay as WAVs and play at
     full quality. LOOM-8's sample knob and SEL browser list both kinds of file in the <code>samples</code> folder and
@@ -221,7 +221,7 @@ async function connect() {
     onDrive = false;
     card = await findCard(midi, () => true, 800);
     if (!card) {
-      say("No FM-1 with a card answered. This page is for the card build of LOOM-8, so check that it's running and that " +
+      say("No FM-1 with a card answered. This page is for LOOM-8 SD, so check that it's running and that " +
           "the card is in. For the standard LOOM-8, use the samples page linked above.");
       return;
     }

@@ -245,7 +245,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
     switch (cmd) {
     case SB_INFO: {
 #if LOOM_CARD
-        const char *nm = "LOOM-8 card " APP_VERSION;   /* (the samples page sends the card build to its own page) */
+        const char *nm = "LOOM-8 SD " APP_VERSION;   /* (the samples page sends the card build to its own page) */
 #else
         const char *nm = "LOOM-8 " APP_VERSION;
 #endif

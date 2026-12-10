@@ -206,8 +206,8 @@ def backup_tools(conf=None, card=False):
             "takes about 20 seconds more. An older backup has no samples, so a restore from it leaves the samples as they "
             "are.</li>\n  <li>To make a WAV of a song or a scene from a backup, use <a href=\"../export/\">the export page</a>.</li>")
     if card:
-        note += ("\n  <li>For the card build, use <a href=\"card/\">its backup page</a>. To move to the card build, back up "
-                 "here, install the card build, then restore this backup there.</li>")
+        note += ("\n  <li>For LOOM-8 SD, use <a href=\"card/\">its backup page</a>. To move to LOOM-8 SD, back up "
+                 "here, install LOOM-8 SD, then restore this backup there.</li>")
     terminal = ("You can also do it from a terminal, in LOOM-8's repository: <code>python3 base/tools/fm1_backup.py</code> "
                 "for the projects and presets (the same files: it leaves their samples alone), and "
                 "<code>python3 tools/loom_samples.py backup</code> / <code>restore</code> for the samples (its restore "
@@ -295,7 +295,7 @@ def factory_files(out):
 def card_backup(conf, out):
     """the card build's backup page (backup/card/): its identity, and a backup's samples restored to the card"""
     extras = "const EXTRAS = (() => {\n" + card_js("backup/card_extras.js") + "})();"
-    note = ("\n  <li>This page is for the card build. A restore copies the samples in a backup from the standard build to "
+    note = ("\n  <li>This page is for LOOM-8 SD. A restore copies the samples in a backup from the standard build to "
             "the card's <code>/samples/LOOM-8 bank</code> folder, set up so your projects find them. Turn the FM-1 off "
             "and on after the restore to load them.</li>\n  <li>For the standard build, use <a href=\"STD_BACKUP\">the "
             "backup page</a>.</li>")
@@ -329,11 +329,11 @@ def card_install(card, version, out, page, lib, boot, boot_name):
                        "boot": {"pkg": "../../firmware/" + boot_name, "version": base_site.MBOOT_VERSION,
                                 "sha256": hashlib.sha256(boot.read_bytes()).hexdigest()}})
     warn = '<p data-t="warn">'
-    page = page.replace('href="../', 'href="../../').replace(warn, '<p class="note"><b>The card build needs the '
+    page = page.replace('href="../', 'href="../../').replace(warn, '<p class="note"><b>LOOM-8 SD needs the '
                         '<a href="' + MCARD + '">m-card</a></b>, a mod that adds a microSD card to the FM-1. Without one, '
-                        'install <a href="../">the standard build</a>: the card build keeps its samples, LOOM-8\'s own '
+                        'install <a href="../">the standard build</a>: LOOM-8 SD keeps its samples, LOOM-8\'s own '
                         'sounds and the 909\'s cymbals on the card.'
-                        '</p>\n  <p>The card build is LOOM-8 for an FM-1 with an m-card: samples play from the card\'s '
+                        '</p>\n  <p>LOOM-8 SD is LOOM-8 for an FM-1 with an m-card: samples play from the card\'s '
                         '<code>/samples</code> folder, and the projects you are not using are kept on the card.</p>\n  '
                         + warn, 1)
     (out / "install" / "card").mkdir(parents=True)
@@ -410,7 +410,7 @@ def main(pkg, version, out, card=None):
         card_install(card, version, out, page, lib, boot, boot_name)
         f = out / "install" / "index.html"
         f.write_text(f.read_text(encoding="utf-8").replace(warn, '<p class="note">Have the <a href="' + MCARD + '">m-card</a> mod in your FM-1? '
-                     'Install <a href="card/">the card build</a> instead: samples from the card, and room for bigger '
+                     'Install <a href="card/">LOOM-8 SD</a> instead: samples from the card, and room for bigger '
                      'projects. Without the m-card, stay with this build.</p>'
                      '\n  ' + warn, 1), encoding="utf-8")
     # the backup page's own section: the sample bank (app/web/backup/extras.js on the samples page's code)
@@ -458,7 +458,7 @@ def main(pkg, version, out, card=None):
     threads = "".join(f'<span style="background:{c}"></span>' for c in TRACKS)
     landing = LANDING
     if card:                                      # (the card build: its installer beside the other)
-        landing = landing.replace('''  <a href="samples/">''', '''  <a href="install/card/"><strong>Install the card build</strong><span>Needs the m-card mod, which adds a microSD card to the FM-1. Samples play from the card, and your projects can be bigger.</span></a>
+        landing = landing.replace('''  <a href="samples/">''', '''  <a href="install/card/"><strong>Install LOOM-8 SD</strong><span>Needs the m-card mod, which adds a microSD card to the FM-1. Samples play from the card, and your projects can be bigger.</span></a>
   <a href="samples/">''', 1)
     (out / "index.html").write_text(landing.replace("__VERSION__", html.escape(version)).replace("__PKG__", name)
                                     .replace("__REPO__", REPO).replace("__THREADS__", threads), encoding="utf-8")

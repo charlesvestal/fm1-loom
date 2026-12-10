@@ -944,11 +944,11 @@ at once. When size and density ask for more, the grains spread out evenly instea
 a field recording or a pad of your own. LOOM-8's own sounds are short. There are nine presets: tulle, frozen keys,
 flute glow, brass haze, vinyl dust, hit stutter, thick cloud, backwards and bowl rain.
 
-### Samples on the card (LOOM-8 card)
+### Samples on the card (LOOM-8 SD)
 
-LOOM-8 card is a second build of LOOM-8 for an FM-1 with an m-card. Use it to play samples from the SD card, as
+LOOM-8 SD is a second build of LOOM-8 for an FM-1 with the m-card mod, which adds a microSD card. Use it to play samples from the SD card, as
 long as you like. Your samples are WAV files in the card's /samples folder. LOOM-8's own sounds come on the card too.
-Install it from the card build's install page.
+Install it from the LOOM-8 SD install page.
 
 Use the card samples page to add samples. Drop files or whole folders on it, and it packs long sounds in the
 browser to a quarter of their size. Press **Listen** to hear a sound as the FM-1 will play it. You can also copy
@@ -961,7 +961,7 @@ A long sample's picture fills in a few seconds after you pick it.
 A few things take a moment. Right after you switch a sample to reverse, its first note may start a little late. A
 long 16-bit WAV plays once its packed copy is made, which the screen shows as "preparing".
 
-### Instruments on the card (LOOM-8 card)
+### Instruments on the card (LOOM-8 SD)
 
 Use the **multi** engine to play a multisampled instrument from the card, such as a piano sampled note by note. An
 instrument is an SFZ file and its samples, anywhere in the card's /samples folder. Each note plays the sample its key

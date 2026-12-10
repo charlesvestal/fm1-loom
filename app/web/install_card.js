@@ -43,10 +43,10 @@ async function before(midi, ui) {
   const n = img ? userSlots(img).length : 0;
   if (!n) return {};
   const how = await ui.ask("Copy your samples to the card?",
-    `<p>Your LOOM-8 holds ${n} sample${n === 1 ? "" : "s"} in its sample bank. The card build plays samples from the
+    `<p>Your LOOM-8 holds ${n} sample${n === 1 ? "" : "s"} in its sample bank. LOOM-8 SD plays samples from the
     card instead, so the installer can copy yours to the card's <code>/samples/LOOM-8 bank</code> folder, set up so
     your projects find them.</p>
-    <p>Back up on the backup page first: a restore there brings your projects and presets to the card build.</p>`,
+    <p>Back up on the backup page first: a restore there brings your projects and presets to LOOM-8 SD.</p>`,
     [["copy", "Copy them"], ["skip", "Don't copy them"], ["cancel", "Cancel"]]);
   if (how === "cancel") return false;
   return { img: how === "copy" ? img : null };

@@ -109,7 +109,7 @@
   <p>Your own samples on the FM-1, up to 32 of them. On a track they come after LOOM-8's own: turn the sample
     engine's sample knob (or a drum key's, on the sample model) past the factory ones to user 1, user 2 and so on.</p>
   <p class="small">Connect the FM-1 by USB with LOOM-8 running, and use Chrome or Edge. WAV, AIFF, MP3 and FLAC files work.</p>
-  <p class="small">Running the card build? Its samples are files on the card. Add them on the
+  <p class="small">Running LOOM-8 SD? Its samples are files on the card. Add them on the
     <a href="card/">card samples page</a> instead.</p>
 
   <div class="bar">
@@ -836,9 +836,9 @@ async function connect() {
   const info = await res.link.retry(1, [], 1500, 1).catch(() => null);   // (SB_INFO: its name, "LOOM-8 card 0.x" the card build's)
   if (info) {
     const end = info.indexOf(0), name = String.fromCharCode(...info.slice(0, end < 0 ? info.length : end));
-    if (/^LOOM-8 card\b/.test(name)) {
+    if (/^LOOM-8 (card|SD)\b/.test(name)) {
       res.link.close();
-      throw new Error("This FM-1 runs the card build of LOOM-8, whose samples are files on the card. Add them on the " +
+      throw new Error("This FM-1 runs LOOM-8 SD, whose samples are files on the card. Add them on the " +
                       "card samples page (the link at the top of this page).");
     }
   }

@@ -13,7 +13,7 @@ import os
 if os.environ.get("LOOM_CARD") == "1":
     print('name = "loom-card"')
     print('id_prefix = "FM-1_16"')
-    print('usb_product = "LOOM-8 card FM-1"')
+    print('usb_product = "LOOM-8 SD FM-1"')
     print("sd = true")
     # crash records not kept across power-offs (fm1-base crash_history, off by default): its 2.2 KB of flash for the
     # card sample folder (fm1-base lib/cards/clib.c, 2026-12-06); the crash screen stays
