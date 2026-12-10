@@ -60,7 +60,7 @@ FM-1_10XXYYZZ (a dev build's is FM-1_1000).
 A release build leaves the diagnostics out (`app/diag.h`: `LOOM_DIAG` 0): the render's profiler, the SysEx commands
 `PROF` and `SOUND`, the card build's test commands and GLO's Debug page. That saves about 3.5 KB of flash and 1.5 KB of
 SRAM. `tools/perf_read.py`, `tools/preset_prof.py`, `tools/card_stat.py` and `tools/demos/device_load.py` need a
-development build (`./build.sh`, or `./build.sh --release devtest`, which keeps them). The simulator always has them.
+development build (`./build.sh`). The simulator always has them.
 The crash history and the logs that "Report a problem" reads are in every build. To measure a release with the
 diagnostics in, run `base/tools/build.py app --release X.Y` with `LOOM_RELEASE=0` (`build.sh` sets it from `--release`).
 
