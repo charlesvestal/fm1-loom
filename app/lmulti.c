@@ -26,6 +26,10 @@ _Static_assert(MS_J0 == CS_NTAB + SMP_NFROWS + 3, "the regions' numbers after th
                                                   * what they want (cse_samples_need: starts, slice starts) when the
                                                   * project plays any: a project's 32 slices had one sector when the
                                                   * regions took the rest, every hit late (2026-12-10) */
+#define MS_LOOP_WHOLE 4                          /* a looped region whose sample takes this many sectors at most is
+                                                  * kept whole in flash: its loop played from there (a short loop,
+                                                  * a few hundred frames, was a card read at every pass: held chords
+                                                  * ran dry and wavered, 2026-12-10) */
 #define MS_FLOOR 8                               /* the regions' sectors however much the card samples want (a multi
                                                   * track never silent) */
 #define MS_VEL 100                               /* the velocity whose layer stays when there are too many regions */
@@ -778,7 +782,7 @@ static void ms_tick(int start)
             ms_fail[r] = 3;
             continue;
         }
-        if (cse_load_bg_from(MS_J0 + r, rec.path, rec.r.offs) == 0) {
+        if (cse_load_bg_from(MS_J0 + r, rec.path, rec.r.offs, rec.r.loop ? MS_LOOP_WHOLE : 0) == 0) {
             ms_pend = (int8_t)r;
             return;
         }
