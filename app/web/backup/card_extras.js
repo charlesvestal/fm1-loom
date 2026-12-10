@@ -22,4 +22,13 @@ const CARD_SAMPLES = {
     await bankToCard(new CardFiles(link), data, onProgress);
   },
 };
-return [CARD_SAMPLES];
+// a mark that the backup came from LOOM-8 SD (one byte): the standard build's backup page says what a restore there
+// leaves out (app/web/backup/extras.js SD_MARK)
+const SD_MARK = {
+  tag: "LSD1",
+  what: "",
+  async backup() { return new Uint8Array([1]); },
+  check() { return "made by LOOM-8 SD"; },
+  async restore(link, data, onProgress = () => {}) { onProgress(1); },
+};
+return [CARD_SAMPLES, SD_MARK];

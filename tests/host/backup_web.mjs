@@ -18,7 +18,7 @@ import { FakeFM1 as Fake } from "./fake_fm1.mjs";
 const PY = process.argv[2] || process.env.PYTHON || "python3";
 const strip = (src) => src.replace(/^export\s+/gm, "").replace(/^import .*?;\n/gm, "");
 const code = strip(readFileSync("app/web/samples/loom_samples.js", "utf8")) + "\n" + readFileSync("app/web/backup/extras.js", "utf8");
-const [EX] = new Function(code)();
+const [EX, SDX] = new Function(code)();
 const L = new Function(strip(readFileSync("app/web/samples/loom_samples.js", "utf8")) +
   "\nreturn { BANK_HDR, BANK_SIZE, BANK_MAGIC, REGIONS, userBank, pack7, unpack7, crc32, parseHeader, backupBank, keptOf };")();
 
@@ -111,6 +111,16 @@ console.log("backup page: the samples section");
   const out = py(`import fm1_backup as B, loom_samples as L\nd=open("${dir}/both.loom8","rb").read()\nimg, s = B.split(d)\n` +
                  `print(img == open("${dir}/proj.bin","rb").read(), s[0][0], L.bank_in(d, "f")[6])`).trim();
   check(`   fm1_backup.py splits it, loom_samples.py restores from it (${out})`, out === "True LSMP 3");
+}
+// 6. a backup from LOOM-8 SD (its mark, LSD1): said, with what a restore here leaves out, and not restored
+{
+  const c = SDX && SDX.tag === "LSD1" && SDX.check(new Uint8Array([1]));
+  check("6. LOOM-8 SD's mark: said, with a note on its samples and multi tracks",
+        !!c && typeof c === "object" && /LOOM-8 SD/.test(c.said) && /multi tracks/.test(c.note) && !SDX.what && !SDX.backup);
+  const sd = new Function(strip(readFileSync("app/web/samples/loom_samples.js", "utf8")) + "\nconst CardFiles = null, bankToCard = null;\n" +
+                          readFileSync("app/web/backup/card_extras.js", "utf8"))();
+  const m = sd.find((x) => x.tag === "LSD1");
+  check("   LOOM-8 SD's page writes it (one byte, unnamed)", !!m && !m.what && (await m.backup()).length === 1);
 }
 console.log(bad ? `backup web test FAILED (${bad})` : "backup web test passed");
 process.exit(bad ? 1 : 0);

@@ -114,4 +114,15 @@ const LOOM_SAMPLES = {
     if (info[5] !== b.count) throw new Error(`LOOM-8 shows ${info[5]} samples, not ${b.count}.`);
   },
 };
-return [LOOM_SAMPLES];
+// a backup made by LOOM-8 SD (its mark, app/web/backup/card_extras.js): restored here, its projects and presets come
+// back, its samples (files on the card) and its multi tracks' instruments don't
+const SD_MARK = {
+  tag: "LSD1",
+  what: "",
+  check() {
+    return { said: "made by LOOM-8 SD",
+      note: "It comes from LOOM-8 SD, so its samples aren't in it: they are files on the card. Its sample tracks play " +
+            "what this FM-1 has in its sample bank, and its multi tracks stay silent until you choose another engine." };
+  },
+};
+return [LOOM_SAMPLES, SD_MARK];
