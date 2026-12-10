@@ -86,6 +86,14 @@ if command -v node >/dev/null; then
     node tests/host/csp_test.mjs build/csp > build/card/csp.txt 2>&1 || { cat build/card/csp.txt; exit 1; }
     tail -1 build/card/csp.txt
 fi
+# the page's instruments: its SFZ reader against the FM-1's (tools/sfz_dump.c over app/sfz.c), its SF2 reader
+if command -v node >/dev/null; then
+    ${CC:-cc} -O2 -std=c99 -Wall -Iapp -o build/card/sfz_dump tools/sfz_dump.c app/sfz.c
+    node tests/host/sfz_js_test.mjs build/card/sfz_dump > build/card/sfzjs.txt 2>&1 || { cat build/card/sfzjs.txt; exit 1; }
+    tail -1 build/card/sfzjs.txt
+    node tests/host/sf2_test.mjs > build/card/sf2.txt 2>&1 || { cat build/card/sf2.txt; exit 1; }
+    grep -c "  ok" build/card/sf2.txt | sed "s/^/sf2.js: /; s/$/ checks ok/"
+fi
 # a slice track an octave up, retriggered every step, with the FM-1's costs: no note starts dry (tests/card/pitched.xy)
 "$PY" tests/card/make_image.py build/gen/card.img
 FM1B_HOST_LOOP_MS=30 FM1B_HOST_SD_CMD_US=1000 FM1B_HOST_SD_SECTOR_US=500 FM1B_HOST_ERASE_US=40000 FM1B_HOST_SD_OPEN_US=3000 \

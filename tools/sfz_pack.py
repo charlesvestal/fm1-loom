@@ -114,8 +114,21 @@ def regions(dump, sfz):
             r[k] = v if k == "path" else float(v)
         out.append(r)
     sw = sw if sw >= 0 else next((int(r["sw"]) for r in out if r["sw"] >= 0), -1)
-    keep = [r for r in out if not (r["sw"] >= 0 and r["sw"] != sw) and r["volume"] > -60 and r["amp"] > 0 and
+    kept = [r for r in out if not (r["sw"] >= 0 and r["sw"] != sw) and r["volume"] > -60 and r["amp"] > 0 and
             r["trigger"] in (0, 1)]
+    # velocity layers that play the same sample at the same pitch over the same keys: one region over their velocities
+    # (the FM-1 scales the level by velocity itself), at the level of the one holding velocity 100, else the loudest
+    same = {}
+    for r in kept:
+        k = (r["path"], r["lokey"], r["hikey"], r["seq_pos"], r["trigger"], r["root"], r["cents"], r["offset"], r["ls"], r["le"])
+        same.setdefault(k, []).append(r)
+    keep = []
+    for rr in same.values():
+        if len(rr) == 1:
+            keep.append(rr[0])
+            continue
+        at = next((r for r in rr if r["lovel"] <= 100 <= r["hivel"]), max(rr, key=lambda r: r["volume"]))
+        keep.append(dict(at, lovel=min(r["lovel"] for r in rr), hivel=max(r["hivel"] for r in rr)))
     return keep
 
 

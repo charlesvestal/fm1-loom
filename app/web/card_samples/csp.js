@@ -6,6 +6,7 @@
 //                         ncut, cut } or null (not one the FM-1 plays)
 //   int16Frames(b, w)     its frames as int16, channels interleaved (card.c cs_conv)
 //   packCsp(bytes, lut)   the CSP1 file (Uint8Array), or null; lut: cstream.c cs_dd4_lut, 64 x 16 numbers in order
+//   packFrames(x, w, lut) int16 frames packed as a CSP1 file: w { ch, rate, frames, root, ls, le }
 //   unpackCsp(bytes, lut) a CSP1 file decoded as the FM-1 plays it (card.c dd_sector): { rate, ch, x: Int16Array } or null
 
 const CS_U8 = 1, CS_S16 = 2, CS_S24 = 3, CS_S32 = 4, CS_F32 = 5;
@@ -191,6 +192,11 @@ function ddPut(L, x, n, ch, o) {
 export function packCsp(bytes, lut, onPart) {
   const w = parseWav(bytes);
   if (!w) return null;
+  return packFrames(int16Frames(bytes, w), w, lut, onPart);
+}
+// frames already as int16 (channels interleaved) packed: w { ch, rate, frames, root, ls, le, ncut, cut } (ls = le: no
+// loop; ncut 0: no slice points)
+export function packFrames(x, w, lut, onPart) {
   const L = [];
   for (let i = 0; i < 64; i++) L.push(lut.slice(i * 16, i * 16 + 16));
   const per = fpsOf(w.ch), nsec = Math.ceil(w.frames / per), out = new Uint8Array(512 * (nsec + 1));
@@ -203,9 +209,8 @@ export function packCsp(bytes, lut, onPart) {
   put32(12, w.frames);
   put32(16, w.ls);
   put32(20, w.le);
-  h[24] = w.ncut;
-  h.set(w.cut, 25);
-  const x = int16Frames(bytes, w);
+  h[24] = w.ncut || 0;
+  if (w.cut) h.set(w.cut, 25);
   for (let s = 0; s < nsec; s++) {
     const f0 = s * per, n = Math.min(per, w.frames - f0);
     ddPut(L, x.subarray(f0 * w.ch, (f0 + n) * w.ch), n, w.ch, out.subarray(512 * (s + 1), 512 * (s + 2)));

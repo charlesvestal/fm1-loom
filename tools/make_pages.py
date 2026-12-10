@@ -266,9 +266,11 @@ def dd4_lut():
 
 
 def card_page_lib():
-    """the card samples page's code: fm1ports.js, fm1files.js, csp.js (the packer) and its table"""
+    """the card samples page's code: fm1ports.js, fm1files.js, csp.js (the packer), sfz.js, sf2.js and instrument.js (the
+    instruments), the packer's table"""
     return (base_site.ports_js() + "\n" + files_js() + "\n" +
-            strip_module((SRC / "app" / "web" / "card_samples" / "csp.js").read_text(encoding="utf-8")) +
+            "".join(strip_module((SRC / "app" / "web" / "card_samples" / f).read_text(encoding="utf-8")) + "\n"
+                    for f in ("csp.js", "sfz.js", "sf2.js", "instrument.js")) +
             "\nconst DD4_LUT = " + dd4_lut() + ";\n")
 
 

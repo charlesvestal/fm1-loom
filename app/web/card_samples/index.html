@@ -106,6 +106,28 @@
       <span class="small">This packs the long WAVs already in this folder and the folders inside it, such as ones you
         copied in the Finder, and deletes the original WAVs.</span>
     </div>
+    <h2 id="h-inst">Instruments</h2>
+    <p class="small">Add multisampled instruments for the multi engine: a folder with <code>.sfz</code> files and their
+      samples, or an <code>.sf2</code> SoundFont. Each one goes into a folder of its own here, as one <code>.sfz</code>
+      and its samples, packed. Layers that are meant to sound together, such as microphone or amp mixes, are mixed into
+      one sample, so a note needs one voice.</p>
+    <div class="bar">
+      <label class="button" for="sfzpick">Add an SFZ folder…</label>
+      <input type="file" id="sfzpick" webkitdirectory hidden>
+      <label class="button" for="sf2pick">Add an SF2 file…</label>
+      <input type="file" id="sf2pick" accept=".sf2" hidden>
+    </div>
+    <p class="small">
+      <label><input type="checkbox" id="inmono" checked> Mono, so twice as many notes play at once</label><br>
+      <label><input type="checkbox" id="intrim"> Start each sample where it sounds, skipping silence the file leaves in</label>
+    </p>
+    <fieldset id="inchoose" hidden>
+      <legend id="inwhat"></legend>
+      <div class="bar"><button id="inall">Select all</button><button id="innone">Select none</button></div>
+      <ul class="files" id="inlist" aria-labelledby="inwhat"></ul>
+      <div class="bar" style="margin-top:12px"><button class="main" id="incopy">Copy the selected instruments</button>
+        <button id="incancel">Cancel</button></div>
+    </fieldset>
     <progress id="progress" max="100" value="0" hidden aria-label="Copy progress"></progress>
     <p id="copying" aria-live="polite"></p>
   </section>
@@ -122,7 +144,7 @@ function kb(n) { return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(0
 function setBusy(b) {
   busy = b;
   for (const el of document.querySelectorAll("#browser button, #connect, #drive")) el.disabled = b;
-  $("pick").disabled = $("pickdir").disabled = b;
+  $("pick").disabled = $("pickdir").disabled = $("sfzpick").disabled = $("sf2pick").disabled = b;
 }
 
 // the card on this computer (the m-card's drive mode, a card reader): its folders through the browser (File System
@@ -232,7 +254,7 @@ async function show(path, quiet = false) {      // (quiet: a copy going, its pro
     n.className = "name"; b.textContent = "Up a folder"; b.onclick = () => run(() => show(path.replace(/\/[^/]+$/, "") || ROOT));
     n.append(b); li.append(n); list.append(li);
   }
-  const shown = items.filter((f) => f.folder || /\.(wav|csp)$/i.test(f.name)).filter((f) => !f.name.startsWith("."));
+  const shown = items.filter((f) => f.folder || /\.(wav|csp|sfz)$/i.test(f.name)).filter((f) => !f.name.startsWith("."));
   for (const f of shown) {
     const li = document.createElement("li"), n = document.createElement("span"), s = document.createElement("span"), del = document.createElement("button");
     n.className = "name"; s.className = "size";
@@ -508,6 +530,122 @@ async function packHere() {
   }
   say(`Packed ${done} of ${long.length}.` + (failed.length ? ` Not packed: ${failed.slice(0, 5).join("; ")}.` : ""));
 }
+// ---- Instruments: an SFZ folder's .sfz files, or an SF2's presets, made flat for the multi engine (instrument.js)
+let inst = null;                                   // { kind, title, items: [{ label, regions, swDefault, name }], audio }
+async function sampleOf(b) {                       // a sample file's frames: a WAV, a packed .csp, or any sound the browser reads
+  if (b.length >= 4 && b[0] === 0x43 && b[1] === 0x53 && b[2] === 0x50 && b[3] === 0x31) {
+    const u = unpackCsp(b, DD4_LUT), at = (o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+    if (!u) throw new Error("a packed file this page can't read");
+    const ls = at(16), le = at(20);
+    return { x: u.x, ch: u.ch, rate: u.rate, root: b[6] || 60, ls: le > ls ? ls : 0xFFFFFFFF, le: le > ls ? le : 0xFFFFFFFF, raw: b };
+  }
+  let w = playableWav(b) ? parseWav(b) : null, data = b;
+  if (!w) { data = await toWav(b); w = parseWav(data); }
+  if (!w) throw new Error("not a sound this page can read");
+  const loop = w.le > w.ls;
+  return { x: int16Frames(data, w), ch: w.ch, rate: w.rate, root: w.root || 60, ls: loop ? w.ls : 0xFFFFFFFF, le: loop ? w.le : 0xFFFFFFFF };
+}
+function chooseFrom(kind, title, items, audio) {
+  inst = { kind, title, items, audio };
+  $("inwhat").textContent = `${title}: ${items.length} instrument${items.length === 1 ? "" : "s"}. Choose the ones to copy.`;
+  const list = $("inlist");
+  list.textContent = "";
+  items.forEach((it, i) => {
+    const li = document.createElement("li"), lab = document.createElement("label"), cb = document.createElement("input"), s = document.createElement("span");
+    cb.type = "checkbox"; cb.checked = items.length <= 16; cb.dataset.i = i;
+    lab.append(cb, " " + it.label); lab.className = "name"; s.className = "size";
+    s.textContent = `${it.regions.length} region${it.regions.length === 1 ? "" : "s"}`;
+    li.append(lab, s); list.append(li);
+  });
+  $("inchoose").hidden = false;
+  say(items.length > 16 ? `${title} has ${items.length} instruments. Choose the ones you want: LOOM-8 lists 128 in all.` :
+      `Choose the instruments to copy from ${title}.`);
+}
+async function sfzFolder(list) {
+  const files = [...list].filter((f) => !f.webkitRelativePath.split("/").some((n) => n.startsWith(".")));
+  const byPath = new Map(files.map((f) => [f.webkitRelativePath.normalize("NFC").toLowerCase(), f]));
+  const items = [];
+  for (const f of files.filter((f) => /\.sfz$/i.test(f.name))) {
+    const { regions, swDefault } = readSfz(new TextDecoder("latin1").decode(await f.arrayBuffer()), f.webkitRelativePath);
+    items.push({ label: f.webkitRelativePath.split("/").slice(1).join("/"), regions, swDefault,
+                 name: f.name.replace(/\.sfz$/i, "") });
+  }
+  if (!items.length) { say("There are no .sfz files in that folder."); return; }
+  const top = files[0].webkitRelativePath.split("/")[0];
+  chooseFrom("sfz", top, items, async (r) => {
+    const f = byPath.get(r.path.normalize("NFC").toLowerCase());
+    if (!f) throw new Error(`${r.path.split("/").pop()} is missing from the folder`);
+    return sampleOf(new Uint8Array(await f.arrayBuffer()));
+  });
+}
+async function sf2File(f) {
+  say(`Reading ${f.name}…`);
+  let sf;
+  try { sf = parseSf2(new Uint8Array(await f.arrayBuffer())); } catch (e) { say(String(e.message || e)); return; }
+  const items = sf.presets.filter((p) => p.regions.length).map((p) => ({
+    label: `${p.bank}:${p.program} ${p.name}`, swDefault: -1, name: p.name,
+    regions: p.regions.map((r) => ({ ...r, name: sf.samples[r.sample].name })) }));
+  if (!items.length) { say(`${f.name} has no presets with samples in them.`); return; }
+  chooseFrom("sf2", f.name.replace(/\.sf2$/i, ""), items, async (r) => {
+    const s = sf.samples[r.sample];
+    return { x: s.x, ch: s.ch, rate: s.rate, root: s.root, ls: s.ls, le: s.le };
+  });
+}
+async function copyInstruments() {
+  const chosen = [...$("inlist").querySelectorAll("input:checked")].map((cb) => inst.items[Number(cb.dataset.i)]);
+  if (!chosen.length) { say("No instruments selected."); return; }
+  const into = folder + "/" + clean(inst.title).replace(/\//g, "_"), opt = { mono: $("inmono").checked,
+    trim: $("intrim").checked, lut: DD4_LUT, shared: { names: new Set(), done: new Map() } };
+  if (await card.stat(into) && !confirm(`${into.replace(/^\//, "")} is already on the card. Files with the same names are replaced. Go on?`)) return;
+  $("progress").hidden = false;
+  const failed = [], names = new Set();
+  let n = 0, bytes = 0;
+  const t0 = performance.now();
+  try {
+    await card.mkdir(into);
+    await card.mkdir(into + "/Samples");
+    for (let i = 0; i < chosen.length; i++) {
+      const it = chosen[i], what = `${i + 1} of ${chosen.length}: ${it.label}`;
+      try {
+        copying(`Making ${what}…`);
+        await new Promise((r) => setTimeout(r, 0));
+        const out = await flatInstrument(it.name, it.regions, it.swDefault, inst.audio, opt);
+        let nm = clean(it.name).replace(/\//g, "_") || "instrument", k = 2;
+        while (names.has(nm.toLowerCase())) nm = clean(it.name) + " " + k++;
+        names.add(nm.toLowerCase());
+        for (let j = 0; j < out.files.length; j++) {
+          copying(`Copying ${what}, sample ${j + 1} of ${out.files.length}…`);
+          await card.write(into + "/" + out.files[j].name, out.files[j].data);
+          bytes += out.files[j].data.length;
+        }
+        await card.write(into + "/" + nm + ".sfz", new TextEncoder().encode(out.sfz));
+        n++;
+      } catch (e) {
+        failed.push(`${it.label} (${e.message || e})`);
+        if (e instanceof CardError && e.status === -1) break;
+      }
+      $("progress").value = ((i + 1) / chosen.length) * 100;
+    }
+  } finally {
+    $("progress").hidden = true;
+    $("inchoose").hidden = true;
+    await show(folder, true);
+  }
+  const msg = `Copied ${n} of ${chosen.length} instrument${chosen.length === 1 ? "" : "s"} into ${into.replace(/^\//, "")}, ` +
+    `${kb(bytes)} in ${((performance.now() - t0) / 1000).toFixed(0)} s.` +
+    (failed.length ? ` Not copied: ${failed.slice(0, 5).join("; ")}.` : onDrive ? " Eject the card's drive, then turn the FM-1 off and on into LOOM-8." :
+      " Pick them with the multi engine's instrument knob.");
+  copying(msg);
+  say(msg);
+}
+$("sfzpick").onchange = (e) => { const l = [...e.target.files]; e.target.value = ""; run(() => sfzFolder(l)); };   // (copied:
+                                                   // clearing the input empties its list)
+$("sf2pick").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) run(() => sf2File(f)); };
+$("inall").onclick = () => { for (const cb of $("inlist").querySelectorAll("input")) cb.checked = true; };
+$("innone").onclick = () => { for (const cb of $("inlist").querySelectorAll("input")) cb.checked = false; };
+$("incopy").onclick = () => run(copyInstruments);
+$("incancel").onclick = () => { $("inchoose").hidden = true; inst = null; say(""); };
+
 // Listen: a sound as it is and as the FM-1 will play it (packed and decoded here as the FM-1 does: csp.js, checked
 // against the FM-1's own code), through the computer's speakers only when asked
 let heard = null, ac = null, playing = null;

@@ -67,6 +67,13 @@ writeFileSync(join(OUT, "kit/snare.wav"), wav(1500));
 writeFileSync(join(OUT, "kit/hats/hat.wav"), wav(800));
 writeFileSync(join(OUT, "kit/notes.txt"), "not a sound");
 writeFileSync(join(OUT, "kit/.DS_Store"), "x");
+mkdirSync(join(OUT, "Keys/s"), { recursive: true });   // (an SFZ folder: two layers of one zone, mixed into one sample)
+writeFileSync(join(OUT, "Keys/s/lo.wav"), wav(9000));
+writeFileSync(join(OUT, "Keys/s/lo amp.wav"), wav(9000));
+writeFileSync(join(OUT, "Keys/s/hi.wav"), wav(9000));
+writeFileSync(join(OUT, "Keys/keys.sfz"), "<control> default_path=s/\n<group> volume=-3\n" +
+  "<region> sample=lo.wav lokey=0 hikey=59 pitch_keycenter=57\n<group> volume=-6\n" +
+  "<region> sample=lo amp.wav lokey=0 hikey=59 pitch_keycenter=57\n<group>\n<region> sample=hi.wav lokey=60 hikey=127\n");
 const DEEP = "House Samples/Zero-G Deep House/single hits/track 87";   // (as dropped on the FM-1: four folders, long names)
 mkdirSync(join(OUT, DEEP), { recursive: true });
 for (let k = 1; k <= 3; k++) writeFileSync(join(OUT, DEEP, `Zero-G Deep House Kick ${k} long and low tail.wav`), wav(9000));
@@ -228,6 +235,33 @@ check("a long file packed on the way: pad.csp", (await page.locator("#list .name
 pump = false;
 await run(1500);
 check("the knob lists the packed file", /cardlist: 4 files/.test(await expect("cardlist 4 7")), said);
+
+// an SFZ folder through the page's instruments: flat on the card (keys.sfz, its two layers one sample), on the multi
+// engine's list
+pump = true;
+(async () => { while (pump) await run(5); })();
+await page.locator("#sfzpick").setInputFiles(join(OUT, "Keys"));
+await page.waitForFunction(() => !document.querySelector("#inchoose").hidden);
+check("the instrument offered: keys.sfz, 3 regions", /keys\.sfz\s*3 regions/.test(await page.locator("#inlist").textContent()),
+  await page.locator("#inlist").textContent());
+await page.locator("#h-inst").scrollIntoViewIfNeeded();
+await page.screenshot({ path: join(OUT, "instruments.png") });
+await page.locator("#incopy").click();
+await page.waitForFunction(() => /^Copied \d+ of 1 instrument/.test(document.querySelector("#status").textContent), null, { timeout: 60000 });
+check("the instrument copied", /Copied 1 of 1 instrument into samples\/Keys/.test(await status()), await status());
+await page.getByRole("button", { name: "Keys/" }).click();
+await page.waitForFunction(() => /Keys holds/.test(document.querySelector("#status").textContent));
+check("its folder: keys.sfz and its samples", same(await page.locator("#list .name").allTextContents(), ["Up a folder", "Samples/", "keys.sfz"]),
+  await page.locator("#list .name").allTextContents());
+await page.getByRole("button", { name: "Samples/" }).click();
+await page.waitForFunction(() => /Samples holds/.test(document.querySelector("#status").textContent));
+check("two samples: the layers mixed, the high one", (await page.locator("#list .name").allTextContents()).length === 3,
+  await page.locator("#list .name").allTextContents());
+await page.getByRole("button", { name: "samples", exact: true }).click();
+await page.waitForFunction(() => /^Connected\. \/samples holds/.test(document.querySelector("#status").textContent));
+pump = false;
+await run(1500);
+check("the multi engine lists it", /mslist: 1 files/.test(await expect("mslist 1")), said);
 
 // the card's drive (the browser's own storage standing in for the m-card in drive mode): a folder copied there, the
 // long file packed, the short one a WAV, in samples/
