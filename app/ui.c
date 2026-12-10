@@ -37,7 +37,7 @@ static void say_as(const char *a, const char *b, uint32_t flags)
     ui.msg_no = 0;
     {
         static const char *const DONE[] = {"SAVED", "CLEARED", "COPIED", "PASTED", "ROTATED", "DUPLICATED", "RECORDED",
-                                           "LOCKS CLEARED", "NEW PROJECT", "LOADED", "SCRAMBLED",
+                                           "LOCKS CLEARED", "STEP CLEARED", "STEPS CLEARED", "NEW PROJECT", "LOADED", "SCRAMBLED",
                                            "RESET", "INSERTED", "DELETED", "PRESET SAVED", "ALL NOTES OFF", "REMOVED", "WOVEN"};
         const char *m = ui.msg[0];
         ui.msg_kind = AL_INFO;
@@ -1026,7 +1026,8 @@ static void rec_tap(void)                        /* REC released, unused, while 
     } else
         say("RECORD OFF", 0);
 }
-static void rec_down(void)                       /* REC pressed while playing: momentary recording */
+static void rec_down(void)                       /* REC pressed while playing: recording (a tap latches it, held it
+                                                  * records until the release) */
 {
     if (!playing())
         return;
@@ -1042,8 +1043,13 @@ static void rec_down(void)                       /* REC pressed while playing: m
 }
 static void rec_up(void)
 {
-    if (ui.rec_held && !ui.rec_latched)
-        rec_end();
+    if (ui.rec_held && !ui.rec_latched) {
+        if (plat_ms() - ui.btn_t[B_REC] < REC_TAP_MS) {   /* a tap: recording stays on until REC again (#56) */
+            ui.rec_latched = 1;
+            say("RECORDING", "press REC to stop");
+        } else
+            rec_end();
+    }
     ui.rec_held = 0;
 }
 /* REC held: the knobs are the record settings (turning one means the release does nothing else) */
@@ -1387,6 +1393,27 @@ static void step_clear_locks_held(void)
             step_clear_locks(pats.lane, trk, pt, step_shown(i));
     ui.held_used = 1;
     say("LOCKS CLEARED", 0);
+    mark_dirty();
+}
+static void step_clear_held(void)                /* a held step's list, CLEAR STEP: every held step's notes and locks */
+{
+    int trk = sel_trk(), pt = cur_pat(trk), n = 0;
+    undo_keep();
+    for (int i = 0; i < 16; i++)
+        if (ui.held >> i & 1u) {
+            const int s = step_shown(i);
+            step_t *st = pat_stw(&pats, tpat(trk), s);
+            if (is_drum(trk))
+                for (int k = 1; k <= NDRUM; k++)
+                    if (kit_has(st, k))
+                        hit_sound_off(trk, pt, s, k - 1);
+            memset(st, 0, sizeof *st);
+            st->vel = 100;
+            step_clear_locks(pats.lane, trk, pt, s);
+            n++;
+        }
+    ui.held_used = 1;
+    say(n > 1 ? "STEPS CLEARED" : "STEP CLEARED", 0);
     mark_dirty();
 }
 /* step record: the cursor starts after the pattern's last written step (step 1 if it is empty or full) */
@@ -3785,6 +3812,8 @@ static void ask_end(int yes)
 /* each button's list (GLO's Setup its own) opens on the row used last: the row itself, found again by what it is
  * (rows come and go: PASTE after a COPY), until the FM-1 is switched off */
 static struct { const char *name; uint8_t kind, id, ok; } lst_mem[NPAGE_BTN + 1];
+static uint8_t held_act;                          /* a held step's list: the action run last (not a REMOVE row: those
+                                                   * name the step's own notes); 0: none yet */
 static const char *list_sec;                    /* the reader: the section it named last (said again on entering
                                                  * another) */
 static int list_key(void)                         /* -1: not kept (a held step's list, a Bluetooth list) */
@@ -3842,6 +3871,10 @@ static void list_open(void)
         for (int r = 0; r < lst.n && a < 0; r++)
             if (lst.row[r].kind == lst_mem[k].kind && lst.row[r].id == lst_mem[k].id &&
                 (lst.row[r].name == lst_mem[k].name || s_eq(lst.row[r].name, lst_mem[k].name)))
+                a = r;
+    if (k < 0 && !lst.bt && held_act)            /* a held step's list: the action used last (CLEAR STEP, ...) */
+        for (int r = 0; r < lst.n && a < 0; r++)
+            if (lst.row[r].kind == LK_ACTION && lst.row[r].id == held_act)
                 a = r;
     for (int r = 0; r < lst.n && a < 0; r++)
         if (lst.row[r].id == A_EFFECT && lst.row[r].kind == LK_ACTION && lst.row[r].val[0] == 'i')
@@ -5216,6 +5249,7 @@ static void action_run(int a)
     case A_SL_ADD: case A_SL_REMOVE: sl_edit(a == A_SL_ADD ? CE_ADD : CE_REMOVE, 0); break;
     case A_SL_START: case A_SL_SAMPLE: sl_edit(a == A_SL_START ? CE_START : CE_CLEAR, 4 << ui.sl_start); break;
     case A_CLEAR_STEP_LOCKS: step_clear_locks_held(); break;
+    case A_CLEAR_STEP: step_clear_held(); break;
     case A_PASTE_BAR: case A_PASTE_STEP: case A_PASTE_LOCKS: act_paste(a == A_PASTE_LOCKS); break;
     case A_WEAVE: act_keep_weave(); break;
     case A_ROT_FWD: act_rotate(1); say("ROTATED", "forward"); break;
@@ -5451,6 +5485,8 @@ static void list_sel(void)
         lst.open = 0;                                /* (a setting or a knob: ALGORITHM changed it; SEL is back) */
         return;
     }
+    if (lst.row[lst.sel].kind == LK_ACTION && list_key() < 0 && !lst.bt && lst.row[lst.sel].id != A_REMOVE_NOTE)
+        held_act = lst.row[lst.sel].id;
     if (lst.row[lst.sel].kind == LK_ACTION || lst.row[lst.sel].kind == LK_PICK)
         action_run(lst.row[lst.sel].id);
 }
