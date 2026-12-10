@@ -2477,6 +2477,7 @@ static void ms_prep(voice_t *v)
     c->ex[3] = loop ? ls : 0.0f;
     c->ex[4] = loop ? le : n;
     c->ex[7] = (float)(loop ? SM_LOOP : SM_ONESHOT);
+    c->ex[11] = loop && g->loop == SFZ_LOOP_SUSTAIN ? 1.0f : 0.0f;   /* (a sustain loop: left when the key is) */
     c->ex[10] = fm_exp2f((float)g->vol * 0.16609640474f) *
                 fm_clampf(((float)im->amp + (float)im->cc1_amp * mod) * 0.01f, 0.0f, 4.0f);
     {   /* amp_veltrack: the voice's own velocity curve (0.25 + 0.75 vel^2, voice_chunk) as far as the file wants it */
@@ -2499,6 +2500,12 @@ static __attribute__((noinline)) void ms_run(voice_t *v, float *xl, float *xr, i
         v->amp.stage = ENV_OFF;
         v->amp.level = 0.0f;
         return;
+    }
+    if (v->c.ex[11] > 0.5f && v->amp.stage == ENV_RELEASE && v->o[3] < 0.5f) {   /* (let go: the rest of the file
+                                                  * after the loop, from the end of a pass) */
+        cs_stream_t *st = &smp_cs[v->vi % NVOICE];
+        if (st->src && !st->lx)
+            cs_loop_exit(st, f2u(v->o[0]));
     }
     smp_card_run(v, e, xl, xr, m);
     for (int j = 0; j < m; j++)

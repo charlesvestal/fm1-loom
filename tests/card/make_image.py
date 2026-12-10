@@ -128,9 +128,23 @@ def add_multi2(d, out):
             for z in range(10):
                 f.write('<region> sample=v%d.wav lokey=%d hikey=%d pitch_keycenter=%d lovel=%d hivel=%d\n' %
                         (L, z * 12, z * 12 + 11, z * 12, lo, hi))
+    # a sustain loop (sus.sfz): 330 Hz to 0.5 s, its loop 0.1 .. 0.4 s, then 550 Hz to 1.5 s; held it loops, let go
+    # it plays on into the 550 (a continuous loop, cont.sfz: 330 for ever)
+    x = bytearray()
+    for i in range(int(1.5 * 44100)):
+        x += struct.pack('<h', int(round(16000 * math.sin(2 * math.pi * (330.0 if i < 22050 else 550.0) * i / 44100))))
+    with open(os.path.join(j, 'sus.wav'), 'wb') as f:
+        ch = struct.pack('<4sIHHIIHH', b'fmt ', 16, 1, 1, 44100, 88200, 2, 16) + struct.pack('<4sI', b'data', len(x)) + x
+        f.write(b'RIFF' + struct.pack('<I', 4 + len(ch)) + b'WAVE' + ch)
+    for name, mode in (('sus.sfz', 'loop_sustain'), ('cont.sfz', 'loop_continuous')):
+        with open(os.path.join(d, name), 'w') as f:
+            f.write('<global> ampeg_release=3\n<region> sample=sus.wav pitch_keycenter=60 loop_mode=%s '
+                    'loop_start=4410 loop_end=17639\n' % mode)
     subprocess.run(['mmd', '-i', out, '::/samples/Feat'], check=True)
+
     subprocess.run(['mcopy', '-i', out] + [os.path.join(j, n) for n in sorted(os.listdir(j))] +
-                   [os.path.join(d, 'feat.sfz'), os.path.join(d, 'layers.sfz'), '::/samples/Feat/'], check=True)
+                   [os.path.join(d, n) for n in ('feat.sfz', 'layers.sfz', 'sus.sfz', 'cont.sfz')] + ['::/samples/Feat/'],
+                   check=True)
 
 FACTORY = factory_files.files()
 

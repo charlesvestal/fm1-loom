@@ -79,3 +79,25 @@ wait 3000
 expect msregs 1 4
 expect msloaded 1 4
 expect msregs 2 40
+# a sustain loop: held 0.8 s it loops at 330 Hz; let go, it plays on past the loop into 550 Hz (the release 3 s); a
+# continuous loop stays at 330
+param 5 0 14
+param 5 2 0
+param 5 3 64
+param 5 4 0
+msload 5 Feat/sus.sfz 3
+wait 2000
+wav card_ms_sus.wav
+play 5 60 on 100
+wait 800
+play 5 60 off
+wait 2000
+wavstop
+msload 5 Feat/cont.sfz 3
+wait 2000
+wav card_ms_cont.wav
+play 5 60 on 100
+wait 800
+play 5 60 off
+wait 2000
+wavstop

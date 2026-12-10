@@ -43,4 +43,9 @@ check(t < 0.03, 'card_ms_off.wav: sounds %.0f ms in (the offset skipped, its sta
 x, r = read(d + '/card_ms_rel.wav')
 f = freq(x, r, 0.05, 0.3)
 check(abs(f - 880.0) < 880.0 * 0.02, 'card_ms_rel.wav: %.1f Hz after the key let go (want 880.0)' % f)
+for name, late in (('card_ms_sus.wav', 550.0), ('card_ms_cont.wav', 330.0)):   # (held 0.8 s, then let go)
+    x, r = read(d + '/' + name)
+    held, after = freq(x, r, 0.3, 0.75), freq(x, r, 1.9, 2.7)
+    check(abs(held - 330.0) < 7 and abs(after - late) < late * 0.02,
+          '%s: %.1f Hz held, %.1f Hz a second after it is let go (want 330, %.0f)' % (name, held, after, late))
 sys.exit(1 if bad else 0)
