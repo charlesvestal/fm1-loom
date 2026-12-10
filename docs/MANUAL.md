@@ -985,9 +985,21 @@ default, because a stereo note reads twice as much from the card. You can also c
 yourself. LOOM-8 plays it as it is, but an instrument that stacks layers on one key then plays one of them, and its
 samples read four times as much from the card as packed ones.
 
-How many card notes play at once depends on the card and on your effects. The Voices page, the last page of **GLO**,
-shows the card notes sounding and the notes cut, and why each was cut. Card notes share memory with the delays and
-reverbs: in a project with several of them, a sixth held note may cut the oldest.
+#### How many notes play at once
+
+LOOM-8 plays up to 16 notes across all tracks, and a multi track up to 10 of them. Notes from the card have limits
+of their own:
+
+- Short sounds play from the FM-1's own memory, so they don't count against the card. That covers most drum hits and
+  the small looped samples of many SoundFont instruments.
+- Longer sounds stream from the card, which can feed about 7 stereo notes or 14 mono ones at a time. A note pitched
+  well up reads faster and counts for more. If the card falls behind, LOOM-8 plays fewer card notes for a few seconds.
+- Each streaming note also needs a little working memory, shared with the delays and reverbs. A project with several
+  of them leaves room for fewer card notes, about five held notes in a busy project.
+
+When a limit is reached, a new note takes over the quietest or oldest one. To see which limit you're reaching, use the
+Voices page, the last page of **GLO**: it shows the notes sounding, the card notes, and how many notes were cut and
+why.
 
 ### MIDI
 
