@@ -75,13 +75,18 @@ def read_wav(p):
 
 def to_mono(x):
     """int16 stereo interleaved bytes -> mono, (L + R) / 2"""
-    a = array.array("h", x)
-    if sys.byteorder != "little":
-        a.byteswap()
-    m = array.array("h", ((a[k] + a[k + 1]) >> 1 for k in range(0, len(a) - 1, 2)))
-    if sys.byteorder != "little":
-        m.byteswap()
-    return m.tobytes()
+    try:
+        import numpy as np
+        a = np.frombuffer(x, "<i2")[: len(x) // 4 * 2].astype(np.int32)
+        return ((a[0::2] + a[1::2]) >> 1).astype("<i2").tobytes()
+    except ImportError:
+        a = array.array("h", x)
+        if sys.byteorder != "little":
+            a.byteswap()
+        m = array.array("h", ((a[k] + a[k + 1]) >> 1 for k in range(0, len(a) - 1, 2)))
+        if sys.byteorder != "little":
+            m.byteswap()
+        return m.tobytes()
 
 
 def main(src, dst, mono=False):
@@ -109,7 +114,7 @@ def main(src, dst, mono=False):
                 if mono and b[:4] == b"CSP1" and b[4] == 3 and b[5] == 2:
                     r = subprocess.run([str(unp)], input=b, capture_output=True, check=True)
                     h = r.stderr
-                    rate, n, ls, le = struct.unpack_from("<IIII", h, 8)
+                    rate, _, ls, le = struct.unpack_from("<IIII", h, 8)
                     args = [str(exe), str(rate), str(h[6]), "1"] + ([str(ls), str(le)] if le > ls else [])
                     b = subprocess.run(args, input=to_mono(r.stdout), capture_output=True, check=True).stdout
                     n_csp = 1

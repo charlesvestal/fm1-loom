@@ -6064,6 +6064,7 @@ static void sp_main(void)
         sp_text(t);
         sp_cat(", version ");                    /* (its row's: the list's VERSION is a note, the cursor passes it) */
         sp_cat(APP_VERSION);
+#if FM1B_SD
     } else if (ui.page == P_VOICES) {           /* (draw_voices: its numbers) */
         sp_cat("all tracks ");
         sp_int(eng_voices);
@@ -6087,6 +6088,7 @@ static void sp_main(void)
         sp_int(synth_notes_cut[SC_CARD]);
         sp_cat(", rings ");
         sp_int(synth_notes_cut[SC_RING]);
+#endif
 #endif
     } else if (ui.page == P_STATUS) {
         sp_cat("audio load ");

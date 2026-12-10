@@ -304,9 +304,19 @@ struct synth {
     volatile uint8_t drum_trk;        /* the synth tracks in the drums group (bit t: a slice track's break), the engine's:
                                        * their voices render on the first core into the drums' sum, their buses whole */
 };
-uint32_t synth_load_steals;
-volatile uint16_t synth_notes_cut[4];       /* notes cut for a new one: by its track's limit, by all voices busy (or the load), by
-                                         * the card's (synth.h SC_*; the Voices page) */           /* new notes that took a sounding voice to stay inside LOAD_ADMIT (synth.h) */
+uint32_t synth_load_steals;           /* new notes that took a sounding voice to stay inside LOAD_ADMIT (synth.h) */
+#if FM1B_SD
+volatile uint16_t synth_notes_cut[4]; /* notes cut for a new one: by its track's limit, by all voices busy (or the load), by
+                                       * the card's budget, for want of ring room (synth.h SC_*; the Voices page) */
+#define SY_CUT(k, n) (synth_notes_cut[k] += (n))
+#else
+#define SY_CUT(k, n) ((void)0)        /* (the standard build: no Voices page) */
+#endif
+#if FM1B_SD
+#define SY_MULTI(e) ((e) == EG_MULTI)
+#else
+#define SY_MULTI(e) 0                 /* (multi: the card build's) */
+#endif
 _Static_assert(sizeof(struct synth) <= SYNTH_BYTES, "synth_t outgrew SYNTH_BYTES");
 #ifdef PLAT_HOST
 uint16_t synth_host_solo = 0xFFFFu;           /* the host's stems: bits 0-7 the tracks, 8 / 9 the FX returns */
@@ -317,7 +327,7 @@ volatile uint16_t synth_peak[NTRK];
 const uint8_t *synth_cuts[NTRK + 1];
 volatile synth_mod_t synth_mod = {.trk = 0xFFu, .of = NTRK, .mp = {-1, -1}};
 uint32_t (*synth_clock)(void);
-volatile uint32_t synth_prof[2][NENGINE + 1];
+volatile uint32_t synth_prof[2][SY_NPROF];
 volatile uint32_t synth_vblk[NVOICE];                 /* each voice's time this block (the profiler; engine.c clears it) */
 volatile uint8_t synth_vinfo[NVOICE];                 /* and what it was: engine | 32 started this block | 64 core 1 | 128 sounded */
 volatile uint32_t synth_vworst[3];                   /* the slowest voice render since the reader cleared it: its time, its
@@ -3772,7 +3782,7 @@ static int find_voice(synth_t *s, int trk)
         return best;
     if (P(s, trk, TP_ENGINE) == EG_ACID && (best = acid_find(s, trk)) >= 0)
         return best;
-    if (track_voices(s, trk) >= (P(s, trk, TP_ENGINE) == EG_TARTAN ? TT_VOICES : P(s, trk, TP_ENGINE) == EG_MULTI ? MS_VOICES : NVOICE_TRK)) {   /* (tartan: a chord
+    if (track_voices(s, trk) >= (P(s, trk, TP_ENGINE) == EG_TARTAN ? TT_VOICES : SY_MULTI(P(s, trk, TP_ENGINE)) ? MS_VOICES : NVOICE_TRK)) {   /* (tartan: a chord
                                                   * and the last one's tail; each note four oscillators) */
         for (i = 0; i < s->max_voices; i++)
             if (s->v[i].trk == trk && s->v[i].steal_phase == 0 && s->v[i].age < oldest) {
@@ -3780,7 +3790,7 @@ static int find_voice(synth_t *s, int trk)
                 best = i;
             }
         if (best >= 0) {
-            synth_notes_cut[SC_TRACK] += v_sounding(&s->v[best]);
+            SY_CUT(SC_TRACK, v_sounding(&s->v[best]));
             return best;
         }
     }
@@ -3802,7 +3812,7 @@ static int find_voice(synth_t *s, int trk)
     }
     if (best >= 0) {
         synth_load_steals += (uint32_t)over;
-        synth_notes_cut[SC_ALL]++;
+        SY_CUT(SC_ALL, 1);
         return best;
     }
     for (i = 0; i < s->max_voices; i++)
@@ -3810,7 +3820,7 @@ static int find_voice(synth_t *s, int trk)
             oldest = s->v[i].age;
             best = i;
         }
-    synth_notes_cut[SC_ALL]++;
+    SY_CUT(SC_ALL, 1);
     if (best >= 0)
         return best;
     for (i = 0, oldest = 0xFFFFFFFFu; i < s->max_voices; i++)
@@ -5551,8 +5561,8 @@ static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float
             v->cost_m = v->cost_m > 0.0f ? v->cost_m + (x - v->cost_m) * 0.25f : x;
             s->t[v->trk < NTRK ? v->trk : 0].cost_m = v->cost_m;
         }
-        prof[NENGINE] += tc;
-        prof[v->engine < NENGINE ? v->engine : 0] += tk - tc;
+        prof[SY_NPROF - 1] += tc;
+        prof[v->engine < SY_NPROF - 1 ? v->engine : 0] += tk - tc;
         if (tk > synth_vworst[0]) {
             synth_vworst[0] = tk;
             synth_vworst[1] = v->engine;

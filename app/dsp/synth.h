@@ -576,7 +576,12 @@ extern volatile uint16_t synth_peak[NTRK];                     /* per track mete
  * units (engine.c sets it: plat_cycles; none, no timing), running totals (wrapping) for each half of the pool: [0] the
  * first core's voices, [1] the second core's; [.][NENGINE] every voice's control-rate work (voice_chunk) */
 extern uint32_t (*synth_clock)(void);
-extern volatile uint32_t synth_prof[2][NENGINE + 1];
+#if FM1B_SD
+#define SY_NPROF (NENGINE + 1)                       /* synth_prof's slots: each engine's, then the chunks' (SY_NPROF - 1) */
+#else
+#define SY_NPROF NENGINE                             /* (the standard build: multi never plays, its slot the chunks') */
+#endif
+extern volatile uint32_t synth_prof[2][SY_NPROF];
 extern volatile uint32_t synth_vworst[3];
 extern volatile uint32_t synth_vblk[NVOICE];
 extern volatile uint8_t synth_vinfo[NVOICE];

@@ -277,8 +277,8 @@ static int smp_frame(const uint8_t *p, uint32_t n)
             v[nv++] = plat_xruns();
             v[nv++] = synth_load_steals;
         } else if (part == 1u) {
-            for (i = 0; i < 2u * (NENGINE + 1u); i++)
-                v[nv++] = synth_prof[i / (NENGINE + 1u)][i % (NENGINE + 1u)];
+            for (i = 0; i < 2u * SY_NPROF; i++)
+                v[nv++] = synth_prof[i / SY_NPROF][i % SY_NPROF];
             for (i = 0; i < 3u; i++)
                 v[nv++] = synth_vworst[i];
             if (na && (a[0] & 64u))

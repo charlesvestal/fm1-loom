@@ -919,7 +919,7 @@ static int group_n(int g)
         return is_midi(trk) ? 1 : 4;                 /* (grp_page: Insert 1, Insert 2, Sends, Throws; a MIDI track the
                                                       * throws alone) */
     if (b == B_GLO)
-        return DEBUG_BUILD ? 11 : 10;                /* Debug last, in a debug build only */
+        return (DEBUG_BUILD ? 10 : 9) + FM1B_SD;     /* Debug last, in a debug build only; Voices the card build's */
     return PAGE_BTN[g].n;
 }
 /* a button's i-th page now (ARP's depend on the player: the arp has Hold before Weave; the conductor and the
@@ -985,9 +985,14 @@ static int grp_page(int g, int i)
     }
     if (PAGE_BTN[g].btn == B_GLO) {                  /* Mix, the two effects, the master's, the LFO, Setup, Voices,
                                                       * Debug */
+#if FM1B_SD
         static const uint8_t GLP[11] = {P_MIX, P_FX1, P_FX2, P_MASTER, P_MASTER2, P_MFILT, P_MASTER3, P_GLFO, P_SETUP,
                                         P_VOICES, P_STATUS};
-        return GLP[i >= 0 && i < 11 ? i : 0];
+#else
+        static const uint8_t GLP[10] = {P_MIX, P_FX1, P_FX2, P_MASTER, P_MASTER2, P_MFILT, P_MASTER3, P_GLFO, P_SETUP,
+                                        P_STATUS};   /* (Voices: the card build's) */
+#endif
+        return GLP[i >= 0 && i < (int)sizeof GLP ? i : 0];
     }
     if (PAGE_BTN[g].btn == B_ARP) {
         static const uint8_t ARPP[4] = {P_PLAYERS, P_PLAYERS2, P_PLAYERS3, P_WEAVE};
@@ -7988,6 +7993,7 @@ static void draw_setup(void)
 /* Voices (GLO, after Setup): the notes sounding of the most at once (16, fewer while the guard holds them), in the
  * card build the card's voices of CS_CARD_BUDGET (a dot a stereo voice: a mono one half, a fast one more), and the
  * notes cut for new ones by what was full: a track's six, all sixteen, the card */
+#if FM1B_SD
 static void draw_voices(void)
 {
     char t[48], *e;
@@ -8029,6 +8035,7 @@ static void draw_voices(void)
     cv_text(12, ty + (FM1B_SD ? 2 : 1) * rh, LY(F_CAP, &FONT_XS), t, K_DIM);
     main_blit();
 }
+#endif
 static uint32_t status_peak;                          /* the highest peak shown since the screen reader said it (ui.c) */
 static void draw_status(void)
 {
@@ -8504,7 +8511,9 @@ static void draw_main(int trk)
     case P_MASTER2: draw_slot(P_MASTER2); break;
     case P_GLFO: draw_glfo(); break;
     case P_SETUP: draw_setup(); break;
+#if FM1B_SD
     case P_VOICES: draw_voices(); break;
+#endif
     default: draw_status(); break;
     }
 }
