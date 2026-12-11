@@ -77,6 +77,9 @@ int app_backup_read(uint32_t obj, uint32_t off, void *dst, uint32_t n);
 int app_backup_put(uint32_t obj, const void *src, uint32_t len);
 #if LOOM_CARD
 #define APP_USB_HOST_NO_RAW                      /* (the USB drive's host: no raw MIDI input, its 256 B) */
+#define APP_USB_HOST_NO_MIDI                     /* (the USB drive's host: no USB-MIDI devices, their code: 1.3 KB of
+                                                  * flash; LOOM-8 SD had no MIDI host anyway) */
+#define APP_USB_HOST_NO_HUB                      /* (nor hubs: the drive on the OTG cable itself; 0.7 KB) */
 #define APP_USB_STATS 1                          /* (card_stat: USB audio's counters, base plat_usb_audio_stats) */
 #endif
 #if LOOM_CARD
