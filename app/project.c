@@ -434,12 +434,17 @@ void project_random_sounds(uint32_t seed)
                                                         * app_cpu_396 below; 360 by default) */
 #define DEV_BITS3 (1u | 2u | CPU_396 | 128u)                 /* rsv[3]: pages.c CC_IN_ENDLESS, MOD_VIEW_OFF, CPU_396, OTHER_CH_OFF (8, 16:
                                                         * free; LACE MODES had them for an evening: cleared at a load) */
-static struct { uint8_t theme, bits, bits3, lights, clock, notes, usb; } dev;
+#ifndef DRIVE_USB
+#define DRIVE_USB 0u                                   /* (a build without the card) */
+#endif
+#define DEV_BITS9 DRIVE_USB                            /* rsv[9]: app.h DRIVE_USB */
+static struct { uint8_t theme, bits, bits3, bits9, lights, clock, notes, usb; } dev;
 void project_device_get(void)
 {
     dev.theme = proj.rsv[1];
     dev.bits = (uint8_t)(proj.rsv[2] & DEV_BITS);
     dev.bits3 = (uint8_t)(proj.rsv[3] & DEV_BITS3);
+    dev.bits9 = (uint8_t)(proj.rsv[9] & DEV_BITS9);
     dev.lights = proj.lights;
     dev.clock = proj.clock;                               /* (Setup sets them and seq's together) */
     dev.notes = proj.send_notes;
@@ -450,6 +455,7 @@ void project_device_put(void)
     proj.rsv[1] = dev.theme;
     proj.rsv[2] = (uint8_t)((proj.rsv[2] & ~DEV_BITS) | dev.bits);
     proj.rsv[3] = (uint8_t)((proj.rsv[3] & ~DEV_BITS3) | dev.bits3);
+    proj.rsv[9] = (uint8_t)((proj.rsv[9] & ~DEV_BITS9) | dev.bits9);
     proj.lights = dev.lights;
     proj.clock = dev.clock;
     proj.send_notes = dev.notes;

@@ -4053,7 +4053,9 @@ static void list_setup(int g)
     list_add(ACTION_NAME[A_BT_ADEV], baud_t, LK_ACTION, A_BT_ADEV);
     list_head("USB and MIDI");
     list_add(ACTION_NAME[A_USB_AUDIO], USBA_NAME[proj.usb_full < 3u ? proj.usb_full : 0u], LK_PICK, A_USB_AUDIO);
-#if FM1B_USB_HOST
+#if FM1B_USB_DRIVE                                  /* (the card build: the port's other use is the card's drive) */
+    list_add("CARD", proj.rsv[9] & DRIVE_USB ? "USB drive" : "m-card", LK_PICK, A_USB_HOST);
+#elif FM1B_USB_HOST
     list_add(ACTION_NAME[A_USB_HOST], plat_usb_host_state() ? "MIDI host" : "computer", LK_PICK, A_USB_HOST);
 #endif
     list_page_knobs(P_SETUP, 6u);                    /* CLOCK, NOTES */

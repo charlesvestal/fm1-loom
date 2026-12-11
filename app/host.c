@@ -2539,6 +2539,14 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         } else
             cse_gone();
         run_ms(1);
+#if FM1B_USB_DRIVE
+    } else if (!strcmp(cmd, "drive")) {             /* drive usb | drive mcard: Setup's CARD set (ui.c A_USB_HOST) */
+        const int usb = !strcmp(a, "usb");
+        proj.rsv[9] = (uint8_t)(usb ? proj.rsv[9] | DRIVE_USB : proj.rsv[9] & ~DRIVE_USB);
+        mark_dirty();
+        app_drive(usb);
+        run_ms(1);
+#endif
     } else if (!strcmp(cmd, "cardout")) {           /* cardout: the FM-1 started without its card (its samples silent,
                                                      * the projects only on it out of reach) */
         lp_card = 0;

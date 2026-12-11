@@ -4074,7 +4074,14 @@ static void list_change_do(int32_t e)
             ui.pick_bt = (uint8_t)(n ? (ui.pick_bt + d + n) % n : 0);
             break;
         }
-#if FM1B_USB_HOST
+#if FM1B_USB_DRIVE
+        case A_USB_HOST:                         /* Setup's CARD: the FM-1's setting, saved (every start the computer's
+                                                  * first all the same: app.c drive_poll) */
+            proj.rsv[9] = (uint8_t)(d > 0 ? proj.rsv[9] | DRIVE_USB : proj.rsv[9] & ~DRIVE_USB);
+            mark_dirty();
+            app_drive(d > 0);
+            break;
+#elif FM1B_USB_HOST
         case A_USB_HOST:                         /* (not saved: every start is the computer's, as the update needs) */
             plat_usb_host(d > 0);
             break;

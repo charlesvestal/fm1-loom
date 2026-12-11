@@ -178,6 +178,11 @@ static void lp_staged(int commit)
             f_unlink(p);
         }
 }
+void lproj_gone(void)
+{
+    lp_card = 0;
+    slot_known = 0;
+}
 /* the card read (app_ui_init): a restore's staged projects settled, then any project the flash holds but the open one
  * moved to the card */
 void lproj_mount(void)

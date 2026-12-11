@@ -1,0 +1,50 @@
+# Setup's CARD (fm1-base usb_drive): the m-card, then a USB drive on the port (the port a host), the drive pulled and
+# plugged in again, the m-card again; then a start with CARD set to the USB drive: the FM-1 a computer's device first,
+# the drive looked for 3 s later. The m-card is card.img (256 files listed), the drive a fresh copy of it with one more
+wait 2000
+expect sd_present 1
+expect cardlist 256 1
+expect usbh 0
+# the USB drive chosen, nothing on the port yet: the m-card let go, the port a host
+drive usb
+wait 200
+expect sd_present 0
+expect usbh 1
+# the drive plugged in: found, started, its files listed
+usbdrive build/gen/usb.img
+wait 400
+expect sd_present 1
+cardlist
+expect cardlist 257 2
+# pulled: the card gone; plugged in again: back
+usbdrive out
+wait 200
+expect sd_present 0
+usbdrive build/gen/usb.img
+wait 400
+expect sd_present 1
+# the m-card again: the port a device
+drive mcard
+wait 200
+expect usbh 0
+expect sd_present 1
+cardlist
+expect cardlist 256 2
+# CARD saved as the USB drive; a start with a computer on the cable: the port stays a device, the m-card left alone
+drive usb
+wait 600
+expect sd_present 1
+projsave 1
+reboot
+wait 4000
+expect usbh 0
+expect sd_present 0
+# a start with no computer: a device for the grace, then the drive's host
+usb unplug
+reboot
+wait 1000
+expect usbh 0
+expect sd_present 0
+wait 3000
+expect usbh 2
+expect sd_present 1

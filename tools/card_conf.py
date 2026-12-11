@@ -45,9 +45,15 @@ if os.environ.get("LOOM_CARD") == "1":
     print("card_lean = 48")
     # the card's files over USB (fm1-base device/files.c): the installer writes the factory files with it
     print("card_files = true")
-    # the SRAM's margin (fm1.toml's 1656): 156 B of it to the card's session and LCD-wait counters and the CMD12 counts
-    # (base ba3a76f, 2026-12-11)
-    print("pool_spare = 1500")
+    # a USB stick or card reader as the card (Setup's CARD; fm1-base usb_drive, felucca-bsp's mass-storage host): the
+    # port a host while it is chosen. LOOM_USB_DRIVE=0: a build without it
+    if os.environ.get("LOOM_USB_DRIVE", "1") != "0":
+        print("usb_drive = true")
+        # the SRAM's margin (fm1.toml's 1656): 156 B to base's card counters, 500 B to the USB drive (the host, its
+        # configuration buffer, the drive's state; 2026-12-11)
+        print("pool_spare = 1000")
+    else:
+        print("pool_spare = 1500")                  # (156 B to base's card counters)
     # samples taken while others play, a step a pass (fm1-base card_bg: lib/cards/cards.h CS_BG). LOOM_CS_BG=0: off, each
     # take whole at once (the streams wait)
     if os.environ.get("LOOM_CS_BG") != "0":

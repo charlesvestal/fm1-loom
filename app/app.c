@@ -155,10 +155,9 @@ void app_panic(void)
     engine_transport(0);
     engine_panic();
 }
-void app_ui_init(void)                              /* boot; again after an update that did not happen, a restore */
-{
-    res_load();
 #if LOOM_CARD
+static void card_up(void)                           /* the card (or the USB drive) started: its files read, as at boot */
+{
     if (plat_sd_start() == 0)                       /* the card: the slots' files (main loop from here: docs/SD.md) */
     {
         lproj_mount();                              /* (the projects not open: on the card, lproj.c) */
@@ -167,6 +166,75 @@ void app_ui_init(void)                              /* boot; again after an upda
         lcard_boot();                               /* (the project's samples: its table) */
     } else
         cse_gone();
+}
+static void card_down(void)                         /* the card gone (the USB drive pulled, the drive changed) */
+{
+    lproj_gone();
+    cse_gone();
+    plat_sd_stop();
+}
+#endif
+#if FM1B_USB_DRIVE
+/* Setup's CARD: the m-card, or a USB drive on the port (fm1.toml usb_drive, base plat_drive_*). The FM-1 starts as a
+ * computer's device all the same (the installer, the card files): a USB drive is looked for DRIVE_GRACE_MS later if no
+ * computer set it up meanwhile. Found, its files are read as a card's at boot; pulled, its samples go silent */
+#define DRIVE_GRACE_MS 3000u
+static uint32_t drive_wait;                         /* plat_ms | 1 of the start, while the grace runs */
+void app_drive(int usb)                             /* Setup's CARD changed (ui.c) */
+{
+    drive_wait = 0;
+    if (usb == (plat_drive() == PLAT_DRIVE_USB))
+        return;
+    card_down();
+    plat_drive_select(usb ? PLAT_DRIVE_USB : PLAT_DRIVE_MCARD);
+    if (!usb)
+        card_up();
+}
+static void drive_poll(void)
+{
+    int m;
+    if (drive_wait && plat_ms() - drive_wait >= DRIVE_GRACE_MS) {
+        drive_wait = 0;
+        if (!plat_usb_session())
+            plat_drive_select(PLAT_DRIVE_USB);
+        else
+            say_no("USB DRIVE", "on a computer");   /* (Setup's CARD again to use it) */
+    }
+    m = plat_usb_host_msg();
+    (void)plat_usb_lost();
+    if (plat_drive() != PLAT_DRIVE_USB)
+        return;
+    if (m == USBH_MSG_ON) {
+        say("USB DRIVE", "plug in the drive");
+    } else if (m == USBH_MSG_DRIVE) {
+        card_up();
+        if (plat_sd_state() == 1)
+            say("USB DRIVE", "ready");
+        else
+            say_no("USB DRIVE", plat_sd_what(plat_sd_state()));
+    } else if (m == USBH_MSG_LOST) {
+        card_down();
+        say_no("USB DRIVE", "lost");
+    } else if (m == USBH_MSG_NOMIDI || m == USBH_MSG_LOW || m == USBH_MSG_MIDI) {
+        say_no("NOT A DRIVE", "plug in a USB drive");
+    }
+}
+#endif
+void app_ui_init(void)                              /* boot; again after an update that did not happen, a restore */
+{
+    res_load();
+#if FM1B_USB_DRIVE
+    if (proj.rsv[9] & DRIVE_USB) {                  /* the USB drive: looked for after the grace (drive_poll) */
+        if (plat_drive() == PLAT_DRIVE_USB)
+            card_up();                              /* (again after a restore: the drive already the card) */
+        else {
+            card_down();
+            drive_wait = plat_ms() | 1u;
+        }
+    } else
+#endif
+#if LOOM_CARD
+    card_up();
 #endif
     ui_init();
 }
@@ -438,7 +506,7 @@ int card_streaming(void)
                                           * slot under a note just begun: 2026-12-06) */
 }
 #endif
-#if FM1B_USB_HOST
+#if FM1B_USB_HOST && !FM1B_USB_DRIVE
 /* the USB MIDI host (Setup's USB PORT): what changed, said; a session's end releases the notes its keys held (off
  * since 0.19, fm1.toml usb_host: its 3.8 KB of flash for the engines) */
 static void usb_host_poll(void)
@@ -491,8 +559,11 @@ void app_frame(void)
     plat_usb_audio_full(proj.usb_full != 0);        /* Setup's USB AUDIO: follows the knob, full, or stereo (full,
                                                      * the master alone) */
     eng_usb_stereo = proj.usb_full == 2;
-#if FM1B_USB_HOST
+#if FM1B_USB_HOST && !FM1B_USB_DRIVE
     usb_host_poll();
+#endif
+#if FM1B_USB_DRIVE
+    drive_poll();
 #endif
 #if LOOM_CARD
     const uint32_t t0 = plat_cycles();

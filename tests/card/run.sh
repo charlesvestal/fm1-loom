@@ -64,6 +64,13 @@ FM1B_SD_IMAGE=build/gen/blank.img app/build/host/loom-card_host tests/card/blank
     || { cat build/card/blank.txt; exit 1; }
 mdir -i build/gen/blank.img ::/samples >/dev/null 2>&1 || { echo "blank.xy: no /samples folder made on a blank card"; exit 1; }
 echo "blank.xy: /samples made"
+# Setup's CARD: a USB drive in place of the m-card, pulled, back, and chosen at a start (tests/card/drive.xy)
+"$PY" tests/card/make_image.py build/gen/card.img
+cp build/gen/card.img build/gen/usb.img && mcopy -i build/gen/usb.img build/card/fresh/beat.wav ::/samples/usbonly.wav
+FM1B_SD_IMAGE=build/gen/card.img app/build/host/loom-card_host tests/card/drive.xy build/card > build/card/drive.txt 2>&1 \
+    || { cat build/card/drive.txt; exit 1; }
+if grep -q FAIL build/card/drive.txt; then grep FAIL build/card/drive.txt; exit 1; fi
+grep -c "  ok" build/card/drive.txt | sed "s/^/drive.xy: /; s/$/ checks ok/"
 # custom slices on a card sample: the track's own edits, their starts kept in flash (tests/card/slices.xy)
 "$PY" tests/card/make_image.py build/gen/card.img
 "$PY" -c "import sys; sys.path[:0] = ['tools', 'tests/card']; import make_image

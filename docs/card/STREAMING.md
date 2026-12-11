@@ -352,6 +352,23 @@ FM1B_SD_CHECK=1 ./build.sh --card --dev`, then `tools/card_stat.py bench seq|ran
 - **Long stalls** (a read of ~300 ms, the card silent) came only in runs with the read check reading nonstop beside
   the song; in plain play the longest read was 10-12 ms.
 
+## A USB drive as the card (2026-12-11)
+
+Setup's CARD chooses the m-card or a USB drive (a stick or a card reader on an OTG cable that powers it; fm1-base
+`usb_drive`, base/docs/SD.md). The choice is the FM-1's own setting (`proj.rsv[3]` `DRIVE_USB`). The FM-1 always
+starts as a computer's device, so the installer and the card files work; with CARD on the USB drive and no computer
+after 3 s, the port becomes the drive's host (app.c `drive_poll`). A drive found reads its files as a card at boot;
+pulled, its samples go silent until it is back. The card build's RAM spare went from 1656 B to 1000 B for it.
+
+The USB drive's reads wait on the main loop, as the m-card's do: a block's eight 64-byte packets. How fast it streams
+and what it costs the main loop is not measured yet. If the pump starves, the next step is reads that move in the USB
+interrupt; USB doesn't share SPI1 with the screen, so those could go on while it draws. Tests: tests/card/drive.xy.
+
+Later, USB audio through the same host: MDJ's patch also plays to a USB Audio Class 1.0 dongle (left out of the
+port), and sampling from a USB microphone or interface would be the same stream inward (48 kHz stereo 16-bit is ~192
+KB/s, within full speed). A drive and an audio device at once need two devices behind a hub, which the host does not
+run yet; recording straight to the drive needs batched writes (now a WRITE(10) a block).
+
 ## What the first card must measure
 
 1. `fm1-base/examples/sd` on the FM-1 with the board: the clock it settles on, DMA, CRC errors, the speed test.
