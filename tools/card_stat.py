@@ -77,7 +77,7 @@ def main():
     a = sys.argv[1:]
     if not a:
         sys.exit(__doc__)
-    port = Port()
+    port = None if a[0] == "drivebench" and "--file" in a else Port()   # (the drive's file: no FM-1 needed)
     if a[0] == "param":
         p = int(a[2])
         rc = ask(port, CPARAM, [int(a[1]) - 1, p & 127, p >> 7, int(a[3]) & 127])[0]
@@ -139,6 +139,29 @@ def main():
         for r in range(d[0]):
             v = [sum(d[1 + 5 * (r * len(K) + i) + j] << (7 * j) for j in range(5)) & 0xFFFFFFFF for i in range(len(K))]
             print("  ".join(f"{k} {x}" for k, x in zip(K, v)))
+        return
+    if a[0] == "drivebench":                  # a test build's bench of the last USB drive found (app.c drive_bench):
+        us = lambda t: t / 24.0              # from the FM-1, or --file F: the usbbench.txt it left on the drive
+        if "--file" in a:
+            rows = {l.split()[0]: [int(x) for x in l.split()[1:]] for l in open(a[a.index("--file") + 1]) if l.strip()}
+            v = [1] + rows["seq16"] + rows["rand1"]
+            s = rows["stats"]
+            print(f"USB drive: {s[0]} commands, {s[1]} stream blocks, {s[2]} not ready yet, longest block held the "
+                  f"loop {us(s[6]) / 1000:.2f} ms, longest first packet {us(s[7]) / 1000:.2f} ms; errors {s[8]} "
+                  f"(stalls {s[4]}, resets {s[3]}), drive lost {s[5]}")
+        else:
+            d = ask(port, CCHECK, [4])
+            v = [sum(d[1 + 5 * i + j] << (7 * j) for j in range(5)) & 0xFFFFFFFF for i in range(d[0])]
+            print(f"USB drives benched since power-on: {v[0]}")
+        for name, k, o in (("16 blocks in a row", 16, v[1:14]), ("1 block at random places", 1, v[14:27])):
+            n, blocks = 64, max(1, o[5])
+            if not o[10]:
+                continue
+            print(f"  {name} x {n}: {us(o[10]) / n / 1000:.2f} ms a read (longest {us(o[11]) / 1000:.1f}), "
+                  f"{blocks * 512 / (us(o[10]) / 1e6) / 1024:.0f} KB/s, errors {o[12]}; command {us(o[7]) / n:.0f} us, "
+                  f"first packet {us(o[0]) / n:.0f} us, later blocks' first packets "
+                  f"{us(o[1]) / max(1, blocks - n):.1f} us, a block's other packets {us(o[2]) / blocks:.0f} us, "
+                  f"status {us(o[4]) / n:.0f} us")
         return
     if a[0] == "bench":                       # a test build's bench (FM1B_SD_PROF): bench seq|rand K N [multi]
         rnd, k, n = int(a[1] == "rand"), int(a[2]), int(a[3])

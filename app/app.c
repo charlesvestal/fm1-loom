@@ -190,6 +190,55 @@ void app_drive(int usb)                             /* Setup's CARD changed (ui.
     if (!usb)
         card_up();
 }
+#if FM1B_SD_PROF && FM1B_SD_CHECK
+/* a test build's bench of each USB drive found (no computer on the port meanwhile): 64 reads of 16 blocks in a row,
+ * then 64 single blocks at random places; card_stat.py drivebench reads them once the port is a computer's again */
+uint32_t drive_bench_o[2][13], drive_bench_n;
+void ck_bench(uint32_t rnd, uint32_t k, uint32_t n, uint32_t hw, uint32_t *o);
+/* and on the drive itself, /usbbench.txt (card_stat.py drivebench --file F): the bench, then the drive's counters
+ * (plat_drive_stats), the file written again every 10 s while nothing plays. Raw numbers, fm1_ticks (24 a us) */
+static char *db_num(char *p, uint32_t v)
+{
+    char t[10];
+    int n = 0;
+    do
+        t[n++] = (char)('0' + v % 10u);
+    while ((v /= 10u) != 0 && n < 10);
+    *p++ = ' ';
+    while (n)
+        *p++ = t[--n];
+    return p;
+}
+static void drive_file(void)
+{
+    static char b[400];
+    uint32_t st[9];
+    char *p = b;
+    FIL f;
+    UINT w;
+    plat_drive_stats(st);
+    for (int r = 0; r < 3; r++) {
+        static const char *const NAME[3] = {"seq16", "rand1", "stats"};
+        for (const char *s = NAME[r]; *s; s++)
+            *p++ = *s;
+        for (int i = 0; i < (r < 2 ? 13 : 9); i++)
+            p = db_num(p, r < 2 ? drive_bench_o[r][i] : st[i]);
+        *p++ = '\n';
+    }
+    if (f_open(&f, "/usbbench.txt", FA_CREATE_ALWAYS | FA_WRITE) == FR_OK) {
+        f_write(&f, b, (UINT)(p - b), &w);
+        f_close(&f);
+    }
+}
+static void drive_bench(void)
+{
+    memset(drive_bench_o, 0, sizeof drive_bench_o);
+    ck_bench(0, 16, 64, 0, drive_bench_o[0]);
+    ck_bench(1, 1, 64, 0, drive_bench_o[1]);
+    drive_bench_n++;
+    drive_file();
+}
+#endif
 static void drive_poll(void)
 {
     int m;
@@ -200,6 +249,16 @@ static void drive_poll(void)
         else
             say_no("USB DRIVE", "on a computer");   /* (Setup's CARD again to use it) */
     }
+#if FM1B_SD_PROF && FM1B_SD_CHECK
+    {   /* (a test build: the counters to the drive's file every 10 s while nothing plays) */
+        static uint32_t last;
+        if (plat_drive() == PLAT_DRIVE_USB && plat_sd_state() == 1 && drive_bench_n && !seq.playing &&
+            !card_streaming() && plat_ms() - last >= 10000u) {
+            last = plat_ms();
+            drive_file();
+        }
+    }
+#endif
     m = plat_usb_host_msg();
     (void)plat_usb_lost();
     if (plat_drive() != PLAT_DRIVE_USB)
@@ -208,6 +267,10 @@ static void drive_poll(void)
         say("USB DRIVE", "plug in the drive");
     } else if (m == USBH_MSG_DRIVE) {
         card_up();
+#if FM1B_SD_PROF && FM1B_SD_CHECK
+        if (plat_sd_state() == 1)
+            drive_bench();                  /* (a test build: the USB port the drive's, card_stat.py reads them later) */
+#endif
         if (plat_sd_state() == 1)
             say("USB DRIVE", "ready");
         else

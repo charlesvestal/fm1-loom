@@ -427,6 +427,16 @@ static int smp_frame(const uint8_t *p, uint32_t n)
             break;
         }
 #endif
+#if FM1B_SD_PROF && FM1B_USB_DRIVE
+        if (na && a[0] == 4u) {                    /* (4: the bench of the last USB drive found: app.c drive_bench) */
+            extern uint32_t drive_bench_o[2][13], drive_bench_n;
+            rp_byte(27);
+            rp_num(drive_bench_n, 5);
+            for (i = 0; i < 26u; i++)
+                rp_num(drive_bench_o[i / 13u][i % 13u], 5);
+            break;
+        }
+#endif
         if (na && a[0] < 2u)
             ck_start(a[0]);
         ck_counts(v);
