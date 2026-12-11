@@ -1,0 +1,46 @@
+# the sample knob passes empty slots (issue 67): the breaks not added, the user slots with nothing; it stays on the last
+# sample there, and a sound already on an empty slot turns off it (the user bank: build/gen/user_bank.bin, two samples)
+wait 300
+spin ALGO 2
+expect trk 3
+tap EDIT
+param 3 0 6
+samples build/gen/user_bank.bin
+param 3 1 11
+spin K1 1
+expect par3.1 16
+spin K1 -1
+expect par3.1 11
+param 3 1 17
+spin K1 5
+expect par3.1 18
+spin K1 -1
+expect par3.1 17
+param 3 1 25
+spin K1 -1
+expect par3.1 18
+# SCRAMBLE picks only samples that are there
+wait 37
+tap SEL
+listgo SCRAMBLE
+expect smp3.1 1
+wait 113
+tap SEL
+listgo SCRAMBLE
+expect smp3.1 1
+wait 251
+tap SEL
+listgo SCRAMBLE
+expect smp3.1 1
+wait 409
+tap SEL
+listgo SCRAMBLE
+expect smp3.1 1
+wait 577
+tap SEL
+listgo SCRAMBLE
+expect smp3.1 1
+wait 811
+tap SEL
+listgo SCRAMBLE
+expect smp3.1 1

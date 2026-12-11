@@ -245,6 +245,28 @@ function changed() {
 }
 function rateOf(it) { return it.adpcm || it.s ? it.rate : it.rate || (plan && plan.chose) || rateChoice() || 22050; }
 function lengthOf(it) { return it.adpcm ? it.n : it.s ? it.s.length : lengthAt(it.x.length, it.sr, rateOf(it)); }
+// a sample's size in the bank, as the bank's own rules count it
+function sizeOf(it) { const b = sampleBytes(lengthOf(it), it.cuts ? it.cuts.length : 0); return `${(b / 1024).toFixed(b < 10240 ? 1 : 0)} KB`; }
+const kHz = (r) => `${(r / 1000).toFixed(1).replace(/\.0$/, "")} kHz`;   // (22.1 kHz, 11 kHz)
+// the quality menu of a sample: a new one at any rate (or the bank's, "auto"); a kept one as it is or lower (it is
+// decoded and resampled: the page has no better copy), never so low its slices get too short
+function qualityOptions(it) {
+  if (it.x) return `<option value="auto"${it.rate ? "" : " selected"}>Auto</option>` +
+    RATES.slice().reverse().map((r) => `<option value="${r}"${r === it.rate ? " selected" : ""}>${kHz(r)}</option>`).join("");
+  const o = it.orig || it, n = o.adpcm ? o.n : o.s.length;
+  return [o.rate, ...RATES.slice().reverse().filter((r) => r < o.rate)].map((r) => {
+    const ok = r === o.rate || cutsValid(o.cuts, resampledLength(n, o.rate, r));
+    return `<option value="${r}"${r === it.rate ? " selected" : ""}${ok ? "" : " disabled"}>${kHz(r)}${r === o.rate ? " (as it is)" : ""}</option>`;
+  }).join("");
+}
+function setQuality(it, v) {
+  if (it.x) { it.rate = v === "auto" ? null : Number(v); return; }
+  const r = Number(v), o = it.orig || (it.orig = { adpcm: it.adpcm, n: it.n, ckb: it.ckb, s: it.s, rate: it.rate, loop: it.loop });
+  Object.assign(it, o, { pic: null });               // (back as it is, then lower from there)
+  if (r === o.rate) { delete it.orig; return; }
+  const q = atRateKept(it, r);
+  Object.assign(it, { adpcm: undefined, n: undefined, ckb: undefined, s: q.s, rate: r, loop: q.loop });
+}
 // where an item is: "user 3" (a sample: the sample knob counts them) or "table U2" (a wavetable: jacquard's)
 function placeOf(i) {
   const wt = isWt(items[i]), k = items.slice(0, i + 1).filter((x) => isWt(x) === wt).length;
@@ -286,7 +308,7 @@ function render(focus = null) {
     r.innerHTML = `<div class="num">${placeOf(i)}</div>
       <div class="top">
         <input type="text" id="${id}n" maxlength="11" value="" aria-label="user ${i + 1}: name" spellcheck="false">
-        <span class="facts">${(n / rate).toFixed(2)} s · ${(rate / 1000).toFixed(rate % 1000 ? 1 : 0)} kHz${it.isNew ? " · new" : it.s ? " · made smaller" : ""}${bpm}</span>
+        <span class="facts">${(n / rate).toFixed(2)} s · ${kHz(rate)} · ${sizeOf(it)}${it.isNew ? " · new" : it.s ? " · made smaller" : ""}${bpm}</span>
         <span class="acts">
           <button class="link up" aria-label="Move user ${i + 1} up"${i ? "" : " disabled"}>↑</button>
           <button class="link dn" aria-label="Move user ${i + 1} down"${i < items.length - 1 ? "" : " disabled"}>↓</button>
@@ -297,6 +319,7 @@ function render(focus = null) {
       <canvas width="900" height="72" aria-hidden="true"></canvas>
       <div class="opts">
         <label>Root <select class="root" aria-label="user ${i + 1}: root note">${noteOptions(it.root)}</select></label>
+        <label title="The rate this sample is stored at: higher is brighter and takes more room">Quality <select class="q" aria-label="user ${i + 1}: quality">${qualityOptions(it)}</select></label>
         <label>Loop <select class="bars" aria-label="user ${i + 1}: a loop of how many bars">${barsOptions(it.bars)}</select></label>
         <button class="link ced" aria-expanded="${it === cutIt}"${it === cutIt ? ` aria-controls="cuts${i}"` : ""}></button>
       </div>`;
@@ -312,6 +335,7 @@ function render(focus = null) {
     r.querySelector(".rep").onclick = () => { replaceIt = it; $("files").multiple = false; $("files").click(); };
     r.querySelector(".del").onclick = () => { items.splice(i, 1); render({ row: i, sel: ".del" }); say(`user ${i + 1} removed.`); };
     r.querySelector(".root").onchange = (ev) => { it.root = Number(ev.target.value); it.rootSet = true; render(); };
+    r.querySelector(".q").onchange = (ev) => { setQuality(it, ev.target.value); render({ row: i, sel: ".q" }); };
     r.querySelector(".bars").onchange = (ev) => {
       it.bars = Number(ev.target.value);
       if (it.isNew && !it.rootSet) it.root = it.bars ? LOOP_ROOT : noteFromName(it.file || it.name);

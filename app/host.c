@@ -724,6 +724,13 @@ int app_expect(const char *what, int *got)
         *got = (int)(cc_out_last >> 8 & 0xFFu);
     else if (!strcmp(what, "ccd2"))
         *got = (int)(cc_out_last & 0xFFu);
+    else if (!strncmp(what, "smp", 3) && strchr(what, '.')) {   /* smpT.P: 1 if the sample parameter P of track T
+                                                                  * names is there (issue 67) */
+        int t = atoi(what + 3) - 1, p = param_of(strchr(what, '.') + 1);
+        if (t < 0 || t >= NALLTRK || p < 0 || p >= NTP)
+            return 0;
+        *got = smp_get(proj.trk[t].par[p]) != 0;
+    }
     else if (!strncmp(what, "par", 3) && strchr(what, '.')) {   /* parT.P: parameter P of track T */
         int t = atoi(what + 3) - 1, p = param_of(strchr(what, '.') + 1);
         if (t < 0 || t >= NALLTRK || p < 0 || p >= NTP)

@@ -3573,9 +3573,34 @@ static void card_pick_tick(void)
 }
 #endif
 /* a track's parameter turned by e: its value then (the centre catch on a centred one) */
+/* a sample knob turned by e: a step a slot, past the empty ones (the breaks not added, user slots with nothing: issue
+ * 67), staying on the last one there. A sound that has an empty one keeps it (its name and what to do are shown) */
+static __attribute__((noinline)) int smp_turn(int v, int32_t e)
+{
+    const int d = e > 0 ? 1 : -1, m = smp_slots();
+    for (int32_t s = e > 0 ? e : -e; s > 0; s--) {
+        int n = v + d;
+        while (n >= 0 && n < m && !smp_get(n))
+            n += d;
+        if (n < 0 || n >= m)
+            break;
+        v = n;
+    }
+    return v;
+}
+static int smp_there(int v)                      /* a random sample: v if it is there, else the next one there (up, then
+                                                  * down: issue 67) */
+{
+    if (smp_get(v))
+        return v;
+    const int n = smp_turn(v, 1);
+    return n != v ? n : smp_turn(v, -1);
+}
 static int tp_turn(int trk, int p, int k, int32_t e)
 {
     const int v = proj.trk[trk].par[p], nv = v + (int)e;
+    if (tp_info_par(p, proj.trk[trk].par)->kind == PK_SAMPLE)
+        return smp_turn(v, e);
     return tp_centred(trk, p) ? centre_catch(k, v, nv, 64) : nv;
 }
 /* HOME held, a knob turned: that knob back to its default, said ("melodic", "off"): a track's parameter tp_info's (a
@@ -4672,6 +4697,8 @@ static void act_scramble(void)                   /* a random sound: the engine s
             const tp_info_t *in = tp_info_par(q, par);
             r = r * 1664525u + 1013904223u;
             par[q] = (uint8_t)(in->lo + (int)((r >> 8) % (uint32_t)(in->hi - in->lo + 1)));
+            if (in->kind == PK_SAMPLE)
+                par[q] = (uint8_t)smp_there(par[q]);
         }
         engine_set_all(trk);
         mark_dirty();
@@ -4695,6 +4722,8 @@ static void act_scramble(void)                   /* a random sound: the engine s
         if (P[i] == TP_A || P[i] == TP_S)
             v = in->lo + (v - in->lo) / 2 + (P[i] == TP_S ? span / 3 : 0);
         par[P[i]] = (uint8_t)clampi(v, in->lo, in->hi);
+        if (in->kind == PK_SAMPLE)
+            par[P[i]] = (uint8_t)smp_there(par[P[i]]);
     }
     memset(proj.trk[trk].name, 0, NAME_LEN);
     engine_set_all(trk);

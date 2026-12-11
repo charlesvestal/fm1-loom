@@ -760,7 +760,7 @@ You can lock a key's own settings too. Hold a step and press **ENV**, and the kn
 The **sample** model plays a sample from the bank on the key. For the bank, see [Samples](#samples). Turn sample to choose the sample, pitch to tune it up to 24 semitones either way from its own rate, start to make it begin later, and reverse to play it from the end back to the start. It plays to the end of the sample, or for as long as the key's decay allows. Four sample keys can sound at once, and a fifth takes over from the oldest.
 ### Samples
 
-LOOM-8 carries a bank of samples: seventeen of its own, then thirty-two slots for yours, user 1 to user 32. The sample model on a drum key and the sample engine on a synth track both play them, and the knob shows each one's name.
+LOOM-8 carries a bank of samples: seventeen of its own, then thirty-two slots for yours, user 1 to user 32. The sample model on a drum key and the sample engine on a synth track both play them, and the knob shows each one's name. Turning the knob skips the slots that are empty, so it only stops on samples that are there.
 
 LOOM-8's seventeen sounds are a 909 kick, snare, hat and clap, a noise sweep, piano, upright bass, strings, brass, flute, an orchestra hit, a vinyl loop, four breaks for the slice engine (classic, heat, choke and ecstasy), and a singing bowl for tulle called bowl. They live in the sample bank, in the FM-1's flash, beside yours. The bank holds 200 KB of sound, about 17 seconds at 22 kHz, and the thirteen sounds other than the breaks take about 110 KB of it. The installer puts them there after your samples. (Before 0.8, they were built into the firmware.) They don't use up user slots, so user 1 to user 32 are all still yours. The sounds keep their own places on the sample knob, so kits, presets and your projects can find them.
 
@@ -879,9 +879,10 @@ You can add your own samples from a computer. Connect the FM-1 to it by USB with
 - replace a sample by dropping a file on it
 - rename, move up or down, or remove samples
 - set each sample's root note and, for a loop, its bars
+- set each sample's quality, the rate it is stored at (a sample already on the FM-1 can only go lower)
 - set where the slice engine cuts a sample, with Edit slices (see [Slice](#slice))
 
-Then press Send. The samples already on the FM-1 are kept exactly as they were. Use Quality to choose the rate new samples are stored at. On auto, the page uses the best rate at which everything fits.
+Then press Send. The samples already on the FM-1 are kept exactly as they were, unless you lower their quality. Use Quality above the list to choose the rate new samples are stored at. On auto, the page uses the best rate at which everything fits. A sample's own Quality overrides it for that sample. Each sample shows its length, rate and size in KB.
 
 You can do the same from the command line, in the firmware's folder:
 
