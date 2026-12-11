@@ -2852,6 +2852,25 @@ void synth_cs_mark(efx_mask_t *m)
     for (int w = 0; w < EFX_NW; w++)
         m->w[w] |= cs_held.w[w];
 }
+/* nb of the pool's blocks lent out of the audio path (the card's sector cache while it starts: fm1-base
+ * plat_sd_cache), held as the rings' are, so no effect or ring takes them meanwhile: the first, or -1 (none free).
+ * Main loop, under plat_lock (the render takes rings) */
+int synth_cs_lend(const synth_t *s, int nb)
+{
+    efx_mask_t m = cs_held;
+    for (int w = 0; w < EFX_NW; w++)
+        m.w[w] |= efx_send_used.w[w];
+    synth_slots_mark(s, &m, -1);
+    const int k = efx_fit(&m, nb);
+    if (k >= 0)
+        efx_mark(&cs_held, k, nb);
+    return k;
+}
+void synth_cs_unlend(int at, int nb)
+{
+    for (int k = at; k < at + nb; k++)
+        cs_held.w[k / 32] &= ~(1u << (k % 32));
+}
 #else
 static void ms_prep(voice_t *v) { v->c.ex[0] = 0.0f; }   /* (multi: the card build's) */
 static void ms_run(voice_t *v, float *xl, float *xr, int m)

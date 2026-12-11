@@ -156,8 +156,15 @@ void app_panic(void)
     engine_panic();
 }
 #if LOOM_CARD
+#define CARD_CACHE_NB 2                             /* pool blocks lent to the card's sector cache while it starts (4 KB:
+                                                     * 8 sectors; its start's reads 3,008 -> ~700, 2026-12-11) */
 static void card_up(void)                           /* the card (or the USB drive) started: its files read, as at boot */
 {
+    uint32_t f = plat_lock();
+    const int lent = synth_cs_lend(SY, CARD_CACHE_NB);   /* (none free: the start as before, uncached) */
+    plat_unlock(f);
+    if (lent >= 0)
+        plat_sd_cache(efx_pool[lent], CARD_CACHE_NB * sizeof efx_pool[0]);
     if (plat_sd_start() == 0)                       /* the card: the slots' files (main loop from here: docs/SD.md) */
     {
         lproj_mount();                              /* (the projects not open: on the card, lproj.c) */
@@ -166,6 +173,12 @@ static void card_up(void)                           /* the card (or the USB driv
         lcard_boot();                               /* (the project's samples: its table) */
     } else
         cse_gone();
+    plat_sd_cache(0, 0);
+    if (lent >= 0) {
+        f = plat_lock();
+        synth_cs_unlend(lent, CARD_CACHE_NB);
+        plat_unlock(f);
+    }
 }
 static void card_down(void)                         /* the card gone (the USB drive pulled, the drive changed) */
 {
