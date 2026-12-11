@@ -39,6 +39,14 @@ reboot
 wait 4000
 expect usbh 0
 expect sd_present 0
+# the computer unplugged afterwards: the drive looked for once none has been on the port for 3 s (CARD not touched)
+usb unplug
+wait 1000
+expect usbh 0
+wait 3000
+expect usbh 2
+expect sd_present 1
+usb plug
 # a start with no computer: a device for the grace, then the drive's host
 usb unplug
 reboot

@@ -241,13 +241,25 @@ static void drive_bench(void)
 #endif
 static void drive_poll(void)
 {
+    static uint32_t no_pc;                          /* plat_ms | 1 since no computer is on the port (CARD on USB drive,
+                                                     * the port still a device) */
     int m;
     if (drive_wait && plat_ms() - drive_wait >= DRIVE_GRACE_MS) {
         drive_wait = 0;
         if (!plat_usb_session())
             plat_drive_select(PLAT_DRIVE_USB);
         else
-            say_no("USB DRIVE", "on a computer");   /* (Setup's CARD again to use it) */
+            say_no("USB DRIVE", "on a computer");   /* (the computer unplugged: the drive looked for, below) */
+    }
+    if (!drive_wait && (proj.rsv[3] & DRIVE_USB) && plat_drive() != PLAT_DRIVE_USB) {
+        if (plat_usb_computer())                    /* (a computer at boot, then unplugged: the drive looked for once */
+            no_pc = 0;                              /* none has been on the port for the grace; 2026-12-11: CARD had */
+        else if (!no_pc)                            /* to be set to m-card and back) */
+            no_pc = plat_ms() | 1u;
+        else if (plat_ms() - no_pc >= DRIVE_GRACE_MS) {
+            no_pc = 0;
+            plat_drive_select(PLAT_DRIVE_USB);
+        }
     }
 #if FM1B_SD_PROF && FM1B_SD_CHECK
     {   /* (a test build: the counters to the drive's file every 10 s while nothing plays) */
