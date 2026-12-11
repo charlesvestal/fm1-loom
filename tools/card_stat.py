@@ -139,6 +139,22 @@ def main():
             v = [sum(d[1 + 5 * (r * len(K) + i) + j] << (7 * j) for j in range(5)) & 0xFFFFFFFF for i in range(len(K))]
             print("  ".join(f"{k} {x}" for k, x in zip(K, v)))
         return
+    if a[0] == "bench":                       # a test build's bench (FM1B_SD_PROF): bench seq|rand K N [multi]
+        rnd, k, n = int(a[1] == "rand"), int(a[2]), int(a[3])
+        d = ask(port, CCHECK, [3, rnd, k, max(1, n // 8), {"multi": 2}.get(a[4] if len(a) > 4 else "", 0)],
+                timeout=120.0)
+        v = [sum(d[1 + 5 * i + j] << (7 * j) for j in range(5)) & 0xFFFFFFFF for i in range(d[0])]
+        n = max(1, n // 8) * 8
+        us = lambda t: t / 24.0
+        blocks = max(1, v[5])
+        print(f"bench {a[1]} k {k} x {n}: {us(v[10]) / n / 1000:.2f} ms a read (longest {us(v[11]) / 1000:.1f}), "
+              f"{blocks * 512 / (us(v[10]) / 1e6) / 1024:.0f} KB/s, errors {v[12]}; a read's parts (us): "
+              f"command {us(v[7]) / n:.0f}, first block's wait {us(v[0]) / n:.0f}, "
+              f"later blocks' waits {us(v[1]) / max(1, blocks - n):.1f} each ({v[6] / max(1, blocks - n):.1f} bytes), "
+              f"DMA+CRC bytes {us(v[2]) / blocks:.0f} a block, CRC16 table {us(v[3]) / blocks:.1f}"
+              + (f", one DMA a read: blocks not held whole {v[9]}" if len(a) > 4 and a[4] == "multi" else "")
+              + f", stop {us(v[4]) / n:.0f}")
+        return
     if a[0] == "check":                       # a test build's read check (app.c ck_tick)
         d = ask(port, CCHECK, [{"start": 1, "stop": 0}.get(a[1] if len(a) > 1 else "show", 2)])
         v = [sum(d[1 + 5 * i + j] << (7 * j) for j in range(5)) & 0xFFFFFFFF for i in range(d[0])]

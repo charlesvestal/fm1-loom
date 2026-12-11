@@ -107,7 +107,7 @@ FM1B_HOST_SD_BLOCK_US=500 FM1B_HOST_SD_LEND=1 app/build/host/loom-card_host test
     || { cat build/card/pitched.txt; exit 1; }
 if grep -q FAIL build/card/pitched.txt; then grep FAIL build/card/pitched.txt; exit 1; fi
 grep -c "  ok" build/card/pitched.txt | sed "s/^/pitched.xy: /; s/$/ checks ok/"
-# the card's budget: seven stereo voices stream, the oldest cut short past it (tests/card/cap.xy)
+# the card's budget and rings: eight packed stereo voices stream, the oldest cut short past them (tests/card/cap.xy)
 "$PY" tests/card/make_image.py build/gen/card.img
 app/build/host/loom-card_host tests/card/cap.xy build/card > build/card/cap.txt 2>&1 || { cat build/card/cap.txt; exit 1; }
 if grep -q FAIL build/card/cap.txt; then grep FAIL build/card/cap.txt; exit 1; fi

@@ -2313,9 +2313,26 @@ uint8_t cs_kit_live[CS_NKIT];
                                                   * past a main-loop pass under a heavy render, ~130 ms; 3 till 2026-12-09,
                                                   * 112 ms, ran dry; 6 left room for six card voices, not seven: cap.xy) */
 #endif
-#define CS_RING_DD4M 5                           /* a mono one's: 6 KB, 11 sectors (9856 frames, 223 ms: longer than a
-                                                  * stereo one's 5; with 5, five mono notes filled what the effects
-                                                  * leave of the pool, 2026-12-10) */
+#ifndef CS_RING_MS
+#define CS_RING_MS 190u                          /* a DD4 ring holds this much of its note at the note's speed: a stereo
+                                                  * one's 5 blocks at 1x (193 ms) never ran dry, 3 (112 ms) did, at 10 MHz
+                                                  * (2026-12-09); a mono one then takes 3, not 5 (2026-12-10) */
+#endif
+/* a DD4 ring's blocks for a note at speed (its frames a second over CS_SR): the fewest that hold CS_RING_MS of it, 2
+ * to 8 (CS_RING_DD4 fixed, when a build sets it: a measuring one's) */
+static int cs_ring_dd4(const cs_src_t *sr, float speed)
+{
+#ifdef CS_RING_DD4_FIXED
+    (void)sr, (void)speed;
+    return CS_RING_DD4;
+#else
+    const float need = (float)CS_RING_MS * 0.001f * CS_SR * (speed < 1.0f ? 1.0f : speed);
+    for (int nb = 2; nb < 8; nb++)
+        if ((float)cs_cap_of(sr, (uint32_t)nb * EFX_INS_N * 2u) * (float)sr->fps >= need)
+            return nb;
+    return 8;
+#endif
+}
 static efx_mask_t cs_held;                       /* the rings' blocks */
 #define CS_RING_NB 4                             /* a ring's blocks: 8 KB (2048 stereo frames, 46 ms; 4096 mono, 93 ms) */
 #define CS_RING_ST 8                             /* a stereo 16-bit (or wider) file's: 16 KB, 93 ms like a mono one's (a screen
@@ -2531,6 +2548,15 @@ static __attribute__((noinline)) void ms_run(voice_t *v, float *xl, float *xr, i
 }
 static void cs_ring_steal(synth_t *s, int i, int why);
 volatile float synth_card_budget = CS_CARD_BUDGET;
+#ifndef CS_DD4_COST
+#define CS_DD4_COST 0.4f                         /* a DD4 note's share of the budget beside a 16-bit one's: a sector holds
+                                                  * 3.5 times its frames (896 mono, 256), with room for its decoding */
+#endif
+/* a card note's load on the budget: its channels times its speed past 1.3, a DD4 one's at CS_DD4_COST */
+static inline float cs_cost(const cs_src_t *sr, float speed)
+{
+    return (float)sr->ch * (speed < 1.3f ? 1.0f : speed) * (sr->fmt == CS_DD4 ? CS_DD4_COST : 1.0f);
+}
 /* (the main loop: the Voices page) the card's load now, in channels as the budget counts them (CS_CARD_BUDGET) */
 float synth_card_load(void)
 {
@@ -2540,7 +2566,7 @@ float synth_card_load(void)
         if (cs_at[j] < 0 || !sj)
             continue;
         const float fj = smp_cs[j].scat ? 1.0f : smp_cs[j].fps * (1.0f / CS_SR);
-        load += (float)sj->ch * (fj < 1.3f ? 1.0f : fj);
+        load += cs_cost(sj, fj);
     }
     return load;
 }
@@ -2611,7 +2637,7 @@ static void cs_rings(synth_t *s, int late)
             const float f0 = v && (v->engine == EG_SAMPLE || v->engine == EG_SLICE ||
                                   v->engine == EG_MULTI) ? v->c.ex[0] : 1.0f;
             int k;
-            float load = (float)sr->ch * (f0 < 1.3f ? 1.0f : f0);   /* (up to 1.3 times counted as one) */
+            float load = cs_cost(sr, f0);        /* (up to 1.3 times counted as one) */
             for (int j = 0; j < NCS; j++) {      /* the card's budget: what the voices holding rings read (not one
                                                   * done or being cut short: its ring is on its way, 2026-12-07) */
                 const voice_t *o = j < NVOICE ? &s->v[j] : 0;
@@ -2621,7 +2647,7 @@ static void cs_rings(synth_t *s, int late)
                     continue;
                 {
                     const float fj = smp_cs[j].scat ? 1.0f : smp_cs[j].fps * (1.0f / CS_SR);
-                    load += (float)sj->ch * (fj < 1.3f ? 1.0f : fj);
+                    load += cs_cost(sj, fj);
                 }
             }
             if (load > synth_card_budget + 0.01f) {         /* (past it: a card voice cut short, this one's ring when it's done) */
@@ -2632,14 +2658,15 @@ static void cs_rings(synth_t *s, int late)
             for (int w = 0; w < EFX_NW; w++)
                 m.w[w] |= efx_send_used.w[w];
             synth_slots_mark(s, &m, -1);
-            int nb = v && (v->engine == EG_TULLE || st->scat) ? CS_RING_TL
-                     : sr->fmt == CS_DD4 ? (sr->ch == 1 ? CS_RING_DD4M : CS_RING_DD4)
+            const int tl = v && (v->engine == EG_TULLE || st->scat);
+            int nb = tl ? CS_RING_TL
+                     : sr->fmt == CS_DD4 ? cs_ring_dd4(sr, f0)
                      : sr->ch == 2 ? CS_RING_ST : CS_RING_NB;
             k = efx_fit(&m, nb);
             if (k < 0 && nb == CS_RING_ST)
                 k = efx_fit(&m, nb = CS_RING_NB);
-            if (k < 0 && (nb == CS_RING_DD4M || nb == CS_RING_DD4))
-                k = efx_fit(&m, nb = 3);         /* (a shorter ring, not a note cut: the effects hold the rest) */
+            while (k < 0 && !tl && sr->fmt == CS_DD4 && nb > 2)
+                k = efx_fit(&m, --nb);           /* (a shorter ring, not a note cut: the effects hold the rest) */
             if (k < 0 && v)
                 cs_ring_steal(s, i, SC_RING);
             if (k >= 0) {

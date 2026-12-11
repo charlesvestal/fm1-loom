@@ -415,12 +415,23 @@ static int smp_frame(const uint8_t *p, uint32_t n)
     }
 #if FM1B_SD_CHECK
     case SB_CCHECK: {                            /* (1 start, 0 stop, 2 the counts only) the read stream's check (app.c) */
-        uint32_t v[10];
+        uint32_t v[13];
+#if FM1B_SD_PROF
+        if (na >= 5u && a[0] == 3u) {              /* (3: the bench: random, k, n / 8, hw CRC) */
+            extern void ck_bench(uint32_t rnd, uint32_t k, uint32_t n, uint32_t hw, uint32_t *o);
+            memset(v, 0, sizeof v);
+            ck_bench(a[1], a[2], a[3] * 8u, a[4], v);
+            rp_byte(13);
+            for (i = 0; i < 13u; i++)
+                rp_num(v[i], 5);
+            break;
+        }
+#endif
         if (na && a[0] < 2u)
             ck_start(a[0]);
         ck_counts(v);
-        rp_byte(sizeof v / sizeof v[0]);
-        for (i = 0; i < sizeof v / sizeof v[0]; i++)
+        rp_byte(10);
+        for (i = 0; i < 10u; i++)
             rp_num(v[i], 5);
         break;
     }

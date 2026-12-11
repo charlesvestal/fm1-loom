@@ -52,5 +52,11 @@ if os.environ.get("LOOM_CARD") == "1":
     # take whole at once (the streams wait)
     if os.environ.get("LOOM_CS_BG") != "0":
         print("card_bg = true")
+    o2 = []
     if os.environ.get("LOOM_TRK_VOICES"):  # (a measuring build: one track's voices, to count card voices)
-        print('o2_cflags = ["-DNVOICE_TRK=%d"]' % int(os.environ["LOOM_TRK_VOICES"]))
+        o2.append("-DNVOICE_TRK=%d" % int(os.environ["LOOM_TRK_VOICES"]))
+    if os.environ.get("LOOM_RING_DD4"):    # (a measuring build: every DD4 ring's blocks fixed, mono and stereo; else
+                                           # each sized to hold CS_RING_MS of its note, app/dsp/synth.c)
+        o2 += ["-DCS_RING_DD4=%d" % int(os.environ["LOOM_RING_DD4"]), "-DCS_RING_DD4_FIXED=1"]
+    if o2:
+        print("o2_cflags = [%s]" % ", ".join('"%s"' % f for f in o2))
