@@ -469,6 +469,13 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         csc_prof(pr);
         plat_usb_audio_stats_t ua;               /* (USB audio: the computer recording, card_stat's u_ fields) */
         plat_usb_audio_stats(&ua);
+        uint32_t ud[10] = {0};                   /* (the card's drive, then the USB drive's counters: card_stat's ud_) */
+#if FM1B_USB_DRIVE
+        ud[0] = (uint32_t)plat_drive();
+#if FM1B_SD_PROF
+        plat_drive_stats(ud + 1);
+#endif
+#endif
         const uint32_t v[] = {plat_cycles(), cs_stat.reads, cs_stat.secs, cs_stat.rd_sum, cs_stat.rd_worst,
                               cs_stat.gap_worst, cs_stat.dry, cs_stat.pumps, (uint32_t)card_streaming(),
                               (uint32_t)plat_xruns(), noring, used, EFX_NB, cs_play_t, cs_play_n, cuts,
@@ -481,7 +488,8 @@ static int smp_frame(const uint8_t *p, uint32_t n)
                               plat_flash_held(), ua.in_packets, ua.in_underruns, ua.in_overruns, ua.in_missed,
                               ua.in_stalls, ua.in_alt, (uint32_t)(cse_load_rc() + 1000), cs_held_frames,
                               si.hs, si.slow_us, si.slow_ms, si.lend_us, si.lend_ms, plat_ms(),
-                              si.stops, si.stop_late, si.stop_bad, si.stop_raw, si.why[SD_WHY_GARBLED]};
+                              si.stops, si.stop_late, si.stop_bad, si.stop_raw, si.why[SD_WHY_GARBLED],
+                              ud[0], ud[1], ud[2], ud[3], ud[4], ud[5], ud[6], ud[7], ud[8], ud[9]};
         rp_byte(sizeof v / sizeof v[0]);
         for (i = 0; i < sizeof v / sizeof v[0]; i++)
             rp_num(v[i], 5);

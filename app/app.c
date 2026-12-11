@@ -305,14 +305,17 @@ void ck_start(int on)
 }
 #if FM1B_SD_PROF
 /* the bench (tools/card_stat.py bench): n reads of k sectors, one after another from sector 1 << 18 or at random places in
- * the 1 << 20 sectors from there (512 MB), each timed; o[] plat_sd_bench's, then 10 all their time, 11 the longest,
+ * the 1 << 20 sectors from there (512 MB; within a smaller drive), each timed, on the drive selected (Setup's CARD); o[] plat_sd_bench's, then 10 all their time, 11 the longest,
  * 12 errors */
 void ck_bench(uint32_t rnd, uint32_t k, uint32_t n, uint32_t hw, uint32_t *o)
 {
     uint32_t x = 12345u;
     for (uint32_t i = 0; i < n; i++) {
         x = x * 1664525u + 1013904223u;
-        const uint32_t lba = (1u << 18) + (rnd ? (x >> 12) % ((1u << 20) - k) : i * k);
+        uint32_t lba = (1u << 18) + (rnd ? (x >> 12) % ((1u << 20) - k) : i * k);
+        const uint32_t end = plat_sd_sectors();
+        if (end > k && lba > end - k)            /* (a drive smaller than 640 MB: its own sectors) */
+            lba %= end - k;
         const uint32_t t0 = plat_cycles();
         const int rc = plat_sd_bench(lba, k, (int)hw, o);
         const uint32_t dt = plat_cycles() - t0;

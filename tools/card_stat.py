@@ -19,7 +19,8 @@ from perf_read import Port, HDR  # noqa: E402
 
 CPARAM, CSTAT, CCHECK, CDRY, CCHUNK, CSTALL = 36, 37, 38, 39, 40, 41
 TICK_US = 24.0                      # plat_cycles: the 24 MHz timer
-NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst", "why_token", "why_silent", "token", "dry_start", "cl_j", "cj_j", "csm_job", "which", "p_wall", "p_steps", "p_waits", "p_open", "p_pack", "p_flash", "p_erase", "miss_w", "miss_r", "hot_j", "hot_n", "held", "u_pkts", "u_under", "u_over", "u_missed", "u_stalls", "u_alt", "load_rc", "hold_f", "hs", "slow_us", "slow_ms", "lend_us", "lend_ms", "now_ms", "stops", "stop_late", "stop_bad", "stop_raw", "garbled"]
+NAMES = ["t", "reads", "secs", "rd_sum", "rd_worst", "gap_worst", "dry", "pumps", "streaming", "xruns", "noring", "pool_used", "pool", "play_t", "play_n", "cuts", "cuts_rc", "free", "khz", "crc", "retries", "timeouts", "shared", "frame_worst", "why_token", "why_silent", "token", "dry_start", "cl_j", "cj_j", "csm_job", "which", "p_wall", "p_steps", "p_waits", "p_open", "p_pack", "p_flash", "p_erase", "miss_w", "miss_r", "hot_j", "hot_n", "held", "u_pkts", "u_under", "u_over", "u_missed", "u_stalls", "u_alt", "load_rc", "hold_f", "hs", "slow_us", "slow_ms", "lend_us", "lend_ms", "now_ms", "stops", "stop_late", "stop_bad", "stop_raw", "garbled",
+         "drive", "ud_cmds", "ud_blocks", "ud_busy", "ud_resets", "ud_stalls", "ud_lost", "ud_hold", "ud_wait", "ud_errs"]
 
 
 def ask(port, cmd, args, timeout=3.0):
@@ -147,6 +148,14 @@ def main():
         n = max(1, n // 8) * 8
         us = lambda t: t / 24.0
         blocks = max(1, v[5])
+        drv = stat(port).get("drive", 0)
+        if drv:                              # (the USB drive: a READ(10) a read, its blocks' packets timed)
+            print(f"bench USB drive {a[1]} k {k} x {n}: {us(v[10]) / n / 1000:.2f} ms a read (longest "
+                  f"{us(v[11]) / 1000:.1f}), {blocks * 512 / (us(v[10]) / 1e6) / 1024:.0f} KB/s, errors {v[12]}; a "
+                  f"read's parts (us): command {us(v[7]) / n:.0f}, first packet {us(v[0]) / n:.0f}, later blocks' first "
+                  f"packets {us(v[1]) / max(1, blocks - n):.1f} each, a block's other packets {us(v[2]) / blocks:.0f}, "
+                  f"status {us(v[4]) / n:.0f}" + (" (whole blocks waited for)" if len(a) > 4 and a[4] == "multi" else ""))
+            return
         print(f"bench {a[1]} k {k} x {n}: {us(v[10]) / n / 1000:.2f} ms a read (longest {us(v[11]) / 1000:.1f}), "
               f"{blocks * 512 / (us(v[10]) / 1e6) / 1024:.0f} KB/s, errors {v[12]}; a read's parts (us): "
               f"command {us(v[7]) / n:.0f}, first block's wait {us(v[0]) / n:.0f}, "
@@ -171,7 +180,12 @@ def main():
         if "slow_us" in s:                       # (the longest card session and LCD wait since power-on, and when)
             print(f"card: High Speed {s['hs']}, longest session {s['slow_us'] / 1000:.1f} ms at {s['slow_ms']} ms, "
                   f"longest LCD wait {s['lend_us'] / 1000:.1f} ms at {s['lend_ms']} ms (now {s['now_ms']} ms)")
-        if "stops" in s:
+        if s.get("drive"):                       # (Setup's CARD on the USB drive; its counters in a test build)
+            print(f"USB drive: {s['ud_cmds']} commands, {s['ud_blocks']} stream blocks, {s['ud_busy']} not ready yet, "
+                  f"longest block held the loop {s['ud_hold'] / 24 / 1000:.2f} ms, longest first packet "
+                  f"{s['ud_wait'] / 24 / 1000:.2f} ms; errors {s['ud_errs']} (stalls {s['ud_stalls']}, resets "
+                  f"{s['ud_resets']}), drive lost {s['ud_lost']}")
+        if "stops" in s and not s.get("drive"):
             print(f"card {s['khz']} kHz: start tokens garbled {s.get('garbled', 0)}, error tokens {s['why_token']}, "
                   f"CRC errors {s['crc']}, card silent {s['why_silent']}")
             print(f"stops (CMD12) {s['stops']}: answered late {s['stop_late']}, badly {s['stop_bad']} "
