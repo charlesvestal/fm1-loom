@@ -879,9 +879,10 @@ You can add your own samples from a computer. Connect the FM-1 to it by USB with
 - replace a sample by dropping a file on it
 - rename, move up or down, or remove samples
 - set each sample's root note and, for a loop, its bars
+- set each sample's quality, the rate it is stored at (a sample already on the FM-1 can only go lower)
 - set where the slice engine cuts a sample, with Edit slices (see [Slice](#slice))
 
-Then press Send. The samples already on the FM-1 are kept exactly as they were. Use Quality to choose the rate new samples are stored at. On auto, the page uses the best rate at which everything fits.
+Then press Send. The samples already on the FM-1 are kept exactly as they were, unless you lower their quality. Use Quality above the list to choose the rate new samples are stored at. On auto, the page uses the best rate at which everything fits. A sample's own Quality overrides it for that sample. Each sample shows its length, rate and size in KB.
 
 You can do the same from the command line, in the firmware's folder:
 

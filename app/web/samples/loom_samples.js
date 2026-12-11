@@ -743,8 +743,8 @@ export async function sendBank(link, img, onPart) {
 // more; their level kept), the highest of AUTO that makes it fit. -> {items, cap (0: nothing changed), changed: the
 // names resampled, need: bytes} or null when even 11025 Hz is not enough (then some must go, or some of the factory set)
 const itemBytes = (it) => sampleBytes(it.adpcm ? it.n : it.s ? it.s.length : 0, it.cuts ? it.cuts.length : 0);
-export function atRateKept(it, rate) {               // a kept item at a lower rate: a new item, encoded at build
-  const x = Float64Array.from(imaDecode(it.adpcm, it.n));
+export function atRateKept(it, rate) {               // a kept item (or one already made smaller) at a lower rate: a new
+  const x = Float64Array.from(it.adpcm ? imaDecode(it.adpcm, it.n) : it.s);   // item, encoded at build
   const y = resample(x, it.rate, rate), s = new Int16Array(y.length);
   for (let i = 0; i < y.length; i++) s[i] = Math.max(-32768, Math.min(32767, Math.round(y[i])));
   const loop = it.loop ? [Math.trunc(it.loop[0] * rate / it.rate), Math.min(s.length, Math.trunc(it.loop[1] * rate / it.rate))] : null;

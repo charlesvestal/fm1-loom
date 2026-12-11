@@ -978,6 +978,42 @@ async function main() {
   const smaller = await page.evaluate(() => [window.__t.items[1].rate, window.__t.items[1].s.length]);
   check("... and it's edited and played at its new rate", c[2] < 40000 && p.rate === smaller[0] && p.n === smaller[1] - L.cutAt(c[2], smaller[1]), [c, p.rate, p.n]);
 
+  console.log("quality and size (issue 66)");
+  await page.evaluate(() => {
+    const { userBank, keptOf } = window.__t.L, mk = (n, f) => Int16Array.from({ length: n }, (_, i) => 9000 * Math.sin(i * f));
+    window.__t.set(keptOf(userBank([{ name: "tight", s: mk(6000, 0.1), root: 60, loop: null, bars: 0, rate: 22050, cuts: [0, 720, 30000] },
+      { name: "long", s: mk(44100, 0.02), root: 60, loop: null, bars: 0, rate: 22050, cuts: [0, 20000, 40000] }])));
+    window.__t.items.push({ name: "tone", x: Float64Array.from({ length: 44100 }, (_, i) => 0.5 * Math.sin(i * 0.05)), sr: 44100,
+      loop: null, root: 60, rootSet: false, bars: 0, rate: null, file: "tone.wav", isNew: true });
+    window.__keep = window.__t.items[1];
+    window.__t.render();
+  });
+  const facts = (k) => page.locator(".smp").nth(k).locator(".facts").textContent();
+  check("each sample says its size in KB", (await facts(1)).trim().endsWith(`· ${Math.round(L.sampleBytes(44100, 3) / 1024)} KB`) && /KB/.test(await facts(0)), await facts(1));
+  const opts = (k) => page.locator(".smp").nth(k).locator("select.q option").evaluateAll((os) => os.map((o) => [o.value, o.disabled]));
+  check("a kept sample's quality: as it is or lower", same(await opts(1), [["22050", false], ["16000", false], ["11025", false]]), await opts(1));
+  check("... lower only while its slices stay long enough", same((await opts(0)).find((o) => o[0] === "11025"), ["11025", true]), await opts(0));
+  check("a new sample's quality: auto or any rate", same((await opts(2)).map((o) => o[0]), ["auto", "32000", "22050", "16000", "11025"]), await opts(2));
+  await page.locator(".smp").nth(1).locator("select.q").selectOption("16000");
+  check("a kept sample lowered: the same item (kits keep it), at 16 kHz, its points kept", await page.evaluate(() =>
+    window.__t.items[1] === window.__keep && window.__keep.rate === 16000 && !!window.__keep.s && JSON.stringify(window.__keep.cuts) === "[0,20000,40000]"));
+  check("... the row says it", /16 kHz/.test(await facts(1)) && /smaller/.test(await facts(1)), await facts(1));
+  await page.locator(".smp").nth(1).locator("select.q").selectOption("11025");
+  check("... lower again from the stored sample, not from 16 kHz", await page.evaluate(() => window.__keep.rate === 11025 &&
+    window.__keep.orig && window.__keep.orig.rate === 22050));
+  await page.locator(".smp").nth(1).locator("select.q").selectOption("22050");
+  check("... and back as it is: unchanged, nothing to send", await page.evaluate(() => !!window.__keep.adpcm && !window.__keep.s &&
+    !window.__keep.orig && window.__keep.rate === 22050));
+  await page.locator(".smp").nth(2).locator("select.q").selectOption("11025");
+  check("a new sample at its own rate while the bank's is auto", /· 11 kHz ·/.test(await facts(2)) && await page.evaluate(() => window.__t.items[2].rate === 11025), await facts(2));
+  await page.locator(".smp").nth(1).locator("select.q").selectOption("16000");
+  await page.locator("#send").click();
+  await page.waitForFunction(() => !window.__t.working);
+  check("Send writes both at their rates", await page.evaluate(() => {
+    const k = window.__t.L.keptOf(window.__t.fm1.bank);
+    return k.length === 3 && k[1].rate === 16000 && k[2].rate === 11025 && k[0].rate === 22050;
+  }), await page.evaluate(() => window.__t.fm1.bank && window.__t.L.keptOf(window.__t.fm1.bank).map((q) => q.rate)));
+
   console.log("speed");
   await page.evaluate(() => {
     window.__t.set([]);
