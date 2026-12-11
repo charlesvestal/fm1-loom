@@ -364,6 +364,16 @@ The USB drive's reads wait on the main loop, as the m-card's do: a block's eight
 and what it costs the main loop is not measured yet. If the pump starves, the next step is reads that move in the USB
 interrupt; USB doesn't share SPI1 with the screen, so those could go on while it draws. Tests: tests/card/drive.xy.
 
+If they're needed, reads in the USB interrupt (not built; from the AC79 SDK's apps/common/usb/usb_host_config.c):
+the controller's interrupt is index 9 (IRQ_USB_CTRL_IDX; 8 is SOF), with per-endpoint enables in the SIE's
+INTRRX1E / INTRTX1E (the SDK's handler reads INTRUSB/INTRTX/INTRRX, masks them with the enables and calls each
+endpoint's handler). fm1-base attaches a vector the way sd_ahead.h does SPI1's (fm1_irq_attach at boot, before the
+guard locks the vectors). The plan: EP1's RX enable on only while a mass-storage session reads; the handler takes a
+packet, points the DMA at the next 64 bytes of a ring of blocks and asks for the next packet, a few blocks ahead of
+plat_sd_read_next, as the m-card's read-ahead does; the CBW and CSW stay the main loop's. Device mode keeps polling
+(its enables stay off). What to measure first tonight: tools/card_stat.py bench seq 16 64, bench rand 1 64, then
+stat while samples play (the USB drive line: the longest block held the loop, the longest first packet).
+
 Later, USB audio through the same host: MDJ's patch also plays to a USB Audio Class 1.0 dongle (left out of the
 port), and sampling from a USB microphone or interface would be the same stream inward (48 kHz stereo 16-bit is ~192
 KB/s, within full speed). A drive and an audio device at once need two devices behind a hub, which the host does not
