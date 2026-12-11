@@ -1465,6 +1465,8 @@ switch of the selected instrument track.
 | 71 | - | Master filter: the resonance (all three) |
 | 93 | feed into FX II (channel 9 only) | - |
 
+To have a controller's knobs follow the FM-1's, send CC 113 to 116 on any channel. They turn **KNOB 1** to **KNOB 4** on the page on screen, for the track that's selected, so the same four knobs reach every engine's own knobs and every page. When you change page or track, they change with it. On a page whose knobs set a value, the CC sets it, scaled to its range. On other pages, such as Setup, a change in the CC turns the knob, as turning the FM-1's knob does, and the first value only tells LOOM-8 where your knob is. With CC IN set to endless, each value is a turn. LOOM-8 doesn't send these CCs back out.
+
 A mute CC (CC 9, or 16 to 26 on a kit) works like a black key on Arrange. It mutes the track's notes and is saved into the scene that's playing. The Mix page's mutes turn off the sound, and they have no CC. The mutes for a kit's sounds work on the first four kit tracks, as on Arrange. While you record, a CC on a track's parameter records into that track's own automation. That works while you hold **REC** during playback, and while you record with **REC** held and **PLAY** pressed.
 
 To choose scenes 1 to 32 over MIDI, send Program Change 0 to 31 on channel 11, or notes 36 to 67 (C1 up) on that channel. This works like Arrange's white keys, and SWITCH SCENES AT decides when the change happens.
@@ -1599,7 +1601,7 @@ Yes. Use Make a kit on [the samples page](https://charlesvestal.github.io/fm1-lo
 
 ### Can I control LOOM-8 from a MIDI controller?
 
-Yes. Notes and CCs come in over USB, Bluetooth and the TRS jack. Each track listens on its own channel (T1 to T8 start on channels 1 to 8), and a CC moves the matching knob. For details, see MIDI in [Mix and master](#mix-and-master).
+Yes. Notes and CCs come in over USB, Bluetooth and the TRS jack. Each track listens on its own channel (T1 to T8 start on channels 1 to 8), and a CC moves the matching knob. CC 113 to 116 on any channel turn **KNOB 1** to **KNOB 4** on the page on screen. For details, see MIDI in [Mix and master](#mix-and-master).
 
 ### Where is the tempo?
 

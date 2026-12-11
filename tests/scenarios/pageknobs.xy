@@ -1,0 +1,57 @@
+# a controller's knobs follow the page: CC 113-116 on any channel turn KNOB 1-4 of the page shown, for the track
+# selected, absolute (the value is the place) or endless (Setup's CC IN), with no echo out
+wait 300
+projnew
+spin ALGO 1
+expect trk 2
+tap EDIT
+expect page Engine
+# channel 16 (BF) and another track's channel (4: B3) both reach T2's page: KNOB 1 is its first engine knob
+midi BF 71 00
+wait 20
+expect par2.1 0
+midi B3 71 7F
+wait 20
+expect par2.1 >100
+expect ccouts 0
+# another page: on ENV's Filter, KNOB 1 is the cutoff
+tap ENV
+turn SELECT 1
+expect page Filter
+midi BF 71 40
+wait 20
+expect par2.cut 64
+shot pageknobs_filter.png
+# a page whose knobs are no parameter (Setup's): the change is a turn. Absolute: the first value only says where the
+# controller's knob is; each change after it is a turn, as the FM-1's knob turned (CLOCK, KNOB 2: a step a turn, internal, receive, send)
+tap GLO
+turn SELECT 8
+expect page Setup
+expect clock 2
+midi BF 72 50
+wait 20
+expect clock 2
+midi BF 72 4F
+wait 20
+expect clock 0
+midi BF 72 51
+wait 20
+expect clock 2
+# endless: a turn of 1 (CC IN on Setup's list)
+tap SEL
+row CC IN
+turn ALGO 1
+tap HOME
+spin ALGO -1
+spin ALGO 1
+expect trk 2
+tap ENV
+turn SELECT 1
+expect page Filter
+midi BF 71 41
+wait 20
+expect par2.cut 65
+midi BF 71 3F
+midi BF 71 3F
+wait 20
+expect par2.cut 63
