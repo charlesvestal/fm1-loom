@@ -10,9 +10,10 @@ drive usb
 wait 200
 expect sd_present 0
 expect usbh 1
-# the drive plugged in: found, started, its files listed
+# the drive plugged in: found, started, its files listed (the simulator times the drive as the FM-1's: its start's
+# reads, one command each, hold the main loop most of a second here)
 usbdrive build/gen/usb.img
-wait 400
+wait 2000
 expect sd_present 1
 cardlist
 expect cardlist 257 2
@@ -21,11 +22,11 @@ usbdrive out
 wait 200
 expect sd_present 0
 usbdrive build/gen/usb.img
-wait 400
+wait 2000
 expect sd_present 1
 # the m-card again: the port a device
 drive mcard
-wait 200
+wait 1000
 expect usbh 0
 expect sd_present 1
 cardlist
