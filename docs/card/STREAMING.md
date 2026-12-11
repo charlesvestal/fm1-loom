@@ -312,6 +312,44 @@ Measured on the FM-1 the same day (temporary counters, then taken out), the kit'
   longer ring would not help a rate the card can't keep up with anyway. What would: a half-rate (or quarter-rate)
   copy on the card for notes well above the root, like a mipmap, which also aliases less.
 
+## High Speed and the read bench (2026-12-10)
+
+The user's FM-1 with the m-card (Lexar 32 GB SDHC), measured with a test build's bench (`FM1B_SD_PROF=1
+FM1B_SD_CHECK=1 ./build.sh --card --dev`, then `tools/card_stat.py bench seq|rand K N [multi]`) and the Voices page.
+
+- **The clock.** At default speed the card's data comes out on SCK's falling edge and SPI1 reads it on the next
+  rising one: half a period, so 15 MHz failed and 12 gave CRC errors under audio load (falling to 10). fm1-base now
+  puts the card in High Speed (CMD6) when it offers it: its data on the rising edge, a whole period. The Lexar takes
+  it and reads 20 MHz with no CRC error, nor a wrong block, under load. In one run under load 20 MHz gave garbled start
+  tokens (115 in 90 s; none in five other runs, none at 15 or 12): a garbled token now counts as a damaged block, and
+  16 in a minute step the clock down (fm1-base sd.c sd_slower).
+- **Driving SCK hard** (`sd_sck_hd`) changed nothing: 15 MHz still failed at default speed.
+- **A read's parts at 20 MHz, at rest:** the command 12 us; the first block's wait (the card's access) 0.15-0.3 ms,
+  a random place 0.1 ms more than the next sector; one byte between blocks; a block's DMA 275 us where the clock
+  alone is 205 (SPI1's DMA leaves gaps); its CRC16 by table 25-40 us. The chip's CRC unit (0x13500) gave other sums
+  and saved ~7 us: not used.
+
+| Reads, at rest | 1 sector | 4 | 8 | 16 | 32 |
+| --- | --- | --- | --- | --- | --- |
+| one after another | 957 KB/s | 1381 | 1482 | 1541 | 1588 |
+| at random places | 782 KB/s | 1269 | 1414 | 1520 | |
+
+- **Random reads are cheap on this card:** tulle's grains and slice starts lose little to the places they jump to.
+- **Under the song's render** a block takes 400-550 us: the render interrupt runs between blocks and the bus waits.
+  16 sectors a read then gives 865 KB/s. One DMA for every block after the first token (the blocks found in the
+  buffer afterwards, `multi`) keeps the bus going through the interrupt: 1364 KB/s (1692 at rest); at 4 sectors a
+  read it gains little (880 to 943). Not built into the pump: it needs a buffer of 16 sectors (four pool blocks, a
+  card voice's rings) and packed voices don't need the bandwidth.
+- **What limits card voices** is the pool, not the card: a DD4 mono note reads ~25 KB/s, a stereo one ~50, so even
+  865 KB/s covers some thirty. The budget (`CS_CARD_BUDGET`, 14 channels) counted a DD4 note as a 16-bit one, and each
+  DD4 ring took 5 blocks however fast it was read. Now a DD4 note counts 0.4 (`CS_DD4_COST`) and its ring is sized to
+  hold 190 ms of the note at its speed (`CS_RING_MS`: 3 blocks for a mono note at its rate, 5 for a stereo one, up to 8
+  fast; down to 2 when the pool is short, rather than a note cut). Eight held notes of a 4.6 MB break with the song
+  stopped: 4 sounding where 2 did (6 cut by the budget before, none now); with the song playing 5 to 7 where 3 did; no
+  dry frame in any run. What the effects leave of the pool (here 25 of 68 blocks) is then the limit.
+- **Long stalls** (a read of ~300 ms, the card silent) came only in runs with the read check reading nonstop beside
+  the song; in plain play the longest read was 10-12 ms.
+
 ## What the first card must measure
 
 1. `fm1-base/examples/sd` on the FM-1 with the board: the clock it settles on, DMA, CRC errors, the speed test.
