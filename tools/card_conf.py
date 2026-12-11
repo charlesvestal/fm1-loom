@@ -59,6 +59,11 @@ if os.environ.get("LOOM_CARD") == "1":
     # take whole at once (the streams wait)
     if os.environ.get("LOOM_CS_BG") != "0":
         print("card_bg = true")
+    # the sequencer for size (fm1-base os: -Os of the o2 units): 2.4 KB of flash, so the Bluetooth build fits with the USB
+    # drive. On the FM-1 (2026-12-11, a slice project playing, 30 s each): seq 5.3 % of the render's budget at -Os, 5.5 %
+    # at -O2, the whole render 46.2 / 46.7 %, the worst blocks alike. LOOM_SEQ_O2=1: as the standard build
+    if os.environ.get("LOOM_SEQ_O2") != "1":
+        print('os = ["seq/pattern.c", "seq/seq.c"]')
     o2 = []
     if os.environ.get("LOOM_TRK_VOICES"):  # (a measuring build: one track's voices, to count card voices)
         o2.append("-DNVOICE_TRK=%d" % int(os.environ["LOOM_TRK_VOICES"]))
