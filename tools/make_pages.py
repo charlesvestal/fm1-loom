@@ -252,8 +252,8 @@ def web_tables():
 def files_js():
     """fm1-base's web/fm1files.js in a function of its own (its names kept from the pages' others) -> its exports"""
     body = strip_module((SRC / "base" / "web" / "fm1files.js").read_text(encoding="utf-8"))
-    return ("const { CardFiles, CardError, PortLink, findCard } = (() => {\n" + body +
-            "\nreturn { CardFiles, CardError, PortLink, findCard };\n})();\n")
+    return ("const { CardFiles, CardError, PortLink, findCard, DriveFiles, chooseDrive } = (() => {\n" + body +
+            "\nreturn { CardFiles, CardError, PortLink, findCard, DriveFiles, chooseDrive };\n})();\n")
 
 
 def card_page_lib():

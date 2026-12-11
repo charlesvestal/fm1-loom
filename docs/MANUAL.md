@@ -972,6 +972,20 @@ To back up LOOM-8 SD, use its backup page for the open project and your presets,
 samples folders to your computer for the rest: your other projects, your samples and the lists that tie them
 together.
 
+#### A USB drive instead of the m-card
+
+LOOM-8 SD can also read its samples from a USB drive: a USB stick, or a microSD card in a card reader, formatted
+FAT32. The FM-1 gives its USB port no power, so plug the drive in through a powered OTG cable, a Y-cable with its
+power leg on a charger.
+
+To set it up, install LOOM-8 SD from its install page with no m-card in the FM-1. The page offers to copy LOOM-8's
+sounds to a USB drive: plug the drive into the computer and choose it. Then eject the drive, set **CARD** to
+**USB drive** in Setup's list, and plug the drive into the FM-1.
+
+While the drive is in, the FM-1's USB port is the drive's, so the FM-1 can't connect to a computer. To add samples,
+plug the drive into the computer, open the card samples page and press **Choose the card's top folder**. Before you
+take the drive out or connect the FM-1 to a computer, set **CARD** back to **m-card**.
+
 A few things take a moment. Right after you switch a sample to reverse, its first note may start a little late. A
 long 16-bit WAV plays once its packed copy is made, which the screen shows as "preparing".
 

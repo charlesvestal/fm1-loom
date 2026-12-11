@@ -72,7 +72,7 @@ export async function bankToCard(card, img, onProgress = () => {}) {
     const it = items[j];
     const wav = wavOf(imaDecode(it.adpcm, it.n), it.rate, it.root || 60, it.loop);
     const path = `${BANK_DIR}/${String(j + 1).padStart(2, "0")} ${fileName(it.name)}.wav`;
-    const st = await card.stat(path);
+    const st = await card.stat(path, true);
     if (!(st && st.size === wav.length && st.crc === crc32(wav))) await card.write(path, wav);
     files.push({ path, size: wav.length });
     onProgress((j + 1) / items.length);

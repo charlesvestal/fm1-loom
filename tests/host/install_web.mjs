@@ -16,6 +16,9 @@
 //      216 KB over its three windows, the same one seen by 0.19), and a damaged one is an error
 //  10. LOOM-8 SD's installer (app/web/install_card.js, assembled by tools/make_pages.py card_js) from a standard LOOM-8:
 //      its probe for a card build is not answered, and its first step still ends in seconds (it waited a stat's 300 s)
+//  11. LOOM-8 SD installed on an FM-1 with no m-card: after offers a USB drive; "Choose the drive": LOOM-8's sounds
+//      go to the drive picked on the computer (base/tests/fake_drive.mjs), and it says to set CARD to USB drive;
+//      "Not now": an error that names both ways
 //   node tests/host/install_web.mjs [PYTHON]
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -336,6 +339,50 @@ import make_pages; sys.stdout.write(make_pages.card_js("install_card.js"))`], { 
     check(`10. LOOM-8 SD's installer from a standard LOOM-8, ${what}: its first step ends in ${ms} ms, ${asked} question`,
       st !== "timeout" && ms < 8000 && u.asked.length === asked);
   }
+}
+{ // 11. no m-card in the FM-1: a USB drive filled on the computer instead
+  const { FakeDir } = await import("../../base/tests/fake_drive.mjs");
+  const src = execFileSync(PY, ["-c", `import sys; sys.path.insert(0, "tools"); sys.argv = ["x"]
+import make_pages; sys.stdout.write(make_pages.card_js("install_card.js"))`], { maxBuffer: 1 << 24 }).toString();
+  const CARD = new Function(PORTS + "\n" + src + "\nreturn { after };")();
+  // the site's firmware/factory/: two sounds and their index
+  const snd = { "kick.wav": Uint8Array.from({ length: 3000 }, (_, i) => i & 0xFF), "9hh.csp": Uint8Array.from({ length: 700 }, (_, i) => (i * 3) & 0xFF) };
+  const index = Object.entries(snd).map(([name, d]) => ({ name, size: d.length, crc: L.crc32(d) }));
+  const was = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const n = decodeURIComponent(url.split("/").pop());
+    if (n === "index.json") return { ok: true, json: async () => index };
+    return snd[n] ? { ok: true, arrayBuffer: async () => snd[n].slice().buffer } : { ok: false, status: 404 };
+  };
+  // LOOM-8 SD with no card: every card request (the update framing, fm1files.js) answered 1, "no card"
+  const unpack = (pkt) => { const u = []; let acc = 0, nb = 0; for (let i = 1; i < pkt.length - 1; i++) { acc |= (pkt[i] & 0x7F) << nb; nb += 7; if (nb >= 8) { u.push(acc & 0xFF); acc >>= 8; nb -= 8; } } return u; };
+  const frame = (cmd, body) => { let sm = 0; for (const b of body) sm += b; const m = [0, 0x59, cmd, body.length, 0, 0, ...body, ~sm & 0xFF], out = [0xF0]; let acc = 0, nb = 0;
+    for (const b of m) { acc |= b << nb; nb += 8; while (nb >= 7) { out.push(acc & 0x7F); acc >>= 7; nb -= 7; } } if (nb) out.push(acc & 0x7F); out.push(0xF7); return out; };
+  const noCard = () => {
+    const input = { name: "LOOM-8 card FM-1", state: "connected", open: async () => {}, onmidimessage: null };
+    const output = { name: "LOOM-8 card FM-1", state: "connected", open: async () => {}, send(d) {
+      const u = unpack(d);
+      if (u[0] === 0 && u[1] === 0x59 && u[2] >= 0x70 && u[2] <= 0x76)
+        setTimeout(() => input.onmidimessage && input.onmidimessage({ data: Uint8Array.from(frame(u[2], [1])) }), 0);
+    } };
+    return { inputs: new Map([["i", input]]), outputs: new Map([["o", output]]) };
+  };
+  const drive = new FakeDir("NO NAME");
+  globalThis.showDirectoryPicker = async () => drive;
+  const u = ui("drive");
+  let err = null;
+  try { await CARD.after(noCard(), u, {}); } catch (e) { err = e; }
+  const tree = drive.tree().join();
+  check(`11. no m-card, "Choose the drive": LOOM-8's sounds on the drive (${tree}), CARD to USB drive said` + (err ? ` (${err.message})` : ""),
+    !err && u.asked.length === 1 && u.asked[0].choices.join() === "drive,skip" && /no m-card/.test(u.asked[0].body) &&
+    tree === "FM1/FM-1_16/FACTORY/9hh.csp 700,FM1/FM-1_16/FACTORY/kick.wav 3000" && /set CARD to USB drive/.test(u.said.at(-1)));
+  const u2 = ui("skip");
+  err = null;
+  try { await CARD.after(noCard(), u2, {}); } catch (e) { err = e; }
+  check(`11. no m-card, "Not now": an error naming the m-card and a USB drive (${err && err.message})`,
+    !!err && /m-card/.test(err.message) && /USB drive/.test(err.message));
+  delete globalThis.showDirectoryPicker;
+  globalThis.fetch = was;
 }
 console.log(bad ? "INSTALL WEB FAILED" : "install web: the factory set added as the installer adds it");
 process.exit(bad ? 1 : 0);

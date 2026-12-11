@@ -63,9 +63,10 @@
     <button class="main" id="drive">Choose the card's top folder…</button>
     <button id="connect">Connect over USB</button>
   </div>
-  <p class="small">Copying to the card's drive is the fast way. Start the FM-1 in the m-card's drive mode, or put the card
-    in a card reader. Then choose the card's top folder, the one with <code>FM1</code> and <code>samples</code> in it.
-    When you're done, eject the drive and turn the FM-1 off and on into LOOM-8.</p>
+  <p class="small">Copying to the card's drive is the fast way. Start the FM-1 in the m-card's drive mode, put the card
+    in a card reader, or plug in the USB drive LOOM-8 SD reads. Then choose the card's top folder, the one with
+    <code>FM1</code> and <code>samples</code> in it. When you're done, eject the drive and turn the FM-1 off and on into
+    LOOM-8, or put the USB drive back on the FM-1.</p>
   <p class="small">Copying over USB with LOOM-8 running is slow, about 20 KB a second, so use it for a few sounds. Stop
     playback while you copy.</p>
 
@@ -149,54 +150,13 @@ function setBusy(b) {
 
 // the card on this computer (the m-card's drive mode, a card reader): its folders through the browser (File System
 // Access), as CardFiles has them over USB: ls, stat, mkdir, write, delete. Picked as the card or as its samples folder
-class DriveFiles {
-  constructor(root) { this.root = root; this.samples = root.name.toLowerCase() === "samples"; }
-  async dir(path, create) {
-    let d = this.root;
-    const parts = path.split("/").filter(Boolean);
-    if (this.samples && parts[0] === "samples") parts.shift();
-    for (const p of parts) d = await d.getDirectoryHandle(p, { create });
-    return d;
-  }
-  async ls(path) {
-    const out = [];
-    for await (const [name, h] of (await this.dir(path, false)).entries())
-      out.push(h.kind === "directory" ? { name, folder: true, size: 0 } : { name, folder: false, size: (await h.getFile()).size });
-    return out;
-  }
-  async stat(path) {
-    const i = path.lastIndexOf("/");
-    try {
-      const d = await this.dir(path.slice(0, i), false), n = path.slice(i + 1);
-      try { return { folder: false, size: (await (await d.getFileHandle(n)).getFile()).size }; }
-      catch (_) { await d.getDirectoryHandle(n); return { folder: true, size: 0 }; }
-    } catch (_) { return null; }
-  }
-  async mkdir(path) { await this.dir(path, true); }
-  async read(path) {
-    const i = path.lastIndexOf("/");
-    return new Uint8Array(await (await (await this.dir(path.slice(0, i), false)).getFileHandle(path.slice(i + 1))).getFile().then((f) => f.arrayBuffer()));
-  }
-  async write(path, data, onPart) {
-    const i = path.lastIndexOf("/"), d = await this.dir(path.slice(0, i), true);
-    const w = await (await d.getFileHandle(path.slice(i + 1), { create: true })).createWritable();
-    await w.write(data);
-    await w.close();
-    if (onPart) onPart(data.length, data.length);
-  }
-  async delete(path) {
-    const i = path.lastIndexOf("/");
-    await (await this.dir(path.slice(0, i), false)).removeEntry(path.slice(i + 1), { recursive: true });
-  }
-  close() {}
-}
 let onDrive = false;
-async function chooseDrive() {
-  if (!window.showDirectoryPicker) { say("This browser can't write to a drive. Use Chrome or Edge."); return; }
-  let root;
-  try { root = await showDirectoryPicker({ id: "fm1-card", mode: "readwrite" }); } catch (_) { return; }
-  const d = new DriveFiles(root);
-  if (!d.samples) {
+async function pickDrive() {
+  let d;
+  try { d = await chooseDrive("samples"); } catch (e) { say(e.message); return; }
+  if (!d) return;
+  const root = d.root;
+  if (!d.inside) {
     let fm1 = false;
     for await (const [n] of root.entries()) fm1 ||= n === "FM1" || n === "samples";
     if (!fm1 && !confirm(`${root.name} has no FM1 or samples folder in it. Is it the FM-1's card? Press OK to use it and make a samples folder there.`)) return;
@@ -692,7 +652,7 @@ $("playpack").onclick = () => heard && heard.packed && play(heard.packed);
 $("stop").onclick = stopPlay;
 $("connect").onclick = connect;
 $("packhere").onclick = () => run(packHere);
-$("drive").onclick = () => run(chooseDrive);
+$("drive").onclick = () => run(pickDrive);
 $("pick").onchange = (e) => run(() => add(picked(e.target.files))).then(() => { e.target.value = ""; });
 $("pickdir").onchange = (e) => run(() => add(picked(e.target.files))).then(() => { e.target.value = ""; });
 $("mkdir").onclick = () => run(async () => {
