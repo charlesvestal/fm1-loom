@@ -252,7 +252,7 @@ static void drive_poll(void)
             say_no("USB DRIVE", "on a computer");   /* (the computer unplugged: the drive looked for, below) */
     }
     if (!drive_wait && (proj.rsv[3] & DRIVE_USB) && plat_drive() != PLAT_DRIVE_USB) {
-        if (plat_usb_computer())                    /* (a computer at boot, then unplugged: the drive looked for once */
+        if (plat_usb_alive())                    /* (a computer at boot, then unplugged: the drive looked for once */
             no_pc = 0;                              /* none has been on the port for the grace; 2026-12-11: CARD had */
         else if (!no_pc)                            /* to be set to m-card and back) */
             no_pc = plat_ms() | 1u;
