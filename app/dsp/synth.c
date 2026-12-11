@@ -2338,8 +2338,10 @@ static efx_mask_t cs_held;                       /* the rings' blocks */
 #define CS_RING_ST 8                             /* a stereo 16-bit (or wider) file's: 16 KB, 93 ms like a mono one's (a screen
                                                   * frame holds the card off for up to 35 ms); 4 when the
                                                   * pool has no room for 8 */
+#ifndef CS_RING_TL
 #define CS_RING_TL 8                             /* tulle's: 16 KB (DD4: 31 sectors, 0.31 s of stereo, 0.63 s of mono;
                                                   * 16-bit: 93 ms of stereo) */
+#endif
 static inline uint32_t f2u(float f) { uint32_t u; __builtin_memcpy(&u, &f, 4); return u; }
 static inline float u2f(uint32_t u) { float f; __builtin_memcpy(&f, &u, 4); return f; }
 static __attribute__((noinline)) void smp_card_run(voice_t *v, const cs_ent_t *e, float *xl, float *xr, int m)
@@ -2549,8 +2551,11 @@ static __attribute__((noinline)) void ms_run(voice_t *v, float *xl, float *xr, i
 static void cs_ring_steal(synth_t *s, int i, int why);
 volatile float synth_card_budget = CS_CARD_BUDGET;
 #ifndef CS_DD4_COST
-#define CS_DD4_COST 0.4f                         /* a DD4 note's share of the budget beside a 16-bit one's: a sector holds
-                                                  * 3.5 times its frames (896 mono, 256), with room for its decoding */
+#define CS_DD4_COST 1.0f                         /* a DD4 note's share of the budget beside a 16-bit one's. Its sector
+                                                  * holds 3.5 times the frames, but 0.4 let 2.6 times the data through
+                                                  * on the user's FM-1 (a song, 3 min) and ran 140k frames dry: the
+                                                  * budget stands for what the pump delivers between the main loop's
+                                                  * other work, not the card's speed (2026-12-11) */
 #endif
 /* a card note's load on the budget: its channels times its speed past 1.3, a DD4 one's at CS_DD4_COST */
 static inline float cs_cost(const cs_src_t *sr, float speed)

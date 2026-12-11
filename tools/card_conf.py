@@ -58,5 +58,9 @@ if os.environ.get("LOOM_CARD") == "1":
     if os.environ.get("LOOM_RING_DD4"):    # (a measuring build: every DD4 ring's blocks fixed, mono and stereo; else
                                            # each sized to hold CS_RING_MS of its note, app/dsp/synth.c)
         o2 += ["-DCS_RING_DD4=%d" % int(os.environ["LOOM_RING_DD4"]), "-DCS_RING_DD4_FIXED=1"]
+    if os.environ.get("LOOM_DD4_COST"):    # (a measuring build: a DD4 note's share of the card's budget)
+        o2.append("-DCS_DD4_COST=%sf" % float(os.environ["LOOM_DD4_COST"]))
+    if os.environ.get("LOOM_RING_TL"):     # (a measuring build: tulle's ring's blocks)
+        o2.append("-DCS_RING_TL=%d" % int(os.environ["LOOM_RING_TL"]))
     if o2:
         print("o2_cflags = [%s]" % ", ".join('"%s"' % f for f in o2))

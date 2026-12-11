@@ -340,13 +340,15 @@ FM1B_SD_CHECK=1 ./build.sh --card --dev`, then `tools/card_stat.py bench seq|ran
   buffer afterwards, `multi`) keeps the bus going through the interrupt: 1364 KB/s (1692 at rest); at 4 sectors a
   read it gains little (880 to 943). Not built into the pump: it needs a buffer of 16 sectors (four pool blocks, a
   card voice's rings) and packed voices don't need the bandwidth.
-- **What limits card voices** is the pool, not the card: a DD4 mono note reads ~25 KB/s, a stereo one ~50, so even
-  865 KB/s covers some thirty. The budget (`CS_CARD_BUDGET`, 14 channels) counted a DD4 note as a 16-bit one, and each
-  DD4 ring took 5 blocks however fast it was read. Now a DD4 note counts 0.4 (`CS_DD4_COST`) and its ring is sized to
-  hold 190 ms of the note at its speed (`CS_RING_MS`: 3 blocks for a mono note at its rate, 5 for a stereo one, up to 8
-  fast; down to 2 when the pool is short, rather than a note cut). Eight held notes of a 4.6 MB break with the song
-  stopped: 4 sounding where 2 did (6 cut by the budget before, none now); with the song playing 5 to 7 where 3 did; no
-  dry frame in any run. What the effects leave of the pool (here 25 of 68 blocks) is then the limit.
+- **What limits card voices.** The card has bandwidth to spare (a DD4 mono note reads ~25 KB/s, a stereo one ~50),
+  but the pump delivers it only between the main loop's other work, in passes up to 82 ms apart (the screen's
+  frames): a fast note's ring drains meanwhile. The budget (`CS_CARD_BUDGET`, 14 channels) stands for that. Counting a
+  DD4 note at 0.4 of a 16-bit one let 2.6 times the data through over the song (track 1 on the 4.6 MB break, 3 min)
+  and ran 140k frames dry where the old count ran none: kept at 1 (`CS_DD4_COST`). What does hold: DD4 rings sized to
+  190 ms of their note (`CS_RING_MS`: 3 blocks for a mono note at its rate instead of 5, 5 for a stereo one, up to 8
+  fast; down to 2 rather than a note cut when the pool is short): the same song 0 dry, as with 5 blocks, and the pool's
+  blocks go further. More card voices would need the pump to read during the main loop's long passes (the screen's
+  frames), or reads that go on without it (one DMA a read, read ahead).
 - **Long stalls** (a read of ~300 ms, the card silent) came only in runs with the read check reading nonstop beside
   the song; in plain play the longest read was 10-12 ms.
 

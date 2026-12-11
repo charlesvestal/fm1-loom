@@ -1,8 +1,7 @@
-# the card's budget (synth.c CS_CARD_BUDGET: 14 channels) and its rings: ten held notes of a stereo card sample on two
-# tracks. pad.wav is packed by the time they play (DD4), and a DD4 note counts 0.4 of a 16-bit one (CS_DD4_COST, a
-# sector holds 3.5 times its frames), so all ten fit the budget (eight channels); the pool's rings hold eight (each sized
-# to CS_RING_MS of its note: five blocks for a stereo one at 1x), and the two oldest are cut short (a fade of ~8 ms)
-# rather than every one running dry. Before 2026-12-10 the budget counted a DD4 note as a 16-bit one: seven played
+# the card's budget (synth.c CS_CARD_BUDGET: 14 channels, seven stereo voices): ten held notes of a stereo card sample on
+# two tracks, and only seven stream; the oldest are cut short (a fade of ~8 ms) rather than every one running dry, as
+# eight did on the user's FM-1 (2026-12-07). (A DD4 note counted at 0.4 let eight play here, and ran a song dry on the
+# FM-1: CS_DD4_COST, 2026-12-11)
 sd build/gen/card.img
 cardcheck boot
 wait 300
@@ -45,6 +44,6 @@ wait 30
 play 4 64 on
 wait 30
 wait 300
-# the two oldest cut short, the newest eight play on
-expect voices 8
-expect cardplaying 8
+# the three oldest cut short, the newest seven play on
+expect voices 7
+expect cardplaying 7
