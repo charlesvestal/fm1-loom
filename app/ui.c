@@ -4213,6 +4213,10 @@ static void list_change_do(int32_t e)
             proj.rsv[3] = (uint8_t)(d > 0 ? proj.rsv[3] | CC_IN_ENDLESS : proj.rsv[3] & ~CC_IN_ENDLESS);
             mark_dirty();
             break;
+        case A_OTHER_CH:
+            proj.rsv[3] = (uint8_t)(d > 0 ? proj.rsv[3] | OTHER_CH_OFF : proj.rsv[3] & ~OTHER_CH_OFF);
+            mark_dirty();
+            break;
         case A_MOD_VIEW:
             proj.rsv[3] = (uint8_t)(d > 0 ? proj.rsv[3] & ~MOD_VIEW_OFF : proj.rsv[3] | MOD_VIEW_OFF);
             mark_dirty();
@@ -5450,7 +5454,7 @@ static void action_run(int a)
     case A_FX_SEND: case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: case A_SCENE_AT: case A_AUTOSAVE:
     case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_SCENES_OUT: case A_MIDI_CC: case A_USB_HOST:
     case A_KIT_FILTER:
-    case A_CC_IN: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
+    case A_CC_IN: case A_OTHER_CH: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
     case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD: case A_RISE: case A_TAIL: case A_TEMPO:
     case A_ME_TGT1: case A_ME_SUS1: case A_ME_LOOP1: case A_ME_TGT2: case A_ME_SUS2: case A_ME_LOOP2:
         return;   /* (ALGORITHM sets them; SEL
@@ -6737,7 +6741,8 @@ void ui_frame(void)
         if (ui.bar * 16 >= tp_len(tpat(sel_trk())))
             ui.bar = 0;
     }
-    eng_midi_trk = (uint8_t)inst_trk();          /* channels 12-16's track, for midi_track() in the interrupt */
+    eng_midi_trk = proj.rsv[3] & OTHER_CH_OFF ? 0xFFu : (uint8_t)inst_trk();   /* channels 12-16's track (none: OTHER
+                                                 * CHANNELS ignore), for the interrupt's midi_in */
     cc_in_drain();                               /* MIDI in: the CC map, the scenes (midicc.c) */
     sl_tick();                                   /* (a Program Change may have taken the Slices page away) */
     if (seq.rec && playing() && steps_page(ui.page) && is_seqt(sel_trk()) && !ui.held &&

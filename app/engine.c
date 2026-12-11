@@ -994,7 +994,8 @@ static void perf_tick(uint32_t n)
 }
 
 /* ---------------------------------------------------------------- MIDI in --- */
-volatile uint8_t eng_midi_trk;                      /* the unset channels' track (the main loop's inst_trk(), set once a
+volatile uint8_t eng_midi_trk;                      /* the unset channels' track (NO_TRK: none, Setup's OTHER
+                                                    * CHANNELS ignore) (the main loop's inst_trk(), set once a
                                                     * frame before cc_in_drain): the keys' instrument, not trk_sel */
 int engine_ch_tracks(int ch)                        /* the tracks a channel plays (bit t): those set to it; else none
                                                     * on FX I's, FX II's and the master's (9, 10, 11); else the one
@@ -1007,7 +1008,7 @@ int engine_ch_tracks(int ch)                        /* the tracks a channel play
             m |= 1 << t;
     if (m || (ch >= CH_FX1 && ch <= CH_MASTER))
         return m;
-    return 1 << (eng_midi_trk % NTRK);
+    return eng_midi_trk < NTRK ? 1 << eng_midi_trk : 0;
 }
 static void midi_in(uint32_t pkt)
 {
@@ -1041,7 +1042,7 @@ static void midi_in(uint32_t pkt)
                     }
                     seq_key_midi(&seq, t, n, ty == 0x90, d2);
                 }
-            if (m >> eng_midi_trk & 1)              /* the track on the screen: the main loop's key too (midicc.c
+            if (eng_midi_trk < NTRK && (m >> eng_midi_trk & 1))             /* the track on the screen: the main loop's key too (midicc.c
                                                      * key_midi: step record, chord mode, the notes a step writes) */
                 ccq_put(pkt);
         }

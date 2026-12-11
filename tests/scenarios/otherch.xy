@@ -1,0 +1,58 @@
+# issue #68: Setup's OTHER CHANNELS. selected track (the default): a channel no track, FX or master is on plays the
+# track selected; ignore: notes, CCs and CC 113-116 there do nothing, so other gear can have channels 12-16
+wait 300
+projnew
+spin ALGO 1
+expect trk 2
+tap EDIT
+expect page Engine
+# selected track: channel 16's note plays T2, its CC 74 and CC 113 move T2
+midi 9F 3C 64
+wait 20
+expect voices 1
+midi 8F 3C 00
+wait 3000
+expect voices 0
+midi BF 4A 10
+wait 20
+expect par2.cut 16
+midi BF 71 00
+wait 20
+expect par2.1 0
+# ignore
+tap GLO
+turn SELECT 8
+expect page Setup
+tap SEL
+row OTHER CHANNELS
+shot otherch_default.png
+turn ALGO 1
+tap HOME
+spin ALGO -1
+spin ALGO 1
+expect trk 2
+tap EDIT
+expect page Engine
+midi 9F 3C 64
+wait 20
+expect voices 0
+midi 8F 3C 00
+midi BF 4A 60
+wait 20
+expect par2.cut 16
+midi BF 71 7F
+wait 20
+expect par2.1 0
+# a track's own channel still plays it, and CC 113 there still turns the page's knob
+midi 91 3C 64
+wait 20
+expect voices 1
+midi 81 3C 00
+midi B1 71 7F
+wait 20
+expect par2.1 >100
+tap GLO
+expect page Setup
+tap SEL
+row OTHER CHANNELS
+shot otherch_setup.png

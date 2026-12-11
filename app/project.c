@@ -432,7 +432,7 @@ void project_random_sounds(uint32_t seed)
                                                         * bt.c BT_AUDIO_ON, BT_MIDI_OFF */
 #define CPU_396 4u                                     /* rsv[3]: the CPU at 396 MHz from the next start (Setup's CPU:
                                                         * app_cpu_396 below; 360 by default) */
-#define DEV_BITS3 (1u | 2u | CPU_396)                  /* rsv[3]: pages.c CC_IN_ENDLESS, MOD_VIEW_OFF, CPU_396 (8, 16:
+#define DEV_BITS3 (1u | 2u | CPU_396 | 128u)                 /* rsv[3]: pages.c CC_IN_ENDLESS, MOD_VIEW_OFF, CPU_396, OTHER_CH_OFF (8, 16:
                                                         * free; LACE MODES had them for an evening: cleared at a load) */
 static struct { uint8_t theme, bits, bits3, lights, clock, notes, usb; } dev;
 void project_device_get(void)

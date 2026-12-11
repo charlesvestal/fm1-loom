@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* LOOM-8's MIDI CC map: a CC on a track's channel (its own, 1-8, unless set: engine_ch_tracks), 9 / 10 (FX I / II)
- * or 11 (the master) while no track is set to them, or any other channel (the instrument track selected, inst_trk)
+ * or 11 (the master) while no track is set to them, or any other channel (the instrument track selected, inst_trk;
+ * none with Setup's OTHER CHANNELS on ignore)
  * sets a parameter as its knob would, scaled onto the parameter's range (CC 113-116 on any channel: KNOB 1-4 of the
  * page shown, cc_page_knob); a track's CC
  * is also recorded into its own lane while recording. Channel 11's Program Change and notes 36-67 pick scenes 1-32.
@@ -255,7 +256,9 @@ static void cc_in(uint32_t pkt)
     if (ty != 0xB0)
         return;
     cc_rel = (proj.rsv[3] & CC_IN_ENDLESS) != 0;   /* (a turn of nothing: cc_par, cc_master, cc_kit_send) */
-    if (d1 >= CC_PAGE_K1 && d1 < CC_PAGE_K1 + 4) {
+    if (d1 >= CC_PAGE_K1 && d1 < CC_PAGE_K1 + 4) {   /* (not on a channel ignored: OTHER CHANNELS) */
+        if (!m && ch > CH_MASTER && eng_midi_trk >= NTRK)
+            return;
         cc_page_knob(d1 - CC_PAGE_K1, v);
         return;
     }
