@@ -1532,6 +1532,8 @@ typedef struct {
     int32_t mod;                                     /* (max > 0) MOD VIEW: 1 + an LFO's value now, as num; 0 none: a tick */
     uint8_t ctr;                                     /* the bar from its centre (a master filter's: LP to the left, HP
                                                       * to the right, off a mark at the centre) */
+    uint8_t file;                                    /* its value a file's name (a sample, an instrument): never split at a
+                                                      * hyphen ("Zero-" / "G_Deep" ran into "sample"), at a space as before */
 } knob_t;
 static void kv(knob_t *k, const char *name, const char *val, int32_t num, int32_t max)
 {
@@ -1643,6 +1645,7 @@ static void kpar_val(knob_t *k, const uint8_t *par, int p, int v)
     }
     kv(k, short_name(in->name), val, v - in->lo,
        in->kind == PK_NAMES || in->kind == PK_SWITCH || in->kind == PK_SAMPLE || in->kind == PK_INST ? 0 : in->hi - in->lo);
+    k->file = in->kind == PK_SAMPLE || in->kind == PK_INST;
 }
 static void ktp(knob_t *k, int trk, int p)
 {
@@ -2692,7 +2695,7 @@ static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw
             text_c(cx, cap_y(12, 28, &FONT_B), &FONT_B, k[i].val, vc);
         else if (text_w(&FONT_XS, k[i].val) <= 48)
             text_c(cx, cap_y(12, 28, &FONT_XS), &FONT_XS, k[i].val, vc);
-        else if (k[i].val[s_find_sp(k[i].val)] || s_find_c(k[i].val, '-')) {   /* two words: two lines ("ramp" /
+        else if (k[i].val[s_find_sp(k[i].val)] || (!k[i].file && s_find_c(k[i].val, '-'))) {   /* two words: two lines ("ramp" /
                                                   * "down"; "ping-" / "pong": a hyphen stays on the first) */
             char a[24];
             const char *sp = k[i].val + s_find_sp(k[i].val);
