@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* LOOM-8's MIDI CC map: a CC on a track's channel (its own, 1-8, unless set: engine_ch_tracks), 9 / 10 (FX I / II)
  * or 11 (the master) while no track is set to them, or any other channel (the instrument track selected, inst_trk)
- * sets a parameter as its knob would, scaled onto the parameter's range; a track's CC
+ * sets a parameter as its knob would, scaled onto the parameter's range (CC 113-116 on any channel: KNOB 1-4 of the
+ * page shown, cc_page_knob); a track's CC
  * is also recorded into its own lane while recording. Channel 11's Program Change and notes 36-67 pick scenes 1-32.
  * The other way: a mapped value changed by hand (a knob, a SEL list row) goes out as its CC, with CC OUT on; a scene
  * change as its Program Change, with SCENES OUT on. The packets come from engine.c's ring (raw, from the interrupt),
@@ -206,6 +207,32 @@ static void key_midi(int ch, int note, int on, int vel)
     }
 }
 
+/* CC 113-116 on any channel: KNOB 1-4 of the page shown (a controller's knobs follow the FM-1's). A knob on a
+ * parameter takes the value as that parameter's CC would; one on anything else (a SEL list, a lock or step, an
+ * effect's slot) takes the change as a turn: endless as it comes, absolute against the CC's last value (its first
+ * value only sets where it is). Never accelerated, never echoed out (cc_hand stays 0) */
+#define CC_PAGE_K1 113
+static uint8_t cc_page_last[4] = {0xFF, 0xFF, 0xFF, 0xFF};
+static void cc_page_knob(int k, int v)
+{
+    int tg, p = knob_target(k, &tg), d;
+    touch(k);
+    if (p >= 0) {
+        if (tg == MODT_MST)
+            cc_master(p, v);
+        else
+            cc_par(tg, p, v);
+        cc_page_last[k] = (uint8_t)v;
+        return;
+    }
+    d = cc_rel ? cc_delta(v) : cc_page_last[k] == 0xFF ? 0 : v - cc_page_last[k];
+    if (!cc_rel)
+        cc_page_last[k] = (uint8_t)v;
+    if (!d)
+        return;
+    ui.enc_t[EN_K1 + k] = plat_ms() - 1000u;   /* (a turn long after the last: accel leaves it as it is) */
+    knob_do(k, d);
+}
 static void cc_in(uint32_t pkt)
 {
     int st = (int)(pkt >> 8 & 0xFFu), ch = st & 15, ty = st & 0xF0, d1 = (int)(pkt >> 16 & 0x7Fu),
@@ -228,6 +255,10 @@ static void cc_in(uint32_t pkt)
     if (ty != 0xB0)
         return;
     cc_rel = (proj.rsv[3] & CC_IN_ENDLESS) != 0;   /* (a turn of nothing: cc_par, cc_master, cc_kit_send) */
+    if (d1 >= CC_PAGE_K1 && d1 < CC_PAGE_K1 + 4) {
+        cc_page_knob(d1 - CC_PAGE_K1, v);
+        return;
+    }
     if (m) {
         for (int t = 0; t < NTRK; t++)
             if (m >> t & 1)
