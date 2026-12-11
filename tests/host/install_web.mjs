@@ -14,6 +14,8 @@
 //      failed one, and a really empty bank, get the set
 //   9. readBank: only a count of 0 is an empty bank; every bank a LOOM-8 since 0.5 plays is read (version 2, 0.18's
 //      216 KB over its three windows, the same one seen by 0.19), and a damaged one is an error
+//  10. LOOM-8 SD's installer (app/web/install_card.js, assembled by tools/make_pages.py card_js) from a standard LOOM-8:
+//      its probe for a card build is not answered, and its first step still ends in seconds (it waited a stat's 300 s)
 //   node tests/host/install_web.mjs [PYTHON]
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -322,6 +324,18 @@ const wrote = (dev) => Object.entries(WRITES).map(([c, nm]) => [nm, dev.cmds.fil
     now2[0].name === "bigchop" && now2[0].rate === 16000 && JSON.stringify(now2[0].cuts) === "[0,20000,40000]" &&
     JSON.stringify(now2[1].cuts) === JSON.stringify([0, 65536 - 20000]) && same(now2[1].adpcm, L.keptOf(img2)[1].adpcm) &&
     now2.slice(2).length === L.NFENT);
+}
+{ // 10. LOOM-8 SD's installer, from a standard LOOM-8: before ends in seconds, the user's samples offered for the card
+  const src = execFileSync(PY, ["-c", `import sys; sys.path.insert(0, "tools"); sys.argv = ["x"]
+import make_pages; sys.stdout.write(make_pages.card_js("install_card.js"))`], { maxBuffer: 1 << 24 }).toString();
+  const CARD = new Function(PORTS + "\n" + src + "\nreturn { before };")();
+  for (const [what, img, asked] of [["an empty bank", null, 0], ["a user sample", oldBank([["mine", 9000, 22050]]), 1]]) {
+    const dev = new Fake(img), u = ui("skip"), t0 = Date.now();
+    const st = await Promise.race([CARD.before(dev.midi, u), new Promise((r) => setTimeout(() => r("timeout"), 20000))]);
+    const ms = Date.now() - t0;
+    check(`10. LOOM-8 SD's installer from a standard LOOM-8, ${what}: its first step ends in ${ms} ms, ${asked} question`,
+      st !== "timeout" && ms < 8000 && u.asked.length === asked);
+  }
 }
 console.log(bad ? "INSTALL WEB FAILED" : "install web: the factory set added as the installer adds it");
 process.exit(bad ? 1 : 0);
