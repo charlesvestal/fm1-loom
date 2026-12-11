@@ -17,7 +17,8 @@ if os.environ.get("LOOM_CARD") == "1":
     print("sd = true")
     # crash records not kept across power-offs (fm1-base crash_history, off by default): its 2.2 KB of flash for the
     # card sample folder (fm1-base lib/cards/clib.c, 2026-12-06); the crash screen stays
-    print("crash_history = false")
+    print("crash_history = %s" % ("true" if os.environ.get("LOOM_CRASH_HIST") == "1" else "false"))   # (LOOM_CRASH_HIST=1: a
+    # test build that keeps them, to read a crash after a power-off)
     # the card at 10 MHz (fm1-base's steps 20, 15, 10, 5: 10 where 15 fails): the user's Lexar 32 GB gave a CRC error or
     # two a second at 12 MHz (sd_clock_fine) under load, none at 10 (2026-12-06). LOOM_SD_FINE=1: 12 MHz, to measure
     if os.environ.get("LOOM_SD_FINE") == "1":
