@@ -45,8 +45,11 @@ class Port:
 
     def __init__(self):
         import mido
-        outs = [n for n in mido.get_output_names() if "LOOM" in n or "FM-1" in n]
-        ins = [n for n in mido.get_input_names() if "LOOM" in n or "FM-1" in n]
+        import os
+        want = os.environ.get("FM1_PORT")       # (FM1_PORT="FM-1 BLE": base/tools/fm1_ble_bridge.py's, over Bluetooth)
+        pick = (lambda n: want in n) if want else (lambda n: "LOOM" in n or "FM-1" in n)
+        outs = [n for n in mido.get_output_names() if pick(n)]
+        ins = [n for n in mido.get_input_names() if pick(n)]
         if not outs or not ins:
             sys.exit("perf_read: no FM-1 on USB-MIDI")
         self.out = mido.open_output(outs[0])
