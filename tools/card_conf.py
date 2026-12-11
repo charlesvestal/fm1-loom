@@ -50,9 +50,15 @@ if os.environ.get("LOOM_CARD") == "1":
     # port a host while it is chosen. LOOM_USB_DRIVE=0: a build without it
     if os.environ.get("LOOM_USB_DRIVE", "1") != "0":
         print("usb_drive = true")
-        # the SRAM's margin (fm1.toml's 1656): 156 B to base's card counters, 500 B to the USB drive (the host, its
-        # configuration buffer, the drive's state; 2026-12-11)
-        print("pool_spare = 1000")
+        if os.environ.get("LOOM_BLE_REMOTE") == "1":
+            # a test build driven over Bluetooth while the USB port is the drive's (fm1-base ble_remote: fm1_remote.py,
+            # card_stat.py --port on the FM-1's Bluetooth MIDI port); its frame buffer from the SRAM's margin
+            print("ble_remote = true")
+            print("pool_spare = 300")
+        else:
+            # the SRAM's margin (fm1.toml's 1656): 156 B to base's card counters, 500 B to the USB drive (the host,
+            # its configuration buffer, the drive's state; 2026-12-11)
+            print("pool_spare = 1000")
     else:
         print("pool_spare = 1500")                  # (156 B to base's card counters)
     # samples taken while others play, a step a pass (fm1-base card_bg: lib/cards/cards.h CS_BG). LOOM_CS_BG=0: off, each
