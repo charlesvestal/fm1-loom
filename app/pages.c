@@ -603,6 +603,13 @@ static uint32_t s_find_sp(const char *s)            /* the first space's place (
         i++;
     return i;
 }
+static uint32_t s_find_c(const char *s, char c)    /* the first c's place past the first letter (0: none) */
+{
+    for (uint32_t i = 1; s[0] && s[i]; i++)
+        if (s[i] == c)
+            return i;
+    return 0;
+}
 static int upper_only(const char *s)
 {
     while (*s)
@@ -2683,10 +2690,14 @@ static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw
             text_c(cx, cap_y(12, 28, &FONT_B), &FONT_B, k[i].val, vc);
         else if (text_w(&FONT_XS, k[i].val) <= 48)
             text_c(cx, cap_y(12, 28, &FONT_XS), &FONT_XS, k[i].val, vc);
-        else if (k[i].val[s_find_sp(k[i].val)]) {   /* two words: two lines ("ramp" / "down") */
+        else if (k[i].val[s_find_sp(k[i].val)] || s_find_c(k[i].val, '-')) {   /* two words: two lines ("ramp" /
+                                                  * "down"; "ping-" / "pong": a hyphen stays on the first) */
             char a[24];
             const char *sp = k[i].val + s_find_sp(k[i].val);
-            uint32_t n = (uint32_t)(sp - k[i].val) < sizeof a - 1u ? (uint32_t)(sp - k[i].val) : sizeof a - 1u;
+            if (!*sp)
+                sp = k[i].val + s_find_c(k[i].val, '-');   /* (sp + 1, after the hyphen, starts the second line) */
+            uint32_t n = (uint32_t)(sp - k[i].val) + (*sp == '-');
+            n = n < sizeof a - 1u ? n : sizeof a - 1u;
             for (uint32_t j = 0; j < n; j++)
                 a[j] = k[i].val[j];
             a[n] = 0;
