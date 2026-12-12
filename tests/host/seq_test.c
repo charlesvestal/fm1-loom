@@ -1637,6 +1637,121 @@ static void t_arp(void)
     printf("ok %s\n", cur);
 }
 
+/* playing, the arp's notes fall on the beat's grid whatever is done to it: a key pressed anywhere, early or late, the
+ * rate changed (at any moment, again and again), PLAY with an arp latched, MIDI clock. Each note from the second on is
+ * on a line of its rate, counted from the start (a user's, 2026-12-12: a change of rate left it off the beat for good) */
+static int on_grid(const ev_t *e, int num, int den)      /* e on a line of num / den sixteenths (the sequencer's sixteenths
+                                                          * are rounded down: 5 samples late or early a bar, and 4) */
+{
+    const double P = 5512.5 * num / den, k = (double)e->t / P;
+    const double off = (k - (double)(long)(k + 0.5)) * P;
+    const double tol = 4.0 + (double)e->t / 17000.0;
+    return off > -tol && off < tol;
+}
+static int all_on_grid(int from, int num, int den)
+{
+    int n = 0;
+    for (int i = from; on_n(i); i++, n++)
+        if (!on_grid(on_n(i), num, den)) {
+            printf("  note %d at %.3f sixteenths, not on %d/%d\n", i, on_n(i)->t / 5512.5, num, den);
+            return 0;
+        }
+    return n;
+}
+static void arp_held(int sp)
+{
+    reset();
+    par[0][TP_PLAYER] = PL_ARP;
+    par[0][TP_AP1] = 32;
+    par[0][TP_P1] = (uint8_t)sp;
+    par[0][TP_P3] = 1;
+}
+static void t_arp_grid(void)
+{
+    static const uint8_t NUM[NARPSPD] = {6, 4, 3, 8, 2, 3, 4, 1, 2, 1, 1, 1}, DEN[NARPSPD] = {1, 1, 1, 3, 1, 2, 3, 1, 3, 2, 3, 4};
+    cur = "arp grid";
+    for (int sp = 0; sp < NARPSPD; sp++)                 /* a key pressed anywhere in a bar: every note on the grid, but */
+        for (uint32_t at = 700; at < 16u * L16; at += 7001u) {   /* the first when it came just before its line */
+            arp_held(sp);
+            start();
+            run(at);
+            seq_key(&S, 0, 60, 1, 100);
+            run(40 * L16);
+            CHECK(all_on_grid(1, NUM[sp], DEN[sp]) >= 5);
+        }
+    for (int a = 0; a < NARPSPD; a++)                    /* the rate changed from each to each, at any moment */
+        for (int b = 0; b < NARPSPD; b++)
+            for (uint32_t at = 5u * L16 + 100u; at < 12u * L16; at += 9341u) {
+                int n;
+                arp_held(a);
+                start();
+                run(L16 / 2);
+                seq_key(&S, 0, 60, 1, 100);
+                run_to(at);
+                par[0][TP_P1] = (uint8_t)b;
+                n = count(E_ON, 0);
+                run(30 * L16);
+                CHECK(all_on_grid(n + 1, NUM[b], DEN[b]) >= 3);
+                for (int i = n > 0 ? n - 1 : 0; on_n(i + 1); i++)    /* never two at once */
+                    CHECK(on_n(i + 1)->t - on_n(i)->t > 100u);
+                CHECK(on_n(n)->t - at <= (uint32_t)(5513 * NUM[b] / DEN[b]) + 200u);   /* (the new rate at once: not after
+                                                                                          * the old one's long note) */
+            }
+    /* a knob swept through the rates and back to 1/16 */
+    arp_held(7);
+    start();
+    seq_key(&S, 0, 60, 1, 100);
+    for (int i = 0; i < 40; i++) {
+        par[0][TP_P1] = (uint8_t)(i % NARPSPD);
+        run(1237);
+    }
+    par[0][TP_P1] = 4;
+    { int n = count(E_ON, 0); run(32 * L16); CHECK(all_on_grid(n + 1, 2, 1) >= 10); }
+    /* latched while stopped, then PLAY: on the beat from the downbeat */
+    arp_held(4);
+    par[0][TP_P4] = 1;
+    seq_key(&S, 0, 60, 1, 100);
+    seq_key(&S, 0, 60, 0, 0);
+    run(3 * L16 + 999);
+    nev = 0;
+    start();
+    run(16 * L16);
+    CHECK(all_on_grid(0, 2, 1) >= 7);
+    /* MIDI clock in (120 BPM, in blocks of 256): 1/16, then 1/8 after an odd sixteenth: each note with a step of the
+     * pattern, an even one, within two blocks of it */
+    {
+        double at = 0;
+        int n0;
+        arp_held(7);
+        S.clock = SEQ_CLK_RECEIVE;
+        for (int b = 0; b < 12 * 44100 / 256; b++) {
+            if (b == 200)                             /* (PLAY with the clock running) */
+                seq_start(&S, 1);
+            now += 256;
+            for (; at <= now; at += 44100.0 * 60.0 / (120.0 * 24.0))
+                seq_ext_clock(&S);
+            seq_advance(&S, 256, &sink);
+            if (b == 400)
+                seq_key(&S, 0, 60, 1, 100);
+            if (b == 1023) {                          /* (2 s of notes later, anywhere) */
+                par[0][TP_P1] = 4;
+                n0 = count(E_ON, 0);
+            }
+        }
+        CHECK(S.ext == 1 && count(E_ON, 0) - n0 >= 20);
+        for (int i = n0 + 1; on_n(i); i++) {
+            uint32_t d = 1u << 30;
+            for (int k = 0; nth(E_STEP, 0, k); k++)
+                if (!(nth(E_STEP, 0, k)->a & 1)) {
+                    const uint32_t e = nth(E_STEP, 0, k)->t, x = on_n(i)->t;
+                    d = (x > e ? x - e : e - x) < d ? (x > e ? x - e : e - x) : d;
+                }
+            CHECK(d <= 512u);
+        }
+    }
+    printf("ok %s\n", cur);
+}
+
 static void t_maestro(void)
 {
     static const uint8_t chord[3] = {60, 64, 67};
@@ -4570,6 +4685,7 @@ int main(void)
     t_song_end();
     t_brain();
     t_arp();
+    t_arp_grid();
     t_maestro();
     t_player_switch();
     t_step_players();

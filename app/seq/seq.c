@@ -2786,7 +2786,7 @@ static void arp_stop(seq_t *s, int t, const seq_sink_t *o)
     arp_off(s, t, o);
     pl->arp_to_next = NEVER;
     pl->arp_i = 0;
-    pl->arp_oct = 0;
+    pl->arp_free = 0;
     pl->arp_dir = 0;
     pl->arp_side = 0;
     pl->nheld = 0;
@@ -2818,27 +2818,43 @@ static void held_remove(player_t *pl, int note)
         }
 }
 
-/* the arp's period in samples Q8 from P1 */
+/* the arp's rate (P1) */
+static int arp_speed(const seq_t *s, int t)
+{
+    const int sp = s->par[t][TP_P1];
+    return sp > NARPSPD - 1 ? NARPSPD - 1 : sp;
+}
+/* the arp's period in samples Q8 */
 static uint32_t arp_period(const seq_t *s, int t)
 {
-    int sp = s->par[t][TP_P1];
-    if (sp > NARPSPD - 1)
-        sp = NARPSPD - 1;
+    const int sp = arp_speed(s, t);
     return six_q8(s) / ARP_DEN[sp] * ARP_NUM[sp];
 }
 
-/* samples to the next grid line of the arp's period while playing (0 when stopped) */
+/* while playing: samples (Q8) to the first line of the arp's rate at least `least` away. The lines count from the start:
+ * ARP_DEN of them every ARP_NUM sixteenths */
+static uint32_t arp_line(const seq_t *s, int t, uint32_t least)
+{
+    const int sp = arp_speed(s, t);
+    const uint32_t six = six_q8(s), P = arp_period(s, t), num = ARP_NUM[sp], den = ARP_DEN[sp];
+    uint32_t T = s->step_tick % num * six, left = s->six_to_next, k;   /* now, in this round of num sixteenths */
+    if (s->ext && left == NEVER) {                /* (MIDI clock: the sixteenth's ticks, then the time since the last) */
+        const uint32_t tk = six / 6u, in = s->ext_since < tk >> 8 ? s->ext_since << 8 : tk;
+        left = six - (s->ext_six < 6u ? s->ext_six : 5u) * tk - in;
+    }
+    if (left > six)
+        left = six;
+    if (!T && s->step_tick)
+        T = num * six;
+    T = T > left ? T - left : 0;
+    k = (T + least + P - 1u) / P;
+    return k / den * (num * six) + k % den * P - T;
+}
+/* a key starts the arp: samples to its first note. Playing, the next line; just before one: at once */
 static uint32_t arp_align(const seq_t *s, int t)
 {
-    uint32_t P = arp_period(s, t), six = six_q8(s), T, into, next;
-    if (!s->playing || !P)
-        return 0;
-    into = six > s->six_to_next ? six - s->six_to_next : 0;
-    T = (s->step_tick & 63u) * six + into;
-    next = (T / P + 1u) * P;
-    if (next - T < P / 8u)
-        return 0;
-    return next - T;
+    const uint32_t d = s->playing ? arp_line(s, t, 0) : 0;
+    return d < arp_period(s, t) / 8u ? 0 : d;
 }
 
 /* the arp's base cycle: position k of the pattern's order over `total` notes (up, down, the two up-downs, as
@@ -2942,7 +2958,8 @@ static void arp_fire(seq_t *s, int t, const seq_sink_t *o)
     pl->arp_note = (uint8_t)note;
     gate = P / 127u * (uint32_t)(len < ARP_GATE_LO ? ARP_GATE_LO : len > 127 ? 127 : len);   /* ~1..100 % of the period */
     pl->arp_to_off = live_less(s, carry + gate);
-    pl->arp_to_next = live_less(s, carry + P);
+    pl->arp_to_next = s->playing && !pl->arp_free ? arp_line(s, t, P / 2u) : live_less(s, carry + P);   /* (playing: the
+                                               * next line, so an early key, a tempo or a rate changed leaves no offset) */
 }
 
 /* the maestro: the chord moved so its lowest note is the key, in musical order (or reversed, or alternating,
@@ -3062,6 +3079,7 @@ static void step_arp(seq_t *s, int t, const uint8_t *nt, int n, int vel, uint32_
         pl->arp_vel = (uint8_t)vel;
     if (pl->arp_to_next == NEVER) {   /* the arp starts on the step */
         pl->arp_i = 0;
+        pl->arp_free = 1;
         pl->arp_to_next = 0;
     }
 }
@@ -3157,6 +3175,15 @@ static void players_follow_par(seq_t *s, const seq_sink_t *o)
     for (t = 0; t < NTRK; t++) {
         player_t *pl = &s->player[t];
         int ty = s->par[t][TP_PLAYER], la = s->par[t][TP_P4] != 0;
+        const uint8_t sp = (uint8_t)(arp_speed(s, t) + 1);
+        if (sp != pl->arp_sp) {           /* the arp's rate changed (or the transport started): on from the new rate's next
+                                           * line. A note due in the next 3 ms plays first, and none follows it sooner */
+            pl->arp_sp = sp;
+            if (s->playing && pl->arp_to_next != NEVER && pl->arp_to_next > (128u << 8)) {
+                pl->arp_free = 0;
+                pl->arp_to_next = arp_line(s, t, s->step_tick ? 128u << 8 : 0);
+            }
+        }
         if (ty != pl->type_seen) {
             if (pl->pedal) {              /* (the old player's pedal notes go; the pedal stays down) */
                 pedal_set(s, t, 0, pl->type_seen, o);
@@ -3306,6 +3333,8 @@ static void tracks_go(seq_t *s)
     int t;
     for (t = 0; t < NSEQT; t++)
         s->t[t].to_next = s->ext ? NEVER : 0;
+    for (t = 0; t < NTRK; t++)
+        s->player[t].arp_sp = 0;       /* (an arp held: onto the beat that starts here) */
 }
 
 /* the first key after REC + PLAY: the transport starts now, with the key on step 1 of its track (the step
@@ -3452,6 +3481,7 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, int raw, const se
             pl->arp_vel = (uint8_t)vel;
             if (pl->arp_to_next == NEVER) {
                 pl->arp_i = 0;
+                pl->arp_free = 0;
                 pl->arp_to_next = arp_align(s, t);
             }
         } else {
@@ -4137,8 +4167,12 @@ uint32_t seq_until_event(seq_t *s, uint32_t n)
         return 1;                     /* keys or requests wait: play them now */
     for (t = 0; t < NTRK; t++) {      /* the players run with the transport stopped too */
         const player_t *pl = &s->player[t];
-        if (pl->arp_to_next != NEVER && (e = pl->arp_to_next >> 8) < m)
-            m = e;
+        if (pl->arp_to_next != NEVER) {
+            if (pl->arp_sp != arp_speed(s, t) + 1)
+                return 1;             /* its rate changed: its next note moves now (players_follow_par) */
+            if ((e = pl->arp_to_next >> 8) < m)
+                m = e;
+        }
         if (pl->arp_to_off != NEVER && (e = pl->arp_to_off >> 8) < mo)
             mo = e;
         if (pl->roll_to_next != NEVER && (e = pl->roll_to_next >> 8) < m)

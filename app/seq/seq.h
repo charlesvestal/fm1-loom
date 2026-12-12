@@ -202,7 +202,7 @@ typedef struct {
 typedef struct {                      /* a player (per track; the arp's clock runs here) */
     uint8_t held[16], nheld;          /* the keys down, in order */
     uint8_t latched;                  /* hold: notes stay */
-    uint8_t arp_oct, arp_dir;
+    uint8_t arp_free, arp_dir;        /* arp_free: 1 a step started it: its notes count from the step, not the beat */
     uint32_t arp_i;                   /* the arp's position in its cycle */
     uint8_t arp_note;                 /* sounding arp note, 0 none */
     uint8_t arp_vel;                  /* the last key's velocity: the arp's */
@@ -217,7 +217,7 @@ typedef struct {                      /* a player (per track; the arp's clock ru
     uint8_t nphys;
     uint8_t roll[SN * 2], nroll;      /* maestro: the strum in its order */
     uint8_t roll_vel;
-    uint8_t arp_wait;                 /* the first arp note waits for the grid */
+    uint8_t arp_sp;                   /* the arp's rate as last looked at, + 1 (players_follow_par; 0: look again) */
     uint16_t drums_down;              /* a drum track: bit sound = its key is down (released through drum_off) */
     uint8_t type_seen, latch_seen;    /* TP_PLAYER and TP_P4 last seen: a change lets the old player's notes go */
     uint8_t quiet;                    /* the last key came in over MIDI: what the player plays from it is not sent */
