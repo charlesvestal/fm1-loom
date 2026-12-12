@@ -1,0 +1,75 @@
+# USB drive speed: handoff (2026-12-12)
+
+Goal for this session: make the USB drive at least as fast as the m-card, so a six-finger chord on a long sample plays
+without dropouts. The user wants it fixed today.
+
+## Where things stand
+
+The FM-1 runs the Bluetooth test build with the drive's counters (`build/usbdrive-ble-remote.fwsc`, built with
+`LOOM_BLE_REMOTE=1 LOOM_CRASH_HIST=1 FM1B_UD_PROF=1 ./build.sh --card`). The FM-1 is on the drive, so drive it over
+Bluetooth: start the bridge from fm1-xy-mcard with
+`/private/tmp/claude-501/s/706651061043/scratchpad/blevenv/bin/python base/tools/fm1_ble_bridge.py --name "FM-1"`
+(it may still be running from the last session; it exits when the FM-1 goes off, so wrap it in a loop). Then use
+`FM1_PORT="FM-1 BLE" tools/card_stat.py stat|watch N` and `base/tools/fm1_remote.py --port "FM-1 BLE" screen`.
+To install a build, the user sets CARD to m-card and plugs the FM-1 into the Mac (port "LOOM-8 card FM-1"); check
+`~/.fm1-device-lock`, tell the "M card Wi-Fi sample sharing" session, take the lock, `base/tools/fm1_install.py
+build/usbdrive-ble-remote.fwsc --yes --port "LOOM-8 card"`, release the lock.
+
+Passed on the FM-1 today: start with the drive in (about 3 s, was 7.5 s), one long sample streams clean, a sample
+loaded while playing, the drive pulled and plugged in again while playing, save and reload a spare slot.
+
+Fails: a six-finger chord on a long sample (packed or not) runs dry.
+
+## What the measurements say
+
+- LOOM-8 SD builds without `sd_read_ahead`, so `lib/cards/card.c` uses the plain pump (`fill`, the `#if
+  !FM1B_SD_AHEAD` branch): each read is `plat_sd_read(lba, cs_buf, k)` with k at most `cs_bn` = CS_BOUNCE = 4
+  sectors. On the drive that is one blocking READ(10) of 4 blocks (`device/usbdisk.c` ud_io), CBW and CSW included.
+- The FM-1 during the chord: about 70-90 reads a second, every one exactly 2 KB, mean about 10 ms (worst 23-40 ms),
+  so about 150-200 KB/s. The drive's counters agree: one command per read. Loop gaps 130-250 ms; dry in bursts at
+  new notes. No background job runs meanwhile (`jobs:` all -1).
+- The m-card does about 330-400 KB/s with the same 4-sector reads (2026-12-09 note at `cs_bounce` in card.c).
+- Six voices at those pitches need about 350 KB/s packed (DD4), over 1 MB/s from a 16-bit WAV.
+- The 10 ms is wall time in the main loop, with the render's interrupts taking their share; a 1-block command at the
+  card's start measured about 1.1 ms.
+
+## Why the drive is slow (to confirm)
+
+`bsp/chip/usb_host.c` reads one 64-byte packet per request: `usb_msc_rx_req` (address, index, DMA buffer, ReqPkt),
+then `usb_msc_rx_poll` until RxPktRdy, copy if bounced, release, and again. Eight round trips per 512-byte block, each
+through `sie_rd` / `sie_wr`. USB full speed allows about 1 MB/s.
+
+## Next steps
+
+1. Measure the per-packet and per-command time on the FM-1. `FM1B_UD_PROF` only keeps counts and maxima (UDS_HOLD,
+   UDS_WAIT, stream path only; the plain pump uses ud_io, so those read 0). Add a sum of ud_io time and blocks, or
+   time one READ(10) of 1, 4 and 16 blocks at drive start (the old `ud_bench` is under FM1B_SD_PROF, which overflows
+   RAM by 8.6 KB in the Bluetooth build; the test build has exactly its 200 B spare left).
+2. Faster packets in the bsp: check whether JieLi's controller can request several packets in a row (auto-request,
+   or a multi-packet receive into the DMA buffer; look at the AC79 SDK's USB host code for how it reads bulk IN),
+   and drop per-packet work (address and index set once per transfer, no bounce when the buffer is in main SRAM).
+3. Bigger reads on the drive only: give the pump an 8 KB buffer through `cs_bounce` when the card is the USB drive
+   (LOOM-8 dropped its 16-sector buffer in 1601c8b because one stream's long read kept the others waiting on the
+   m-card; on the drive the command cost dominates). RAM: borrow from the effects pool as c42414b did.
+4. Then the chord again on the FM-1, and `sh tests/card/run.sh`.
+
+## Also changed today (uncommitted, in base/)
+
+- `host/plat_host.c`: `FM1B_HOST_USB_TIMING=2` really times the m-card as the drive now (it set 1 before, so the
+  "drive timing" chord runs of 2026-12-11 were at m-card speed); a stream's first block on the drive is
+  `FM1B_HOST_USB_FIRST_US` (1500) after its command, SD_E_BUSY until then (usbdisk.c's ud_read_next), and a command
+  closed before its first block still costs its blocks.
+- `device/usbdisk.c`, `tools/build.py`, `app/samples.c`: `FM1B_UD_PROF=1`, the USB drive's counters without the
+  card's (36 B).
+- The simulator never shows the chord's dropouts: its drive costs 600 us a command and 500 us a block, and its main
+  loop isn't slowed by the render. A six-key chord scenario is in the scratchpad
+  (`.../scratchpad/chord/`, 40 s sample on a 32 KB-cluster image `long32.img`); with
+  `FM1B_HOST_LOOP_MS=30` it plays 4 voices clean.
+
+## Answered for the user
+
+- Packing a loaded WAV runs only when nothing plays; until then the slot plays the 16-bit WAV. The samples page
+  already packs long WAVs to .csp when adding them, and has a button to pack the long WAVs on the card.
+- Flashing over Bluetooth: no (the boot loader's update mode is USB only). Samples and card files over Bluetooth
+  work in the test build, at about 10-20 KB/s.
+- Multi-instruments don't appear because the drive has no .sfz files.

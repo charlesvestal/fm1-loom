@@ -482,7 +482,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         uint32_t ud[10] = {0};                   /* (the card's drive, then the USB drive's counters: card_stat's ud_) */
 #if FM1B_USB_DRIVE
         ud[0] = (uint32_t)plat_drive();
-#if FM1B_SD_PROF
+#if FM1B_SD_PROF || FM1B_UD_PROF
         plat_drive_stats(ud + 1);
 #endif
 #endif
