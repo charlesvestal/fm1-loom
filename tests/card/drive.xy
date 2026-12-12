@@ -122,3 +122,22 @@ expect cardlist 257 2
 drive mcard
 usbdrive out
 wait 500
+# USB PORT changed in SETTINGS, then the FM-1 restarted at once: kept (saved as it is changed; until 0.33 the autosave's
+# 3 s after the list closes were needed first, 2026-12-12)
+projsave 1
+tap GLO
+wait 200
+tap SEL
+wait 200
+spin SELECT 1
+wait 200
+tap SEL
+wait 200
+shot settings_port
+turn ALGO 1
+wait 50
+expect usbh 1
+reboot
+wait 4000
+expect usbh 1
+expect sd_present 1

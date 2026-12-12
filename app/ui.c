@@ -101,6 +101,18 @@ static void mark_dirty(void)
     ui.dirty = 1;
     ui.act_t = plat_ms();
 }
+#if FM1B_USB_DRIVE
+static int save_project(int slot);
+/* USB PORT, CARD changed: saved at once, stopped (the port changes now, and the FM-1 is often turned off or its cable
+ * swapped next: the autosave's 3 s after the list closes lost it, 2026-12-12). AUTOSAVE off: with the user's own SAVE */
+static void port_saved(void)
+{
+    mark_dirty();
+    if (seq.playing || (proj.rsv[2] & AUTOSAVE_OFF) || proj_slot >= NPROJ)
+        return;
+    save_project(proj_slot);
+}
+#endif
 int ui_dirty(void) { return ui.dirty; }
 int ui_asking(void) { return ui.ask; }
 
@@ -4123,13 +4135,13 @@ static void list_change_do(int32_t e)
         case A_USB_HOST:                         /* USB PORT: the FM-1's setting, saved (every start the computer's
                                                   * first all the same: app.c drive_poll); standard: CARD the m-card */
             proj.rsv[9] = (uint8_t)(d > 0 ? proj.rsv[9] | USB_HOST_ON : proj.rsv[9] & ~(USB_HOST_ON | DRIVE_USB));
-            mark_dirty();
+            port_saved();
             app_usb_port();
             break;
         case A_CARD:                             /* CARD, with USB PORT host: the m-card (MIDI devices on the port) or
                                                   * a USB drive */
             proj.rsv[9] = (uint8_t)(d > 0 ? proj.rsv[9] | DRIVE_USB | USB_HOST_ON : proj.rsv[9] & ~DRIVE_USB);
-            mark_dirty();
+            port_saved();
             app_usb_port();
             break;
 #elif FM1B_USB_HOST
@@ -4179,8 +4191,8 @@ static void list_change_do(int32_t e)
             mark_dirty();
             break;
         case A_PLAYMODE: {
-            int t = sel_trk(), q = TP_DRUM(ui.dsound % DL_NSOUND, DP_MODE);
-            set_tp(t, q, clampi(proj.trk[t].par[q] + d, 0, NPM - 1));
+            int t = sel_trk(), kit = is_drum(t), q = kit ? TP_DRUM(ui.dsound % DL_NSOUND, DP_MODE) : TP_SLGATED;
+            set_tp(t, q, clampi(proj.trk[t].par[q] + d, 0, kit ? NPM - 1 : PM_GATED));
             break;
         }
         case A_FTYPE: {                          /* (a kit: the key's, KEY FILTER) */
