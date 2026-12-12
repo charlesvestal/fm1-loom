@@ -40,8 +40,13 @@ volatile uint32_t eng_pd[ENG_PD_N];
 volatile uint16_t eng_pd_worst[ENG_PD_N], eng_pd_max[ENG_PD_N];
 static uint32_t pd_block0[ENG_PD_N] PLAT_SPARE;          /* (NOINIT's spare room: outside the SRAM budget) */
 _Static_assert(PD_MFILT - PD_MGROUPS == MP_MFILT - MP_GROUPS && PD_MC2 == PD_MGROUPS + MP_N, "the master's parts (fx.h MP_*)");
+#if LOOM_TRACE
 #define PD_LAP(k, t) do { uint32_t t_ = plat_cycles(); eng_pd[k] += t_ - (t); (t) = t_; } while (0)
 #define PD_ADD(k, v) (eng_pd[k] += (v))
+#else
+#define PD_LAP(k, t) ((void)(t))
+#define PD_ADD(k, v) ((void)(v))
+#endif
 #else
 #define PROF_T(v) uint32_t v = 0u
 #define PROF_ADD(k, t0) ((void)(t0))
@@ -2101,9 +2106,12 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
         if (eng_prof_reset) {
             eng_prof_reset = 0;
             eng_prof_worst[PR_ALL] = 0;
+#if LOOM_TRACE
             for (p = 0; p < ENG_PD_N; p++)
                 eng_pd_max[p] = 0;
+#endif
         }
+#if LOOM_TRACE
         {   /* the detail's parts this block, permille of its budget: each one's largest, and the slowest block's */
             uint32_t bud = n * 544u, q;
             for (p = 0; p < ENG_PD_N; p++) {
@@ -2116,7 +2124,6 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
                     eng_pd_worst[p] = (uint16_t)q;
             }
         }
-#if LOOM_TRACE
         {   /* the trace: each block's main stages in permille of its budget, the last TRACE_N */
             static const uint8_t K[TRACE_K - 2] = {PR_ALL, PR_SYNTH0, PR_SYNTH1, PR_SEQ, PR_DRUM, PR_NOTE};
             uint32_t bud = n * 544u, w = trace_w % TRACE_N, j;   /* (24 MHz / 44.1 kHz = 544.2 ticks a frame) */

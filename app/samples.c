@@ -295,12 +295,14 @@ static int smp_frame(const uint8_t *p, uint32_t n)
                 v[nv++] = (uint32_t)plat_stack_left((int)i);
             for (i = 0; i < 3u; i++)
                 v[nv++] = (uint32_t)plat_stack_least_ever((int)i);
+#if LOOM_TRACE
         } else if (part == 6u) {                     /* the detail (engine.h PD_*): the running totals, then each part's
                                                       * slowest-block and largest-block permille (worst | max << 16) */
             for (i = 0; i < ENG_PD_N; i++)
                 v[nv++] = eng_pd[i];
             for (i = 0; i < ENG_PD_N; i++)
                 v[nv++] = (uint32_t)eng_pd_worst[i] | (uint32_t)eng_pd_max[i] << 16;
+#endif
         } else if (part == 4u) {                     /* the slowest block's voices (engine.h eng_vworst) */
             for (i = 0; i < NVOICE + 2u; i++)
                 v[nv++] = eng_vworst[i];

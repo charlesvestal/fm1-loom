@@ -78,6 +78,8 @@ def snap(port, reset_worst=True, detail=False):
     (detail: 'pd' the parts' totals, 'pdw' each one's (slowest block, largest block) in permille)"""
     tr = ask(port, 3)                        # (first: the reset below lets the next block overwrite it)
     pd = ask(port, 6) if detail else None    # (before the reset too)
+    if pd == []:
+        sys.exit("perf_read: this build has no detail (app/diag.h: LOOM_TRACE 1)")
     try:
         vb = ask(port, 4)                    # the slowest block's voices (a firmware without it: none)
     except TimeoutError:

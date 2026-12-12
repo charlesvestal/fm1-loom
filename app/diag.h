@@ -13,8 +13,8 @@
 #include "loom_build.h"
 #endif
 #endif
-/* the trace around the slowest block (engine.h trace_worst, perf_read.py): 384 B of RAM and the standard development
- * build's last flash, so only when it is wanted */
+/* the trace around the slowest block (engine.h trace_worst) and the detail (PD_*, perf_read.py --detail): 384 B of RAM
+ * and the standard development build's last flash, so only when they are wanted */
 #ifndef LOOM_TRACE
 #define LOOM_TRACE 0
 #endif
