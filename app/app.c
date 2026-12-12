@@ -157,7 +157,8 @@ void app_panic(void)
 }
 #if LOOM_CARD
 #define CARD_CACHE_NB 2                             /* pool blocks lent to the card's sector cache while it starts (4 KB:
-                                                     * 8 sectors; its start's reads 3,008 -> ~700, 2026-12-11) */
+                                                     * 7 sectors and their tags; its start's reads 3,008 -> ~700 with
+                                                     * 8, 2026-12-11) */
 static void card_up(void)                           /* the card (or the USB drive) started: its files read, as at boot */
 {
     uint32_t f = plat_lock();
