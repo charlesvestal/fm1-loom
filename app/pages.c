@@ -352,7 +352,7 @@ static const char *const ACTION_NAME[NACTIONS] = {
     "RANDOMIZE T2 TO T8", "MIDI OUT", "LOOP THROWS", "COPY BAR", "COPY STEP", "PASTE BAR", "PASTE STEP",
     "PASTE LOCKS ONLY", "DOUBLE PATTERN", "CLEAR LOCKS", "CC OUT", "PROGRAM CHANGE OUT", "KIT", "SAVE KIT", "KNOB CC",
     "USB PORT", "BT MIDI", "BT AUDIO", "AUDIO DEVICE", "MIDI DEVICE", "DEVICE", "LOOK AGAIN", "FORGET", "DISCONNECT",
-    "CLEAR", "ROTATE", "PASTE", "COPY TO EMPTY", "CLEAR BAR", "COPY SOUND", "PASTE SOUND", "COPY DRUM", "PASTE DRUM",
+    "CLEAR", "ROTATE", "PASTE", "COPY TO EMPTY", "CLEAR BAR", "COPY SOUND", "PASTE SOUND", "COPY KIT", "PASTE KIT",
     "COPY SCENE", "PASTE SCENE", "DUPLICATE SLOT", "KIT FILTER", "SHIFT NOTES", "LARGE TYPE", "CC IN", "OTHER CHANNELS",
     "SHOW MODULATION", "CPU", "PROJ 1", "PROJ 2", "PROJ 3", "LANE", "REMOVE LANE", "CLEAR LANE", "TRACK", "PAGE", "KNOB",
     "ADD LANE", "LEARN", "SHAPE", "TARGET TRACK", "TARGET PAGE", "TARGET KNOB", "LEARN TARGET", "FX I", "FX II", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
@@ -3936,16 +3936,15 @@ static void list_home(int keep)
     list_add(ACTION_NAME[A_PANIC], 0, LK_ACTION, A_PANIC);
 }
 /* PASTE SOUND, from the track copied (none, or another kind: there, dimmed) */
-static void list_paste_sound(int paste, int sc, char *from_t)
+static void list_paste_sound(int paste, int sc, char *from_t, const char *nm)   /* (nm: PASTE SOUND, a kit's PASTE KIT) */
 {
     from_t[0] = 0;
     if (paste) {
         num_s((uint32_t)sc + 1u, s_cat(from_t, "from T"));
-        list_add(ACTION_NAME[A_PASTE_SOUND], from_t, LK_ACTION, A_PASTE_SOUND);
+        list_add(nm, from_t, LK_ACTION, A_PASTE_SOUND);
         return;
     }
-    list_add(ACTION_NAME[A_PASTE_SOUND], !snd_clip ? "nothing copied" : sc == sel_trk() ? "copied from here"
-                                         : "other kind copied", LK_ACTION, A_PASTE_SOUND);
+    list_add(nm, snd_clip && sc == sel_trk() ? "copied from here" : "nothing copied", LK_ACTION, A_PASTE_SOUND);
     list_off();
 }
 /* EDIT: the sound's actions (EDIT only: the other buttons' lists are their knobs) */
@@ -3959,39 +3958,41 @@ static void list_sound(int trk)
             s_cat(num_s((uint32_t)t + 1u, s_cat(nm[t], "T")), " FOLLOWS");
             list_add(nm[t], FOLLOW_NAME[proj.trk[t].par[TP_BRAIN] % NBM], LK_PICK, A_FOLLOW);
         }
-    } else if (is_drum(trk)) {                     /* the kit, then the key shown, then MIDI (as a synth's: the sound,
-                                                    * how it changes, then MIDI) */
+    } else if (is_drum(trk)) {                     /* the drum shown first (edited most: its sample, its play mode,
+                                                    * COPY SOUND for that drum), then the kit (COPY KIT for all
+                                                    * eleven), then MIDI */
+        const int k = ui.dsound % DL_NSOUND;
+        list_head(DL_SOUND_NAME[k]);
+        list_sample_row(trk);                      /* (the drum's sample, on the sample model) */
+        list_add(ACTION_NAME[A_PLAYMODE], PM_NAME[proj.trk[trk].par[TP_DRUM(k, DP_MODE)] % NPM], LK_PICK, A_PLAYMODE);
+        list_add(ACTION_NAME[A_COPY_SOUND], 0, LK_ACTION, A_COPY_KEY);
+        if (key_clip && key_clip - 1 < NTRK && is_drum(key_clip - 1) && (key_clip - 1 != trk || key_clip_k != k)) {
+            char *e = s_cat(key_t, "from ");
+            if (key_clip - 1 != trk)
+                e = s_cat(num_s((uint32_t)key_clip, s_cat(e, "T")), " ");
+            s_cat(e, DL_SOUND_NAME[key_clip_k % DL_NSOUND]);
+            list_add(ACTION_NAME[A_PASTE_SOUND], key_t, LK_ACTION, A_PASTE_KEY);
+        } else {
+            list_add(ACTION_NAME[A_PASTE_SOUND], key_clip ? "copied from here" : "nothing copied", LK_ACTION,
+                     A_PASTE_KEY);
+            list_off();
+        }
         list_head("kit");
         kit_label(ui.pick_kit % NKITS, kit_t);
         list_add(ACTION_NAME[A_KIT], kit_t, LK_PICK, A_KIT);
         list_add(ACTION_NAME[A_ENGINE], EG_NAME[ui.pick_engine % NENGINE], LK_PICK, A_ENGINE);
         kit_label(NFKITS + ui.pick_kslot % NUSER_KITS, slot_t);
         list_add(ACTION_NAME[A_SAVE_KIT], slot_t, LK_PICK, A_SAVE_KIT);
-        list_add(ACTION_NAME[A_SCRAMBLE], 0, LK_ACTION, A_SCRAMBLE);
-        list_add(ACTION_NAME[A_COPY_SOUND], 0, LK_ACTION, A_COPY_SOUND);
-        list_paste_sound(paste, sc, from_t);
-        list_head("key");
-        list_sample_row(trk);                      /* (the key's sample, on the sample model) */
-        list_add(ACTION_NAME[A_PLAYMODE], PM_NAME[proj.trk[trk].par[TP_DRUM(ui.dsound % DL_NSOUND, DP_MODE)] % NPM],
-                 LK_PICK, A_PLAYMODE);
-        list_add(ACTION_NAME[A_COPY_KEY], DL_SOUND_NAME[ui.dsound % DL_NSOUND], LK_ACTION, A_COPY_KEY);
-        if (key_clip && key_clip - 1 < NTRK && is_drum(key_clip - 1) &&
-            (key_clip - 1 != trk || key_clip_k != ui.dsound % DL_NSOUND)) {
-            char *e = s_cat(key_t, "from ");
-            if (key_clip - 1 != trk)
-                e = s_cat(num_s((uint32_t)key_clip, s_cat(e, "T")), " ");
-            s_cat(e, DL_SOUND_NAME[key_clip_k % DL_NSOUND]);
-            list_add(ACTION_NAME[A_PASTE_KEY], key_t, LK_ACTION, A_PASTE_KEY);
-        } else {
-            list_add(ACTION_NAME[A_PASTE_KEY], key_clip ? "copied from here" : "nothing copied", LK_ACTION, A_PASTE_KEY);
-            list_off();
-        }
+        list_add("RANDOMIZE KIT", 0, LK_ACTION, A_SCRAMBLE);
+        list_add(ACTION_NAME[A_COPY_KEY], 0, LK_ACTION, A_COPY_SOUND);   /* (A_COPY_KEY's name is COPY KIT: a
+                                                    * kit's COPY SOUND, all eleven; the drum's own is COPY SOUND) */
+        list_paste_sound(paste, sc, from_t, ACTION_NAME[A_PASTE_KEY]);   /* (PASTE KIT) */
         list_midi_out(trk);
     } else if (!is_aux(trk)) {
-        list_head("sound");
+        list_head("sound");                          /* (the engine first: it decides the presets, and a sample) */
+        list_add(ACTION_NAME[A_ENGINE], EG_NAME[ui.pick_engine % NENGINE], LK_PICK, A_ENGINE);
         if (NPRESETS > 0)
             list_add(ACTION_NAME[A_PRESET], PRESETS[ui.pick_preset % NPRESETS].name, LK_PICK, A_PRESET);
-        list_add(ACTION_NAME[A_ENGINE], EG_NAME[ui.pick_engine % NENGINE], LK_PICK, A_ENGINE);
         list_sample_row(trk);
         {                                            /* "U3 BASS 2", "U4 (empty)": as the kits' */
             int u = ui.pick_slot % NUSER_PRESETS;
@@ -4005,7 +4006,7 @@ static void list_sound(int trk)
         list_add(ACTION_NAME[A_INIT], 0, LK_ACTION, A_INIT);
         list_add(ACTION_NAME[A_SCRAMBLE], 0, LK_ACTION, A_SCRAMBLE);
         list_add(ACTION_NAME[A_COPY_SOUND], 0, LK_ACTION, A_COPY_SOUND);
-        list_paste_sound(paste, sc, from_t);
+        list_paste_sound(paste, sc, from_t, ACTION_NAME[A_PASTE_SOUND]);
         s_cat(fol_t, FOLLOW_NAME[proj.trk[trk].par[TP_BRAIN] % NBM]);
         list_add(ACTION_NAME[A_FOLLOW], fol_t, LK_PICK, A_FOLLOW);
         if (is_midi(trk)) {                          /* its knobs' CCs (its notes always go out: no MIDI OUT) */
@@ -4100,10 +4101,14 @@ static void list_settings(int sm)
     char bt_t[24], bmid_t[24], baud_t[24];           /* (list_add copies a value) */
     switch (sm) {
     case SM_SETTINGS:
-#if FM1B_USB_DRIVE                                  /* (the card build: the port's other use is the card's drive) */
-        list_add("CARD", proj.rsv[9] & DRIVE_USB ? "USB drive" : "m-card", LK_PICK, A_USB_HOST);
+#if FM1B_USB_DRIVE                                  /* (the card build: host is for a USB drive, the card; CARD says
+                                                     * which card is in use: a choice once a host takes MIDI devices too) */
+        list_add(ACTION_NAME[A_USB_HOST], proj.rsv[9] & DRIVE_USB ? "host" : "standard", LK_PICK, A_USB_HOST);
+        list_add("CARD", plat_sd_state() != 1 ? "not detected" : plat_drive() == PLAT_DRIVE_USB ? "USB drive" : "m-card",
+                 LK_PICK, A_USB_HOST);
+        list_off();
 #elif FM1B_USB_HOST
-        list_add(ACTION_NAME[A_USB_HOST], plat_usb_host_state() ? "MIDI host" : "computer", LK_PICK, A_USB_HOST);
+        list_add(ACTION_NAME[A_USB_HOST], plat_usb_host_state() ? "host" : "standard", LK_PICK, A_USB_HOST);
 #endif
         bt_t[0] = 0;
         s_cat(s_cat(s_cat(bt_t, "MIDI "), bt.midi ? "on" : "off"), bt.want ? ", audio on" : ", audio off");

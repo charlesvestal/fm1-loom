@@ -5415,7 +5415,7 @@ static void action_run(int a)
             act_paste_pat();
         break;
     case A_COPY_EMPTY: act_copy_empty(); break;
-    case A_COPY_SOUND: snd_clip = (uint8_t)(sel_trk() + 1); say("COPIED", "sound"); break;
+    case A_COPY_SOUND: snd_clip = (uint8_t)(sel_trk() + 1); say("COPIED", is_drum(sel_trk()) ? "kit" : "sound"); break;
     case A_PASTE_SOUND: act_paste_sound(); break;
     case A_COPY_KEY:
         key_clip = (uint8_t)(sel_trk() + 1);

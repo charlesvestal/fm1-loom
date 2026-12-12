@@ -75,7 +75,7 @@ wait 1500
 listen
 tap SEL
 wait 400
-said Engine list. sound. PRESET
+said Engine list. sound. ENGINE
 shot edit_list.png
 tap HOME
 param 3 2 3

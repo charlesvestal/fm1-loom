@@ -354,7 +354,7 @@ FM1B_SD_CHECK=1 ./build.sh --card --dev`, then `tools/card_stat.py bench seq|ran
 
 ## A USB drive as the card (2026-12-11)
 
-CARD (in SETTINGS, on every GLO page's SEL list) chooses the m-card or a USB drive (a stick or a card reader on an OTG cable that powers it; fm1-base
+USB PORT (in SETTINGS, on every GLO page's SEL list) chooses the m-card (standard) or a USB drive (host) (a stick or a card reader on an OTG cable that powers it; fm1-base
 `usb_drive`, base/docs/SD.md). The choice is the FM-1's own setting (`proj.rsv[3]` `DRIVE_USB`). The FM-1 always
 starts as a computer's device, so the installer and the card files work; with CARD on the USB drive and no computer
 after 3 s, the port becomes the drive's host (app.c `drive_poll`). A drive found reads its files as a card at boot;
