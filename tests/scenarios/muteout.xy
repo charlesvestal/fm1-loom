@@ -70,14 +70,11 @@ expect ccouts 0
 tapkey b1
 wait 400
 expect mix2 0
-# CC OUT off (Setup's SEL list): nothing
-turn SELECT 8
-expect page Setup
+# CC OUT off (SETTINGS > MIDI): nothing
 tap SEL
 row CC OUT
 turn ALGO -1
-tap HOME
-turn SELECT -8
+tap GLO
 expect page Mix
 tap HOME
 expect page Arrange

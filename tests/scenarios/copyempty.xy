@@ -118,14 +118,12 @@ expect note 2 2 1 68
 projsave 1
 expect theme 2
 tap GLO
-turn SELECT 8
-expect page Setup
 tap SEL
 row THEME
 turn ALGO 1
-row NOTES
+row NOTES OUT
 turn ALGO -1
-tap HOME
+tap GLO
 expect theme 0
 expect sendnotes 0
 # SAVE TO its own slot (GLO's list): the settings reach the slot's header, kept over a restart

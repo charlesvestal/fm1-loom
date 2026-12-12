@@ -1,19 +1,18 @@
-# Bluetooth (app/bt.c): Setup's two rows; GLO's SEL list, two pairs: BT MIDI (on or off) and MIDI DEVICE, BT AUDIO
+# Bluetooth (app/bt.c): SETTINGS > BLUETOOTH in GLO's SEL list, two pairs: BT MIDI (on or off) and MIDI DEVICE, BT AUDIO
 # (on or off) and AUDIO DEVICE (SEL: their lists, each with a first line that says what to do). The audio list with
 # the simulator's stand-in ("Speaker": found half a second into a scan, playing 0.3 s after a connect), FORGET asked
 # first; the MIDI devices' list with fm1-base's stand-in ("BLE MIDI"); a computer's link refusing devices; BT MIDI
 # off (no advertising, MIDI DEVICE refused) and audio on, both kept over a restart; a pairing's code in the header
 wait 1500
 tap GLO
-turn SELECT -2
 wait 100
-expect page Setup
-shot bt_setup.png
 listen
-# SEL on Setup: Setup's own list, on BT MIDI; AUDIO DEVICE three below says what SEL does
+# SEL, then SETTINGS and BLUETOOTH: BT MIDI first; AUDIO DEVICE three below says what SEL does
 tap SEL
+row BT MIDI
 wait 300
 said BT MIDI on
+shot bt_setup.png
 row AUDIO DEVICE
 wait 300
 said AUDIO DEVICE choose, action
@@ -49,7 +48,11 @@ expect ask 1
 tap HOME
 wait 100
 expect ask 0
+# HOME: back to BLUETOOTH, on AUDIO DEVICE; GLO closes the list
 tap HOME
+wait 100
+rowval AUDIO DEVICE = Speaker
+tap GLO
 # BT AUDIO: ALGORITHM off, SEL on again (the last device)
 tap SEL
 row BT AUDIO
@@ -59,7 +62,7 @@ said BT AUDIO off
 tap SEL
 wait 600
 said BT AUDIO Speaker
-tap HOME
+tap GLO
 # BT MIDI off: no advertising, MIDI DEVICE says so and SEL there does nothing
 tap SEL
 row BT MIDI
@@ -73,9 +76,9 @@ said MIDI DEVICE BT MIDI off
 tap SEL
 wait 100
 said BT MIDI OFF turn it on first
-tap HOME
 wait 100
 shot bt_setup_midi_off.png
+tap GLO
 # saved, then a restart: BT MIDI stays off, audio was on so Speaker connects again once the radio is up
 tap SAVE
 wait 100
@@ -83,14 +86,15 @@ reboot
 wait 2000
 expect ble 0
 tap GLO
-turn SELECT -2
+wait 100
+listen
+tap SEL
+row BT MIDI
 wait 100
 shot bt_after_reboot.png
-listen
-where
-said BT audio Speaker, BT MIDI off
+rowval BT MIDI = off
+rowval AUDIO DEVICE = Speaker
 # BT MIDI on again (SEL toggles it too)
-tap SEL
 row BT MIDI
 tap SEL
 wait 1200

@@ -10,11 +10,8 @@ large 1
 expect large 1
 expect bigface 1
 tap GLO
-turn SELECT -2
 wait 100
-expect page Setup
 expect rowval LARGE_TYPE on
-tap HOME
 tap SAVE
 wait 500
 # an update whose resources were not written: large type stays large
@@ -25,9 +22,7 @@ expect bigface 0
 expect large 1
 splashshot splash_missing.png
 tap GLO
-turn SELECT -2
 wait 100
-expect page Setup
 expect rowval LARGE_TYPE on_(reinstall)
 shot large_missing.png
 spin ALGO 1

@@ -1408,11 +1408,14 @@ int project_last_slot(void)
 }
 /* fm1-base's start (app.h APP_CPU_396), before anything of LOOM-8's: the CPU at 396 MHz when Setup's CPU says so in the
  * project that opens at power-on (the slot saved last: its header's save count, read raw as project_last_slot does) */
-int app_cpu_396(void)
+int app_cpu_396(void)                             /* a debug build's choice only: a release runs at 360 MHz, whatever
+                                                   * an earlier release saved (2026-12-12) */
 {
     uint8_t h[COUNT_AT + 4u];
     uint32_t best = 0, c;
     int on = 0;
+    if (!DEBUG_BUILD)
+        return 0;
     for (int s = 0; s < NPROJ; s++)
         if (plat_store_head(OBJ_PROJ(s, 0), h, sizeof h) == (int)sizeof h && get32(h) == PROJ_MAGIC &&
             FORMAT_OK(get32(h + 4)) && (c = get32(h + COUNT_AT)) > best) {

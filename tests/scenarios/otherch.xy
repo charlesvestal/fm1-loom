@@ -1,4 +1,4 @@
-# issue #68: Setup's OTHER CHANNELS. selected track (the default): a channel no track, FX or master is on plays the
+# issue #68: OTHER CHANNELS (SETTINGS > MIDI). play selected (the default): a channel no track, FX or master is on plays the
 # track selected; ignore: notes, CCs and CC 113-116 there do nothing, so other gear can have channels 12-16
 wait 300
 projnew
@@ -21,13 +21,11 @@ wait 20
 expect par2.1 0
 # ignore
 tap GLO
-turn SELECT 8
-expect page Setup
 tap SEL
 row OTHER CHANNELS
 shot otherch_default.png
 turn ALGO 1
-tap HOME
+tap GLO
 spin ALGO -1
 spin ALGO 1
 expect trk 2
@@ -52,7 +50,6 @@ midi B1 71 7F
 wait 20
 expect par2.1 >100
 tap GLO
-expect page Setup
 tap SEL
 row OTHER CHANNELS
 shot otherch_setup.png

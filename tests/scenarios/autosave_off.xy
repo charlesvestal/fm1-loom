@@ -1,8 +1,6 @@
 # AUTOSAVE off (GLO's list): saved at once, then a change waits for SAVE; the setting kept over a restart
 wait 300
 tap GLO
-turn SELECT 8
-expect page Setup
 tap SEL
 # AUTOSAVE: on Setup's own list
 row AUTOSAVE
@@ -10,7 +8,7 @@ wait 50
 turn ALGO -1
 wait 100
 shot aoff_list.png
-tap HOME
+tap GLO
 wait 100
 shot aoff_setup.png
 expect dirty 0

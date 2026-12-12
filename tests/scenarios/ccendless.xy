@@ -3,12 +3,10 @@
 wait 300
 projnew
 tap GLO
-turn SELECT 8
-expect page Setup
 tap SEL
 row CC IN
 turn ALGO 1
-tap HOME
+tap GLO
 knob 2 cut 60
 expect par2.cut 60
 # T2's cutoff (channel 2: B1, CC 74 = 4A)
@@ -57,12 +55,10 @@ wait 20
 expect kmute 0
 # absolute again: the value is the place
 tap GLO
-turn SELECT 8
-expect page Setup
 tap SEL
 row CC IN
 turn ALGO -1
-tap HOME
+tap GLO
 midi B1 4A 00
 wait 20
 expect par2.cut 0

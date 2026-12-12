@@ -22,12 +22,10 @@ said T4 SILENT
 wait 2200
 shot kit4_silent.png
 tap GLO
-turn SELECT 8
-expect page Setup
 tap SEL
 row THEME
 turn ALGO 1
-tap HOME
+tap GLO
 tap EDIT
 expect page Engine
 wait 100

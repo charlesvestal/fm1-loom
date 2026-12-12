@@ -453,6 +453,7 @@ static void steps_print(int t, int p)
 
 static int isnum(const char *s);
 static int ieq(const char *a, const char *b);
+static int host_row_find(const char *nm, size_t l, int ci, int pick);
 static int param_of(const char *s);
 static void mod_target(const char *tw, const char *pw, int *tgt, int *param);
 static const char *const MN[NMS] = {"lo", "mid", "hi", "clip", "color", "camount", "ctone", "cmix", "perc", "mel",
@@ -1271,16 +1272,12 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             printf("  ok modval %s %s %s %s: %d\n", pt, tw, pn, st, got);
     } else if (!strcmp(what, "rowval")) {          /* expect rowval NAME VALUE: the open list's row NAME shows VALUE ('_'
                                                      * for a space in both) */
-        int r, bad = 1;
-        list_build();
-        for (r = 0; r < lst.n; r++)
-            if (ieq(lst.row[r].name, a)) {
-                bad = !ieq(lst.row[r].val, b);
-                break;
-            }
-        printf("%s rowval %s: \"%s\"%s%s\n", bad ? "FAIL" : "  ok", a, r < lst.n ? lst.row[r].val : "(no row)",
+        const int keep = lst.sub, r = host_row_find(a, strlen(a), 1, 0);   /* (in a submenu too) */
+        const int bad = r < 0 || !ieq(lst.row[r].val, b);
+        printf("%s rowval %s: \"%s\"%s%s\n", bad ? "FAIL" : "  ok", a, r >= 0 ? lst.row[r].val : "(no row)",
                bad ? ", expected " : "", bad ? b : "");
         host_fails += bad;
+        lst.sub = (uint8_t)keep;
     } else if (!strcmp(what, "modvals")) {         /* expect modvals PAT TARGET PARAM N: the steps a MOD lane has values on */
         char pt[16] = {0}, tw[16] = {0}, pn[24] = {0}, v[16] = {0};
         int tg, pm, ln, got = -1;
@@ -1411,6 +1408,52 @@ static int ieq(const char *a, const char *b)       /* names alike: case and '_' 
     return !*a && !*b;
 }
 static int isnum(const char *s) { return *s && strspn(s + (*s == '-'), "0123456789") == strlen(s + (*s == '-')); }
+/* the open list's row NM (l chars; ci: case alike, '_' for ' '), at this level or in a submenu under it (depth
+ * first, as SEL on its row would open it): its index, lst.sub the level it is at; -1: none (lst.sub as it was).
+ * pick: a row that can be picked only */
+static int host_row_find_at(const char *nm, size_t l, int ci, int pick, int depth)
+{
+    uint8_t sub[16];
+    int n = 0;
+    char want[64];
+    snprintf(want, sizeof want, "%.*s", (int)l, nm);
+    list_build();
+    for (int pass = 0; pass < 2; pass++)             /* (a row in use first: PASTE is in two sections, one dimmed) */
+        for (int r = 0; r < lst.n; r++) {
+            const char *rn = lst.row[r].name;
+            if ((pick && !list_pickable(r)) || (!pass && lst.row[r].off))
+                continue;
+            if (ci ? ieq(rn, want) : strlen(rn) == l && !strncmp(rn, nm, l))
+                return r;
+        }
+    for (int r = 0; r < lst.n && n < 16; r++)
+        if (lst.row[r].kind == LK_MENU)
+            sub[n++] = lst.row[r].id;
+    for (int i = 0; i < n && depth < 3; i++) {
+        const int keep = lst.sub;
+        int f;
+        lst.sub = sub[i];
+        if ((f = host_row_find_at(nm, l, ci, pick, depth + 1)) >= 0)
+            return f;
+        lst.sub = (uint8_t)keep;
+    }
+    list_build();
+    return -1;
+}
+static int host_row_find(const char *nm, size_t l, int ci, int pick)   /* (here and under; then from the top, as HOME
+                                                                      * back up and down another submenu) */
+{
+    const int keep = lst.sub;
+    int r = host_row_find_at(nm, l, ci, pick, 0);
+    if (r < 0 && keep) {
+        lst.sub = SM_TOP;
+        if ((r = host_row_find_at(nm, l, ci, pick, 0)) < 0) {
+            lst.sub = (uint8_t)keep;
+            list_build();
+        }
+    }
+    return r;
+}
 static void host_die(const char *what, const char *s)
 {
     printf("demo: %s \"%s\" (line: %s)\n", what, s, plat_host_line);
@@ -2417,14 +2460,12 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     }
 #endif
     if (!strcmp(cmd, "listgo")) {                   /* listgo NAME: the open SEL list's row NAME picked (as SELECT
-                                                     * would; case alike) */
-        list_build();
-        for (int i = 0; i < lst.n; i++)
-            if (ieq(lst.row[i].name, a)) {
-                lst.sel = (uint8_t)i;
-                list_scroll(0);
-                break;
-            }
+                                                     * would; case alike), in a submenu if it is there */
+        const int r = host_row_find(a, strlen(a), 1, 0);
+        if (r >= 0) {
+            lst.sel = (uint8_t)r;
+            list_scroll(0);
+        }
         run_ms(1);
         return 1;
     }
@@ -2446,14 +2487,17 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             l--;
         if (eq)
             vl = strcspn(eq + 3, "\r\n");
-        list_build();
-        for (int r = 0; r < lst.n; r++)
-            if (strlen(lst.row[r].name) == l && !strncmp(lst.row[r].name, nm, l)) {
+        {
+            const int keep = lst.sub, r = host_row_find(nm, l, 0, 0);   /* (in a submenu too; the list left as it was) */
+            if (r >= 0) {
                 int bad = !val || strlen(lst.row[r].val) != vl || strncmp(lst.row[r].val, eq + 3, vl);
                 printf("%s %s %.*s: \"%s\"\n", bad ? "FAIL" : "  ok", cmd, (int)l, nm, lst.row[r].val);
                 host_fails += bad;
+                lst.sub = (uint8_t)keep;
+                list_build();
                 return 1;
             }
+        }
         printf("%s %s %.*s: not in the list\n", val ? "FAIL" : "  ok", cmd, (int)l, nm);
         host_fails += val;
         return 1;
@@ -2467,14 +2511,18 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         l = strcspn(nm, "\r\n");
         while (l && nm[l - 1] == ' ')
             l--;
-        list_build();
-        for (int r = 0; r < lst.n; r++)
-            if (list_pickable(r) && strlen(lst.row[r].name) == l && !strncmp(lst.row[r].name, nm, l)) {
+        {
+            const int sub_was = lst.sub, r = host_row_find(nm, l, 0, 1);   /* (into the submenu that has it, as SEL on
+                                                                       * its rows would go) */
+            if (r >= 0) {
+                if (lst.sub != sub_was)
+                    lst.sel = lst.top = 0;
                 list_move(r - lst.sel);
                 sp_in_t = plat_ms();                 /* (as a turn of SELECT: the reader says the row) */
                 run_ms(80);
                 return 1;
             }
+        }
         printf("  FAIL row %.*s: not in the list%s\n", (int)l, nm, lst.open ? "" : " (no list open)");
         host_fails++;
         return 1;

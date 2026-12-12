@@ -38,15 +38,13 @@ expect knobnum1 >60
 expect knobtick1 41
 wait 100
 shot modknob_filter.png
-# MOD VIEW off (Setup): the knob's own again (the value playing a dot, as a lock's), no tick
+# SHOW MODULATION off (SETTINGS > SCREEN): the knob's own again (the value playing a dot, as a lock's), no tick
 tap GLO
-turn SELECT 3
-expect page Setup
 tap SEL
-row MOD VIEW
+row SHOW MODULATION
 turn ALGO -1
 wait 50
-tap HOME
+tap GLO
 wait 50
 tap ENV
 turn SELECT 1
@@ -55,14 +53,13 @@ expect knobnum1 40
 expect knobtick1 0
 tap GLO
 tap SEL
-row MOD VIEW
+row SHOW MODULATION
 turn ALGO 1
 wait 50
-tap HOME
+tap GLO
 wait 50
 expect modview 1
 # the hand on the Master filter page: KNOB 1 from the value playing, not from its own (64, off)
-turn SELECT -3
 expect page Master_filter
 spin K1 -2
 wait 50

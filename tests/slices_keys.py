@@ -19,8 +19,8 @@ from concurrent.futures import ThreadPoolExecutor
 HOST, DIR = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3:]
 START = ["wait 300", "samples build/gen/cuts_bank.bin", "projnew", "spin ALGO 2", "expect trk 3", "param 3 0 7",
-         "param 3 1 17", "param 3 2 4", "param 3 4 127", "knob 3 chan 1", "tap GLO", "tap GLO", "turn SELECT 8",
-         "expect page Setup", "spin K3 1"]
+         "param 3 1 17", "param 3 2 4", "param 3 4 127", "knob 3 chan 1", "tap GLO", "tap GLO", "tap SEL",
+         "row NOTES OUT", "spin ALGO 1"]                 # (SETTINGS > MIDI, the list left open: CLOCK below)
 PAGE = ["tap EDIT", "turn SELECT 1", "expect page Slices"]
 COND = ["brainkey 62 on", "wait 40", "brainkey 62 off", "wait 40"]
 
@@ -88,7 +88,7 @@ EV = {
     "undo of a sound": ["tap EDIT", "spin K3 5", "press HOME", "tap REC", "release HOME"],
     "undo of an engine": ["param 3 0 2", "wait 20", "press HOME", "tap REC", "release HOME"],
     "list": ["tap SEL"], "list, ADD POINT": ["tap SEL", "tap SEL"], "a third key in a list": ["tap SEL", "tapkey w6"],
-    "ALL NOTES OFF": ["tap GLO", "expect page Setup", "tap SEL", "row ALL NOTES OFF", "tap SEL"],
+    "ALL NOTES OFF": ["tap HOME", "tap SEL", "row ALL NOTES OFF", "tap SEL"],
     "question": ["tap GLO", "tap SEL", "row NEW PROJECT", "tap SEL"],
     "question, yes": ["tap GLO", "tap SEL", "row NEW PROJECT", "tap SEL", "tap SEL"],
     "SAVE": ["tap SAVE"], "play": ["tap PLAY"], "play and stop": ["tap PLAY", "wait 300", "tap PLAY"],
@@ -108,7 +108,7 @@ def held(job):
     name = "held_%s_f%d_p%d_r%d_o%d" % (re.sub(r"\W+", "_", ev), follow, player, rec, order)
     L = list(START)
     if ev in CLOCK:
-        L += ["turn K2 -3", "turn K2 1"]             # (Setup's CLOCK: internal, then receive)
+        L += ["row CLOCK", "turn ALGO -3", "turn ALGO 1"]   # (CLOCK in SETTINGS > MIDI: internal, then receive)
     L += ["knob 3 player %d" % player, "knob 3 brain %d" % follow] + PAGE + ["wait 60"]
     L += ["expect keysheld 0", "out"]
     if rec:

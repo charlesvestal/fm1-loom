@@ -68,7 +68,7 @@ async function fill(card, state, ui) {
   return copied;
 }
 
-// no m-card to fill: a USB drive instead (Setup's CARD on the FM-1), filled here on the computer, as the FM-1's port is
+// no m-card to fill: a USB drive instead (CARD in SETTINGS on the FM-1), filled here on the computer, as the FM-1's port is
 // the drive's while it reads one -> true when it was filled
 async function toDrive(ui, state, why) {
   const how = await ui.ask("Use a USB drive?",
@@ -81,7 +81,8 @@ async function toDrive(ui, state, why) {
   if (!drive) return false;
   const copied = await fill(drive, state, ui);
   ui.say(`LOOM-8 is installed, with its sounds on ${drive.root.name}` + (copied ? ` and your ${copied} samples` : "") +
-    ". Eject the drive. On the FM-1, set CARD to USB drive in Setup's list, then plug the drive into the FM-1 through " +
+    ". Eject the drive. On the FM-1, press GLO, press SEL, choose SETTINGS and set CARD to USB drive. Then plug the " +
+    "drive into the FM-1 through " +
     "a powered OTG cable. Add your own samples on the card samples page, with the drive plugged into the computer.");
   return true;
 }

@@ -1,4 +1,4 @@
-# Setup's CARD (fm1-base usb_drive): the m-card, then a USB drive on the port (the port a host), the drive pulled and
+# CARD in SETTINGS (fm1-base usb_drive): the m-card, then a USB drive on the port (the port a host), the drive pulled and
 # plugged in again, the m-card again; then a start with CARD set to the USB drive: the FM-1 a computer's device first,
 # the drive looked for 3 s later. The m-card is card.img (256 files listed), the drive a fresh copy of it with one more
 wait 2000

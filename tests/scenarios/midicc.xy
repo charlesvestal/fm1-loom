@@ -354,32 +354,27 @@ expect ccd1 7
 # tap HOME closes the list (SEL on a PICK row doesn't: list_sel's A_LEVEL is a no-op)
 tap HOME
 expect page Master_out
-# CC OUT off (Setup's SEL list): nothing sent
-turn SELECT 2
-expect page Setup
+# CC OUT off (SETTINGS > MIDI in GLO's SEL list): nothing sent; GLO closes the list
 tap SEL
 row CC OUT
 turn ALGO -1
-tap HOME
-turn SELECT -2
+tap GLO
 expect page Master_out
 ccreset
 turn K4 1
 wait 20
 expect ccouts 0
-# CC OUT is the FM-1's, not the project's: a new project keeps it off; on again (Setup's list)
+# CC OUT is the FM-1's, not the project's: a new project keeps it off; on again (SETTINGS > MIDI)
 projnew
 ccreset
 turn K4 1
 wait 20
 expect ccouts 0
 tap GLO
-turn SELECT 8
-expect page Setup
 tap SEL
 row CC OUT
 turn ALGO 1
-tap HOME
+tap GLO
 
 # FX I's and FX II's knobs by hand: on channels 9 and 10 (0xB8 = 184, 0xB9 = 185), the first knob CC 16
 projnew
@@ -478,17 +473,14 @@ wait 40
 expect scene 2                 # scene 2
 expect ccouts 0                # SCENES OUT off: nothing sent either way
 
-# turn SCENES OUT on (Setup's SEL list; tap HOME closes the list, tap SEL would not)
+# turn SCENES OUT on (SETTINGS > MIDI; GLO closes the list)
 tap GLO
 tap GLO
 expect page Mix
-turn SELECT 8
-expect page Setup
 tap SEL
 row PROGRAM CHANGE OUT
 turn ALGO 1
-tap HOME
-turn SELECT -8
+tap GLO
 expect page Mix
 
 # playing: cued for the next bar (SCENES SWITCH next bar); its landing stays quiet (came in over MIDI, SCENES OUT on)
@@ -517,13 +509,10 @@ expect ccd1 0
 # the two switches are independent: CC OUT off, SCENES OUT still on, a hand pick still sends its Program Change
 tap GLO
 expect page Mix
-turn SELECT 8
-expect page Setup
 tap SEL
 row CC OUT
 turn ALGO -1
-tap HOME
-turn SELECT -8
+tap GLO
 expect page Mix
 ccreset
 tap HOME

@@ -19,28 +19,28 @@ expect par3.1 17
 param 3 1 25
 spin K1 -1
 expect par3.1 18
-# SCRAMBLE picks only samples that are there
+# RANDOMIZE SOUND picks only samples that are there
 wait 37
 tap SEL
-listgo SCRAMBLE
+listgo RANDOMIZE_SOUND
 expect smp3.1 1
 wait 113
 tap SEL
-listgo SCRAMBLE
+listgo RANDOMIZE_SOUND
 expect smp3.1 1
 wait 251
 tap SEL
-listgo SCRAMBLE
+listgo RANDOMIZE_SOUND
 expect smp3.1 1
 wait 409
 tap SEL
-listgo SCRAMBLE
+listgo RANDOMIZE_SOUND
 expect smp3.1 1
 wait 577
 tap SEL
-listgo SCRAMBLE
+listgo RANDOMIZE_SOUND
 expect smp3.1 1
 wait 811
 tap SEL
-listgo SCRAMBLE
+listgo RANDOMIZE_SOUND
 expect smp3.1 1

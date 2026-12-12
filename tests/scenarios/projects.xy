@@ -5,15 +5,18 @@ tapkey w0
 expect dirty 1
 wait 3500
 expect dirty 0
-# GLO's list: the projects (a project is its slot: no names)
+# GLO's list: PROJECTS, the slots (a project is its slot: no names)
 tap GLO
 tap SEL
 row PROJ 1 (OPEN)
 wait 100
 shot proj_list.png
+# HOME: back from PROJECTS, then the list closed, then the HOME page (the wait 80 ms shorter for the third tap: the
+# random band below comes from the simulator's clock)
 tap HOME
 tap HOME
-wait 100
+tap HOME
+wait 20
 expect page Arrange
 # new project: slot 2 (slot 1 is taken), asked first (GLO's list)
 tap GLO
@@ -34,7 +37,7 @@ shot proj_song.png
 # RANDOMIZE PRESETS (after NEW PROJECT on GLO's list), asked first: T2 a bass, mono (with the simulator's clock: voile's,
 # made mono); T3 polyphonic; T5 a lead (here an acid lead, mono by its nature, its mode left as it is)
 tap SEL
-row RANDOMIZE SOUNDS
+row RANDOMIZE T2 TO T8
 tap SEL
 wait 100
 shot proj_random_ask.png

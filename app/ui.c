@@ -2424,6 +2424,7 @@ static void fb_back(void);
 static void bt_audio_set(int on);
 static void bt_midi_set(int on);
 static void list_sel(void);
+static void list_back(void);
 static int save_project(int slot);
 static void save_user_preset(int slot);
 static void page_button(int b)
@@ -2514,7 +2515,7 @@ static void button_up(int b)
             fb_back();
 #endif
         else if (lst.open)
-            lst.open = 0;
+            list_back();
         else
             page_button(B_HOME);
         break;
@@ -3889,11 +3890,11 @@ static uint8_t held_act;                          /* a held step's list: the act
                                                    * name the step's own notes); 0: none yet */
 static const char *list_sec;                    /* the reader: the section it named last (said again on entering
                                                  * another) */
-static int list_key(void)                         /* -1: not kept (a held step's list, a Bluetooth list) */
+static int list_key(void)                         /* -1: not kept (a held step's list, a submenu, a Bluetooth list) */
 {
-    if (lst.bt || (steps_page(ui.page) && ui.held && is_seqt(sel_trk())))
+    if (lst.bt || lst.sub || (steps_page(ui.page) && ui.held && is_seqt(sel_trk())))
         return -1;
-    return list_is_setup(ui.page) ? (int)NPAGE_BTN : page_group(ui.page);
+    return page_group(ui.page);
 }
 static void list_mark(void)
 {
@@ -3906,6 +3907,49 @@ static void list_mark(void)
     lst_mem[k].ok = 1;
 }
 static int list_pickable(int r) { return lst.row[r].kind != LK_NOTE && lst.row[r].kind != LK_HEAD; }
+static void list_first(void)                      /* the first row that can be picked */
+{
+    for (int r = 0; r < lst.n; r++)
+        if (list_pickable(r)) {
+            lst.sel = (uint8_t)r;
+            return;
+        }
+}
+static void list_scroll(int open);
+static void list_enter(int sm)                    /* SEL on a submenu's row: it opens, on its first row */
+{
+    lst.sub = (uint8_t)sm;
+    lst.sel = lst.top = 0;
+    list_sec = 0;
+    list_build();
+    list_first();
+    list_scroll(1);
+}
+/* HOME in a list: up one (a device list to BLUETOOTH, a submenu to the list it came from, on its row); at the top,
+ * the list closes */
+static void list_back(void)
+{
+    const int bt_was = lst.bt, sub_was = lst.sub;
+    if (bt_was)
+        lst.bt = 0;
+    else if (sub_was)
+        lst.sub = (uint8_t)sm_parent(sub_was);
+    else {
+        lst.open = 0;
+        return;
+    }
+    lst.sel = lst.top = 0;
+    list_sec = 0;
+    list_build();
+    list_first();
+    for (int r = 0; r < lst.n; r++)
+        if (bt_was ? lst.row[r].kind == LK_ACTION && lst.row[r].id == (bt_was == 1 ? A_BT_ADEV : A_BT_DEVICE)
+                   : lst.row[r].kind == LK_MENU && lst.row[r].id == sub_was) {
+            lst.sel = (uint8_t)r;
+            break;
+        }
+    list_scroll(1);
+}
 /* the engines in the picker's order, midi always last: an engine is saved by its number (a new one goes last in
  * synth.h's enum), its place in the picker is here (a new one before midi) */
 static const uint8_t EG_ORDER[NENGINE] = {EG_KNIT, EG_RAYON, EG_JACQUARD, EG_BELLOWS, EG_TARTAN, EG_CANE,
@@ -3928,6 +3972,7 @@ static void list_open(void)
     int a = -1, k;
     lst.open = 1;
     lst.bt = 0;
+    lst.sub = SM_TOP;
     lst.sel = lst.top = 0;
     list_sec = 0;
     ui.pick_engine = proj.trk[sel_trk()].par[TP_ENGINE] % NENGINE;
@@ -3988,7 +4033,7 @@ static void list_change_do(int32_t e)
 {
     int d = e > 0 ? 1 : -1;
     list_build();
-    if (!lst.n)
+    if (!lst.n || lst.row[lst.sel].off)          /* (a row not usable now: nothing to change) */
         return;
     switch (lst.row[lst.sel].kind) {
     case LK_KNOB: {
@@ -4095,9 +4140,6 @@ static void list_change_do(int32_t e)
         case A_SCENE_AT:
             proj.rsv[2] = (uint8_t)(d > 0 ? proj.rsv[2] | SCENES_AT_END : proj.rsv[2] & ~SCENES_AT_END);
             mark_dirty();
-            break;
-        case A_TEMPO:
-            set_tempo_x10(((int)proj.tempo_x10 / 10 + d) * 10);   /* (whole BPM: HOME's KNOB 1 held sets tenths) */
             break;
         case A_LOOP_FREE:
             proj.rsv[2] = (uint8_t)(d > 0 ? proj.rsv[2] | LOOP_FREE : proj.rsv[2] & ~LOOP_FREE);
@@ -4230,7 +4272,8 @@ static void list_change_do(int32_t e)
             break;
         case A_CPU:                              /* (saved at once when stopped: the next start reads it, project.c
                                                   * app_cpu_396) */
-            if ((d > 0) != ((proj.rsv[3] & CPU_396) != 0)) {
+            if (DEBUG_BUILD && (d > 0) != ((proj.rsv[3] & CPU_396) != 0)) {   /* (a debug build's: releases
+                                                  * run at 360 MHz) */
                 proj.rsv[3] = (uint8_t)(d > 0 ? proj.rsv[3] | CPU_396 : proj.rsv[3] & ~CPU_396);
                 mark_dirty();
                 if (!playing() && proj_slot < NPROJ)
@@ -5462,7 +5505,7 @@ static void action_run(int a)
     case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_SCENES_OUT: case A_MIDI_CC: case A_USB_HOST:
     case A_KIT_FILTER:
     case A_CC_IN: case A_OTHER_CH: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
-    case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD: case A_RISE: case A_TAIL: case A_TEMPO:
+    case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD: case A_RISE: case A_TAIL:
     case A_ME_TGT1: case A_ME_SUS1: case A_ME_LOOP1: case A_ME_TGT2: case A_ME_SUS2: case A_ME_LOOP2:
         return;   /* (ALGORITHM sets them; SEL
                                                                                     * leaves the list) */
@@ -5569,8 +5612,19 @@ static void list_sel(void)
         }
     }
 #endif
+    if (lst.row[lst.sel].off) {                      /* (there, but not now: why) */
+        say_no(lst.row[lst.sel].name, lst.row[lst.sel].val);
+        return;
+    }
+    if (lst.row[lst.sel].kind == LK_MENU) {
+        list_enter(lst.row[lst.sel].id);
+        return;
+    }
     if (lst.row[lst.sel].kind == LK_KNOB || (lst.row[lst.sel].kind == LK_PICK && pick_sets(lst.row[lst.sel].id))) {
-        lst.open = 0;                                /* (a setting or a knob: ALGORITHM changed it; SEL is back) */
+        if (lst.sub)                                 /* (in a submenu: SEL goes back up, as HOME) */
+            list_back();
+        else
+            lst.open = 0;                            /* (a setting or a knob: ALGORITHM changed it; SEL is back) */
         return;
     }
     if (lst.row[lst.sel].kind == LK_ACTION && list_key() < 0 && !lst.bt && lst.row[lst.sel].id != A_REMOVE_NOTE)
@@ -6175,19 +6229,6 @@ static void sp_main(void)
     } else if (ui.page == P_ENGINE && !is_aux(trk)) {
         sp_cat("engine ");
         sp_cat(EG_NAME[proj.trk[trk].par[TP_ENGINE] % NENGINE]);
-    } else if (ui.page == P_SETUP) {
-        char t[24];
-        bt_audio_text(t);
-        sp_text("BT audio");
-        sp_cat(" ");
-        sp_text(t);
-        bt_dev_text(t, "on", "off");
-        sp_cat(", ");
-        sp_text("BT MIDI");
-        sp_cat(" ");
-        sp_text(t);
-        sp_cat(", version ");                    /* (its row's: the list's VERSION is a note, the cursor passes it) */
-        sp_cat(APP_VERSION);
 #if FM1B_SD
     } else if (ui.page == P_VOICES) {           /* (draw_voices: its numbers) */
         sp_cat("all tracks ");
@@ -6281,8 +6322,12 @@ static void sp_row(void)
             sp_cat(" ");
             sp_text(v);
         }
-        if (lst.row[i].kind == LK_ACTION)
+        if (lst.row[i].off)
+            sp_cat(", not available");
+        else if (lst.row[i].kind == LK_ACTION)
             sp_cat(", action");
+        else if (lst.row[i].kind == LK_MENU)
+            sp_cat(", menu");
     }
     sp_cat(", ");
     sp_int(at);
@@ -6320,7 +6365,7 @@ static void sp_front(int all)
         return;
 #endif
     } else if (sp_list()) {
-        sp_text(lst.bt ? (lst.bt == 1 ? "Audio devices" : "MIDI devices") : page_name_of(ui.page, sel_trk()));
+        sp_text(list_title());
         sp_cat(" list. ");
         if (lst.bt && lst.row[0].kind == LK_NOTE) {   /* (what to do first) */
             sp_text(lst.row[0].name);
@@ -6527,6 +6572,26 @@ static void speak(void)
 
 #ifdef PLAT_HOST
 static void sp_print(const char *kind, const char *t) { printf("%s\t%s\n", kind, t); }
+static void dump_rows(int sm, int depth)          /* (speak_dump: a list's rows, then its submenus' rows) */
+{
+    uint8_t sub[12];
+    int n = 0;
+    lst.sub = (uint8_t)sm;
+    list_build();
+    list_sec = 0;
+    for (int r = 0; r < lst.n; r++) {
+        if (lst.row[r].kind == LK_HEAD)
+            continue;
+        if (lst.row[r].kind == LK_MENU && n < 12)
+            sub[n++] = lst.row[r].id;
+        lst.sel = (uint8_t)r;
+        sp_n = 0;
+        sp_row();
+        sp_print("ROW", sp_buf);
+    }
+    for (int i = 0; i < n && depth < 3; i++)
+        dump_rows(sub[i], depth + 1);
+}
 static void speak_dump(void)
 {
     static const char *const MSG[][2] = {
@@ -6579,16 +6644,8 @@ static void speak_dump(void)
                 }
             }
             lst.open = 1;
-            list_build();
-            list_sec = 0;
-            for (int r = 0; r < lst.n; r++) {
-                if (lst.row[r].kind == LK_HEAD)
-                    continue;
-                lst.sel = (uint8_t)r;
-                sp_n = 0;
-                sp_row();
-                sp_print("ROW", sp_buf);
-            }
+            dump_rows(SM_TOP, 0);
+            lst.sub = SM_TOP;
             lst.open = 0;
             for (int b = 0; b < NB; b++)
                 if (card_find(b) >= 0) {
