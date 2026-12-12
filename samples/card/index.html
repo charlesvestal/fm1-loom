@@ -1,0 +1,2063 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0
+     The card build's samples page: the WAVs in the m-card's /samples folder over USB (Chrome or Edge, Web MIDI), through
+     fm1-base's card files (web/fm1files.js, inlined at LIB by tools/make_pages.py with web/fm1ports.js): browse the
+     folders, add files (a WAV as it is, any other sound the browser can read as a 16-bit WAV), delete, make folders.
+     LOOM-8 looks at the card again a second after the last change (app/lcard.c lcard_fixed_tick), so new files are on
+     the sample knob without a restart. docs/card/FRESH.md -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card samples · LOOM-8</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+  :root { --ground: #f4f3f1; --ink: #1c1c20; --muted: #5f5f67; --rule: #dcdbd8; --card: #fff; --accent: #c8306f; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --ground: #000; --ink: #ebebee; --muted: #a2a2aa; --rule: #2e2e34; --card: #141418; --accent: #ff5caa; color-scheme: dark; }
+  }
+  :root[data-theme="dark"] { --ground: #000; --ink: #ebebee; --muted: #a2a2aa; --rule: #2e2e34; --card: #141418; --accent: #ff5caa; color-scheme: dark; }
+  body { background: var(--ground); color: var(--ink); margin: 0; padding-inline: 16px; padding-block: 32px 64px;
+         font: 400 17px/1.6 "Barlow", "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 42rem; margin: 0 auto; }
+  h1 { font: 700 2.4rem/1.1 "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0 0 .6rem; }
+  h2 { font: 700 1.3rem "Barlow Semi Condensed", "Barlow", sans-serif; margin: 2rem 0 .5rem; }
+  p { margin: 0 0 .8rem; }
+  .small { font-size: 15px; color: var(--muted); }
+  button, .button { font: 600 15px "Barlow", sans-serif; color: var(--ink); background: var(--card); border: 1px solid var(--rule);
+                    border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, .drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+  .status { border: 1px solid var(--rule); background: var(--card); border-radius: 12px; padding: 10px 14px; margin: 0 0 16px; }
+  .crumbs { font-weight: 600; margin: 0 0 8px; }
+  .crumbs button { border: 0; background: none; padding: 0 2px; color: var(--accent); }
+  ul.files { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); }
+  ul.files li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--rule); }
+  ul.files li:first-child { border-top: 0; }
+  ul.files .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  ul.files .name button { border: 0; background: none; padding: 0; color: var(--ink); text-align: left; font-weight: 600; }
+  ul.files .size { color: var(--muted); font-size: 15px; white-space: nowrap; }
+  ul.files .empty { color: var(--muted); }
+  .drop { border: 2px dashed var(--rule); border-radius: 12px; padding: 14px; text-align: center; margin: 12px 0; }
+  .drop.over { border-color: var(--accent); }
+  progress { width: 100%; height: 10px; }
+  code { font-size: 15px; }
+</style>
+<style>
+:root { --panel-lit: #e6b432; --panel-lit-ink: #18120e; --panel-lit-white: #f0d58a; --panel-lit-black: #46aaa0;
+        --panel-dim: #6b5a2e; --panel-dim-white: #e4d8b4; --panel-dim-black: #8fbdb7; }   /* (the FM-1's lights: fm1panel.js; as app/web/emu) */
+:root { --ground: #f4f3f1; --bg: #f4f3f1; --card: #ffffff; --panel: #ffffff; --now: #e8e7e4; --rule: #dcdbd8; --line: #dcdbd8; --muted: #5f5f67; --dim: #5f5f67; --ink: #1c1c20; --fg: #1c1c20; --accent: #b0285f; --on-accent: #ffffff; --keytext: #ffffff; --teal: #2a7a72; --bad: #b3261e; --red: #b3261e; --focus: #2f5f9a; --wave: #9a9aa2; --key: #1c1c20; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ground: #000000; --bg: #000000; --card: #141418; --panel: #141418; --now: #26262c; --rule: #2e2e34; --line: #2e2e34; --muted: #a2a2aa; --dim: #a2a2aa; --ink: #ebebee; --fg: #ebebee; --accent: #ff5caa; --on-accent: #1a0010; --keytext: #1a0010; --teal: #46aaa0; --bad: #ff8a80; --red: #ff8a80; --focus: #8fb4e0; --wave: #5a5a62; --key: #ebebee; color-scheme: dark; } }
+:root[data-theme="dark"] { --ground: #000000; --bg: #000000; --card: #141418; --panel: #141418; --now: #26262c; --rule: #2e2e34; --line: #2e2e34; --muted: #a2a2aa; --dim: #a2a2aa; --ink: #ebebee; --fg: #ebebee; --accent: #ff5caa; --on-accent: #1a0010; --keytext: #1a0010; --teal: #46aaa0; --bad: #ff8a80; --red: #ff8a80; --focus: #8fb4e0; --wave: #5a5a62; --key: #ebebee; color-scheme: dark; }
+.lm-top { max-width: 64rem; margin: 0 auto 28px; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.4rem;
+          padding: 14px 0 12px; border-bottom: 1px solid var(--rule); font: 600 1rem/1.4 "Barlow", "Helvetica Neue", Arial, sans-serif; }
+.lm-top .lm-brand { display: inline-flex; align-items: center; gap: .55rem; color: var(--ink); text-decoration: none;
+                    font: 700 1.35rem/1 "Barlow Semi Condensed", "Barlow", sans-serif; letter-spacing: .02em; }
+.lm-top .lm-threads { display: inline-flex; gap: 3px; }
+.lm-top .lm-threads i { width: 4px; height: 18px; border-radius: 2px; }
+.lm-top nav { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; margin-left: auto; }
+.lm-top nav a { color: var(--muted); text-decoration: none; padding: 2px 0; border-bottom: 2px solid transparent; }
+.lm-top nav a:hover, .lm-top nav a:focus-visible { color: var(--ink); }
+.lm-top nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+@media (max-width: 520px) { .lm-top nav { margin-left: 0; width: 100%; } }
+</style></head>
+<body><header class="lm-top"><a class="lm-brand" href="../../"><span class="lm-threads" aria-hidden="true"><i style="background:#e6b432"></i><i style="background:#d66030"></i><i style="background:#a0aa46"></i><i style="background:#46aaa0"></i><i style="background:#6e96c8"></i><i style="background:#b46e96"></i><i style="background:#d2aa78"></i><i style="background:#96be96"></i></span>LOOM-8</a><nav aria-label="LOOM-8"><a href="../../emu/">Try it</a><a href="../../manual/">Manual</a><a href="../../install/">Install</a><a href="../../samples/" aria-current="page">Samples</a><a href="../../presets/">Presets</a><a href="../../backup/">Backup</a><a href="../../export/">Export</a><a href="https://github.com/charlesvestal/fm1-loom">Source</a></nav></header>
+<main>
+  <h1>Card samples</h1>
+  <p>Put sounds on the card for LOOM-8 SD, ready to play. Long sounds are packed into
+    <code>.csp</code> files, which are 4-bit and a quarter of the size. The FM-1 plays long sounds this way anyway, so a
+    packed file plays the moment you pick it. Short sounds, up to about a quarter of a second, stay as WAVs and play at
+    full quality. LOOM-8's sample knob and SEL browser list both kinds of file in the <code>samples</code> folder and
+    the folders inside it, sorted by name.</p>
+  <p class="small">Use Chrome or Edge. Keep your original files on your computer, because a <code>.csp</code> file plays
+    only on the FM-1. For the standard LOOM-8, without a card, add samples on <a href="../">the samples page</a>.</p>
+  <div class="status" role="status" aria-live="polite" id="status">Not connected.</div>
+  <div class="bar">
+    <button class="main" id="drive">Choose the card's top folder…</button>
+    <button id="connect">Connect over USB</button>
+  </div>
+  <p class="small">Copying to the card's drive is the fast way. Start the FM-1 in the m-card's drive mode, put the card
+    in a card reader, or plug in the USB drive LOOM-8 SD reads. Then choose the card's top folder, the one with
+    <code>FM1</code> and <code>samples</code> in it. When you're done, eject the drive and turn the FM-1 off and on into
+    LOOM-8, or put the USB drive back on the FM-1.</p>
+  <p class="small">Copying over USB with LOOM-8 running is slow, about 20 KB a second, so use it for a few sounds. Stop
+    playback while you copy.</p>
+
+  <section aria-labelledby="h-listen">
+    <h2 id="h-listen">Listen</h2>
+    <p class="small">Hear a sound the way the FM-1 will play it before you copy it. Choose a sound, then play the original
+      and the packed version one after the other.</p>
+    <div class="bar">
+      <label class="button" for="listenpick">Choose a sound…</label>
+      <input type="file" id="listenpick" accept=".wav,audio/*" hidden>
+      <button id="playorig" disabled>Play the original</button>
+      <button id="playpack" disabled>Play it packed</button>
+      <button id="stop" disabled>Stop</button>
+    </div>
+    <p id="listenmsg" class="small" aria-live="polite"></p>
+  </section>
+
+  <section id="browser" hidden aria-labelledby="h-files">
+    <h2 id="h-files">Files</h2>
+    <nav class="crumbs" aria-label="Folder" id="crumbs"></nav>
+    <ul class="files" id="list" aria-label="Files and folders"></ul>
+    <div class="drop" id="drop">
+      <p>Drop sound files or folders here, or</p>
+      <div class="bar" style="justify-content:center">
+        <label class="button" for="pick">Add files…</label>
+        <input type="file" id="pick" multiple accept=".wav,audio/*" hidden>
+        <label class="button" for="pickdir">Add a folder…</label>
+        <input type="file" id="pickdir" webkitdirectory hidden>
+        <button id="mkdir">New folder…</button>
+      </div>
+      <p class="small">You can add WAVs (8, 16, 24 or 32-bit, or float, mono or stereo, at any sample rate) and any other
+        sound your browser can read, such as MP3, AIFF, FLAC or M4A. Long sounds are packed, and short ones are saved as
+        WAVs. A folder keeps the folders inside it, and LOOM-8 lists sounds up to seven folders deep. Before copying, the
+        page tells you what it will copy, pack and replace.</p>
+    </div>
+    <div class="bar">
+      <button id="packhere">Pack long WAVs here…</button>
+      <span class="small">This packs the long WAVs already in this folder and the folders inside it, such as ones you
+        copied in the Finder, and deletes the original WAVs.</span>
+    </div>
+    <h2 id="h-inst">Instruments</h2>
+    <p class="small">Add multisampled instruments for the multi engine: a folder with <code>.sfz</code> files and their
+      samples, or an <code>.sf2</code> SoundFont. Each one goes into a folder of its own here, as one <code>.sfz</code>
+      and its samples, packed. Layers that are meant to sound together, such as microphone or amp mixes, are mixed into
+      one sample, so a note needs one voice.</p>
+    <div class="bar">
+      <label class="button" for="sfzpick">Add an SFZ folder…</label>
+      <input type="file" id="sfzpick" webkitdirectory hidden>
+      <label class="button" for="sf2pick">Add an SF2 file…</label>
+      <input type="file" id="sf2pick" accept=".sf2" hidden>
+    </div>
+    <p class="small">
+      <label><input type="checkbox" id="inmono" checked> Mono, so twice as many notes play at once</label><br>
+      <label><input type="checkbox" id="intrim"> Start each sample where it sounds, skipping silence the file leaves in</label>
+    </p>
+    <fieldset id="inchoose" hidden>
+      <legend id="inwhat"></legend>
+      <div class="bar"><button id="inall">Select all</button><button id="innone">Select none</button></div>
+      <ul class="files" id="inlist" aria-labelledby="inwhat"></ul>
+      <div class="bar" style="margin-top:12px"><button class="main" id="incopy">Copy the selected instruments</button>
+        <button id="incancel">Cancel</button></div>
+    </fieldset>
+    <progress id="progress" max="100" value="0" hidden aria-label="Copy progress"></progress>
+    <p id="copying" aria-live="polite"></p>
+  </section>
+</main>
+<script type="module">
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (C) 2026 Charles Vestal
+// Copyright (C) 2026 Chris Farrell (the FM-1's usual port names, and other ports asked only once allowed: from
+//   fm-static, github.com/seajaysec/fm-static, by his permission under MPL-2.0: seajaysec/fm-static#1)
+//
+// Finding FM-1s on Web MIDI, one copy for every page: fm1-base's installer (through fm1ota.js) and backup page, and
+// the FM-1 Screen Reader's page (fm1-reader web/reader.js). fm1-reader keeps a copy of this file, made and checked by
+// its tools/sync_announce.sh: change it here.
+//
+// A port is asked who it is in one of two ways:
+//  - The screen reader's HELLO (fm1-reader PROTOCOL.md): F0 7D 53 52 01 01 F7. 7D is the ID for non-commercial use,
+//    which other gear ignores, so a HELLO goes to every port, ASK_TRIES times while the port stays plugged in. Every
+//    firmware on fm1-base answers it (device/announce.c) with its name and the link to its words file, whatever its
+//    port is called. M-VAVE's firmware and the update loader don't.
+//  - The update protocol's identity query (fm1ota.js handshake): M-VAVE's own SysEx, which the stock firmware and the
+//    loader answer too. It goes only to an askable port: one with a usual name (PORT_NAMES), one the user picked, or
+//    one that answered a HELLO.
+// A HELLO answer is told from the HELLO itself by the name in it: a loopback (macOS's IAC bus, a DAW's MIDI through)
+// sends the HELLO back as it went out, with no name.
+
+// port names asked without being picked (any case, part of the name). "FM1": the Open firmware's "FM1 Community"
+// The FM-1 firmwares of the family name their own port after themselves (an FM-1 running one shows as that name alone):
+// "optimist", "sloop", "melodee", "loom-8" / "loom8", as tools/fm1ports.py asks them too.
+const PORT_NAMES = ["fm-1", "fm1", "felucca", "ota", "composite", "sinco", "usb-midi", "optimist", "sloop", "melodee", "loom-8", "loom8"];
+function usualName(name, names = PORT_NAMES) {
+  const n = (name || "").toLowerCase();
+  return names.some((p) => n.includes(p));
+}
+
+// never a Bluetooth MIDI port: an FM-1 paired over Bluetooth shows one beside its USB port, an install or a backup over
+// it is not offered, and it answers nothing asked of it. bluetooth = true: a list the user picks from by hand (the mirror
+// page's two drop-downs) keeps them, after the others
+const IS_BLUETOOTH = (name) => /bluetooth/i.test(name || "");
+const livePorts = (map, bluetooth = false) => {
+  const live = [...map.values()].filter((p) => p.state !== "disconnected" && (bluetooth || !IS_BLUETOOTH(p.name)));
+  return bluetooth ? [...live.filter((p) => !IS_BLUETOOTH(p.name)), ...live.filter((p) => IS_BLUETOOTH(p.name))] : live;
+};
+
+// an input's output: the one with its name; else the only one with its name but for a number at the end (Windows
+// numbers each port); else the only output there is. null: none. A Bluetooth input (picked by hand) looks among the
+// Bluetooth outputs too
+function outputFor(access, input) {
+  const outs = livePorts(access.outputs, IS_BLUETOOTH(input.name));
+  const bare = (s) => (s || "").replace(/\s+\d+$/, "");
+  const same = outs.filter((o) => bare(o.name) === bare(input.name));
+  return outs.find((o) => o.name === input.name) || (same.length === 1 ? same[0] : null) ||
+    (outs.length === 1 ? outs[0] : null);
+}
+
+// every plugged-in input that has an output: [{ name, input, output }]
+function pairs(access) {
+  return livePorts(access.inputs).map((input) => ({ name: input.name || "", input, output: outputFor(access, input) }))
+    .filter((p) => p.output);
+}
+
+// ---------------------------------------------------------------- the screen reader's HELLO (fm1-reader PROTOCOL.md)
+const SR = [0x7D, 0x53, 0x52];
+const SR_HELLO = 1, SR_BYE = 2, SR_WHERE = 3, SR_SAY = 16, SR_VER = 1;
+const ASK_TRIES = 3;
+const srFrame = (cmd, ...args) => [0xF0, ...SR, cmd, ...args, 0xF7];
+const isSr = (d) => !!d && d[0] === 0xF0 && d[1] === SR[0] && d[2] === SR[1] && d[3] === SR[2];
+
+// a HELLO answer -> { name, words } (words: the https link to its words file, or ""), or null when it is none: a
+// HELLO sent back by a loopback has no name
+function srHello(d) {
+  if (!isSr(d) || d[4] !== SR_HELLO || d[d.length - 1] !== 0xF7) return null;
+  const [name = "", words = ""] = String.fromCharCode(...Array.from(d.slice(6, d.length - 1)).filter((b) => b < 128))
+    .split("\0");
+  if (!name) return null;
+  return { name, words: /^https:\/\/[^\s"']+\.json$/.test(words) ? words : "" };
+}
+
+// which outputs a HELLO goes to now: every output ASK_TRIES times after it appears, then only the ones that answered
+// (a reader keeps those listening). Other gear on the computer gets three short SysEx it ignores, not one every two
+// seconds. forget(id) when a port is unplugged or lost: it is asked again
+class Asking {
+  constructor(tries = ASK_TRIES) { this.tries = tries; this.n = new Map(); }
+  due(output, answered = false) {
+    const k = this.n.get(output.id) || 0;
+    if (!answered && k >= this.tries) return false;
+    this.n.set(output.id, k + 1);
+    return true;
+  }
+  forget(id) { this.n.delete(id); }
+  clear() { this.n.clear(); }
+}
+
+// one search: the port pairs that answer a HELLO -> [{ name, firmware, words, input, output }] (firmware: the name
+// and version it gives, e.g. "X0X 1.1"). Asks up to `tries` times, `ms` apart, stopping when every port has answered;
+// skip(name): ports not to ask. No BYE after it: a device stops by itself 5 s after the last HELLO, and a BYE would
+// also stop a reader page that is listening to it
+async function askAll(access, { ms = 500, tries = ASK_TRIES, skip = () => false } = {}) {
+  const ps = pairs(access).filter((p) => !skip(p.name));
+  const got = new Map();
+  const ears = ps.map((p) => [p, (e) => {
+    const h = srHello(e.data);
+    if (h && !got.has(p.input)) got.set(p.input, { name: p.name, firmware: h.name, words: h.words, input: p.input, output: p.output });
+  }]);
+  for (const [p, f] of ears) {
+    try { await p.input.open(); } catch (_) { /* taken: it answers nothing */ }
+    p.input.addEventListener("midimessage", f);
+  }
+  try {
+    for (let t = 0; t < tries && got.size < ps.length; t++) {
+      const sent = new Set();
+      for (const p of ps) {
+        if (got.has(p.input) || sent.has(p.output)) continue;
+        sent.add(p.output);
+        try { p.output.send(srFrame(SR_HELLO, SR_VER)); } catch (_) { /* unplugged */ }
+      }
+      await new Promise((r) => setTimeout(r, ms));
+    }
+  } finally {
+    for (const [p, f] of ears) p.input.removeEventListener("midimessage", f);
+  }
+  return [...got.values()];
+}
+
+const { CardFiles, CardError, PortLink, findCard, DriveFiles, chooseDrive } = (() => {
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (C) 2026 Charles Vestal
+//
+// The files on an FM-1's microSD card over WebMIDI: any fm1-base firmware built with card_files = true (device/files.c;
+// tools/fm1_files.py is the same for Python). One request at a time in the update protocol's framing, each answered with
+// its cmd; a file written goes to NAME.part, is checked (its size and CRC-32 as the FM-1 reads them) and then renamed.
+//   const card = await findCard(midi);       // the first FM-1 that answers, or null
+//   await card.sync([{ name, data }], "/FM1/X/FACTORY", (name, i, n) => ...);   // what is missing or different
+//   card.close();
+// or new CardFiles(link) on a link a page has already (send(bytes), read(ms) -> a SysEx message or null: the backup
+// page's).
+// The same calls on a drive plugged into this computer (the card in a card reader, the m-card in its drive mode, the USB
+// drive an fm1-base firmware reads with usb_drive = true): DriveFiles, in Chrome and Edge (the File System Access API)
+//   const card = await chooseDrive();        // the user picks the drive's top folder: a DriveFiles, or null
+
+
+// the update protocol's framing and zlib's CRC-32, its own (a page may inline this file alone, in a function)
+function cfFrame(cmd, body) {
+  let s = 0;
+  for (const b of body) s += b;
+  const m = [0x00, 0x59, cmd, body.length & 0xFF, body.length >> 8, 0, ...body, ~s & 0xFF], out = [0xF0];
+  let acc = 0, nb = 0;
+  for (const b of m) {
+    acc |= b << nb; nb += 8;
+    while (nb >= 7) { out.push(acc & 0x7F); acc >>= 7; nb -= 7; }
+  }
+  if (nb) out.push(acc & 0x7F);
+  out.push(0xF7);
+  return out;
+}
+function cfParse(pkt) {
+  if (pkt[0] !== 0xF0 || pkt[pkt.length - 1] !== 0xF7) return null;
+  const u = [];
+  let acc = 0, nb = 0;
+  for (let i = 1; i < pkt.length - 1; i++) {
+    acc |= (pkt[i] & 0x7F) << nb; nb += 7;
+    if (nb >= 8) { u.push(acc & 0xFF); acc >>= 8; nb -= 8; }
+  }
+  if (u.length < 7 || u[0] !== 0 || u[1] !== 0x59) return null;
+  const n = u[3] | (u[4] << 8) | (u[5] << 16);
+  if (u.length !== 7 + n) return null;
+  let s = 0;
+  for (let i = 6; i < 6 + n; i++) s += u[i];
+  return (~s & 0xFF) === u[6 + n] ? { cmd: u[2], body: u.slice(6, 6 + n) } : null;
+}
+function cfCrc32(d) {
+  let c = 0xFFFFFFFF;
+  for (const b of d) {
+    c ^= b;
+    for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1;
+  }
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+const STAT_WAIT = 300000;                     // (a stat's CRC: ~1.5 s a MB on the card; a 100 MB file ~150 s)
+const CF = { LIST: 0x70, STAT: 0x71, READ: 0x72, WRITE: 0x73, DELETE: 0x74, RENAME: 0x75, MKDIR: 0x76 };
+const CF_E = { CARD: 1, NONE: 2, IO: 3, BAD: 4, OFFSET: 5, EXISTS: 6 };
+const WHY = { 1: "There's no card in the FM-1.", 2: "No such file or folder on the card.",
+              3: "The FM-1 couldn't read or write its card.", 4: "The FM-1 didn't understand the request.",
+              5: "A piece went missing.", 6: "A file or folder is in the way on the card." };
+const WRITE_MAX = 500;
+// a request's body, at most: the FM-1 takes a SysEx of up to 648 bytes (felucca-bsp usb.c FELUCCA_SX_IN, an M-UPGRADE
+// frame), 7-bit packed with 7 bytes of framing, so 640 * 7 / 8 - 7 = 553; 540 with room to spare. A longer one is
+// dropped without an answer (a long path's 500-byte writes timed out, 2026-12-07)
+const BODY_MAX = 540;
+const enc = new TextEncoder(), dec = new TextDecoder();
+const z = (path) => [...enc.encode(path), 0];
+const le32 = (v) => [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF];
+const rd32 = (b, o) => (b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24) >>> 0;
+
+class CardError extends Error {
+  constructor(status, msg) { super(msg); this.status = status; }
+}
+
+// a Web MIDI port pair as a link: send(bytes), read(ms) -> the next SysEx message or null
+class PortLink {
+  constructor(input, output) {
+    this.input = input; this.output = output; this.q = []; this.waiting = null;
+    input.onmidimessage = (ev) => {
+      if (ev.data[0] !== 0xF0) return;
+      if (this.waiting) { const w = this.waiting; this.waiting = null; w([...ev.data]); } else this.q.push([...ev.data]);
+    };
+  }
+  send(d) { this.output.send(d); }
+  read(ms) {
+    if (this.q.length) return Promise.resolve(this.q.shift());
+    return new Promise((resolve) => {
+      const t = setTimeout(() => { this.waiting = null; resolve(null); }, Math.max(0, ms));
+      this.waiting = (d) => { clearTimeout(t); resolve(d); };
+    });
+  }
+  close() { this.input.onmidimessage = null; }
+}
+
+class CardFiles {
+  constructor(link, timeout = 3000) { this.link = link; this.timeout = timeout; }
+  close() { if (this.link.close) this.link.close(); }
+
+  // one request -> its answer's body (status first); sent again once when no answer comes. A stat reads the whole
+  // file for its CRC (~1.5 s a MB): it waits STAT_WAIT and is never sent again, so no second stat holds up the
+  // requests after it (a rename sent twice behind one deleted the file it had just made). wait: how long to wait for
+  // the answer instead (findCard's probe: a firmware without card files never answers it)
+  async ask(cmd, body, wait) {
+    if (body.length > BODY_MAX) throw new CardError(CF_E.BAD, "The request is too long for the FM-1.");
+    const sent = cfFrame(cmd, body), echo = (p) => p.length === sent.length && p.every((b, i) => b === sent[i]);
+    if (this.link.q) this.link.q.length = 0;   // (an earlier request's late answer: never taken for this one's)
+    const once = cmd === CF.STAT;
+    for (let t = 0; t < (once ? 1 : 2); t++) {
+      this.link.send(sent);
+      for (const end = Date.now() + (wait ?? (once ? Math.max(this.timeout, STAT_WAIT) : this.timeout)); Date.now() < end;) {
+        const p = await this.link.read(end - Date.now());
+        if (!p) break;
+        if (echo(p)) continue;                // (a loopback port, macOS's IAC Driver say: the request itself, not an answer)
+        const f = cfParse(p);
+        if (f && f.cmd === cmd && f.body.length) return f.body;
+      }
+    }
+    throw new CardError(-1, "The FM-1 doesn't answer. Its firmware may not have card files.");
+  }
+  ok(a) {
+    if (a[0]) throw new CardError(a[0], WHY[a[0]] || `The card answered ${a[0]}.`);
+    return a;
+  }
+  async ls(path = "/") {                      // [{ name, folder, size, date }]
+    const out = [];
+    for (let skip = 0; ;) {
+      const a = this.ok(await this.ask(CF.LIST, [skip & 0xFF, skip >> 8, ...z(path)]));
+      let k = 3;
+      while (k + 9 < a.length) {
+        const end = a.indexOf(0, k + 9);
+        out.push({ name: dec.decode(Uint8Array.from(a.slice(k + 9, end))), folder: !!(a[k] & 1), size: rd32(a, k + 1), date: rd32(a, k + 5) });
+        k = end + 1;
+      }
+      const next = a[1] | a[2] << 8;
+      if (next === 0xFFFF) return out;
+      skip = next;
+    }
+  }
+  async stat(path) {                          // { folder, size, date, crc }, or null when it is not there
+    const a = await this.ask(CF.STAT, z(path));   // (the CRC always: the FM-1 reads the file for it)
+    if (a[0] === CF_E.NONE) return null;
+    this.ok(a);
+    return { folder: !!(a[1] & 1), size: rd32(a, 2), date: rd32(a, 6), crc: rd32(a, 10) };
+  }
+  async read(path, onPart) {
+    const st = await this.stat(path);
+    if (!st || st.folder) throw new CardError(CF_E.NONE, WHY[2]);
+    const out = new Uint8Array(st.size);
+    let at = 0;
+    for (;;) {
+      const a = this.ok(await this.ask(CF.READ, [...le32(at), ...z(path)]));
+      if (rd32(a, 1) !== at || at + a.length - 5 > st.size) throw new CardError(-1, WHY[5]);
+      out.set(a.slice(5), at);
+      at += a.length - 5;
+      if (onPart) onPart(at, st.size);
+      if (a.length - 5 < 120) break;
+    }
+    if (at !== st.size || cfCrc32(out) !== st.crc) throw new CardError(-1, "The file arrived damaged. Try again.");
+    return out;
+  }
+  async write(path, data, onPart) {
+    const part = enc.encode(path + ".part");
+    const room = Math.min(WRITE_MAX, BODY_MAX - 5 - part.length);   // (a long path: shorter pieces)
+    if (part.length > 250 || room < 64) throw new CardError(CF_E.BAD, "The file's name and folders are too long.");
+    for (let off = 0; ;) {
+      const chunk = data.subarray(off, off + room);
+      const a = await this.ask(CF.WRITE, [...le32(off), part.length, ...part, ...chunk]);
+      if (!(a[0] === CF_E.OFFSET && a.length >= 5 && rd32(a, 1) === off + chunk.length)) this.ok(a);   // (an answer lost: written)
+      off += chunk.length;
+      if (onPart) onPart(off, data.length);
+      if (off >= data.length) break;
+    }
+    const st = await this.stat(path + ".part");
+    if (!st || st.size !== data.length || st.crc !== cfCrc32(data)) throw new CardError(-1, "The file on the card isn't what was sent. Try again.");
+    await this.rename(path + ".part", path);
+  }
+  async delete(path) { this.ok(await this.ask(CF.DELETE, z(path))); }
+  async rename(from, to) { this.ok(await this.ask(CF.RENAME, [...z(from), ...z(to)])); }
+  async mkdir(path) { this.ok(await this.ask(CF.MKDIR, z(path))); }
+  // files [{ name, data }] into the card's folder when missing or different -> the names written
+  async sync(files, folder, onFile) {
+    await this.mkdir(folder);
+    const done = [];
+    for (let i = 0; i < files.length; i++) {
+      const { name, data } = files[i], path = folder.replace(/\/$/, "") + "/" + name;
+      if (onFile) onFile(name, i, files.length);
+      const st = await this.stat(path, true);
+      if (st && !st.folder && st.size === data.length && st.crc === cfCrc32(data)) continue;
+      await this.write(path, data);
+      done.push(name);
+    }
+    return done;
+  }
+}
+
+// a drive on this computer, with CardFiles' calls. root: a FileSystemDirectoryHandle, the drive's top folder; top: a
+// folder name the user may have picked instead of the drive's top (paths starting with it then start inside it, as
+// "/samples/x.wav" in the samples folder itself). stat's CRC is read only when asked for (crc true): a drive's files
+// are read whole for it. Writes are the browser's own: a swap file, in place when closed
+const fatDate = (ms) => {                     // (CardFiles' dates: FAT, date << 16 | time)
+  const d = new Date(ms);
+  return ((d.getFullYear() - 1980) << 25 | (d.getMonth() + 1) << 21 | d.getDate() << 16 |
+          d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1) >>> 0;
+};
+class DriveFiles {
+  constructor(root, top = "") { this.root = root; this.inside = !!top && root.name.toLowerCase() === top.toLowerCase(); this.top = top; }
+  close() {}
+  async dir(path, create) {
+    let d = this.root;
+    const parts = path.split("/").filter(Boolean);
+    if (this.inside && parts[0] && parts[0].toLowerCase() === this.top.toLowerCase()) parts.shift();
+    try {
+      for (const p of parts) d = await d.getDirectoryHandle(p, { create });
+    } catch (e) {
+      throw new CardError(e && e.name === "NotFoundError" ? CF_E.NONE : CF_E.IO, e && e.name === "NotFoundError" ? WHY[2] : `The drive: ${e.message || e}`);
+    }
+    return d;
+  }
+  split(path) { const i = path.lastIndexOf("/"); return [path.slice(0, i), path.slice(i + 1)]; }
+  async file(path, create) {
+    const [at, n] = this.split(path), d = await this.dir(at, create);
+    try { return await d.getFileHandle(n, { create }); }
+    catch (e) { throw new CardError(CF_E.NONE, WHY[2]); }
+  }
+  async ls(path = "/") {
+    const out = [];
+    for await (const [name, h] of (await this.dir(path, false)).entries()) {
+      if (h.kind === "directory") { out.push({ name, folder: true, size: 0, date: 0 }); continue; }
+      const f = await h.getFile();
+      out.push({ name, folder: false, size: f.size, date: fatDate(f.lastModified) });
+    }
+    return out;
+  }
+  async stat(path, crc = false) {
+    const [at, n] = this.split(path);
+    let d;
+    try { d = await this.dir(at, false); } catch (_) { return null; }
+    if (!n) return { folder: true, size: 0, date: 0, crc: 0 };
+    try {
+      const f = await (await d.getFileHandle(n)).getFile();
+      return { folder: false, size: f.size, date: fatDate(f.lastModified), crc: crc ? cfCrc32(new Uint8Array(await f.arrayBuffer())) : undefined };
+    } catch (_) {}
+    try { await d.getDirectoryHandle(n); return { folder: true, size: 0, date: 0, crc: 0 }; } catch (_) { return null; }
+  }
+  async read(path, onPart) {
+    const f = await (await this.file(path, false)).getFile(), out = new Uint8Array(await f.arrayBuffer());
+    if (onPart) onPart(out.length, out.length);
+    return out;
+  }
+  async write(path, data, onPart) {
+    const w = await (await this.file(path, true)).createWritable();
+    await w.write(data);
+    await w.close();
+    if (onPart) onPart(data.length, data.length);
+  }
+  async delete(path) {
+    const [at, n] = this.split(path);
+    try { await (await this.dir(at, false)).removeEntry(n, { recursive: true }); }
+    catch (e) { throw e instanceof CardError ? e : new CardError(CF_E.NONE, WHY[2]); }
+  }
+  async rename(from, to) {                    // (a file: copied, then the old one deleted)
+    await this.write(to, await this.read(from));
+    await this.delete(from);
+  }
+  async mkdir(path) { await this.dir(path, true); }
+}
+DriveFiles.prototype.sync = CardFiles.prototype.sync;
+
+// the user picks a drive's top folder (a user's click must lead here): a DriveFiles, null when they cancelled, or
+// a CardError when the browser can't (no File System Access: not Chrome or Edge). id: the picker remembers where it was
+async function chooseDrive(top = "", id = "fm1-card") {
+  if (!globalThis.showDirectoryPicker) throw new CardError(-2, "This browser can't write to a drive. Use Chrome or Edge.");
+  try { return new DriveFiles(await globalThis.showDirectoryPicker({ id, mode: "readwrite" }), top); }
+  catch (e) { if (e && e.name === "AbortError") return null; throw new CardError(CF_E.IO, `The drive: ${e.message || e}`); }
+}
+
+// the first FM-1 among midi's ports that answers a card request (a stat of "/"): a CardFiles, or null. want(name) picks
+// ports by name (all by default)
+async function findCard(midi, want = () => true, timeout = 600) {
+  const ps = pairs(midi).filter((p) => !IS_BLUETOOTH(p.name) && want(p.name));
+  for (const p of [...ps.filter((p) => usualName(p.name)), ...ps.filter((p) => !usualName(p.name))]) {   // (FM-1's names first)
+    try { await p.input.open(); await p.output.open(); } catch (_) { continue; }
+    const c = new CardFiles(new PortLink(p.input, p.output), timeout);
+    try {
+      const a = await c.ask(CF.STAT, z("/"), timeout);   // (the root: no CRC to read, so no long stat wait)
+      if (a[0] > CF_E.EXISTS) throw new Error("not a card's answer");   // (any status of the card's: the FM-1, a card in or not)
+      c.timeout = 3000;
+      return c;
+    } catch (e) { c.close(); }
+  }
+  return null;
+}
+
+return { CardFiles, CardError, PortLink, findCard, DriveFiles, chooseDrive };
+})();
+
+// SPDX-License-Identifier: MPL-2.0
+// fm1-base's packed card file (CSP1, cdd.h's 4-bit DPCM: base/lib/cards card.c cs_pack_begin / cs_pack_step, dd4enc.c) made in
+// the browser, so a long sample goes to the card packed and the FM-1 plays it at once (no packing on the device). The
+// same as the FM-1's, byte for byte (tests/host/csp_test.mjs checks it against tools/pack_csp.c's encoder):
+//   parseWav(bytes)       the WAV as card.c cs_wav_parse reads it: { ch, rate, frames, fmt, data, bpf, root, ls, le,
+//                         ncut, cut } or null (not one the FM-1 plays)
+//   int16Frames(b, w)     its frames as int16, channels interleaved (card.c cs_conv)
+//   packCsp(bytes)        the CSP1 file (Uint8Array), or null (a second argument, the old format's table, not read)
+//   packFrames(x, w)      int16 frames packed as a CSP1 file: w { ch, rate, frames, root, ls, le }
+//   unpackCsp(bytes)      a CSP1 file decoded as the FM-1 plays it (card.c dd_sector): { rate, ch, x: Int16Array } or null
+
+const CS_U8 = 1, CS_S16 = 2, CS_S24 = 3, CS_S32 = 4, CS_F32 = 5;
+const CS_NCUT = 32, CS_CUT_MIN = 64, CSP_DD4 = 3;
+const fpsOf = (ch) => (ch === 1 ? 896 : 448);        // (cstream.h CS_DD4_FPS: frames a sector)
+const le16 = (b, o) => b[o] | (b[o + 1] << 8);
+const le32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+const tag = (b, o) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
+
+// the slice points from cue markers (card.c cuts_from): slice 1 at the start, then one from each marker inside the
+// sample, each slice CS_CUT_MIN frames or more; each start as a 16-bit fraction of the frames, low byte first
+function cutsFrom(frames, cues) {
+  const q = cues.slice().sort((a, b) => a - b), cut = new Uint8Array(2 * CS_NCUT);
+  let last = 0, k = 1;
+  for (const f of q) {
+    if (k >= CS_NCUT) break;
+    if (f < last + CS_CUT_MIN || f + CS_CUT_MIN > frames) continue;
+    let r = f, v = 0;
+    for (let b = 0; b < 16; b++) {                   // (f * 65536 / frames, a bit at a time, as the FM-1)
+      r *= 2;
+      v *= 2;
+      if (r >= frames) { r -= frames; v |= 1; }
+    }
+    cut[2 * k] = v & 0xFF;
+    cut[2 * k + 1] = v >> 8;
+    last = f;
+    k++;
+  }
+  return { ncut: k >= 2 ? k : 0, cut };
+}
+
+// size: the whole file's bytes when b is only its start (a plan read from headers: the data chunk's length kept)
+function parseWav(b, size = b.length) {
+  if (b.length < 12 || tag(b, 0) !== "RIFF" || tag(b, 8) !== "WAVE") return null;
+  const w = { ch: 0, rate: 0, frames: 0, fmt: 0, data: 0, bpf: 0, root: 0, ls: 0, le: 0, ncut: 0, cut: new Uint8Array(64) };
+  let off = 12, t = 0, bits = 0, align = 0, dlen = 0, fmt = false, data = false;
+  const cues = [];
+  for (let chunks = 0; off + 8 <= b.length && chunks < 64; chunks++) {
+    const len = le32(b, off + 4), body = off + 8, room = size - body, id = tag(b, off);
+    if (id !== "data" && body + Math.min(len, 64) > b.length) break;   // (a header chunk past what was read)
+    if (id === "fmt ") {
+      if (len < 16 || len > room) return null;
+      t = le16(b, body);
+      if (t === 0xFFFE && len >= 40) t = le16(b, body + 24);
+      w.ch = le16(b, body + 2);
+      w.rate = le32(b, body + 4);
+      align = le16(b, body + 12);
+      bits = le16(b, body + 14);
+      fmt = true;
+    } else if (id === "data") {
+      w.data = body;
+      dlen = len > room ? room : len;
+      data = true;
+    } else if (id === "cue " && len >= 4 && len <= room) {
+      const n = le32(b, body);
+      for (let i = 0; i < n && 4 + 24 * (i + 1) <= len && cues.length < CS_NCUT; i++)
+        cues.push(le32(b, body + 4 + 24 * i + 20));   // (dwSampleOffset)
+    } else if (id === "smpl" && len >= 36 && len <= room) {
+      const u = le32(b, body + 12);
+      if (u >= 1 && u <= 127) w.root = u;
+      if (len >= 60 && le32(b, body + 28) > 0) {
+        w.ls = le32(b, body + 36 + 8);
+        w.le = le32(b, body + 36 + 12) + 1;
+      }
+    }
+    if (len > room) break;
+    off = body + len + (len & 1);
+  }
+  if (!fmt || !data || w.ch < 1 || w.ch > 2 || !w.rate) return null;
+  if (t === 1 && [8, 16, 24, 32].includes(bits)) w.fmt = bits === 8 ? CS_U8 : bits === 16 ? CS_S16 : bits === 24 ? CS_S24 : CS_S32;
+  else if (t === 3 && bits === 32) w.fmt = CS_F32;
+  else return null;
+  w.bpf = (w.ch * bits) / 8;
+  if (align !== w.bpf) return null;
+  w.frames = Math.floor(dlen / w.bpf);
+  if (!w.frames) return null;
+  if (!(w.ls < w.le && w.le <= w.frames)) w.ls = w.le = 0;
+  Object.assign(w, cutsFrom(w.frames, cues));
+  return w;
+}
+
+const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
+function int16Frames(b, w) {
+  const n = w.frames * w.ch, x = new Int16Array(n), s16 = (v) => (v << 16) >> 16;
+  for (let i = 0, p = w.data; i < n; i++) {
+    switch (w.fmt) {
+      case CS_U8: x[i] = (b[p] - 128) * 256; p += 1; break;
+      case CS_S16: x[i] = s16(le16(b, p)); p += 2; break;
+      case CS_S24: x[i] = s16(le16(b, p + 1)); p += 3; break;
+      case CS_S32: x[i] = s16(le16(b, p + 2)); p += 4; break;
+      default: {                                     // (CS_F32, rounded as the FM-1 does, in single precision)
+        u32[0] = le32(b, p);
+        let v = Math.fround(f32[0] * 32768);
+        if (!(v === v)) v = 0;
+        v = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+        x[i] = Math.trunc(Math.fround(v + (v < 0 ? -0.5 : 0.5)));
+        p += 4;
+      }
+    }
+  }
+  return x;
+}
+
+// ---- the packed format (fm1-base cdd.h, dd4enc.c), integers only as the FM-1's
+const c16 = (v) => (v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+const UK = (ch) => (ch === 1 ? 4 : 7), UF = (ch) => 32 * UK(ch), UB = (ch) => 5 + 17 * UK(ch);
+const MANT = [256, 304, 362, 431];
+const step = (k) => MANT[k & 3] << (k >> 2);
+const pred = (pr, s1, s2, s3) => c16(pr === 0 ? s1 : pr === 1 ? 2 * s1 - s2 : 3 * (s1 - s2) + s3);
+const EMAX = 2047, NEAR = [0, -1, 1, -2, -3];
+function cddTry(v, i0, h, pr, k, q, h2, lim) {
+  const st = step(k), half = st >> 1;
+  let s1 = h[0], s2 = h[1], s3 = h[2], err = 0;
+  for (let i = i0; i < 32; i++) {
+    const p = pred(pr, s1, s2, s3), d = v[i] - p, a = (d < 0 ? -d : d) * 256;
+    let c = Math.floor((a + half) / st);
+    if (d < 0) c = c > 8 ? -8 : -c;
+    else if (c > 7) c = 7;
+    const y = c16(p + ((c * st) >> 8));
+    let e = v[i] - y;
+    e = e < -EMAX ? -EMAX : e > EMAX ? EMAX : e;
+    err += e * e;
+    if (err >= lim) return err;
+    q[i] = c;
+    s3 = s2; s2 = s1; s1 = y;
+  }
+  h2[0] = s1; h2[1] = s2; h2[2] = s3;
+  return err;
+}
+// one channel's unit: x[at], x[at + stride] .. into o at u (zeroed)
+function cddUnit(x, at, stride, uk, o, u) {
+  const v = new Int16Array(32), q = new Int8Array(32), bq = new Int8Array(32), h2 = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    const s = x[at + i * stride];
+    o[u + 2 * i] = s & 0xFF;
+    o[u + 2 * i + 1] = (s >> 8) & 0xFF;
+  }
+  const h = [x[at + 2 * stride], x[at + stride], x[at]];
+  for (let b = 0; b < uk; b++) {
+    const i0 = b ? 0 : 3;
+    let best = 0xFFFFFFFF, bk = 0, bp = 0;
+    const bh = [h[0], h[1], h[2]];
+    for (let i = 0; i < 32; i++) v[i] = x[at + (b * 32 + i) * stride];
+    bq.fill(0);
+    for (let pr = 0; pr < 3; pr++) {
+      let mx = 0, s1 = h[0], s2 = h[1], s3 = h[2];
+      for (let i = i0; i < 32; i++) {
+        const d = v[i] - pred(pr, s1, s2, s3), a = d < 0 ? -d : d;
+        if (a > mx) mx = a;
+        s3 = s2; s2 = s1; s1 = v[i];
+      }
+      let k0 = 0;
+      while (k0 < 63 && step(k0) * 15 < mx * 512) k0++;
+      for (const t of NEAR) {
+        const k = k0 + t;
+        if (k < 0 || k > 63) continue;
+        const e = cddTry(v, i0, h, pr, k, q, h2, best);
+        if (e < best) {
+          best = e; bk = k; bp = pr;
+          bh[0] = h2[0]; bh[1] = h2[1]; bh[2] = h2[2];
+          for (let i = i0; i < 32; i++) bq[i] = q[i];
+        }
+      }
+    }
+    o[u + 6 + b] = bk | (bp << 6);
+    for (let i = i0; i < 32; i++) {
+      const nb = b ? 29 + 32 * (b - 1) + i : i - 3, c = u + 6 + uk + (nb >> 1);
+      o[c] |= nb & 1 ? bq[i] & 15 : (bq[i] & 15) << 4;
+    }
+    h[0] = bh[0]; h[1] = bh[1]; h[2] = bh[2];
+  }
+}
+const unitOff = (j, ch, c) => (Math.floor(j / UF(ch)) * ch + c) * UB(ch);
+// frames x[0 .. n) (ch interleaved) as one 512-byte sector (cs_dd_put)
+function ddPut(x, n, ch, o) {
+  const uf = UF(ch), w = new Int16Array(uf * ch);
+  o.fill(0);
+  for (let j = 0; j < fpsOf(ch); j += uf) {
+    for (let k = 0; k < uf * ch; k++) w[k] = j + Math.floor(k / ch) < n ? x[j * ch + k] : 0;
+    for (let c = 0; c < ch; c++) cddUnit(w, c, ch, UK(ch), o, unitOff(j, ch, c));
+  }
+}
+
+function packCsp(bytes, lut, onPart) {
+  const w = parseWav(bytes);
+  if (!w) return null;
+  return packFrames(int16Frames(bytes, w), w, lut, onPart);
+}
+// frames already as int16 (channels interleaved) packed: w { ch, rate, frames, root, ls, le, ncut, cut } (ls = le: no
+// loop; ncut 0: no slice points)
+function packFrames(x, w, lut, onPart) {
+  const per = fpsOf(w.ch), nsec = Math.ceil(w.frames / per), out = new Uint8Array(512 * (nsec + 1));
+  const h = out.subarray(0, 512), put32 = (o, v) => { for (let i = 0; i < 4; i++) h[o + i] = (v >>> (8 * i)) & 0xFF; };
+  h.set([0x43, 0x53, 0x50, 0x31]);                  // "CSP1"
+  h[4] = CSP_DD4;
+  h[5] = w.ch;
+  h[6] = w.root;
+  h[7] = 1;                                          // (the format's version)
+  put32(8, w.rate);
+  put32(12, w.frames);
+  put32(16, w.ls);
+  put32(20, w.le);
+  h[24] = w.ncut || 0;
+  if (w.cut) h.set(w.cut, 25);
+  for (let s = 0; s < nsec; s++) {
+    const f0 = s * per, n = Math.min(per, w.frames - f0);
+    ddPut(x.subarray(f0 * w.ch, (f0 + n) * w.ch), n, w.ch, out.subarray(512 * (s + 1), 512 * (s + 2)));
+    if (onPart && !(s & 63)) onPart(s, nsec);
+  }
+  return out;
+}
+
+// ---- the decoder (cdd.h, card.c dd_sector): what the FM-1 plays
+// block b of the unit at u (uk blocks) into o[oat + k * stride]; h the three before it, updated
+function cddBlock(bytes, u, uk, b, h, o, oat, stride) {
+  const hd = bytes[u + 6 + b], st = step(hd & 63), pr = hd >> 6;
+  let s1 = h[0], s2 = h[1], s3 = h[2], i = 0;
+  if (b === 0) {
+    s3 = ((bytes[u] | (bytes[u + 1] << 8)) << 16) >> 16;
+    s2 = ((bytes[u + 2] | (bytes[u + 3] << 8)) << 16) >> 16;
+    s1 = ((bytes[u + 4] | (bytes[u + 5] << 8)) << 16) >> 16;
+    o[oat] = s3; o[oat + stride] = s2; o[oat + 2 * stride] = s1;
+    i = 3;
+  }
+  for (; i < 32; i++) {
+    const n = b ? 29 + 32 * (b - 1) + i : i - 3, v = bytes[u + 6 + uk + (n >> 1)];
+    const q = (((n & 1 ? v << 4 : v) & 0xF0) << 24) >> 28;
+    const y = c16(pred(pr, s1, s2, s3) + ((q * st) >> 8));
+    s3 = s2; s2 = s1; s1 = y;
+    o[oat + i * stride] = y;
+  }
+  h[0] = s1; h[1] = s2; h[2] = s3;
+}
+function unpackCsp(bytes) {
+  if (bytes.length < 1024 || tag(bytes, 0) !== "CSP1" || bytes[4] !== CSP_DD4 || bytes[7] !== 1) return null;
+  const ch = bytes[5], rate = le32(bytes, 8), frames = le32(bytes, 12), per = fpsOf(ch);
+  if (ch < 1 || ch > 2 || !rate || !frames) return null;
+  const x = new Int16Array(frames * ch), uk = UK(ch), uf = UF(ch), h = [0, 0, 0];
+  for (let f0 = 0; f0 < frames; f0 += per) {
+    const sec = 512 * (1 + f0 / per);
+    if (sec + 512 > bytes.length) break;
+    for (let j = 0; j < per && f0 + j < frames; j += uf)
+      for (let c = 0; c < ch; c++) {
+        const u = sec + unitOff(j, ch, c), t = new Int16Array(uf);
+        for (let b = 0; b < uk; b++) cddBlock(bytes, u, uk, b, h, t, 32 * b, 1);
+        for (let k = 0; k < uf && f0 + j + k < frames; k++) x[(f0 + j + k) * ch + c] = t[k];
+      }
+  }
+  return { rate, ch, x };
+}
+
+// SPDX-License-Identifier: MPL-2.0
+// An .sfz file's regions as the FM-1 reads them: app/sfz.c line for line (the same opcodes, scopes, CC defaults and
+// path rules; tests/host/sfz_js_test.mjs checks it against the C reader through tools/sfz_dump.c).
+//   readSfz(text, path)   { regions, swDefault }: each region the fields of sfz.h's sfz_region_t (lokey, hikey, lovel,
+//                         hivel, root, loop, trigger, seq_len, seq_pos, sw, cents, volume, offset, ls, le, amp_a .. pan)
+//                         and `path`, its sample's path joined to the file's folder and default_path
+
+const SFZ_NO_LOOP = 0xFFFFFFFF;
+const LOOP_FILE = 0, LOOP_NONE = 1, LOOP_ONESHOT = 2, LOOP_CONT = 3, LOOP_SUSTAIN = 4;
+const TRIG_ATTACK = 0, TRIG_RELEASE = 1, TRIG_FIRST = 2, TRIG_LEGATO = 3;
+const FIL_NONE = 0, FIL_LP12 = 1, FIL_LP24 = 2, FIL_HP = 3, FIL_BP = 4;
+const SFZ_PATH = 240, SFZ_LINE = 320, SFZ_SAMPLE = 160;
+const szF32 = Math.fround;
+
+function szNum(s) {                                  // [-+]digits[.digits], as sz_num (single precision, as the FM-1)
+  let v = 0, f = szF32(0.1), i = 0, neg = false;
+  if (s[0] === "-" || s[0] === "+") { neg = s[0] === "-"; i++; }
+  for (; i < s.length && s[i] >= "0" && s[i] <= "9"; i++) v = szF32(szF32(v * 10) + (s.charCodeAt(i) - 48));
+  if (s[i] === ".")
+    for (i++; i < s.length && s[i] >= "0" && s[i] <= "9"; i++, f = szF32(f * szF32(0.1))) v = szF32(v + szF32((s.charCodeAt(i) - 48) * f));
+  return neg ? -v : v;
+}
+function szU32(s) {
+  let v = 0;
+  for (let i = 0; i < s.length && s[i] >= "0" && s[i] <= "9"; i++) v = (v * 10 + (s.charCodeAt(i) - 48)) >>> 0;
+  return v;
+}
+const SZ_NOTE = [9, 11, 0, 2, 4, 5, 7];               // a .. g
+function sfzNote(s) {                       // a key: a number or a note name (c4 = 60); -1 none
+  let c = s[0];
+  if ((c >= "0" && c <= "9") || c === "-") { const v = Math.trunc(szNum(s)); return v >= 0 && v <= 127 ? v : -1; }
+  c = (c || "").toLowerCase();
+  if (c < "a" || c > "g" || c.length !== 1) return -1;
+  let n = SZ_NOTE[c.charCodeAt(0) - 97], i = 1;
+  if (s[i] === "#") { n++; i++; }
+  else if (s[i] === "b" && (s[i + 1] === "-" || (s[i + 1] >= "0" && s[i + 1] <= "9"))) { n--; i++; }
+  if (!(s[i] === "-" || (s[i] >= "0" && s[i] <= "9"))) return -1;
+  n += (Math.trunc(szNum(s.slice(i))) + 1) * 12;
+  return n >= 0 && n <= 127 ? n : -1;
+}
+const szKey = (v, old) => { const k = sfzNote(v); return k < 0 ? old : k; };
+const szVel = (v) => { const k = Math.trunc(szNum(v)); return k < 0 ? 0 : k > 127 ? 127 : k; };
+const szI16 = (x) => (x << 16) >> 16;
+const szI8 = (x) => (x << 24) >> 24;
+
+function szDefaults() {
+  return { lokey: 0, hikey: 127, lovel: 1, hivel: 127, root: 60, loop: 0, trigger: 0, seq_len: 1, seq_pos: 1, sw: -1,
+           cents: 0, volume: 0, offset: 0, ls: SFZ_NO_LOOP, le: SFZ_NO_LOOP, amp_a: -1, amp_d: -1, amp_s: -1,
+           amp_r: -1, veltrack: 100, amp: 100, cc1_amp: 0, cc1_pitch: 0, cc1_cut: 0, fil: 0, cutoff: -1, res: 0,
+           fil_keytrack: 0, fil_a: -1, fil_d: -1, fil_s: -1, fil_r: -1, fil_depth: 0, plfo_hz: 0, plfo_depth: 0,
+           plfo_delay: 0, alfo_hz: 0, alfo_depth: 0, flfo_hz: 0, flfo_depth: 0, pan: 0 };
+}
+
+function readSfz(text, path) {
+  const p = { sc: [szDefaults(), szDefaults(), szDefaults(), szDefaults()], level: -1, open: 0, cc: new Uint8Array(128),
+              ccSet: new Uint8Array(128), sw: -1, smp: ["", ""], inBlock: false, defpath: "", regions: [] };
+  let d = path.length;
+  while (d > 0 && path[d - 1] !== "/") d--;
+  p.dir = d >= SFZ_PATH ? "" : path.slice(0, d);
+
+  const emit = () => {                             // (sz_emit) the region scope done: handed over if it has a sample
+    let s = p.smp[1] || p.smp[0];
+    if (p.level !== 3 || !s) return;
+    let out = s[0] !== "/" ? p.dir + p.defpath.replace(/\\/g, "/") : "";
+    out = (out + s.replace(/\\/g, "/")).slice(0, SFZ_PATH - 1);
+    for (let i = 0; i < out.length;) {            // ("a/./b", "a/x/../b" made plain)
+      if (out[i] === "." && out[i + 1] === "/" && (i === 0 || out[i - 1] === "/")) { out = out.slice(0, i) + out.slice(i + 2); continue; }
+      if (out[i] === "." && out[i + 1] === "." && out[i + 2] === "/" && i >= 2 && out[i - 1] === "/") {
+        let b = i - 1;
+        while (b > 0 && out[b - 1] !== "/") b--;
+        out = out.slice(0, b) + out.slice(i + 3);
+        i = b;
+        continue;
+      }
+      i++;
+    }
+    p.regions.push({ ...p.sc[3], path: out });
+  };
+  const header = (h) => {
+    if (p.level === 3) emit();
+    const lv = h === "global" ? 0 : h === "master" ? 1 : h === "group" ? 2 : h === "region" ? 3 : -1;
+    p.level = h === "control" ? -2 : lv < 0 ? -3 : lv;
+    if (lv < 0) return;
+    let up = lv - 1;
+    while (up >= 0 && !((p.open >> up) & 1)) up--;
+    p.sc[lv] = up < 0 ? szDefaults() : { ...p.sc[up] };
+    p.open = (p.open & ((1 << lv) - 1)) | (1 << lv);
+    if (lv <= 2) p.smp[0] = "";
+    p.smp[1] = "";
+  };
+  const oncc = (k) => {                            // "name_onccN": [name, N], or null
+    for (let i = 1; i + 5 < k.length; i++)
+      if (k.slice(i, i + 5) === "_oncc") {
+        const t = k.slice(i + 5);
+        if (!/^[0-9]+$/.test(t)) return null;
+        const n = Number(t);
+        return n > 127 ? null : [k.slice(0, i), n];
+      }
+    return null;
+  };
+  const opcode = (k, v) => {
+    if (k.length > 6 && k.startsWith("set_cc")) {
+      const n = szU32(k.slice(6));
+      if (n < 128) { p.cc[n] = szVel(v); p.ccSet[n] = 1; }
+      return;
+    }
+    if (k.length > 8 && k.startsWith("set_hdcc")) {
+      const n = szU32(k.slice(8)), f = szNum(v);
+      if (n < 128) { p.cc[n] = f <= 0 ? 0 : f >= 1 ? 127 : Math.trunc(szF32(f * 127) + 0.5); p.ccSet[n] = 1; }
+      return;
+    }
+    if (p.level === -3) return;
+    if (p.level === -2 || p.level === -1) {
+      if (k === "default_path") { p.defpath = v.slice(0, 95); return; }
+      if (k === "sw_default") p.sw = szI8(sfzNote(v));
+      if (p.level === -2) return;
+      p.level = 0;
+      p.open = 1;
+      p.sc[0] = szDefaults();
+    }
+    if (p.level < 0) return;
+    const r = p.sc[p.level], oc = oncc(k);
+    if (oc && oc[1] !== 1) {                       // (at the CC's value the file sets: its knob's default)
+      const [b, cc] = oc, set = p.ccSet[cc], dd = szF32(szF32(szNum(v) * p.cc[cc]) * szF32(1 / 127));
+      if (b === "cutoff") r.cutoff = szF32((r.cutoff < 0 ? 0 : r.cutoff) + (set ? dd : szNum(v)));
+      else if (b === "volume") r.volume = szF32(r.volume + dd);
+      else if (b === "amplitude") r.amp = szF32(r.amp + dd);
+      else if (b === "ampeg_attack") r.amp_a = szF32((r.amp_a < 0 ? 0 : r.amp_a) + dd);
+      else if (b === "ampeg_decay") r.amp_d = szF32((r.amp_d < 0 ? 0 : r.amp_d) + dd);
+      else if (b === "ampeg_sustain") r.amp_s = szF32((r.amp_s < 0 ? 100 : r.amp_s) + dd);
+      else if (b === "ampeg_release") r.amp_r = szF32((r.amp_r < 0 ? 0 : r.amp_r) + dd);
+      else if (b === "pitch" || b === "tune") r.cents = szI16(r.cents + Math.trunc(dd));
+      return;
+    }
+    switch (k) {
+      case "sample": p.smp[p.level >= 3 ? 1 : 0] = v.slice(0, SFZ_SAMPLE - 1); break;
+      case "lokey": r.lokey = szKey(v, r.lokey); break;
+      case "hikey": r.hikey = szKey(v, r.hikey); break;
+      case "key": r.lokey = r.hikey = r.root = szKey(v, r.root); break;
+      case "pitch_keycenter": r.root = szKey(v, r.root); break;
+      case "lovel": r.lovel = szVel(v); break;
+      case "hivel": r.hivel = szVel(v); break;
+      case "tune": case "pitch": r.cents = szI16(r.cents - (r.cents % 100) + Math.trunc(szNum(v))); break;
+      case "transpose": r.cents = szI16((r.cents % 100) + Math.trunc(szNum(v)) * 100); break;
+      case "volume": r.volume = szNum(v); break;
+      case "offset": r.offset = szU32(v); break;
+      case "loop_start": case "loopstart": r.ls = szU32(v); break;
+      case "loop_end": case "loopend": r.le = szU32(v); break;
+      case "loop_mode": case "loopmode":
+        r.loop = v === "no_loop" ? LOOP_NONE : v === "one_shot" ? LOOP_ONESHOT : v === "loop_continuous" ? LOOP_CONT
+               : v === "loop_sustain" ? LOOP_SUSTAIN : r.loop;
+        break;
+      case "trigger":
+        r.trigger = v === "release" || v === "release_key" ? TRIG_RELEASE : v === "first" ? TRIG_FIRST
+                  : v === "legato" ? TRIG_LEGATO : TRIG_ATTACK;
+        break;
+      case "seq_length": r.seq_len = szVel(v); break;
+      case "seq_position": r.seq_pos = szVel(v); break;
+      case "sw_last": r.sw = szI8(sfzNote(v)); break;
+      case "sw_default": p.sw = szI8(sfzNote(v)); break;
+      case "ampeg_attack": r.amp_a = szNum(v); break;
+      case "ampeg_decay": r.amp_d = szNum(v); break;
+      case "ampeg_sustain": r.amp_s = szNum(v); break;
+      case "ampeg_release": r.amp_r = szNum(v); break;
+      case "fil_type": case "filtype": {
+        const c0 = (v[0] || "").toLowerCase(), poles = v[4] >= "1" && v[4] <= "6" ? Number(v[4]) : 2;
+        r.fil = c0 === "l" ? (poles >= 4 ? FIL_LP24 : FIL_LP12) : c0 === "h" ? FIL_HP : c0 === "b" ? FIL_BP : r.fil;
+        break;
+      }
+      case "cutoff": r.cutoff = szNum(v); break;
+      case "resonance": r.res = szNum(v); break;
+      case "fil_keytrack": r.fil_keytrack = szNum(v); break;
+      case "fileg_attack": r.fil_a = szNum(v); break;
+      case "fileg_decay": r.fil_d = szNum(v); break;
+      case "fileg_sustain": r.fil_s = szNum(v); break;
+      case "fileg_release": r.fil_r = szNum(v); break;
+      case "fileg_depth": r.fil_depth = szNum(v); break;
+      case "pitchlfo_freq": r.plfo_hz = szNum(v); break;
+      case "pitchlfo_depth": r.plfo_depth = szNum(v); break;
+      case "pitchlfo_delay": r.plfo_delay = szNum(v); break;
+      case "amplfo_freq": r.alfo_hz = szNum(v); break;
+      case "amplfo_depth": r.alfo_depth = szNum(v); break;
+      case "fillfo_freq": r.flfo_hz = szNum(v); break;
+      case "fillfo_depth": r.flfo_depth = szNum(v); break;
+      case "pan": r.pan = szNum(v); break;
+      case "amp_veltrack": r.veltrack = szNum(v); break;
+      case "amplitude": r.amp = szNum(v); break;
+      case "amplitude_oncc1": case "amplitude_cc1": r.cc1_amp = szNum(v); break;
+      case "pitch_oncc1": r.cc1_pitch = szNum(v); break;
+      case "cutoff_oncc1": case "cutoff_cc1": r.cc1_cut = szNum(v); break;
+    }
+  };
+  const space = (c) => c === " " || c === "\t" || c === "\r" || c === "\n";
+  const word = (c) => /[A-Za-z0-9_]/.test(c || "");
+  const line = (s) => {                            // (sz_line) headers and opcodes, in order
+    let i = 0;
+    while (i < s.length) {
+      while (space(s[i])) i++;
+      if (i >= s.length || s[i] === "#") return;
+      if (s[i] === "<") {
+        const e = s.indexOf(">", i + 1);
+        if (e < 0) return;
+        header(s.slice(i + 1, e));
+        i = e + 1;
+        continue;
+      }
+      const k0 = i;
+      while (word(s[i])) i++;
+      if (s[i] !== "=" || i === k0) { while (i < s.length && !space(s[i]) && s[i] !== "<") i++; continue; }
+      const k = s.slice(k0, i), v0 = ++i;
+      let e = i;
+      for (;;) {                                   // the value's end: before " name=" or "<"
+        if (e >= s.length || s[e] === "<") break;
+        if (space(s[e])) {
+          let w = e;
+          while (space(s[w])) w++;
+          let q = w;
+          while (word(s[q])) q++;
+          if (w >= s.length || s[w] === "<" || (q > w && s[q] === "=")) break;
+          e = w;
+          continue;
+        }
+        e++;
+      }
+      let t = e;
+      while (t > v0 && space(s[t - 1])) t--;
+      opcode(k, s.slice(v0, t));
+      i = e;
+    }
+  };
+  let cur = "";
+  const take = () => {                             // (sz_take) comments out, then the line
+    let o = "";
+    for (let i = 0; i < cur.length;) {
+      if (p.inBlock) { if (cur[i] === "*" && cur[i + 1] === "/") { p.inBlock = false; i += 2; } else i++; continue; }
+      if (cur[i] === "/" && cur[i + 1] === "/") break;
+      if (cur[i] === "/" && cur[i + 1] === "*") { p.inBlock = true; i += 2; o += " "; continue; }
+      o += cur[i++];
+    }
+    line(o);
+    cur = "";
+  };
+  for (const c of text) {
+    if (c === "\n" || c === "\r") { take(); continue; }
+    if (cur.length < SFZ_LINE - 1) cur += c === "\t" ? " " : c;
+  }
+  take();
+  if (p.level === 3) emit();
+  return { regions: p.regions, swDefault: p.sw };
+}
+
+// SPDX-License-Identifier: MPL-2.0
+// A SoundFont 2 reader (written from the SoundFont 2.04 specification): each preset as a list of SFZ-style regions,
+// with the sample audio its zones use. The chunk tables are read first; only the samples the presets use are copied.
+//   parseSf2(bytes)   { name, presets: [{ name, bank, program, regions }], samples: [{ name, rate, x, ch, root, cents,
+//                     ls, le }] }; presets in bank then program order; throws an Error when bytes are not an SF2
+
+const NOLOOP = 0xFFFFFFFF;
+const NGEN = 61;
+// generator numbers (spec section 8.1.2)
+const G_START = 0, G_STARTLOOP = 2, G_ENDLOOP = 3, G_START_COARSE = 4, G_VIB_PITCH = 6, G_FC = 8, G_Q = 9,
+  G_MODLFO_FC = 10, G_MODENV_FC = 11, G_MODLFO_VOL = 13, G_PAN = 17, G_FREQ_MODLFO = 22,
+  G_DELAY_VIB = 23, G_FREQ_VIB = 24, G_ATTACK = 34, G_DECAY = 36, G_SUSTAIN = 37, G_RELEASE = 38,
+  G_INSTRUMENT = 41, G_KEYS = 43, G_VELS = 44, G_STARTLOOP_COARSE = 45, G_ATTEN = 48, G_ENDLOOP_COARSE = 50,
+  G_COARSE = 51, G_FINE = 52, G_SAMPLE = 53, G_MODES = 54, G_ROOT = 58;
+// generators a preset zone may not hold (spec section 8.5): sample offsets, keynum, velocity, modes, class, root
+const NOT_IN_PRESET = new Set([0, 1, 2, 3, 4, 12, 45, 46, 47, 50, 54, 57, 58]);
+// sampleType bits (spec section 7.10)
+const ST_RIGHT = 2, ST_LEFT = 4, ST_ROM = 0x8000;
+
+const riffTag = (b, o) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const secs = (tc) => Math.pow(2, tc / 1200);                 // timecents to seconds
+const hz = (ac) => 8.176 * Math.pow(2, ac / 1200);           // absolute cents to Hz
+
+// a zero-terminated ASCII name of n bytes or fewer
+function nameAt(b, o, n) {
+  let s = "";
+  for (let i = 0; i < n && b[o + i]; i++) s += String.fromCharCode(b[o + i]);
+  return s.trim();
+}
+
+// the chunks of a RIFF list body: { id, at, len } each, at the chunk's body
+function chunksIn(b, from, to) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), out = [];
+  for (let o = from; o + 8 <= to;) {
+    const len = v.getUint32(o + 4, true);
+    out.push({ id: riffTag(b, o), at: o + 8, len: Math.min(len, to - o - 8) });
+    o += 8 + len + (len & 1);
+  }
+  return out;
+}
+
+// a zone's generators: v[g] the amount, has[g] set when present; ranges as lo | hi << 8
+function zone() {
+  return { v: new Int32Array(NGEN), has: new Uint8Array(NGEN) };
+}
+function copyZone(z) {
+  return { v: z.v.slice(), has: z.has.slice() };
+}
+
+// the zones of each record in a header table (phdr or inst): list of zones per record, global zone first or null
+function zonesOf(v, hdr, hsize, bagAt, bag, gen, terminal) {
+  const nrec = Math.floor(hdr.len / hsize) - (terminal ? 1 : 0), nbag = Math.floor(bag.len / 4) - 1;
+  const ngen = Math.floor(gen.len / 4), out = [];
+  for (let r = 0; r < nrec; r++) {
+    const b0 = v.getUint16(hdr.at + r * hsize + bagAt, true), b1 = v.getUint16(hdr.at + (r + 1) * hsize + bagAt, true);
+    const zs = [];
+    for (let k = b0; k < b1 && k < nbag; k++) {
+      const g0 = v.getUint16(bag.at + k * 4, true), g1 = Math.min(v.getUint16(bag.at + (k + 1) * 4, true), ngen);
+      const z = zone();
+      for (let g = g0; g < g1; g++) {
+        const o = gen.at + g * 4, op = v.getUint16(o, true);
+        if (op >= NGEN) continue;
+        z.v[op] = op === G_KEYS || op === G_VELS ? v.getUint16(o + 2, true)
+          : op === G_INSTRUMENT || op === G_SAMPLE || op === G_MODES || op === G_ROOT ? v.getUint16(o + 2, true)
+          : v.getInt16(o + 2, true);
+        z.has[op] = 1;
+      }
+      zs.push(z);
+    }
+    out.push(zs);
+  }
+  return out;
+}
+
+// a record's zones split into the global zone (or null) and the zones that point at something (link: G_SAMPLE or
+// G_INSTRUMENT); each of those starts from the global zone's generators
+function withGlobal(zs, link) {
+  let glob = null;
+  const out = [];
+  zs.forEach((z, i) => {
+    if (z.has[link]) {
+      if (!glob) { out.push(z); return; }
+      const m = copyZone(glob);
+      for (let g = 0; g < NGEN; g++) if (z.has[g]) { m.v[g] = z.v[g]; m.has[g] = 1; }
+      out.push(m);
+    } else if (i === 0) glob = z;
+  });
+  return out;
+}
+
+const rangeOf = (z, g, lo) => (z.has[g] ? [z.v[g] & 0xFF, z.v[g] >> 8] : [lo, 127]);
+
+function parseSf2(bytes) {
+  const b = bytes;
+  if (!(b instanceof Uint8Array) || b.length < 12 || riffTag(b, 0) !== "RIFF" || riffTag(b, 8) !== "sfbk")
+    throw new Error("Not a SoundFont 2 file.");
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const end = Math.min(b.length, 8 + v.getUint32(4, true));
+  const ck = {};
+  let name = "";
+  for (const c of chunksIn(b, 12, end)) {
+    if (c.id !== "LIST" || c.len < 4) continue;
+    const kind = riffTag(b, c.at);
+    for (const s of chunksIn(b, c.at + 4, c.at + c.len)) {
+      if (kind === "INFO" && s.id === "INAM") name = nameAt(b, s.at, s.len);
+      else if (kind === "sdta" || kind === "pdta") ck[s.id] = s;
+    }
+  }
+  for (const id of ["smpl", "phdr", "pbag", "pgen", "inst", "ibag", "igen", "shdr"])
+    if (!ck[id]) throw new Error(`Not a usable SoundFont 2 file: no ${id} chunk.`);
+
+  const smplN = Math.floor(ck.smpl.len / 2);
+  const shdr = [];
+  for (let i = 0, n = Math.floor(ck.shdr.len / 46) - 1; i < n; i++) {
+    const o = ck.shdr.at + i * 46, p = b[o + 40];
+    shdr.push({
+      name: nameAt(b, o, 20), start: v.getUint32(o + 20, true), end: v.getUint32(o + 24, true),
+      ls: v.getUint32(o + 28, true), le: v.getUint32(o + 32, true), rate: v.getUint32(o + 36, true),
+      root: p > 127 ? 60 : p, cents: v.getInt8(o + 41), link: v.getUint16(o + 42, true), type: v.getUint16(o + 44, true),
+    });
+  }
+  const instZones = zonesOf(v, ck.inst, 22, 20, ck.ibag, ck.igen, true).map((zs) => withGlobal(zs, G_SAMPLE));
+  const presetZones = zonesOf(v, ck.phdr, 38, 24, ck.pbag, ck.pgen, true).map((zs) => withGlobal(zs, G_INSTRUMENT));
+
+  // the sample entries, one per shdr or per left/right pair
+  const samples = [], used = new Map();
+  function slice(s) {
+    const a = Math.min(s.start, smplN), e = Math.max(a, Math.min(s.end, smplN));
+    const off = ck.smpl.at + 2 * a;
+    return new Int16Array(b.buffer.slice(b.byteOffset + off, b.byteOffset + off + 2 * (e - a)));
+  }
+  function loopOf(s, n) {
+    const ls = s.ls - s.start, le = s.le - s.start;
+    return s.le > s.ls && s.ls >= s.start && le <= n ? [ls, le] : [NOLOOP, NOLOOP];
+  }
+  function monoSample(i) {
+    const key = String(i);
+    if (used.has(key)) return used.get(key);
+    const s = shdr[i], x = slice(s), [ls, le] = loopOf(s, x.length);
+    samples.push({ name: s.name, rate: s.rate, x, ch: 1, root: s.root, cents: s.cents, ls, le });
+    used.set(key, samples.length - 1);
+    return samples.length - 1;
+  }
+  function stereoSample(l, r) {
+    const key = l + ":" + r;
+    if (used.has(key)) return used.get(key);
+    const sl = shdr[l], xl = slice(sl), xr = slice(shdr[r]), n = Math.min(xl.length, xr.length);
+    const x = new Int16Array(2 * n);
+    for (let i = 0; i < n; i++) { x[2 * i] = xl[i]; x[2 * i + 1] = xr[i]; }
+    const [ls, le] = loopOf(sl, n);
+    samples.push({ name: sl.name, rate: sl.rate, x, ch: 2, root: sl.root, cents: sl.cents, ls, le });
+    used.set(key, samples.length - 1);
+    return samples.length - 1;
+  }
+
+  // one region from an instrument zone and a preset zone; null when their ranges do not meet
+  function region(iz, pz) {
+    const sid = iz.v[G_SAMPLE];
+    if (sid >= shdr.length || shdr[sid].type & ST_ROM) return null;
+    const [ik0, ik1] = rangeOf(iz, G_KEYS, 0), [pk0, pk1] = rangeOf(pz, G_KEYS, 0);
+    const [iv0, iv1] = rangeOf(iz, G_VELS, 0), [pv0, pv1] = rangeOf(pz, G_VELS, 0);
+    const lokey = Math.max(ik0, pk0), hikey = Math.min(ik1, pk1);
+    const lovel = Math.max(iv0, pv0, 1), hivel = Math.min(iv1, pv1);
+    if (lokey > hikey || lovel > hivel) return null;
+    const s = shdr[sid];
+    const has = (g) => iz.has[g] || (pz.has[g] && !NOT_IN_PRESET.has(g));
+    const sum = (g, def) => (iz.has[g] ? iz.v[g] : def) + (pz.has[g] && !NOT_IN_PRESET.has(g) ? pz.v[g] : 0);
+    const env = (g, f, def) => (has(g) ? f(sum(g, def)) : -1);
+    const mode = iz.v[G_MODES] & 3, loop = mode === 1 ? 3 : mode === 3 ? 4 : 1;
+    let ls = NOLOOP, le = NOLOOP;
+    if (loop !== 1) {
+      ls = s.ls - s.start + iz.v[G_STARTLOOP] + 32768 * iz.v[G_STARTLOOP_COARSE];
+      le = s.le - s.start + iz.v[G_ENDLOOP] + 32768 * iz.v[G_ENDLOOP_COARSE];
+    }
+    const fc = sum(G_FC, 13500), filt = has(G_FC) && fc < 13500;
+    const vibDepth = sum(G_VIB_PITCH, 0), modVol = sum(G_MODLFO_VOL, 0), modFc = sum(G_MODLFO_FC, 0);
+    return {
+      shdr: sid, sample: -1, lokey, hikey, lovel, hivel,
+      root: iz.has[G_ROOT] && iz.v[G_ROOT] <= 127 ? iz.v[G_ROOT] : s.root,
+      cents: 100 * sum(G_COARSE, 0) + sum(G_FINE, 0) + s.cents,
+      volume: -sum(G_ATTEN, 0) / 10,
+      pan: clamp(sum(G_PAN, 0) / 5, -100, 100),
+      loop, offset: iz.v[G_START] + 32768 * iz.v[G_START_COARSE], ls, le,
+      amp_a: env(G_ATTACK, secs, -12000), amp_d: env(G_DECAY, secs, -12000),
+      amp_s: env(G_SUSTAIN, (cb) => clamp(100 * Math.pow(10, -cb / 200), 0, 100), 0),
+      amp_r: env(G_RELEASE, secs, -12000),
+      trigger: 0, seq_len: 1, seq_pos: 1, sw: -1, veltrack: 100, amp: 100, cc1_amp: 0, cc1_pitch: 0, cc1_cut: 0,
+      fil: filt ? 1 : 0, cutoff: filt ? hz(fc) : -1, res: sum(G_Q, 0) / 10, fil_keytrack: 0,
+      fil_a: -1, fil_d: -1, fil_s: -1, fil_r: -1, fil_depth: has(G_MODENV_FC) ? sum(G_MODENV_FC, 0) : 0,
+      plfo_hz: vibDepth ? hz(sum(G_FREQ_VIB, 0)) : 0, plfo_depth: vibDepth,
+      plfo_delay: vibDepth && has(G_DELAY_VIB) ? secs(sum(G_DELAY_VIB, -12000)) : 0,
+      alfo_hz: modVol ? hz(sum(G_FREQ_MODLFO, 0)) : 0, alfo_depth: modVol / 10,
+      flfo_hz: modFc ? hz(sum(G_FREQ_MODLFO, 0)) : 0, flfo_depth: modFc,
+    };
+  }
+
+  const presets = [];
+  presetZones.forEach((pzs, p) => {
+    const o = ck.phdr.at + p * 38;
+    const regions = [];
+    for (const pz of pzs) {
+      const izs = instZones[pz.v[G_INSTRUMENT]];
+      if (!izs) continue;
+      for (const iz of izs) {
+        const r = region(iz, pz);
+        if (r) regions.push(r);
+      }
+    }
+    // left/right pairs with the same ranges become one stereo region
+    const gone = new Set();
+    for (let i = 0; i < regions.length; i++) {
+      const a = regions[i];
+      if (gone.has(i)) continue;
+      const sa = shdr[a.shdr];
+      if (sa.type & (ST_LEFT | ST_RIGHT)) {
+        const j = regions.findIndex((c, k) => k !== i && !gone.has(k) && c.shdr === sa.link &&
+          shdr[c.shdr].link === a.shdr && shdr[c.shdr].type & (sa.type & ST_LEFT ? ST_RIGHT : ST_LEFT) &&
+          c.lokey === a.lokey && c.hikey === a.hikey && c.lovel === a.lovel && c.hivel === a.hivel);
+        if (j >= 0) {
+          const [l, r] = sa.type & ST_LEFT ? [a, regions[j]] : [regions[j], a];
+          l.sample = stereoSample(l.shdr, r.shdr);
+          l.pan = 0;
+          regions[i] = l;
+          gone.add(j);
+          continue;
+        }
+      }
+      a.sample = monoSample(a.shdr);
+    }
+    presets.push({
+      name: nameAt(b, o, 20), program: v.getUint16(o + 20, true), bank: v.getUint16(o + 22, true),
+      regions: regions.filter((r, k) => !gone.has(k)).map((r) => { delete r.shdr; return r; }),
+    });
+  });
+  presets.sort((x, y) => x.bank - y.bank || x.program - y.program);
+  return { name, presets, samples };
+}
+
+// SPDX-License-Identifier: MPL-2.0
+// An instrument (an .sfz's regions, sfz.js, or an SF2 preset's, sf2.js) made into the files the card build plays: one
+// flat .sfz and its samples packed (.csp), as tools/sfz_pack.py writes them. Regions that share keys, velocities, round
+// robin turn and trigger (a converted instrument's mic or amp layers, mixed by its own knobs) mixed into one sample at
+// their levels; a round robin's length the turns it has; the instrument's envelope, filter and LFOs in <global>; muted
+// layers and other keyswitches left out, as the FM-1 leaves them.
+//   flatInstrument(name, regions, swDefault, audio, opt)   { sfz: text, files: [{ name, data }] } (names under the .sfz's
+//       folder; opt.shared { names, done } across the instruments of one folder: their samples written once).
+//       audio(region) gives the region's sample: { x: Int16Array (interleaved), ch, rate, root, ls, le, raw }
+//       (raw: a packed file's bytes, kept as they are when nothing changes); opt { mono, trim, lut, base }: stereo
+//       folded to mono; each region from where its sample sounds (its offset otherwise); the packer's table; the folder
+//       for samples ("Samples")
+
+
+const SFZ_NONE = 0xFFFFFFFF;
+const SFZ_FIL_NAME = { 1: "lpf_2p", 2: "lpf_4p", 3: "hpf_2p", 4: "bpf_2p" };
+const SFZ_LOOP_NAME = { 1: "no_loop", 2: "one_shot", 3: "loop_continuous", 4: "loop_sustain" };
+const fmtNum = (v) => String(Math.round(v * 10000) / 10000);
+const safeName = (s) => s.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/^\.+/, "_").slice(0, 60) || "sample";
+
+// the first frame from `at` within 40 dB of the sample's peak, less 3 ms: where it sounds
+function soundsAt(a, at) {
+  const { x, ch, rate } = a, n = x.length / ch;
+  let pk = 0;
+  for (let i = at * ch; i < x.length; i++) pk = Math.max(pk, Math.abs(x[i]));
+  if (!pk) return at;
+  for (let f = at; f < n; f++)
+    for (let c = 0; c < ch; c++)
+      if (Math.abs(x[f * ch + c]) >= pk * 0.01) return Math.max(at, f - Math.floor(0.003 * rate));
+  return at;
+}
+function foldMono(x) {                                 // stereo interleaved to mono, (L + R) / 2
+  const m = new Int16Array(x.length >> 1);
+  for (let i = 0; i < m.length; i++) m[i] = (x[2 * i] + x[2 * i + 1]) >> 1;
+  return m;
+}
+
+// x (ch interleaved) resampled by f (its frames times f: f > 1 lower when played at the same rate): a windowed sinc,
+// 16 taps a side, Blackman, its cutoff at the lower rate's Nyquist (a few cents' change: no change heard but the pitch)
+function resample(x, ch, f) {
+  const n = x.length / ch, m = Math.floor(n * f), y = new Float64Array(m * ch), fc = Math.min(1, f), W = 16;
+  for (let i = 0; i < m; i++) {
+    const t = i / f, t0 = Math.floor(t);
+    for (let c = 0; c < ch; c++) {
+      let acc = 0, ws = 0;
+      for (let k = t0 - W + 1; k <= t0 + W; k++) {
+        const u = t - k, v = (u / W + 1) / 2;
+        if (v <= 0 || v >= 1) continue;
+        const w = 0.42 - 0.5 * Math.cos(2 * Math.PI * v) + 0.08 * Math.cos(4 * Math.PI * v);
+        const sc = u === 0 ? fc : Math.sin(Math.PI * fc * u) / (Math.PI * u), h = sc * w;
+        ws += h;
+        if (k >= 0 && k < n) acc += x[k * ch + c] * h;
+      }
+      y[i * ch + c] = ws ? acc / ws : 0;
+    }
+  }
+  return y;
+}
+
+async function flatInstrument(name, regions, swDefault, audio, opt) {
+  const base = opt.base || "Samples";
+  const sw = swDefault >= 0 ? swDefault : (regions.find((r) => r.sw >= 0) || { sw: -1 }).sw;
+  const kept = regions.filter((r) => !(r.sw >= 0 && r.sw !== sw) && r.volume > -60 && r.amp > 0 && r.trigger <= 1);
+  // velocity layers that play the same sample at the same pitch over the same keys: one region over their velocities
+  // (the FM-1 scales the level by velocity itself), at the level of the one that holds velocity 100, else the loudest
+  const same = new Map();
+  for (const r of kept) {
+    const k = [r.sample ?? r.path, r.lokey, r.hikey, r.seq_pos, r.trigger, r.root, r.cents, r.offset, r.ls, r.le].join(" ");
+    if (!same.has(k)) same.set(k, []);
+    same.get(k).push(r);
+  }
+  const keep = [];                                 // (in the file's order: its first region's place)
+  for (const rr of same.values()) {
+    if (rr.length === 1) { keep.push(rr[0]); continue; }
+    const at = rr.find((r) => r.lovel <= 100 && r.hivel >= 100) || rr.reduce((a, b) => (b.volume > a.volume ? b : a));
+    keep.push({ ...at, lovel: Math.min(...rr.map((r) => r.lovel)), hivel: Math.max(...rr.map((r) => r.hivel)) });
+  }
+  const zones = new Map(), turns = new Map();
+  for (const r of keep) {
+    const z = [r.lokey, r.hikey, r.lovel, r.hivel, r.seq_pos, r.trigger].join(" ");
+    if (!zones.has(z)) zones.set(z, []);
+    zones.get(z).push(r);
+    const t = [r.lokey, r.hikey, r.lovel, r.hivel, r.trigger].join(" ");
+    turns.set(t, Math.max(turns.get(t) || 1, r.seq_pos));
+  }
+  const first = keep.find((r) => r.trigger === 0) || keep[0];
+  const lines = [`// written for LOOM-8's card build from ${name}`, "<global>"];
+  if (first) {
+    for (const [k, op] of [["amp_a", "ampeg_attack"], ["amp_d", "ampeg_decay"], ["amp_s", "ampeg_sustain"],
+      ["amp_r", "ampeg_release"], ["fil_a", "fileg_attack"], ["fil_d", "fileg_decay"], ["fil_s", "fileg_sustain"],
+      ["fil_r", "fileg_release"]])
+      if (first[k] >= 0) lines.push(`${op}=${fmtNum(first[k])}`);
+    for (const [k, op] of [["veltrack", "amp_veltrack"], ["amp", "amplitude"], ["cc1_amp", "amplitude_oncc1"],
+      ["cc1_pitch", "pitch_oncc1"], ["cc1_cut", "cutoff_oncc1"], ["res", "resonance"], ["fil_keytrack", "fil_keytrack"],
+      ["fil_depth", "fileg_depth"], ["plfo_hz", "pitchlfo_freq"], ["plfo_depth", "pitchlfo_depth"],
+      ["plfo_delay", "pitchlfo_delay"], ["alfo_hz", "amplfo_freq"], ["alfo_depth", "amplfo_depth"],
+      ["flfo_hz", "fillfo_freq"], ["flfo_depth", "fillfo_depth"], ["pan", "pan"]]) {
+      if (k === "pan" && !keep.every((r) => r.pan === first.pan)) continue;   // (regions panned apart, a stereo
+                                                   // pair of mono samples: mixed, so the instrument centred)
+      if (first[k] !== 0 || k === "veltrack" || k === "amp") lines.push(`${op}=${fmtNum(first[k])}`);
+    }
+    if (first.fil) lines.push("fil_type=" + SFZ_FIL_NAME[first.fil]);
+    if (first.cutoff >= 0) lines.push("cutoff=" + fmtNum(first.cutoff));
+  }
+  const sh = opt.shared || {}, made = new Map(), names = sh.names || new Set(), cache = new Map(), done = sh.done || new Map();
+  const get = async (r) => { const k = r.sample ?? r.path; if (!cache.has(k)) cache.set(k, await audio(r)); return cache.get(k); };
+  const nameFor = (stem) => {
+    let n = safeName(stem), k = 2;
+    while (names.has(n.toLowerCase())) n = safeName(stem) + "_" + k++;
+    names.add(n.toLowerCase());
+    return `${base}/${n}.csp`;
+  };
+  const stemOf = (r) => (r.name || r.path || "sample").replace(/^.*\//, "").replace(/\.[^.]*$/, "");
+  let n = 0;
+  for (const [z, rr0] of zones) {
+    const zz = z.split(" ").map(Number), r0 = rr0[0];
+    let rr = rr0;
+    if (rr.length > 1 && rr.every((r) => (r.sample ?? r.path) === (r0.sample ?? r0.path) && r.root === r0.root)) {
+      // one sample played as a pair (or more), detuned and panned apart (a SoundFont's chorus): one region at their
+      // tuning's middle, their levels' sum (as two copies sum)
+      const cents = Math.round(rr.reduce((a, r) => a + r.cents, 0) / rr.length);
+      const vol = 10 * Math.log10(rr.reduce((a, r) => a + Math.pow(10, r.volume / 10), 0));
+      rr = [{ ...r0, cents, volume: vol }];
+    }
+    if (rr.length > 1) {                           // (layers: the region plays at the loudest one's root and tuning,
+      const ref = rr.reduce((a, b) => (b.volume > a.volume ? b : a));   // each other one resampled so it still
+      rr = [ref, ...rr.filter((r) => r !== ref)];  // sounds at its own pitch: microphones tuned a few cents apart)
+    }
+    const rz = rr[0];                              // (the zone's region as it plays: its root and tuning)
+    let file, vol, off, loopAt = 0, mixed = false;
+    const rel = r0.trigger === 1;
+    if (rr.length === 1) {                         // one sample: packed as it is, its offset and volume as opcodes
+      const r = rr[0], a = await get(r), k = r.sample ?? r.path;
+      if (done.has(k)) file = done.get(k);       // (another instrument of the batch wrote it already)
+      else {
+        if (!made.has(k)) made.set(k, { name: nameFor(stemOf(r)), a });
+        file = made.get(k).name;
+      }
+      vol = r.volume;
+      off = opt.trim && !rel ? soundsAt(a, Math.min(r.offset, a.x.length / a.ch)) : r.offset;
+    } else {                                       // layers mixed at their levels, each from its offset
+      const got = [];
+      for (const r0_ of rr) {
+        let r = r0_, a = await get(r);
+        if (got.length && a.rate !== got[0].a.rate) continue;
+        const d = (r.root - rz.root) * 100 + r.cents - rz.cents;   // (its pitch over the first's, cents)
+        if (d) {
+          const f = Math.pow(2, -d / 1200);
+          a = { ...a, x: resample(a.x, a.ch, f) };
+          r = { ...r, offset: Math.floor(r.offset * f) };
+        }
+        got.push({ r, a });
+      }
+      const shift = opt.trim && !rel ? Math.min(...got.map(({ r, a }) => soundsAt(a, r.offset) - r.offset)) : 0;
+      const ch = Math.max(...got.map(({ a }) => a.ch));
+      const len = Math.max(...got.map(({ r, a }) => Math.max(0, a.x.length / a.ch - r.offset - shift)));
+      const m = new Float64Array(len * ch);
+      for (const { r, a } of got) {
+        const gain = Math.pow(10, r.volume / 20) * r.amp / 100, at = r.offset + shift, nf = a.x.length / a.ch - at;
+        for (let f = 0; f < nf; f++)
+          for (let c = 0; c < ch; c++) m[f * ch + c] += a.x[(at + f) * a.ch + (a.ch === ch ? c : 0)] * gain;
+      }
+      let pk = 1;
+      for (let i = 0; i < m.length; i++) pk = Math.max(pk, Math.abs(m[i]));
+      const scale = Math.min(1, 32000 / pk), x = new Int16Array(m.length);
+      for (let i = 0; i < m.length; i++) x[i] = Math.round(m[i] * scale);
+      const a0 = got[0].a;
+      loopAt = got[0].r.offset + shift;
+      const ls = a0.le !== SFZ_NONE && a0.ls >= loopAt ? a0.ls - loopAt : SFZ_NONE, le = ls === SFZ_NONE ? SFZ_NONE : a0.le - loopAt;
+      file = nameFor(stemOf(rz) + "_mix");
+      made.set("mix:" + file, { name: file, a: { x, ch, rate: a0.rate, root: a0.root, ls, le } });
+      vol = scale < 1 ? -20 * Math.log10(scale) : 0;
+      off = 0;
+      mixed = true;
+    }
+    n++;
+    const reg = ["<region>", "sample=" + file, `lokey=${zz[0]}`, `hikey=${zz[1]}`, `lovel=${zz[2]}`, `hivel=${zz[3]}`,
+      `pitch_keycenter=${rz.root}`];
+    if (rz.cents) reg.push(`tune=${rz.cents}`);
+    if (Math.abs(vol) > 0.01) reg.push("volume=" + fmtNum(vol));
+    if (off) reg.push(`offset=${off}`);
+    if (rz.loop) reg.push("loop_mode=" + SFZ_LOOP_NAME[rz.loop]);
+    if (rz.le !== SFZ_NONE && !mixed) reg.push(`loop_start=${rz.ls}`, `loop_end=${rz.le}`);
+    else if (rz.le !== SFZ_NONE && mixed && rz.ls >= loopAt) reg.push(`loop_start=${rz.ls - loopAt}`, `loop_end=${rz.le - loopAt}`);
+    if (rel) reg.push("trigger=release");
+    const t = turns.get([zz[0], zz[1], zz[2], zz[3], zz[5]].join(" "));
+    if (t > 1) reg.push(`seq_length=${t}`, `seq_position=${zz[4]}`);
+    lines.push(reg.join(" "));
+  }
+  const files = [];
+  for (const [k, m] of made) if (!(typeof k === "string" && k.startsWith("mix:"))) done.set(k, m.name);   // (a mix: its own)
+  for (const { name: fname, a } of made.values()) {
+    let { x, ch } = a;
+    if (a.raw && !(opt.mono && ch === 2)) { files.push({ name: fname, data: a.raw }); continue; }
+    if (opt.mono && ch === 2) { x = foldMono(x); ch = 1; }
+    const frames = x.length / ch, loop = a.le !== SFZ_NONE && a.le > a.ls && a.le <= frames;
+    files.push({ name: fname, data: packFrames(x, { ch, rate: a.rate, frames, root: a.root || 60,
+      ls: loop ? a.ls : 0, le: loop ? a.le : 0 }, opt.lut) });
+  }
+  return { sfz: lines.join("\n") + "\n", files, regions: n };
+}
+
+
+const DD4_LUT = null;
+
+const $ = (id) => document.getElementById(id);
+const ROOT = "/samples";
+const WHOLE_MAX = 48 * 1024;                      // (fm1-base cstore.c CSE_WHOLE_KB: a 16-bit sample this short kept whole)
+let card = null, folder = ROOT, busy = false, rate = 0;   // rate: bytes a second, the last copy's
+
+function say(t) { $("status").textContent = t; if ($("copying")) $("copying").textContent = t; }   // (also under the list)
+function kb(n) { return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(0) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
+function setBusy(b) {
+  busy = b;
+  for (const el of document.querySelectorAll("#browser button, #connect, #drive")) el.disabled = b;
+  $("pick").disabled = $("pickdir").disabled = $("sfzpick").disabled = $("sf2pick").disabled = b;
+}
+
+// the card on this computer (the m-card's drive mode, a card reader): its folders through the browser (File System
+// Access), as CardFiles has them over USB: ls, stat, mkdir, write, delete. Picked as the card or as its samples folder
+let onDrive = false;
+async function pickDrive() {
+  let d;
+  try { d = await chooseDrive("samples"); } catch (e) { say(e.message); return; }
+  if (!d) return;
+  const root = d.root;
+  if (!d.inside) {
+    let fm1 = false;
+    for await (const [n] of root.entries()) fm1 ||= n === "FM1" || n === "samples";
+    if (!fm1 && !confirm(`${root.name} has no FM1 or samples folder in it. Is it the FM-1's card? Press OK to use it and make a samples folder there.`)) return;
+  }
+  if (card) card.close();
+  card = d;
+  onDrive = true;
+  await card.mkdir(ROOT);
+  $("browser").hidden = false;
+  $("connect").textContent = "Connect over USB";
+  await show(ROOT);
+  say(`Using the card in ${root.name}. ` + $("status").textContent.replace(/^Connected\. /, ""));
+}
+
+async function connect() {
+  if (!navigator.requestMIDIAccess) { say("This browser has no Web MIDI. Use Chrome or Edge."); return; }
+  setBusy(true);
+  say("Looking for the FM-1…");
+  try {
+    const midi = await navigator.requestMIDIAccess({ sysex: true });
+    if (card) card.close();
+    onDrive = false;
+    card = await findCard(midi, () => true, 800);
+    if (!card) {
+      say("No FM-1 with a card answered. This page is for LOOM-8 SD, so check that it's running and that " +
+          "the card is in. For the standard LOOM-8, use the samples page linked above.");
+      return;
+    }
+    await card.mkdir(ROOT);
+    $("browser").hidden = false;
+    $("connect").textContent = "Connected";
+    await show(ROOT);
+  } catch (e) {
+    say(e instanceof CardError && e.status === 1 ? "The FM-1 has no card in it. Put the m-card in and turn the FM-1 off and on." : String(e.message || e));
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function show(path, quiet = false) {      // (quiet: a copy going, its progress kept in sight)
+  folder = path;
+  const items = (await card.ls(path)).sort((a, b) => (b.folder - a.folder) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+  const parts = path.split("/").filter(Boolean), crumbs = $("crumbs");
+  crumbs.textContent = "";
+  parts.forEach((p, i) => {
+    if (i) crumbs.append(" / ");
+    const at = "/" + parts.slice(0, i + 1).join("/");
+    if (i === parts.length - 1) { const s = document.createElement("span"); s.textContent = p; s.setAttribute("aria-current", "location"); crumbs.append(s); }
+    else { const b = document.createElement("button"); b.textContent = p; b.onclick = () => run(() => show(at)); crumbs.append(b); }
+  });
+  const list = $("list");
+  list.textContent = "";
+  if (path !== ROOT) {
+    const li = document.createElement("li"), n = document.createElement("span"), b = document.createElement("button");
+    n.className = "name"; b.textContent = "Up a folder"; b.onclick = () => run(() => show(path.replace(/\/[^/]+$/, "") || ROOT));
+    n.append(b); li.append(n); list.append(li);
+  }
+  const shown = items.filter((f) => f.folder || /\.(wav|csp|sfz)$/i.test(f.name)).filter((f) => !f.name.startsWith("."));
+  for (const f of shown) {
+    const li = document.createElement("li"), n = document.createElement("span"), s = document.createElement("span"), del = document.createElement("button");
+    n.className = "name"; s.className = "size";
+    const full = path + "/" + f.name;
+    if (f.folder) {
+      const b = document.createElement("button"); b.textContent = f.name + "/"; b.onclick = () => run(() => show(full));
+      n.append(b); s.textContent = "folder";
+    } else { n.textContent = f.name; s.textContent = kb(f.size); }
+    del.textContent = "Delete";
+    del.setAttribute("aria-label", "Delete " + f.name);
+    del.onclick = () => run(async () => {
+      if (!f.folder) {
+        if (!confirm(`Delete ${f.name} from the card? A track that plays it goes silent.`)) return;
+        await card.delete(full);
+        await show(path);
+        say(`Deleted ${f.name}.`);
+        return;
+      }
+      say(`Looking inside ${f.name}…`);
+      const all = await tree(full);                 // (its files and folders, the deepest first)
+      const n = all.filter((x) => !x.folder).length;
+      if (!confirm(n ? `Delete the folder ${f.name} and the ${n} file${n === 1 ? "" : "s"} in it? Tracks that play them go silent.`
+                     : `Delete the empty folder ${f.name}?`)) { say(""); return; }
+      for (let i = 0; i < all.length; i++) {
+        say(`Deleting ${f.name}: ${i + 1} of ${all.length + 1}…`);
+        await card.delete(all[i].path);
+      }
+      await card.delete(full);
+      await show(path);
+      say(`Deleted the folder ${f.name}` + (n ? ` and its ${n} file${n === 1 ? "" : "s"}.` : "."));
+    });
+    li.append(n, s, del); list.append(li);
+  }
+  if (!shown.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = "No WAVs or folders here yet."; list.append(li); }
+  for (const b of document.querySelectorAll("#list button, #crumbs button")) b.disabled = busy;   // (a copy going: wait for it)
+  const n = shown.filter((f) => !f.folder).length;
+  if (!quiet) say(`Connected. ${path} holds ${n} sample${n === 1 ? "" : "s"}` + (rate ? `. The last copy ran at ${kb(rate)} a second.` : "."));
+}
+
+// everything inside the card's folder at: [{ path, folder }], a folder after what it holds (so each is empty when deleted)
+async function tree(at) {
+  const out = [];
+  for (const f of await card.ls(at)) {
+    const p = at + "/" + f.name;
+    if (f.folder) out.push(...await tree(p));
+    out.push({ path: p, folder: f.folder });
+  }
+  return out;
+}
+
+async function run(fn) {
+  if (busy) return;
+  setBusy(true);
+  try { await fn(); }
+  catch (e) { say(String(e.message || e)); }
+  finally { setBusy(false); }
+}
+
+// a WAV the card build plays as it is (card.c cs_wav_parse: PCM 8/16/24/32-bit or float, extensible too), or null
+function playableWav(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length < 44 || v.getUint32(0) !== 0x52494646 || v.getUint32(8) !== 0x57415645) return null;
+  for (let at = 12; at + 8 <= b.length;) {
+    const id = v.getUint32(at), len = v.getUint32(at + 4, true);
+    if (id === 0x666d7420 && len >= 16) {
+      let fmt = v.getUint16(at + 8, true);
+      const ch = v.getUint16(at + 10, true), bits = v.getUint16(at + 22, true);
+      if (fmt === 0xFFFE && len >= 26) fmt = v.getUint16(at + 32, true);
+      return (fmt === 1 && [8, 16, 24, 32].includes(bits) || fmt === 3 && bits === 32) && (ch === 1 || ch === 2) ? b : null;
+    }
+    at += 8 + len + (len & 1);
+  }
+  return null;
+}
+// any sound the browser decodes, as a 16-bit WAV at its own rate (stereo kept, more channels mixed to two)
+async function toWav(b) {
+  const ctx = new OfflineAudioContext(1, 1, 44100);
+  const a = await ctx.decodeAudioData(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  const ch = a.numberOfChannels > 1 ? 2 : 1, n = a.length, out = new Uint8Array(44 + n * ch * 2), v = new DataView(out.buffer);
+  const w4 = (o, s) => { for (let i = 0; i < 4; i++) out[o + i] = s.charCodeAt(i); };
+  w4(0, "RIFF"); v.setUint32(4, 36 + n * ch * 2, true); w4(8, "WAVE"); w4(12, "fmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, ch, true); v.setUint32(24, a.sampleRate, true); v.setUint32(28, a.sampleRate * ch * 2, true);
+  v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); w4(36, "data"); v.setUint32(40, n * ch * 2, true);
+  const src = [];
+  for (let c = 0; c < ch; c++) src.push(a.numberOfChannels > 2 && ch === 2 ? mix(a, c) : a.getChannelData(c));
+  for (let i = 0, o = 44; i < n; i++)
+    for (let c = 0; c < ch; c++, o += 2) v.setInt16(o, Math.max(-32768, Math.min(32767, Math.round(src[c][i] * 32767))), true);
+  return out;
+}
+function mix(a, side) {                          // (more than two channels: the even ones left, the odd ones right)
+  const o = new Float32Array(a.length);
+  let k = 0;
+  for (let c = side; c < a.numberOfChannels; c += 2, k++) { const d = a.getChannelData(c); for (let i = 0; i < o.length; i++) o[i] += d[i]; }
+  if (k > 1) for (let i = 0; i < o.length; i++) o[i] /= k;
+  return o;
+}
+
+const SOUND = /\.(wav|wave|aif|aiff|aifc|flac|mp3|m4a|aac|ogg|oga|opus|caf)$/i;
+// the files of a pick or a drop as [{ file, rel }]: rel its path inside what was picked (folders kept), sounds only
+function picked(list) {
+  return [...list].map((file) => ({ file, rel: file.webkitRelativePath || file.name }))
+    .filter((x) => SOUND.test(x.file.name) && !x.rel.split("/").some((n) => n.startsWith(".")));
+}
+async function dropped(dt) {
+  const entries = [...dt.items].map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+  if (!entries.length) return picked(dt.files);
+  const out = [];
+  const fileOf = (e) => new Promise((res, rej) => e.file(res, rej));
+  const readAll = async (dir) => {                   // (readEntries gives a hundred or so at a time)
+    const r = dir.createReader(), all = [];
+    for (;;) { const b = await new Promise((res, rej) => r.readEntries(res, rej)); if (!b.length) return all; all.push(...b); }
+  };
+  const walk = async (e, at) => {
+    if (e.name.startsWith(".")) return;
+    if (e.isFile) { if (SOUND.test(e.name)) out.push({ file: await fileOf(e), rel: at + e.name, fresh: () => fileOf(e) }); }
+    else for (const c of await readAll(e)) await walk(c, at + e.name + "/");
+  };
+  for (const e of entries) await walk(e, "");
+  return out;
+}
+
+// a picked or dropped file's bytes. A dropped one is taken again just before (its snapshot is from the drop: a file in
+// iCloud Drive or Dropbox that downloads when opened has changed by then, and Chrome refuses it: NotReadableError)
+async function readFile(x) {
+  for (let t = 0; ; t++) {
+    try {
+      const f = x.fresh ? await x.fresh() : x.file;
+      return new Uint8Array(await f.arrayBuffer());
+    } catch (e) {
+      if (t < 2 && x.fresh && e.name === "NotReadableError") { await new Promise((r) => setTimeout(r, 500)); continue; }
+      throw new Error(e.name === "NotReadableError" ? "it changed on your computer while copying; add it again" : e.message || String(e));
+    }
+  }
+}
+// what a file becomes on the card, from its start (a header read, not the whole file): { name, how } with how "pack"
+// (a long WAV), "wav" (a short one, as it is) or "convert" (another format: a WAV first, packed if long)
+async function plan1(x) {
+  const base = x.file.name.replace(/\.[^.]*$/, "");
+  const head = new Uint8Array(await x.file.slice(0, 65536).arrayBuffer()), w = parseWav(head, x.file.size);
+  if (!w) return { name: base + (x.file.size > WHOLE_MAX / 4 ? ".csp" : ".wav"), how: "convert" };
+  return w.frames * w.ch * 2 > WHOLE_MAX ? { name: base + ".csp", how: "pack" } : { name: x.file.name, how: "wav" };
+}
+const clean = (n) => n.replace(/[\\:*?"<>|]/g, "_");
+const destOf = (x, p, start) => [start, ...x.rel.split("/").slice(0, -1).map(clean)].join("/") + "/" + clean(p.name).replace(/\//g, "_");
+function copying(t) { $("copying").textContent = t; $("status").textContent = t; }   // (by the list and at the top)
+async function add(items) {
+  if (!items.length) { say("No sound files in what you picked."); copying(""); return; }
+  const files = items, start = folder, total = files.reduce((n, x) => n + x.file.size, 0);
+  const depth = start.split("/").length - 2;        // (folders inside /samples already)
+  if (items.some((x) => depth + x.rel.split("/").length - 1 > 7) &&
+      !confirm("Some files are more than seven folders inside /samples, and LOOM-8 doesn't list those. Copy anyway?")) { copying(""); return; }
+  copying("Looking at what you picked…");
+  const plans = [];
+  let np = 0, nw = 0, nc = 0, there = 0;
+  for (const x of files) {
+    const p = await plan1(x);
+    plans.push(p);
+    if (p.how === "pack") np++;
+    else if (p.how === "wav") nw++;
+    else nc++;
+    if (await card.stat(destOf(x, p, start))) there++;
+  }
+  const where = start.replace(/^\//, "");
+  const ask = `Copy ${files.length} file${files.length === 1 ? "" : "s"} into ${where}:` +
+    (np ? `\n  ${np} long sound${np === 1 ? "" : "s"}, packed as .csp` : "") + (nw ? `\n  ${nw} short sound${nw === 1 ? "" : "s"}, as WAVs` : "") +
+    (nc ? `\n  ${nc} in other formats, converted and packed if long` : "") +
+    (there ? `\n\n${there} of them ${there === 1 ? "is" : "are"} already there and will be replaced.` : "");
+  if (!confirm(ask)) { copying(""); return; }
+  $("progress").hidden = false;
+  $("progress").value = 0;
+  copying(`Copying ${files.length} file${files.length === 1 ? "" : "s"}…`);
+  let done = 0, sent = 0, replace = true, tPack = 0, tWrite = 0, wrote = 0;   // (where the time went: shown at the end)
+  const made = new Set(), failed = [], t0 = performance.now();
+  const left = () => { const s = (performance.now() - t0) / 1000; return s > 1 && sent ? Math.ceil((total - sent) / (sent / s)) : 0; };
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i].file, sub = files[i].rel.split("/").slice(0, -1).map((n) => n.replace(/[\\:*?"<>|]/g, "_"));
+      const into = [start, ...sub].join("/"), what = `${i + 1} of ${files.length}: ${files[i].rel}`;
+      try {
+        if (sub.length && !made.has(into)) { await card.mkdir(into); made.add(into); }
+        const raw = await readFile(files[i]);
+        let data = playableWav(raw), name = f.name;
+        if (!data) {
+          copying(`Converting ${what}…`);
+          try { data = await toWav(raw); } catch (_) { failed.push(`${files[i].rel} (not a sound your browser can read)`); continue; }
+          name = f.name.replace(/\.[^.]*$/, "") + ".wav";
+        }
+        const w = parseWav(data);
+        if (w && w.frames * w.ch * 2 > WHOLE_MAX) {  // (long: packed, as the FM-1 would; a short one stays whole in flash)
+          copying(`Packing ${what}…`);
+          await new Promise((r) => setTimeout(r, 0));
+          const t = performance.now(), pk = packCsp(data, DD4_LUT);
+          tPack += performance.now() - t;
+          if (pk) {
+            data = pk;
+            name = name.replace(/\.[^.]*$/, "") + ".csp";
+          }
+        }
+        const path = into + "/" + name.replace(/[\\/:*?"<>|]/g, "_");
+        const base = sent, a = performance.now();
+        wrote += data.length;
+        await card.write(path, data, (at, all) => {
+          const s = left();
+          $("progress").value = total ? ((base + f.size * at / all) / total) * 100 : 0;
+          copying(`Copying ${what}, ${kb(at)} of ${kb(all)}` + (s ? `. About ${s < 90 ? s + " s" : Math.ceil(s / 60) + " min"} left in all.` : "…"));
+        });
+        rate = data.length / Math.max(0.001, (performance.now() - a) / 1000);
+        tWrite += performance.now() - a;
+        done++;
+        if (folder === start) await show(start, true);   // (in sight: on the list as it lands, its folder too)
+      } catch (e) {
+        failed.push(`${files[i].rel} (${e.message || e})`);
+        if (e instanceof CardError && e.status === -1) break;   // (the FM-1 stopped answering: the rest would too)
+      } finally {
+        sent += f.size;
+        $("progress").value = total ? (sent / total) * 100 : 100;
+      }
+    }
+  } finally {
+    $("progress").hidden = true;
+    await show(folder, true);
+  }
+  const msg = `Copied ${done} of ${files.length} file${files.length === 1 ? "" : "s"}.` +
+    (failed.length ? ` Not copied: ${failed.slice(0, 5).join("; ")}${failed.length > 5 ? ` and ${failed.length - 5} more` : ""}.` :
+      onDrive ? " Eject the card's drive, then turn the FM-1 off and on into LOOM-8." :
+      " They're on the sample knob a second later, with playback stopped.");
+  const speed = wrote && tWrite > 0 ? ` Packing took ${(tPack / 1000).toFixed(1)} s, writing ${kb(wrote)} took ` +
+    `${(tWrite / 1000).toFixed(1)} s (${kb(Math.round(wrote / (tWrite / 1000)))} a second).` : "";
+  copying(msg + speed);
+  say(msg + speed);
+}
+
+// the long WAVs already in this folder and its folders (copied some other way), packed in place: each one's .csp
+// written beside it, then the WAV deleted
+async function packHere() {
+  const all = (await tree(folder)).filter((x) => !x.folder && /\.wav$/i.test(x.path) && !/\/\._/.test(x.path));
+  if (!all.length) { say("There are no WAVs in this folder or the folders inside it."); return; }
+  const long = [];
+  for (const x of all) {
+    const st = await card.stat(x.path);
+    if (st && st.size > WHOLE_MAX + 44) long.push({ ...x, size: st.size });   // (a WAV this big: long enough to pack)
+  }
+  if (!long.length) { say(`All ${all.length} WAVs here are short, so they stay as they are.`); return; }
+  const bytes = long.reduce((n, x) => n + x.size, 0), slow = !onDrive && rate ? Math.ceil(bytes / rate / 60) : 0;
+  if (!confirm(`Pack ${long.length} long WAV${long.length === 1 ? "" : "s"} in ${folder.replace(/^\//, "")} and its folders into ` +
+               `.csp files, and delete those WAVs?\n\n${all.length - long.length} short ones stay as they are. Tracks that ` +
+               `played the WAVs need the .csp picked again.` + (slow ? `\n\nOver USB this takes about ${slow} minutes to read and write.` : "")))
+    return;
+  $("progress").hidden = false;
+  let done = 0;
+  const failed = [];
+  try {
+    for (let i = 0; i < long.length; i++) {
+      const x = long[i], what = `${i + 1} of ${long.length}: ${x.path.replace(/^\/samples\//, "")}`;
+      try {
+        copying(`Reading ${what}…`);
+        const data = await card.read(x.path, (at, all) => copying(`Reading ${what}, ${kb(at)} of ${kb(all)}`));
+        copying(`Packing ${what}…`);
+        await new Promise((r) => setTimeout(r, 0));
+        const pk = packCsp(data, DD4_LUT);
+        if (!pk) { failed.push(`${x.path} (not a WAV the FM-1 plays)`); continue; }
+        await card.write(x.path.replace(/\.wav$/i, ".csp"), pk, (at, all) => copying(`Writing ${what}, ${kb(at)} of ${kb(all)}`));
+        await card.delete(x.path);
+        done++;
+      } catch (e) {
+        failed.push(`${x.path} (${e.message || e})`);
+      }
+      $("progress").value = ((i + 1) / long.length) * 100;
+    }
+  } finally {
+    $("progress").hidden = true;
+    await show(folder, true);
+  }
+  say(`Packed ${done} of ${long.length}.` + (failed.length ? ` Not packed: ${failed.slice(0, 5).join("; ")}.` : ""));
+}
+// ---- Instruments: an SFZ folder's .sfz files, or an SF2's presets, made flat for the multi engine (instrument.js)
+let inst = null;                                   // { kind, title, items: [{ label, regions, swDefault, name }], audio }
+async function sampleOf(b) {                       // a sample file's frames: a WAV, a packed .csp, or any sound the browser reads
+  if (b.length >= 4 && b[0] === 0x43 && b[1] === 0x53 && b[2] === 0x50 && b[3] === 0x31) {
+    const u = unpackCsp(b, DD4_LUT), at = (o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+    if (!u) throw new Error("a packed file this page can't read");
+    const ls = at(16), le = at(20);
+    return { x: u.x, ch: u.ch, rate: u.rate, root: b[6] || 60, ls: le > ls ? ls : 0xFFFFFFFF, le: le > ls ? le : 0xFFFFFFFF, raw: b };
+  }
+  let w = playableWav(b) ? parseWav(b) : null, data = b;
+  if (!w) { data = await toWav(b); w = parseWav(data); }
+  if (!w) throw new Error("not a sound this page can read");
+  const loop = w.le > w.ls;
+  return { x: int16Frames(data, w), ch: w.ch, rate: w.rate, root: w.root || 60, ls: loop ? w.ls : 0xFFFFFFFF, le: loop ? w.le : 0xFFFFFFFF };
+}
+function chooseFrom(kind, title, items, audio) {
+  inst = { kind, title, items, audio };
+  $("inwhat").textContent = `${title}: ${items.length} instrument${items.length === 1 ? "" : "s"}. Choose the ones to copy.`;
+  const list = $("inlist");
+  list.textContent = "";
+  items.forEach((it, i) => {
+    const li = document.createElement("li"), lab = document.createElement("label"), cb = document.createElement("input"), s = document.createElement("span");
+    cb.type = "checkbox"; cb.checked = items.length <= 16; cb.dataset.i = i;
+    lab.append(cb, " " + it.label); lab.className = "name"; s.className = "size";
+    s.textContent = `${it.regions.length} region${it.regions.length === 1 ? "" : "s"}`;
+    li.append(lab, s); list.append(li);
+  });
+  $("inchoose").hidden = false;
+  say(items.length > 16 ? `${title} has ${items.length} instruments. Choose the ones you want: LOOM-8 lists 128 in all.` :
+      `Choose the instruments to copy from ${title}.`);
+}
+async function sfzFolder(list) {
+  const files = [...list].filter((f) => !f.webkitRelativePath.split("/").some((n) => n.startsWith(".")));
+  const byPath = new Map(files.map((f) => [f.webkitRelativePath.normalize("NFC").toLowerCase(), f]));
+  const items = [];
+  for (const f of files.filter((f) => /\.sfz$/i.test(f.name))) {
+    const { regions, swDefault } = readSfz(new TextDecoder("latin1").decode(await f.arrayBuffer()), f.webkitRelativePath);
+    items.push({ label: f.webkitRelativePath.split("/").slice(1).join("/"), regions, swDefault,
+                 name: f.name.replace(/\.sfz$/i, "") });
+  }
+  if (!items.length) { say("There are no .sfz files in that folder."); return; }
+  const top = files[0].webkitRelativePath.split("/")[0];
+  chooseFrom("sfz", top, items, async (r) => {
+    const f = byPath.get(r.path.normalize("NFC").toLowerCase());
+    if (!f) throw new Error(`${r.path.split("/").pop()} is missing from the folder`);
+    return sampleOf(new Uint8Array(await f.arrayBuffer()));
+  });
+}
+async function sf2File(f) {
+  say(`Reading ${f.name}…`);
+  let sf;
+  try { sf = parseSf2(new Uint8Array(await f.arrayBuffer())); } catch (e) { say(String(e.message || e)); return; }
+  const items = sf.presets.filter((p) => p.regions.length).map((p) => ({
+    label: `${p.bank}:${p.program} ${p.name}`, swDefault: -1, name: p.name,
+    regions: p.regions.map((r) => ({ ...r, name: sf.samples[r.sample].name })) }));
+  if (!items.length) { say(`${f.name} has no presets with samples in them.`); return; }
+  chooseFrom("sf2", f.name.replace(/\.sf2$/i, ""), items, async (r) => {
+    const s = sf.samples[r.sample];
+    return { x: s.x, ch: s.ch, rate: s.rate, root: s.root, ls: s.ls, le: s.le };
+  });
+}
+async function copyInstruments() {
+  const chosen = [...$("inlist").querySelectorAll("input:checked")].map((cb) => inst.items[Number(cb.dataset.i)]);
+  if (!chosen.length) { say("No instruments selected."); return; }
+  const into = folder + "/" + clean(inst.title).replace(/\//g, "_"), opt = { mono: $("inmono").checked,
+    trim: $("intrim").checked, lut: DD4_LUT, shared: { names: new Set(), done: new Map() } };
+  if (await card.stat(into) && !confirm(`${into.replace(/^\//, "")} is already on the card. Files with the same names are replaced. Go on?`)) return;
+  $("progress").hidden = false;
+  const failed = [], names = new Set();
+  let n = 0, bytes = 0;
+  const t0 = performance.now();
+  try {
+    await card.mkdir(into);
+    await card.mkdir(into + "/Samples");
+    for (let i = 0; i < chosen.length; i++) {
+      const it = chosen[i], what = `${i + 1} of ${chosen.length}: ${it.label}`;
+      try {
+        copying(`Making ${what}…`);
+        await new Promise((r) => setTimeout(r, 0));
+        const out = await flatInstrument(it.name, it.regions, it.swDefault, inst.audio, opt);
+        let nm = clean(it.name).replace(/\//g, "_") || "instrument", k = 2;
+        while (names.has(nm.toLowerCase())) nm = clean(it.name) + " " + k++;
+        names.add(nm.toLowerCase());
+        for (let j = 0; j < out.files.length; j++) {
+          copying(`Copying ${what}, sample ${j + 1} of ${out.files.length}…`);
+          await card.write(into + "/" + out.files[j].name, out.files[j].data);
+          bytes += out.files[j].data.length;
+        }
+        await card.write(into + "/" + nm + ".sfz", new TextEncoder().encode(out.sfz));
+        n++;
+      } catch (e) {
+        failed.push(`${it.label} (${e.message || e})`);
+        if (e instanceof CardError && e.status === -1) break;
+      }
+      $("progress").value = ((i + 1) / chosen.length) * 100;
+    }
+  } finally {
+    $("progress").hidden = true;
+    $("inchoose").hidden = true;
+    await show(folder, true);
+  }
+  const msg = `Copied ${n} of ${chosen.length} instrument${chosen.length === 1 ? "" : "s"} into ${into.replace(/^\//, "")}, ` +
+    `${kb(bytes)} in ${((performance.now() - t0) / 1000).toFixed(0)} s.` +
+    (failed.length ? ` Not copied: ${failed.slice(0, 5).join("; ")}.` : onDrive ? " Eject the card's drive, then turn the FM-1 off and on into LOOM-8." :
+      " Pick them with the multi engine's instrument knob.");
+  copying(msg);
+  say(msg);
+}
+$("sfzpick").onchange = (e) => { const l = [...e.target.files]; e.target.value = ""; run(() => sfzFolder(l)); };   // (copied:
+                                                   // clearing the input empties its list)
+$("sf2pick").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) run(() => sf2File(f)); };
+$("inall").onclick = () => { for (const cb of $("inlist").querySelectorAll("input")) cb.checked = true; };
+$("innone").onclick = () => { for (const cb of $("inlist").querySelectorAll("input")) cb.checked = false; };
+$("incopy").onclick = () => run(copyInstruments);
+$("incancel").onclick = () => { $("inchoose").hidden = true; inst = null; say(""); };
+
+// Listen: a sound as it is and as the FM-1 will play it (packed and decoded here as the FM-1 does: csp.js, checked
+// against the FM-1's own code), through the computer's speakers only when asked
+let heard = null, ac = null, playing = null;
+async function listenTo(file) {
+  heard = null;
+  $("playorig").disabled = $("playpack").disabled = true;
+  $("listenmsg").textContent = `Reading ${file.name}…`;
+  const raw = new Uint8Array(await file.arrayBuffer());
+  let data = playableWav(raw);
+  if (!data) {
+    try { data = await toWav(raw); } catch (_) { $("listenmsg").textContent = `Your browser can't read ${file.name} as a sound.`; return; }
+  }
+  const w = parseWav(data), x = int16Frames(data, w), long = w.frames * w.ch * 2 > WHOLE_MAX;
+  const pk = long ? unpackCsp(packCsp(data, DD4_LUT), DD4_LUT) : null;
+  heard = { rate: w.rate, ch: w.ch, orig: x, packed: pk ? pk.x : null };
+  $("playorig").disabled = false;
+  $("playpack").disabled = !pk;
+  $("listenmsg").textContent = long
+    ? `${file.name} is long, so it will be packed. Play both to compare them.`
+    : `${file.name} is short, so it stays a WAV and plays at full quality on the FM-1. There is no packed version.`;
+}
+function play(x) {
+  stopPlay();
+  ac = ac || new AudioContext();
+  const n = x.length / heard.ch, buf = ac.createBuffer(heard.ch, n, heard.rate);
+  for (let c = 0; c < heard.ch; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < n; i++) d[i] = x[i * heard.ch + c] / 32768;
+  }
+  playing = ac.createBufferSource();
+  playing.buffer = buf;
+  playing.connect(ac.destination);
+  playing.onended = () => { $("stop").disabled = true; };
+  playing.start();
+  $("stop").disabled = false;
+}
+function stopPlay() {
+  if (playing) { try { playing.stop(); } catch (_) {} playing = null; }
+  $("stop").disabled = true;
+}
+$("listenpick").onchange = (e) => { if (e.target.files[0]) listenTo(e.target.files[0]).finally(() => { e.target.value = ""; }); };
+$("playorig").onclick = () => heard && play(heard.orig);
+$("playpack").onclick = () => heard && heard.packed && play(heard.packed);
+$("stop").onclick = stopPlay;
+$("connect").onclick = connect;
+$("packhere").onclick = () => run(packHere);
+$("drive").onclick = () => run(pickDrive);
+$("pick").onchange = (e) => run(() => add(picked(e.target.files))).then(() => { e.target.value = ""; });
+$("pickdir").onchange = (e) => run(() => add(picked(e.target.files))).then(() => { e.target.value = ""; });
+$("mkdir").onclick = () => run(async () => {
+  const n = (prompt("The new folder's name:") || "").trim().replace(/[\\/:*?"<>|]/g, "_");
+  if (!n) return;
+  await card.mkdir(folder + "/" + n);
+  await show(folder + "/" + n);
+});
+const drop = $("drop");
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => {
+  e.preventDefault();
+  drop.classList.remove("over");
+  if (!card) return;
+  copying("Reading what you dropped…");
+  const p = dropped(e.dataTransfer);              // (the entries read now: the drop's list is gone after this event)
+  run(async () => add(await p));
+};
+</script>
+</body>
+</html>
