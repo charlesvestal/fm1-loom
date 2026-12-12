@@ -76,3 +76,14 @@ through `sie_rd` / `sie_wr`. USB full speed allows about 1 MB/s.
 - Flashing over Bluetooth: no (the boot loader's update mode is USB only). Samples and card files over Bluetooth
   work in the test build, at about 10-20 KB/s.
 - Multi-instruments don't appear because the drive has no .sfz files.
+
+## Result (later on 2026-12-12)
+
+Measured on the FM-1 during the chord (a probe timing each READ(10)'s parts): 0.9-2 ms for the first packet, then
+about 250 us a packet (77 at the bench). The drive was not slow: the next packet was asked for only when the main
+loop ran, and the render held the CPU. felucca-bsp f55feab: usb_msc_tick, called from TIMER5 every tick (nested in
+the render), moves usb_msc_rx's packets too. After it: 170 us a packet, a 2 KB read 6.8 ms instead of 10.5, no
+xruns; the user: "much much better". Committed locally (bsp branch usb-msc, base branch usb-drive), not pushed.
+
+Still open: 170 us is a packet a tick or so (the tick is 100 us). Bigger reads on the drive (step 3) would save the
+1.3 ms first-packet wait a command.
