@@ -38,7 +38,7 @@ expect fbsel kick_002.wav
 tap SEL
 wait 1500
 expect cardval 3 1 kick_002
-# HOME: up, Drums picked; again: the SEL list (the page's knobs, a submenu); again: the list's top; again: closed
+# HOME: up, Drums picked; again: the SEL list; again: closed
 tap HOME
 wait 300
 expect fbdir /
@@ -46,8 +46,6 @@ expect fbsel Drums
 tap HOME
 wait 300
 expect fbdir -
-tap HOME
-wait 200
 tap HOME
 wait 300
 # the browser again opens where the file in use is
@@ -59,8 +57,6 @@ tap SEL
 wait 300
 expect fbdir Drums/
 expect fbsel kick_002.wav
-tap HOME
-wait 200
 tap HOME
 wait 200
 tap HOME
@@ -99,8 +95,7 @@ tap SEL
 wait 1500
 expect cardval 3 1 Zero-G_Deep
 # a kit key's sample (key 11 on the sample model): its page's SEL list, the browser, hit.wav taken for it. (Out of the
-# browser first: four folders up, the SEL list's submenu, its top, then closed)
-tap HOME
+# browser first: four folders up, the SEL list, then closed)
 tap HOME
 tap HOME
 tap HOME

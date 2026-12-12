@@ -300,7 +300,7 @@ def card_backup(conf, out):
             "and on after the restore to load them.</li>\n  <li>A backup here holds the project that is open and your presets. "
             "Your other projects, your samples and the lists that tie them together stay on the card: to keep "
             "everything, also copy the card's <code>FM1</code> and <code>samples</code> folders to your computer, "
-            "with a card reader or the FM-1's drive mode.</li>\n  <li>For the standard build, use <a href=\"STD_BACKUP\">the "
+            "with a card reader or the m-card's drive mode.</li>\n  <li>For the standard build, use <a href=\"STD_BACKUP\">the "
             "backup page</a>.</li>")
     terminal = "You can also do it from a terminal, in LOOM-8's repository: <code>python3 base/tools/fm1_backup.py</code>."
     page = base_site.tool_pages(SRC / "app", dict(conf, id_prefix="FM-1_16"),
@@ -332,13 +332,20 @@ def card_install(card, version, out, page, lib, boot, boot_name):
                        "boot": {"pkg": "../../firmware/" + boot_name, "version": base_site.MBOOT_VERSION,
                                 "sha256": hashlib.sha256(boot.read_bytes()).hexdigest()}})
     warn = '<p data-t="warn">'
-    page = page.replace('href="../', 'href="../../').replace(warn, '<p class="note"><b>LOOM-8 SD needs the '
-                        '<a href="' + MCARD + '">m-card</a></b>, a mod that adds a microSD card to the FM-1. Without one, '
-                        'install <a href="../">the standard build</a>: LOOM-8 SD keeps its samples, LOOM-8\'s own '
-                        'sounds and the 909\'s cymbals on the card.'
-                        '</p>\n  <p>LOOM-8 SD is LOOM-8 for an FM-1 with an m-card: samples play from the card\'s '
-                        '<code>/samples</code> folder, and the projects you are not using are kept on the card.</p>\n  '
-                        + warn, 1)
+    page = page.replace('href="../', 'href="../../').replace(warn, '<p class="note"><b>LOOM-8 SD needs a card</b>: '
+                        'a microSD card in the <a href="' + MCARD + '">m-card</a>, a mod that adds a card slot to the '
+                        'FM-1, or a USB drive. Without either, install <a href="../">the standard build</a>. LOOM-8 SD '
+                        'keeps its samples, LOOM-8\'s own sounds and the 909\'s cymbals on the card.</p>\n'
+                        '  <p>Before you install:</p>\n  <ul>\n'
+                        '    <li>Use a card or drive of 32 GB or less, formatted FAT32. Cards and drives of 64 GB and '
+                        'more come formatted exFAT, which LOOM-8 SD can\'t read: format them FAT32 first.</li>\n'
+                        '    <li>With the m-card, put the card in the m-card before you install. At the end, the '
+                        'installer copies LOOM-8\'s sounds to it through the FM-1.</li>\n'
+                        '    <li>With a USB drive (a USB stick, or a microSD card in a card reader), install with no '
+                        'm-card in the FM-1 and plug the drive into this computer. At the end, the installer copies '
+                        'LOOM-8\'s sounds to it. Then plug it into the FM-1 through a powered OTG cable.</li>\n'
+                        '  </ul>\n  <p>LOOM-8 SD plays samples from the card\'s <code>/samples</code> folder and keeps '
+                        'the projects you are not using on the card.</p>\n  ' + warn, 1)
     (out / "install" / "card").mkdir(parents=True)
     app_js = "(() => {\n" + card_js("install_card.js") + "\nreturn { before, after };\n})()"
     (out / "install" / "card" / "index.html").write_text(
@@ -412,9 +419,9 @@ def main(pkg, version, out, card=None):
     if card:                                      # the card build's own installer (install/card/), linked from the other
         card_install(card, version, out, page, lib, boot, boot_name)
         f = out / "install" / "index.html"
-        f.write_text(f.read_text(encoding="utf-8").replace(warn, '<p class="note">Have the <a href="' + MCARD + '">m-card</a> mod in your FM-1? '
-                     'Install <a href="card/">LOOM-8 SD</a> instead: samples from the card, and room for bigger '
-                     'projects. Without the m-card, stay with this build.</p>'
+        f.write_text(f.read_text(encoding="utf-8").replace(warn, '<p class="note">Have the <a href="' + MCARD + '">m-card</a> mod in your FM-1, '
+                     'or a USB drive and a powered OTG cable? Install <a href="card/">LOOM-8 SD</a> instead: samples '
+                     'from a card or drive, and room for bigger projects. Otherwise, stay with this build.</p>'
                      '\n  ' + warn, 1), encoding="utf-8")
     # the backup page's own section: the sample bank (app/web/backup/extras.js on the samples page's code)
     tools = backup_tools(conf, card=bool(card))
@@ -461,7 +468,7 @@ def main(pkg, version, out, card=None):
     threads = "".join(f'<span style="background:{c}"></span>' for c in TRACKS)
     landing = LANDING
     if card:                                      # (the card build: its installer beside the other)
-        landing = landing.replace('''  <a href="samples/">''', '''  <a href="install/card/"><strong>Install LOOM-8 SD</strong><span>Needs the m-card mod, which adds a microSD card to the FM-1. Samples play from the card, and your projects can be bigger.</span></a>
+        landing = landing.replace('''  <a href="samples/">''', '''  <a href="install/card/"><strong>Install LOOM-8 SD</strong><span>Needs a FAT32 card of 32 GB or less: a microSD card in the m-card mod, or a USB drive. Samples play from the card, and your projects can be bigger.</span></a>
   <a href="samples/">''', 1)
     (out / "index.html").write_text(landing.replace("__VERSION__", html.escape(version)).replace("__PKG__", name)
                                     .replace("__REPO__", REPO).replace("__THREADS__", threads), encoding="utf-8")

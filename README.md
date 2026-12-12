@@ -13,6 +13,7 @@ discipline and Polly's menu paradigm.
 - **Read the manual**: [docs/MANUAL.md](docs/MANUAL.md), with a ten-minute quick start, every page and gesture, and screenshots
 - **Try it in your browser** (no FM-1 needed): <https://charlesvestal.github.io/fm1-loom/emu/>
 - **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://charlesvestal.github.io/fm1-loom/install/>
+- **LOOM-8 SD**, for samples from a card: <https://charlesvestal.github.io/fm1-loom/install/card/>. It needs a FAT32 card of 32 GB or less, in the m-card mod or as a USB drive.
 - **Download the firmware file**: [releases](https://github.com/charlesvestal/fm1-loom/releases)
 
 Installing is at your own risk, though it's hard to get stuck: the web installer can put M-VAVE's

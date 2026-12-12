@@ -971,10 +971,19 @@ flute glow, brass haze, vinyl dust, hit stutter, thick cloud, backwards and bowl
 
 ### Samples on the card (LOOM-8 SD)
 
-LOOM-8 SD is a second build of LOOM-8 for an FM-1 with the m-card mod, which adds a microSD card. Use it to play samples from the SD card, as
-long as you like. It needs the m-card: without one, install the standard LOOM-8. Install LOOM-8 SD from
-[its install page](https://charlesvestal.github.io/fm1-loom/install/card/), not with M-Flasher or another tool: the
-page also copies LOOM-8's own sounds and the 909 cymbals to the card.
+LOOM-8 SD is a second build of LOOM-8 that plays samples from a card, as long as you like. The card is a microSD
+card in the m-card, a mod that adds a card slot to the FM-1, or a USB drive (see below). Without either, install the
+standard LOOM-8. Install LOOM-8 SD from [its install page](https://charlesvestal.github.io/fm1-loom/install/card/),
+not with M-Flasher or another tool, because the page also copies LOOM-8's own sounds and the 909 cymbals to the card.
+
+Before you install:
+
+- Use a card or drive of 32 GB or less, formatted FAT32. Cards and drives of 64 GB and more come formatted exFAT,
+  which LOOM-8 SD can't read. Format them FAT32 first, or use a smaller one.
+- With the m-card, put the card in the m-card before you install. At the end, the installer copies LOOM-8's sounds
+  to it through the FM-1.
+- With a USB drive, plug the drive into your computer. At the end, the installer copies LOOM-8's sounds to it, and
+  then you move it to the FM-1 (see [A USB drive instead of the m-card](#a-usb-drive-instead-of-the-m-card)).
 
 Use [the card samples page](https://charlesvestal.github.io/fm1-loom/samples/card/) to add your samples. Open it in
 Chrome or Edge with the FM-1 connected by USB and LOOM-8 SD running, and press Connect. Drop files or whole folders on
@@ -985,7 +994,7 @@ To play a sample, turn the sample knob on a sample, slice or tulle track, or on 
 After LOOM-8's own samples come yours from the card, sorted by folder and name. To pick from the card's folders
 instead, press **SEL**, choose the sample row and press **SEL** again.
 
-You can also copy WAV files to the card's /samples folder yourself, with a card reader or the FM-1's drive mode.
+You can also copy WAV files to the card's /samples folder yourself, with a card reader or the m-card's drive mode.
 LOOM-8 SD makes the folder the first time it starts with the card in. It plays WAVs as they are, unpacked.
 
 Every engine that plays samples plays the card's: the sample engine, the slice engine, tulle and the kits' sample
@@ -998,12 +1007,12 @@ together.
 
 #### A USB drive instead of the m-card
 
-LOOM-8 SD can also read its samples from a USB drive: a USB stick, or a microSD card in a card reader, formatted
-FAT32. The FM-1 gives its USB port no power, so plug the drive in through a powered OTG cable, a Y-cable with its
+LOOM-8 SD can also read its samples from a USB drive: a USB stick, or a microSD card in a card reader, of 32 GB or
+less and formatted FAT32. The FM-1 gives its USB port no power, so plug the drive in through a powered OTG cable, a Y-cable with its
 power leg on a charger.
 
-To set it up, install LOOM-8 SD from its install page with no m-card in the FM-1. The page offers to copy LOOM-8's
-sounds to a USB drive: plug the drive into the computer and choose it. Then eject the drive, set **CARD** to
+To set it up, plug the drive into your computer, then install LOOM-8 SD from its install page with no m-card in the
+FM-1. When the page finds no card in the FM-1, it offers to copy LOOM-8's sounds to a USB drive: choose the drive. Then eject the drive, set **CARD** to
 **USB drive** (press **GLO**, press **SEL** and choose SETTINGS), and plug the drive into the FM-1.
 
 While the drive is in, the FM-1's USB port is the drive's, so the FM-1 can't connect to a computer. To add samples,

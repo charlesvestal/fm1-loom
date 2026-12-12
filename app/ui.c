@@ -3997,10 +3997,10 @@ static void list_open(void)
     for (int r = 0; r < lst.n && a < 0; r++)
         if (lst.row[r].id == A_EFFECT && lst.row[r].kind == LK_ACTION && lst.row[r].val[0] == 'i')
             a = r;
-    for (int r = 0; r < lst.n && a < 0; r++)     /* or the first row (the actions first, the knobs after) */
-        if (list_pickable(r))
-            a = r;
-    lst.sel = (uint8_t)(a < 0 ? 0 : a);
+    if (a < 0)                                   /* or the first row (the actions first, the knobs after) */
+        list_first();
+    else
+        lst.sel = (uint8_t)a;
     list_scroll(1);
 }
 static void list_move(int d)

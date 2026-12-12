@@ -3764,6 +3764,14 @@ static void list_page_knobs(int p, uint32_t mask)  /* page P's knobs (bit i: kno
             list_add(k[i].name, k[i].val, LK_KNOB, p << 2 | i);
     }
 }
+static void list_sample_row(int trk)              /* the sound's sample (or instrument), high in EDIT's list: ALGORITHM
+                                                   * changes it, SEL browses the card. It is always the Engine page's
+                                                   * first knob (synth.c tp_info: k == 0) */
+{
+    const int p = tp_page_param(P_ENGINE, 0, trk), kd = p >= 0 ? tp_info_par(p, proj.trk[trk].par)->kind : -1;
+    if (kd == PK_SAMPLE || kd == PK_INST)
+        list_page_knobs(P_ENGINE, 1u);
+}
 static void list_page_section(int p)              /* a page's knobs under its name (none new: no name) */
 {
     int n = lst.n;
@@ -3963,6 +3971,7 @@ static void list_sound(int trk)
         list_add(ACTION_NAME[A_COPY_SOUND], 0, LK_ACTION, A_COPY_SOUND);
         list_paste_sound(paste, sc, from_t);
         list_head("key");
+        list_sample_row(trk);                      /* (the key's sample, on the sample model) */
         list_add(ACTION_NAME[A_PLAYMODE], PM_NAME[proj.trk[trk].par[TP_DRUM(ui.dsound % DL_NSOUND, DP_MODE)] % NPM],
                  LK_PICK, A_PLAYMODE);
         list_add(ACTION_NAME[A_COPY_KEY], DL_SOUND_NAME[ui.dsound % DL_NSOUND], LK_ACTION, A_COPY_KEY);
@@ -3983,6 +3992,7 @@ static void list_sound(int trk)
         if (NPRESETS > 0)
             list_add(ACTION_NAME[A_PRESET], PRESETS[ui.pick_preset % NPRESETS].name, LK_PICK, A_PRESET);
         list_add(ACTION_NAME[A_ENGINE], EG_NAME[ui.pick_engine % NENGINE], LK_PICK, A_ENGINE);
+        list_sample_row(trk);
         {                                            /* "U3 BASS 2", "U4 (empty)": as the kits' */
             int u = ui.pick_slot % NUSER_PRESETS;
             char *e = num_s((uint32_t)u + 1u, s_cat(slot_t, "U"));

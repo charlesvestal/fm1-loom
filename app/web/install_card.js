@@ -73,8 +73,9 @@ async function fill(card, state, ui) {
 async function toDrive(ui, state, why) {
   const how = await ui.ask("Use a USB drive?",
     `<p>${why}</p>
-    <p>LOOM-8 SD can read its samples from a USB drive instead: a USB stick, or a card in a card reader, formatted
-    FAT32. Plug it into this computer and choose it, and the installer copies LOOM-8's sounds to it.</p>`,
+    <p>LOOM-8 SD can read its samples from a USB drive instead: a USB stick, or a card in a card reader, of 32 GB or
+    less and formatted FAT32 (bigger ones come formatted exFAT, which LOOM-8 SD can't read). Plug it into this computer
+    and choose it, and the installer copies LOOM-8's sounds to it.</p>`,
     [["drive", "Choose the drive…"], ["skip", "Not now"]]);
   if (how !== "drive") return false;
   const drive = await chooseDrive();               // (the click on the button above lets the page ask for a folder)
