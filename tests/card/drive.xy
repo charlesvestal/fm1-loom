@@ -40,6 +40,19 @@ reboot
 wait 4000
 expect usbh 0
 expect sd_present 0
+# standard then, the computer still there: the m-card read at once (the drive never was the card; until 0.31 not before
+# a restart, 2026-12-12); and the USB drive again, with a start, for what follows
+drive mcard
+wait 1000
+expect usbh 0
+expect sd_present 1
+drive usb
+wait 600
+projsave 1
+reboot
+wait 4000
+expect usbh 0
+expect sd_present 0
 # the computer unplugged afterwards: the drive looked for once none has been on the port for 3 s (CARD not touched)
 usb unplug
 wait 1000

@@ -216,7 +216,9 @@ void app_usb_port(void)                             /* USB PORT or CARD changed 
         else if (plat_drive_usb())
             drive_found();                          /* (a drive the host found while CARD was the m-card: no second
                                                      * message comes for it) */
-    }
+    } else if (!want_drive() && plat_sd_state() != 1)
+        card_up();                                  /* (CARD was the drive, never looked for: a computer on the port since
+                                                     * the start; the m-card not read yet) */
     if (!want_drive())
         plat_usb_host(want_host());
 }
