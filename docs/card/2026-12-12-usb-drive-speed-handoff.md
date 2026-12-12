@@ -30,6 +30,9 @@ Fails: a six-finger chord on a long sample (packed or not) runs dry.
   new notes. No background job runs meanwhile (`jobs:` all -1).
 - The m-card does about 330-400 KB/s with the same 4-sector reads (2026-12-09 note at `cs_bounce` in card.c).
 - Six voices at those pitches need about 350 KB/s packed (DD4), over 1 MB/s from a 16-bit WAV.
+- The drive's bench at its start on 2026-12-11 (FM1B_SD_PROF build, nothing playing): 828 KB/s reading 16 blocks a
+  command, 438 KB/s one block a command (m-card High Speed: 1563 / 796). So bigger reads alone should help a lot:
+  step 3 below may be the cheapest win; try it before the bsp work.
 - The 10 ms is wall time in the main loop, with the render's interrupts taking their share; a 1-block command at the
   card's start measured about 1.1 ms.
 
