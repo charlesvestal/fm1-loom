@@ -304,9 +304,11 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         } else if (part == 4u) {                     /* the slowest block's voices (engine.h eng_vworst) */
             for (i = 0; i < NVOICE + 2u; i++)
                 v[nv++] = eng_vworst[i];
+#if LOOM_TRACE
         } else if (part == 3u) {                     /* the trace up to the slowest block, two values a word */
             for (i = 0; i < TRACE_N * TRACE_K / 2u; i++)
                 v[nv++] = (uint32_t)trace_worst[0][2u * i] | (uint32_t)trace_worst[0][2u * i + 1u] << 16;
+#endif
         }
         rp_byte(part);
         rp_byte(nv);

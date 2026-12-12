@@ -27,8 +27,10 @@ volatile uint32_t eng_vworst[NVOICE + 2];          /* (engine.h) */
 volatile uint8_t eng_prof_reset;
 volatile uint32_t eng_prof_drum[NTRK];
 static uint32_t prof_block0[ENG_PROF_N];
+#if LOOM_TRACE
 uint16_t trace[TRACE_N][TRACE_K], trace_worst[TRACE_N][TRACE_K];   /* (engine.h) */
 static uint32_t trace_w, trace_take;
+#endif
 #define PROF_T(v) uint32_t v = plat_cycles()
 #define PROF_ADD(k, t0) (eng_prof[k] += plat_cycles() - (t0))
 #define PROF_DO(x) x                                /* a profiler-only statement */
@@ -2114,6 +2116,7 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
                     eng_pd_worst[p] = (uint16_t)q;
             }
         }
+#if LOOM_TRACE
         {   /* the trace: each block's main stages in permille of its budget, the last TRACE_N */
             static const uint8_t K[TRACE_K - 2] = {PR_ALL, PR_SYNTH0, PR_SYNTH1, PR_SEQ, PR_DRUM, PR_NOTE};
             uint32_t bud = n * 544u, w = trace_w % TRACE_N, j;   /* (24 MHz / 44.1 kHz = 544.2 ticks a frame) */
@@ -2129,6 +2132,7 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
                     for (p = 0; p < TRACE_K; p++)
                         trace_worst[j][p] = trace[(trace_w + j) % TRACE_N][p];
         }
+#endif
         if (d > eng_prof_worst[PR_ALL]) {
             uint32_t bud = n * 544u;
             for (p = 0; p < ENG_PROF_N; p++)
