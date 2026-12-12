@@ -81,3 +81,31 @@ drive mcard
 wait 500
 expect usbh 0
 expect sd_present 1
+# host with the m-card, a drive plugged in (said: set CARD to USB drive), then CARD to the USB drive: the drive the
+# card at once (no second message comes for it); and the other order: CARD first, then the drive
+drive host
+wait 500
+usbdrive build/gen/usb.img
+wait 2000
+expect sd_present 1
+expect usbh 2
+drive usb
+wait 2000
+expect sd_present 1
+cardlist
+expect cardlist 257 2
+drive mcard
+usbdrive out
+wait 1000
+drive host
+wait 500
+drive usb
+wait 500
+usbdrive build/gen/usb.img
+wait 2000
+expect sd_present 1
+cardlist
+expect cardlist 257 2
+drive mcard
+usbdrive out
+wait 500

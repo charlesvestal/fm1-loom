@@ -204,6 +204,7 @@ static void port_host(void)                         /* the port a host now: the 
     else
         plat_usb_host(1);
 }
+static void drive_found(void);
 void app_usb_port(void)                             /* USB PORT or CARD changed (ui.c): applied at once */
 {
     drive_wait = 0;
@@ -212,6 +213,9 @@ void app_usb_port(void)                             /* USB PORT or CARD changed 
         plat_drive_select(want_drive() ? PLAT_DRIVE_USB : PLAT_DRIVE_MCARD);   /* (the m-card's: the host off) */
         if (!want_drive())
             card_up();
+        else if (plat_drive_usb())
+            drive_found();                          /* (a drive the host found while CARD was the m-card: no second
+                                                     * message comes for it) */
     }
     if (!want_drive())
         plat_usb_host(want_host());
@@ -265,6 +269,18 @@ static void drive_bench(void)
     drive_file();
 }
 #endif
+static void drive_found(void)                       /* a USB drive on the host, CARD the drive: the card */
+{
+    card_up();
+#if FM1B_SD_PROF && FM1B_SD_CHECK
+    if (plat_sd_state() == 1)
+        drive_bench();                      /* (a test build: the USB port the drive's, card_stat.py reads them later) */
+#endif
+    if (plat_sd_state() == 1)
+        say("USB DRIVE", "ready");
+    else
+        say_no("USB DRIVE", plat_sd_what(plat_sd_state()));
+}
 static void drive_poll(void)
 {
     static uint32_t no_pc;                          /* plat_ms | 1 since no computer is on the port (CARD on USB drive,
@@ -321,15 +337,7 @@ static void drive_poll(void)
     if (m == USBH_MSG_ON) {
         say("USB DRIVE", "plug in the drive");
     } else if (m == USBH_MSG_DRIVE) {
-        card_up();
-#if FM1B_SD_PROF && FM1B_SD_CHECK
-        if (plat_sd_state() == 1)
-            drive_bench();                  /* (a test build: the USB port the drive's, card_stat.py reads them later) */
-#endif
-        if (plat_sd_state() == 1)
-            say("USB DRIVE", "ready");
-        else
-            say_no("USB DRIVE", plat_sd_what(plat_sd_state()));
+        drive_found();
     } else if (m == USBH_MSG_LOST) {
         card_down();
         say_no("USB DRIVE", "lost");
