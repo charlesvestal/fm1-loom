@@ -189,20 +189,32 @@ static void card_down(void)                         /* the card gone (the USB dr
 }
 #endif
 #if FM1B_USB_DRIVE
-/* Setup's CARD: the m-card, or a USB drive on the port (fm1.toml usb_drive, base plat_drive_*). The FM-1 starts as a
- * computer's device all the same (the installer, the card files): a USB drive is looked for DRIVE_GRACE_MS later if no
- * computer set it up meanwhile. Found, its files are read as a card's at boot; pulled, its samples go silent */
+/* SETTINGS' USB PORT (standard: a computer's device; host) and, with host, CARD: the m-card (the port hosts a USB-MIDI
+ * device) or a USB drive (the card; fm1.toml usb_drive, base plat_drive_*). The FM-1 starts as a computer's device all
+ * the same (the installer, the card files): the host starts DRIVE_GRACE_MS later if no computer set it up meanwhile. A
+ * drive found, its files are read as a card's at boot; pulled, its samples go silent */
 #define DRIVE_GRACE_MS 3000u
 static uint32_t drive_wait;                         /* plat_ms | 1 of the start, while the grace runs */
-void app_drive(int usb)                             /* Setup's CARD changed (ui.c) */
+static int want_host(void) { return (proj.rsv[9] & (USB_HOST_ON | DRIVE_USB)) != 0; }
+static int want_drive(void) { return (proj.rsv[9] & DRIVE_USB) != 0; }
+static void port_host(void)                         /* the port a host now: the drive's, or the MIDI devices' */
+{
+    if (want_drive())
+        plat_drive_select(PLAT_DRIVE_USB);
+    else
+        plat_usb_host(1);
+}
+void app_usb_port(void)                             /* USB PORT or CARD changed (ui.c): applied at once */
 {
     drive_wait = 0;
-    if (usb == (plat_drive() == PLAT_DRIVE_USB))
-        return;
-    card_down();
-    plat_drive_select(usb ? PLAT_DRIVE_USB : PLAT_DRIVE_MCARD);
-    if (!usb)
-        card_up();
+    if (want_drive() != (plat_drive() == PLAT_DRIVE_USB)) {
+        card_down();
+        plat_drive_select(want_drive() ? PLAT_DRIVE_USB : PLAT_DRIVE_MCARD);   /* (the m-card's: the host off) */
+        if (!want_drive())
+            card_up();
+    }
+    if (!want_drive())
+        plat_usb_host(want_host());
 }
 #if FM1B_SD_PROF && FM1B_SD_CHECK
 /* a test build's bench of each USB drive found (no computer on the port meanwhile): 64 reads of 16 blocks in a row,
@@ -261,18 +273,18 @@ static void drive_poll(void)
     if (drive_wait && plat_ms() - drive_wait >= DRIVE_GRACE_MS) {
         drive_wait = 0;
         if (!plat_usb_session())
-            plat_drive_select(PLAT_DRIVE_USB);
+            port_host();
         else
-            say_no("USB DRIVE", "on a computer");   /* (the computer unplugged: the drive looked for, below) */
+            say_no("USB HOST", "on a computer");   /* (the computer unplugged: the host started, below) */
     }
-    if (!drive_wait && (proj.rsv[9] & DRIVE_USB) && plat_drive() != PLAT_DRIVE_USB) {
+    if (!drive_wait && want_host() && plat_drive() != PLAT_DRIVE_USB && plat_usb_host_state() == USBH_OFF) {
         if (plat_usb_alive())                    /* (a computer at boot, then unplugged: the drive looked for once */
             no_pc = 0;                              /* none has been on the port for the grace; 2026-12-11: CARD had */
         else if (!no_pc)                            /* to be set to m-card and back) */
             no_pc = plat_ms() | 1u;
         else if (plat_ms() - no_pc >= DRIVE_GRACE_MS) {
             no_pc = 0;
-            plat_drive_select(PLAT_DRIVE_USB);
+            port_host();
         }
     }
 #if FM1B_SD_PROF && FM1B_SD_CHECK
@@ -286,13 +298,26 @@ static void drive_poll(void)
     }
 #endif
     m = plat_usb_host_msg();
-    (void)plat_usb_lost();
+    if (plat_usb_lost())                            /* (a MIDI device's session over: the notes its keys held) */
+        for (int t = 0; t < NTRK; t++)
+            engine_keys_off(t);
     {
         extern volatile uint8_t synth_cs_big;   /* (synth.c: the pump's 16-sector buffer, the drive's only) */
         synth_cs_big = plat_drive() == PLAT_DRIVE_USB;
     }
-    if (plat_drive() != PLAT_DRIVE_USB)
+    if (plat_drive() != PLAT_DRIVE_USB) {           /* CARD the m-card: the host's MIDI devices */
+        static const char *const MSG[][2] = {{0, 0}, {"USB HOST", "plug in a MIDI device"}, {0, 0},
+                                             {"USB MIDI", "connected"}, {"NO USB MIDI", "on that device"},
+                                             {"NOT SUPPORTED", "a low-speed device"}, {"USB MIDI", "lost"},
+                                             {"USB DRIVE", "set CARD to USB drive"}};
+        if (m > USBH_MSG_NONE && m <= USBH_MSG_DRIVE && MSG[m][0]) {
+            if (m == USBH_MSG_MIDI || m == USBH_MSG_ON)
+                say(MSG[m][0], MSG[m][1]);
+            else
+                say_no(MSG[m][0], MSG[m][1]);
+        }
         return;
+    }
     if (m == USBH_MSG_ON) {
         say("USB DRIVE", "plug in the drive");
     } else if (m == USBH_MSG_DRIVE) {
@@ -317,16 +342,19 @@ void app_ui_init(void)                              /* boot; again after an upda
 {
     res_load();
 #if FM1B_USB_DRIVE
-    if (proj.rsv[9] & DRIVE_USB) {                  /* the USB drive: looked for after the grace (drive_poll) */
+    if (want_drive()) {                             /* the USB drive: looked for after the grace (drive_poll) */
         if (plat_drive() == PLAT_DRIVE_USB)
             card_up();                              /* (again after a restore: the drive already the card) */
         else {
             card_down();
             drive_wait = plat_ms() | 1u;
         }
-    } else
-#endif
-#if LOOM_CARD
+    } else {
+        card_up();
+        if (want_host() && plat_usb_host_state() == USBH_OFF)
+            drive_wait = plat_ms() | 1u;            /* (the m-card, and the host for MIDI devices after the grace) */
+    }
+#elif LOOM_CARD
     card_up();
 #endif
     ui_init();

@@ -70,16 +70,18 @@ enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPROJ * PROJ_NOB
 #define APP_BACKUP_ELSEWHERE                     /* backup and restore: the projects not open are files on the card (lproj.c) */
 void lproj_mount(void);                          /* the card read: its projects (lproj.c) */
 void lproj_gone(void);                           /* the card gone: its projects out of reach */
-#define DRIVE_USB 1u                             /* proj.rsv[9]: Setup's CARD is a USB drive (fm1.toml usb_drive: the
-                                                  * FM-1's own setting, project.c DEV_BITS9; rsv[3] is full) */
+#define DRIVE_USB 1u                             /* proj.rsv[9]: CARD is a USB drive (fm1.toml usb_drive: the FM-1's own
+                                                  * setting, project.c DEV_BITS9; rsv[3] is full); the port a host */
+#define USB_HOST_ON 2u                           /* proj.rsv[9]: USB PORT host (CARD on the m-card: MIDI devices on the
+                                                  * port). DRIVE_USB alone (saved before 0.31): host too */
+void app_usb_port(void);                         /* USB PORT or CARD changed (app.c) */
 int app_backup_get(uint32_t obj, uint32_t *len, uint32_t *crc);
 int app_backup_read(uint32_t obj, uint32_t off, void *dst, uint32_t n);
 int app_backup_put(uint32_t obj, const void *src, uint32_t len);
 #if LOOM_CARD
 #define APP_USB_HOST_NO_RAW                      /* (the USB drive's host: no raw MIDI input, its 256 B) */
-#define APP_USB_HOST_NO_MIDI                     /* (the USB drive's host: no USB-MIDI devices, their code: 1.3 KB of
-                                                  * flash; LOOM-8 SD had no MIDI host anyway). Hubs kept: a drive behind
-                                                  * a powered hub (0.7 KB) */
+/* (USB-MIDI devices on the host since 0.31: USB PORT host with CARD on the m-card; hubs: a drive or a MIDI device
+ * behind a powered hub, one at a time) */
 #define APP_USB_STATS 1                          /* (card_stat: USB audio's counters, base plat_usb_audio_stats) */
 #endif
 #if LOOM_CARD
@@ -183,7 +185,7 @@ void app_init(void);                    /* boot: the user bank, the project, the
 void app_render(int32_t *lr, uint32_t n, uint32_t gain_q12);   /* audio interrupt: n stereo frames, 24-bit */
 void app_panic(void);                   /* silence now (before an update rewrites the flash) */
 void app_ui_init(void);
-void app_drive(int usb);                /* Setup's CARD: 1 a USB drive, 0 the m-card (fm1.toml usb_drive: app.c) */
+
 void app_frame(void);
 void app_input_only(void);
 #define APP_TICK                        /* 1 kHz, the timer interrupt: the keys read and their notes played on time (ui.c

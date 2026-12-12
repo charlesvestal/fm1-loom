@@ -30,8 +30,8 @@ if os.environ.get("LOOM_CARD") == "1":
         print("sd_read_ahead = %d" % int(os.environ["LOOM_SD_AHEAD"]))
     # the app area's end: what the code needs and ~8 KB (a package holds 0x5044 B more than its image); the sectors up
     # to the resource region at 0xB3000 are the card's start cache's too (app/lcard.c LC_WIN2): a release leaves the
-    # diagnostics out (app/diag.h), 8 sectors; a development build 5 (2026-12-10)
-    print("app_end = %s" % ("0xAB000" if os.environ.get("LOOM_RELEASE") == "1" else "0xAE000"))
+    # diagnostics out (app/diag.h), 7 sectors (8 until 2026-12-12: one to the USB MIDI host); a development build 5
+    print("app_end = %s" % ("0xAC000" if os.environ.get("LOOM_RELEASE") == "1" else "0xAE000"))
     # the resource region without the 909 cymbals (their files on the card: tools/factory_files.py)
     print('resources_what = "the jacquard wavetables and the large text"')
     print("resources_base = 0xB3000")     # (app.h's second APP_RES_BASE)

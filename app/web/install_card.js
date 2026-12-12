@@ -70,8 +70,8 @@ async function fill(card, state, ui) {
 
 // no m-card to fill: a USB drive instead (USB PORT set to host in SETTINGS on the FM-1), filled here on the computer, as the FM-1's port is
 // the drive's while it reads one -> true when it was filled
-async function toDrive(ui, state, why) {
-  const how = await ui.ask("Use a USB drive?",
+async function toDrive(ui, state, why) {         // (why 0: the drive already chosen over the m-card: no question)
+  const how = why === 0 ? "drive" : await ui.ask("Use a USB drive?",
     `<p>${why}</p>
     <p>LOOM-8 SD can read its samples from a USB drive instead: a USB stick, or a card in a card reader, of 32 GB or
     less and formatted FAT32 (bigger ones come formatted exFAT, which LOOM-8 SD can't read). Plug it into this computer
@@ -82,7 +82,7 @@ async function toDrive(ui, state, why) {
   if (!drive) return false;
   const copied = await fill(drive, state, ui);
   ui.say(`LOOM-8 is installed, with its sounds on ${drive.root.name}` + (copied ? ` and your ${copied} samples` : "") +
-    ". Eject the drive. On the FM-1, press GLO, press SEL, choose SETTINGS and set USB PORT to host. Then plug the " +
+    ". Eject the drive. On the FM-1, press GLO, press SEL, choose SETTINGS, set USB PORT to host and CARD to USB drive. Then plug the " +
     "drive into the FM-1 through " +
     "a powered OTG cable. Add your own samples on the card samples page, with the drive plugged into the computer.");
   return true;
@@ -98,6 +98,21 @@ async function after(midi, ui, state) {
   if (!card) {
     if (await toDrive(ui, state, "LOOM-8 is installed, but it didn't answer for its card.")) return;
     throw new Error("LOOM-8 is installed, but didn't answer for its card. Install again to copy its sounds.");
+  }
+  let inCard = true;                                    // (a card in the m-card: its root lists; none: status 1)
+  try {
+    await card.ls("/");
+  } catch (e) {
+    if (!(e instanceof CardError && e.status === 1)) throw e;
+    inCard = false;
+  }
+  if (inCard && await ui.ask("Copy LOOM-8's sounds to the m-card?",
+    `<p>The FM-1 has a card in its m-card. The installer can copy LOOM-8's sounds to it, or to a USB drive plugged
+    into this computer: a USB stick, or a card in a card reader, of 32 GB or less and formatted FAT32.</p>`,
+    [["mcard", "Use the m-card"], ["drive", "Choose a USB drive…"]]) === "drive") {
+    card.close();
+    if (await toDrive(ui, state, 0)) return;
+    throw new Error("LOOM-8 is installed, but its sounds weren't copied. Install again to copy them.");
   }
   let copied;
   try {

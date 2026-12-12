@@ -212,7 +212,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | **SEL** | Opens a list of this page's settings and actions. On a **GLO** page, the list starts with PROJECTS and SETTINGS. Hold a step and press it to see the step's notes. When LOOM-8 asks a question, **SEL** means yes. |
 | **HOME** | Opens Arrange. On Arrange, it opens the Song page. Hold it as a shift key. With **HOME** held, **REC** undoes, **PLAY** redoes, **PRESETS** changes scenes, and turning a knob puts it back to its default. On Arrange, holding **HOME** and turning **KNOB 1** sets the tempo in tenths instead. In a **SEL** list, **HOME** goes back one level. When LOOM-8 asks a question, **HOME** means no. |
 | **SEQ** | Opens Steps. Turn **SELECT** for a second page of knobs. On the MOD track, it opens Lanes. Hold it on Steps to play the track on the keys and set what a step writes. While you hold it, **PRESETS** changes the track's sound, and **OCT−** / **OCT+** move the whole pattern an octave. Hold it on Steps or Bar and press **PLAY** to start from the bar on screen. On the Song page, it loops the change into the selected slot. |
-| **EDIT** | Opens Engine. The pages go from the sound to how it plays. On most engines, page 2 is Play (mode, glide, bend and octave) and page 3 is Play 2 (group, low cut and volume). On rayon, tulle and acid, page 2 is Sub, with the engine's second set of knobs. Lace has Exciter there, and tartan has Voices. Play and Play 2 come next. Rayon has its Ops page after Sub, tulle its Grain page and tartan its Morph page. A MIDI track, and a kit key whose model has eight knobs, have Engine 2. On knit, the pages are Engine, Osc 2, Mod, Levels, Play and Play 2. A sample track in a loop mode has its Loop page second. On a drum track, page 2 holds the key's model, random, pan and volume, and page 3 its sends. On the conductor, the pages are its key, the routing and Follow. |
+| **EDIT** | Opens Engine. The pages go from the sound to how it plays. On most engines, page 2 is Notes (mode, glide, bend and octave) and page 3 is Output (group, low cut and volume). On rayon, tulle and acid, page 2 is Sub, with the engine's second set of knobs. Lace has Exciter there, and tartan has Voices. Play and Output come next. Rayon has its Ops page after Sub, tulle its Grain page and tartan its Morph page. A MIDI track, and a kit key whose model has eight knobs, have Engine 2. On knit, the pages are Engine, Osc 2, Mod, Levels, Play and Output. A sample track in a loop mode has its Loop page second. On a drum track, page 2 holds the key's model, random, pan and volume, and page 3 its sends. On the conductor, the pages are its key, the routing and Follow. |
 | **ENV** | Opens Envelope, then Filter, then the filter's envelope and the two mod envelopes. Acid has Envelope, Filter and the mod envelopes, and a MIDI track has none. On a drum track, the pages are the key's Envelope (attack, hold, decay, delay) and Filter, then Kit env (delay, attack, random, length) and Kit filter. |
 | **FX** | Opens Insert 1, then Insert 2, which hold the track's two effects. Next come Sends, where you set the track's sends to FX I and FX II, and then Throws. The two send effects themselves are on **GLO**. |
 | **LFO** | Opens LFO. Page 2 has the type's fourth and fifth knobs. |
@@ -274,9 +274,9 @@ On a **GLO** page, the list starts with PROJECTS and SETTINGS:
 
 - PROJECTS has your three projects, SAVE TO and NEW PROJECT (see [Saving](#saving)).
 - SETTINGS has the FM-1's own settings. In LOOM-8 SD, USB PORT comes first: **standard** for a computer, or
-  **host** to read samples from a USB drive (see
-  [A USB drive instead of the m-card](#a-usb-drive-instead-of-the-m-card)). CARD under it shows the card in use:
-  the m-card, the USB drive, or "not detected". Then come
+  **host** for a USB MIDI keyboard or controller, or a USB drive (see
+  [USB devices on LOOM-8 SD](#usb-devices-on-loom-8-sd)). With host, CARD chooses where samples come from: the
+  **m-card**, or a **USB drive**. With standard, CARD shows the m-card, or "not detected" without one. Then come
   BLUETOOTH (see [Bluetooth](#bluetooth)), USB AUDIO, MIDI (CLOCK, NOTES OUT, CC OUT, PROGRAM CHANGE OUT, CC IN and
   OTHER CHANNELS; see [MIDI over USB and Bluetooth](#midi-over-usb-and-bluetooth)), SCREEN (LIGHTS, THEME, LARGE TYPE and SHOW MODULATION) and PLAYING (AUTOSAVE and
   LOOP THROWS). The last line shows LOOM-8's version.
@@ -293,7 +293,7 @@ LOOM-8 couldn't do something, and the message tells you why.
 
 ### The tracks
 
-Turn **ALGORITHM** to choose a track. After T1 to T8 come COND (the conductor), THROW (the throws), WEAVE and MOD. On Mix, **ALGORITHM** steps through the mixer strips instead: T1 to T8, then the effect returns FX I and FX II. On the Engine, Play, Envelope, Filter, LFO and Players pages, the keys play the track you chose. On a drum track, the black keys are the eleven drum keys. On a kit's **EDIT** pages, the white keys are its steps (see [Kit](#kit)), and they play the drums while you hold **EDIT** or while you record. On FX I and FX II, the keys play the instrument track you chose last, so you can hear the effect.
+Turn **ALGORITHM** to choose a track. After T1 to T8 come COND (the conductor), THROW (the throws), WEAVE and MOD. On Mix, **ALGORITHM** steps through the mixer strips instead: T1 to T8, then the effect returns FX I and FX II. On the Engine, Notes, Envelope, Filter, LFO and Players pages, the keys play the track you chose. On a drum track, the black keys are the eleven drum keys. On a kit's **EDIT** pages, the white keys are its steps (see [Kit](#kit)), and they play the drums while you hold **EDIT** or while you record. On FX I and FX II, the keys play the instrument track you chose last, so you can hear the effect.
 
 ### The lights
 
@@ -400,7 +400,7 @@ envelope, and **FX** has Insert 1, Insert 2 and the sends. A knob shows "–" wh
 values show in red. Turn a knob to lock its value on the step, and let go of the step to go back. A lock lasts
 until the next step that plays without one, and that step plays the knob's own value again.
 
-To clear locks, hold **SEL** and turn a knob. This clears that knob's locks on the held steps. With no step held, it clears the knob's motion and locks in the whole pattern. To clear all of a held step's locks, press **SEL** and choose CLEAR LOCKS. A drum step keeps its pitch. While you record, any knob you turn writes locks on the steps as they play. Use the SHAPE knob on Steps 2 to turn a track's locks into a line, where each lock holds until the next one and moves toward it.
+To clear locks, hold **SEL** and turn a knob. This clears that knob's locks on the held steps. With no step held, it clears the knob's motion and locks in the whole pattern. To clear all of a held step's locks, press **SEL** and choose CLEAR LOCKS. A drum step keeps its pitch. While you record, any knob you turn writes locks on the steps as they play. Use the SHAPE knob on Feel to turn a track's locks into a line, where each lock holds until the next one and moves toward it.
 
 <img src="img/screen-lock.png" width="240" alt="Step 1 held with ENV&#x27;s filter page: the cutoff locked at 481 Hz in red; the other knobs show a dash, unlocked" title="A lock">
 
@@ -410,7 +410,7 @@ With no step held, turn **KNOB 1** to choose the pattern (P1 to P8) and **KNOB 2
 
 <img src="img/screen-list.png" width="240" alt="SEL on Steps: the pattern's actions (copy to empty, copy, paste dimmed with nothing copied, clear, rotate, shift notes, double), then the bar's" title="The Steps list">
 
-Turn **SELECT** for the second page of knobs, Steps 2. The steps stay on screen and the keys work as on Steps. Turn **KNOB 1** (QUANT) to set the quantize for live recording, **KNOB 2** (GATE) to set the note length of steps that have none of their own, as a percentage of a step, **KNOB 3** (GROOVE) to set the groove amount and **KNOB 4** (SHAPE) to smooth the pattern's locks into ramps.
+Turn **SELECT** for the second page of knobs, Feel. The steps stay on screen and the keys work as on Steps. Turn **KNOB 1** (QUANT) to set the quantize for live recording, **KNOB 2** (GATE) to set the note length of steps that have none of their own, as a percentage of a step, **KNOB 3** (GROOVE) to set the groove amount and **KNOB 4** (SHAPE) to smooth the pattern's locks into ramps.
 
 Press **SEL** on either page for the actions. The pattern's actions come first, then the bar's, then the two pages' knobs under "knobs". For a row with a value, such as ROTATE's "R1", turn **ALGORITHM** to choose it, and press **SEL** to do it. PASTE stays dimmed until you copy a pattern or a bar.
 
@@ -529,7 +529,7 @@ With diatonic, a note outside the scale stays outside it, so when the chord's de
 Harmony and degree need a chord. Until the conductor has played one, they behave like diatonic. A step whose
 tonality is **ignore** follows nothing.
 
-<img src="img/screen-engine.png" width="240" alt="The Engine page on T2: the engine, its picture, the preset name, and its four knobs from 00 to 99" title="The Engine page"> <img src="img/screen-play.png" width="240" alt="Play: voice mode, portamento, bend range and octave" title="The Play page">
+<img src="img/screen-engine.png" width="240" alt="The Engine page on T2: the engine, its picture, the preset name, and its four knobs from 00 to 99" title="The Engine page"> <img src="img/screen-play.png" width="240" alt="Notes: voice mode, portamento, bend range and octave" title="The Notes page">
 
 | Engine | Knobs | Presets |
 | --- | --- | --- |
@@ -567,7 +567,7 @@ Turn **SELECT** again for the Mod page, where osc 2 shapes osc 1 and you choose 
 
 For the Mod page's two extras, press **SEL** and choose MOD under knobs. They come after the page's knobs. Use **OSC 1 LEVEL** to turn osc 1 down from 100% to 0, so that in a synced patch you hear only osc 2, or to balance the two oscillators either way. Use **SWEEP TO** to choose what **sweep** moves: osc 2's pitch, as it always did, or osc 1's pulse width, so the filter envelope narrows the pulse as a Prophet-5's Poly-Mod does. Both start where knit always was, so older projects and presets sound the same.
 
-Turn **SELECT** once more for the Levels page. **osc 2** sets how loud osc 2 is, and at 0 osc 2 is off. **sub** sets how loud the sub is, and **noise** adds noise. **analog** makes knit behave more like an analog synth: each oscillator drifts slowly in pitch on its own, each note comes out a little different in pitch, brightness and envelope, the edges of the wave get softer, and the sound saturates a little before the filter. At 0, knit is exact. To hear what osc 2 does, try the presets fifth lead, pulse bass, chime keys and reed pad, and for analog, try warm poly, old strings and old lead. Knit's Play and Play 2 pages come last, after Levels, and as on the other engines, Play 2 has the track's volume.
+Turn **SELECT** once more for the Levels page. **osc 2** sets how loud osc 2 is, and at 0 osc 2 is off. **sub** sets how loud the sub is, and **noise** adds noise. **analog** makes knit behave more like an analog synth: each oscillator drifts slowly in pitch on its own, each note comes out a little different in pitch, brightness and envelope, the edges of the wave get softer, and the sound saturates a little before the filter. At 0, knit is exact. To hear what osc 2 does, try the presets fifth lead, pulse bass, chime keys and reed pad, and for analog, try warm poly, old strings and old lead. Knit's Play and Output pages come last, after Levels, and as on the other engines, Output has the track's volume.
 
 Some of knit's presets come with an effect on Insert 2. The Juno-style ones (juno pad, juno brass, juno bass, juno str) have the juno chorus, and so do hoover, deep stab, liquid pad and rave stab. Dub chord has a delay, rat stab and noise burst have the rat, hypnotic and dirty reese have a phaser, and neuro has an autowah. Rumble is made for techno: put it on its own track and play a low note with each kick, and its rumble rings on under the beat.
 
@@ -685,7 +685,7 @@ The picture shows what rings, shaking as it sounds. The mallet, the breath or th
 | Filter | **cutoff** sets where the filter sits before the envelope opens it, from 60 Hz to 2.4 kHz. The top half of the knob works as on a stock 303, from 870 Hz up. The bottom half goes darker than a 303 can, since a 303's cutoff stops at 314 Hz. **reso** sets the resonance. **env mod** sets how far each note opens the filter. **low cut** sets how much bass stays in the resonance, from 350 down to 100 Hz. |
 | Sub | **drive** sets how hard the distortion is pushed. **type** chooses off, soft or rat, and rat clips like a distortion pedal. **shaper** sets how square the square wave is. It works only with **wave** on square, and most of its change is in the bottom third of the knob. |
 
-The picture on the Envelope page draws three seconds of the filter opening and closing. An accented note's curve is drawn dimmer, and a line shows the held note's level. An acid track has no filter envelope page, and its filter type is always the 303's own. It plays one note at a time, whatever the Play page's mode says.
+The picture on the Envelope page draws three seconds of the filter opening and closing. An accented note's curve is drawn dimmer, and a line shows the held note's level. An acid track has no filter envelope page, and its filter type is always the 303's own. It plays one note at a time, whatever the Notes page's mode says.
 
 Accents, slides and ties come from the steps:
 
@@ -882,7 +882,7 @@ How notes overlap depends on the play mode:
   beginning.
 - In legato mode, a new note moves to the same position in the new slice, so the time keeps running.
 
-The slice engine plays in mono, so each slice cuts off the one before, as in the break itself. Set the Play page's mode to poly to let slices overlap.
+The slice engine plays in mono, so each slice cuts off the one before, as in the break itself. Set the Notes page's mode to poly to let slices overlap.
 
 After that, the envelopes, filter, inserts and LFO shape the sound as they do for any engine. The presets keep
 the filter's key tracking at 0, so every slice sounds alike. A slice always plays to its gate, however short the
@@ -1020,9 +1020,8 @@ less and formatted FAT32. The FM-1 gives its USB port no power, so plug the driv
 power leg on a charger.
 
 To set it up, plug the drive into your computer, then install LOOM-8 SD from its install page with no m-card in the
-FM-1. When the page finds no card in the FM-1, it offers to copy LOOM-8's sounds to a USB drive: choose the drive. Then eject the drive, set **USB PORT** to
-**host** (press **GLO**, press **SEL** and choose SETTINGS), and plug the drive into the FM-1. CARD then shows "USB
-drive". In host mode, the port reads a USB drive only: MIDI controllers and audio devices on it don't work yet.
+FM-1. When the page finds no card in the FM-1, it offers to copy LOOM-8's sounds to a USB drive: choose the drive. Then eject the drive, press **GLO**, press **SEL**
+and choose SETTINGS. Set **USB PORT** to **host** and **CARD** to **USB drive**, and plug the drive into the FM-1.
 
 While the drive is in, the FM-1's USB port is the drive's, so the FM-1 can't connect to a computer. To add samples,
 plug the drive into the computer, open the card samples page and press **Choose the card's top folder**. Before you
@@ -1079,13 +1078,13 @@ channel, set by MIDI CHANNEL on its **SEL** list. They go out whether or not the
 
 It has eight knobs, four on the Engine page and four more on Engine 2. To reach Engine 2, press **EDIT** and turn **SELECT**. Each knob sends a CC on the track's channel whenever it moves, whether you turn it, a step's lock moves it, or recorded motion plays it back. The picture shows all eight as bars, with the current page's four bright and each one's CC number under it. To change which CC a knob sends, press **SEL** and set KNOB 1 CC to KNOB 8 CC (0 to 119). They start as 74, 71, 73 and 72, which are cutoff, resonance, attack and release on most synths. The next four are 1, 75, 91 and 93: mod wheel, decay, reverb and chorus.
 
-A MIDI track has no envelope, filter, LFO, inserts or sends, so **ENV** and **LFO** take you to its knobs. **FX** shows only Throws. The Play page keeps its glide, voice mode and octave. RANDOMIZE SOUND sets the eight knobs at random and leaves their CC numbers alone. The Mix page's mutes turn off sound, so they leave a MIDI track's notes alone, and to mute a MIDI track, you use Arrange. CC 9 on the track's channel still mutes it, but other CCs coming in on its channel do nothing. That way, a synth that echoes CCs back can't change the CC numbers.
+A MIDI track has no envelope, filter, LFO, inserts or sends, so **ENV** and **LFO** take you to its knobs. **FX** shows only Throws. The Notes page keeps its glide, voice mode and octave. RANDOMIZE SOUND sets the eight knobs at random and leaves their CC numbers alone. The Mix page's mutes turn off sound, so they leave a MIDI track's notes alone, and to mute a MIDI track, you use Arrange. CC 9 on the track's channel still mutes it, but other CCs coming in on its channel do nothing. That way, a synth that echoes CCs back can't change the CC numbers.
 
 ### The synth pages
 
-Synth tracks share the same pages for how a sound plays, its envelopes and filter, its effects and its LFO. **EDIT**'s pages start with the sound and end with how it plays. On most engines, turn **SELECT** once from the Engine page for the Play page. Some engines have pages before it. Knit has Osc 2, Mod and Levels (see [Knit](#knit)), rayon has Sub and Ops, tartan has Voices and Morph, tulle has Sub and Grain, lace has Exciter, acid has Sub and midi has Engine 2. The sample engine has Loop when the sample loops.
+Synth tracks share the same pages for how a sound plays, its envelopes and filter, its effects and its LFO. **EDIT**'s pages start with the sound and end with how it plays. On most engines, turn **SELECT** once from the Engine page for the Notes page. Some engines have pages before it. Knit has Osc 2, Mod and Levels (see [Knit](#knit)), rayon has Sub and Ops, tartan has Voices and Morph, tulle has Sub and Grain, lace has Exciter, acid has Sub and midi has Engine 2. The sample engine has Loop when the sample loops.
 
-On the Play page, set the voice mode (poly, mono, legato or retrig), portamento, the bend range (off, 1 to 7 semitones, or an octave) and the sound's octave, from two down to two up. These four knobs are the same on every synth engine. Mono restarts the envelopes from where they are, so with a slow release, a new note starts partway up. Retrig is mono with both envelopes starting from zero on every note, which gives the same attack and filter sweep however the release is set. Bass presets come an octave or two down, and the octave moves every note the track plays, including the steps. Turn **SELECT** once more for Play 2. Use **GROUP** (**KNOB 1**) to put the track with the drums or the melodic tracks. The group decides which throws reach the track, how its fills play and which master filter it goes through (the drums' or the melodic one). A slice track starts as drums and every other engine as melodic. Set a slice track to melodic for a sliced vocal or chord, or a synth track to drums for a synth kick. A kit is always drums. Use **low cut** (**KNOB 3**) to take the lows out of each note before the filter, like the Juno-106's high-pass slider. It's off at 0, then runs from 20 Hz up to 2 kHz. Use it to thin out pads, strings and stabs so they sit above the bass. **KNOB 4** sets the track's volume.
+On the Notes page, set the voice mode (poly, mono, legato or retrig), portamento, the bend range (off, 1 to 7 semitones, or an octave) and the sound's octave, from two down to two up. These four knobs are the same on every synth engine. Mono restarts the envelopes from where they are, so with a slow release, a new note starts partway up. Retrig is mono with both envelopes starting from zero on every note, which gives the same attack and filter sweep however the release is set. Bass presets come an octave or two down, and the octave moves every note the track plays, including the steps. Turn **SELECT** once more for Output. Use **GROUP** (**KNOB 1**) to put the track with the drums or the melodic tracks. The group decides which throws reach the track, how its fills play and which master filter it goes through (the drums' or the melodic one). A slice track starts as drums and every other engine as melodic. Set a slice track to melodic for a sliced vocal or chord, or a synth track to drums for a synth kick. A kit is always drums. Use **low cut** (**KNOB 3**) to take the lows out of each note before the filter, like the Juno-106's high-pass slider. It's off at 0, then runs from 20 Hz up to 2 kHz. Use it to thin out pads, strings and stabs so they sit above the bass. **KNOB 4** sets the track's volume.
 
 <img src="img/screen-envelope.png" width="240" alt="ENV: the amp envelope&#x27;s attack, decay, sustain and release, drawn" title="The Envelope page"> <img src="img/screen-filter.png" width="240" alt="ENV&#x27;s Filter page: an lp24 filter at 481 Hz, its curve drawn; PRESETS turns the type" title="The Filter page"> <img src="img/screen-lfo.png" width="240" alt="LFO: a wave LFO at 1/4 moving the filter cutoff, its shape drawn" title="The LFO page">
 
@@ -1311,7 +1310,7 @@ under **SEQ**.
   notes, so it can't lead.
 - **WEAVE** holds the weaves. Hold its white keys 1 to 10 to weave T1 to T8, COND and THROW. With latch on, tap once to turn a weave on and again to turn it off. Each track weaves the way its ARP's Weave page sets it. When you record with REC, your weaves are written onto the WEAVE steps. For more, see Weave, above.
 - **MOD** moves knobs over many bars. See [The MOD track](#the-mod-track), below.
-- **THROW** holds the throws. Use the keys to fire them: the lower octave fires throws on the drum tracks, and the upper one on the melodic tracks. Slice tracks count as drums unless you set their group to melodic on Play 2, and their fills play the pattern's own slices. The slice on the downbeat acts as the kick, the one on the backbeat as the snare, and an off-beat one as the hat, and the octave throw takes them up. A step writes the last throw you played. **KNOB 1** is latch, and with latch on, a key turns its effect on and off.
+- **THROW** holds the throws. Use the keys to fire them: the lower octave fires throws on the drum tracks, and the upper one on the melodic tracks. Slice tracks count as drums unless you set their group to melodic on Output, and their fills play the pattern's own slices. The slice on the downbeat acts as the kick, the one on the backbeat as the snare, and an off-beat one as the hat, and the octave throw takes them up. A step writes the last throw you played. **KNOB 1** is latch, and with latch on, a key turns its effect on and off.
 
 | Key of the octave | Effect |
 | --- | --- |
@@ -1438,6 +1437,21 @@ When a phone or an app asks for a code to pair with the FM-1, the header shows t
 
 LOOM-8 speaks MIDI over USB and over Bluetooth, and it works the same on both. What comes in from either one plays,
 and what LOOM-8 sends goes out on both.
+
+#### USB devices on LOOM-8 SD
+
+In LOOM-8 SD, the FM-1's USB port can also host a device: a USB MIDI keyboard or controller, or a USB drive with
+your samples. Press **GLO**, press **SEL** and choose SETTINGS, then set **USB PORT** to **host**. Then set
+**CARD**: **m-card** to play a MIDI device on the port and keep your samples on the m-card, or **USB drive** to read
+your samples from a drive (see [A USB drive instead of the m-card](#a-usb-drive-instead-of-the-m-card)).
+
+- The FM-1 gives its USB port no power, so plug the device in through a powered OTG cable or a powered hub.
+- A MIDI device plays LOOM-8 as a computer would, and what LOOM-8 sends goes to it.
+- One device runs at a time. On a hub with several, LOOM-8 SD takes a USB drive when CARD is USB drive, and a MIDI
+  device when CARD is m-card. If there's none of that kind, it takes the first one it finds.
+- While USB PORT is host, a computer can't see the FM-1. Set it back to **standard** to connect a computer, install
+  or back up. At every start, the FM-1 waits 3 seconds for a computer before it hosts.
+- Audio devices on the port don't work. The standard LOOM-8 build has no USB host.
 
 While LOOM-8 runs, the FM-1 shows up as a Bluetooth MIDI device, unless BT MIDI is off. Its name is "FM-1" and four letters and digits of its own ("FM-1 5132"). The name stays the same every time, so you can tell two FM-1s apart. On a Mac, open Audio MIDI Setup, choose Window > Show MIDI Studio, click the Bluetooth button, and click Connect next to your FM-1. On an iPhone or iPad, connect from the app you play with. Most apps have a Bluetooth MIDI button in their MIDI settings. Bluetooth bunches messages together, so LOOM-8 plays a clock that comes over Bluetooth by the times the sender stamped on it. The tempo is as steady as over USB, but about 75 ms late. To line LOOM-8 up with your DAW, set the DAW's clock delay (or MIDI sync offset) to send the clock about 75 ms early. Notes and CCs play as they arrive.
 
@@ -1570,11 +1584,11 @@ Press **Export MIDI** to save the notes as you wrote them, in a MIDI file at the
 | SEQ | Steps | pattern | length | scale | groove | white: steps, black: sound (drums); SEQ held: a keyboard |
 | SEQ, a step held | Steps | velocity | length | chance | pitch | white: length or more steps, black: sounds; PRESETS: the step's sound shown (drums: velocity, chance and tricks are its) |
 | SEQ, a step held + ARP | Steps | trick 1 | its value | trick 2 | its value | PRESETS: the step's sound shown (drums) |
-| SEQ, SELECT | Steps 2 | quant | gate | groove | shape | (the steps, as on Steps) |
+| SEQ, SELECT | Feel | quant | gate | groove | shape | (the steps, as on Steps) |
 | SEQ (MOD) | Lanes | the scene's MOD pattern | length | scale | the value on the step held, or the step tapped last (REC held while playing: the knob itself, written as it moves) | white: steps (tap: a value or none; hold + KNOB 4: its value), OCT: bars; ALGO: the lane; PRESETS: the lane's shape; SEL: the lanes (SEL chooses one), this lane (SHAPE, its target, LEARN TARGET, remove, clear), a new lane, LEARN |
 | EDIT | Engine | the engine's four | | | | play |
-| EDIT, SELECT | Play | mode | porta | bend | octave | play |
-| EDIT, SELECT twice | Play 2 | group | | low cut | volume | play |
+| EDIT, SELECT | Notes | mode | porta | bend | octave | play |
+| EDIT, SELECT twice | Output | group | | low cut | volume | play |
 | EDIT, SELECT (slice, slices on custom) | Slices | slice | start | fine | zoom | play |
 | EDIT, SELECT (rayon) | Sub | fm decay | fm hold | keyscale | | play |
 | EDIT, SELECT twice (rayon) | Ops | ops | ratio | depth | feedback | play |
@@ -1582,8 +1596,8 @@ Press **Export MIDI** to save the notes as you wrote them, in a MIDI file at the
 | EDIT, SELECT (knit) | Osc 2 | interval | fine | wave | shape | play |
 | EDIT, SELECT twice (knit) | Mod | sync | sweep | cross | sub | play |
 | EDIT, SELECT 3 times (knit) | Levels | osc 2 | sub | noise | analog | play |
-| EDIT, SELECT 4 times (knit) | Play | mode | porta | bend | octave | play |
-| EDIT, SELECT 5 times (knit) | Play 2 | group | | low cut | volume | play |
+| EDIT, SELECT 4 times (knit) | Notes | mode | porta | bend | octave | play |
+| EDIT, SELECT 5 times (knit) | Output | group | | low cut | volume | play |
 | EDIT, SELECT (sample, loop modes) | Loop | loop start | loop len | | | play |
 | EDIT, SELECT (tartan; tulle; lace; midi) | Voices, then Morph; Sub, then Grain; Exciter; Engine 2 | see the engine's section | | | | play |
 | EDIT, drum track | Engine (Engine 2), Sound, Sends | the key's knobs; model, random, pan, volume; its fx I, fx II | | | | black: the key |

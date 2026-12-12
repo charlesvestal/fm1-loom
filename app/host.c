@@ -2588,11 +2588,13 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             cse_gone();
         run_ms(1);
 #if FM1B_USB_DRIVE
-    } else if (!strcmp(cmd, "drive")) {             /* drive usb | drive mcard: Setup's CARD set (ui.c A_USB_HOST) */
-        const int usb = !strcmp(a, "usb");
-        proj.rsv[9] = (uint8_t)(usb ? proj.rsv[9] | DRIVE_USB : proj.rsv[9] & ~DRIVE_USB);
+    } else if (!strcmp(cmd, "drive")) {             /* drive usb | drive host | drive mcard: USB PORT host with CARD on a
+                                                     * USB drive, host with the m-card, standard (ui.c A_USB_HOST, A_CARD) */
+        const int usb = !strcmp(a, "usb"), host = usb || !strcmp(a, "host");
+        proj.rsv[9] = (uint8_t)((proj.rsv[9] & ~(DRIVE_USB | USB_HOST_ON)) | (usb ? DRIVE_USB : 0u) |
+                                (host ? USB_HOST_ON : 0u));
         mark_dirty();
-        app_drive(usb);
+        app_usb_port();
         run_ms(1);
 #endif
     } else if (!strcmp(cmd, "cardout")) {           /* cardout: the FM-1 started without its card (its samples silent,

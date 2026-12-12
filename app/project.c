@@ -437,7 +437,10 @@ void project_random_sounds(uint32_t seed)
 #ifndef DRIVE_USB
 #define DRIVE_USB 0u                                   /* (a build without the card) */
 #endif
-#define DEV_BITS9 DRIVE_USB                            /* rsv[9]: app.h DRIVE_USB */
+#ifndef USB_HOST_ON
+#define USB_HOST_ON 0u
+#endif
+#define DEV_BITS9 (DRIVE_USB | USB_HOST_ON)            /* rsv[9]: app.h DRIVE_USB, USB_HOST_ON */
 static struct { uint8_t theme, bits, bits3, bits9, lights, clock, notes, usb; } dev;
 void project_device_get(void)
 {

@@ -4120,11 +4120,17 @@ static void list_change_do(int32_t e)
             break;
         }
 #if FM1B_USB_DRIVE
-        case A_USB_HOST:                         /* Setup's CARD: the FM-1's setting, saved (every start the computer's
-                                                  * first all the same: app.c drive_poll) */
-            proj.rsv[9] = (uint8_t)(d > 0 ? proj.rsv[9] | DRIVE_USB : proj.rsv[9] & ~DRIVE_USB);
+        case A_USB_HOST:                         /* USB PORT: the FM-1's setting, saved (every start the computer's
+                                                  * first all the same: app.c drive_poll); standard: CARD the m-card */
+            proj.rsv[9] = (uint8_t)(d > 0 ? proj.rsv[9] | USB_HOST_ON : proj.rsv[9] & ~(USB_HOST_ON | DRIVE_USB));
             mark_dirty();
-            app_drive(d > 0);
+            app_usb_port();
+            break;
+        case A_CARD:                             /* CARD, with USB PORT host: the m-card (MIDI devices on the port) or
+                                                  * a USB drive */
+            proj.rsv[9] = (uint8_t)(d > 0 ? proj.rsv[9] | DRIVE_USB | USB_HOST_ON : proj.rsv[9] & ~DRIVE_USB);
+            mark_dirty();
+            app_usb_port();
             break;
 #elif FM1B_USB_HOST
         case A_USB_HOST:                         /* (not saved: every start is the computer's, as the update needs) */
@@ -5502,6 +5508,9 @@ static void action_run(int a)
         break;
     case A_FOLLOW: case A_USB_AUDIO: case A_COUNT_IN: case A_THEME: case A_LARGE_TYPE: case A_PLAYMODE: case A_FTYPE: case A_FX_HP: case A_FX_LP:
     case A_FX_SEND: case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: case A_SCENE_AT: case A_AUTOSAVE:
+#if FM1B_USB_DRIVE
+    case A_CARD:
+#endif
     case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_SCENES_OUT: case A_MIDI_CC: case A_USB_HOST:
     case A_KIT_FILTER:
     case A_CC_IN: case A_OTHER_CH: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:

@@ -17,7 +17,7 @@
 //  10. LOOM-8 SD's installer (app/web/install_card.js, assembled by tools/make_pages.py card_js) from a standard LOOM-8:
 //      its probe for a card build is not answered, and its first step still ends in seconds (it waited a stat's 300 s)
 //  11. LOOM-8 SD installed on an FM-1 with no m-card: after offers a USB drive; "Choose the drive": LOOM-8's sounds
-//      go to the drive picked on the computer (base/tests/fake_drive.mjs), and it says to set CARD to USB drive;
+//      go to the drive picked on the computer (base/tests/fake_drive.mjs), and it says to set USB PORT to host;
 //      "Not now": an error that names both ways
 //   node tests/host/install_web.mjs [PYTHON]
 import { execFileSync } from "node:child_process";
@@ -373,14 +373,33 @@ import make_pages; sys.stdout.write(make_pages.card_js("install_card.js"))`], { 
   let err = null;
   try { await CARD.after(noCard(), u, {}); } catch (e) { err = e; }
   const tree = drive.tree().join();
-  check(`11. no m-card, "Choose the drive": LOOM-8's sounds on the drive (${tree}), CARD to USB drive said` + (err ? ` (${err.message})` : ""),
+  check(`11. no m-card, "Choose the drive": LOOM-8's sounds on the drive (${tree}), USB PORT to host said` + (err ? ` (${err.message})` : ""),
     !err && u.asked.length === 1 && u.asked[0].choices.join() === "drive,skip" && /no m-card/.test(u.asked[0].body) &&
-    tree === "FM1/FM-1_16/FACTORY/9hh.csp 700,FM1/FM-1_16/FACTORY/kick.wav 3000" && /set CARD to USB drive/.test(u.said.at(-1)));
+    tree === "FM1/FM-1_16/FACTORY/9hh.csp 700,FM1/FM-1_16/FACTORY/kick.wav 3000" && /set USB PORT to host/.test(u.said.at(-1)));
   const u2 = ui("skip");
   err = null;
   try { await CARD.after(noCard(), u2, {}); } catch (e) { err = e; }
   check(`11. no m-card, "Not now": an error naming the m-card and a USB drive (${err && err.message})`,
     !!err && /m-card/.test(err.message) && /USB drive/.test(err.message));
+  // 12. a card in the m-card: asked first; "Choose a USB drive…": the drive filled, not the card
+  const withCard = () => {
+    const input = { name: "LOOM-8 card FM-1", state: "connected", open: async () => {}, onmidimessage: null };
+    const output = { name: "LOOM-8 card FM-1", state: "connected", open: async () => {}, send(d) {
+      const u = unpack(d);
+      if (u[0] === 0 && u[1] === 0x59 && u[2] >= 0x70 && u[2] <= 0x76)   // (LIST: an empty root; the rest: never asked)
+        setTimeout(() => input.onmidimessage && input.onmidimessage({ data: Uint8Array.from(frame(u[2], u[2] === 0x70 ? [0, 0xFF, 0xFF] : [3])) }), 0);
+    } };
+    return { inputs: new Map([["i", input]]), outputs: new Map([["o", output]]) };
+  };
+  const drive2 = new FakeDir("NO NAME");
+  globalThis.showDirectoryPicker = async () => drive2;
+  const u3 = ui("drive");
+  err = null;
+  try { await CARD.after(withCard(), u3, {}); } catch (e) { err = e; }
+  const tree2 = drive2.tree().join();
+  check(`12. a card in the m-card, "Choose a USB drive": asked once (${u3.asked.map((q) => q.choices.join()).join(" / ")}), the drive filled (${tree2})` + (err ? ` (${err.message})` : ""),
+    !err && u3.asked.length === 1 && u3.asked[0].choices.join() === "mcard,drive" && /m-card/.test(u3.asked[0].body) &&
+    tree2 === "FM1/FM-1_16/FACTORY/9hh.csp 700,FM1/FM-1_16/FACTORY/kick.wav 3000" && /CARD to USB drive/.test(u3.said.at(-1)));
   delete globalThis.showDirectoryPicker;
   globalThis.fetch = was;
 }
