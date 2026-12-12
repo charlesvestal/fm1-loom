@@ -4005,6 +4005,7 @@ static void list_sound(int trk)
         if (NPRESETS > 0)
             list_add(ACTION_NAME[A_PRESET], PRESETS[ui.pick_preset % NPRESETS].name, LK_PICK, A_PRESET);
         list_sample_row(trk);
+        list_head("edit");                           /* (what is done to the sound, apart from what it is) */
         {                                            /* "U3 BASS 2", "U4 (empty)": as the kits' */
             int u = ui.pick_slot % NUSER_PRESETS;
             char *e = num_s((uint32_t)u + 1u, s_cat(slot_t, "U"));
