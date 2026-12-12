@@ -36,13 +36,13 @@ where
 wait 100
 said hold a key, OCT+ splits, OCT- merges. SELECT: page. PRESETS: slice.
 turn SELECT 1
-expect page Play
+expect page Notes
 turn SELECT 1
-expect page Play_2
+expect page Output
 turn SELECT 1
 expect page Engine
 turn SELECT -1
-expect page Play_2
+expect page Output
 turn SELECT -2
 expect page Slices
 wait 500

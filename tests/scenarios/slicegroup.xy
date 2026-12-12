@@ -39,7 +39,7 @@ expect peak_db_max -66
 mst dfilt 64
 turn SELECT 1
 turn SELECT 1
-expect page Play_2
+expect page Output
 listen
 turn K1 -1
 wait 100

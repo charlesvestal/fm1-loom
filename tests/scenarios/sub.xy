@@ -9,9 +9,9 @@ knob 3 engine jacquard
 tap EDIT
 expect page Engine
 turn SELECT 1
-expect page Play
+expect page Notes
 turn SELECT 1
-expect page Play_2
+expect page Output
 expect par3.oct 2
 turn SELECT 1
 expect page Engine
@@ -61,7 +61,7 @@ expect voices 1
 key 7 up
 wait 300
 turn SELECT 1
-expect page Play
+expect page Notes
 turn SELECT -1
 expect page Levels
 # another track (jacquard: no Levels page): back to the button's first page
@@ -76,9 +76,9 @@ expect page Levels
 knob 3 engine jacquard
 expect page Engine
 turn SELECT 1
-expect page Play
+expect page Notes
 turn SELECT 1
-expect page Play_2
+expect page Output
 turn SELECT 1
 expect page Engine
 # rayon: Sub second, its fall, floor, keyscale
@@ -90,4 +90,4 @@ said Sub, page 2 of 5
 spin K1 30
 expect par3.x1 30
 turn SELECT 2
-expect page Play
+expect page Notes

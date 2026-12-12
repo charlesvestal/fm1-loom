@@ -11,6 +11,6 @@ expect page Voices
 turn SELECT 1
 expect page Morph
 turn SELECT 1
-expect page Play
+expect page Notes
 turn SELECT 1
-expect page Play_2
+expect page Output

@@ -6,7 +6,7 @@ wait 300
 expect trk 1
 tap SEQ
 turn SELECT 1
-expect page Steps_2
+expect page Feel
 tapkey w0
 expect note 1 1 1 1
 tapkey b1
@@ -39,7 +39,7 @@ expect trk 3
 tapkey 0
 tap SEQ
 turn SELECT 1
-expect page Steps_2
+expect page Feel
 tapkey w1
 expect note 3 1 2 60
 key w4 down
@@ -47,6 +47,6 @@ wait 60
 tapkey w6
 key w4 up
 tapkey b1
-expect page Steps_2
+expect page Feel
 wait 40
 shot bar_synth.png

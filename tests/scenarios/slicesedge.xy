@@ -60,10 +60,10 @@ listen
 turn SELECT 1
 wait 400
 shot lock_play.png
-said step 1, Play
+said step 1, Notes
 turn SELECT 1
 wait 400
-said step 1, Play 2
+said step 1, Output
 turn SELECT 1
 wait 400
 said step 1, Engine
@@ -328,7 +328,7 @@ said start 6.042 s
 # ---- OCT elsewhere is as it was: Play (the keys' octave, a key held or not), Steps' bars
 tap EDIT
 turn SELECT 2
-expect page Play
+expect page Notes
 key 2 down
 wait 40
 tap OCT+
