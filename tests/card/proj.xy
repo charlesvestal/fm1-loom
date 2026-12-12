@@ -961,13 +961,40 @@ expect tempo 103
 bpm 104
 wait 20
 projsave 3
-# a backup without the card fails (it can't read the projects on it)
-backupfails out:nocard.loom8
+# a backup without the card: the open project (slot 3), the presets and the kits; the projects on the card left out, said
+listen
+backup out:nocard.loom8
+shot nocard_backup
+said NO CARD partial backup
+# restored without the card: slot 3 as backed up, the others still out of reach
+bpm 99
+wait 20
+projsave 3
+restore out:nocard.loom8
+expect projat 3 1
+expect projat 1 4
+expect tempo 104
 # the card back: all three as they were
 cardin
 expect projat 1 2
 expect projat 3 3
 projload 1
 expect tempo 101
+projload 3
+expect tempo 104
+# restored with the card in and another project open: slot 3 goes back to the card, slots 1 and 2 stay as they are
+bpm 98
+wait 20
+projsave 3
+projload 2
+bpm 97
+wait 20
+projsave 2
+restore out:nocard.loom8
+expect projat 2 3
+projload 1
+expect tempo 101
+projload 2
+expect tempo 97
 projload 3
 expect tempo 104

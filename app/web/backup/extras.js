@@ -125,4 +125,11 @@ const SD_MARK = {
             "what this FM-1 has in its sample bank, and its multi tracks stay silent until you choose another engine." };
   },
 };
-return [LOOM_SAMPLES, SD_MARK];
+// a backup made with no card in the FM-1 (fm1-base's page: the parts left out of it)
+const LEFT = {
+  made: "The card wasn't in the FM-1, so the projects on it were left out. This backup has the project in the FM-1's memory, " +
+        "your presets and your kits. To back up every project, put the card in, turn the FM-1 off and on, and back up " +
+        "again. If your card is a USB drive, plug the drive into your computer and copy its FM1 folder.",
+  opened: "It was made without the card in the FM-1, so it doesn't have every project. Restoring leaves the others as they are.",
+};
+return Object.assign([LOOM_SAMPLES, SD_MARK], { left: LEFT });

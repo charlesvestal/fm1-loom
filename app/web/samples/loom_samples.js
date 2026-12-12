@@ -579,7 +579,8 @@ export function backupBank(buf) {
   let pos = 16;
   for (let k = u16(6); k > 0; k--) {
     if (pos + 8 > buf.length) throw new Error("is cut short");
-    pos += 8 + u16(pos + 2);
+    const n = u16(pos + 2);
+    pos += 8 + (n === 0xFFFF ? 0 : n);            // (0xFFFF: a part left out, the card out: fm1-base backup.c BU_LEFT)
   }
   pos += 4;                                       // (the backup's own CRC: the backup page checks it)
   while (pos + 12 <= buf.length) {

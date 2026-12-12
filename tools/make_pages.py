@@ -297,10 +297,13 @@ def card_backup(conf, out):
     extras = "const EXTRAS = (() => {\n" + card_js("backup/card_extras.js") + "})();"
     note = ("\n  <li>This page is for LOOM-8 SD. A restore copies the samples in a backup from the standard build to "
             "the card's <code>/samples/LOOM-8 bank</code> folder, set up so your projects find them. Turn the FM-1 off "
-            "and on after the restore to load them.</li>\n  <li>A backup here holds the project that is open and your presets. "
-            "Your other projects, your samples and the lists that tie them together stay on the card: to keep "
-            "everything, also copy the card's <code>FM1</code> and <code>samples</code> folders to your computer, "
-            "with a card reader or the m-card's drive mode.</li>\n  <li>For the standard build, use <a href=\"STD_BACKUP\">the "
+            "and on after the restore to load them.</li>\n  <li>With the card in the FM-1, a backup holds your three "
+            "projects, your presets and your kits. To keep your samples too, copy the card's <code>FM1</code> and "
+            "<code>samples</code> folders to your computer, with a card reader or the m-card's drive mode.</li>\n  <li>"
+            "Without the card, a backup holds the open project, your presets and your kits, and the page tells you the "
+            "other projects were left out. Restoring it leaves them as they are.</li>\n  <li>If your card is a USB drive, "
+            "the FM-1 can't use it while it's plugged into your computer. Plug the drive into your computer and copy its "
+            "<code>FM1</code> and <code>samples</code> folders.</li>\n  <li>For the standard build, use <a href=\"STD_BACKUP\">the "
             "backup page</a>.</li>")
     terminal = "You can also do it from a terminal, in LOOM-8's repository: <code>python3 base/tools/fm1_backup.py</code>."
     page = base_site.tool_pages(SRC / "app", dict(conf, id_prefix="FM-1_16"),

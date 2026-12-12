@@ -60,7 +60,7 @@ export function parseBackup(b) {
   if (b[0] !== 0x4C || b[1] !== 0x4D || b[2] !== 0x38 || b[3] !== 0x42) return null;
   const objs = new Map(), n = u16(b, 6);
   for (let i = 0, pos = 16; i < n && pos + 8 <= b.length; i++) {
-    const id = u16(b, pos), len = u16(b, pos + 2);
+    const id = u16(b, pos), ln = u16(b, pos + 2), len = ln === 0xFFFF ? 0 : ln;   // (0xFFFF: left out, fm1-base backup.c)
     objs.set(id, b.subarray(pos + 8, pos + 8 + len));
     pos += 8 + len;
   }

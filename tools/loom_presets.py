@@ -146,6 +146,7 @@ def backup_items(b):
     n, pos, objs = struct.unpack("<H", b[6:8])[0], 16, {}
     for _ in range(n):
         oid, ln = struct.unpack("<HH", b[pos:pos + 4])
+        ln = 0 if ln == 0xFFFF else ln                   # (left out: fm1-base backup.c BU_LEFT)
         objs[oid] = b[pos + 8:pos + 8 + ln]
         pos += 8 + ln
     out = []

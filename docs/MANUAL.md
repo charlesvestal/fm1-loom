@@ -1009,9 +1009,15 @@ Every engine that plays samples plays the card's: the sample engine, the slice e
 model. Each sample's start is kept on the FM-1, so a note starts at once, and the card gives the rest as it plays.
 A long sample's picture fills in a few seconds after you pick it.
 
-To back up LOOM-8 SD, use its backup page for the open project and your presets, and copy the card's FM1 and
-samples folders to your computer for the rest: your other projects, your samples and the lists that tie them
-together.
+To back up LOOM-8 SD, switch the FM-1 on with the card in and use its backup page, which saves all three projects,
+your presets and your kits. Then copy the card's FM1 and samples folders to your computer to keep your samples too.
+
+You can also back up without the card. LOOM-8 SD keeps the open project, your presets and your kits in its own memory,
+so the backup holds those, and both the page and the FM-1 tell you the projects on the card were left out. Restoring
+that backup later leaves your other projects as they are.
+
+If your card is a USB drive, the FM-1 can't use it while it's plugged into your computer, so its projects are always
+left out. Plug the drive into your computer and copy its FM1 and samples folders.
 
 #### A USB drive instead of the m-card
 

@@ -10,7 +10,8 @@
  * is out of reach (project_away): not opened, not saved over; one saved meanwhile stays in the flash until the card is
  * back (lproj_mount). A restore stages the projects as SnKk.NEW (app_backup_put) and makes them current in
  * app_backup_restored; a restore refused or cut off leaves them, dropped at the next mount (a committed restore leaves
- * no project in the flash: then they are made current). Included by project.c (its io_buf, its object caches). */
+ * no project in the flash: then they are made current). A backup with the card out leaves the projects on it out (each
+ * one whole), and a restore of it leaves those as they are. Included by project.c (its io_buf, its object caches). */
 #if LOOM_CARD
 #define LP_DIR CS_DIR "/PROJ"
 #define LP_NAME (sizeof LP_DIR + 10u)
@@ -209,15 +210,26 @@ static int lp_obj(uint32_t obj, int *slot, int *k)
 }
 int app_backup_get(uint32_t obj, uint32_t *len, uint32_t *crc)
 {
+    static uint8_t out;                               /* the slot's project left out, all its objects (a bit a slot) */
     int s, k;
     char p[LP_NAME];
     FIL f;
     uint8_t c[4];
     UINT got;
-    if (!lp_obj(obj, &s, &k) || lp_in_flash(s))
+    if (!lp_obj(obj, &s, &k))
+        return 0;
+    if (!k) {                                         /* (the card out: the project perhaps on it) */
+        const uint32_t was = s ? out : 0u;
+        out = (uint8_t)(was | (uint32_t)(!lp_card && !lp_in_flash(s)) << s);
+        if (out && !was)
+            ui_say("NO CARD", "partial backup");
+    }
+    if (out >> s & 1u)
+        return -1;
+    if (lp_in_flash(s))
         return 0;
     if (!lp_card)
-        return -1;                                    /* (perhaps on the card: no backup without it) */
+        return -2;                                    /* (pulled out meanwhile) */
     *len = 0;
     *crc = 0;                                         /* (zlib's CRC-32 of nothing) */
     lp_name(p, s, k, 0);
@@ -226,7 +238,7 @@ int app_backup_get(uint32_t obj, uint32_t *len, uint32_t *crc)
     const uint32_t n = (uint32_t)f_size(&f);
     int rc = 1;
     if (n < 4u || n - 4u > PLAT_STORE_MAX || f_read(&f, c, 4, &got) != FR_OK || got != 4u)
-        rc = -1;
+        rc = -2;
     else
         *len = n - 4u, *crc = get32(c);
     f_close(&f);
