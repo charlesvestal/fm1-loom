@@ -542,7 +542,7 @@ tonality is **ignore** follows nothing.
 | lace | material, bright, damp, position | 14 |
 | voile | model, timbre, color, breath | 7 |
 | sample | sample, start, length, mode | 18 |
-| slice | sample, slices, pitch, gate | 11 |
+| slice | sample, slices, pitch, length | 11 |
 | tulle | sample, position, spray, scan | 9 |
 | acid | wave, accent, slide, tune | 8 |
 | kit | the model knobs of the key shown | |
@@ -844,7 +844,7 @@ The **slice** engine cuts a loop, such as a break, into slices and plays one sli
 | sample | Chooses the loop, which can be a factory break or one of yours. |
 | slices | Cuts it into 4, 8, 16 or 32 even slices. Choose custom to use your own slice points, which are the track's if you edited them on the FM-1, or else the sample's. If there are none, you get 8 even slices. |
 | pitch | Tunes it up to 24 semitones either way. Turned down, a slice plays slower and runs longer than its place. Turned up, it plays faster and shorter. |
-| gate | Sets how much of each slice plays. At 100 % the whole slice plays. Both ends get a short fade, so a cut never clicks. |
+| length | Sets how much of each slice plays. At 100 % the whole slice plays. Both ends get a short fade, so a cut never clicks. |
 
 With **slices** on custom, press **EDIT** and turn **SELECT** once to open the Slices page, and edit the slices there:
 
@@ -871,13 +871,13 @@ Discard changes reads the samples from the FM-1 again.
 
 After Send, turn **slices** to custom on a track with the slice engine. If you add four points, the sample plays as five slices, and the notes wrap after the last one. An LFO on **slices** does not change the slices while custom is selected. LOOM-8 0.20.3 and earlier ignore all slice points, including those you edit on the FM-1, and cut evenly. If you save a project in one of those versions, its edited slices are lost. Sending the samples again with an older copy of the samples page or `loom_samples.py` loses the points.
 
-<img src="img/screen-custom-slices.png" width="240" alt="Engine on T3 slice: the classic break&#x27;s waveform cut in seven slices at points of its own, slice 5 playing; knobs sample classic, slices custom, pitch 0 st, gate 100 %" title="Custom slices">
+<img src="img/screen-custom-slices.png" width="240" alt="Engine on T3 slice: the classic break&#x27;s waveform cut in seven slices at points of its own, slice 5 playing; knobs sample classic, slices custom, pitch 0 st, length 100 %" title="Custom slices">
 
 A loop with a bar count follows the tempo, so each of its bars lasts one bar of the song. A factory break plays slower at a slower tempo, with each slice still on its steps, and the pitch knob works on top of that. A sample without a bar count plays at its own speed.
 
 How notes overlap depends on the play mode:
 
-- In poly mode, each note plays its slice up to its gate and overlaps the next one.
+- In poly mode, each note plays its slice up to its length and overlaps the next one.
 - In mono mode, a new note cuts off the playing slice with a quick fade and starts the new slice from its
   beginning.
 - In legato mode, a new note moves to the same position in the new slice, so the time keeps running.
@@ -885,13 +885,15 @@ How notes overlap depends on the play mode:
 The slice engine plays in mono, so each slice cuts off the one before, as in the break itself. Set the Notes page's mode to poly to let slices overlap.
 
 After that, the envelopes, filter, inserts and LFO shape the sound as they do for any engine. The presets keep
-the filter's key tracking at 0, so every slice sounds alike. A slice always plays to its gate, however short the
-note. The gate sets the length, not the step, so slices on the steps play through just as the break did.
+the filter's key tracking at 0, so every slice sounds alike. A slice plays to its length, however short the
+note, so slices on the steps play through just as the break did. To stop a slice when you let go of its key, press
+**SEL** on the Engine page and set PLAY MODE to gated. On the steps, each slice then stops when its note ends. The
+release on the ENV page sets how quickly it fades. PLAY MODE is one-shot in every preset.
 
 When you choose the slice engine from **SEL**, the track stops following the conductor. Its notes choose slices, so a chord change would move them to other slices. Turn FOLLOWS CONDUCTOR back on if you want it.
 
-The picture shows the loop's waveform cut at the slices. Each slice's gated part is drawn, and what the gate
-leaves out is faint. The playing slice is lit, with a line at the play position, and slice 1 has a dot. Above
+The picture shows the loop's waveform cut at the slices. The part of each slice that plays is drawn, and what
+**length** leaves out is faint. The playing slice is lit, with a line at the play position, and slice 1 has a dot. Above
 the waveform are the loop's name and bars, and the slice count or the slice playing. There are eleven presets:
 
 - breaks, heat, choke and ecstasy play each break in eight slices, as it was played.
@@ -903,7 +905,7 @@ the waveform are the loop's name and bars, and the slice count or the slice play
 - hits plays classic's eighths one at a time, short, so you can play them as a kit.
 - ghosts plays classic's sixteenths, soft and short, to sit under another beat.
 
-<img src="img/screen-slice-engine.png" width="240" alt="Engine on T3 slice: the classic break&#x27;s waveform (1 bar) cut in eight, slice 5 playing; knobs sample classic, slices 8, pitch 0 st, gate 100 %" title="The slice engine">
+<img src="img/screen-slice-engine.png" width="240" alt="Engine on T3 slice: the classic break&#x27;s waveform (1 bar) cut in eight, slice 5 playing; knobs sample classic, slices 8, pitch 0 st, length 100 %" title="The slice engine">
 
 You can add your own samples from a computer. Connect the FM-1 to it by USB with LOOM-8 running, open the samples page at <https://charlesvestal.github.io/fm1-loom/samples/> in Chrome or Edge, and press Connect to read the samples on the FM-1. From there you can:
 

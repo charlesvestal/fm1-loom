@@ -217,6 +217,9 @@ enum {
  * 0 on any other engine's, so old projects and presets are knit as before): osc 1 turned down (0 full .. 127 silent: a
  * synced patch's master quiet), the sweep (TP_KSWEEP) on osc 1's pulse width instead of osc 2's pitch (0 / 1) */
 enum { TP_K1CUT = TP_RDEPTH, TP_KSWTO = TP_RFB };
+/* slice's PLAY MODE (its SEL list, 2026-12-12; in the same bytes): 0 one-shot, the slice plays its length whatever the
+ * key does, as before; 1 gated: the key let go (a step's note ended) releases it, by the amp's release */
+enum { TP_SLGATED = TP_RDEPTH };
 /* the mod envelopes (ENV's Mod env 1 and 2; docs/superpowers/specs/2026-11-27-mod-envelopes-design.md): on each voice
  * from its note, each moving one target (ME_TGT: 0 off, else 1 + an index of ME_TARGET[], synth.c) by AMOUNT (64 = 0,
  * +-100 % of its range; pitch +-12 semitones); LOOP: attack and decay again while the key is held */

@@ -60,7 +60,7 @@ ENGINES = ["knit", "rayon", "jacquard", "bellows", "cane", "voile", "sample", "s
 KNOBS = {"knit": ["wave", "detune", "voices", "width"], "rayon": ["bright", "ratio", "edge", "tine"],
          "jacquard": ["table", "scan", "bend", "ripple"], "bellows": ["stops", "pedal", "rotor", "rate"],
          "cane": ["model", "timbre", "color", "damp"], "voile": ["model", "timbre", "color", "breath"],
-         "sample": ["sample", "start", "length", "mode"], "slice": ["sample", "slices", "pitch", "gate"],
+         "sample": ["sample", "start", "length", "mode"], "slice": ["sample", "slices", "pitch", "length"],
          "acid": ["wave", "accent", "slide", "tune"], "tulle": ["sample", "position", "spray", "scan"],
          "lace": ["material", "bright", "damp", "position"],
          "tartan": ["chord", "spread", "rotate", "detune"]}

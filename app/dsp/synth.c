@@ -78,7 +78,7 @@ const char *const EG_NAME[NENGINE] = {"knit", "rayon", "jacquard", "bellows", "c
 const char *const EG_KNOB[NENGINE][4] = {
     {"wave", "detune", "voices", "width"}, {"bright", "ratio", "edge", "tine"},     {"table", "scan", "bend", "ripple"},
     {"stops", "pedal", "rotor", "rate"},   {"model", "timbre", "color", "damp"},   {"model", "timbre", "color", "breath"},
-    {"sample", "start", "length", "mode"}, {"sample", "slices", "pitch", "gate"},  {"-", "-", "-", "-"},
+    {"sample", "start", "length", "mode"}, {"sample", "slices", "pitch", "length"},  {"-", "-", "-", "-"},
     {"cc", "cc", "cc", "cc"},                    /* (midi: each knob named by its CC, tp_info_par) */
     {"wave", "accent", "slide", "tune"},  {"sample", "position", "spray", "scan"},
     {"material", "bright", "damp", "position"}, {"chord", "spread", "rotate", "detune"},
@@ -4140,11 +4140,11 @@ static void voice_release(voice_t *v)
     }
 }
 
-/* a key let go: the release; a slice plays on to its gate's end (the GATE knob is how much of it plays, whatever the
- * note's length: slices on the steps play through as the break did) */
-static void key_release(voice_t *v)
+/* a key let go: the release; a slice plays on to its gate's end (the LENGTH knob is how much of it plays, whatever the
+ * note's length: slices on the steps play through as the break did), but with PLAY MODE gated (TP_SLGATED) */
+static void key_release(synth_t *s, voice_t *v)
 {
-    if (v->engine == EG_SLICE && v->amp.stage != ENV_RELEASE)
+    if (v->engine == EG_SLICE && v->amp.stage != ENV_RELEASE && !s->par[v->trk][TP_SLGATED])
         v->held = 0;
     else
         voice_release(v);
@@ -4187,7 +4187,7 @@ void synth_note_off(synth_t *s, int trk, uint32_t tag)
             if (v->engine == EG_ACID)            /* (sliding back to it) */
                 acid_note(v, v->note, t->mono_vel[k], 1);
         } else {
-            key_release(v);
+            key_release(s, v);
         }
         return;
     }
@@ -4197,7 +4197,7 @@ void synth_note_off(synth_t *s, int trk, uint32_t tag)
         if (v->trk != trk)
             continue;
         if (v->held && v->tag == tag && v->steal_phase != 1) {
-            key_release(v);
+            key_release(s, v);
             if (SY_MULTI(v->engine) && !(tag & MS_REL_TAG) && rn < 0) {
                 rn = v->note;
                 rv = (int)(v->vel * 127.0f + 0.5f);

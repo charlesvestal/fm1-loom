@@ -1196,6 +1196,29 @@ static void slice_tests(void)
         sprintf(what, "a slice let go after 6 ms plays on to its end (%d frames, %d)", at, 2 * SL_SEC);
         check(what, finite && abs(at - 2 * SL_SEC) <= 96);
     }
+    {                                             /* PLAY MODE gated: let go, it is released; held, it plays its length */
+        int finite = 1, b, at[2] = {-1, -1}, keep_r = par[0][TP_R];
+        par[0][TP_R] = 0;
+        par[0][TP_SLGATED] = 1;
+        for (int held = 0; held < 2; held++) {
+            synth_all_off(S, -1);
+            for (b = 0; b < 400 && synth_sounding(S, 0, NVOICE); b++)
+                block(32, &finite);
+            synth_note_on(S, 0, root + 3, 100, 0, 80);
+            for (b = 0; b < 700 && at[held] < 0; b++) {
+                if (b == 8 && !held)
+                    synth_note_off(S, 0, 80);
+                block(32, &finite);
+                if (!synth_sounding(S, 0, NVOICE))
+                    at[held] = (b + 1) * 32;
+            }
+        }
+        par[0][TP_R] = (uint8_t)keep_r;
+        par[0][TP_SLGATED] = 0;
+        sprintf(what, "PLAY MODE gated: let go after 6 ms the slice ends (%d frames), held it plays its length (%d, %d)", at[0],
+                at[1], 2 * SL_SEC);
+        check(what, finite && at[0] > 256 && at[0] < 1200 && abs(at[1] - 2 * SL_SEC) <= 96);
+    }
     par[0][TP_E2] = 1;
     par[0][TP_E4] = 64;                          /* the gate: about half the slice */
     stop = slice_run(root + 1, 0.2f, &n, 1);
@@ -3313,7 +3336,7 @@ int main(void)
         static const char *const KNOBS[EG_DRUMLINE][4] = {
             {"wave", "detune", "voices", "width"}, {"bright", "ratio", "edge", "tine"},    {"table", "scan", "bend", "ripple"},
             {"stops", "pedal", "rotor", "rate"},   {"model", "timbre", "color", "damp"},  {"model", "timbre", "color", "breath"},
-            {"sample", "start", "length", "mode"}, {"sample", "slices", "pitch", "gate"}};
+            {"sample", "start", "length", "mode"}, {"sample", "slices", "pitch", "length"}};
         int ok = 1, names = 1;
         for (e = 0; e < EG_DRUMLINE; e++) {
             uint8_t p[NTP];
