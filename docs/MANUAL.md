@@ -1731,3 +1731,6 @@ Studios Chamber Orchestra 2 Community Edition (CC0).
 
 Bluetooth runs on Optimist's own stack by Henri David (MPL-2.0), with Android's SBC encoder (Apache-2.0), micro-ecc
 by Kenneth MacKay (BSD-2-Clause), and the radio's set-up after JieLi's AC79 SDK (Apache-2.0).
+
+LOOM-8 SD reads USB drives with code that follows [MDJ](https://mdj.mlcmgmt.workers.dev) by Midlife Crisis
+Management (MPL-2.0).
