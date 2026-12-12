@@ -286,6 +286,10 @@ static void drive_poll(void)
 #endif
     m = plat_usb_host_msg();
     (void)plat_usb_lost();
+    {
+        extern volatile uint8_t synth_cs_big;   /* (synth.c: the pump's 16-sector buffer, the drive's only) */
+        synth_cs_big = plat_drive() == PLAT_DRIVE_USB;
+    }
     if (plat_drive() != PLAT_DRIVE_USB)
         return;
     if (m == USBH_MSG_ON) {

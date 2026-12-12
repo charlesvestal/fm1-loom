@@ -1321,6 +1321,8 @@ typedef struct { uint32_t lo, hi, win, back; uint8_t scat; } tl_cw_t;   /* (scat
 static int tl_card(voice_t *v, const smp_t *sm, tl_cw_t *cw);
 static void tl_card_rd(voice_t *v, uint32_t a);
 extern cs_stream_t smp_cs[NCS];
+void cs_bounce(uint8_t *b, uint32_t n);          /* (base cards card.c: the pump's read buffer, ours while on the drive) */
+int cs_bounce_held(const uint8_t *b);
 #else
 typedef struct { uint32_t lo, hi, win, back; uint8_t scat; } tl_cw_t;
 #endif
@@ -2595,8 +2597,47 @@ static int cs_whole_scat(const cs_stream_t *st)
                                                   * note on, 2026-12-10) */
 }
 static void cs_rings(synth_t *s, int late);
-void synth_cs_rings(synth_t *s) { cs_rings(s, 0); }   /* (a bigger read buffer for the pump, 16 sectors, tried
-                                                  * 2026-12-09: one stream's long read kept the others waiting, dry) */
+/* The pump's read buffer while the card is the USB drive (synth_cs_big, app.c): 4 blocks of the pool, 8 KB, 16
+ * sectors a read, taken once there is room and given back when the drive is no longer the card. On the m-card the
+ * pump keeps its own 4 sectors (16 tried 2026-12-09: one stream's long read kept the others waiting, dry). On the
+ * drive each command costs ~1.3 ms before its first packet, and its packets came at ~2 ticks each in reads of 4
+ * sectors at six places (2026-12-12) */
+volatile uint8_t synth_cs_big;
+#define CS_GIVEN 0x4000                          /* (big_at: given back, the pump perhaps still reading into it) */
+void synth_cs_rings(synth_t *s)
+{
+    static int16_t big_at = -1;                  /* the buffer's first block (| CS_GIVEN), -1 none */
+    const int at = big_at & ~CS_GIVEN;
+    uint8_t *const buf = big_at < 0 ? 0 : (uint8_t *)(void *)efx_pool[at];
+    const uint32_t n = 4u * EFX_INS_N * 2u / 512u;
+    if (synth_cs_big && big_at < 0) {
+        efx_mask_t m = cs_held;
+        for (int w = 0; w < EFX_NW; w++)
+            m.w[w] |= efx_send_used.w[w];
+        synth_slots_mark(s, &m, -1);
+        const int k = efx_fit(&m, 4);
+        if (k >= 0) {
+            efx_mark(&cs_held, k, 4);
+            big_at = (int16_t)k;
+            cs_bounce((uint8_t *)(void *)efx_pool[k], n);
+        }
+    } else if (synth_cs_big) {                   /* (posted again until the pump has it: the pump's take and a post
+                                                  * at the same moment can lose the post) */
+        big_at = (int16_t)at;
+        if (!cs_bounce_held(buf))
+            cs_bounce(buf, n);
+    } else if (big_at >= 0) {
+        if (!(big_at & CS_GIVEN) || cs_bounce_held(buf)) {
+            cs_bounce(0, 0);
+            big_at |= CS_GIVEN;
+        } else {
+            for (int k = at; k < at + 4; k++)
+                cs_held.w[k / 32] &= ~(1u << (k % 32));
+            big_at = -1;
+        }
+    }
+    cs_rings(s, 0);
+}
 void synth_cs_rings_new(synth_t *s) { cs_rings(s, 1); }
 /* late: after the voices, rings for the voices begun this block only (nothing given back, the kits' left to the next
  * block's pass: their "played since the last block" is read and cleared once a block) */

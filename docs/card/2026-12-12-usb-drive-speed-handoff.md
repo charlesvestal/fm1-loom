@@ -87,3 +87,15 @@ xruns; the user: "much much better". Committed locally (bsp branch usb-msc, base
 
 Still open: 170 us is a packet a tick or so (the tick is 100 us). Bigger reads on the drive (step 3) would save the
 1.3 ms first-packet wait a command.
+
+## Bigger reads on the drive (later still)
+
+A probe counting the tick's looks showed packets arriving about 2 ticks apart in 4-sector reads at six places: the
+drive answers slowly to short reads at many places. The pump now gets an 8 KB buffer (16 sectors a read) from the
+effects pool while the USB drive is the card (synth.c synth_cs_rings, app.c drive_poll sets synth_cs_big), given back
+when it is not; the m-card keeps 4 sectors. On the FM-1 during the chord: 8-9 sectors a read, ~8.5 ms each (about
+500 KB/s while reading, was ~290), packets 1.3 ticks apart, no xruns; the user: "seems good". The dry frames left
+come with main-loop passes over the DD4 ring's 193 ms (worst loop gap 209 ms, a 151 ms frame) and at note starts.
+Not yet tried on the FM-1: switching CARD from the drive to the m-card while running (the buffer given back).
+
+The plain card build (`./build.sh --card`) fails its 1000 B SRAM margin: 904 B before today, 872 B now.
