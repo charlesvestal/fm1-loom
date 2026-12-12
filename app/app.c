@@ -321,28 +321,24 @@ static void drive_poll(void)
         extern volatile uint8_t synth_cs_big;   /* (synth.c: the pump's 16-sector buffer, the drive's only) */
         synth_cs_big = plat_drive() == PLAT_DRIVE_USB;
     }
-    if (plat_drive() != PLAT_DRIVE_USB) {           /* CARD the m-card: the host's MIDI devices */
-        static const char *const MSG[][2] = {{0, 0}, {"USB HOST", "plug in a MIDI device"}, {0, 0},
-                                             {"USB MIDI", "connected"}, {"NO USB MIDI", "on that device"},
+    {   /* the host's messages, CARD either way: a MIDI device plays (one device at a time); CARD the USB drive, a drive
+         * found is the card and a session lost with the card up is the drive's */
+        static const char *const MSG[][2] = {{0, 0}, {"USB HOST", "plug in a device"}, {0, 0},
+                                             {"USB MIDI", "connected"}, {"NOT SUPPORTED", "not MIDI or a drive"},
                                              {"NOT SUPPORTED", "a low-speed device"}, {"USB MIDI", "lost"},
                                              {"USB DRIVE", "set CARD to USB drive"}};
-        if (m > USBH_MSG_NONE && m <= USBH_MSG_DRIVE && MSG[m][0]) {
+        const int drv = plat_drive() == PLAT_DRIVE_USB;
+        if (drv && m == USBH_MSG_DRIVE) {
+            drive_found();
+        } else if (drv && m == USBH_MSG_LOST && plat_sd_state() == 1) {
+            card_down();
+            say_no("USB DRIVE", "lost");
+        } else if (m > USBH_MSG_NONE && m <= USBH_MSG_DRIVE && MSG[m][0]) {
             if (m == USBH_MSG_MIDI || m == USBH_MSG_ON)
                 say(MSG[m][0], MSG[m][1]);
             else
                 say_no(MSG[m][0], MSG[m][1]);
         }
-        return;
-    }
-    if (m == USBH_MSG_ON) {
-        say("USB DRIVE", "plug in the drive");
-    } else if (m == USBH_MSG_DRIVE) {
-        drive_found();
-    } else if (m == USBH_MSG_LOST) {
-        card_down();
-        say_no("USB DRIVE", "lost");
-    } else if (m == USBH_MSG_NOMIDI || m == USBH_MSG_LOW || m == USBH_MSG_MIDI) {
-        say_no("NOT A DRIVE", "plug in a USB drive");
     }
 }
 #endif
