@@ -3543,57 +3543,37 @@ static void draw_footer_as(void)
 #define PG_SOUND (PG(P_ENGINE) | PG(P_PLAY) | PG(P_PLAY2) | PG(P_SUB) | PG(P_OSC2) | PG(P_KMOD) | PG(P_ENV) | PG(P_ENV2) | PG(P_KITF) | PG(P_FILTER) | \
                   PG(P_MENV1) | PG(P_MENV2) | PG_SLICES | \
                   PG(P_CHARACTER) | PG(P_INSERT) | PG(P_LFO) | PG(P_LFO2))
-static const struct { uint8_t btn; uint64_t pages; const char *title, *l1, *l2; } CARD[] = {
-    {B_SEQ, PG(P_MOD), "MOD lanes", "Each lane moves a knob over the pattern's steps. Tap a step for",
-     "a value, or hold it and turn KNOB 4. SEL adds lanes, ALGO switches."},
-    {B_SEQ, PG_ANY, "Steps", "The white keys are the bar's 16 steps. Hold SEQ and play notes,",
-     "then press steps to write them. Hold several to edit them all."},
-    {B_EDIT, PG_STEPS, "Lock", "Hold a step and press EDIT, ENV, FX or LFO to edit that step.",
-     "Turn a knob to set it. Hold SEL and turn to clear."},
-    {B_EDIT, PG_SLICES, "Slices", "Press a key or turn PRESETS to choose a slice.",
-     "Hold its key and press OCT+ to split it, OCT- to merge it back."},
-    {B_EDIT, PG_ANY, "Engine", "Press PRESET for the next sound.",
-     "Hold EDIT to play the keys. Turn ALGORITHM to change the engine."},
-    {B_ENV, PG(P_MENV1) | PG(P_MENV2), "Mod env", "Moves one setting of the sound from the start of each note.",
-     "Press SEL to set the target, sustain and loop."},
-    {B_ENV, PG_ANY, "Envelope", "Amp envelope, filter, filter envelope, two mod envelopes.",
-     "On Filter, PRESET changes its type. Kit sound pages come first."},
-    {B_FX, PG_ANY, "Effects", "Insert 1 and 2, Sends and Throws. Keys play throws.",
-     "Press PRESET for the next effect, SEL to list them all."},
-    {B_LFO, PG_ANY, "LFO", "Turn KNOB 1 for the type and the others to shape it.", "Turn SELECT for two more knobs."},
-    {B_ARP, PG_ANY, "Players", "Arp, strum, hold or random. Weave is last.",
-     "Random: tap steps on or off. Hold one and press SEQ for the pool."},
-    {B_ARP, PG_STEPS, "Tricks", "Hold a step and press ARP. Turn KNOB 1 and 3 to choose tricks,",
-     "KNOB 2 and 4 to set them. Let go of the step when done."},
-    {B_GLO, PG(P_MFILT), "Master filter", "KNOB 1 for drums, KNOB 2 for melodic, KNOB 3 for the mix.",
-     "Left is low-pass, right high-pass. KNOB 4 sets resonance."},
-    {B_GLO, PG_ANY, "Mix", "Black keys mute. Hold SEL for wet only. Hold a key to solo.",
-     "Hold a kit's key; white keys mute its sounds. SEL for projects."},
-    {B_HOME, PG_ANY, "Arrange", "Press white keys for scenes and black keys to mute tracks.",
-     "Hold HOME and press REC to undo or PLAY to redo."},
-    {B_SEL, PG(P_CHARACTER) | PG(P_INSERT) | PG(P_FX1) | PG(P_FX2) | PG(P_MASTER2), "Effects",
-     "Effects first, then extra settings. Press SEL to use one.", "Dimmed ones don't fit in memory."},
-    {B_SEL, PG_ANY, "Lists", "Actions come first, then knobs. Press SEL to run an action.",
-     "Turn SELECT to move and ALGORITHM to change a value."},
-    {B_SAVE, PG_STEPS, "Save", "Tap to save. Hold a step and press SEL to clear its locks.",
-     "Hold SAVE and press white key 1 to 3 to save to that project."},
-    {B_SAVE, PG_SOUND, "Save", "Tap to save the project.",
-     "Hold SAVE and press a white key to save the sound as a preset."},
-    {B_SAVE, PG_ANY, "Save", "Tap to save now. LOOM-8 also saves when stopped and quiet.", "Hold SAVE and press white key 1 to 3 to save to that project."},
-    {B_REC, PG_ANY, "Recording", "While playing, tap REC to record. Tap again to stop.",
-     "Stopped: tap REC to write steps, or hold it to set up recording."},
-    {B_PLAY, PG(P_SONG), "Play", "Press to play the song from the chosen slot. Press again to stop.", "Hold SEQ and press PLAY to loop the change into the slot."},
-    {B_PLAY, PG_ANY, "Play", "Press to start or stop. Press twice quickly to play from the top.", "Hold HOME and press PLAY to redo."},
-    {B_OCTDN, PG_STEPS, "Bar", "Navigate to previous bar. Hold a step and tap to move it back.",
-     "In step record, press to go back."},
-    {B_OCTUP, PG_STEPS, "Bar", "Navigate to next bar. Hold a step and tap to move it on.",
-     "In step record, press to go forward."},
-    {B_OCTDN, PG_SLICES, "Octave", "Press to move the keys down an octave.", "Hold a slice's key and press to merge it back."},
-    {B_OCTUP, PG_SLICES, "Octave", "Press to move the keys up an octave.", "Hold a slice's key and press to split it."},
-    {B_OCTDN, PG_ANY, "Octave", "Press to move the keys down an octave.", 0},
-    {B_OCTUP, PG_ANY, "Octave", "Press to move the keys up an octave.", 0},
-};
+#include "cards.h"
 #define NCARDS (sizeof CARD / sizeof CARD[0])
+/* Unpack help card i's title, l1, and optional l2 (NULL when empty) into caller-owned buf[CARD_BUF_MAX]. */
+static void card_unpack(int i, char *buf, const char **title, const char **l1, const char **l2)
+{
+    const uint8_t *src = CARD_TEXT + CARD[i].off;
+    uint8_t stk[CARD_STK_MAX];
+    char *p = buf;
+    const char *fld[3] = {buf, buf, buf};
+    for (int f = 0; f < 3; ) {
+        int sp = 0;
+        stk[sp++] = *src++;
+        while (sp) {
+            uint8_t t = stk[--sp];
+            if (t >= 128u) {
+                stk[sp++] = CARD_PAIR[t - 128u][1];
+                stk[sp++] = CARD_PAIR[t - 128u][0];
+            } else {
+                *p++ = (char)t;
+                if (!t) {
+                    f++;
+                    if (f < 3)
+                        fld[f] = p;
+                }
+            }
+        }
+    }
+    *title = fld[0];
+    *l1 = fld[1];
+    *l2 = fld[2][0] ? fld[2] : 0;
+}
 static int card_find(int btn)
 {
     const int pg = sl_page() ? 63 : ui.page;
@@ -3606,23 +3586,26 @@ static int card_find(int btn)
 #define CARD_H (LARGE ? ENC_Y - MAIN_Y : MAIN_H)
 #define CARD_LH (LARGE ? FONT_S.h + 1 : 17)
 /* where card i's text ends (the box's top in *top): both lines wrapped at 200 px */
-static int32_t card_end(int i, int32_t *top)
+static int32_t card_end_text(const char *l1, const char *l2, int32_t *top)
 {
-    int32_t n = wrap_do(0, 0, 200, &FONT_S, CARD[i].l1, 0, 0) / CARD_LH +
-                (CARD[i].l2 ? wrap_do(0, 0, 200, &FONT_S, CARD[i].l2, 0, 0) / CARD_LH : 0);
-    int32_t bh = 42 + (n - 1) * CARD_LH + (CARD[i].l2 ? 4 : 0), t = 4 + (CARD_H - 8 - bh) / 2;
+    int32_t n = wrap_do(0, 0, 200, &FONT_S, l1, 0, 0) / CARD_LH +
+                (l2 ? wrap_do(0, 0, 200, &FONT_S, l2, 0, 0) / CARD_LH : 0);
+    int32_t bh = 42 + (n - 1) * CARD_LH + (l2 ? 4 : 0), t = 4 + (CARD_H - 8 - bh) / 2;
     if (t < 10)
         t = 10;
     *top = t;
-    return t + 30 + n * CARD_LH + (CARD[i].l2 ? 4 : 0);
+    return t + 30 + n * CARD_LH + (l2 ? 4 : 0);
 }
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
 static void cards_audit(void)                  /* every card on every page it is shown: its text fits the box */
 {
+    char buf[CARD_BUF_MAX];
+    const char *title, *l1, *l2;
     for (uint32_t i = 0; i < NCARDS; i++) {
         int32_t top;
-        if (card_end((int)i, &top) - 1 > CARD_H - 4) {
-            printf("  FAIL card too long: %s (%s)\n", CARD[i].title, CARD[i].l1);
+        card_unpack((int)i, buf, &title, &l1, &l2);
+        if (card_end_text(l1, l2, &top) - 1 > CARD_H - 4) {
+            printf("  FAIL card too long: %s (%s)\n", title, l1);
             msg_too_wide++;
         }
     }
@@ -3647,22 +3630,25 @@ static void draw_card(void)
 static void card_paint(int i)
 {
     int32_t x, y;
+    char buf[CARD_BUF_MAX];
+    const char *title = 0, *l1 = 0, *l2 = 0;
     cv_round(8, 4, 224, CARD_H - 8, 8, K_PANEL);
     {
         int32_t top = 4 + (CARD_H - 8 - 20) / 2;
-        if (i >= 0)
-            card_end(i, &top);
-        else if (top < 10)
+        if (i >= 0) {
+            card_unpack(i, buf, &title, &l1, &l2);
+            card_end_text(l1, l2, &top);
+        } else if (top < 10)
             top = 10;
         x = pill_o(18, top, 0, BTN_LABEL[(ui.card - 1) % NB], K_TEXT, K_TEXT);
         y = top + 30;
     }
     if (i >= 0) {
-        cv_text(x + 10, cap_y(y - 30, 20, &FONT_B), &FONT_B, CARD[i].title, K_TEXT);
+        cv_text(x + 10, cap_y(y - 30, 20, &FONT_B), &FONT_B, title, K_TEXT);
         cv_rect(18, y - 6, 204, 1, K_DIM);
-        y = wrap(20, y, 200, &FONT_S, CARD[i].l1, K_TEXT);
-        if (CARD[i].l2)
-            y = wrap(20, y + 4, 200, &FONT_S, CARD[i].l2, K_DIM);
+        y = wrap(20, y, 200, &FONT_S, l1, K_TEXT);
+        if (l2)
+            y = wrap(20, y + 4, 200, &FONT_S, l2, K_DIM);
     }
 }
 

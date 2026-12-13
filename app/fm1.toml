@@ -58,7 +58,7 @@ ir_pass = "../tools/size_fns.py"
 gen = ["../tools/gen_font.py {gen}/loom_font.h", "../tools/gen_wavetables.py {gen}/wavetables.h",
        "../tools/gen_samples.py {gen}/samples.h", "../tools/gen_build.py {gen}/loom_build.h",
        "../tools/gen_presets.py {gen}/presets.h", "../tools/gen_kits.py {gen}/kits.h",
-       "../tools/gen_res.py {gen}/res.bin"]
+       "../tools/gen_cards.py {gen}/cards.h", "../tools/gen_res.py {gen}/res.bin"]
 # the resource region (tools/gen_res.py: the 909 cymbals' samples, 71 KB, jacquard's wavetables, 9 KB, and the biggest
 # letters, 6.4 KB; large type is drawn from them), written after an update (fm1-base device/res.c: app.h
 # APP_RES_BASE, the 88 KB the projects' pool freed)
