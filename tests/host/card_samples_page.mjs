@@ -113,7 +113,7 @@ const trouble = [];
 function stubs() {
   const input = { id: "in", name: "LOOM-8 card FM-1", state: "connected", onmidimessage: null, open: async () => {} };
   const output = { id: "out", name: "LOOM-8 card FM-1", state: "connected", open: async () => {},
-    send: (d) => { if (d.length <= 648) window.__sx(Array.from(d).map((b) => b.toString(16).padStart(2, "0")).join("")); else window.__big = (window.__big || 0) + 1; } };
+    send: async (d) => { if (window.__slow) await new Promise((r) => setTimeout(r, window.__slow)); if (d.length <= 648) window.__sx(Array.from(d).map((b) => b.toString(16).padStart(2, "0")).join("")); else window.__big = (window.__big || 0) + 1; } };
   // (a SysEx over 648 bytes is lost, as felucca-bsp usb.c FELUCCA_SX_IN drops it on the FM-1: no answer)
   window.__rx = (hex) => { const d = new Uint8Array(hex.match(/../g).map((h) => parseInt(h, 16))); if (input.onmidimessage) input.onmidimessage({ data: d }); };
   // (first a loopback, as macOS's IAC Driver: what is sent to it comes back as it is)
@@ -162,6 +162,22 @@ check("two files copied", /Copied 2 of 2 files/.test(await status()), await stat
 const names = await page.locator("#list .name").allTextContents();
 check("listed: kick.wav and tone.wav (the FLAC as a WAV)", names.includes("kick.wav") && names.includes("tone.wav"), names);
 await page.screenshot({ path: join(OUT, "added.png") });
+// a slow copy: its speed and the time left, in sight wherever the page is scrolled to
+await idle();
+writeFileSync(join(OUT, "slow.wav"), wav(20000));
+await page.locator("#drop").scrollIntoViewIfNeeded();
+await page.evaluate(() => { window.__slow = 60; });
+await page.locator("#pick").setInputFiles([join(OUT, "slow.wav")]);
+await page.waitForFunction(() => /, [\d.]+ K?B a second, about \d+ (s|min) left/.test(document.querySelector("#copying").textContent));
+check("one file's progress: its speed and the time left", /^Copying 1 of 1: slow/.test(await page.locator("#copying").textContent()), await page.locator("#copying").textContent());
+check("... in sight by the drop area", await page.evaluate(() => { const r = document.querySelector("#going").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
+await page.screenshot({ path: join(OUT, "going.png") });
+await page.evaluate(() => { window.__slow = 0; });
+await page.waitForFunction(() => /^Copied \d+ of 1/.test(document.querySelector("#copying").textContent), null, { timeout: 60000 });
+await idle();
+await page.getByRole("button", { name: "Delete slow.wav" }).click();
+await page.waitForFunction(() => ![...document.querySelectorAll("#list .name")].some((e) => e.textContent === "slow.wav"));
+await idle();
 pump = false;
 await run(1500);                                      // (the writes rest a second: LOOM-8 looks at the card again)
 check("the sample knob lists them without a restart", /cardlist: 2 files/.test(await expect("cardlist 2 2")), said);

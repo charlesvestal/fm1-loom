@@ -45,6 +45,10 @@
   .drop { border: 2px dashed var(--rule); border-radius: 12px; padding: 14px; text-align: center; margin: 12px 0; }
   .drop.over { border-color: var(--accent); }
   progress { width: 100%; height: 10px; }
+  #going { position: sticky; bottom: 12px; border: 1px solid var(--rule); background: var(--card); border-radius: 12px;
+    padding: 10px 14px; margin: 16px 0; box-shadow: 0 2px 12px rgb(0 0 0 / .15); }
+  #going:has(#copying:empty) { display: none; }
+  #going p { margin: 0; }
   code { font-size: 15px; }
 </style>
 </head>
@@ -129,8 +133,10 @@
       <div class="bar" style="margin-top:12px"><button class="main" id="incopy">Copy the selected instruments</button>
         <button id="incancel">Cancel</button></div>
     </fieldset>
-    <progress id="progress" max="100" value="0" hidden aria-label="Copy progress"></progress>
-    <p id="copying" aria-live="polite"></p>
+    <div id="going">
+      <progress id="progress" max="100" value="0" hidden aria-label="Copy progress"></progress>
+      <p id="copying"></p>
+    </div>
   </section>
 </main>
 <script type="module">
@@ -164,6 +170,7 @@ async function pickDrive() {
   if (card) card.close();
   card = d;
   onDrive = true;
+  rate = 0;
   await card.mkdir(ROOT);
   $("browser").hidden = false;
   $("connect").textContent = "Connect over USB";
@@ -179,6 +186,7 @@ async function connect() {
     const midi = await navigator.requestMIDIAccess({ sysex: true });
     if (card) card.close();
     onDrive = false;
+    rate = 0;
     card = await findCard(midi, () => true, 800);
     if (!card) {
       say("No FM-1 with a card answered. This page is for LOOM-8 SD, so check that it's running and that " +
@@ -359,6 +367,16 @@ async function plan1(x) {
 }
 const clean = (n) => n.replace(/[\\:*?"<>|]/g, "_");
 const destOf = (x, p, start) => [start, ...x.rel.split("/").slice(0, -1).map(clean)].join("/") + "/" + clean(p.name).replace(/\//g, "_");
+// a write's progress, as it goes: where it is, its speed and what is left
+const span = (s) => s < 90 ? `${Math.max(1, Math.ceil(s))} s` : `${Math.ceil(s / 60)} min`;
+function going(what) {
+  const t0 = performance.now();
+  return (at, all) => {
+    const s = (performance.now() - t0) / 1000, v = at / Math.max(0.001, s);
+    copying(at >= all ? `Checking ${what}…` : `Copying ${what}, ${kb(at)} of ${kb(all)}` +
+      (s > 1.5 && at ? `, ${kb(Math.round(v))} a second, about ${span((all - at) / v)} left` : "…"));
+  };
+}
 function copying(t) { $("copying").textContent = t; $("status").textContent = t; }   // (by the list and at the top)
 async function add(items) {
   if (!items.length) { say("No sound files in what you picked."); copying(""); return; }
@@ -382,13 +400,14 @@ async function add(items) {
     (np ? `\n  ${np} long sound${np === 1 ? "" : "s"}, packed as .csp` : "") + (nw ? `\n  ${nw} short sound${nw === 1 ? "" : "s"}, as WAVs` : "") +
     (nc ? `\n  ${nc} in other formats, converted and packed if long` : "") +
     (there ? `\n\n${there} of them ${there === 1 ? "is" : "are"} already there and will be replaced.` : "");
-  if (!confirm(ask)) { copying(""); return; }
+  // (a slow copy says how long first: a long sound packed is about a quarter of it as a 16-bit WAV)
+  const secs = onDrive ? 0 : plans.reduce((n, p, i) => n + files[i].file.size / (p.how === "pack" ? 4 : 1), 0) / (rate || 20000);
+  if (!confirm(ask + (secs > 10 ? `\n\nThis takes about ${span(secs)} over USB.` : ""))) { copying(""); return; }
   $("progress").hidden = false;
   $("progress").value = 0;
   copying(`Copying ${files.length} file${files.length === 1 ? "" : "s"}…`);
   let done = 0, sent = 0, replace = true, tPack = 0, tWrite = 0, wrote = 0;   // (where the time went: shown at the end)
-  const made = new Set(), failed = [], t0 = performance.now();
-  const left = () => { const s = (performance.now() - t0) / 1000; return s > 1 && sent ? Math.ceil((total - sent) / (sent / s)) : 0; };
+  const made = new Set(), failed = [];
   try {
     for (let i = 0; i < files.length; i++) {
       const f = files[i].file, sub = files[i].rel.split("/").slice(0, -1).map((n) => n.replace(/[\\:*?"<>|]/g, "_"));
@@ -416,10 +435,10 @@ async function add(items) {
         const path = into + "/" + name.replace(/[\\/:*?"<>|]/g, "_");
         const base = sent, a = performance.now();
         wrote += data.length;
+        const tell = going(what);
         await card.write(path, data, (at, all) => {
-          const s = left();
           $("progress").value = total ? ((base + f.size * at / all) / total) * 100 : 0;
-          copying(`Copying ${what}, ${kb(at)} of ${kb(all)}` + (s ? `. About ${s < 90 ? s + " s" : Math.ceil(s / 60) + " min"} left in all.` : "…"));
+          tell(at, all);
         });
         rate = data.length / Math.max(0.001, (performance.now() - a) / 1000);
         tWrite += performance.now() - a;
@@ -574,8 +593,9 @@ async function copyInstruments() {
         while (names.has(nm.toLowerCase())) nm = clean(it.name) + " " + k++;
         names.add(nm.toLowerCase());
         for (let j = 0; j < out.files.length; j++) {
-          copying(`Copying ${what}, sample ${j + 1} of ${out.files.length}…`);
-          await card.write(into + "/" + out.files[j].name, out.files[j].data);
+          const part = `${what}, sample ${j + 1} of ${out.files.length}`;
+          copying(`Copying ${part}…`);
+          await card.write(into + "/" + out.files[j].name, out.files[j].data, going(part));
           bytes += out.files[j].data.length;
         }
         await card.write(into + "/" + nm + ".sfz", new TextEncoder().encode(out.sfz));
