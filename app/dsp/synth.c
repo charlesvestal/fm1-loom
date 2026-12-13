@@ -4030,16 +4030,20 @@ static void lfo_retrigger(synth_t *s, int trk)
 
 void synth_note_on(synth_t *s, int trk, int note, int vel, int glide_ms, uint32_t tag)
 {
-    trk_t *t;
-    int mode;
+    trk_t *t = 0;
+    int mode, vi, set_mono = 0;
     if (trk < 0 || trk >= NTRK || note < 0 || note > 127)
         return;
-    if (!eg_synth(P(s, trk, TP_ENGINE)))
-        return;                                  /* dsp/drumline.c plays a kit's; a MIDI track's go out only */
     if (vel < 1)
         vel = 1;
     if (vel > 127)
         vel = 127;
+#if FM1B_SD
+    if (tag & MS_REL_TAG)
+        goto take;
+#endif
+    if (!eg_synth(P(s, trk, TP_ENGINE)))
+        return;                                  /* dsp/drumline.c plays a kit's; a MIDI track's go out only */
     t = &s->t[trk];
     mode = trk_vmode(s, trk);
     lfo_retrigger(s, trk);
@@ -4058,8 +4062,7 @@ void synth_note_on(synth_t *s, int trk, int note, int vel, int glide_ms, uint32_
                 o->pend_note = CHOKE;
             }
         }
-        voice_take(s, find_voice(s, trk), trk, note, vel, glide_ms, tag);
-        return;
+        goto take;
     }
     {   /* mono / legato: one voice, a stack of held notes */
         int i, k = -1;
@@ -4125,10 +4128,13 @@ void synth_note_on(synth_t *s, int trk, int note, int vel, int glide_ms, uint32_
             v->pend_held = 1;
             return;
         }
-        i = find_voice(s, trk);
-        t->mono_voice = (int8_t)i;
-        voice_take(s, i, trk, note, vel, glide_ms, tag);
+        set_mono = 1;
     }
+take:
+    vi = find_voice(s, trk);
+    if (set_mono)
+        t->mono_voice = (int8_t)vi;
+    voice_take(s, vi, trk, note, vel, glide_ms, tag);
 }
 
 static void voice_release(voice_t *v)
@@ -4208,8 +4214,10 @@ void synth_note_off(synth_t *s, int trk, uint32_t tag)
             v->pend_held = 0;                    /* let go before its steal finished: just its release */
     }
 #if FM1B_SD
-    if (rn >= 0 && ms_has_rel(ri, rn))
-        voice_take(s, find_voice(s, trk), trk, rn, rv, 0, MS_REL_TAG | tag);   /* (a note of its own, to its end) */
+    if (rn >= 0 && ms_has_rel(ri, rn)) {
+        void (*volatile fn)(synth_t *, int, int, int, int, uint32_t) = synth_note_on;
+        fn(s, trk, rn, rv, 0, MS_REL_TAG | tag);   /* (via RAM synth_note_on so alwaysinline voice_take stays out of flash) */
+    }
 #else
     (void)rv;
     (void)ri;                                    /* (the standard build: no multi engine) */
