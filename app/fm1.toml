@@ -49,6 +49,8 @@ crash_history = true           # (the stacks painted at the start: perf_read.py 
 cpu2_stack = 4096              # its job stack (2,816 by default): tulle's grains read a block at a time (2026-11-23: a fault on it)
 # the DSP and the sequencer at -O2, apart (as LOOM-8's own build had them); bench.c: the profiler, empty unless XY_BENCH=1
 o2 = ["dsp/synth.c", "dsp/drumline.c", "dsp/digisophie.c", "dsp/sample.c", "dsp/fx.c", "dsp/efx.c", "dsp/bass303.c", "dsp/d909.c", "dsp/bench.c", "seq/pattern.c", "seq/seq.c"]
+# sequencer at -Os (same as tools/card_conf.py: 2.4 KB saved, 5.3% vs 5.5% render budget on FM-1)
+os = ["seq/pattern.c", "seq/seq.c"]
 unity_opt = "z"                                   # the UI and the platform at -Oz (11 KB; the DSP and the sequencer stay -O2)
 # the code that never runs per sample built for size (LLVM's minsize: Melodee's idea; tools/size_fns.py)
 ir_pass = "../tools/size_fns.py"
