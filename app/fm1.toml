@@ -75,4 +75,4 @@ description = "LOOM-8 turns the M-VAVE FM-1 into a pocket groovebox. Eight track
 tags = ["groovebox", "drum-machine", "sequencer", "synth", "sampler", "midi"]
 install = "https://charlesvestal.github.io/fm1-loom/install/"
 site = "https://charlesvestal.github.io/fm1-loom/"
-screenshot = "docs/img/screen-card.png"
+screenshot = "docs/img/screen-beat-playing.png"

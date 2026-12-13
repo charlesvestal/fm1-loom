@@ -1,5 +1,5 @@
-# AUDITION on the standard build (ui.c hear_*): the sample knob's new sample heard as a note, a kit's on its key, not
-# recorded; not while playing unless it is on
+# AUDITION on the standard build (ui.c hear_*): the sample knob's new sample heard as it is, no note of the
+# track's; not while playing unless it is on
 wait 300
 spin ALGO 2
 expect trk 3
@@ -12,8 +12,8 @@ spin K1 -1
 wait 100
 expect hearing 1
 wait 150
-expect hearing 3
-wait 1700
+expect hearing 2
+wait 4200
 expect hearing 0
 tap PLAY
 wait 100
@@ -22,3 +22,42 @@ wait 300
 expect hearing 0
 tap PLAY
 wait 100
+# turned on past the knob's end: not heard again
+param 3 1 0
+wait 100
+spin K1 -1
+wait 50
+expect hearing 0
+wait 250
+expect hearing 0
+# on a kit: the sample as it is, whatever the key's and the track's settings (the two recordings the same: tests/run_tests.sh)
+spin ALGO -2
+expect trk 1
+param 1 d11.model 10
+param 1 d11.k1 5
+tap EDIT
+wait 300
+key b10 down
+wait 60
+key b10 up
+wait 3000
+wav aud_kit1.wav
+spin K1 -1
+wait 1500
+wavstop
+wait 1000
+param 1 d11.k1 5
+param 1 d11.k2 80
+param 1 d11.k3 60
+param 1 d11.k4 1
+param 1 d11.volume 0
+param 1 d11.ftype 2
+param 1 d11.cut 20
+param 1 d11.send1 127
+param 1 level 0
+wait 1000
+wav aud_kit2.wav
+spin K1 -1
+wait 1500
+wavstop
+wait 300

@@ -2887,6 +2887,10 @@ static void page_tag(char *t)
 {
     char *e;
     *t = 0;
+    if (rec_settings()) {                            /* (REC held: not the page's knobs) */
+        s_cat(t, "record settings");
+        return;
+    }
     if (ui.page == P_MOD) {                          /* MOD>P2>S3>T2 cutoff (a step held: >step 5) */
         int l = mod_lane_now();
         e = mod_none() ? s_cat(t, "MOD>none") : num_s((uint32_t)mod_pat_now() + 1u, s_cat(t, "MOD>P"));
@@ -2959,6 +2963,8 @@ static void draw_tag(void)
     uint32_t h;
     if (step_held())                                 /* (the held step's two pages) */
         n = 2, d = ui.held_pg;
+    if (rec_settings())                              /* (REC held: its four knobs alone) */
+        n = 1;
     int big = LARGE, st = big && steps_page(ui.page) && is_seqt(sel_trk()) && sel_trk() != AUX_WEAVE;
     char nm[NAME_LEN + 2], hd[48];
     int nb = 0, pb = -1;
@@ -3286,7 +3292,7 @@ static void enc_line(char *t)
     }
     if (p == P_ARRANGE)                              /* (ALGO track: with its own hints, page_footer) */
         return;
-    if (n > 1)                        /* SELECT names what it turns to where that is the point of the page */
+    if (n > 1 && !rec_settings())     /* SELECT names what it turns to where that is the point of the page */
         e = s_cat(t, p == P_CHARACTER ? "SELECT insert 2" : p == P_INSERT ? "SELECT sends" : p == P_SENDS ? "SELECT throws" : p == P_ENV ? "SELECT filter"
                      : p == P_LFO ? "SELECT more knobs" : "SELECT page");
     if (p != P_SONG && p != P_THROWS && p < P_MASTER && !sl_page())   /* (Slices: no room; Arrange: its chip) */

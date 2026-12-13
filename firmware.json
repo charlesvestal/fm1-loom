@@ -10,7 +10,7 @@
   "install": "https://charlesvestal.github.io/fm1-loom/install/",
   "site": "https://charlesvestal.github.io/fm1-loom/",
   "source": "https://github.com/charlesvestal/fm1-loom",
-  "screenshot": "docs/img/screen-card.png",
+  "screenshot": "docs/img/screen-beat-playing.png",
   "hardware": {
     "models": ["FM-1"],
     "flash": ["856014", "B36014"],

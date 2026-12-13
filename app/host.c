@@ -545,9 +545,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "bigface"))              /* the biggest face's letters are the resource region's own (0:
                                                      * missing, the 15 px bold face enlarged) */
         *got = loom_src(&LFONT_L) == &LFONT_L;
-    else if (!strcmp(what, "hearing"))              /* AUDITION: 0 nothing, 1 a note to come, 2 a file to come, 3 the
-                                                     * note on, 4 the file streamed (ui.c HEAR_*) */
-        *got = hear.what;
+    else if (!strcmp(what, "hearing"))              /* AUDITION: 0 nothing, 1 a sample to come, 2 it plays (ui.c hear) */
+        *got = hear.soon ? 1 : aud.on ? 2 : 0;
     else if (!strcmp(what, "audition"))             /* its setting: 0 off, 1 when stopped, 2 on */
         *got = audition();
     else if (!strcmp(what, "noteons"))              /* notes the synth tracks started, since the start */

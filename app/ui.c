@@ -3605,62 +3605,72 @@ static void knob_clear(int k)
     mark_dirty();
     say(n ? "CLEARED" : "NOTHING TO CLEAR", tp_info_par(p, proj.trk[trk].par)->name);
 }
-/* AUDITION (SETTINGS > PLAYING): the sample a turn stops on is heard, HEAR_MS after the last turn. One in the sound
- * already: a note on its track, or its kit key. The card build's files, in the browser and under the knob: streamed
- * from the card (engine.c aud_mix), before any is taken */
+/* AUDITION (SETTINGS > PLAYING): the sample a turn stops on is heard as it is, HEAR_MS after the last turn, whatever
+ * the track's settings (engine.c aud_mix). The card build streams its file, in the browser and under the knob, before
+ * any is taken or loaded */
 #define HEAR_MS 150u
-#define HEAR_NOTE_MS 1500u                        /* a note held this long */
-#define HEAR_FILE_MS 8000u                        /* a file under the knob plays this long at most (the browser's: to its
-                                                    * end) */
-enum { HEAR_NO, HEAR_NOTE, HEAR_FILE, HEAR_ON, HEAR_STREAM };
+#define HEAR_KNOB_MS 8000u                        /* a card file under the knob plays this long at most (the browser's, and
+                                                    * the bank's samples: to their end) */
 static struct {
-    uint8_t what, trk, note;
+    uint8_t soon;                                 /* one to come (it plays: aud.on) */
 #if LOOM_CARD
-    uint8_t knob;                                 /* a file under the knob (not the browser's) */
+    uint8_t knob;                                 /* under the knob (not the browser's) */
     int8_t ring, nb;                              /* the blocks lent */
-    uint32_t pos;                                 /* the file's place in the card's list */
 #endif
+    uint32_t pos;                                 /* its place on the sample knob (the card build's: card_turn) */
     uint32_t t;
 } hear LOOM_CR;
 static __attribute__((noinline)) void hear_stop(void)
 {
-    if (hear.what == HEAR_ON)
-        engine_hear(hear.trk, hear.note, 0);
 #if LOOM_CARD
-    if (hear.what == HEAR_STREAM) {
-        const uint32_t f = plat_lock();
-        if (aud.on != AUD_DONE)
-            aud.on = aud.on == AUD_FILL ? AUD_DONE : AUD_FADE;
-        plat_unlock(f);
-    }
+    const uint32_t f = plat_lock();
+    if (aud.on == AUD_FILL)
+        aud.on = AUD_DONE;
+    if (aud.on == AUD_PLAY)
+        aud.on = AUD_FADE;
+    plat_unlock(f);
+#else
+    if (aud.on)                                   /* (its end meanwhile: the next block ends it again) */
+        aud.on = AUD_FADE;
 #endif
-    hear.what = HEAR_NO;
+    hear.soon = 0;
 }
-static __attribute__((noinline)) void hear_soon(int what, int trk)
+static __attribute__((noinline)) void hear_soon(uint32_t pos, int knob)
 {
     hear_stop();
-    if (audition() <= playing())                  /* (off; or when stopped, and playing) */
-        return;
-    hear.what = (uint8_t)what;
-    hear.trk = (uint8_t)trk;
+    hear.soon = 1;                                /* (hear_tick drops it: off; or when stopped, and playing) */
+#if LOOM_CARD
+    hear.knob = (uint8_t)knob;
+#else
+    (void)knob;
+#endif
+    hear.pos = pos;
     hear.t = plat_ms();
 }
 #if LOOM_CARD
-/* the file at list place hear.pos opened and streamed: its source in the first block lent, its ring in the rest */
-static __attribute__((noinline)) int hear_file(void)
+static void lc_path(char *path, int i);          /* (lcard.c: factory sample i's file) */
+/* hear.pos's file, a factory sample's or the list's, opened and streamed: its source in the first block lent, its ring
+ * in the rest */
+static __attribute__((noinline)) void hear_file(void)
 {
     clib_rec_t r;
     char path[sizeof CS_SAMPLES + CLIB_PATH];
-    if (plat_sd_state() != 1 || clib_get(hear.pos, &r))
-        return 0;
-    memcpy(path, CS_SAMPLES "/", sizeof CS_SAMPLES);
-    memcpy(path + sizeof CS_SAMPLES, r.path, CLIB_PATH);
+    if (plat_sd_state() != 1)
+        return;
+    if (hear.pos < (uint32_t)smp_factory())
+        lc_path(path, (int)hear.pos);
+    else {
+        if (clib_get(hear.pos - (uint32_t)smp_factory(), &r))
+            return;
+        memcpy(path, CS_SAMPLES "/", sizeof CS_SAMPLES);
+        memcpy(path + sizeof CS_SAMPLES, r.path, CLIB_PATH);
+    }
     uint32_t f = plat_lock();
     for (hear.nb = 9; (hear.ring = (int8_t)synth_cs_lend(SY, hear.nb)) < 0 && hear.nb == 9;)
         hear.nb = 5;                             /* (the effects hold the rest: a ring half as long) */
     plat_unlock(f);
     if (hear.ring < 0)
-        return 0;
+        return;
     cs_src_t *const s = (cs_src_t *)(void *)efx_pool[hear.ring];
     const uint32_t bytes = (uint32_t)(hear.nb - 1) * sizeof efx_pool[0];
     const int rc = cs_open(path, s, 0);
@@ -3668,62 +3678,56 @@ static __attribute__((noinline)) int hear_file(void)
     if (rc) {
         synth_cs_unlend(hear.ring, hear.nb);
         plat_unlock(f);
-        return 0;
+        return;
     }
     cs_start(&aud_st, s, 0, 0, 0, 0, s->frames, 0, 0);
     aud_st.ring = efx_pool[hear.ring + 1];
     aud_st.cap = cs_cap_of(s, bytes);
     if (s->fmt == CS_DD4)
         cs_tiles(&aud_st)->b.gen = aud_st.gen - 1u;
-    aud.trk = hear.trk;
     aud.pos = 0;
     aud.fr = 0.0f;
     aud.inc = (float)s->rate * (1.0f / CS_SR);
     aud_st.fps = (float)s->rate;
     aud.on = AUD_FILL;
     plat_unlock(f);
-    return 1;
+}
+#else
+static inline void hear_file(void)                 /* the bank's sample */
+{
+    aud.smp = (uint8_t)hear.pos;
+    aud.pos = 0;
+    aud.fr = 0.0f;
+    aud.on = AUD_PLAY;                             /* (last: it plays from here) */
 }
 #endif
 static void hear_tick(void)
 {
     const uint32_t ms = plat_ms() - hear.t;
 #if LOOM_CARD
-    if (aud.on == AUD_DONE) {                    /* (ended, or faded out: its ring back) */
-        const uint32_t f = plat_lock();
+    if (aud.on == AUD_DONE) {                    /* (ended, or faded out) */
+        const uint32_t f = plat_lock();          /* (its ring back) */
         cs_stop(&aud_st);
         aud_st.ring = 0;
         aud_st.cap = 0;
         synth_cs_unlend(hear.ring, hear.nb);
         aud.on = AUD_OFF;
         plat_unlock(f);
-        if (hear.what == HEAR_STREAM)
-            hear.what = HEAR_NO;
     }
-    if (hear.what == HEAR_STREAM && (plat_sd_state() != 1 || (aud.on == AUD_FILL && ms > 1000u) ||
-                                     (hear.knob && ms > HEAR_FILE_MS)))
-        hear_stop();
 #endif
-    if (!hear.what)
+    if (!hear.soon && !aud.on)
         return;
     if (ui.keys || audition() <= playing())   /* (a key played, PLAY: their turn) */
         hear_stop();
-    if (hear.what == HEAR_ON && ms > HEAR_NOTE_MS)
-        hear_stop();
-    if (ms < HEAR_MS)
-        return;
-    if (hear.what == HEAR_NOTE) {
-        hear.note = (uint8_t)(is_drum(hear.trk) ? ui.dsound : 60);
-        engine_hear(hear.trk, hear.note, 1);
-        hear.what = HEAR_ON;
-        hear.t = plat_ms();
-    }
 #if LOOM_CARD
-    if (hear.what == HEAR_FILE && aud.on == AUD_OFF) {
-        hear.what = hear_file() ? HEAR_STREAM : HEAR_NO;
-        hear.t = plat_ms();
-    }
+    if (aud.on && ((hear.knob && ms > HEAR_KNOB_MS) || plat_sd_state() != 1 ||
+                   (aud.on == AUD_FILL && ms > 1000u + HEAR_MS)))
+        hear_stop();
 #endif
+    if (hear.soon && ms >= HEAR_MS && !aud.on) {
+        hear.soon = 0;
+        hear_file();
+    }
 }
 #if LOOM_CARD
 /* the sample knob in the card build: through the factory samples, then the card's files by name (clib.c). A file is
@@ -3792,6 +3796,7 @@ static void card_turn(int trk, int p, int32_t e)
 {
     const int32_t n = smp_factory() + (int32_t)clib_count();
     int32_t pos = (int32_t)(cpick.on && cpick.trk == trk && cpick.p == p ? cpick.pos : lcard_pos(proj.trk[trk].par[p]));
+    const int32_t was = pos;                       /* (at the end already: not heard again) */
     for (const int32_t s = e < 0 ? -1 : 1; e; e -= s) {   /* (a step at a time, over factory samples not on the card) */
         int32_t q = pos + s;
         while (q >= 0 && q < smp_factory() && !lcard_fact_have(q))
@@ -3803,7 +3808,8 @@ static void card_turn(int trk, int p, int32_t e)
     cpick.on = 0;
     if (pos < smp_factory()) {
         set_tp(trk, p, pos);
-        hear_soon(HEAR_NOTE, trk);
+        if (pos != was)
+            hear_soon((uint32_t)pos, 1);
         return;
     }
     if (clib_name((uint32_t)pos - smp_factory(), cpick.name))
@@ -3814,9 +3820,8 @@ static void card_turn(int trk, int p, int32_t e)
     cpick.p = (uint16_t)p;
     cpick.pos = (uint32_t)pos;
     cpick.t = plat_ms();
-    hear_soon(HEAR_FILE, trk);
-    hear.pos = (uint32_t)pos - smp_factory();
-    hear.knob = 1;
+    if (pos != was)
+        hear_soon((uint32_t)pos, 1);
 }
 /* the card's files browser (pages.c cfb, draw_fb): opened by SEL on a sample knob's row of the SEL list */
 static uint8_t cfb_page;                           /* (the page it was opened on: another closes it) */
@@ -3877,16 +3882,19 @@ static void fb_open(int trk, int p)
     cfb_page = ui.page;
     cfb.on = 1;
 }
+static void fb_hear(void)                          /* the row picked, if it is a sample (an instrument: many files) */
+{
+    hear_stop();
+    if (!cfb.sfz && cfb.sel >= cfb.up && cfb.sel < cfb.n && !cfb.fold[cfb.sel])
+        hear_soon(cfb.pos[cfb.sel] + (uint32_t)smp_factory(), 0);
+}
 static void fb_move(int d)
 {
+    const int was = cfb.sel;
     cfb.sel = (int16_t)clampi(cfb.sel + d, 0, cfb.n > 0 ? cfb.n - 1 : 0);
     fb_scroll();
-    hear_stop();
-    if (!cfb.sfz && cfb.sel >= cfb.up && cfb.sel < cfb.n && !cfb.fold[cfb.sel]) {   /* (an instrument: many files) */
-        hear_soon(HEAR_FILE, cfb.trk);
-        hear.pos = cfb.pos[cfb.sel];
-        hear.knob = 0;
-    }
+    if (cfb.sel != was)                            /* (turned on past the list's end: what plays plays on) */
+        fb_hear();
 }
 static void fb_up(void)                            /* up a folder, the one left picked */
 {
@@ -3942,6 +3950,7 @@ static void fb_enter(void)
         fb_load();
         cfb.sel = (int16_t)(cfb.n > 1 ? 1 : 0);
         fb_scroll();
+        fb_hear();                                 /* (its first file, if the folder starts with one) */
         return;
     }
     if (cfb.sfz) {                                 /* an instrument: read, its regions loaded in the background */
@@ -4026,8 +4035,10 @@ static int tp_turn(int trk, int p, int k, int32_t e)
 {
     const int v = proj.trk[trk].par[p], nv = v + (int)e;
     if (tp_info_par(p, proj.trk[trk].par)->kind == PK_SAMPLE) {
-        hear_soon(HEAR_NOTE, trk);               /* (a held step's: its key is down, so hear_tick lets it go) */
-        return smp_turn(v, e);
+        const int n = smp_turn(v, e);
+        if (n != v)                              /* (at the end already: not heard again) */
+            hear_soon((uint32_t)n, 1);           /* (a held step's: its key is down, so hear_tick lets it go) */
+        return n;
     }
     return tp_centred(trk, p) ? centre_catch(k, v, nv, 64) : nv;
 }
@@ -6509,6 +6520,8 @@ static void sp_page(void)
     knob_t k[4];
     if (step_held())
         n = 2, d = ui.held_pg;
+    if (rec_settings())
+        n = 1;
     sp_cat(page_title());
     if (n > 1) {
         sp_cat(", page ");

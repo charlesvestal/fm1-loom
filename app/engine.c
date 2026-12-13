@@ -272,7 +272,7 @@ static void guard_apply(void)
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR): type:4 | a:8 | b:8 | c:12 (C_PARAM: b
  * the parameter's low eight bits, c its value and, at bit 8, its ninth: synth.h NTP) */
 enum { C_PARAM, C_ALL, C_KEY, C_KEYS_OFF, C_PUNCH, C_BRAIN_KEY, C_MASTER, C_PANIC,
-       C_METRO, C_TEMPO, C_GROOVE, C_SCENE, C_POOL, C_NOP, C_HEAR };     /* at most sixteen: the type is four bits */
+       C_METRO, C_TEMPO, C_GROOVE, C_SCENE, C_POOL, C_NOP };     /* at most sixteen: the type is four bits */
 #define CQ 512u
 static uint32_t cq[CQ];
 static volatile uint32_t cq_w, cq_r;
@@ -320,9 +320,6 @@ int engine_key_heard(int note)
 {
     return cq_r == cq_w && seq.kq_r == seq.kq_w ? seq.heard[note & 31] : -1;
 }
-/* AUDITION (ui.c hear_tick): a note, or a kit's key, straight to the track's sound: not recorded, no arp, no MIDI out */
-#define HEAR_TAG 0xFFFFFFF0u
-void engine_hear(int trk, int note, int on) { cq_put(C_HEAR, (uint32_t)trk, (uint32_t)note, (uint32_t)on); }
 void engine_keys_off(int trk) { cq_put(C_KEYS_OFF, (uint32_t)trk, 0, 0); }
 void engine_punch(int fx, int on, int target_trk)
 {
@@ -1107,15 +1104,6 @@ static void drain(void)
             break;
         }
         case C_POOL: pool_fresh = 3; break;
-        case C_HEAR:
-            if (!v) {
-                s_note_off(0, (int)a, HEAR_TAG);
-                s_drum_off(0, (int)a, (int)b);
-            } else if (eng_drum[a % NTRK])
-                s_drum(0, (int)a, (int)b, 100, 0, 0, 0);
-            else
-                s_note_on(0, (int)a, (int)b, 100, 0, HEAR_TAG);
-            break;
         case C_METRO: seq.metronome = (uint8_t)a; break;
         case C_TEMPO: seq.bpm = (float)v * 0.1f; break;
         case C_GROOVE: seq.groove_type = (uint8_t)a; break;
@@ -1539,31 +1527,48 @@ static void metro_tick(uint32_t n)
     }
 }
 
-#if LOOM_CARD
-/* AUDITION's file (ui.c hear_*): played straight from the card, its ring lent by the effects pool, nothing in flash and
- * no slot taken. The main loop starts it (AUD_FILL) and, once it is AUD_DONE, takes the ring back; here it waits for
- * its first frames, plays to the file's end, and fades out over a stretch when told to stop (AUD_FADE) */
+/* AUDITION (ui.c hear_*): the sample alone, at its own speed, added to the output after the master: no track, kit key or
+ * effect touches it. The card build streams it from its file, its ring lent by the effects pool, nothing in flash and no
+ * slot taken: the main loop starts it (AUD_FILL) and, once it is AUD_DONE, takes the ring back; here it waits for its
+ * first frames. The standard build plays it from the bank. It ends with the sample, or fades out when told to stop */
+#define AUD_GAIN 0.24f                                    /* (about a note of the sample engine at a new track's level) */
 enum { AUD_OFF, AUD_FILL, AUD_PLAY, AUD_FADE, AUD_DONE };
+#if LOOM_CARD
 #define AUD_FIRST 1024u                                   /* frames there before it starts */
 static cs_stream_t aud_st;
-static struct { volatile uint8_t on; uint8_t trk; uint32_t pos; float fr, inc; } aud;
+static struct { volatile uint8_t on; uint32_t pos; float fr, inc; } aud;
+#else
+static struct { volatile uint8_t on; uint8_t smp; int32_t pos; float fr; } aud;
+#endif
 static __attribute__((noinline)) void aud_mix(uint32_t n)
 {
+    uint32_t k;
+#if LOOM_CARD
     if (aud.on == AUD_FILL && (aud_st.hi >= aud_st.end || aud_st.hi >= AUD_FIRST))
         aud.on = AUD_PLAY;
     if (aud.on != AUD_PLAY && aud.on != AUD_FADE)
         return;
-    const int fade = aud.on == AUD_FADE;          /* (0.36: as loud as the sample engine plays the same file) */
-    const uint32_t k = (uint32_t)cs_play(&aud_st, &aud.pos, &aud.fr, aud.inc, tl, tr, (int)n, 0);
-    float g = 0.36f * tp_level_gain(epar[aud.trk][TP_LEVEL]), d = fade ? g / (float)n : 0.0f;
+    k = (uint32_t)cs_play(&aud_st, &aud.pos, &aud.fr, aud.inc, tl, tr, (int)n, 0);
+#else
+    const smp_t *const s = smp_get(aud.smp);
+    smp_cache_t c;                                        /* (its window decoded again each block: no RAM kept) */
+    if (!aud.on)
+        return;
+    smp_cache_reset(&c);
+    k = s ? (uint32_t)smp_play(&c, s, &aud.pos, &aud.fr, (float)s->rate * (1.0f / 44100.0f), 1, 0, (int32_t)s->n, tl,
+                               (int)n) : 0u;              /* (none: the bank is being rewritten) */
+#endif
+    const int fade = aud.on == AUD_FADE;
+    float g = AUD_GAIN;
+    const float d = fade ? g / (float)n : 0.0f;
     for (uint32_t i = 0; i < k; i++, g -= d) {
-        perc_l[i] += tl[i] * g;
-        perc_r[i] += tr[i] * g;
+        const float x = tl[i] * g;
+        mix_l[i] += x;
+        mix_r[i] += LOOM_CARD ? tr[i] * g : x;
     }
     if (fade || k < n)
-        aud.on = AUD_DONE;
+        aud.on = LOOM_CARD ? AUD_DONE : AUD_OFF;
 }
-#endif
 #ifdef PLAT_HOST
 #define HOST_ON(b) (synth_host_solo >> (b) & 1u)  /* the host's stems (host.c LOOM_SOLO) */
 #else
@@ -1626,9 +1631,6 @@ static void render_drums(uint32_t n, float *d1, float *d2)
         PD_LAP(PD_DGRPF, pg);
     }
     metro_tick(n);
-#if LOOM_CARD
-    aud_mix(n);
-#endif
     PROF_ADD(PR_DRUM, pd);
 }
 /* the second core was still at the effects when the voices started: has it taken them (c2_chain), or is it free
@@ -2102,6 +2104,7 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
         }
         done += k;
     }
+    aud_mix(n);
     {   /* the next block, ahead: while playing on its own clock (else live, from where it is) */
         uint32_t pt = plat_cycles();                     /* (la_pct, the guard's hint: in a release too) */
         la_pct = 0;

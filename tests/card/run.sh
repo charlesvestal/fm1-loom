@@ -91,6 +91,10 @@ app/build/host/loom-card_host tests/card/audition.xy build/card > build/card/aud
 if grep -q FAIL build/card/audition.txt; then grep FAIL build/card/audition.txt; exit 1; fi
 grep -c "  ok" build/card/audition.txt | sed "s/^/audition.xy: /; s/$/ checks ok/"
 "$PY" tests/card/check_audio.py build/card --audition
+"$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card: the factory samples not loaded yet)
+app/build/host/loom-card_host tests/card/audition_kit.xy build/card > build/card/audition_kit.txt 2>&1 || { cat build/card/audition_kit.txt; exit 1; }
+if grep -q FAIL build/card/audition_kit.txt; then grep FAIL build/card/audition_kit.txt; exit 1; fi
+"$PY" tests/card/check_audio.py build/card --same
 # the page's packer (csp.js) against the FM-1's, byte for byte: the simulator packs, node compares (tests/card/pack.xy)
 "$PY" tests/card/make_image.py build/gen/card.img
 app/build/host/loom-card_host tests/card/pack.xy build/card > build/card/pack.txt 2>&1 || { cat build/card/pack.txt; exit 1; }

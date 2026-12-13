@@ -1,0 +1,38 @@
+# AUDITION of a factory sample on a kit key (audition.xy has the rest): from its file, before it is loaded
+sd build/gen/card.img
+cardcheck boot
+wait 300
+projnew
+wait 300
+spin ALGO 2
+# on a kit: the sample as it is, whatever the key's and the track's settings (the two recordings the same: run.sh)
+spin ALGO -2
+expect trk 1
+param 1 d11.model 10
+param 1 d11.k1 5
+tap EDIT
+wait 300
+key b10 down
+wait 60
+key b10 up
+wait 3000
+wav aud_kit1.wav
+spin K1 -1
+wait 1500
+wavstop
+wait 1000
+param 1 d11.k1 5
+param 1 d11.k2 80
+param 1 d11.k3 60
+param 1 d11.k4 1
+param 1 d11.volume 0
+param 1 d11.ftype 2
+param 1 d11.cut 20
+param 1 d11.send1 127
+param 1 level 0
+wait 1000
+wav aud_kit2.wav
+spin K1 -1
+wait 1500
+wavstop
+wait 300

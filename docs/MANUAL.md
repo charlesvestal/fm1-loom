@@ -1030,7 +1030,10 @@ left out. Plug the drive into your computer and copy its FM1 and samples folders
 
 Turn **SELECT** through the card's files and LOOM-8 plays the one you stop on, straight from the card. The file is not
 loaded until you press **SEL**, so you can listen to as many as you like. Turn again, play a key or leave the list to
-stop it. You also hear each sample when you turn a **sample** knob, in LOOM-8 and LOOM-8 SD.
+stop it. When you open a folder that starts with a file, you hear that file. You also hear each sample when you turn a
+**sample** knob, in LOOM-8 and LOOM-8 SD.
+
+You always hear the sample on its own, at its own speed, without the track's settings or effects.
 
 To change when you hear them, press **GLO**, press **SEL** and choose SETTINGS, then PLAYING. Set AUDITION to:
 
