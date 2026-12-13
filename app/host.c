@@ -508,6 +508,15 @@ int app_expect(const char *what, int *got)
     }
     if (!strcmp(what, "playing"))
         *got = seq.playing;
+    else if (!strcmp(what, "degree"))               /* the conductor's chord: its degree */
+        *got = (int8_t)seq.brain_deg;
+    else if (!strcmp(what, "sounding")) {           /* the selected track's lowest note on, as MIDI out has it (0: none) */
+        const int trk = sel_trk();
+        *got = 0;
+        for (int w = 0; trk < NTRK && w < 4 && !*got; w++)
+            if (seq.player[trk].sent[w])
+                *got = 32 * w + __builtin_ctz(seq.player[trk].sent[w]);
+    }
     else if (!strcmp(what, "rec"))                  /* recording now (live: REC held, latched, or REC + PLAY) */
         *got = seq.rec != 0;
     else if (!strcmp(what, "scene"))

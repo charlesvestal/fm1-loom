@@ -1755,7 +1755,8 @@ static void bend_tick(seq_t *s, int t, uint32_t k, const seq_sink_t *o)
 }
 
 /* ------------------------------------------------------------ the bar --- */
-static void scene_read(seq_t *s, int k, uint8_t *next)
+/* scene k's patterns and mutes; with harmony, its key, scale and chord too */
+static void scene_read(seq_t *s, int k, uint8_t *next, int harmony)
 {
     const scene_t *sc = &s->P->scene[k];
     int t;
@@ -1764,10 +1765,12 @@ static void scene_read(seq_t *s, int k, uint8_t *next)
     s->mute = sc->mute;
     for (t = 0; t < NKITM; t++)
         s->kmute[t] = sc->kmute[t];
-    s->brain_key = (uint8_t)(sc->brain_key % 12);
-    s->brain_scale = sc->brain_scale < NBS ? sc->brain_scale : BS_MAJOR;
-    s->brain_deg = sc->brain_deg;
-    brain_chord_from_deg(s);              /* a scene stores the degree, not the chord: the triad on it */
+    if (harmony) {
+        s->brain_key = (uint8_t)(sc->brain_key % 12);
+        s->brain_scale = sc->brain_scale < NBS ? sc->brain_scale : BS_MAJOR;
+        s->brain_deg = sc->brain_deg;
+        brain_chord_from_deg(s);          /* a scene stores the degree, not the chord: the triad on it */
+    }
     s->wv_ppat = (uint8_t)(sc->weave % NPATT);
     s->scene = (uint8_t)k;
 }
@@ -1919,7 +1922,8 @@ static uint32_t bar_end(seq_t *s, int start, const seq_sink_t *o, int *end)
     if (scene_now >= 0 && mod_want(s, scene_now) != mod_cur(s))   /* (the same MOD pattern: it carries on) */
         s->mod_new = 1;
     if (scene_now >= 0 && (start || scene_now != s->scene || song_plays(s))) {
-        scene_read(s, scene_now, next);
+        /* a song reads its scene every bar: the chord playing stays until the scene changes */
+        scene_read(s, scene_now, next, start || scene_now != s->scene);
         if (o->scene)
             o->scene(o->ctx, scene_now);
     }
@@ -4251,7 +4255,7 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
         int k2 = s->req_scene;
         s->req_scene = 0xFF;
         if (k2 < NSCENE) {
-            scene_read(s, k2, next);
+            scene_read(s, k2, next, 1);
             if (mod_want(s, k2) != mod_cur(s))
                 s->mod_new = 1;
             if (o->scene)

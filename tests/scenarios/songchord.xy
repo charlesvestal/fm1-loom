@@ -1,0 +1,50 @@
+# a song keeps the conductor's chord across the bar lines of a scene (it went back to the scene's own every bar; found
+# and fixed in HeiaH-Shroom, Lucien Kreiser's fork). COND has one chord, Am, on step 1 of two bars; track 2 follows it
+# (diatonic) and plays a C at the start of each bar: A4 in both
+projnew
+wait 60
+master 0
+bpm 120
+turn ALGO 1
+expect trk 2
+knob 2 player 0
+knob 2 brain 1
+pat 2 1 32
+pat 9 1 32
+notes 2 1 1 8 90 60
+notes 2 1 17 8 90 60
+notes 9 1 1 1 90 69 72 76
+scenedef 1 1 1 1 1 1 1 1 1 1
+# scene 2: the same bass, an empty COND pattern, its own chord C
+scenedef 2 1 1 1 1 1 1 1 1 2
+wait 60
+# the scene looping
+tap PLAY
+wait 300
+expect degree 5
+expect sounding 69
+wait 2000
+expect degree 5
+expect sounding 69
+tap PLAY
+# the same scene in a song, then scene 2: its own chord at the change
+song 1:2 2:1
+songloop 1
+tap HOME
+tap SEL
+row PLAY SONG
+tap SEL
+expect playing 1
+wait 300
+expect scene 1
+expect degree 5
+expect sounding 69
+wait 2000
+expect songpos 1
+expect degree 5
+expect sounding 69
+wait 2000
+expect scene 2
+expect degree 0
+expect sounding 60
+tap PLAY

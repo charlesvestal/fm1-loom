@@ -45,6 +45,7 @@ after JieLi's AC79 SDK (Apache-2.0).
 LOOM-8 SD's USB drives: the USB host's mass-storage code in felucca-bsp follows MDJ by Midlife Crisis Management
 (<https://mdj.mlcmgmt.workers.dev>, MPL-2.0).
 The idea of a browser emulator: Groove OS.
+The conductor's chord kept across a song's bar lines: a fix from [HeiaH-Shroom](https://github.com/HeiaH/HeiaH-Shroom), Lucien Kreiser's fork of LOOM-8.
 
 LOOM-8's way of working owes a great deal to teenage engineering's OP-XY; LOOM-8 is not affiliated with
 teenage engineering.
