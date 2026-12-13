@@ -6762,13 +6762,16 @@ static void sp_front(int all)
         sp_cat(BTN_LABEL[(ui.card - 1) % NB]);
         sp_cat(" button");
         if (c >= 0) {
+            char cbuf[CARD_BUF_MAX];
+            const char *ct, *cl1, *cl2;
+            card_unpack(c, cbuf, &ct, &cl1, &cl2);
             sp_end(". ");
-            sp_cat(CARD[c].title);
+            sp_cat(ct);
             sp_end(". ");
-            sp_cat(CARD[c].l1);
-            if (CARD[c].l2) {
+            sp_cat(cl1);
+            if (cl2) {
                 sp_end(". ");
-                sp_cat(CARD[c].l2);
+                sp_cat(cl2);
             }
         }
 #if LOOM_CARD
