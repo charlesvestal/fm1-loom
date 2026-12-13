@@ -290,10 +290,25 @@ def ram_place(ir, names, inl, groups, made):
                 todo.append(c)
 
     ram_all = name_set | inl
-    xip_refs = {c for n, (_, b) in funcs.items() if n not in ram_all
-                for c in re.findall(r"@\"?([\w.]+)\"?", b)}
-    shared = inl & xip_refs
+    xip_seen = {n for n in funcs if n not in ram_all}
+    xtodo = list(xip_seen)
+    while xtodo:
+        for c in re.findall(r"@\"?([\w.]+)\"?", funcs[xtodo.pop()][1]):
+            if c in funcs and c not in xip_seen and c not in name_set:
+                xip_seen.add(c)
+                xtodo.append(c)
+    shared = inl & xip_seen
     ram_only = inl - shared
+
+    # synth_note_on runs once per note-on (not per sample), so compiling it at -Os in RAM keeps
+    # it out of XIP flash while reclaiming ~1.1 KB of permanent SRAM (and LZMA boot_pack flash).
+    note_on_ram = "synth_note_on" in name_set
+
+    def alloc_sz(g):
+        key = ("sz", g)
+        if key not in extra:
+            extra[key] = 1 + max([int(x) for x in groups] + list(made.values()) + list(extra.values()))
+        return extra[key]
 
     def alloc_ai(g):
         if g not in extra:
@@ -326,6 +341,9 @@ def ram_place(ir, names, inl, groups, made):
             hdr = hdr.replace(f" #{g} ", f" #{alloc_ai(g)} ", 1)
             body = rewrite_calls(body)
         elif n in name_set:
+            if note_on_ram and n == "synth_note_on":
+                g = re.search(r" #(\d+) ", hdr).group(1)
+                hdr = hdr.replace(f" #{g} ", f" #{alloc_sz(g)} ", 1)
             if " section " not in hdr:
                 hdr = hdr[:-1].rstrip() + ' section "' + RAM_SECTION + '" {'
             body = rewrite_calls(body)
@@ -336,9 +354,14 @@ def ram_place(ir, names, inl, groups, made):
         ir += "\n" + "".join(clones)
     back = {str(v): k for k, v in made.items()}  # (a cold helper's new group: its attributes come later; its old ones)
     for g, new in extra.items():
-        src = groups[back.get(g, g)]
-        src = " ".join(a for a in src.split() if a not in ("noinline", "minsize", "optnone", "inlinehint"))
-        ir += f"\nattributes #{new} = {{ alwaysinline {src} }}\n"
+        if isinstance(g, tuple):
+            src = groups[back.get(g[1], g[1])]
+            src = " ".join(a for a in src.split() if a not in ("noinline", "alwaysinline", "minsize", "optsize", "optnone", "inlinehint"))
+            ir += f"\nattributes #{new} = {{ optsize {src} }}\n"
+        else:
+            src = groups[back.get(g, g)]
+            src = " ".join(a for a in src.split() if a not in ("noinline", "minsize", "optnone", "inlinehint"))
+            ir += f"\nattributes #{new} = {{ alwaysinline {src} }}\n"
     return ir
 
 
