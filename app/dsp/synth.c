@@ -7190,9 +7190,15 @@ const uint16_t PS_X[PS_N - NTP_SOUND] = {TP_O2FINE, TP_O2WAVE, TP_O2SHAPE, TP_KS
                                          TP_ME0 + 9, TP_ME0 + 10, TP_ME0 + 11, TP_ME0 + 12, TP_ME0 + 13};
 void preset_sound(uint8_t *par, const preset_t *pr)
 {
-    const uint8_t *t = PRESET_TPL[pr->engine % NENGINE], *d = PRESET_DATA + pr->at, *v = d + 4;
+    uint8_t t[PS_N];
+    const int eg = pr->engine % NENGINE;
+    const uint8_t *d = PRESET_DATA + pr->at, *v = d + 4;
     uint8_t m[PS_MASK];                          /* (its mask unpacked: bytes 0..2, then the head's bit j: byte 3 + j
                                                   * follows, else 0; gen_presets.py table) */
+    for (int i = 0; i < PS_N; i++)
+        t[i] = PRESET_BASE[i];
+    for (int k = PRESET_TPL_AT[eg], end = k + PRESET_TPL_N[eg]; k < end; k += 2)
+        t[PRESET_TPL_DIFF[k]] = PRESET_TPL_DIFF[k + 1];
     for (int j = 0; j < PS_MASK; j++)
         m[j] = j < 3 ? d[j] : d[3] >> (j - 3) & 1u ? *v++ : 0u;
     for (int i = 0; i < PS_N; i++)
