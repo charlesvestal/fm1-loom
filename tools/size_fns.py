@@ -250,30 +250,66 @@ def share_math(ir, cold):
 
 
 def ram_place(ir, names, inl, groups, made):
-    """the named definitions into section .ram_dsp; the inl ones, and whatever else this file defines that
-    the placed ones call, always inlined (a group of their own), so the placed code calls only itself"""
+    """Place `names` into section .c1_text.dsp so they run from RAM without calling into XIP flash.
+    Transitive callees (`inl`) called only from RAM functions get `alwaysinline` directly.
+    Callees also referenced by XIP flash functions are cloned into private `alwaysinline` `@"fn.ram"`
+    helpers for RAM callers, leaving the original `@fn` intact (preserving COLD/share_math in flash)."""
     extra = {}
     funcs = ir_bodies(ir)[0]
+    name_set = set(names)
     todo = [n for n in names if n in funcs]
     inl = set(inl)
     while todo:
-        for c in re.findall(r"call [^@\n]*@\"?([\w.]+)\"?\(", funcs[todo.pop()][1]):
-            if c in funcs and c not in names and c not in inl and not c.startswith("llvm."):
+        for c in re.findall(r"call [^\n@(]*@\"?([\w.]+)\"?\(", funcs[todo.pop()][1]):
+            if c in funcs and c not in name_set and c not in inl and not c.startswith("llvm."):
                 inl.add(c)
                 todo.append(c)
 
+    ram_all = name_set | inl
+    xip_refs = {c for n, (_, b) in funcs.items() if n not in ram_all
+                for c in re.findall(r"@\"?([\w.]+)\"?", b)}
+    shared = inl & xip_refs
+    ram_only = inl - shared
+
+    def alloc_ai(g):
+        if g not in extra:
+            extra[g] = 1 + max([int(x) for x in groups] + list(made.values()) + list(extra.values()))
+        return extra[g]
+
+    shared_re = (re.compile(r"(call [^\n@(]*@)\"?(" +
+                            "|".join(re.escape(s) for s in sorted(shared, key=len, reverse=True)) +
+                            r")\"?(?=\()")
+                 if shared else None)
+
+    def rewrite_calls(body):
+        return shared_re.sub(lambda m: f'{m.group(1)}"{m.group(2)}.ram"', body) if shared_re else body
+
+    clones = []
+    for fn in sorted(shared):
+        hdr, body = funcs[fn]
+        g = re.search(r" #(\d+) ", hdr).group(1)
+        ai_g = alloc_ai(g)
+        chdr = re.sub(r"^define (?:dso_local |internal )?", "define internal ", hdr, count=1)
+        chdr = re.sub(r'@\"?' + re.escape(fn) + r'\"?\(', f'@"{fn}.ram"(', chdr, count=1)
+        chdr = chdr.replace(f" #{g} ", f" #{ai_g} ", 1)
+        clones.append(f"{chdr}\n{rewrite_calls(body)}}}\n")
+
     def place(m):
-        line = m.group(0)
-        n = IR_DEF.match(line).group(1)
-        if n in inl:
-            g = re.search(r" #(\d+) ", line).group(1)
-            if g not in extra:
-                extra[g] = 1 + max([int(x) for x in groups] + list(made.values()) + list(extra.values()))
-            line = line.replace(f" #{g} ", f" #{extra[g]} ", 1)
-        if n in names and " section " not in line:
-            line = line[:-1].rstrip() + ' section "' + RAM_SECTION + '" {'
-        return line
-    ir = re.sub(r"^define [^\n]* #\d+ [^\n]*\{$", place, ir, flags=re.M)
+        hdr, body = m.group(1), m.group(2)
+        n = IR_DEF.match(hdr).group(1)
+        if n in ram_only:
+            g = re.search(r" #(\d+) ", hdr).group(1)
+            hdr = hdr.replace(f" #{g} ", f" #{alloc_ai(g)} ", 1)
+            body = rewrite_calls(body)
+        elif n in name_set:
+            if " section " not in hdr:
+                hdr = hdr[:-1].rstrip() + ' section "' + RAM_SECTION + '" {'
+            body = rewrite_calls(body)
+        return f"{hdr}\n{body}}}"
+
+    ir = re.sub(r"^(define [^\n]* #\d+ [^\n]*\{)\n(.*?)^\}", place, ir, flags=re.M | re.S)
+    if clones:
+        ir += "\n" + "".join(clones)
     back = {str(v): k for k, v in made.items()}  # (a cold helper's new group: its attributes come later; its old ones)
     for g, new in extra.items():
         src = groups[back.get(g, g)]
