@@ -351,7 +351,7 @@ int step_vel(const lane_t *L, int trk, int pat, int step, int sound)
 
 const hit_t *step_hit(const patterns_t *P, int trk, int pat, int step, int sound)
 {
-    int v = sound < 0 || sound >= NDRUM ? LOCK_NONE : lane_val(P->lane, NLANE, trk, pat, LANE_HIT0 + (unsigned)sound, step);
+    int v = sound < 0 || sound >= NDRUM ? (int)LOCK_NONE : lane_val(P->lane, NLANE, trk, pat, LANE_HIT0 + (unsigned)sound, step);
     return v < NHIT && !hit_plain(&P->hit[v]) ? &P->hit[v] : 0;
 }
 

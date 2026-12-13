@@ -113,7 +113,7 @@ for s in tests/scenarios/*.xy; do
     rm -rf "$B/scenarios/$n" && mkdir -p "$B/scenarios/$n"
     run "scenario-$n" $B/host/loom_host "$s" "$B/scenarios/$n"
 done
-run audition-plain "$PY" tests/card/check_audio.py "$B/scenarios/audition" --same
+run audition-plain "$PY" tests/host/audition_same.py "$B/scenarios/audition"
 # the WAV export page's render in the browser build: the fixture's backup (export_fixture.xy) restored, its song and a
 # scene played to their ends
 if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then

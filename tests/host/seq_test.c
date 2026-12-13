@@ -3007,7 +3007,7 @@ static int hit_steps(int sound, int *out, int max)
 static void dlen(int sound, int len)
 {
     int k = lane_alloc(P.lane, 0, 0, LANE_DLEN, 0);
-    P.lane[k].val[sound - 1] = (uint8_t)(len ? len : LOCK_NONE);
+    P.lane[k].val[sound - 1] = (uint8_t)(len ? len : (int)LOCK_NONE);
 }
 static void kit16(void)
 {

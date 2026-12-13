@@ -63,16 +63,6 @@ if sys.argv[2:] == ['--factory']:          # (factory.xy's: the piano row from i
     ok = lv.min() > -60
     print('%s %s: 0.05 .. 1.4 s level %.1f .. %.1f dB' % ('  ok' if ok else 'FAIL', d + '/card_factory.wav', lv.min(), lv.max()))
     sys.exit(0 if ok else 1)
-if sys.argv[2:] == ['--same']:             # (audition's on a kit key: aud_kit1.wav and aud_kit2.wav the same, from their
-    def sound(p):                          # first sample on, and sounding)
-        w = wave.open(p)
-        x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).reshape(-1, w.getnchannels()).astype(int)
-        return x[np.argmax(abs(x).max(1) > 0):]
-    a, b = sound(d + '/aud_kit1.wav'), sound(d + '/aud_kit2.wav')
-    n = min(len(a), len(b))
-    ok = n > 22050 and abs(a).max() > 300 and (a[:n] == b[:n]).all()
-    print('%s %s: a kit key\'s preview the plain sample, whatever its settings (peak %d)' % ('  ok' if ok else 'FAIL', d, abs(a).max()))
-    sys.exit(0 if ok else 1)
 if sys.argv[2:] == ['--audition']:         # (audition.xy's: pad.wav, 3 s, from 0.15 s after the turn, to its end)
     p = d + '/card_aud.wav'
     lv = level(p, 0, 3.6)
