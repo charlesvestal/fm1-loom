@@ -9,6 +9,7 @@
  * own copy (epar), so a parameter lock can override a knob without touching the project's value,
  * and the knob's value returns when the lock ends. The sequencer is only ever stepped here. */
 #include "engine.h"
+#include "miditime.h"
 #include "plat.h"
 #include "app.h"
 #include "fastmath.h"
@@ -271,7 +272,7 @@ static void guard_apply(void)
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR): type:4 | a:8 | b:8 | c:12 (C_PARAM: b
  * the parameter's low eight bits, c its value and, at bit 8, its ninth: synth.h NTP) */
 enum { C_PARAM, C_ALL, C_KEY, C_KEYS_OFF, C_PUNCH, C_BRAIN_KEY, C_MASTER, C_PANIC,
-       C_METRO, C_TEMPO, C_GROOVE, C_SCENE, C_POOL, C_NOP };     /* at most sixteen: the type is four bits */
+       C_METRO, C_TEMPO, C_GROOVE, C_SCENE, C_POOL, C_NOP, C_HEAR };     /* at most sixteen: the type is four bits */
 #define CQ 512u
 static uint32_t cq[CQ];
 static volatile uint32_t cq_w, cq_r;
@@ -319,6 +320,9 @@ int engine_key_heard(int note)
 {
     return cq_r == cq_w && seq.kq_r == seq.kq_w ? seq.heard[note & 31] : -1;
 }
+/* AUDITION (ui.c hear_tick): a note, or a kit's key, straight to the track's sound: not recorded, no arp, no MIDI out */
+#define HEAR_TAG 0xFFFFFFF0u
+void engine_hear(int trk, int note, int on) { cq_put(C_HEAR, (uint32_t)trk, (uint32_t)note, (uint32_t)on); }
 void engine_keys_off(int trk) { cq_put(C_KEYS_OFF, (uint32_t)trk, 0, 0); }
 void engine_punch(int fx, int on, int target_trk)
 {
@@ -1017,11 +1021,14 @@ int engine_ch_tracks(int ch)                        /* the tracks a channel play
         return m;
     return eng_midi_trk < NTRK ? 1 << eng_midi_trk : 0;
 }
-static void midi_in(uint32_t pkt)
+static void midi_in(uint32_t pkt, uint32_t src)   /* src: the port it came from (plat_midi_in_from) */
 {
     uint8_t st = (uint8_t)(pkt >> 8), d1 = (uint8_t)(pkt >> 16) & 0x7F, d2 = (uint8_t)(pkt >> 24) & 0x7F;
     uint8_t ch = st & 0x0F, ty = st & 0xF0;
     if (st >= 0xF8 && seq.clock != SEQ_CLK_RECEIVE)   /* clock and transport only when Setup's CLOCK receives */
+        return;
+    if (st >= 0xF8 && st <= 0xFC && !seq_ext_from(&seq, (int)src, st == 0xF8))   /* (two ports' clocks
+                                                    * at once added up to twice the tempo: the first one's alone) */
         return;
     switch (st) {
     case 0xF8: seq_ext_clock(&seq); return;
@@ -1071,8 +1078,7 @@ static void midi_in(uint32_t pkt)
 /* ---------------------------------------------------------------- render --- */
 static void drain(void)
 {
-    uint32_t r = cq_r, pkt;
-    int guard = 64;
+    uint32_t r = cq_r;
     while (r != cq_w) {
         uint32_t c = cq[r % CQ], type = c >> 28, a = (c >> 20) & 0xFFu, b = (c >> 12) & 0xFFu, v = c & 0xFFFu;
         r++;
@@ -1101,6 +1107,15 @@ static void drain(void)
             break;
         }
         case C_POOL: pool_fresh = 3; break;
+        case C_HEAR:
+            if (!v) {
+                s_note_off(0, (int)a, HEAR_TAG);
+                s_drum_off(0, (int)a, (int)b);
+            } else if (eng_drum[a % NTRK])
+                s_drum(0, (int)a, (int)b, 100, 0, 0, 0);
+            else
+                s_note_on(0, (int)a, (int)b, 100, 0, HEAR_TAG);
+            break;
         case C_METRO: seq.metronome = (uint8_t)a; break;
         case C_TEMPO: seq.bpm = (float)v * 0.1f; break;
         case C_GROOVE: seq.groove_type = (uint8_t)a; break;
@@ -1114,8 +1129,32 @@ static void drain(void)
         }
     }
     cq_r = r;
-    while (guard-- && plat_midi_in(&pkt, 0))         /* USB or the TRS jack */
-        midi_in(pkt);
+}
+/* MIDI in on time (miditime.h): USB's and the jack's messages wait for their frame, a block after they came in;
+ * Bluetooth's play now (no time of their own: the radio bunches them), and the CCs (the main loop's, whenever it looks), but
+ * for the pedal */
+static miditime_t mt;
+static void midi_block(uint32_t n)
+{
+    uint32_t pkt;
+    int port, guard = 64;
+    mt_block(&mt, plat_ticks24(), n);
+    while (guard-- && mt_room(&mt) && plat_midi_in(&pkt, &port)) {
+        if (port == PORT_BLE || ((pkt >> 12 & 15u) == 0xBu && (pkt >> 16 & 127u) != 64u))
+            midi_in(pkt, plat_midi_in_from());
+        else
+            mt_put(&mt, pkt, plat_midi_in_from(), plat_midi_in_t24(), n);
+    }
+}
+static int midi_due(uint32_t done)                         /* those due by frame done, in: 1 any */
+{
+    uint32_t e;
+    int any = 0;
+    while ((e = mt_take(&mt, done)) != 0) {
+        midi_in(e, MT_SRC(e));
+        any = 1;
+    }
+    return any;
 }
 
 /* the mix of one stretch between two events: the percussion group, the melodic group, the two
@@ -1500,6 +1539,31 @@ static void metro_tick(uint32_t n)
     }
 }
 
+#if LOOM_CARD
+/* AUDITION's file (ui.c hear_*): played straight from the card, its ring lent by the effects pool, nothing in flash and
+ * no slot taken. The main loop starts it (AUD_FILL) and, once it is AUD_DONE, takes the ring back; here it waits for
+ * its first frames, plays to the file's end, and fades out over a stretch when told to stop (AUD_FADE) */
+enum { AUD_OFF, AUD_FILL, AUD_PLAY, AUD_FADE, AUD_DONE };
+#define AUD_FIRST 1024u                                   /* frames there before it starts */
+static cs_stream_t aud_st;
+static struct { volatile uint8_t on; uint8_t trk; uint32_t pos; float fr, inc; } aud;
+static __attribute__((noinline)) void aud_mix(uint32_t n)
+{
+    if (aud.on == AUD_FILL && (aud_st.hi >= aud_st.end || aud_st.hi >= AUD_FIRST))
+        aud.on = AUD_PLAY;
+    if (aud.on != AUD_PLAY && aud.on != AUD_FADE)
+        return;
+    const int fade = aud.on == AUD_FADE;          /* (0.36: as loud as the sample engine plays the same file) */
+    const uint32_t k = (uint32_t)cs_play(&aud_st, &aud.pos, &aud.fr, aud.inc, tl, tr, (int)n, 0);
+    float g = 0.36f * tp_level_gain(epar[aud.trk][TP_LEVEL]), d = fade ? g / (float)n : 0.0f;
+    for (uint32_t i = 0; i < k; i++, g -= d) {
+        perc_l[i] += tl[i] * g;
+        perc_r[i] += tr[i] * g;
+    }
+    if (fade || k < n)
+        aud.on = AUD_DONE;
+}
+#endif
 #ifdef PLAT_HOST
 #define HOST_ON(b) (synth_host_solo >> (b) & 1u)  /* the host's stems (host.c LOOM_SOLO) */
 #else
@@ -1562,6 +1626,9 @@ static void render_drums(uint32_t n, float *d1, float *d2)
         PD_LAP(PD_DGRPF, pg);
     }
     metro_tick(n);
+#if LOOM_CARD
+    aud_mix(n);
+#endif
     PROF_ADD(PR_DRUM, pd);
 }
 /* the second core was still at the effects when the voices started: has it taken them (c2_chain), or is it free
@@ -1947,6 +2014,8 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
         PROF_T(pt);
         float bpm;
         drain();
+        midi_block(n);
+        midi_due(0);
         pool_sends();
         PROF_ADD(PR_DRAIN, pt);
         bpm = seq_tempo(&seq);
@@ -1989,6 +2058,8 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
             k = (la_i < la_n ? la_q[la_i].at : n) - done;
         else
             k = seq_until_event(&seq, n - done);
+        if (mt.n && MT_AT(mt.q[0]) < done + k)                /* (to the next MIDI message's frame) */
+            k = MT_AT(mt.q[0]) - done;
         if (k > n - done)
             k = n - done;
         if (k > STRETCH_MAX)
@@ -2020,6 +2091,13 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
                 la_play(done + k, &la_i);
             else
                 seq_advance(&seq, k, &SINK);
+            if (done + k < n && midi_due(done + k)) {     /* MIDI in, at its frame */
+                if (la_ok) {
+                    seq.ahead = (n - done - k) << 8;
+                    seq_keys_live(&seq, seq.ahead, &SINK);
+                } else
+                    seq_advance(&seq, 0, &SINK);
+            }
             PROF_ADD(PR_SEQ, pt);
         }
         done += k;

@@ -3,6 +3,8 @@
  * (base/device/unity.c, base/host/plat_host.c). Included first by fm1-base's unity build and by its simulator. */
 #pragma once
 #include <stdint.h>
+#define AUD_ALWAYS 4u                            /* proj.rsv[9]: AUDITION on, 8: off; neither: when stopped (pages.c audition) */
+#define AUD_NEVER 8u
 #include "plat.h"
 #include "diag.h"                             /* LOOM_DIAG: the diagnostics, development builds only */
 #include "seq/pattern.h"
@@ -239,6 +241,15 @@ int plat_last_crash(uint32_t v[5]);     /* 1: a crash since power-on (vec, pc, e
 void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, int red);
 
 /* a debug build (not tools/build.py --release): GLO's last page, Debug, with the load, the voices and CORES */
+/* GLO's Debug page: development builds', but for the standard one's (its flash went to the drums' own lengths, 2026-12-13:
+ * tools/perf_read.py reads the same over USB). The card build's and the simulator's */
+#ifndef LOOM_DEBUGPG
+#if defined(PLAT_HOST) || (defined(LOOM_CARD) && LOOM_CARD)
+#define LOOM_DEBUGPG LOOM_DIAG
+#else
+#define LOOM_DEBUGPG 0
+#endif
+#endif
 #define DEBUG_BUILD (APP_VERSION[0] == 'D' && APP_VERSION[1] == 'E' && APP_VERSION[2] == 'V' && \
                      (!APP_VERSION[3] || APP_VERSION[3] == 'T'))   /* DEV, or the load test's DEVTEST */
 #define PROJ_MAGIC 0x384D4F4Cu          /* "LOM8" (was "XXY1": XY-1's projects start fresh) */
@@ -330,7 +341,8 @@ typedef struct {
                                          * [3] bits: 1 CC_IN_ENDLESS, 2 MOD_VIEW_OFF, 128 OTHER_CH_OFF;
                                          * [4..7] the save count (project.c: the slot saved or loaded last opens at
                                          * power-on); [8] the scenes used, written by every save (GLO's list shows
-                                         * it without unpacking the patterns); [9] bits: 1 DRIVE_USB */
+                                         * it without unpacking the patterns); [9] bits: 1 DRIVE_USB, 2 USB_HOST_ON,
+                                         * 4 AUD_ALWAYS, 8 AUD_NEVER */
     uint8_t master[NMS];                /* fx.h MS_*: format 4's twelve end where these sixteen end (MS_NMS29; the
                                          * slot's five more since 30, MS_NMS30; the filter's four since 31) */
     trk_t trk[NALLTRK];

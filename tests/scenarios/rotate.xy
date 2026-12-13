@@ -1,0 +1,189 @@
+# ROTATE, Feel's KNOB 3: the pattern (a kit: the sound shown alone) along its steps and round its end, its locks with it.
+# Turned back to 0 it is as it was; one undo takes it all back. The SEL list's row moves the whole pattern, a kit's too
+wait 300
+turn ALGO 1
+expect trk 2
+tap SEQ
+step 2 1 1 60 90
+lock 2 1 1 e1 30
+step 2 1 16 67 50
+turn SELECT 1
+expect page Feel
+spin K3 2
+wait 40
+shot rotate.png
+expect note 2 1 1 0
+expect note 2 1 3 60
+expect stepvel 2 1 3 90
+expect lock 2 1 3 e1 30
+expect note 2 1 2 67
+expect lane 2 1 e1 1
+spin K3 -3
+expect note 2 1 16 60
+expect note 2 1 15 67
+spin K3 1
+expect note 2 1 1 60
+expect note 2 1 16 67
+expect lock 2 1 1 e1 30
+spin K3 5
+press HOME
+tap REC
+release HOME
+expect note 2 1 1 60
+expect note 2 1 16 67
+expect note 2 1 6 0
+# past 64 steps: each page's locks go with their notes (the old one wrote past the lane, 2026-12-13)
+turn SELECT -1
+spin K2 52
+step 2 1 64 62 100
+lock 2 1 64 e1 50
+step 2 1 128 64 100
+lock 2 1 128 e1 60
+tap SEL
+row ROTATE
+tap SEL
+wait 40
+expect note 2 1 65 62
+expect lock 2 1 65 e1 50
+expect note 2 1 1 64
+expect lock 2 1 1 e1 60
+expect lock 2 1 2 e1 30
+expect lane 2 1 e1 3
+# a kit: the hat alone, over the kicks and the snare, its own chance with it
+projnew
+expect trk 1
+hits 1 1 1 x...x...x...x...
+hits 1 1 2 ....x.......x...
+hits 1 1 3 x.x.x.x.x.x.x.x.
+tap SEQ
+tapkey b2
+wait 40
+key w0 down
+wait 40
+turn K3 50
+key w0 up
+expect kcond1.1.1.3 50
+turn SELECT 1
+spin K3 1
+wait 40
+shot rotate_kit.png
+expect smask 1 1 1
+expect smask 1 2 4
+expect smask 1 3 0
+expect smask 1 5 3
+expect smask 1 6 4
+expect smask 1 16 4
+expect kcond1.1.2.3 50
+spin K3 -2
+expect smask 1 1 1
+expect smask 1 16 4
+expect smask 1 2 4
+expect kcond1.1.16.3 50
+spin K3 1
+expect smask 1 1 5
+expect smask 1 2 0
+expect smask 1 5 7
+expect smask 1 16 0
+expect kcond1.1.1.3 50
+expect kcond1.1.1.1 0
+# another sound shown: its own count, from 0; the hat stays where it is
+spin K3 1
+tapkey b1
+spin K3 1
+expect smask 1 5 1
+expect smask 1 6 6
+expect smask 1 13 1
+# turned while recording: a note recorded between two clicks stays (each click starts from the pattern as it is)
+projnew
+turn ALGO 1
+expect trk 2
+tap SEQ
+step 2 1 1 60 90
+turn SELECT 1
+tap PLAY
+wait 100
+tap REC
+wait 1400
+spin K3 1
+midi 91 43 64
+wait 120
+midi 81 43 00
+wait 60
+expect nsteps 2 2
+spin K3 1
+wait 40
+expect nsteps 2 2
+tap REC
+tap PLAY
+# the length changed between: the second turn goes round the new length, from 0; what is past the end stays
+projnew
+turn ALGO 1
+tap SEQ
+step 2 1 1 60 90
+step 2 1 12 62 90
+spin K2 -8
+turn SELECT 1
+spin K3 2
+expect note 2 1 3 60
+expect note 2 1 12 62
+turn SELECT -1
+spin K2 8
+expect note 2 1 12 62
+expect note 2 1 3 60
+turn SELECT 1
+spin K3 3
+expect note 2 1 6 60
+expect note 2 1 15 62
+# the count stays through a change of the length (the user's, 2026-12-13): 16 turned on to 1 (+1), 17 steps: still on 1 and
+# +1; turned back to 0 it is on 17. Holding a step and letting go, and undo, leave it right too
+projnew
+expect rot 0
+turn ALGO 1
+tap SEQ
+expect page Steps
+step 2 1 16 60 90
+turn SELECT 1
+spin K3 1
+expect note 2 1 1 60
+expect rot 1
+turn SELECT -1
+turn K2 1
+expect plen2 17
+expect note 2 1 1 60
+expect rot 1
+turn SELECT 1
+spin K3 -1
+expect rot 0
+expect note 2 1 17 60
+expect note 2 1 16 0
+expect note 2 1 1 0
+spin K3 2
+expect rot 2
+key w4 down
+wait 700
+key w4 up
+expect rot 2
+# a step added at once after it (the note played last): the undo takes it alone, not the turn too
+tapkey w4
+expect note 2 1 5 67
+expect rot 2
+press HOME
+tap REC
+release HOME
+expect note 2 1 5 0
+expect rot 2
+expect note 2 1 2 60
+spin K3 -1
+expect rot 1
+expect note 2 1 1 60
+# the list's, then the knob: on from there; another pattern: 0
+tap SEL
+row ROTATE
+tap SEL
+wait 40
+expect rot 2
+spin K3 1
+expect rot 3
+expect note 2 1 3 60
+turn PRESET 1
+expect rot 0

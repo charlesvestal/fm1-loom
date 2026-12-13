@@ -85,6 +85,12 @@ make_image.wav('build/card/longname.wav', 22050, 1, 16, 4000, (200.0,))"
 app/build/host/loom-card_host tests/card/browse.xy build/card > build/card/browse.txt 2>&1 || { cat build/card/browse.txt; exit 1; }
 if grep -q FAIL build/card/browse.txt; then grep FAIL build/card/browse.txt; exit 1; fi
 grep -c "  ok" build/card/browse.txt | sed "s/^/browse.xy: /; s/$/ checks ok/"
+# AUDITION: the file a turn stops on heard from the card (tests/card/audition.xy)
+"$PY" tests/card/make_image.py build/gen/card.img
+app/build/host/loom-card_host tests/card/audition.xy build/card > build/card/audition.txt 2>&1 || { cat build/card/audition.txt; exit 1; }
+if grep -q FAIL build/card/audition.txt; then grep FAIL build/card/audition.txt; exit 1; fi
+grep -c "  ok" build/card/audition.txt | sed "s/^/audition.xy: /; s/$/ checks ok/"
+"$PY" tests/card/check_audio.py build/card --audition
 # the page's packer (csp.js) against the FM-1's, byte for byte: the simulator packs, node compares (tests/card/pack.xy)
 "$PY" tests/card/make_image.py build/gen/card.img
 app/build/host/loom-card_host tests/card/pack.xy build/card > build/card/pack.txt 2>&1 || { cat build/card/pack.txt; exit 1; }

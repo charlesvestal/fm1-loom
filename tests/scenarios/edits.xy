@@ -191,6 +191,16 @@ key w7 up
 wait 40
 expect note 2 1 8 67
 expect lane 2 1 e1 4
+# PASTE STEP adds to a step with notes (E onto G: both, G first), its own velocity kept
+key w7 down
+tap SEL
+row PASTE STEP
+tap SEL
+key w7 up
+wait 40
+expect noteat 2 1 8 1 67
+expect noteat 2 1 8 2 64
+expect note 2 1 3 64
 # a kit's pattern is not pasted onto a synth's steps
 turn ALGO -1
 expect trk 1

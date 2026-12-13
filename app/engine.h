@@ -68,6 +68,7 @@ void engine_key(int trk, int note, int on, int vel);     /* a key through the se
 int engine_key_heard(int note);                          /* the note that key's last press played (through the conductor), -1
                                                           * not played yet: the main loop can be ahead of the render */
 void engine_keys_off(int trk);
+void engine_hear(int trk, int note, int on);   /* AUDITION: a note or a kit key to the sound alone (not recorded, no MIDI) */
 void engine_punch(int fx, int on, int target_trk);
 void engine_brain_key(int note, int on);
 void engine_master(int p, int val);

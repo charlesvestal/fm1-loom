@@ -43,6 +43,8 @@ hits 1 1 1 X...x...X...x...
 hits 1 1 2 ....o.......o...
 hits 1 1 5 ..x...x...x...x.
 rawlane 0 0 0xFF01 255 255 255 255 33 255 255 255 255 255 255 255 99
+# sound 5 goes round 13 steps of its own
+rawlane 0 0 0xFFFB 255 255 255 255 13
 pat 2 1 12
 notes 2 1 1 2 100 C4 E4 G4
 notes 2 1 6 1 64 A3

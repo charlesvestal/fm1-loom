@@ -22,7 +22,7 @@ REVIEWED = {
     "app/project.c": {"patterns_clamp": 1, "project_load": 4},   # (the arp gate's, format 38: a track's locks, trk < NTRK; migrate37.xy)
     "app/seq/pattern.c": {
         "patterns_init": 1, "mod_lanes": 1, "mod_lane_find": 1, "lane_find": 1, "lane_alloc": 2, "lane_clear": 1,
-        "lane_count": 1, "step_has_lock": 1, "step_tune": 1, "step_tune_own": 1, "step_vel": 1, "step_hit": 1,
+        "lane_count": 1, "drum_len": 1, "step_has_lock": 1, "step_tune": 1, "step_tune_own": 1, "step_vel": 1, "step_hit": 1,
         "lane_pool_free": 1, "step_clear_locks": 1, "pattern_clear_locks": 1,
         "pat_page_new": 1,                                        # (a page taken back: its track 0..9's locks, never cuts)
         "mod_lane_pg": 2, "mod_lane_pgw": 1, "mod_lane_drop": 1},  # (a MOD lane's pages: its target's trk, never cuts')
@@ -33,7 +33,7 @@ REVIEWED = {
         "mod_hands": 1, "kit_rec_fresh": 1, "seq_init": 1},
     "app/seq/seq.h": {"": 1},                                     # (the lanes' runtime)
     "app/ui.c": {
-        "lanes_get": 1, "lanes_set": 1, "act_clear_notes": 1, "act_paste_pat": 2, "paste_steps": 2, "act_rotate": 1,
+        "lanes_get": 1, "lanes_set": 1, "act_clear_notes": 1, "act_paste_pat": 2, "paste_steps": 2, "mv_put": 1, "step_add": 1, "step_locks_add": 1, "step_vals_off": 1,
         "act_copy_empty": 2, "act_clear_bar": 1, "act_double": 1,
         "act_del_bar": 2},                                        # (a pattern's lanes: its track 0..9's, never cuts)
 }

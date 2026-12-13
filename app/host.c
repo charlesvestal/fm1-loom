@@ -545,6 +545,13 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "bigface"))              /* the biggest face's letters are the resource region's own (0:
                                                      * missing, the 15 px bold face enlarged) */
         *got = loom_src(&LFONT_L) == &LFONT_L;
+    else if (!strcmp(what, "hearing"))              /* AUDITION: 0 nothing, 1 a note to come, 2 a file to come, 3 the
+                                                     * note on, 4 the file streamed (ui.c HEAR_*) */
+        *got = hear.what;
+    else if (!strcmp(what, "audition"))             /* its setting: 0 off, 1 when stopped, 2 on */
+        *got = audition();
+    else if (!strcmp(what, "noteons"))              /* notes the synth tracks started, since the start */
+        *got = (int)host_note_ons;
     else if (!strcmp(what, "wavetables"))           /* jacquard's nine tables are there (the resource region's) */
         *got = !wt_missing(0);
     else if (!strcmp(what, "modview"))              /* MOD VIEW shows (Setup's on, the load under its guard) */
@@ -1008,6 +1015,14 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         host_fails += n != atoi(b);
         return 1;
     }
+    if (!strcmp(what, "cardslots")) {               /* expect cardslots N: N of the project's numbers hold a file */
+        int n = 0;
+        for (int j = 0; j < CS_NTAB; j++)
+            n += cse_ent(j) != 0;
+        printf("%s cardslots: %d\n", n == atoi(a) ? "  ok" : "FAIL", n);
+        host_fails += n != atoi(a);
+        return 1;
+    }
     if (!strcmp(what, "cardval")) {                 /* expect cardval T PARAM NAME: track T's sample knob on a card slot
                                                      * whose sample is NAME */
         const int t = atoi(a) - 1, p = param_of(b), v = t >= 0 && t < NTRK && p >= 0 ? proj.trk[t].par[p] : -1;
@@ -1149,6 +1164,31 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         printf("  comp %s step %s: %d/%d and %d/%d\n", a, b, pat_st(&pats, tp, s)->comp, pat_st(&pats, tp, s)->cval, pat_st(&pats, tp, s)->comp2,
                pat_st(&pats, tp, s)->cval2);
         host_fails += expect_val(what, pat_st(&pats, tp, s)->comp, c);
+    } else if (!strcmp(what, "snudge") || !strcmp(what, "smask")) {   /* expect snudge T S TICKS, smask T S BITS: step S's
+                                                     * nudge, a kit step's sounds (bit k: sound k + 1), on the playing pattern */
+        tpat_t *tp = pat_of(atoi(a), 0);
+        int s = atoi(b) - 1;
+        if (!tp || s < 0 || s >= NSTEP) {
+            printf("FAIL expect %s: no track %s step %s\n", what, a, b);
+            host_fails++;
+            return 1;
+        }
+        host_fails += expect_val(what, what[1] == 'n' ? pat_st(&pats, tp, s)->nudge : (int)kit_mask(pat_st(&pats, tp, s)), c);
+    } else if (!strcmp(what, "rot")) {              /* expect rot N: ROTATE's count, as Feel shows it */
+        knob_t k[4];
+        const uint8_t keep = ui.page;
+        ui.page = P_BAR;
+        page_knobs(k);
+        ui.page = keep;
+        host_fails += expect_val(what, atoi(k[2].val[0] == '+' ? k[2].val + 1 : k[2].val), a);
+    } else if (!strcmp(what, "dlen")) {             /* expect dlen T SOUND N: sound's own length on the playing pattern, 0 PAT */
+        host_fails += expect_val(what, drum_len(pats.lane, atoi(a) - 1, cur_pat(atoi(a) - 1), atoi(b) - 1), c);
+    } else if (!strcmp(what, "nsteps")) {           /* expect nsteps T N: the steps with notes on track T's playing pattern */
+        tpat_t *tp = pat_of(atoi(a), 0);
+        int n = 0;
+        for (int i = 0; tp && i < NSTEP; i++)
+            n += !step_empty(pat_st(&pats, tp, i));
+        host_fails += expect_val(what, n, b);
     } else if (!strcmp(what, "slen")) {             /* expect slen T S VALUE: step S's length code on the playing pattern (0 = the pattern's) */
         tpat_t *tp = pat_of(atoi(a), 0);
         int s = atoi(b) - 1;

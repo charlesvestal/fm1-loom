@@ -1,0 +1,251 @@
+# A step held + OCT-/OCT+ moves it a step (2026-12-13: it was the nudge, now the held step's second page). What it passes over comes back as
+# it was; where it is let go its notes are added. Round the pattern's ends, the length as it is; the bar shown follows.
+wait 300
+turn ALGO 1
+expect trk 2
+tap SEQ
+step 2 1 1 60 90
+lock 2 1 1 e1 30
+step 2 1 2 64 70
+lock 2 1 2 e1 50
+step 2 1 3 60 40
+expect note 2 1 1 60
+key w0 down
+wait 40
+tap OCT+
+# on step 2: E and C, E's velocity and lock its own
+expect note 2 1 1 0
+expect noteat 2 1 2 1 64
+expect noteat 2 1 2 2 60
+expect stepvel 2 1 2 70
+expect lock 2 1 2 e1 50
+expect lane 2 1 e1 1
+# on step 3: a C there already; step 2 as it was
+tap OCT+
+expect noteat 2 1 2 1 64
+expect noteat 2 1 2 2 0
+expect lock 2 1 2 e1 50
+expect noteat 2 1 3 1 60
+expect noteat 2 1 3 2 0
+expect stepvel 2 1 3 40
+expect lock 2 1 3 e1 30
+# on step 4, empty: the step as it was, its velocity and lock with it
+tap OCT+
+expect note 2 1 4 60
+expect stepvel 2 1 4 90
+expect lock 2 1 4 e1 30
+expect stepvel 2 1 3 40
+expect lane 2 1 e1 2
+shot step_moved.png
+# the knobs are the moved step's; SELECT: its second page, KNOB 1 its nudge, a tick a click; the page stays Steps
+turn SELECT 1
+expect page Steps
+turn K1 3
+expect snudge 2 4 3
+expect stepvel 2 1 4 90
+shot step_nudge.png
+turn SELECT -1
+expect page Steps
+spin K1 5
+expect stepvel 2 1 4 95
+expect snudge 2 4 3
+expect snudge 2 1 0
+key w0 up
+wait 40
+# letting the key go toggles nothing, where it was or is
+expect note 2 1 1 0
+expect note 2 1 4 60
+# one undo: the whole move (the nudge after it is in a stage with it or its own)
+press HOME
+tap REC
+release HOME
+wait 1200
+# back past step 1 to the pattern's last step, its length the same; three more, and on again to step 1
+projnew
+turn ALGO 1
+expect trk 2
+tap SEQ
+step 2 1 1 60 90
+step 2 1 16 67 50
+key w0 down
+wait 40
+tap OCT-
+expect noteat 2 1 16 1 67
+expect noteat 2 1 16 2 60
+expect note 2 1 1 0
+tap OCT+
+expect note 2 1 1 60
+expect noteat 2 1 16 2 0
+key w0 up
+press HOME
+tap REC
+release HOME
+expect note 2 1 1 60
+expect noteat 2 1 16 2 0
+# two bars: off the first onto the second, which is shown, and back
+turn K2 16
+expect bar 1
+key w15 down
+wait 40
+tap OCT+
+expect bar 2
+expect note 2 1 17 67
+expect note 2 1 16 0
+tap OCT+
+expect note 2 1 18 67
+shot step_moved_bar.png
+tap OCT-
+tap OCT-
+expect bar 1
+expect note 2 1 16 67
+expect note 2 1 17 0
+expect note 2 1 18 0
+key w15 up
+expect note 2 1 16 67
+# two steps held move together, over each other's places
+projnew
+turn ALGO 1
+tap SEQ
+step 2 1 5 60 90
+step 2 1 6 62 91
+key w4 down
+wait 20
+key w5 down
+wait 20
+tap OCT+
+expect note 2 1 5 0
+expect note 2 1 6 60
+expect note 2 1 7 62
+expect stepvel 2 1 7 91
+tap OCT-
+expect note 2 1 5 60
+expect note 2 1 6 62
+expect note 2 1 7 0
+key w5 up
+key w4 up
+expect note 2 1 5 60
+expect note 2 1 6 62
+# a full step: the fifth note left out, and whole again a step on
+projnew
+turn ALGO 1
+tap SEQ
+step 2 1 1 72 90
+notes 2 1 2 1 80 60 64 67 71
+key w0 down
+wait 20
+tap OCT+
+expect noteat 2 1 2 4 71
+tap OCT+
+expect note 2 1 3 72
+expect noteat 2 1 2 1 60
+key w0 up
+# PASTE STEP, then OCT+: what was pasted alone goes on
+projnew
+turn ALGO 1
+tap SEQ
+step 2 1 1 60 90
+step 2 1 5 64 70
+key w0 down
+tap SEL
+row COPY STEP
+tap SEL
+key w0 up
+key w4 down
+tap SEL
+row PASTE STEP
+tap SEL
+expect noteat 2 1 5 1 64
+expect noteat 2 1 5 2 60
+tap OCT+
+expect noteat 2 1 5 1 64
+expect noteat 2 1 5 2 0
+expect note 2 1 6 60
+expect stepvel 2 1 6 90
+key w4 up
+expect note 2 1 1 60
+# Feel, no step held: KNOB 1 the groove; QUANT is in the list
+turn SELECT 1
+spin K1 7
+wait 40
+shot feel.png
+tap SEL
+row GROOVE
+expect rowval GROOVE 7
+row QUANT
+spin ALGO -10
+wait 40
+expect rowval QUANT 90
+shot feel_list.png
+tap HOME
+wait 60
+tap SEQ
+wait 40
+turn SELECT -1
+wait 40
+expect page Steps
+# an empty step: nothing to move
+key w8 down
+wait 20
+tap OCT+
+key w8 up
+expect note 2 1 9 0
+expect note 2 1 10 0
+# a kit: the sound shown alone, with its own chance, over another sound and over itself
+projnew
+expect trk 1
+hits 1 1 1 xx..............
+hits 1 1 2 x.x.............
+hits 1 1 3 x...............
+tapkey b1
+wait 40
+key w0 down
+wait 40
+turn K3 50
+expect kcond1.1.1.2 50
+expect smask 1 1 7
+tap OCT+
+expect smask 1 1 5
+expect smask 1 2 3
+expect kcond1.1.2.2 50
+expect kcond1.1.2.1 0
+expect kcond1.1.1.1 0
+tap OCT+
+expect smask 1 2 1
+expect smask 1 3 2
+expect kcond1.1.3.2 0
+tap OCT+
+expect smask 1 3 2
+expect smask 1 4 2
+expect kcond1.1.4.2 50
+expect smask 1 1 5
+tap OCT-
+tap OCT-
+tap OCT-
+expect smask 1 1 7
+expect kcond1.1.1.2 50
+expect smask 1 2 1
+expect smask 1 4 0
+key w0 up
+expect smask 1 1 7
+# two steps held, one without the sound: it gets none
+key w0 down
+wait 20
+key w1 down
+wait 20
+tap OCT+
+expect smask 1 1 5
+expect smask 1 2 3
+expect smask 1 3 2
+tap OCT-
+key w1 up
+key w0 up
+expect smask 1 1 7
+# a sound not on the step
+tapkey b4
+wait 20
+key w0 down
+wait 20
+tap OCT+
+key w0 up
+expect smask 1 1 7
+expect smask 1 2 1

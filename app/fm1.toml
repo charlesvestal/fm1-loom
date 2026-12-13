@@ -11,6 +11,7 @@ ble_pairing = true
 ble_central = true
 ble_diag = false               # the link layer's diagnostics left out (~2.4 KB of RAM): the room for audio_ahead
 bt_audio = true
+midi_stamp = true              # MIDI in from USB and the jack timed where it lands: played a block later, on time (miditime.h)
 usb_audio_in = true            # the master output recordable over USB (Setup's USB AUDIO: follows the knob, or full)
 usb_audio_first = true         # the audio streaming interface listed first (macOS shows the audio device: felucca-bsp #10)
 usb_audio_out = false
@@ -27,7 +28,7 @@ backup_holds = "the three projects, the user presets and the samples"
 emu = ["backup"]                # the emulator's Save backup and Load backup (base/web/emu/parts/backup.js): the export page takes its file
 words = "words.tsv"
 boot_pack = true               # .ram_text and .data LZMA-packed in the image, unpacked at boot (Melodee's: ~9 KB of flash)
-pool_spare = 1656              # the SRAM's margin (fm1-base insists on 8 KB): spent on mirroring (2026-11-05), the 10-channel USB audio (11-06), 64 B to fm1-base 7337375 (11-19), 320 B to the patterns' page lists (format 37) and 8 B to the undo's held pages (2026-12-04)
+pool_spare = 1520              # the SRAM's margin (fm1-base insists on 8 KB): spent on mirroring (2026-11-05), the 10-channel USB audio (11-06), 64 B to fm1-base 7337375 (11-19), 320 B to the patterns' page lists (format 37) and 8 B to the undo's held pages (2026-12-04), 136 B to MIDI in on time, the held step's title and the drums' own lengths (2026-12-13)
 ram_layout = "packed"            # one SRAM budget (the RAM code's unused 12 KB): the USB audio input's 10-channel ring
 audio_ahead = true             # each half rendered aside a block ahead (fm1-base FM1B_AUDIO_AHEAD): a render may take two halves
                                # without a dropout (a busy song with the ten USB channels and a clock in), for 5.8 ms more latency; 2 KiB of RAM

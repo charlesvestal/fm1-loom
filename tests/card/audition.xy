@@ -1,0 +1,159 @@
+# AUDITION (ui.c hear_*, engine.c aud_mix): in the card's files browser the file a turn stops on plays, streamed from
+# the card, with no slot taken and nothing in the flash; by the setting: off, when stopped (the default), on
+sd build/gen/card.img
+cardcheck boot
+wait 300
+projnew
+wait 300
+cardload 1 /samples/blip.wav
+wait 300
+spin ALGO 2
+expect trk 3
+param 3 0 7
+param 3 1 17
+expect audition 1
+expect cardslots 1
+tap EDIT
+wait 300
+tap SEL
+wait 300
+listgo sample
+wait 200
+tap SEL
+wait 300
+expect fbsel blip.wav
+expect hearing 0
+# blip, Drums/, float, hit, loop, pad: a folder is silent; pad.wav (3 s, 440 / 660 Hz) after the last turn alone
+spin SELECT 1
+wait 250
+expect fbsel Drums
+expect hearing 0
+spin SELECT 1
+wait 40
+spin SELECT 1
+wait 40
+spin SELECT 1
+wait 40
+wav card_aud.wav
+spin SELECT 1
+expect fbsel pad.wav
+expect hearing 2
+wait 1800
+expect hearing 4
+expect cardslots 1
+# it plays to its end by itself
+wait 1800
+wavstop
+expect hearing 0
+# another turn cuts the one playing; HOME (the browser shut) too
+spin SELECT -1
+wait 300
+expect fbsel loop.wav
+expect hearing 4
+spin SELECT 1
+expect hearing 2
+wait 300
+expect hearing 4
+tap HOME
+wait 100
+expect fbdir -
+expect hearing 0
+tap SEL
+wait 300
+# PLAY: its turn is over, and while playing nothing is heard
+spin SELECT 5
+wait 300
+expect hearing 4
+tap PLAY
+wait 200
+expect hearing 0
+spin SELECT -1
+wait 300
+expect hearing 0
+# on: while playing too
+tap HOME
+wait 200
+tap HOME
+wait 200
+tap GLO
+wait 200
+tap SEL
+wait 200
+listgo AUDITION
+spin ALGO 1
+wait 100
+expect audition 2
+tap HOME
+wait 100
+tap HOME
+wait 100
+tap HOME
+wait 100
+tap EDIT
+wait 300
+tap SEL
+wait 300
+listgo sample
+wait 200
+tap SEL
+wait 300
+spin SELECT 5
+wait 300
+expect hearing 4
+tap PLAY
+wait 100
+# SEL takes it, and it plays on
+spin SELECT 1
+wait 20
+spin SELECT -1
+wait 300
+expect hearing 4
+tap SEL
+wait 100
+expect hearing 4
+wait 1500
+expect cardval 3 1 pad
+tap HOME
+wait 200
+tap HOME
+wait 200
+# the sample knob: the file it stops on plays, then is taken; a key played ends it
+spin K1 -1
+wait 300
+expect hearing 4
+key w0 down
+wait 60
+expect hearing 0
+key w0 up
+wait 1500
+expect cardval 3 1 loop
+# a factory sample under the knob: a note of the track's own, let go by itself
+param 3 1 17
+wait 200
+spin K1 -1
+wait 100
+expect hearing 1
+wait 150
+expect hearing 3
+wait 1700
+expect hearing 0
+# off: silent
+tap GLO
+wait 200
+tap SEL
+wait 200
+listgo AUDITION
+spin ALGO -1
+wait 50
+spin ALGO -1
+wait 100
+expect audition 0
+tap HOME
+wait 100
+tap HOME
+wait 100
+tap EDIT
+wait 300
+spin K1 1
+wait 300
+expect hearing 0

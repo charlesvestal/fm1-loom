@@ -166,7 +166,11 @@ static inline int lane_is_step_note(unsigned param)   /* a lane of a step's note
     return param == LANE_TUNE || (param >= LANE_VEL0 && param < LANE_TUNE0 + NDRUM);
 }
 static inline int lane_is_hit(unsigned param) { return param >= LANE_HIT0 && param < LANE_HIT0 + NDRUM; }
-static inline int lane_is_pool(unsigned param) { return param == LANE_POOL; }
+#define LANE_DLEN 0xFFFBu                     /* a kit pattern's drum lengths: val[k] the steps sound k + 1 goes round
+                                               * after (1..254; none: the pattern's), one lane for the whole pattern. A
+                                               * firmware before 2026-12-13 drops it when it loads the project */
+#define DLEN_MAX 254
+static inline int lane_is_pool(unsigned param) { return param == LANE_POOL || param == LANE_DLEN; }   /* (no steps' values) */
 static inline int lane_is_note(unsigned param)   /* a lane of notes, not locks (project keeps these) */
 {
     return lane_is_step_note(param) || lane_is_pool(param);
@@ -372,11 +376,17 @@ void lane_clear(lane_t *L, int k);
 int lane_count(const lane_t *L);
 int step_has_lock(const lane_t *L, int trk, int pat, int step);
 void step_clear_locks(lane_t *L, int trk, int pat, int step);
+int lane_val(const lane_t *L, int n, int trk, int pat, unsigned param, int step);   /* a lane's value on a step, of
+                                                          * the n lanes at L: LOCK_NONE none */
 int step_tune(const lane_t *L, int trk, int pat, int step);       /* a drum step's note: semitones, 0 = none */
 int step_tune_own(const lane_t *L, int trk, int pat, int step, int sound);   /* sound's own: TUNE_0-based, LOCK_NONE none */
 int step_vel(const lane_t *L, int trk, int pat, int step, int sound);   /* a kit step's sound's own velocity, 0 = none */
 /* a kit step's sound (0..10)'s own hit settings, 0 = none (it plays by the step's) */
 const hit_t *step_hit(const patterns_t *P, int trk, int pat, int step, int sound);
+/* sound's (0..10) own length in pattern pat of kit track trk, as it is set: 0 none (the pattern's); and as it plays, no
+ * longer than the pattern */
+int drum_len(const lane_t *L, int trk, int pat, int sound);
+static inline int drum_len_plays(int own, const tpat_t *tp) { return own > tp_len(tp) ? tp_len(tp) : own; }
 uint16_t lane_pool_get(const lane_t *L, int trk, int pat);              /* a random pattern's pool mask, 0 none */
 int lane_pool_set(lane_t *L, int trk, int pat, uint16_t mask);          /* -1 = no lane free */
 void lane_pool_free(lane_t *L, int trk);

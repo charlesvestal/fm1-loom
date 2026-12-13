@@ -117,15 +117,19 @@ static int render_midi(int t, int k)
     pat_loop(p, &f, &e);
     for (uint32_t j = (at - from) / step; from + j * step < to + step; j++) {   /* (a nudge: half a step at most. A step
                                                   * is the slot's it sounds in, as one early before a new pattern) */
-        const int q = f + (int)(j % (uint32_t)(e - f));
-        const step_t *st = pat_st(&pats, p, q);
-        const int32_t nd = (int32_t)(step / 24u) * st->nudge / (step == RM_SIX / 2u ? 2 : 1);
+        const int q0 = f + (int)(j % (uint32_t)(e - f));
+        const step_t *st0 = pat_st(&pats, p, q0);
+        const int32_t nd = (int32_t)(step / 24u) * st0->nudge / (step == RM_SIX / 2u ? 2 : 1);
         const uint32_t on = from + j * step + (uint32_t)(j || nd > 0 ? nd : 0);   /* (the first can't start early) */
-        if (step_empty(st) || on < at || on >= to)
+        if ((step_empty(st0) && !kit) || on < at || on >= to)
             continue;
-        len = st->len ? (uint32_t)step_len_q(st->len) * step / 4u : step * (p->nlen > 100 ? 100u : p->nlen) / 100u;
+        len = st0->len ? (uint32_t)step_len_q(st0->len) * step / 4u : step * (p->nlen > 100 ? 100u : p->nlen) / 100u;
         for (int i = 0; i < (kit ? NDRUM : SN); i++) {
+            const int own = kit ? drum_len_plays(drum_len(pats.lane, t, pat, i), p) : 0, q = own ? (int)(j % (uint32_t)own) : q0;
+            const step_t *st = own ? pat_st(&pats, p, q) : st0;   /* (a drum with a length of its own: its step) */
             int note = kit ? (kit_has(st, i + 1) && !(km >> i & 1u) ? KIT_NOTE0 + i : 0) : st->note[i], v = st->vel ? st->vel : 100;
+            if (own)
+                len = st->len ? (uint32_t)step_len_q(st->len) * step / 4u : step * (p->nlen > 100 ? 100u : p->nlen) / 100u;
             if (!note || note > 127 || n >= (int)(sizeof rm_ev / sizeof rm_ev[0]))
                 continue;
             if (kit) {                               /* a sound's own velocity */

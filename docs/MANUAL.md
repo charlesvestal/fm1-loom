@@ -137,8 +137,10 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | choose a drum sound | On a drum track's Steps page or its **EDIT** pages, press the sound's black key. You hear it, while it plays too. To choose it without hearing it, hold **SEQ** and press the black key. <!-- hint: press SEQ; black 1 --> |
 | see a step | On Steps, hold its white key. The knobs show its velocity, length, chance and pitch. <!-- hint: white 5 --> |
 | make a note longer | Hold its step and press a later white key. A bar under the cells shows how far a note reaches. <!-- hint: white 1,5 --> |
-| nudge a step | Hold its step and press **OCT−** or **OCT+**. <!-- hint: press OCT−, OCT+; white 5 --> |
-| copy and paste | On Steps, press **SEL** and choose COPY PATTERN or COPY BAR. Go to where you want it, press **SEL** and choose PASTE. To paste just the locks, turn **ALGORITHM** to "locks only" on the PASTE row. To copy one step, hold it, press **SEL** and choose COPY STEP. Then hold another step, press **SEL** and choose PASTE STEP. |
+| move a step | Hold its step and press **OCT−** or **OCT+**. Each press moves it one step. <!-- hint: press OCT−, OCT+; white 5 --> |
+| give a drum its own length | On Steps, hold its black key and turn **KNOB 2**. Turn it all the way up, to PAT, to follow the pattern again. <!-- hint: turn KNOB 2; black 3 --> |
+| nudge a step off the beat | Hold its step, turn **SELECT** for its second page, and turn **KNOB 1** (NUDGE). <!-- hint: turn SELECT, KNOB 1; white 5 --> |
+| copy and paste | On Steps, press **SEL** and choose COPY PATTERN or COPY BAR. Go to where you want it, press **SEL** and choose PASTE. To paste just the locks, turn **ALGORITHM** to "locks only" on the PASTE row. To copy one step, hold it, press **SEL** and choose COPY STEP. Then hold another step, press **SEL** and choose PASTE STEP. The copied notes are added to the ones already there. |
 | make a pattern twice as long | On Steps, press **SEL** and choose DOUBLE PATTERN. The pattern now holds two copies of itself, so you can vary the second half. |
 | change a step's note | Hold its step and turn **KNOB 4**. On a drum step, this plays its hits higher or lower. <!-- hint: turn KNOB 4; white 5 --> |
 | put a second sound on a drum step | Hold the step and press the sound's black key. <!-- hint: black 2; white 5 --> |
@@ -219,7 +221,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | **ARP** | Opens Players. With the arp, page 2 has its second set of knobs and page 3 is hold. With random, page 2 has its randomization and page 3 the octaves. Weave is last. |
 | **GLO** | Opens the GLO page you had open last, or Mix the first time. Press it on a GLO page to go to Mix. Turn **SELECT** for FX I, FX II, Master EQ, Master FX, Master filter, Master out and LFO (the shared LFO), and in LOOM-8 SD, Voices. The FM-1's settings are in SETTINGS, on every GLO page's **SEL** list. |
 | **SAVE** | Saves. Hold it and press a white key to save to a slot, or to keep a sound. |
-| **OCT−** / **OCT+** | Move the keys an octave. On Steps, they show the bar before or after. Hold **SEQ** and press them to move the pattern an octave, or hold a step and press them to nudge it. In step record, they move the cursor. On Arrange and Song, they put scenes 1 to 16 or 17 to 32 on the white keys. |
+| **OCT−** / **OCT+** | Move the keys an octave. On Steps, they show the bar before or after. Hold **SEQ** and press them to move the pattern an octave, or hold a step and press them to move it to the step before or after. In step record, they move the cursor. On Arrange and Song, they put scenes 1 to 16 or 17 to 32 on the white keys. |
 | **SELECT** | Turns to a button's next page. In a list, it moves up and down. |
 | **ALGORITHM** | Chooses the track. On the MOD track's Lanes page, it chooses the lane first. Turning it past the MOD track brings you back to the page you were on. In a list, it changes the row's value. |
 | **PRESETS** | Steps to the next item of whatever the page shows: a preset, a drum key, an effect (it stops at the list's first and last), a pattern, a drum sound, a scene. On the MOD track's Lanes page, it steps the lane to its next shape. |
@@ -278,8 +280,8 @@ On a **GLO** page, the list starts with PROJECTS and SETTINGS:
   [USB devices on LOOM-8 SD](#usb-devices-on-loom-8-sd)). With host, CARD chooses where samples come from: the
   **m-card**, or a **USB drive**. With standard, CARD shows the m-card, or "not detected" without one. Then come
   BLUETOOTH (see [Bluetooth](#bluetooth)), USB AUDIO, MIDI (CLOCK, NOTES OUT, CC OUT, PROGRAM CHANGE OUT, CC IN and
-  OTHER CHANNELS; see [MIDI over USB and Bluetooth](#midi-over-usb-and-bluetooth)), SCREEN (LIGHTS, THEME, LARGE TYPE and SHOW MODULATION) and PLAYING (AUTOSAVE and
-  LOOP THROWS). The last line shows LOOM-8's version.
+  OTHER CHANNELS; see [MIDI over USB and Bluetooth](#midi-over-usb-and-bluetooth)), SCREEN (LIGHTS, THEME, LARGE TYPE and SHOW MODULATION) and PLAYING (AUTOSAVE,
+  LOOP THROWS and AUDITION; see [Hear samples as you browse](#hear-samples-as-you-browse)). The last line shows LOOM-8's version.
 
 These settings belong to the FM-1, not to the project. Every project you load or start keeps them as you left them.
 
@@ -307,11 +309,12 @@ remembered notes, which are the last keys you held together on a play page. On t
 effect you played. The four squares on the right are the bars. Press **OCT−** or **OCT+** to see the previous or
 next bar.
 
-<img src="img/screen-step-held.png" width="240" alt="Step 13 held on T1: its velocity, length, chance and pitch on the knobs; the footer offers its length, its sounds, the nudge and the lock pages" title="A step held">
+<img src="img/screen-step-held.png" width="240" alt="Step 13 held on T1: its velocity, length, chance and pitch on the knobs; the footer offers its length, its sounds, the move and the lock pages" title="A step held">
 
 - **Hold SEQ and play keys** to choose what a step writes. The keys play the track, and the keys you hold together become the remembered notes, so you can write a chord. On a drum track, the key you play becomes the sound shown. Hold **SEQ** and press **OCT−** or **OCT+** to move the whole pattern an octave. On a synth track, hold **SEQ** and turn **PRESETS** to step through the track's sounds, so you can try the notes before you write them. Letting go of **SEQ** changes nothing else.
 - **Tap a white key** to put the remembered notes on that step, or to clear the step.
-- **Hold a white key** to see the step. If you hold it longer than a tap, the step stays as it is. Turn **KNOB 1** to set its velocity and **KNOB 2** to set its length in steps. Turn **KNOB 3** to set its chance. It goes from always, through a percentage, to the A:B cycles, which play on the A-th of every B times around. On a drum track, each sound on a step has its own velocity, chance, tricks and pitch, and the knobs show those of the sound named in the header. Choose the sound with its black key before you hold the step, or turn **PRESETS** while you hold it to go through the step's sounds. Turn **KNOB 4** to set the step's pitch. On a synth track, its notes move by semitones, and a chord moves all together. On a drum track, it sets the pitch of the sound named in the header, up to 24 semitones from its key's pitch, so you can pitch the snare down without moving the clap on the same step. This is separate from the key's pitch knob and its locks. Press **OCT−** or **OCT+** to nudge the step earlier or later.
+- **Hold a white key** to see the step. The title changes to "Step 5", and the knobs change that step instead of the pattern. If you hold it longer than a tap, the step stays as it is. Turn **KNOB 1** to set its velocity and **KNOB 2** to set its length in steps. Turn **KNOB 3** to set its chance. It goes from always, through a percentage, to the A:B cycles, which play on the A-th of every B times around. On a drum track, each sound on a step has its own velocity, chance, tricks and pitch, and the knobs show those of the sound named in the header. Choose the sound with its black key before you hold the step, or turn **PRESETS** while you hold it to go through the step's sounds. Turn **KNOB 4** to set the step's pitch. On a synth track, its notes move by semitones, and a chord moves all together. On a drum track, it sets the pitch of the sound named in the header, up to 24 semitones from its key's pitch, so you can pitch the snare down without moving the clap on the same step. This is separate from the key's pitch knob and its locks. Turn **SELECT** for the step's second page, where **KNOB 1** (NUDGE) plays it up to half a step early or late, a small amount at each click.
+- **Hold a step and press OCT−** or **OCT+** to move it to the step before or after, with its velocity, length, tricks and locks. Keep pressing to take it further. The screen follows it from bar to bar. Past the last step it comes around to step 1, and the pattern keeps its length. You can move a step through others, because each one is back as it was once you've moved on. If you let go on a step that has notes, yours are added to them. That step keeps its own velocity, length, chance and tricks, and its own locks come first. A step holds four notes, and LOOM-8 tells you if one didn't fit. On a drum track, only the sound named in the header moves. Hold several steps to move them together. Undo takes the whole move back.
 - **Hold a step and tap a later white key** to stretch its note to that step. The length is set when you let go
   of that key. Turn **KNOB 2** to take it further, up to the pattern's whole length. It moves in quarter steps up
   to 16 steps, then in whole steps up to 64, then in beats up to 256. A note held past the end of the pattern wraps around to the start. The bar
@@ -324,7 +327,7 @@ next bar.
   or a third step, is always added to the steps held.
 - **Hold a step and press a black key** on a drum track to put that sound on the step, or take it off. With
   several steps held, it goes on all of them or off all of them.
-- **Hold a step and press SEL** for a list of its notes. Choose one and press **SEL** to remove it. Choose CLEAR STEP to clear the step's notes and locks (with several steps held, all of them). The list opens on the action you used last, so the next time it's hold, **SEL**, **SEL**. The list also has COPY STEP. After you copy, hold another step (or several), and its list has PASTE STEP and PASTE LOCKS ONLY. PASTE STEP pastes the notes and locks. PASTE LOCKS ONLY pastes just the locks onto the notes already there.
+- **Hold a step and press SEL** for a list of its notes. Choose one and press **SEL** to remove it. Choose CLEAR STEP to clear the step's notes and locks (with several steps held, all of them). The list opens on the action you used last, so the next time it's hold, **SEL**, **SEL**. The list also has COPY STEP. After you copy, hold another step (or several), and its list has PASTE STEP and PASTE LOCKS ONLY. PASTE STEP adds the copied notes and locks to what the step already has. While you still hold the step, press **OCT−** or **OCT+** to move only what you pasted. PASTE LOCKS ONLY pastes just the locks onto the notes already there.
 - **Hold a step and press ARP** for its tricks (below).
 - **Hold a step and tap SEQ** to play a new chord into it on a melodic track. The screen shows the keys with the step's notes lit. The keys you play together become the step's notes and replace what it held. Its length, tricks and locks stay. You can let go of the step, and it stays in this mode until you tap **SEQ** again. In this mode, press **OCT−** or **OCT+** to change the keys' octave.
 
@@ -400,17 +403,19 @@ envelope, and **FX** has Insert 1, Insert 2 and the sends. A knob shows "–" wh
 values show in red. Turn a knob to lock its value on the step, and let go of the step to go back. A lock lasts
 until the next step that plays without one, and that step plays the knob's own value again.
 
-To clear locks, hold **SEL** and turn a knob. This clears that knob's locks on the held steps. With no step held, it clears the knob's motion and locks in the whole pattern. To clear all of a held step's locks, press **SEL** and choose CLEAR LOCKS. A drum step keeps its pitch. While you record, any knob you turn writes locks on the steps as they play. Use the SHAPE knob on Feel to turn a track's locks into a line, where each lock holds until the next one and moves toward it.
+To clear locks, hold **SEL** and turn a knob. This clears that knob's locks on the held steps. With no step held, it clears the knob's motion and locks in the whole pattern. To clear all of a held step's locks, press **SEL** and choose CLEAR LOCKS. A drum step keeps its pitch. While you record, any knob you turn writes locks on the steps as they play. Use the RAMP knob on Feel to turn a track's locks into a line, where each lock holds until the next one and moves toward it.
 
 <img src="img/screen-lock.png" width="240" alt="Step 1 held with ENV&#x27;s filter page: the cutoff locked at 481 Hz in red; the other knobs show a dash, unlocked" title="A lock">
 
 ### The Steps knobs
 
-With no step held, turn **KNOB 1** to choose the pattern (P1 to P8) and **KNOB 2** to set the length in steps. It goes a step at a time up to 64, then a bar at a time up to 256. A pattern longer than four bars shows its bars four at a time: press **OCT+** past bar 4 to see bars 5 to 8. Turn **KNOB 3** to set the track scale, which is how many sixteenths a step takes, from 1/2 to 16. Turn **KNOB 4** to set the track's groove amount.
+With no step held, turn **KNOB 1** to choose the pattern (P1 to P8) and **KNOB 2** (PAT LEN) to set the pattern's length in steps. It goes a step at a time up to 64, then a bar at a time up to 256. A pattern longer than four bars shows its bars four at a time: press **OCT+** past bar 4 to see bars 5 to 8. Turn **KNOB 3** to set the track scale, which is how many sixteenths a step takes, from 1/2 to 16. Turn **KNOB 4** to set the track's groove amount.
 
 <img src="img/screen-list.png" width="240" alt="SEL on Steps: the pattern's actions (copy to empty, copy, paste dimmed with nothing copied, clear, rotate, shift notes, double), then the bar's" title="The Steps list">
 
-Turn **SELECT** for the second page of knobs, Feel. The steps stay on screen and the keys work as on Steps. Turn **KNOB 1** (QUANT) to set the quantize for live recording, **KNOB 2** (GATE) to set the note length of steps that have none of their own, as a percentage of a step, **KNOB 3** (GROOVE) to set the groove amount and **KNOB 4** (SHAPE) to smooth the pattern's locks into ramps.
+On a drum track, each sound can have its own length, so a 12-step hat can run against a 16-step kick. Hold the sound's black key and turn **KNOB 2** (DRM LEN). At first it shows PAT, which follows the pattern's length. Turn it down for a number. A number stays when you change PAT LEN, and PAT follows it. With a number, the sound goes around its own steps from the moment the pattern starts. Its length shows next to its name ("hat 12"), the steps past it are dim, and the moving light shows where that sound is. Its chances, tricks and locks go with it, and ROTATE turns it around its own length. If you add a step past the end, the sound gets longer. A sound never plays longer than its pattern, so set PAT LEN to your longest sound.
+
+Turn **SELECT** for the second page of knobs, Feel. The steps stay on screen and the keys work as on Steps. Turn **KNOB 1** (GROOVE) to set the groove amount, **KNOB 2** (GATE) to set the note length of steps that have none of their own, as a percentage of a step, **KNOB 3** (ROTATE) to slide the pattern along its steps, and **KNOB 4** (RAMP) to smooth the pattern's locks into ramps. On a drum track, ROTATE slides only the sound you chose, so you can shift the hats against the kick. What goes past the last step comes around to the first, and locks go with their notes. The knob counts how far you've turned it. Turn it back to 0, or undo, and the pattern is as it was. If you change PAT LEN in between, the count stays, and the notes wrap at the new length from then on. The count starts from 0 for another pattern or drum sound.
 
 Press **SEL** on either page for the actions. The pattern's actions come first, then the bar's, then the two pages' knobs under "knobs". For a row with a value, such as ROTATE's "R1", turn **ALGORITHM** to choose it, and press **SEL** to do it. PASTE stays dimmed until you copy a pattern or a bar.
 
@@ -421,7 +426,7 @@ Press **SEL** on either page for the actions. The pattern's actions come first, 
   started from keeps the original. Undo puts the scene back on the original.
 - **COPY PATTERN** copies the pattern, and **PASTE** (pattern, or locks only) pastes it where you want it. LOOM-8 reads the copied pattern when you paste, so changes you make to it in between are pasted too. A kit's steps paste only onto a kit.
 - **CLEAR** clears the notes, the locks, or both.
-- **ROTATE** moves every step, with its notes and locks, along the pattern. Turn **ALGORITHM** to set how far, from
+- **ROTATE** moves every step, with its notes and locks, along the pattern. On a drum track it moves all the sounds together. Turn **ALGORITHM** to set how far, from
   L16 (16 steps to the left) to R16, and press **SEL** to do it. **SHIFT NOTES** moves every note up or down, from
   -24 to +24 semitones. It isn't there on a kit or THROW. Both keep the amount you set, and the list reopens on
   the row you used, so to do it again, press **SEL** twice.
@@ -1021,6 +1026,20 @@ that backup later leaves your other projects as they are.
 If your card is a USB drive, the FM-1 can't use it while it's plugged into your computer, so its projects are always
 left out. Plug the drive into your computer and copy its FM1 and samples folders.
 
+#### Hear samples as you browse
+
+Turn **SELECT** through the card's files and LOOM-8 plays the one you stop on, straight from the card. The file is not
+loaded until you press **SEL**, so you can listen to as many as you like. Turn again, play a key or leave the list to
+stop it. You also hear each sample when you turn a **sample** knob, in LOOM-8 and LOOM-8 SD.
+
+To change when you hear them, press **GLO**, press **SEL** and choose SETTINGS, then PLAYING. Set AUDITION to:
+
+- **off**, to browse in silence
+- **when stopped**, to hear samples only while the sequencer is stopped. LOOM-8 starts with this.
+- **on**, to hear them over the music too
+
+You can't hear SFZ instruments before you load them.
+
 #### A USB drive instead of the m-card
 
 LOOM-8 SD can also read its samples from a USB drive: a USB stick, or a microSD card in a card reader, of 32 GB or
@@ -1468,6 +1487,8 @@ Use CLOCK, in SETTINGS under MIDI, to decide who keeps time:
 - **receive** is the setting to start with. LOOM-8 follows a MIDI clock coming in, with its Start, Continue and
   Stop, and sends no clock. With no clock coming in, it plays at its own tempo. Half a second after a clock stops,
   it goes back to its own tempo.
+  If clocks come in on two ports, such as USB and the TRS jack, LOOM-8 follows the first one and ignores the other,
+  with its Start and Stop, until the first has stopped for half a second.
 - **send** has LOOM-8 keep time and send its clock, with Start, Continue and Stop, over USB and Bluetooth. It
   ignores any clock or Start and Stop coming in.
 - **internal** has LOOM-8 keep time without following or sending a clock.
@@ -1487,6 +1508,8 @@ listen on must run at the same rate. Most headphones and speakers are set to 48 
 open Windows' Sound settings, choose the output device, and set its format to 44100 Hz. If it has to stay at
 48 kHz, choose DirectSound in your DAW instead, which converts between the two rates. A bridge such as ASIO4ALL also
 converts, but what you hear through it can distort. The recording itself stays clean.
+
+Notes and clock from USB and the TRS jack play about 6 ms after they arrive, always by the same amount, so a DAW's timing stays even.
 
 The TRS jack is a MIDI input. Notes, CCs, Program Change, and MIDI clock with start and stop all work from it, just as over USB. Only SysEx doesn't. The FM-1 has no MIDI out jack, so LOOM-8 sends only over USB and Bluetooth.
 
@@ -1592,7 +1615,7 @@ Press **Export MIDI** to save the notes as you wrote them, in a MIDI file at the
 | SEQ | Steps | pattern | length | scale | groove | white: steps, black: sound (drums); SEQ held: a keyboard |
 | SEQ, a step held | Steps | velocity | length | chance | pitch | white: length or more steps, black: sounds; PRESETS: the step's sound shown (drums: velocity, chance and tricks are its) |
 | SEQ, a step held + ARP | Steps | trick 1 | its value | trick 2 | its value | PRESETS: the step's sound shown (drums) |
-| SEQ, SELECT | Feel | quant | gate | groove | shape | (the steps, as on Steps) |
+| SEQ, SELECT | Feel | groove | gate | rotate (a kit: the sound chosen) | ramp | (the steps, as on Steps) |
 | SEQ (MOD) | Lanes | the scene's MOD pattern | length | scale | the value on the step held, or the step tapped last (REC held while playing: the knob itself, written as it moves) | white: steps (tap: a value or none; hold + KNOB 4: its value), OCT: bars; ALGO: the lane; PRESETS: the lane's shape; SEL: the lanes (SEL chooses one), this lane (SHAPE, its target, LEARN TARGET, remove, clear), a new lane, LEARN |
 | EDIT | Engine | the engine's four | | | | play |
 | EDIT, SELECT | Notes | mode | porta | bend | octave | play |

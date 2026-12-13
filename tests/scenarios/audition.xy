@@ -1,0 +1,24 @@
+# AUDITION on the standard build (ui.c hear_*): the sample knob's new sample heard as a note, a kit's on its key, not
+# recorded; not while playing unless it is on
+wait 300
+spin ALGO 2
+expect trk 3
+param 3 0 7
+param 3 1 17
+tap EDIT
+wait 300
+expect audition 1
+spin K1 -1
+wait 100
+expect hearing 1
+wait 150
+expect hearing 3
+wait 1700
+expect hearing 0
+tap PLAY
+wait 100
+spin K1 1
+wait 300
+expect hearing 0
+tap PLAY
+wait 100

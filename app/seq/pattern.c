@@ -317,50 +317,42 @@ int step_has_lock(const lane_t *L, int trk, int pat, int step)
     return 0;
 }
 
+int lane_val(const lane_t *L, int n, int trk, int pat, unsigned param, int step)
+{
+    if (step >= 0 && step < NQUART * PAGE_STEPS)
+        for (int k = 0; k < n; k++)
+            if (lane_on(&L[k], step) && L[k].param == param && L[k].trk == trk && L[k].pat == pat)
+                return L[k].val[LV(step)];
+    return LOCK_NONE;
+}
+
+int drum_len(const lane_t *L, int trk, int pat, int sound)
+{
+    int v = lane_val(L, NLANE, trk, pat, LANE_DLEN, sound);
+    return v == LOCK_NONE ? 0 : v;
+}
+
 int step_tune(const lane_t *L, int trk, int pat, int step)
 {
-    int k;
-    if (step < 0 || step >= NQUART * PAGE_STEPS)
-        return 0;
-    for (k = 0; k < NLANE; k++)
-        if (lane_on(&L[k], step) && L[k].param == LANE_TUNE && L[k].trk == trk && L[k].pat == pat)
-            return L[k].val[LV(step)] == LOCK_NONE ? 0 : (int)L[k].val[LV(step)] - TUNE_0;
-    return 0;
+    int v = lane_val(L, NLANE, trk, pat, LANE_TUNE, step);
+    return v == LOCK_NONE ? 0 : v - TUNE_0;
 }
 
 int step_tune_own(const lane_t *L, int trk, int pat, int step, int sound)
 {
-    int k;
-    if (step < 0 || step >= NQUART * PAGE_STEPS)
-        return LOCK_NONE;
-    for (k = 0; k < NLANE; k++)
-        if (lane_on(&L[k], step) && L[k].param == LANE_TUNE0 + (unsigned)sound && L[k].trk == trk && L[k].pat == pat)
-            return L[k].val[LV(step)];
-    return LOCK_NONE;
+    return lane_val(L, NLANE, trk, pat, LANE_TUNE0 + (unsigned)sound, step);
 }
 
 int step_vel(const lane_t *L, int trk, int pat, int step, int sound)
 {
-    int k;
-    if (step < 0 || step >= NQUART * PAGE_STEPS)
-        return 0;
-    for (k = 0; k < NLANE; k++)
-        if (lane_on(&L[k], step) && L[k].param == LANE_VEL0 + (unsigned)sound && L[k].trk == trk && L[k].pat == pat)
-            return L[k].val[LV(step)] == LOCK_NONE ? 0 : L[k].val[LV(step)];
-    return 0;
+    int v = lane_val(L, NLANE, trk, pat, LANE_VEL0 + (unsigned)sound, step);
+    return v == LOCK_NONE ? 0 : v;
 }
 
 const hit_t *step_hit(const patterns_t *P, int trk, int pat, int step, int sound)
 {
-    int k;
-    if (step < 0 || step >= NQUART * PAGE_STEPS || sound < 0 || sound >= NDRUM)
-        return 0;
-    for (k = 0; k < NLANE; k++) {
-        const lane_t *l = &P->lane[k];
-        if (lane_on(l, step) && l->param == LANE_HIT0 + (unsigned)sound && l->trk == trk && l->pat == pat)
-            return l->val[LV(step)] < NHIT && !hit_plain(&P->hit[l->val[LV(step)]]) ? &P->hit[l->val[LV(step)]] : 0;
-    }
-    return 0;
+    int v = sound < 0 || sound >= NDRUM ? LOCK_NONE : lane_val(P->lane, NLANE, trk, pat, LANE_HIT0 + (unsigned)sound, step);
+    return v < NHIT && !hit_plain(&P->hit[v]) ? &P->hit[v] : 0;
 }
 
 /* a random pattern's pitch-class pool: val[0] the low eight bits, val[1] the top four (one lane for the
@@ -392,7 +384,7 @@ void lane_pool_free(lane_t *L, int trk)
 {
     int k;
     for (k = 0; k < NLANE; k++)
-        if (L[k].used && L[k].trk == trk && lane_is_pool(L[k].param))
+        if (L[k].used && L[k].trk == trk && L[k].param == LANE_POOL)
             lane_clear(L, k);
 }
 

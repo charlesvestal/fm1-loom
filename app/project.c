@@ -440,7 +440,7 @@ void project_random_sounds(uint32_t seed)
 #ifndef USB_HOST_ON
 #define USB_HOST_ON 0u
 #endif
-#define DEV_BITS9 (DRIVE_USB | USB_HOST_ON)            /* rsv[9]: app.h DRIVE_USB, USB_HOST_ON */
+#define DEV_BITS9 (DRIVE_USB | USB_HOST_ON | AUD_ALWAYS | AUD_NEVER)   /* rsv[9]: app.h DRIVE_USB, USB_HOST_ON, AUDITION */
 static struct { uint8_t theme, bits, bits3, bits9, lights, clock, notes, usb; } dev;
 void project_device_get(void)
 {

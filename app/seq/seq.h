@@ -135,6 +135,8 @@ typedef struct {                      /* one track's runtime (interrupt only) */
     uint16_t st_cycle, st_pool_epoch;
     uint8_t st_cyc, st_step, st_pool_lane;   /* the generator step, the step firing (ratchets reuse it), cached lane */
     uint8_t st_cover, st_last_note, st_last_vel;   /* a pulse's covered steps repeat the note that fired */
+    uint32_t nstep;                   /* the steps played since its step 1: where a drum with a length of its own is
+                                       * (pattern.h LANE_DLEN; a throw's loop goes round here too) */
     uint16_t start_at;                /* the first step after a start from a page (seq_start_at): step + 1, 0 none */
     uint32_t st_last_len;
     uint32_t to_next;                 /* samples to the next step, Q8 */
@@ -213,6 +215,8 @@ typedef struct {                      /* a player (per track; the arp's clock ru
     uint8_t maestro_root;             /* the key playing it, 0 none */
     uint8_t roll_i; uint32_t roll_to_next;
     uint8_t sounding[16], nsounding;  /* notes the player holds on the engine (for their offs) */
+    uint16_t arp_first;               /* arp: arp_to_next when a key's first note started, in blocks (>> 16), + 1; 0 the
+                                       * first step is done with, ARP_ARMED its note still to come (seq.c arp_again) */
     uint32_t phys[4];                 /* the keys physically down (bit note) */
     uint8_t nphys;
     uint8_t roll[SN * 2], nroll;      /* maestro: the strum in its order */
@@ -283,6 +287,7 @@ typedef struct {
     volatile uint8_t req_start, req_stop, req_cont, req_from_start;
     volatile int16_t req_at;          /* seq_start_at: the step the start is from (0: step 1) */
     volatile uint8_t req_at_trk;      /* and the track whose step it is (its scale: the others' steps at that time) */
+    uint8_t ext_src;                  /* the port followed while ext is on (seq_ext_from) */
     uint32_t rng;
     uint32_t step_tick;               /* sixteenths since start (the metronome, the arp grid) */
     uint8_t metro_beat;
@@ -374,6 +379,8 @@ void seq_stop(seq_t *s);
 void seq_loop_change(seq_t *s, int k, int lead);
 void seq_continue(seq_t *s);
 void seq_ext_clock(seq_t *s);                  /* one 24-ppqn tick */
+int seq_ext_from(seq_t *s, int src, int tick); /* a clock tick (or Start, Continue, Stop: tick 0) came in on port src
+                                                * (any number to 254): 1 = follow it, 0 = another port's clock is followed */
 void seq_cue_scene(seq_t *s, int scene, int at_end);   /* at the next bar line, or at the end of track 1's
                                                           * pattern (now, if stopped) */
 int seq_cue_left(const seq_t *s);              /* sixteenths before the cued scene's (0: the next), -1 none */

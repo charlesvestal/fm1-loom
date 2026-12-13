@@ -272,6 +272,10 @@ enum { BM_NO, BM_DIATONIC, BM_TRANSPOSE, BM_HARMONY, BM_DEGREE, NBM };
 #define TP_DRUMX(s, j) (TP_DRUMX0 + (s) * DPX_N + (j))
 static inline int tp_is_dkey(int p) { return p >= TP_DRUM0 && p < TP_DRUMX0; }   /* a key's DP_* */
 static inline int tp_is_dknob2(int p) { return p >= TP_DRUMX0 && p < TP_O2FINE; }   /* a key's knob 5..8 */
+static inline int tp_dkey(int p)                     /* the kit's key (0..10) a parameter is of, -1 none */
+{
+    return tp_is_dkey(p) ? (p - TP_DRUM0) / DP_N : tp_is_dknob2(p) ? (p - TP_DRUMX0) / DPX_N : -1;
+}
 /* the MIDI engine (EG_MIDI): its knob k 0..7 (TP_E1..E4, TP_X1..X4) from a parameter, -1 none; the parameter
  * holding knob k's CC number (TP_A..TP_R, TP_FA..TP_FR) */
 static inline int midi_knob(int p)

@@ -30,11 +30,13 @@ tap ARP
 turn K1 5
 key w3 up
 expect comp 3 4 5
-# a chance on step 7, a nudge with OCT+
+# a chance on step 7, a nudge (the held step's second page)
 key w6 down
 wait 100
 spin K3 50
-tap OCT+
+turn SELECT 1
+turn K1 1
+turn SELECT -1
 wait 40
 shot bass_chance.png
 key w6 up

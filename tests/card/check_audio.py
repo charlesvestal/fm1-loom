@@ -63,6 +63,13 @@ if sys.argv[2:] == ['--factory']:          # (factory.xy's: the piano row from i
     ok = lv.min() > -60
     print('%s %s: 0.05 .. 1.4 s level %.1f .. %.1f dB' % ('  ok' if ok else 'FAIL', d + '/card_factory.wav', lv.min(), lv.max()))
     sys.exit(0 if ok else 1)
+if sys.argv[2:] == ['--audition']:         # (audition.xy's: pad.wav, 3 s, from 0.15 s after the turn, to its end)
+    p = d + '/card_aud.wav'
+    lv = level(p, 0, 3.6)
+    a, b = np.argmax(lv > -60) * 256 / 44100, (len(lv) - np.argmax(lv[::-1] > -60)) * 256 / 44100
+    ok = check(p, 0.5, 2.9) and 0.14 < a < 0.3 and abs(b - a - 3.0) < 0.03
+    print('%s %s: from %.2f to %.2f s' % ('  ok' if ok else 'FAIL', p, a, b))
+    sys.exit(0 if ok else 1)
 ok = check(d + '/card_pad.wav', 0.1, 2.9) & check(d + '/card_loop.wav', 0.1, 2.0) & check(d + '/card_dd4.wav', 0.1, 2.9)
 ok &= backward(d + '/card_rev.wav', 1.9) & backward(d + '/card_pp.wav', 3.9)
 ok &= kit(d + '/card_kit.wav', True) & kit(d + '/card_kit16.wav', True) & kit_from(d + '/card_kit16b.wav')

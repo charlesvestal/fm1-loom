@@ -14,6 +14,10 @@ global they name is followed (a function pointer in a table counts as a call), a
 keeps -Os, whichever file it is in. Functions placed in a section (.ram_text, .c1_text) are left alone.
 SIZE_FILES are relative to the repository (the app's, and fm1-base's in base/).
 
+The same functions may have LLVM's machine outliner share their repeated runs of instructions (build.sh's
+FM1B_OPEN_UNITY_CFLAGS, 2026-12-13); every other function of the unity build, so all an interrupt can reach and the
+RAM code, is marked `nooutline`: an outlined run costs a call each time.
+
 The DSP units (build.py O2_UNITS, built at -O2) name theirs in COLD: what runs once a note, a hit, a step
 or a setting change (and the UI's text), never once a sample or a block. The same IR round trip.
 
@@ -98,10 +102,11 @@ COLD = {
                       "lane_pool_free", "step_clear_locks", "pattern_clear_locks", "step_set_notes",
                       "step_toggle_note", "kit_set", "kit_toggle", "kit_add", "pattern_woven", "weave_step",
                       "notes_cross", "step_hit",
-                      "step_has_lock", "step_vel", "kit_first", "lane_pool_get", "lane_find",
+                      "step_has_lock", "step_vel", "lane_val", "drum_len", "kit_first", "lane_pool_get", "lane_find",
                       "modpats_init", "mod_lanes", "mod_lane_find", "mod_lane_add",
                       # (2026-12-04: the step pages: taken, freed, copied, counted; a write, never a read)
-                      "pat_stw", "pat_page_new", "pat_free", "pat_copy", "pat_pages_free", "pages_used"],   # (the pages', a pool's)   # (the UI's edits, a recording's lanes, a step's weave)
+                      "pat_stw", "pat_page_new", "pat_free", "pat_copy", "pat_pages_free", "pages_used",
+                      "mod_lane_drop", "mod_lane_retarget"],   # (the pages', a pool's)   # (the UI's edits, a recording's lanes, a step's weave)
     "seq/seq.c": ["fire_notes", "key_in", "seq_init", "bar_end", "do_start", "emit_drum", "rec_key_off",
                   "rec_key_on", "restart", "track_reset", "seq_rec_pos", "deg_to_note", "seq_cue_pattern",
                   "arp_stop", "keys_all_off", "seq_bar_go", "scene_read", "jump_set", "arp_fire", "kit_group",
@@ -125,7 +130,15 @@ COLD = {
                   # (2026-11-27, flash for the mod envelopes: a step's, a note's, a key's, a stop's, as the rest)
                   "rand_notes", "rand_pool", "step_strum", "strum_learn", "maestro_play", "brain_key_in",
                   "rec_count_in", "do_stop", "ext_tempo", "fill_slices", "mod_plan", "resolve_set", "tonal",
-                  "kit_step", "weave_at", "step_off"],
+                  "kit_step", "weave_at", "step_off",
+                  # (2026-12-13: a key's in a chord, a clock tick's; and for their room a take's first key's, a start's,
+                  # an aux track's step's, a step recorded, a note snapped to the chord)
+                  "arp_again", "seq_ext_from", "rec_step1", "rec_go", "origins_zero", "kit_rt_clear", "fire_aux", "midi_flush",
+                  "chord_snap", "skip_add", "seq_step_add_notes", "seq_step_rec",
+                  # (and what runs a few times a block, never a sample)
+                  "seq_until_event", "seq_punch_mask", "seq_advance",
+                  # (2026-12-13: a drum's own length: a step's)
+                  "drum_at", "grid_go", "lock_step"],
 }
 # the two FX slots' and the master's per-sample code, closed under calls (~18 KB; the 24 KB RAMTEXT region holds
 # .ram_text's ~3 KB and the second core's loop besides)
@@ -288,14 +301,19 @@ def main(src, dst, unit=None):
     # each picked definition gets its own attribute group: the old one plus minsize
     groups = dict(re.findall(r"^attributes #(\d+) = \{ (.*) \}$", ir, re.M))
     nxt = max(map(int, groups)) + 1 if groups else 0
-    made = {}
+    made, kept = {}, {}
 
     def mark(m):
         nonlocal nxt
         n = IR_DEF.match(m.group(0)).group(1)
-        if n not in pick:
-            return m.group(0)
         g = m.group(1)
+        if n not in pick:
+            if unit:
+                return m.group(0)
+            if g not in kept:         # (the unity build: no machine outlining in what an interrupt may run)
+                kept[g] = nxt
+                nxt += 1
+            return m.group(0)[:m.start(1) - m.start(0)] + str(kept[g]) + m.group(0)[m.end(1) - m.start(0):]
         if g not in made:
             made[g] = nxt
             nxt += 1
@@ -310,6 +328,8 @@ def main(src, dst, unit=None):
         if unit and "noinline" not in a.split():
             a = "noinline " + a           # (inlined, a cold function would take its hot caller's code with it)
         ir += f"\nattributes #{new} = {{ minsize {a} }}\n"
+    for g, new in kept.items():
+        ir += f"\nattributes #{new} = {{ nooutline {groups[g]} }}\n"
     Path(dst).write_text(ir)
     if unit:
         print(f"size: {unit}: {len(pick)} functions built for size")

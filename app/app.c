@@ -512,21 +512,21 @@ static void ck_tick(void)
     }
 }
 #endif
-static cs_stream_t *card_list[NCS];
+static cs_stream_t *card_list[NCS + 1];         /* (the last: AUDITION's file, engine.c aud_st) */
 /* (fm1-base gfx.c, after each strip of a frame) a stream short of frames refilled before the next strip: a frame of
  * 50 ms (keys played: lights, steps) held every read off for all of it, and new notes started dry (2026-12-08) */
 #define CS_STRIP_LEAD 0.06f
 void app_blit_gap(void)
 {
-    if (card_list[0] && plat_sd_state() == 1 && card_streaming() && cs_lead(card_list, NCS, CS_STRIP_LEAD) < 0.0f)
-        cs_pump(card_list, NCS, 4u);
+    if (card_list[0] && plat_sd_state() == 1 && card_streaming() && cs_lead(card_list, NCS + 1, CS_STRIP_LEAD) < 0.0f)
+        cs_pump(card_list, NCS + 1, 4u);
 }
 static void card_gap_pump(void)                  /* (in a flash erase's or write's pauses: a stream short of frames kept
                                                   * up; not at every pause: they come every 0.2 ms, and pumping each one
                                                   * made a write of 1 KB take ~38 ms, the main loop held up, 2026-12-09) */
 {
-    if (plat_sd_state() == 1 && card_streaming() && cs_lead(card_list, NCS, CS_STRIP_LEAD) < 0.0f)
-        cs_pump(card_list, NCS, 2u);
+    if (plat_sd_state() == 1 && card_streaming() && cs_lead(card_list, NCS + 1, CS_STRIP_LEAD) < 0.0f)
+        cs_pump(card_list, NCS + 1, 2u);
 }
 /* the card's budget fitted to what it gives now: a stream dry past its start in the last second (the card, or the main
  * loop under a heavy render, too slow for the voices) a stereo voice less, down to three; five seconds clean, half a
@@ -557,6 +557,7 @@ void app_loop(void)
     if (!list[0]) {
         for (int i = 0; i < NCS; i++)
             list[i] = &smp_cs[i];
+        list[NCS] = &aud_st;
         plat_erase_gap(card_gap_pump);
     }
     static uint32_t last, seen_gen[NCS], seen_dry[NCS], t_gen[NCS];
@@ -613,7 +614,7 @@ void app_loop(void)
     cs_stat.pumps++;
     uint32_t t0 = plat_cycles(), t1;
     if (plat_sd_state() == 1)
-        cs_pump(list, NCS, CS_PUMP_SEC);
+        cs_pump(list, NCS + 1, CS_PUMP_SEC);
     t1 = plat_cycles();
     card_loop_part[0] = t1 - t0;
     cse_tick();                                     /* (the slots' slice starts kept as the slice tracks want them) */
@@ -632,7 +633,7 @@ void app_loop(void)
 /* a card sample sounding (autosave waits: a flash write would hold the pump up and run the streams dry) */
 int card_streaming(void)
 {
-    return cs_streaming();               /* (one still waiting for its ring too, so a packed copy never replaces a
+    return cs_streaming() || aud.on;     /* (one still waiting for its ring too, so a packed copy never replaces a
                                           * slot under a note just begun: 2026-12-06) */
 }
 #endif
@@ -661,14 +662,10 @@ void app_frame(void)
 #if LOOM_CARD
     {   /* a card stream short of frames: no drawing (the screen shares the card's bus), the input still read, for
          * CS_SCREEN_OFF_MS at most */
-        static cs_stream_t *list[NCS];
         static uint32_t off_since, drawn;
-        if (!list[0])
-            for (int i = 0; i < NCS; i++)
-                list[i] = &smp_cs[i];
         const uint32_t now = plat_ms();
         uint32_t every = CS_SCREEN_EVERY_MS;
-        if (cs_lead(list, NCS, CS_SCREEN_LEAD) < 0.0f) {
+        if (card_list[0] && cs_lead(card_list, NCS + 1, CS_SCREEN_LEAD) < 0.0f) {
             if (!off_since)
                 off_since = now | 1u;
             if (now - off_since < CS_SCREEN_OFF_MS) {
