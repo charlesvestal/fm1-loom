@@ -5447,7 +5447,7 @@ static void pic_wave(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t
     int32_t dx = 40, dy = 22, ww = w - dx;
     float amp = (float)(h - dy - 6) / 2.0f, cy0 = (float)(y0 + h) - amp - 3.0f;
     if (wt_missing(t)) {                             /* (the installer writes them after an update) */
-        text_c(x0 + w / 2, y0 + h / 2 - 8, &FONT_XS, "reinstall LOOM-8", K_DIM);
+        text_c(x0 + w / 2, y0 + h / 2 - 8, &FONT_XS, GET_SOUNDS + (LARGE ? 8 : 0), K_DIM);
         return;
     }
     for (int fr = WT_PIC - 1; fr >= 0; fr--) {    /* (16 waves in the stack: the table's 8 frames and the crossfades
@@ -5886,11 +5886,11 @@ static const char *smp_missing(int idx)
     if (plat_sd_state() != 1)
         return "no card in the FM-1";
     return idx >= smp_factory() ? "put WAVs in /samples on the card"   /* (the samples page is the standard build's) */
-                                : "reinstall LOOM-8 for its sounds";   /* (the web installer copies them to the card) */
+                                : GET_SOUNDS;   /* (our installer copies them to the card) */
 #endif
     return idx >= smp_factory() ? "load a sample on the samples page"
          : idx >= SMP_BREAK && idx < SMP_BREAK + SMP_NBREAK ? "add the breaks on the samples page"
-         : "add sounds on the samples page";
+         : GET_SOUNDS;
 }
 static __attribute__((noinline)) void smp_col(int32_t x0, int32_t x, int32_t cy, int32_t wh, uint16_t c)
 {                                                /* (the waveform's column x, in color c) */
@@ -8368,7 +8368,7 @@ static void draw_status(void)
         setup_row(66, "dropouts", t);
     }
     setup_row(LY(82, 53), "version", APP_VERSION);
-    setup_row(LY(98, 66), "909 cymbals", CYMBALS_OK() ? "installed" : "reinstall LOOM-8");
+    setup_row(LY(98, 66), "909 cymbals", CYMBALS_OK() ? "installed" : "missing");
     setup_f = 0;   /* (the resource region: the
                                                                                      * installer writes them) */
     main_blit();
