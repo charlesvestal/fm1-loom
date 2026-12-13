@@ -70,7 +70,8 @@ of this.
 | `app/dsp/synth.c` `synth_cs_kit` | the audio render | a kit hit's card stream, from its start (drumline.c `render_voice`) |
 | `app/cstore.c` `cse_tick` | the main loop | the slots' slice starts kept as the slice tracks want them |
 | `app/dsp/synth.c` `tl_card` | the audio render | tulle's window on a card sample: where its grains may start, the stream moved along or started again |
-| `app/dsp/synth.c` `smp_card_run` | the audio render | the sample engine on a card sample: one-shot and reverse play once forward, loop and pingpong go round the loop (no crossfade yet); stereo |
+| `app/dsp/synth.c` `smp_card_run` | the audio render | the sample engine on a card sample, forward: one-shot plays once, loop goes round the loop (no crossfade yet); stereo |
+| `app/dsp/synth.c` `smp_card_dir`, `smp_card_back` | the audio render | the same backwards, for reverse and ping-pong: `cs_play_back` over a scattered ring of 16 KB, a reversed sample's end kept in flash so its note starts at once. A long file plays this way once its packed copy is in use; one kept whole plays from flash with no ring |
 | `tests/host/cstream_test.c` | the computer | the checks, and a model of the FM-1's time |
 | `tests/card/` | the computer | the card build in the simulator: a FAT image with test WAVs, `card.xy`, the recordings checked (`tests/card/run.sh`) |
 
