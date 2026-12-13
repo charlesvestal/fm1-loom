@@ -300,12 +300,22 @@ def ram_place(ir, names, inl, groups, made):
     shared = inl & xip_seen
     ram_only = inl - shared
 
-    # synth_note_on runs once per note-on (not per sample), so compiling it at -Os in RAM keeps
-    # it out of XIP flash while reclaiming ~1.1 KB of permanent SRAM (and LZMA boot_pack flash).
+    # synth_note_on runs once per note-on (not per sample), so placing it and its multi-called heavy
+    # helpers (eng_init, cn_strike, vo_strike, fm_expf, ...) in .app_ram (verified by fm1-base's
+    # ramcode.py to call only RAM code) avoids duplicating them in permanent SRAM.
     note_on_ram = "synth_note_on" in name_set
+    sec = ".app_ram" if note_on_ram else RAM_SECTION
+    ram_call_n = {}
+    if note_on_ram:
+        for rn in ram_all:
+            if rn in funcs:
+                for c in re.findall(r"call [^\n@(]*@\"?([\w.]+)\"?\(", funcs[rn][1]):
+                    if c in inl:
+                        ram_call_n[c] = ram_call_n.get(c, 0) + 1
+    out_ram = {fn for fn in inl if note_on_ram and ram_call_n.get(fn, 0) >= 2 and len(funcs[fn][1]) > 300}
 
-    def alloc_sz(g):
-        key = ("sz", g)
+    def alloc_sz(g, noinl=False):
+        key = ("sz", g, noinl)
         if key not in extra:
             extra[key] = 1 + max([int(x) for x in groups] + list(made.values()) + list(extra.values()))
         return extra[key]
@@ -327,10 +337,14 @@ def ram_place(ir, names, inl, groups, made):
     for fn in sorted(shared):
         hdr, body = funcs[fn]
         g = re.search(r" #(\d+) ", hdr).group(1)
-        ai_g = alloc_ai(g)
         chdr = re.sub(r"^define (?:dso_local |internal )?", "define internal ", hdr, count=1)
         chdr = re.sub(r'@\"?' + re.escape(fn) + r'\"?\(', f'@"{fn}.ram"(', chdr, count=1)
-        chdr = chdr.replace(f" #{g} ", f" #{ai_g} ", 1)
+        if fn in out_ram:
+            chdr = chdr.replace(f" #{g} ", f" #{alloc_sz(g, True)} ", 1)
+            if " section " not in chdr:
+                chdr = chdr[:-1].rstrip() + ' section "' + sec + '" {'
+        else:
+            chdr = chdr.replace(f" #{g} ", f" #{alloc_ai(g)} ", 1)
         clones.append(f"{chdr}\n{rewrite_calls(body)}}}\n")
 
     def place(m):
@@ -338,14 +352,19 @@ def ram_place(ir, names, inl, groups, made):
         n = IR_DEF.match(hdr).group(1)
         if n in ram_only:
             g = re.search(r" #(\d+) ", hdr).group(1)
-            hdr = hdr.replace(f" #{g} ", f" #{alloc_ai(g)} ", 1)
+            if n in out_ram:
+                hdr = hdr.replace(f" #{g} ", f" #{alloc_sz(g, True)} ", 1)
+                if " section " not in hdr:
+                    hdr = hdr[:-1].rstrip() + ' section "' + sec + '" {'
+            else:
+                hdr = hdr.replace(f" #{g} ", f" #{alloc_ai(g)} ", 1)
             body = rewrite_calls(body)
         elif n in name_set:
             if note_on_ram and n == "synth_note_on":
                 g = re.search(r" #(\d+) ", hdr).group(1)
-                hdr = hdr.replace(f" #{g} ", f" #{alloc_sz(g)} ", 1)
+                hdr = hdr.replace(f" #{g} ", f" #{alloc_sz(g, False)} ", 1)
             if " section " not in hdr:
-                hdr = hdr[:-1].rstrip() + ' section "' + RAM_SECTION + '" {'
+                hdr = hdr[:-1].rstrip() + ' section "' + sec + '" {'
             body = rewrite_calls(body)
         return f"{hdr}\n{body}}}"
 
@@ -355,9 +374,11 @@ def ram_place(ir, names, inl, groups, made):
     back = {str(v): k for k, v in made.items()}  # (a cold helper's new group: its attributes come later; its old ones)
     for g, new in extra.items():
         if isinstance(g, tuple):
-            src = groups[back.get(g[1], g[1])]
+            _, og, noinl = g
+            src = groups[back.get(og, og)]
             src = " ".join(a for a in src.split() if a not in ("noinline", "alwaysinline", "minsize", "optsize", "optnone", "inlinehint"))
-            ir += f"\nattributes #{new} = {{ optsize {src} }}\n"
+            pref = 'noinline optsize "no-jump-tables"="true"' if noinl else 'optsize "no-jump-tables"="true"'
+            ir += f"\nattributes #{new} = {{ {pref} {src} }}\n"
         else:
             src = groups[back.get(g, g)]
             src = " ".join(a for a in src.split() if a not in ("noinline", "minsize", "optnone", "inlinehint"))
