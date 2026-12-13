@@ -5246,25 +5246,27 @@ static void kit_pack(const uint8_t *par, const char *name, uint8_t *img)
     for (int i = 0; i < KIT_NSLOT; i++)
         img[KIT_LEN16 + i] = par[KIT_SLOT[i]];
 }
-/* the factory kits, from the default kit (Loom): the others tools/gen_kits.py's (kits.h GKIT: each key's model, knobs 1..8,
- * volume, pan, play mode, the key's decay) */
+/* the factory kits, from the default kit (Loom): the others tools/gen_kits.py's (kits.h GKIT_DATA: model, flags|nk,
+ * active knobs 1..nk, volume, optional pan/mode/decay when different from 64/0/127) */
 static void kit_factory(int k, uint8_t *img)
 {
     uint8_t par[NTP];
     sound_default(par, EG_DRUMLINE);
-    if (k >= 1)
+    if (k >= 1) {
+        const uint8_t *g = GKIT_DATA + GKIT_AT[k - 1];
         for (int key = 0; key < DL_NSOUND; key++) {
-            const uint8_t *g = GKIT[k - 1][key];
-            par[TP_DRUM(key, DP_MODEL)] = g[0];
-            for (int j = 0; j < 4; j++) {
-                par[TP_DRUM(key, DP_K1 + j)] = g[1 + j];
-                par[TP_DRUMX(key, j)] = g[5 + j];
+            const uint8_t model = *g++, hdr = *g++, nk = hdr & 15u;
+            par[TP_DRUM(key, DP_MODEL)] = model;
+            for (int j = 0; j < 8; j++) {
+                uint8_t v = j < nk ? *g++ : 0u;
+                par[j < 4 ? TP_DRUM(key, DP_K1 + j) : TP_DRUMX(key, j - 4)] = v;
             }
-            par[TP_DRUM(key, DP_VOLUME)] = g[9];
-            par[TP_DRUM(key, DP_PAN)] = g[10];
-            par[TP_DRUM(key, DP_MODE)] = g[11];
-            par[TP_DRUM(key, DP_DECAY)] = g[12];
+            par[TP_DRUM(key, DP_VOLUME)] = *g++;
+            par[TP_DRUM(key, DP_PAN)] = hdr & 16u ? *g++ : 64u;
+            par[TP_DRUM(key, DP_MODE)] = hdr & 32u ? *g++ : 0u;
+            par[TP_DRUM(key, DP_DECAY)] = hdr & 64u ? *g++ : 127u;
         }
+    }
     kit_pack(par, kit_name(k), img);
 }
 static void kit_apply(int trk, const uint8_t *img, int dev)
