@@ -390,6 +390,8 @@ void seq_set_scene(seq_t *s, int scene);       /* now: the scene's patterns, mut
 void seq_bar_go(seq_t *s, int trk, int go, int from, int to);   /* jump to step GO and play the loop FROM .. TO (to 0 = all), at the next bar line (at once while stopped) */
 void seq_cue_pattern(seq_t *s, int trk, int pat);   /* one track's pattern at its wrap */
 float seq_tempo(const seq_t *s);
+float seq_song_six(const seq_t *s, uint32_t round);   /* the song's place now in sixteenths, round and round; -1: stopped, counting
+                                                * in, or on another's clock (its place between two ticks is not known) */
 uint32_t seq_step_q8(const seq_t *s, int trk);     /* a step of track trk in samples Q8 (its scale, no groove) */
 int seq_bar_step(const seq_t *s);                   /* the sixteenth of the bar, from 0 (UI, metronome) */
 uint32_t seq_bar_six(const patterns_t *P);          /* the time signature's bar in sixteenths */

@@ -330,6 +330,8 @@ static void level_match(void)
         float a = level_db(ef, 0, 127), b = level_db(ef, 1, 127), c = level_db(ef, 0, 100), d = level_db(ef, 1, 100);
         int good = fm_fabsf(a + b) <= 3.0f && fm_fabsf(c + d) <= 3.0f && fm_fabsf(a) <= 3.0f && fm_fabsf(b) <= 3.0f &&
                    fm_fabsf(c) <= 3.0f && fm_fabsf(d) <= 3.0f;
+        if (ef == EF_GATE)                     /* (it takes steps away) */
+            good = 1;
         if (ef == EF_RUMBLE)                   /* (the dry whole and a tail added: its hit as dry, synth_test) */
             good = 1;
         printf("  %-8s %+5.1f %+5.1f  %+5.1f %+5.1f%s\n", EFX[ef].name, (double)a, (double)b, (double)c, (double)d,

@@ -3257,7 +3257,7 @@ static void slot_turn(int pg, int j, int32_t e)
     v = par[p];
     if (in->name[0] == '-')                      /* (no such knob) */
         return;
-    if (j == SL_K1 && ef == EF_DELAY) {
+    if ((j == SL_K1 && ef == EF_DELAY) || (j == SL_K2 && ef == EF_GATE)) {
         n = fx_delay_at(fx_delay_div(v) + d);
     } else
         n = in->hi < 16 || (in->kind == PK_HZ_SYNC && (v < 8 || v + e < 8)) ? v + d : v + (int)e;

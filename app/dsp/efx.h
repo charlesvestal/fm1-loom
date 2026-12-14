@@ -12,8 +12,8 @@
 
 /* ---- the catalog: numbers fixed, a new effect only ever appended ---- */
 enum { EF_OFF, EF_DRIVE, EF_RAT, EF_FOLD, EF_CRUSH, EF_RING, EF_TILT, EF_TAPE, EF_SAMPLER, EF_LOFI, EF_TREMOLO,
-       EF_PHASER, EF_UNIVIBE, EF_CHORUS, EF_JUNO, EF_AUTOWAH, EF_DELAY, EF_RUMBLE, EF_REVERB, NEF };
-enum { EFG_NONE, EFG_DIRT, EFG_COLOR, EFG_MOVE, EFG_SPACE, NEFG };   /* the groups (PRESETS steps through them) */
+       EF_PHASER, EF_UNIVIBE, EF_CHORUS, EF_JUNO, EF_AUTOWAH, EF_DELAY, EF_RUMBLE, EF_REVERB, EF_GATE, NEF };
+enum { EFG_NONE, EFG_DIRT, EFG_COLOR, EFG_MOVE, EFG_SPACE, EFG_RHYTHM, NEFG };   /* the groups (PRESETS steps through them) */
 extern const char *const EFG_NAME[NEFG];
 /* how a knob's value reads: 00..99, a percentage, bipolar (64 = 0), the LFO's rate (synced divisions, then Hz), one of
  * a list (efx_list_name), the delay's time (a division of the tempo), a ratio (ring's) */
@@ -277,6 +277,15 @@ typedef union {
 } efx_ins_t;
 void efx_insert(int ef, efx_ins_t *st, float *ph, int16_t *mem, int nb, const float *kn, const uint8_t *xt, int mix, float rate,
                 float bpm, const float *in, float *bl, float *br, uint32_t n);
+/* the gate (EF_GATE): its patterns' names, and pattern pat's 16 levels (0..255) with vary (0..127) taking steps away */
+#define EFX_NGATE 24
+/* the song's place in sixteenths as the stretch being rendered begins: the engine's, set before either core starts on it
+ * (the voices' slots, then the master's: both done before the next stretch's). It counts round at EFX_SONG: whole rounds
+ * of every rate's 16 steps */
+#define EFX_SONG 384
+extern volatile float efx_song;
+extern const char *const EFX_GATE_N[EFX_NGATE];
+void efx_gate_levels(int pat, int vary, uint8_t lv[16]);
 /* the dirt and the color (efx_char_stage: drive, fold, crush, ring, tilt, tape, sampler), against the rest (efx_insert) */
 static inline int efx_is_char(int ef) { return ef == EF_DRIVE || (ef >= EF_FOLD && ef <= EF_SAMPLER); }
 /* a track's slot (synth.c, its bus; a kit's too): this block's effect, knobs, mix and extras, its states */

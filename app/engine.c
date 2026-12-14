@@ -1780,6 +1780,27 @@ static void riser_run(float *l, float *r, float *snd, uint32_t n)
     rs.rnd = rnd;
 }
 
+/* the song's place, sixteenths (the gate: dsp/efx.h EFX_SONG), as the block begins and a frame on. The sequencer's while
+ * it plays on its own clock (a block ahead with la_ok); else it runs on at the tempo, stepped right at each sixteenth of
+ * a clock followed */
+static float song_now, song_inc;
+static void song_place(uint32_t n)
+{
+    static float next;
+    static uint32_t tick;
+    float six = seq_song_six(&seq, EFX_SONG);
+    song_inc = seq_tempo(&seq) * (1.0f / (15.0f * 44100.0f));
+    if (six >= 0.0f)
+        six -= la_ok ? (float)n * song_inc : 0.0f;
+    else if (seq.playing && seq.ext && seq.step_tick != tick)
+        six = (float)((seq.step_tick - 1u) % EFX_SONG);
+    else
+        six = next;
+    tick = seq.step_tick;
+    song_now = six < 0.0f ? six + (float)EFX_SONG : six;
+    next = song_now + (float)n * song_inc;
+    next -= next >= (float)EFX_SONG ? (float)EFX_SONG : 0.0f;
+}
 static void render_sub(uint32_t n, uint32_t at)
 {
     uint32_t arg = n & 0xFFu, pt, ps;
@@ -1794,6 +1815,7 @@ static void render_sub(uint32_t n, uint32_t at)
     zerof(s1, n);
     zerof(s2, n);
     perf_tick(n);
+    efx_song = song_now + (float)at * song_inc;
 #if TRK_TAP
     tap_set(n, at);                                       /* the USB audio input's tracks: this stretch's sinks */
 #endif
@@ -2085,6 +2107,7 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
         la_play(0, &la_i);
         PROF_ADD(PR_SEQ, pt);
     }
+    song_place(n);
     while (done < n) {
         uint32_t k;
         if (la_ok)                                        /* to the next queued frame (the sequencer's next stretch) */

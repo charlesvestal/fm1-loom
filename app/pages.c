@@ -7533,7 +7533,7 @@ static void draw_slot(int pg)
                                            "a lofi sampler's grit", "the level rising and falling",
                                            "sweeping notches", "a throbbing vintage phase", "two voices swaying apart",
                                            "the Juno's chorus", "a filter your playing opens", "echoes in time with the tempo",
-                                           "a low, dark tail that ducks", ""};   /* (the reverb: its type) */
+                                           "a low, dark tail that ducks", "", "steps cut out in time"};   /* (the reverb: its type) */
     uint8_t mp[NTP], ms[NTP];
     int trk, q;
     const uint8_t *p = slot_vals(pg, mp, &trk, &q);
@@ -7671,6 +7671,15 @@ static void draw_slot(int pg)
             float a = mix * du * du * fm_exp2f(-9.966f * tt / rt) * (float)(hh / 2 - 6), wv = fm_sin_turns(tt * cyc);
             pen_to(&pt, (float)(x0 + i), (float)cy - a * wv, K_NOW);
             pen_to(&pb, (float)(x0 + i), (float)cy + a * wv * 0.6f, K_FAINT);
+        }
+    } else if (ef == EF_GATE) {                      /* its 16 steps, each its open part as high as it lets through */
+        uint8_t lv[16];
+        efx_gate_levels(p[TP_SLOT[q][SL_K1]], p[TP_SLOT[q][SL_X1]], lv);
+        for (int32_t i = 0; i < 16; i++) {
+            const float hi = (float)(hh - 8);
+            const int32_t sh = (int32_t)((1.0f - mix) * hi), op = (int32_t)((1.0f - mix + mix * (float)lv[i] / 255.0f) * hi);
+            cv_rect(x0 + 2 + i * 6, y0 + hh - 4 - sh, 5, sh + 1, K_LINE);
+            cv_rect(x0 + 2 + i * 6, y0 + hh - 4 - op, 1 + (int32_t)(k2 * 4.0f + 0.5f), op, i & 3 ? K_DIM : K_NOW);
         }
     } else if (ef == EF_LOFI) {                      /* a sine held in steps, the rate's */
         const int32_t st = 4 + (int32_t)((1.0f - k0) * 12.0f);

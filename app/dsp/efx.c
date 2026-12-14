@@ -15,15 +15,15 @@
 #endif
 
 /* ------------------------------------------------------------ the catalog --- */
-const char *const EFG_NAME[NEFG] = {"", "dirt", "color", "movement", "space"};
+const char *const EFG_NAME[NEFG] = {"", "dirt", "color", "movement", "space", "rhythm"};
 /* the knobs' names, by number (efx_info_t word) */
 enum { W_NONE, W_AMOUNT, W_TONE, W_DISTORT, W_FILTER, W_LEVEL, W_BIAS, W_WHICH, W_DEPTH, W_RATIO, W_PIVOT, W_TILT, W_RATE,
        W_BITS, W_SMOOTH, W_WIDTH, W_PAN, W_FREQ, W_FEEDBACK, W_VIBRATO, W_MODE, W_SENSE, W_RESO, W_DECAY, W_TIME,
-       W_REPEATS, W_FINE, W_WOBBLE, W_SMEAR, W_SIZE, W_DAMP, W_TYPE, NW };
+       W_REPEATS, W_FINE, W_WOBBLE, W_SMEAR, W_SIZE, W_DAMP, W_TYPE, W_PATTERN, W_LENGTH, W_VARY, W_SWING, NW };
 static const char *const WORD[NW] = {"-", "amount", "tone", "distort", "filter", "level", "bias", "bits/rate", "depth", "ratio",
                                      "pivot", "tilt", "rate", "bits", "smooth", "width", "pan", "freq", "feedback",
                                      "vibrato", "mode", "sense", "reso", "decay", "time", "repeats", "fine", "wobble",
-                                     "smear", "size", "damp", "type"};
+                                     "smear", "size", "damp", "type", "pattern", "length", "vary", "swing"};
 #define KN(a, b, c) {W_##a, W_##b, W_##c
 #define XS(a, b, c, d) W_##a, W_##b, W_##c, W_##d}
 const efx_info_t EFX[NEF] = {
@@ -65,6 +65,8 @@ const efx_info_t EFX[NEF] = {
     {"reverb", EFG_SPACE, 0, KN(SIZE, DECAY, TONE), XS(TYPE, DAMP, NONE, NONE), {64, 64, 56}, {EK_NN, EK_NN, EK_BIP},
      {RV_LUSH_S, 48, 0, 0}},                 /* (lush S at its defaults: a reverb picked, 2026-11-27; the plate's
                                               * until then, 100 40 44, damp 72) */
+    {"gate", EFG_RHYTHM, 0, KN(PATTERN, RATE, LENGTH), XS(VARY, SMOOTH, SWING, NONE), {1, 45, 114},
+     {EK_LIST, EK_DIV, EK_PCT}, {0, 19, 0, 0}},   /* (trance, 1/16, 90 % open; 1 ms) */
 };
 #undef KN
 #undef XS
@@ -92,6 +94,8 @@ float efx_lfo_hz(int v, float bpm)
 const char *efx_list_name(int ef, int k, int v)
 {
     static const char *const JUNO_MODE[3] = {"I", "II", "I+II"};
+    if (ef == EF_GATE && k == 0)
+        return EFX_GATE_N[(v < 0 ? 0 : v) % EFX_NGATE];
     return ef == EF_JUNO && k == 0 ? JUNO_MODE[(v < 0 ? 0 : v) % 3] : "";
 }
 
@@ -1829,6 +1833,45 @@ __attribute__((noinline)) float efx_op_coef(float hz) { return 1.0f - fm_expf(-F
 #define RB_P 0
 static const int16_t RB_AA[2] = {8, 8 + 89}, RB_AL[2] = {89, 137};
 static const int16_t RB_LEN[4] = {293, 359, 431, 503}, RB_L[4] = {234, 234 + 293, 234 + 652, 234 + 1083};
+/* the gate: Open-XY's Trance Gate (MIT, after NuSaw's): 16 steps, each a level, locked to the song (efx_song).
+ * Two steps a byte, the first low: GT_LV's numbers */
+static const uint8_t GT_LV[13] = {0, 64, 72, 84, 96, 120, 128, 153, 160, 189, 192, 204, 255};
+static const uint8_t GT_PAT[EFX_NGATE][8] = {
+    {0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC}, {0xCC, 0x39, 0xCC, 0x2C, 0xCC, 0x5C, 0xCC, 0x4C},
+    {0x0C, 0xBB, 0xC0, 0xB0, 0x0C, 0xBB, 0xC0, 0x07}, {0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C},
+    {0x00, 0x0C, 0x00, 0x0C, 0x00, 0x0C, 0x00, 0x0C}, {0xC0, 0xC0, 0xC0, 0xC0, 0xC0, 0xC0, 0xC0, 0xC0},
+    {0xCC, 0x00, 0xCC, 0x00, 0xCC, 0x00, 0xCC, 0x00}, {0x0C, 0xC0, 0x00, 0x0C, 0x0C, 0xC0, 0x00, 0x0C},
+    {0x0C, 0xC0, 0x00, 0x0C, 0xC0, 0x00, 0x0C, 0x00}, {0xCC, 0xC0, 0x0C, 0xCC, 0xC0, 0x0C, 0xCC, 0x00},
+    {0xCC, 0xCC, 0x00, 0x00, 0xCC, 0xCC, 0x00, 0x00}, {0x0C, 0x00, 0x0C, 0x00, 0x0C, 0x00, 0x0C, 0x00},
+    {0x0C, 0xCC, 0x0C, 0xCC, 0x0C, 0xCC, 0x0C, 0xCC}, {0xCC, 0xC0, 0xCC, 0xC0, 0xCC, 0xC0, 0xCC, 0xC0},
+    {0x0C, 0x00, 0x0C, 0x00, 0x0C, 0x00, 0xCC, 0xCC}, {0x0C, 0x00, 0x0C, 0x0C, 0xCC, 0x0C, 0xCC, 0xCC},
+    {0x4C, 0x48, 0x4C, 0x48, 0x4C, 0x48, 0x4C, 0x48}, {0x6C, 0x66, 0x6C, 0x66, 0x6C, 0x66, 0x6C, 0x66},
+    {0x0C, 0xC0, 0x00, 0x0C, 0xC0, 0xC0, 0x00, 0x0C}, {0x60, 0xCC, 0x60, 0xCC, 0x60, 0xCC, 0x60, 0xCC},
+    {0x00, 0x00, 0xCC, 0xCC, 0x00, 0x00, 0xCC, 0xCC}, {0x0C, 0x0C, 0x0C, 0x00, 0x0C, 0x0C, 0x0C, 0x00},
+    {0x61, 0xCA, 0x61, 0xCA, 0x61, 0xCA, 0x61, 0xCA}, {0xAC, 0x16, 0xAC, 0x16, 0xAC, 0x16, 0xAC, 0x16}};
+const char *const EFX_GATE_N[EFX_NGATE] = {"all", "trance", "chord", "hard", "offbeat", "odd 16s", "2 on 2", "3-3-2", "3-3-3-4", "dotted", "half", "quarter", "gallop", "gallop 2", "stutter", "build", "ghosts", "accent", "sync", "pump", "back", "skip", "ramp", "fall"};
+volatile float efx_song;
+/* vary: the open steps give way in an order of the pattern's own, the downbeat last, each to half and then to nothing */
+void efx_gate_levels(int pat, int vary, uint8_t lv[16])
+{
+    uint32_t key[16];
+    int open = 0, k;
+    pat = pat < 0 || pat >= EFX_NGATE ? 0 : pat;
+    for (int i = 0; i < 16; i++) {
+        uint32_t h = (uint32_t)(pat * 16 + i + 1) * 2654435761u;
+        lv[i] = GT_LV[GT_PAT[pat][i >> 1] >> (i & 1) * 4 & 15];
+        h = (h ^ h >> 15) * 2246822519u;
+        key[i] = !lv[i] ? 0xFFFFFFFFu : !i ? 0xFFFFFFFEu : (h ^ h >> 13) & 0x7FFFFFFFu;
+        open += lv[i] != 0;
+    }
+    for (k = vary * open * 2 / 127; k > 0; k -= 2) {
+        int at = 0;
+        for (int i = 1; i < 16; i++)
+            at = key[i] < key[at] ? i : at;
+        key[at] = 0xFFFFFFFFu;
+        lv[at] = k > 1 ? 0 : lv[at] >> 1;
+    }
+}
 static const float UV_R[4] = {1.0f, 0.068f, 0.032f, 3.19f};   /* the univibe's stages: its four caps' ratios */
 /* rumble's RT60: 0.6 .. 8 s */
 __attribute__((noinline)) float efx_rumble_secs(float k) { return 0.6f * fm_exp2f(k * (3.7f / 127.0f)); }
@@ -2291,6 +2334,44 @@ static __attribute__((noinline)) void ins_one(int ef, efx_ins_t *st, float *php,
         z[15] = fm_flush(hb);
         break;
     }
+    case EF_GATE: {                              /* z[0] its gain, z[1] the song's place (efx_slot_run), z[2] 1 running,
+                                                  * z[3] what the levels in z[8..11] are of */
+        uint8_t *lv = (uint8_t *)&z[8];
+        const float key = (float)((int)kn[0] << 7 | xt[0]) + 1.0f, div = DL_DIV[fx_delay_div((int)kn[1])];
+        const float inc = bpm * (INV_SR / 15.0f) / div;   /* (steps a frame) */
+        const float even = 1.0f + (float)xt[2] * (0.5f / 127.0f), open = k2;   /* (swing: the even steps longer, the odd
+                                                  * ones as much shorter) */
+        const float sm = (float)xt[1] * (1.0f / 127.0f), c = efx_op_coef(1.0f / (FM_TWO_PI * (0.0004f + 0.03f * sm * sm)));
+        float p = z[1] / div, g = z[2] != 0.0f ? z[0] : 1.0f;
+        int st;
+        if (z[3] != key)
+            efx_gate_levels((int)kn[0], xt[0], lv);
+        z[2] = 1.0f, z[3] = key;
+        z[1] += inc * div * (float)n;
+        p -= 16.0f * fm_floorf(p * (1.0f / 16.0f));
+        st = (int)p & 14;
+        p -= (float)st;                          /* (its place in the pair of steps: 0..2) */
+        for (uint32_t i = 0; i < n; ) {          /* a step's open part, or its shut part, at a time */
+            const int odd = p >= even;
+            const float from = odd ? even : 0.0f, len = odd ? 2.0f - even : even, shut = from + len * open;
+            const int on = p < shut;
+            const float to = on ? (float)lv[st + odd] * (1.0f / 255.0f) : 0.0f, end = on ? shut : from + len;
+            uint32_t k = (uint32_t)((end - p) / inc) + 1u;
+            k = k > n - i ? n - i : k;
+            p += (float)k * inc;
+            for (; k; k--, i++) {
+                g += c * (to - g);
+                bl[i] *= g;
+                br[i] *= g;
+            }
+            if (p >= 2.0f) {
+                p -= 2.0f;
+                st = (st + 2) & 15;
+            }
+        }
+        z[0] = fm_flush(g);
+        break;
+    }
     case EF_DELAY: case EF_REVERB:
         if (mem)
             big_run(ef, st, mem, nb, kn, xt, mix, bpm, bl, br, n);
@@ -2532,6 +2613,8 @@ void efx_slot_run(efx_slot_t *sl, int both, float bpm, const float *in, int16_t 
         }
         return;
     }
+    if (ef == EF_GATE)
+        sl->u.in.z[1] = efx_song;
     if (grown && !sl->fo)                        /* (running again: done) */
         sl->mmd &= ~EFX_GROWN;
     if (sl->fo || sl->gm != (float)sl->mix || sl->g[0] != sl->k[0] || sl->g[1] != sl->k[1] || sl->g[2] != sl->k[2]) {

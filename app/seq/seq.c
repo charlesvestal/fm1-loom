@@ -1991,6 +1991,14 @@ static int ext_tps(const seq_t *s, int t)   /* external clock ticks a step of tr
 static void ext_arm(seq_t *s, int t) { s->t[t].ext_ticks = (uint8_t)(ext_tps(s, t) - 1); }   /* the next tick fires */
 
 /* now, in half-sixteenths since the start, Q8: the clock every track's phase is counted on */
+float seq_song_six(const seq_t *s, uint32_t round)
+{
+    float p;
+    if (!s->playing || s->ext || s->count_in || s->six_to_next == NEVER)
+        return -1.0f;
+    p = (float)(s->step_tick % round) - (float)s->six_to_next / (float)six_q8(s);   /* (step_tick: the next one's) */
+    return p < 0.0f ? p + (float)round : p;
+}
 static uint32_t now_h8(const seq_t *s)
 {
     uint32_t six = six_q8(s) >> 9, frac = 0;            /* (six: samples a 1/512 of a sixteenth, Q8) */

@@ -126,7 +126,7 @@ static const char *const AMPP_N[4] = {"volume", "pitch", "pan", "insert 1"};
 static const char *const OCT_N[5] = {"-2", "-1", "0", "+1", "+2"};
 static const char *const EF_N[NEF] = {"off", "drive", "rat", "fold", "crush", "ring", "tilt", "tape", "sampler", "lofi",
                                      "tremolo", "phaser", "univibe", "chorus", "juno", "autowah", "delay", "rumble",
-                                     "reverb"};   /* (dsp/efx.c EFX[]'s names: synth_test checks they agree) */
+                                     "reverb", "gate"};   /* (dsp/efx.c EFX[]'s names: synth_test checks they agree) */
 static const char *const SMODE_N[NSM] = {"one-shot", "loop", "reverse", "ping-pong"};
 static const char *const SLICES_N[SL_NCOUNT] = {"4", "8", "16", "32", "custom"};
 static const char *const DFTYPE_N[NDF] = {"off", "lp", "hp", "bp"};
@@ -6496,7 +6496,7 @@ static const tp_info_t *slot_info(const uint8_t *par, int q, int j)
         i->def = EFX[ef].def[k];
         i->kind = KIND[EFX[ef].kind[k]];
         if (EFX[ef].kind[k] == EK_LIST)
-            i->hi = 2, i->names = JUNO_N;
+            i->hi = ef == EF_GATE ? EFX_NGATE - 1 : 2, i->names = ef == EF_GATE ? EFX_GATE_N : JUNO_N;
     } else {
         i->def = EFX[ef].xdef[k - 3];
         i->kind = PK_NN;
@@ -7151,7 +7151,7 @@ void tp_text_par(int p, int v, const uint8_t *par, char *num, char *unit)
             return;
         }
     }
-    if (q >= 0 && j == SL_K1 && ef == EF_DELAY) {   /* a division of the tempo: 1/8, 1/8T, 1/8D */
+    if (q >= 0 && ((j == SL_K1 && ef == EF_DELAY) || (j == SL_K2 && ef == EF_GATE))) {   /* a division of the tempo: 1/8, 1/8T, 1/8D */
         int d = fx_delay_div(v);
         char *e = put_i(put_s(num, "1/"), FX_DL_NOTE[d]);
         if (FX_DL_MARK[d])
