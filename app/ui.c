@@ -2206,6 +2206,38 @@ static void tk_predict(void)
         tk_route[k] = key_plays(k, &t, &n) ? TK_PACK(t, n) : 0;
     }
 }
+/* Mix's keys, on Mix or with GLO held: 1 when k is one of them (FX I and II's, and the track picked, on Mix alone) */
+static int mix_key(int k, int b, int w)
+{
+    static const uint8_t T[11] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_FX1, AUX_FX2, 0xFF};
+    const int on_mix = ui.page == P_MIX, kh = mix_kit_hold();
+    if (b >= 0) {
+        if (T[b] == 0xFF || (!on_mix && T[b] >= NTRK))
+            return on_mix;
+        ui.kmode[k] = KM_SOLO;                   /* a tap mutes its audio, a hold solos it (holds()); FX I and II:
+                                                  * picked only (no mute) */
+        ui.knote[k] = T[b];
+        if (on_mix)
+            track_select(T[b]);
+        if (T[b] < NTRK && (ui.btn >> B_SEL & 1u)) {   /* SEL held: wet only (again: on), at once */
+            ui.kmode[k] = KM_IDLE;
+            ui.solo_tap_trk = 0xFF;
+            mix_put(T[b], proj.mixm[T[b]] == MIX_WET ? MIX_ON : MIX_WET);
+            mix_say(T[b]);
+        }
+        return 1;
+    }
+    if (w >= 0 && kh >= 0) {                     /* a kit's black key held: white keys 1-11 its keys' audio */
+        const int t = ui.knote[kh] & 0x7F;
+        ui.knote[kh] |= 0x80;                    /* (its release then leaves the track as it is, and no solo) */
+        if ((ui.solo & ~ui.solo_lat) >> t & 1u)
+            ui.solo &= (uint16_t)~(1u << t);
+        if (w < NDRUM)
+            mix_sound(t, w);
+        return 1;
+    }
+    return 0;
+}
 static void key_down(int k)
 {
     int trk = sel_trk(), w = ordinal(WHITE_K, 16, k), b = ordinal(BLACK_K, 11, k), p = ui.page;
@@ -2228,14 +2260,8 @@ static void key_down(int k)
     }
     if (home_held())                             /* (HOME shifts the knobs and buttons, not the keys) */
         return;
-    if (glo_mutes() && b >= 0 && b < NTRK) {     /* GLO held: black keys 1-8 mute at the mixer, as on Mix, the page and
-                                                  * the track kept (#71; on Mix its own keys, which solo too) */
-        ui.kmode[k] = KM_IDLE;
-        ui.solo_tap_trk = 0xFF;
-        mix_put(b, proj.mixm[b] == MIX_ON ? MIX_MUTE : MIX_ON);
-        mix_say(b);
+    if (glo_mutes() && mix_key(k, b, w))         /* GLO held: Mix's keys from any page, the page and the track kept (#71) */
         return;
-    }
     if (p == P_GLFO && w >= 0 && w < NDRUM + 1) {   /* the shared LFO on a kit: white keys 1-11 its sound, 12 every one */
         set_tp(AUX_BRAIN, TP_P1, w == NDRUM ? 0 : w + 1);
         say("KIT SOUND", w == NDRUM ? "all" : DL_SOUND_NAME[w]);
@@ -2427,32 +2453,8 @@ static void key_down(int k)
         return;
     }
     if (p == P_MIX) {
-        int kh = mix_kit_hold();
-        if (b >= 0) {
-            static const uint8_t T[11] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_FX1, AUX_FX2, 0xFF};
-            if (T[b] == 0xFF)
-                return;
-            ui.kmode[k] = KM_SOLO;               /* a tap mutes its audio, a hold solos it (holds()); FX I and II:
-                                                  * picked only (no mute) */
-            ui.knote[k] = T[b];
-            track_select(T[b]);
-            if (T[b] < NTRK && (ui.btn >> B_SEL & 1u)) {   /* SEL held: wet only (again: on), at once */
-                ui.kmode[k] = KM_IDLE;
-                ui.solo_tap_trk = 0xFF;
-                mix_put(T[b], proj.mixm[T[b]] == MIX_WET ? MIX_ON : MIX_WET);
-                mix_say(T[b]);
-            }
+        if (mix_key(k, b, w))
             return;
-        }
-        if (w >= 0 && kh >= 0) {                 /* a kit's black key held: white keys 1-11 its keys' audio */
-            const int t = ui.knote[kh] & 0x7F;
-            ui.knote[kh] |= 0x80;                /* (its release then leaves the track as it is, and no solo) */
-            if ((ui.solo & ~ui.solo_lat) >> t & 1u)
-                ui.solo &= (uint16_t)~(1u << t);
-            if (w < NDRUM)
-                mix_sound(t, w);
-            return;
-        }
         keyboard_down(k);                        /* (the white keys play: the keys play wherever a page gives them no
                                                   * job of their own) */
         return;
@@ -6362,6 +6364,13 @@ static void leds(void)
             for (i = 0; i < 11; i++)
                 k &= ~(1u << BLACK_K[i]), mid &= ~(1u << BLACK_K[i]), dim &= ~(1u << BLACK_K[i]);
             mixk = 1;
+            if (mix_kit_hold() >= 0) {           /* a kit's held: its keys heard */
+                for (i = 0; i < 16; i++)
+                    k &= ~(1u << WHITE_K[i]), mid &= ~(1u << WHITE_K[i]), dim &= ~(1u << WHITE_K[i]);
+                for (i = 0; i < NDRUM; i++)
+                    if (!(mix_keys(ui.knote[mix_kit_hold()] & 0x7F) >> i & 1))
+                        k |= 1u << WHITE_K[i];
+            }
         }
         if (mixk && !(ui.page == P_MIX && mix_kit_hold() >= 0)) {   /* Mix's black keys: T1-T8 off muted at the mixer (or
                                                   * out of a solo), dim wet only, full the selected, mid the rest; on

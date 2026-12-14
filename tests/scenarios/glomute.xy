@@ -79,3 +79,28 @@ expect mix3 0
 release GLO
 wait 100
 expect page Steps
+# a kit's black key held (T1) with GLO: white keys mute its sounds, the track itself as it was; the page stays
+tap ENV
+wait 100
+press GLO
+wait 100
+key b0 down
+wait 300
+leds
+tapkey w1
+wait 100
+said MUTED snare
+leds
+key b0 up
+wait 100
+expect mix1 0
+# one held solos its track until it is let go
+key b3 down
+wait 900
+expect amute 247
+key b3 up
+wait 100
+expect amute 0
+release GLO
+wait 100
+expect page Envelope
