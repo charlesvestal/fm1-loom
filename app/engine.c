@@ -222,7 +222,7 @@ void engine_load(uint32_t pct)
     guard_frames = 0;
     /* (the note-start check, synth.c find_voice: the last block's load without its look-ahead run, which was the
      * next block's sequencing: else a block before a section change, carrying it, has the chord's notes steal) */
-    synth_load_hint(SY, pct > la_pct ? pct - la_pct : 0u);
+    synth_load_hint(SY, pct > la_pct ? pct - la_pct : 0u, plat_bta_streams());
     if (pct > ACID_LITE_ON) {
         if (!acid_lite)
             eng_acid_lite_count++;

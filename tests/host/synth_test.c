@@ -3168,6 +3168,7 @@ static void mod_env_test(void)
     reset();
 }
 
+static uint32_t fake_clock(void) { static uint32_t t; return t += 500u; }   /* (a render takes 500 ticks) */
 int main(void)
 {
     breaks_attach();                             /* the breaks installed, as a player has them */
@@ -3758,6 +3759,25 @@ int main(void)
         }
         reset();
     }
+    synth_clock = fake_clock;
+    for (k = 0; k < 3; k++) {                        /* the load check: at 88 % a new note takes a tail while Bluetooth plays only */
+        uint32_t was;
+        reset();
+        synth_note_on(S, 0, 50, 100, 0, 500);
+        for (b = 0; b < 40; b++) {
+            synth_vinfo[0] = 0;                      /* (as the engine does each block) */
+            block(N, &finite);
+        }
+        synth_all_off(S, 0);
+        block(N, &finite);
+        was = synth_load_steals;
+        synth_load_hint(S, k == 2 ? 60u : 88u, k != 0);
+        synth_note_on(S, 0, 57, 100, 0, 501);
+        check(k == 0 ? "88 % on the FM-1's own output: the tail stays" : k == 1 ? "88 % with Bluetooth: the tail makes room"
+                     : "60 % with Bluetooth: the tail stays", (synth_load_steals != was) == (k == 1));
+    }
+    synth_clock = 0;
+    reset();
     synth_limit(S, 4);
     synth_all_off(S, -1);
     for (b = 0; b < 400 && synth_sounding(S, 0, NVOICE); b++)

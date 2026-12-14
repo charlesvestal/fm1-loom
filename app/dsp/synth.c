@@ -3878,10 +3878,18 @@ static void acid_reserve(synth_t *s, int vi, int trk)   /* the slot for an acid 
  * that would take it past LOAD_ADMIT % takes the quietest release tail instead (find_voice). The overload guard
  * (engine.c) only sees a block once it has overrun: a chord change's new voices could. 80 until 2026-12-14, set when one
  * block over 100 % was a dropout (pop's chord change, 2026-11-14); since then the render runs a block ahead
- * (audio_ahead), and at 80 a song averaging 81 % lost ~25 tails a second */
+ * (audio_ahead), and at 80 a song averaging 81 % lost ~25 tails a second. While Bluetooth audio plays it stays 80: its
+ * encoder and radio take their share, and at 92 the song missed 129 blocks a minute (made up later: fm1-base
+ * bt_catch.c) against 39, and the screen stood still longer */
 #define LOAD_ADMIT 92.0f
+#define LOAD_ADMIT_BT 80.0f
+static float load_admit = LOAD_ADMIT;
 #define LOAD_SHARE 0.6f
-void synth_load_hint(synth_t *s, uint32_t pct) { s->load_pred = (float)pct; }
+void synth_load_hint(synth_t *s, uint32_t pct, int bt)
+{
+    s->load_pred = (float)pct;
+    load_admit = bt ? LOAD_ADMIT_BT : LOAD_ADMIT;
+}
 static float load_add(const synth_t *s, int trk)
 {
     return s->t[trk].cost_m * (100.0f / 544.0f) * LOAD_SHARE;   /* (ticks a frame; 544 a frame's budget) */
@@ -3961,7 +3969,7 @@ static int find_voice(synth_t *s, int trk)
     /* a free voice, unless the load check says over and a release tail can make room (a held note is never cut for
      * the load); else the quietest tail, as a full pool does */
     add = load_add(s, trk);
-    over = free >= 0 && best >= 0 && add > 0.0f && s->load_pred > 0.0f && s->load_pred + add > LOAD_ADMIT;
+    over = free >= 0 && best >= 0 && add > 0.0f && s->load_pred > 0.0f && s->load_pred + add > load_admit;
     if (free >= 0 && !over) {
         s->load_pred += add;
         return free;
