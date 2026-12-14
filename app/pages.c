@@ -3874,9 +3874,11 @@ static void list_mod_target(int tg, int p, int ida)   /* TRACK, PAGE, KNOB of ta
         char tr[8 + 12 + NAME_LEN];
         char *e = s_cat(tr, tg == MODT_MST ? "master" : TRACK_NAME[tg]);
         if (tg < NTRK) {
-            e = s_cat(s_cat(e, " "), EG_NAME[proj.trk[tg].par[TP_ENGINE] % NENGINE]);
-            if (proj.trk[tg].name[0] && !s_eq(proj.trk[tg].name, EG_NAME[proj.trk[tg].par[TP_ENGINE] % NENGINE]))
-                s_cat(s_cat(e, " - "), proj.trk[tg].name);
+            const char *eg = EG_NAME[proj.trk[tg].par[TP_ENGINE] % NENGINE], *nm = proj.trk[tg].name;
+            const int own = nm[0] && !s_eq(nm, eg);
+            e = s_cat(s_cat(e, " "), LARGE && own ? nm : eg);   /* (large type: room for the sound's name alone) */
+            if (own && !LARGE)
+                s_cat(s_cat(e, " - "), nm);
         }
         list_add(ACTION_NAME[ida], tr, LK_PICK, ida);
     }

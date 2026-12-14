@@ -3652,8 +3652,9 @@ static int track_voices(const synth_t *s, int trk)
 static int trk_light(const synth_t *s, int trk)
 {
     switch (P(s, trk, TP_ENGINE)) {
-    case EG_KNIT: return P(s, trk, TP_E3) <= 2 && !P(s, trk, TP_KSYNC) && !P(s, trk, TP_KSWEEP) && !P(s, trk, TP_KCROSS);
-    case EG_RAYON: return !P(s, trk, TP_ROPS);
+    case EG_KNIT: return P(s, trk, TP_E3) <= 2 && !P2(s, trk, TP_KSYNC) && !P2(s, trk, TP_KSWEEP) &&
+                         !P2(s, trk, TP_KCROSS);
+    case EG_RAYON: return !P2(s, trk, TP_ROPS);
     case EG_JACQUARD: case EG_BELLOWS: return 1;
     default: return 0;
     }

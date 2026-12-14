@@ -3741,6 +3741,21 @@ int main(void)
                      synth_voices_used(S));
             check(what, synth_voices_used(S) == C[c].want);
         }
+        for (c = 0; c < 4; c++) {                    /* sync, sweep, cross and rayon's ops make a sound an ordinary one */
+            static const uint16_t K[4] = {TP_KSYNC, TP_KSWEEP, TP_KCROSS, TP_ROPS};
+            reset();
+            if (c == 3)
+                sound_default(par[0], EG_RAYON);
+            else
+                par[0][TP_E3] = 1;
+            par[0][K[c]] = 1;
+            for (k = 0; k < 16; k++) {
+                synth_note_on(S, 0, 40 + k, 100, 0, (uint32_t)(400 + k));
+                for (b = 0; b < 4; b++)
+                    block(N, &finite);
+            }
+            check(c == 3 ? "rayon with its ops: six voices" : "knit with sync, sweep or cross: six voices", synth_voices_used(S) == 6);
+        }
         reset();
     }
     synth_limit(S, 4);

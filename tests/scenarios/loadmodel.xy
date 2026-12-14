@@ -2,6 +2,8 @@
 # preset_prof.py --scenario from preset_prof.csv): each preset on T2 of a new project, its chord held
 # (preset_prof.py CHORD), the model's mean within 6 points of the FM-1's. The guard sees no load here (load
 # 0): the model alone.
+# (the x8 chords of the light sounds, knit, rayon, bellows and jacquard: eight voices since 2026-12-14, the FM-1 measured
+# with six; the range moved by the model's two voices, 7 points)
 wait 300
 load 0
 # knit (knit): x1 18 / x4 23 / x8 26
@@ -39,9 +41,9 @@ play 2 76 on 100
 play 2 79 on 100
 wait 300
 meter 1500
-expect voices 6
-expect model_avg >19
-expect model_avg <32
+expect voices 8
+expect model_avg >26
+expect model_avg <39
 play 2 48 off
 play 2 55 off
 play 2 60 off
@@ -180,9 +182,9 @@ play 2 76 on 100
 play 2 79 on 100
 wait 300
 meter 1500
-expect voices 6
-expect model_avg >34
-expect model_avg <47
+expect voices 8
+expect model_avg >41
+expect model_avg <54
 play 2 48 off
 play 2 55 off
 play 2 60 off
@@ -227,9 +229,9 @@ play 2 76 on 100
 play 2 79 on 100
 wait 300
 meter 1500
-expect voices 6
-expect model_avg >34
-expect model_avg <47
+expect voices 8
+expect model_avg >41
+expect model_avg <54
 play 2 48 off
 play 2 55 off
 play 2 60 off
@@ -274,9 +276,9 @@ play 2 76 on 100
 play 2 79 on 100
 wait 300
 meter 1500
-expect voices 6
-expect model_avg >32
-expect model_avg <45
+expect voices 8
+expect model_avg >39
+expect model_avg <52
 play 2 48 off
 play 2 55 off
 play 2 60 off
@@ -415,9 +417,9 @@ play 2 76 on 100
 play 2 79 on 100
 wait 300
 meter 1500
-expect voices 6
-expect model_avg >17
-expect model_avg <30
+expect voices 8
+expect model_avg >24
+expect model_avg <37
 play 2 48 off
 play 2 55 off
 play 2 60 off

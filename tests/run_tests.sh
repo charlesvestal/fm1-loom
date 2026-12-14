@@ -144,6 +144,7 @@ run layout-sweep $B/host/loom_host build/gen/layout_sweep.xy "$B/scenarios/layou
 # the same in large type (Setup > SEL > LARGE TYPE): the script turns it on first, and checks that it is on
 in_large() {
     "$PY" -c "import sys; s = open(sys.argv[1]).read(); assert 'wait 300\\n' in s, 'no wait 300'
+s = s.replace('T2 acid - acid line', 'T2 acid line')    # (modtrack: the sound's name alone in large type)
 open(sys.argv[2], 'w').write(s.replace('wait 300\\n', 'wait 300\\nexpect large 0\\nlarge 1\\nexpect large 1\\n', 1))" "$1" "$2"
 }
 in_large build/gen/layout_sweep.xy build/gen/layout_sweep_large.xy
