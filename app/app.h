@@ -58,6 +58,11 @@ enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPROJ * PROJ_NOB
  * project.c). The A/B pairs' copies move into the pool at the first boot (st_pool_boot); 0xAB000..0xC0FFF (22
  * sectors, 88 KB) are then free for the 909 samples' resource region */
 #define APP_STORE_POOL
+#ifndef FM1B_ERASE_SLICED
+#define FM1B_ERASE_SLICED 1                      /* flash erases in ~1 ms windows, the sound and the lights on between
+                                                  * them. One window each silenced the sound ~20 ms (the card's background
+                                                  * writes, 2026-12-07) and blinked the lights at an autosave (#14) */
+#endif
 #if FM1B_SD
 /* the card build (docs/card/STREAMING.md; tools/card_conf.py): the app area to 0xB3000, the resource region's 4
  * sectors after it, then the pool's 10 (0xB7000; 0xA1000 until 2026-12-07 evening, when the 909 cymbals moved to the
@@ -67,11 +72,6 @@ enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPROJ * PROJ_NOB
  * their numbers, so either build reads what the other left as what it is; what the standard build kept in
  * 0x97000..0x9EFFF is the card build's code (back up first: the installer asks) */
 #define LOOM_CARD 1
-#ifndef FM1B_ERASE_SLICED
-#define FM1B_ERASE_SLICED 1                      /* flash erases in ~1 ms windows, the sound on between them: the card's
-                                                  * background writes erase while it plays (one window each silenced the
-                                                  * sound ~20 ms, a gap every few hundred ms after a pick, 2026-12-07) */
-#endif
 #define APP_BACKUP_ELSEWHERE                     /* backup and restore: the projects not open are files on the card (lproj.c) */
 void lproj_mount(void);                          /* the card read: its projects (lproj.c) */
 void lproj_gone(void);                           /* the card gone: its projects out of reach */
