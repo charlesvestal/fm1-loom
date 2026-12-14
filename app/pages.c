@@ -453,7 +453,7 @@ static struct {
     uint8_t bt;                                      /* a Bluetooth list instead of the page's: 1 audio, 2 MIDI devices
                                                       * (BLUETOOTH's: HOME goes back there) */
     uint8_t sub;                                     /* the submenu open (SM_*), SM_TOP: the button's own list */
-    struct { const char *name; char val[24]; uint8_t kind, id, off; } row[LIST_ROWS];   /* off: shown dimmed, its
+    struct { const char *name; char val[28]; uint8_t kind, id, off; } row[LIST_ROWS];   /* off: shown dimmed, its
                                                       * place kept (PASTE before a copy); SEL says why */
 } lst LOOM_CR;
 /* the submenus: GLO's PROJECTS and SETTINGS (BLUETOOTH, MIDI, SCREEN, PLAYING; ADVANCED in a debug build) and a
@@ -3631,7 +3631,7 @@ static void list_add(const char *name, const char *val, int kind, int id)
     lst.row[lst.n].name = name;
     lst.row[lst.n].val[0] = 0;
     if (val)
-        for (int i = 0; i < 23 && val[i]; i++)
+        for (int i = 0; i < (int)sizeof lst.row[0].val - 1 && val[i]; i++)
             lst.row[lst.n].val[i] = val[i], lst.row[lst.n].val[i + 1] = 0;
     lst.row[lst.n].kind = (uint8_t)kind;
     lst.row[lst.n].id = (uint8_t)id;
@@ -3870,7 +3870,16 @@ static void list_mod_target(int tg, int p, int ida)   /* TRACK, PAGE, KNOB of ta
         mod_locate(tg, p, &pi, &pg);
     else if (ida == A_MOD_TRK)
         p = mod_pick_param(&pg);
-    list_add(ACTION_NAME[ida], tg == MODT_MST ? "master" : TRACK_NAME[tg], LK_PICK, ida);
+    {                                                /* "T5 jacquard - velvet": its engine and its sound */
+        char tr[8 + 12 + NAME_LEN];
+        char *e = s_cat(tr, tg == MODT_MST ? "master" : TRACK_NAME[tg]);
+        if (tg < NTRK) {
+            e = s_cat(s_cat(e, " "), EG_NAME[proj.trk[tg].par[TP_ENGINE] % NENGINE]);
+            if (proj.trk[tg].name[0] && !s_eq(proj.trk[tg].name, EG_NAME[proj.trk[tg].par[TP_ENGINE] % NENGINE]))
+                s_cat(s_cat(e, " - "), proj.trk[tg].name);
+        }
+        list_add(ACTION_NAME[ida], tr, LK_PICK, ida);
+    }
     list_add(ACTION_NAME[ida + 1], pg < 0 ? "-" : page_name_of(pg, tg == MODT_MST ? 0 : tg), LK_PICK, ida + 1);
     t[0] = 0;
     if (p >= 0)

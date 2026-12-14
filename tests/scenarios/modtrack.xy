@@ -40,7 +40,7 @@ wait 100
 rowval NO LANES YET = add one below
 row TRACK
 spin ALGO 1
-expect rowval TRACK T2
+rowval TRACK = T2 acid - acid line
 row PAGE
 turn ALGO 4
 expect rowval PAGE Filter
@@ -130,7 +130,7 @@ expect listopen 1
 expect modsel 1
 rowval lane 1, T2 cutoff = 
 rowval SHAPE = smooth
-rowval TARGET TRACK = T2
+rowval TARGET TRACK = T2 acid - acid line
 rowval TARGET PAGE = Filter
 rowval TARGET KNOB = cutoff
 row LANE 2
@@ -168,7 +168,7 @@ said TARGET master mix
 rowval TARGET PAGE = Master filter
 row TARGET TRACK
 spin ALGO 1
-rowval TARGET TRACK = T1
+rowval TARGET TRACK = T1 kit
 expect modlanes 1 2
 spin ALGO -1
 rowval TARGET TRACK = master
