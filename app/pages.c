@@ -2957,16 +2957,26 @@ static void page_tag(char *t)
     }
 }
 static void steps_head(int trk, char *nm, char *t);
+/* the pages SELECT turns now and the one shown, as the dots and the screen reader count them: the button's own (*n, *d as
+ * they come), a held step's two, its tricks' one, its locks' (the module's: ui.c input), REC's settings one */
+static void pages_now(int *n, int *d)
+{
+    if (ui.lockpg && PAGE_BTN[page_group(ui.lockpg - 1)].btn == B_FX)
+        *n = 3, *d = ui.lockpg - 1 - P_CHARACTER;    /* (the track's own: two inserts, its sends) */
+    else if (ui.lockpg)
+        *n = group_n(page_group(ui.lockpg - 1)), *d = grp_index(ui.lockpg - 1);
+    else if (step_held())
+        *n = 2, *d = ui.held_pg;
+    if (ui.trickpg || rec_settings())
+        *n = 1, *d = 0;
+}
 static void draw_tag(void)
 {
     char t[80], *v = t;
     int g = page_group(ui.page), n = group_n(g), d = grp_index(ui.page);
     int32_t r = 232, x, w;
     uint32_t h;
-    if (step_held())                                 /* (the held step's two pages) */
-        n = 2, d = ui.held_pg;
-    if (rec_settings())                              /* (REC held: its four knobs alone) */
-        n = 1;
+    pages_now(&n, &d);
     int big = LARGE, st = big && steps_page(ui.page) && is_seqt(sel_trk()) && sel_trk() != AUX_WEAVE;
     char nm[NAME_LEN + 2], hd[48];
     int nb = 0, pb = -1;
@@ -3236,7 +3246,7 @@ static void enc_line(char *t)
     int g = page_group(ui.page), n = group_n(g), p = ui.page, trk = sel_trk();
     char *e = t;
     *t = 0;
-    if (ui.ask || (lst.open && lst.n) || ui.card)
+    if (ui.ask || (lst.open && lst.n) || ui.card || ui.trickpg)   /* (a step's tricks: their knobs alone, page_footer) */
         return;
     if (home_held()) {
         s_cat(t, ui.page == P_ARRANGE ? "SELECT tempo|PRESET scene|KNOB 1 fine tempo" : "SELECT tempo|PRESET scene|KNOBS reset");

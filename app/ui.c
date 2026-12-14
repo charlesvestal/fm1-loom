@@ -2773,6 +2773,8 @@ static void page_button(int b)
 }
 static void page_turn(int d)
 {
+    if (ui.trickpg)                              /* (its tricks: one page) */
+        return;
     if (step_held()) {                           /* a step held: its other page of knobs */
         ui.held_pg ^= 1;
         ui.held_used = 1;
@@ -6580,10 +6582,7 @@ static void sp_page(void)
     int g = page_group(ui.page), n = group_n(g), d = grp_index(ui.page), any = 0;
     char t[80];
     knob_t k[4];
-    if (step_held())
-        n = 2, d = ui.held_pg;
-    if (rec_settings())
-        n = 1;
+    pages_now(&n, &d);
     sp_cat(page_title());
     if (n > 1) {
         sp_cat(", page ");

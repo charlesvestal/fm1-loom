@@ -1,0 +1,36 @@
+# the pages a held step counts: two of its own, its tricks one (SELECT turns nothing there), its locks the module's own
+wait 300
+projnew
+wait 100
+turn ALGO 2
+wait 200
+tap SEQ
+tapkey w2
+wait 200
+listen
+key w2 down
+wait 900
+said Step 3, page 1 of 2
+press ARP
+wait 900
+release ARP
+wait 1500
+shot held_tricks.png
+turn SELECT 1
+wait 1500
+shot held_tricks2.png
+key w2 up
+wait 900
+key w2 down
+wait 300
+tap EDIT
+wait 1200
+shot held_lock_edit.png
+turn SELECT 1
+wait 1200
+shot held_lock_edit2.png
+tap FX
+wait 1200
+shot held_lock_fx.png
+key w2 up
+wait 300
