@@ -1380,6 +1380,12 @@ static inline float lu_rdf(const int16_t *w, uint32_t n, uint32_t b, int32_t off
     float fr = p - (float)i, a0 = spu_rd(w, n, b, off + i), a1 = spu_rd(w, n, b, off + i + 1);
     return a0 + fr * (a1 - a0);
 }
+static inline float lu_rdw(const int16_t *w, uint32_t n, uint32_t b, int32_t off, float p)   /* (in the line's steps) */
+{
+    int32_t i = (int32_t)p;
+    float fr = p - (float)i, a0 = (float)w[spu_at(n, b, off + i)], a1 = (float)w[spu_at(n, b, off + i + 1)];
+    return a0 + fr * (a1 - a0);
+}
 static __attribute__((noinline)) float lu_rdm(const int16_t *w, uint32_t n, uint32_t b, int32_t off, float p)
 {
     return lu_rdf(w, n, b, off, p);              /* (a size gliding: out of line, the still reads stay whole) */
@@ -1533,10 +1539,12 @@ static void do_spu(efx_reverb_t *f, const float *pc, const float *x, float *ol, 
  * the first of them reaches the ring's start, where they are worked out again (2026-12-14: before, each access added the
  * line's place and checked the ring's end, each tap multiplied by the size: the same samples) */
 #define LU_WR(l, v) (wz |= mv ? spu_wr(w, n, b, off[l], (v)) : lu_put(w0 + q[l], (v)))
-static inline float lu_get(const int16_t *p) { return (float)*p * (1.0f / 32768.0f); }   /* (spu_rd, spu_wr) */
+/* (spu_rd, spu_wr, but a value in the line's own steps, 1/32768: a tick scales on its way in and out, not at each of its
+ * ~40 reads and writes; a power of two, so every sum and product comes out the same, to the bit) */
+static inline float lu_get(const int16_t *p) { return (float)*p; }
 static inline int32_t lu_put(int16_t *p, float v)
 {
-    int32_t k = (int32_t)(v * 32768.0f);
+    int32_t k = (int32_t)v;
     k = k > 32767 ? 32767 : k < -32768 ? -32768 : k;
     *p = (int16_t)k;
     return k;
@@ -1594,6 +1602,10 @@ static inline __attribute__((always_inline)) void lu_run(efx_reverb_t *f, const 
     }
     u->scale = sc;
     u->len[LU_PRE] = (int32_t)pc[4];
+    if (!mv) {
+        u->fb[0] *= 32768.0f, u->fb[1] *= 32768.0f;
+        u->dmp[0] *= 32768.0f, u->dmp[1] *= 32768.0f;
+    }
     for (i = 0; i < m; i++) {
         float yl, yr;
         u->lp += lpk * (x[i] - u->lp);
@@ -1640,6 +1652,8 @@ static inline __attribute__((always_inline)) void lu_run(efx_reverb_t *f, const 
             u->lfo += 0.7f / 22050.0f;
             if (u->lfo >= 1.0f)
                 u->lfo -= 1.0f;
+            if (!mv)
+                s *= 32768.0f;
             LU_WR(LU_PRE, s);
             s = LU_RL(LU_PRE);
             LU_AP(LU_IN1, 0.75f, s);
@@ -1650,7 +1664,7 @@ static inline __attribute__((always_inline)) void lu_run(efx_reverb_t *f, const 
             a = s + dec * u->fb[1];
             mo = exc * fm_sin_turns(u->lfo);
             {
-                float d = lu_rdf(w, n, b, off[LU_MAPL], (mv ? lf[LU_MAPL] : (float)u->len[LU_MAPL]) + mo), v = a + 0.7f * d;
+                float d = mv ? lu_rdf(w, n, b, off[LU_MAPL], lf[LU_MAPL] + mo) : lu_rdw(w, n, b, off[LU_MAPL], (float)u->len[LU_MAPL] + mo), v = a + 0.7f * d;
                 LU_WR(LU_MAPL, v);
                 a = d - 0.7f * v;
             }
@@ -1664,7 +1678,7 @@ static inline __attribute__((always_inline)) void lu_run(efx_reverb_t *f, const 
             c = s + dec * u->fb[0];
             mo = exc * fm_sin_turns(u->lfo + 0.25f);
             {
-                float d = lu_rdf(w, n, b, off[LU_MAPR], (mv ? lf[LU_MAPR] : (float)u->len[LU_MAPR]) + mo), v = c + 0.7f * d;
+                float d = mv ? lu_rdf(w, n, b, off[LU_MAPR], lf[LU_MAPR] + mo) : lu_rdw(w, n, b, off[LU_MAPR], (float)u->len[LU_MAPR] + mo), v = c + 0.7f * d;
                 LU_WR(LU_MAPR, v);
                 c = d - 0.7f * v;
             }
@@ -1680,8 +1694,8 @@ static inline __attribute__((always_inline)) void lu_run(efx_reverb_t *f, const 
             r0 = LU_TAP(7) + LU_TAP(8) - LU_TAP(9) + LU_TAP(10) - LU_TAP(11) - LU_TAP(12) - LU_TAP(13);
             u->prev[0] = u->cur[0];
             u->prev[1] = u->cur[1];
-            u->cur[0] = l0 * 0.45f;                 /* (0.6 was a little loud beside the dry: Charles) */
-            u->cur[1] = r0 * 0.45f;
+            u->cur[0] = l0 * (mv ? 0.45f : 0.45f / 32768.0f);                 /* (0.6 was a little loud beside the dry: Charles) */
+            u->cur[1] = r0 * (mv ? 0.45f : 0.45f / 32768.0f);
             if (shm > 0.0f)                         /* (shimmer's line: the output, for its heads) */
                 wz |= spu_wr(w, n, b, SH_OFF, (u->cur[0] + u->cur[1]) * 0.5f);
             u->base = b ? b - 1u : n - 1u;
@@ -1704,6 +1718,10 @@ static inline __attribute__((always_inline)) void lu_run(efx_reverb_t *f, const 
         if (sc == sct && u->pre == pc[4])
             for (l = LU_IN1; l < NLU; l++)
                 u->len[l] = (int32_t)(LU_LEN[l] * sc);
+    }
+    if (!mv) {
+        u->fb[0] *= 1.0f / 32768.0f, u->fb[1] *= 1.0f / 32768.0f;
+        u->dmp[0] *= 1.0f / 32768.0f, u->dmp[1] *= 1.0f / 32768.0f;
     }
     u->lp = fm_flush(u->lp);
     u->dmp[0] = fm_flush(u->dmp[0]);
