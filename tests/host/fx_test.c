@@ -12,7 +12,6 @@
  *   tests/host/fx_test.sh */
 #include <stdio.h>
 #include <string.h>
-#include <math.h>
 #include <stdint.h>
 #include "fx.h"
 #include "fx_old.h"
@@ -377,7 +376,9 @@ static void gate_test(void)
         for (int i = 1; i < 44100 * 4; i++) {
             apart = fm_maxf(apart, fm_fabsf(l[0][i] - l[1][i]));
             if (l[0][i - 1] < 0.02f && l[0][i] >= 0.02f) {   /* (an opening: where in the pattern's 32 steps?) */
-                double six = fmod(383.5 + (double)i * (double)inc, 384.0) / (double)SIX[rate], off = fmod(six, 2.0);
+                double at = 383.5 + (double)i * (double)inc, six, off;
+                six = (at - 384.0 * (double)(int)(at / 384.0)) / (double)SIX[rate];
+                off = six - 2.0 * (double)(int)(six / 2.0);
                 off = off > 1.0 ? 2.0 - off : off;
                 late += off * (double)SIX[rate] / (double)inc > 60.0;
                 n_open++;
