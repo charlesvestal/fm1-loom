@@ -2539,6 +2539,8 @@ static int key_plays(int k, int *tr, int *nt)
     if (!lst.open) {
         if (home_held())
             return 0;
+        if (glo_mutes() && ((b >= 0 && b < NTRK) || (w >= 0 && mix_kit_hold() >= 0)))
+            return 0;                            /* (GLO held: Mix's keys, silent: mix_key) */
         if (p == P_GLFO && ((w >= 0 && w < NDRUM + 1) || (b >= 0 && b < NTRK)))
             return 0;
         if (p == P_ARRANGE || p == P_SONG || p == P_MOD || p == P_WEAVE || p == P_THROWS)
@@ -6298,6 +6300,12 @@ static void input(void)
 }
 
 /* ------------------------------------------------------------- lights --- */
+/* a kit with some of its sounds muted, not all (off: their bits): its black key flashes, dark a third of the time */
+static int part_dark(int t, int off)
+{
+    const int all = (1 << NDRUM) - 1;
+    return is_drum(t) && (off & all) && (off & all) != all && plat_ms() % 600u >= 400u;
+}
 static void leds(void)
 {
     uint32_t b = 0, k = 0, dim = 0, mid = 0, i;
@@ -6359,7 +6367,9 @@ static void leds(void)
                 k |= 1u << WHITE_K[seq.cue % 16];        /* the scene cued blinks on the beat */
             for (i = 0; i <= MOD_BIT; i++)           /* a track's black key: off muted, full the selected, mid the rest
                                                       * (11: the MOD track) */
-                if (!(seq.mute >> i & 1u)) {
+                if (i < NTRK && kit_slot((int)i) >= 0 && part_dark((int)i, seq.kmute[kit_slot((int)i)]))
+                    continue;
+                else if (!(seq.mute >> i & 1u)) {
                     if (i == MOD_BIT ? mod_sel() : (int)i == trk && !mod_sel())
                         k |= 1u << BLACK_K[i];
                     else
@@ -6409,6 +6419,8 @@ static void leds(void)
             static const uint8_t MT[10] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_FX1, AUX_FX2};
             for (i = 0; i < (ui.page == P_MIX ? 10u : NTRK); i++) {
                 const int st = MT[i] >= NTRK ? MIX_ON : eng_amix[MT[i]];   /* (as mix_send gave the engine) */
+                if (MT[i] < NTRK && st != MIX_MUTE && part_dark(MT[i], mix_keys(MT[i])))
+                    continue;
                 if (st == MIX_WET)
                     dim |= 1u << BLACK_K[i];
                 else if (st == MIX_ON && MT[i] == trk)

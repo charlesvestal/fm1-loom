@@ -104,3 +104,33 @@ expect amute 0
 release GLO
 wait 100
 expect page Envelope
+# no key made a sound on the way (EDIT, where they all play the track): none predicted to play and taken back
+turn ALGO 2
+wait 100
+tap EDIT
+wait 200
+press GLO
+wait 100
+key b0 down
+wait 200
+tapkey w1
+wait 100
+tapkey w4
+wait 100
+key b0 up
+wait 100
+tapkey b3
+wait 100
+tapkey b5
+wait 100
+release GLO
+wait 100
+expect tkmiss 0
+# a kit with some of its sounds muted, not all: its black key flashes (T1: seen at both its phases over 600 ms)
+tap GLO
+wait 100
+leds
+wait 200
+leds
+wait 200
+leds
