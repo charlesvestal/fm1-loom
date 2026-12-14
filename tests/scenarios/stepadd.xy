@@ -1,0 +1,43 @@
+# an empty step held and a later one tapped: the note is added, from here to there (a synth track's and a kit's); a step
+# with notes keeps them, its length alone changed; one undo takes both back
+wait 300
+projnew
+wait 100
+spin ALGO 2
+wait 100
+expect trk 3
+tap SEQ
+wait 200
+listen
+key w2 down
+wait 200
+tapkey w6
+wait 100
+said LENGTH 5 steps
+key w2 up
+wait 200
+shot stepadd_synth.png
+key w2 down
+wait 200
+tapkey w4
+wait 100
+said LENGTH 3 steps
+key w2 up
+wait 200
+shot stepadd_shorter.png
+spin ALGO -2
+wait 100
+expect trk 1
+key w8 down
+wait 200
+tapkey w10
+wait 100
+said step 9 on
+key w8 up
+wait 200
+shot stepadd_kit.png
+press HOME
+tap REC
+release HOME
+wait 200
+shot stepadd_undone.png

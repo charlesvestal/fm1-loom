@@ -1155,11 +1155,16 @@ static void step_length_to(int j)
     char t[24];
     if (e <= s)
         return;
+    if (step_empty(st)) {                        /* an empty one: added, from here to there */
+        step_toggle(ui.held_first);
+        if (step_empty(st))
+            return;                              /* (THROW with no effect yet: said) */
+    }
     undo_keep();
     st->len = (uint8_t)step_len_code((e - s + 1) * 4);
     ui.held_used = 1;
-    num_s((uint32_t)(e - s + 1), s_cat(t, "to step "));
-    say("LENGTH", t + 3);
+    s_cat(num_s((uint32_t)(e - s + 1), t), " steps");
+    say("LENGTH", t);
     mark_dirty();
 }
 /* a jump's value turned: in the order to 1, 5 .. 61 (values 0..3, 10..21; only the beats the pattern has), then
