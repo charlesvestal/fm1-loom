@@ -118,8 +118,9 @@ midi B0 4B 15
 wait 40
 expect par1.20 17
 expect par1.17 18
-expect par1.10 19
-expect par1.12 20
+# (72 and 73 set nothing on a kit: its Kit env page is gone)
+expect par1.10 0
+expect par1.12 64
 # TP_A ("lag" on a kit): untouched by 75, still its default
 expect par1.9 0
 # #37: 76 the LFO's speed (a synth; the kit's untouched), 94 / 95 the two inserts' mixes (both)

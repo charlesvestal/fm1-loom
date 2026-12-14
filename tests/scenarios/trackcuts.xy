@@ -5,7 +5,7 @@
 wait 300
 samples build/gen/cuts_bank.bin
 projnew
-undosize 2618
+undosize 2772
 spin ALGO 2
 expect trk 3
 param 3 0 7

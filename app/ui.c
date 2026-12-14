@@ -6314,6 +6314,7 @@ static void leds(void)
 {
     uint32_t b = 0, k = 0, dim = 0, mid = 0, i;
     int trk = sel_trk(), rec = recording(), mixk = ui.page == P_MIX;
+    drum_fade();
     if (playing())
         b |= 1u << B_PLAY;
     if (rec)
@@ -6333,8 +6334,14 @@ static void leds(void)
                 if (playing() && s == ph)
                     k |= 1u << WHITE_K[i];
             }
-            if (is_drum(trk))
-                k |= 1u << BLACK_K[ui.dsound % 11];
+            for (i = 0; is_drum(trk) && i < NDRUM; i++) {   /* a kit's keys: the glow, dark when muted; a flash as each
+                                                      * plays; the one shown lit, dark for its flash */
+                const int slot = kit_slot(trk), hit = playing() && pad_hit((int)i);
+                if (i == ui.dsound % NDRUM ? !hit : hit)
+                    k |= 1u << BLACK_K[i];
+                else if (!hit && !(slot >= 0 && slot < NKITM && seq.kmute[slot] >> i & 1u) && !(mix_keys(trk) >> i & 1))
+                    dim |= 1u << BLACK_K[i];
+            }
             k |= ui.keys;
         } else if (ui.page == P_MOD) {           /* the MOD page: the steps the lane picked has a value on, the playhead */
             const int l = mod_lane_now(), pt = mod_pat_now(), len = md_len(&pats.mod[pt]);
@@ -6398,6 +6405,17 @@ static void leds(void)
                         k |= 1u << i;
                     else if (d % 12 == 0)
                         mid |= 1u << i;
+                }
+                if (ui.page == P_PLAY || ui.page == P_SUB) {   /* its black keys choose tracks: those that follow it, or
+                                                  * the one it follows, lit; the others that can, the glow */
+                    for (i = 0; i < 11; i++)
+                        k &= ~(1u << BLACK_K[i]), mid &= ~(1u << BLACK_K[i]);
+                    for (i = 0; i < NTRK; i++)
+                        if (ui.page == P_PLAY ? (int)(seq.brain_route >> i & 1u) : proj.trk[AUX_BRAIN].par[TP_E1] == i + 1u)
+                            k |= 1u << BLACK_K[i];
+                        else if (!is_drum((int)i) && !is_midi((int)i))
+                            dim |= 1u << BLACK_K[i];
+                    k |= ui.keys;
                 }
             }
         }

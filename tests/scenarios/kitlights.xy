@@ -1,0 +1,74 @@
+# the lights of the black keys that choose. The conductor's Routing and Follow pages: the tracks that follow (or the one
+# followed) lit, the others that can the glow. A kit's black keys on Steps: its drums glow, the one shown lit; each flashes as it plays (the one shown goes dark), a
+# muted one is dark
+wait 300
+projnew
+wait 100
+tap SEQ
+tapkey b1
+wait 400
+leds
+hits 1 1 1 x...............
+hits 1 1 2 ....x...........
+press PLAY
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+release PLAY
+wait 280
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+tap PLAY
+wait 300
+tap HOME
+wait 100
+key b0 down
+wait 100
+tapkey w4
+wait 50
+key b0 up
+wait 100
+tap SEQ
+wait 400
+leds
+turn ALGO 8
+wait 200
+expect trk 9
+tap EDIT
+wait 200
+turn SELECT 1
+wait 300
+expect page Routing
+leds
+tapkey b2
+wait 200
+leds
+turn SELECT 1
+wait 300
+expect page Follow
+leds

@@ -301,7 +301,7 @@ Turn **ALGORITHM** to choose a track. After T1 to T8 come COND (the conductor), 
 
 ### The lights
 
-**PLAY** is green while it plays and red while you record. **REC** lights while you record or while recording is armed. **SAVE** lights when there is something to save, and the current page's button is lit. On Steps, the steps with notes glow and the step playing is bright. On Arrange, the scenes in use glow and the one playing is bright. On Arrange and Mix, a track's black key is lit while the track plays. It is bright for the selected track and dark while the track is muted. On Arrange, that means its notes are muted in the scene. On Mix, it means its sound is muted at the mixer or left out of a solo, and the key is dim while the track plays wet only. Use LIGHTS in SETTINGS, under SCREEN, to choose what lights up. With **on**, the setting a new FM-1 starts with, the keys light and the other buttons glow. With **keys**, only the keys light, and with **off**, they all stay dark.
+**PLAY** is green while it plays and red while you record. **REC** lights while you record or while recording is armed. **SAVE** lights when there is something to save, and the current page's button is lit. On Steps, the steps with notes glow and the step playing is bright. On a kit, the black keys glow for its drums and flash as they play. The selected drum stays lit, and a muted one is dark. On Arrange, the scenes in use glow and the one playing is bright. On Arrange and Mix, a track's black key is lit while the track plays. It is bright for the selected track and dark while the track is muted. On Arrange, that means its notes are muted in the scene. On Mix, it means its sound is muted at the mixer or left out of a solo, and the key is dim while the track plays wet only. Use LIGHTS in SETTINGS, under SCREEN, to choose what lights up. With **on**, the setting a new FM-1 starts with, the keys light and the other buttons glow. With **keys**, only the keys light, and with **off**, they all stay dark.
 
 ## Steps
 
@@ -1684,7 +1684,7 @@ Press **Export MIDI** to save the notes as you wrote them, in a MIDI file at the
 
 The aux tracks have their own **EDIT** pages:
 
-- On COND, the first page has key, scale, keys to and snap. On page 2, press the black keys to switch each track's routing on or off. Page 3 is Follow, where you turn **KNOB 1** or press a black key to choose the track the chords come from.
+- On COND, the first page has key, scale, keys to and snap. Page 2 is Routing, where black keys 1 to 8 choose which tracks follow the conductor. A lit key follows, and a glowing one doesn't. Page 3 is Follow, where you turn **KNOB 1** or press a black key to choose the track the chords come from.
 - THROW has latch.
 - WEAVE has latch.
 - MOD has its Lanes page on **SEQ** and **EDIT** alike.

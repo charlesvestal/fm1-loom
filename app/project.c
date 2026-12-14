@@ -1755,7 +1755,10 @@ static void presets_image(void)
     for (uint32_t j = 0; from && j < cnt; j++) {
         k = up ? cnt - 1u - j : j;
         const uint32_t dst = PRESETS_KITS + k * KIT_LEN;
-        memmove(io_buf + dst, io_buf + from + k * len, len);
+        for (i = 0; i < len; i++) {              /* (up: from its end, as it moves over itself) */
+            const uint32_t q = up ? len - 1u - i : i;
+            io_buf[dst + q] = io_buf[from + k * len + q];
+        }
         kit_now(io_buf + dst, fmt, len);
         if (fmt < 10u)
             kit_keys_dev(io_buf + dst);
