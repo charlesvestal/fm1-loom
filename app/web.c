@@ -47,6 +47,12 @@ WEB_EXPORT int loom_x_start(int scene, int loops)   /* scene < 0: the song; its 
  * of its slots a track's notes, 12 bytes each at loom_x_midi_ev (at, len: u32, 384 a quarter; note, velocity) */
 WEB_EXPORT int loom_x_midi_song(int scene, int loops) { return render_song(scene, loops); }
 WEB_EXPORT int loom_x_midi_slots(void) { return pats.song.len; }
+WEB_EXPORT uint32_t loom_x_midi_slot(int k)      /* slot k: its bars << 16, a bar's sixteenths << 8, a beat's (4: x/4, 2: x/8) */
+{
+    const song_slot_t *sl = &pats.song.slot[k % NSONG];
+    return (uint32_t)(sl->rep ? sl->rep : 1) << 16 | seq_bar_six(&pats) << 8 |
+           (uint32_t)meter_beat(meter_of(pats.song.meter));
+}
 WEB_EXPORT int loom_x_midi(int trk, int slot) { return render_midi(trk, slot); }
 WEB_EXPORT const void *loom_x_midi_ev(void) { return rm_ev; }
 WEB_EXPORT int loom_x_playing(void) { return loom_render_playing(); }

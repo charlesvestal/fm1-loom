@@ -307,7 +307,9 @@ typedef struct {
     uint32_t six_to_next;             /* samples to the next sixteenth, Q8 */
     uint32_t bar_six;                 /* sixteenths since the bar count started */
     uint32_t bar_len;                 /* the bar in sixteenths (track 1's span, at least 16) */
-    uint8_t bar16;                    /* the sixteenth of the bar, 0..15 */
+    uint8_t bar16;                    /* the sixteenth of the bar, from 0 (the time signature's: seq_bar_six) */
+    uint8_t meter;                    /* the time signature in_bar counts (changed while playing: counted again) */
+    uint8_t in_bar;                   /* the next sixteenth's place in its bar (the bar's length: the bar is over) */
     uint8_t countin_six;
     uint8_t bar_fresh;                /* the bar count just restarted: the next sixteenth is not a bar's end */
     uint16_t to_change;               /* sixteenths to the next scene change, this one counted (0 none): FILL, LAST */
@@ -389,7 +391,8 @@ void seq_bar_go(seq_t *s, int trk, int go, int from, int to);   /* jump to step 
 void seq_cue_pattern(seq_t *s, int trk, int pat);   /* one track's pattern at its wrap */
 float seq_tempo(const seq_t *s);
 uint32_t seq_step_q8(const seq_t *s, int trk);     /* a step of track trk in samples Q8 (its scale, no groove) */
-int seq_bar_step(const seq_t *s);                   /* 0..15: the sixteenth of the bar (UI, metronome) */
+int seq_bar_step(const seq_t *s);                   /* the sixteenth of the bar, from 0 (UI, metronome) */
+uint32_t seq_bar_six(const patterns_t *P);          /* the time signature's bar in sixteenths */
 
 /* the keys (main loop): through the track's player and the brain, to the engine; tag = the key */
 void seq_key(seq_t *s, int trk, int note, int on, int vel);

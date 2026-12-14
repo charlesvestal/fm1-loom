@@ -348,7 +348,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_DU
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
        A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, A_RISE, A_TAIL, A_DEL_BAR, A_CLEAR_STEP,
-       A_AUDITION,
+       A_AUDITION, A_METER,
 #if FM1B_USB_DRIVE
        A_CARD,                                      /* (LOOM-8 SD: CARD, with USB PORT host) */
 #endif
@@ -370,11 +370,12 @@ static const char *const ACTION_NAME[NACTIONS] = {
     "ADD LANE", "LEARN", "SHAPE", "TARGET TRACK", "TARGET PAGE", "TARGET KNOB", "LEARN TARGET", "FX I", "FX II", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
     "TARGET", "RELEASE", "LOOP", "TARGET", "RELEASE", "LOOP", "SPLIT SLICE", "MERGE SLICE", "EVEN SLICES",
     "USE SAMPLE'S SLICES", "MIDI CHANNEL", "LOOP LEAD-IN", "RISER", "RISER TAIL", "DELETE BAR", "CLEAR STEP",
-    "AUDITION",
+    "AUDITION", "TIME SIGNATURE",
 #if FM1B_USB_DRIVE
     "CARD",
 #endif
 };
+static const char METER_NAME[NMETER][5] = {"4/4", "3/4", "5/4", "6/4", "7/4", "6/8", "7/8", "12/8"};   /* (MET_*) */
 _Static_assert(NPROJ == 3, "GLO's list: an action a slot (A_PROJ1..A_PROJ3)");
 static const char *const CLEAR_WHAT[3] = {"notes", "locks", "notes and locks"};
 /* a pick ALGORITHM sets at once (a setting: SEL only leaves the list), as against a choice SEL then carries out */
@@ -389,7 +390,7 @@ static int pick_sets(int a)
     case A_SCENE_AT: case A_AUTOSAVE: case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_SCENES_OUT: case A_MIDI_CC:
     case A_USB_HOST: case A_KIT_FILTER: case A_CC_IN: case A_OTHER_CH: case A_MOD_VIEW: case A_CPU:
     case A_MOD_TRK: case A_MOD_PG: case A_MOD_KNOB: case A_MOD_KIND: case A_MOD_TTRK: case A_MOD_TPG: case A_MOD_TKNOB:
-    case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD: case A_RISE: case A_TAIL: case A_AUDITION:
+    case A_K1LEVEL: case A_KSWTO: case A_METER: case A_LOOP_LEAD: case A_RISE: case A_TAIL: case A_AUDITION:
 #if FM1B_USB_DRIVE
     case A_CARD:
 #endif
@@ -3970,6 +3971,7 @@ static void list_home(int keep)
         } else {
             list_head("scenes");
             list_pick(A_SCENE_AT, proj.rsv[2] & SCENES_AT_END ? "T1 end" : "next bar");
+            list_pick(A_METER, METER_NAME[pats.song.meter % NMETER]);
             list_act0(A_COPY_SCENE);
             scl_t[0] = 0;
             if (scene_clip && scene_clip - 1 != cur_scene() && pats.scene[scene_clip - 1].used) {
@@ -4802,7 +4804,7 @@ static void draw_arrange(void)
     uint32_t h = hash_u(hash_tag(0xA0u), (uint32_t)sc | (uint32_t)cue << 8 | (uint32_t)playing() << 16 |
                                           (uint32_t)sel_trk() << 20 | (uint32_t)seq.cue_end << 24 |
                                           (uint32_t)ui.scene_pg << 25);
-    h = hash_u(h, (uint32_t)(left + 1));
+    h = hash_u(h, (uint32_t)(left + 1) | (uint32_t)meter_of(pats.song.meter) << 16);
     for (int k = 0; k < NKITM; k++)
         h = hash_u(h, seq.kmute[k]);
     a_last = now;
@@ -4899,13 +4901,14 @@ static void draw_arrange(void)
         num_s((uint32_t)cue + 1u, t);
         text_c(204, 62, &FONT_B, t, K_TEXT);
         if (left >= 0) {                         /* when it comes: the beats left, a bar counting down */
-            int span = seq.cue_end ? (int)seq.bar_len : 16, beats = (left + 4) / 4;
+            int span = seq.cue_end ? (int)seq.bar_len : (int)seq_bar_six(&pats), beats = (left + 4) / 4;
             s_cat(num_s((uint32_t)beats, s_cat(t, "in ")), beats == 1 ? " beat" : " beats");
             text_c(204, 74, &FONT_XS, t, K_DIM);
             cv_rect(180, 87, 48, 2, K_PANEL2);
             cv_rect(180, 87, 48 * (left + 1) / (span > 0 ? span : 16), 2, K_NOW);
         }
-    }
+    } else if (meter_of(pats.song.meter) != MET_44)   /* (its time signature, 4/4 not said) */
+        text_c(204, 62, &FONT_XS, METER_NAME[meter_of(pats.song.meter)], K_DIM);
     for (int i = 0; i < NSCENE; i++) {               /* the 32 scenes, the white keys' page marked at its left */
         int32_t x = 176 + (i % 8) * 7, y = 92 + (i / 8) * 7;
         cv_round(x, y, 5, 5, 1, pats.scene[i].used ? (i == sc ? K_NOW : K_DIM) : K_LINE);
@@ -4926,8 +4929,9 @@ static void draw_song(void)
     int32_t fill = 0;                                /* the playing slot's way through, 0..48 px: its bars and the bar's sixteenths */
     if (seq.song_on && playing() && pp < sg->len) {
         int reps = sg->slot[pp].rep ? sg->slot[pp].rep : 1, left = seq.song_rep ? seq.song_rep : 1;
-        int32_t six = (int32_t)(reps - (left > reps ? reps : left)) * 16 + (int32_t)(seq.bar16 & 15u);
-        fill = six * 48 / (reps * 16);
+        const int32_t bar = (int32_t)seq_bar_six(&pats);
+        int32_t six = (int32_t)(reps - (left > reps ? reps : left)) * bar + (int32_t)seq.bar16;
+        fill = six * 48 / (reps * bar);
     }
     h = hash_u(h, (uint32_t)fill | (uint32_t)ui.scene_pg << 16 | (uint32_t)(seq.cl_on && playing()) << 24 |
                       (uint32_t)seq.cl_slot << 25);

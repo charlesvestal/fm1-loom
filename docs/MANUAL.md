@@ -187,6 +187,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | use a throw | Press **FX** and turn **SELECT** to Throws. Hold a key in the lower octave for the drums, or in the upper octave for the melodic tracks. To record throws into the THROW track, hold **REC** while it plays. <!-- hint: press FX; turn SELECT; white 1-16 --> |
 | make a new scene | Press **HOME** and press an empty white key. It becomes a copy of the scene that is playing. Press **OCT+** to put scenes 17 to 32 on the white keys. <!-- hint: press HOME; white 2 --> |
 | clear a scene | On Arrange, hold the scene's white key for about a second. LOOM-8 asks first. |
+| write in another meter | On Arrange, press **SEL** and set TIME SIGNATURE. Your one-bar patterns stay one bar long. <!-- hint: press HOME, SEL --> |
 | switch scenes while playing | On Arrange, press the scene's white key, and it starts at the next bar. Press it again to switch at once. To wait for the end of T1's pattern instead, set SWITCH SCENES AT in the **SEL** list to "T1 end". <!-- hint: press HOME; white 2 --> |
 | mute a track | On Mix, tap its black key to turn its sound off. Its notes keep playing, so its reverb and echoes ring out. The mute stays on whichever scene plays. To take the track out of one scene's arrangement instead, press its black key on Arrange. Its notes stop in that scene. <!-- hint: press GLO; black 1 --> |
 | mute tracks from another page | Hold **GLO** and tap black keys 1 to 8. Hold a kit's black key and press white keys to mute its sounds. The page stays open, so you can keep turning its knobs. <!-- hint: hold GLO; black 1 --> |
@@ -1294,7 +1295,7 @@ plays four.
 
 - Turn **KNOB 1** to choose the slot.
 - Turn **KNOB 2** to change its scene.
-- Turn **KNOB 3** to set how many bars it plays, from 1 to 64. A bar is always 16 sixteenths, whatever the patterns' lengths, so a 64-step pattern takes four bars.
+- Turn **KNOB 3** to set how many bars it plays, from 1 to 64. In 4/4 a bar is 16 sixteenths, whatever the patterns' lengths, so a 64-step pattern takes four bars. For other bar lengths, see [Time signatures](#time-signatures).
 - Turn **KNOB 4** to choose whether the song loops or stops at the end.
 
 The MOD track follows the song's scenes too. If a slot's scene plays a different MOD pattern, that pattern starts from step 1, and if it plays the same one, the pattern carries on. So a sweep can span a 32-bar slot and go on through the next.
@@ -1314,6 +1315,25 @@ or falls away over a beat, a bar or 2 bars as its sound closes down. The riser a
 rises, so set FX II to a reverb for it to wash out. A slot with a riser shows a small rising mark at its left. When
 two risers overlap, the one into the nearer slot plays. Risers play in the song, and in a loop of the change, so you
 can hear one as often as you like while you set it.
+
+### Time signatures
+
+A project is in 4/4 until you change it. To write in another meter, set TIME SIGNATURE in the **SEL** list on Arrange or Song. You can choose 3/4, 5/4, 6/4, 7/4, 6/8, 7/8 or 12/8.
+
+Your patterns follow it. A pattern that was one bar long is still one bar long, so in 3/4 its 16 steps become 12, and two bars become 24:
+
+| Signature | Steps in a bar |
+|---|---|
+| 4/4 | 16 |
+| 3/4, 6/8 | 12 |
+| 5/4 | 20 |
+| 6/4, 12/8 | 24 |
+| 7/4 | 28 |
+| 7/8 | 14 |
+
+The steps past the new end aren't deleted. Go back to 4/4 and they play again. A pattern that isn't a whole number of bars long, such as 12 steps in 4/4, keeps its length.
+
+Song slots, a scene cued for the next bar, FILL steps, risers, the count-in and the click all count bars of the new length. Arrange shows the signature under the scene's number when it isn't 4/4.
 
 ## The aux tracks
 
@@ -1615,7 +1635,7 @@ Press **Export MIDI** to save the notes as you wrote them, in a MIDI file at the
 
 | Button | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 | Keys |
 | --- | --- | --- | --- | --- | --- | --- |
-| HOME | Arrange | tempo | groove | amount | the track's pattern | white: scenes (OCT: 17 to 32), black: the scene's note mutes (hold a kit's: white 1-11 are its sounds); SEL: switch scenes at, copy, paste and clear scene, RANDOMIZE T2 TO T8, all notes off |
+| HOME | Arrange | tempo | groove | amount | the track's pattern | white: scenes (OCT: 17 to 32), black: the scene's note mutes (hold a kit's: white 1-11 are its sounds); SEL: switch scenes at, time signature, copy, paste and clear scene, RANDOMIZE T2 TO T8, all notes off |
 | HOME, SELECT | Song | slot | scene | bars | at end | white: add a scene (OCT: 17 to 32) |
 | SEQ | Steps | pattern | length | scale | groove | white: steps, black: sound (drums); SEQ held: a keyboard |
 | SEQ, a step held | Steps | velocity | length | chance | pitch | white: length or more steps, black: sounds; PRESETS: the step's sound shown (drums: velocity, chance and tricks are its) |

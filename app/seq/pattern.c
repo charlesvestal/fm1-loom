@@ -163,6 +163,39 @@ void patterns_init(patterns_t *P)
     modpats_init(P);
 }
 
+/* ----------------------------------------------------- the time signature --- */
+void lens_get(const patterns_t *P, lens_t *l)
+{
+    for (int k = 0; k < NPATT; k++) {
+        for (int t = 0; t < NSEQT; t++)
+            l->pat[t][k] = P->pat[t][k].nst;
+        l->mod[k] = P->mod[k].nst;
+        l->weave[k] = P->weave[k].len;
+    }
+}
+/* n steps of scale ts, max at most (n as it is when no whole bars) */
+static int meter_len(int n, int ts, int from, int to, int max)
+{
+    static const uint8_t HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};   /* (seq.c TS_HALVES) */
+    const int h = HALVES[ts < NTS ? ts : TS_1], a = METER_SIX[meter_of(from)] * 2, b = METER_SIX[meter_of(to)] * 2;
+    int bars = n * h / a;
+    if (n * h % a)
+        return n;
+    while (bars > 0 && (bars * b / h > max || bars * b % h))
+        bars--;
+    return bars > 0 ? bars * b / h : n;
+}
+void meter_fit(patterns_t *P, const lens_t *l, int from, int to, int weave)
+{
+    for (int k = 0; k < NPATT; k++) {
+        for (int t = 0; t < NSEQT; t++)
+            tp_len_set(&P->pat[t][k], meter_len(l->pat[t][k] ? l->pat[t][k] : PAT_STEPS, P->pat[t][k].scale, from, to, PAT_STEPS));
+        md_len_set(&P->mod[k], meter_len(l->mod[k] ? l->mod[k] : MOD_STEPS, P->mod[k].scale, from, to, MOD_STEPS));
+        if (weave)
+            P->weave[k].len = (uint8_t)meter_len(l->weave[k], TS_1, from, to, WV_NSTEP);
+    }
+}
+
 /* ---------------------------------------------------------- the MOD track --- */
 void modpats_init(patterns_t *P)
 {

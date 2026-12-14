@@ -904,7 +904,13 @@ static void do_undo(int redo)
         break;
     default: {
         scene_t live = pats.scene[cur_scene()];
+        const int met = pats.song.meter;
         swap_bytes(&pats.song, &undo.u.a.song, sizeof pats.song);
+        if (pats.song.meter != met) {                /* (its patterns' lengths with it; WEAVE's are in the undo) */
+            lens_t l;
+            lens_get(&pats, &l);
+            meter_fit(&pats, &l, met, pats.song.meter, 0);
+        }
         swap_bytes(pats.scene, undo.u.a.scene, sizeof pats.scene);
         swap_bytes(pats.weave, undo.u.a.weave, sizeof pats.weave);
         {                                        /* the scene playing keeps its patterns and mutes: they are live */
@@ -2124,13 +2130,14 @@ static void keyboard_down(int k)
         }
     }
 }
-/* LENGTH turned by e: a step at a time to 64, then a bar (16) at a time to 256 */
+/* LENGTH turned by e: a step at a time to 64, then a bar (the time signature's) at a time to 256 */
 static int len_turn(int n, int e)
 {
+    const int b = (int)seq_bar_six(&pats);
     for (; e > 0; e--)
-        n += n >= 64 ? 16 - n % 16 : 1;
+        n += n >= 64 ? b - n % b : 1;
     for (; e < 0; e++)
-        n -= n > 64 ? (n % 16 ? n % 16 : 16) : 1;
+        n -= n > 64 ? (n % b ? n % b : b) : 1;
     return clampi(n, 1, NSTEP);
 }
 /* the last bar OCT reaches: the first four bars always, else one past the pattern's (to write one more), 16 at most */
@@ -2716,6 +2723,8 @@ static void key_up(int k)
 
 /* --------------------------------------------------------- buttons --- */
 static void list_open(void);
+static lens_t met_lens;                          /* TIME SIGNATURE: every pattern's length as the list opened, and */
+static uint8_t met_from = 0xFF;                  /* the signature then (0xFF: not changed since) */
 #if LOOM_CARD
 static void fb_enter(void);
 static void fb_back(void);
@@ -3057,7 +3066,8 @@ static void steps_knob(int k, int32_t e)
             wp->st[ui.wv_step].len = (uint8_t)clampi(wp->st[ui.wv_step].len + d, 1, wp->len);
             ui.held_used = 1;
         } else if (k == 1)
-            wp->len = (uint8_t)clampi(wp->len + d * 16, 16, WV_NSTEP);
+            wp->len = (uint8_t)clampi(wp->len + d * (int)seq_bar_six(&pats), (int)seq_bar_six(&pats),
+                                      WV_NSTEP - WV_NSTEP % (int)seq_bar_six(&pats));
         mark_dirty();
         return;
     }
@@ -4431,6 +4441,7 @@ static int eg_step(int e, int d)
 }
 static void list_open(void)
 {
+    met_from = 0xFF;
     int a = -1, k;
     lst.open = 1;
     lst.bt = 0;
@@ -4634,6 +4645,20 @@ static void list_change_do(int32_t e)
                 mark_dirty();
             }
             break;
+        case A_METER: {                          /* TIME SIGNATURE: the patterns of whole bars with it, each from its
+                                                  * length as the list opened (one passed on the way changes nothing) */
+            undo_arr();
+            if (met_from == 0xFF) {
+                met_from = pats.song.meter;
+                lens_get(&pats, &met_lens);
+            }
+            pats.song.meter = (uint8_t)clampi(pats.song.meter + d, 0, NMETER - 1);
+            meter_fit(&pats, &met_lens, met_from, pats.song.meter, 1);
+            if (ui.bar)
+                ui.bar = ui.bar_cut = 0;
+            mark_dirty();
+            break;
+        }
         case A_LOOP_LEAD:                        /* (2, 4, 8 bars; not saved) */
             loop_lead = (uint8_t)(d > 0 ? (loop_lead < 8 ? loop_lead * 2 : 8) : (loop_lead > 2 ? loop_lead / 2 : 2));
             break;
@@ -5365,7 +5390,11 @@ static void act_save_kit(int slot)
 static void do_clear_song(void)
 {
     undo_arr();
-    memset(&pats.song, 0, sizeof pats.song);
+    {
+        const uint8_t m = pats.song.meter;       /* (the project's time signature stays) */
+        memset(&pats.song, 0, sizeof pats.song);
+        pats.song.meter = m;
+    }
     ui.name_slot = 0;
     mark_dirty();
     say("CLEARED", "song");
@@ -5932,7 +5961,7 @@ static void action_run(int a)
     case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_SCENES_OUT: case A_MIDI_CC: case A_USB_HOST:
     case A_KIT_FILTER:
     case A_CC_IN: case A_OTHER_CH: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
-    case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD: case A_RISE: case A_TAIL: case A_AUDITION:
+    case A_K1LEVEL: case A_KSWTO: case A_METER: case A_LOOP_LEAD: case A_RISE: case A_TAIL: case A_AUDITION:
     case A_ME_TGT1: case A_ME_SUS1: case A_ME_LOOP1: case A_ME_TGT2: case A_ME_SUS2: case A_ME_LOOP2:
         return;   /* (ALGORITHM sets them; SEL
                                                                                     * leaves the list) */

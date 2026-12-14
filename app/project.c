@@ -715,6 +715,8 @@ static void patterns_clamp(void)
         if (sc->brain_key >= 12)
             sc->brain_key = 0;
     }
+    if (pats.song.meter >= NMETER)
+        pats.song.meter = MET_44;
     for (k = 0; k < NPATT; k++) {                     /* the MOD track: 1..64 steps, a sixteenth .. a bar each */
         if (md_len(&pats.mod[k]) < 1 || md_len(&pats.mod[k]) > MOD_STEPS)
             md_len_set(&pats.mod[k], 16);

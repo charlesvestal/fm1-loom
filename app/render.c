@@ -45,11 +45,14 @@ static int render_song(int scene, int loops)     /* scene < 0: the song once; el
 {
     song_t *sg = &pats.song;
     int bars = 0;
-    if (scene >= 0) {                            /* (a song slot counts bars of 16 sixteenths: the passes rounded up
+    if (scene >= 0) {                            /* (a song slot counts bars: the passes rounded up
                                                   * to whole bars) */
         int sc = scene % NSCENE;
-        int left = (int)((scene_six(sc) * (uint32_t)(loops < 1 ? 1 : loops) + 15u) / 16u);
+        const uint32_t bar = seq_bar_six(&pats);
+        int left = (int)((scene_six(sc) * (uint32_t)(loops < 1 ? 1 : loops) + bar - 1u) / bar);
+        const uint8_t m = sg->meter;
         memset(sg, 0, sizeof *sg);
+        sg->meter = m;
         while (left > 0 && sg->len < NSONG) {    /* (a slot plays SONG_BARS at most) */
             int b = left > SONG_BARS ? SONG_BARS : left;
             sg->slot[sg->len].scene = (uint8_t)sc;
@@ -80,7 +83,7 @@ int loom_render_playing(void) { return seq.playing || seq.req_start; }
  * (384 a quarter: a step's nudge, 1/24 of it, is whole at every scale, the half's too, where it moves half as far) */
 #define RM_SIX 96u
 typedef struct { uint32_t at, len; uint8_t note, vel, rsv[2]; } rm_ev_t;   /* (12 bytes: render.js reads them) */
-static rm_ev_t rm_ev[SONG_BARS * 32 * NDRUM];    /* a song slot of a track: half-sixteenth steps of every sound */
+static rm_ev_t rm_ev[SONG_BARS * 2 * METER_MAX * NDRUM];    /* a song slot of a track: half-sixteenth steps of every sound */
 /* track t's notes in song slot k (of the song render_song left): how many, in rm_ev. As the sequencer: a track starts
  * its pattern's loop again when a slot gives it another pattern, else it carries on; muted tracks and kit sounds are
  * silent meanwhile */
@@ -98,7 +101,7 @@ static int render_midi(int t, int k)
     for (int i = 0; i <= k; i++) {                   /* where its pattern started */
         sc = &pats.scene[sg->slot[i].scene];
         if (i)
-            at += (sg->slot[i - 1].rep ? sg->slot[i - 1].rep : 1u) * 16u * RM_SIX;
+            at += (sg->slot[i - 1].rep ? sg->slot[i - 1].rep : 1u) * seq_bar_six(&pats) * RM_SIX;
         f = sc->pat[t] < NPATT ? sc->pat[t] : 0;
         if (f != pat) {
             pat = f;
@@ -111,7 +114,7 @@ static int render_midi(int t, int k)
         kn += proj.trk[i].par[TP_ENGINE] == EG_DRUMLINE;
     if (kit && kn < NKITM)
         km = sc->kmute[kn];
-    to = at + (sg->slot[k].rep ? sg->slot[k].rep : 1u) * 16u * RM_SIX;
+    to = at + (sg->slot[k].rep ? sg->slot[k].rep : 1u) * seq_bar_six(&pats) * RM_SIX;
     p = &pats.pat[t][pat];
     step = RM_SIX / 2u * HALVES[p->scale < NTS ? p->scale : TS_1];
     pat_loop(p, &f, &e);

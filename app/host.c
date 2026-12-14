@@ -673,7 +673,7 @@ int app_expect(const char *what, int *got)
         *got = seq.cl_left;
     else if (!strcmp(what, "used"))                 /* the scenes that exist: bit s-1 for scene s */
         for (int i = *got = 0; i < NSCENE; i++)
-            *got |= pats.scene[i].used << i;
+            *got |= (pats.scene[i].used != 0) << i;
     else if (!strcmp(what, "voices"))
         *got = eng_voices;
     else if (!strncmp(what, "held", 4) && isnum(what + 4) && atoi(what + 4) >= 1 && atoi(what + 4) <= NTRK) {

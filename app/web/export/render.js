@@ -133,7 +133,15 @@ export function exportMidi(pick) {
 }
 const PPQ = 384;
 function midiOf(pick, tempo) {
-  const end = ex.loom_x_midi_song(pick.scene, pick.loops || 1) * 4 * PPQ, slots = ex.loom_x_midi_slots(), tracks = [];
+  ex.loom_x_midi_song(pick.scene, pick.loops || 1);
+  const slots = ex.loom_x_midi_slots(), tracks = [], meters = [];   // (each slot's time signature, where it changes)
+  let end = 0;
+  for (let k = 0; k < slots; k++) {
+    const v = ex.loom_x_midi_slot(k), six = v >>> 8 & 255, den = 16 / (v & 255), num = six * den / 16;
+    const was = meters[meters.length - 1];
+    if (!was || was.num !== num || was.den !== den) meters.push({ at: end, num, den });
+    end += (v >>> 16) * six * PPQ / 4;
+  }
   for (let t = 0; t < 8; t++) {
     const notes = [];
     for (let k = 0; k < slots; k++) {
@@ -145,12 +153,12 @@ function midiOf(pick, tempo) {
     }
     if (notes.length) tracks.push({ t, name: `T${t + 1} ${trkName(t)}`.trim(), notes });
   }
-  return tracks.length ? midiFile(tracks, tempo, end) : null;
+  return tracks.length ? midiFile(tracks, tempo, end, meters) : null;
 }
-/** a standard MIDI file (format 1): the tempo and 4/4, then a track for each of tracks {t, name, notes: [{at, off,
+/** a standard MIDI file (format 1): the tempo and the time signatures [{at, num, den}] (4/4), then a track for each of tracks {t, name, notes: [{at, off,
  *  note, vel}]} on its channel (t from 0), all as long as end. A note on again ends the one before (at the same time,
  *  the louder stays), so each on has its own off */
-export function midiFile(tracks, tempo, end) {
+export function midiFile(tracks, tempo, end, meters = [{ at: 0, num: 4, den: 4 }]) {
   const enc = new TextEncoder();
   const vlq = (n) => { const b = [n & 127]; while ((n = Math.floor(n / 128))) b.unshift(n & 127 | 128); return b; };
   const meta = (type, data) => [0xFF, type, ...vlq(data.length), ...data];
@@ -162,7 +170,7 @@ export function midiFile(tracks, tempo, end) {
   };
   const us = Math.round(60e6 / tempo);
   let out = chunk("MThd", [0, 1, 0, tracks.length + 1, PPQ >> 8, PPQ & 255])
-    .concat(track([{ at: 0, b: meta(0x51, [us >> 16, us >> 8 & 255, us & 255]) }, { at: 0, b: meta(0x58, [4, 2, 24, 8]) }]));
+    .concat(track([{ at: 0, b: meta(0x51, [us >> 16, us >> 8 & 255, us & 255]) }, ...meters.map((m) => ({ at: m.at, b: meta(0x58, [m.num, Math.log2(m.den), 96 / m.den, 8]) }))]));
   for (const { t, name, notes } of tracks) {
     const evs = [{ at: 0, o: -1, b: meta(0x03, [...enc.encode(name)]) }], last = new Map();
     const kept = [];
