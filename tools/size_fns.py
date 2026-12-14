@@ -96,7 +96,9 @@ COLD = {
                     # (once a block: MOD VIEW's values, the shared LFO's chunks; tartan's intervals, once a note)
                     "mod_publish", "glfo_prepare", "tt_iv",
                     # (once a note/steal/block/knob lookup: never per-sample; synth_note_on keeps its -O2 .ram clone)
-                    "voice_steal", "voice_start", "dknob_of", "synth_bus_reset", "slc_find"],
+                    "voice_steal", "voice_start", "dknob_of", "synth_bus_reset", "slc_find",
+                    # (voice_chunk rare/change-only helpers: pitch/prep refresh on moved!=0, env exp on knob move)
+                    "voice_pitch", "env_seconds", "env_coef"],
     # (the effects' coefficients, when a knob moves; the pages' pictures and texts)
     "dsp/efx.c": ["efx_jet",   # (2026-12-15: jet and deep, a line's taps a sample: 2 KB at -O2, its loops twice)
                   "efx_gate_levels", "lu_moving", "efx_char_coefs", "efx_char_picture", "efx_char_hz", "efx_knob_name", "efx_list_name", "ch_lp_hz",
@@ -157,6 +159,14 @@ COLD_OPT = {
     "dsp/synth.c": ["ms_prep", "cs_rings", "cs_ring_steal", "cs_start_from", "synth_cs_rings", "synth_slots_ring"],
     "dsp/sample.c": ["smp_card_put"],
 }
+# Per-chunk functions compiled at -Os (optsize + nooutline, NOT minsize): keeps tiny hot helpers
+# (PL, pfl, glide_to, v_sounding) inlined and loops fast while avoiding -O2 code bloat and XIP pressure.
+OPTSIZE = {
+    "dsp/synth.c": ["voice_chunk"],
+}
+NOINLINE_FM = re.compile(
+    r'(call [^\n@(]*@"?fm_(?:exp2f|expf|cosf|sinf|sin_turns)\.(?:o2|cold)"?\([^\n]*\))(?: #(\d+))?'
+)
 # the two FX slots' and the master's per-sample code, closed under calls (~18 KB; the 24 KB RAMTEXT region holds
 # .ram_text's ~3 KB and the second core's loop besides)
 # the master's per-sample code (in RAM since 2026-10-18; the effects joined it then and left it 2026-10-23: they run on the
@@ -275,14 +285,15 @@ def share_math(ir, cold):
     return ir
 
 
-def ram_place(ir, names, inl, groups, made, kept=None):
+def ram_place(ir, names, inl, groups, made, kept=None, extra_maps=()):
     """Place `names` into section .c1_text.dsp so they run from RAM without calling into XIP flash.
     Transitive callees (`inl`) called only from RAM functions get `alwaysinline` directly.
     Callees also referenced by XIP flash functions are cloned into private `alwaysinline` `@"fn.ram"`
     helpers for RAM callers, leaving the original `@fn` intact (preserving COLD/share_math in flash)."""
     kept = kept or {}
+    maps = (made, kept, *extra_maps)
     extra = {}
-    all_new = list(made.values()) + list(kept.values())
+    all_new = [v for d in maps for v in d.values()]
     funcs = ir_bodies(ir)[0]
     name_set = set(names)
     todo = [n for n in names if n in funcs]
@@ -375,7 +386,7 @@ def ram_place(ir, names, inl, groups, made, kept=None):
     ir = re.sub(r"^(define [^\n]* #\d+ [^\n]*\{)\n(.*?)^\}", place, ir, flags=re.M | re.S)
     if clones:
         ir += "\n" + "".join(clones)
-    back = {str(v): k for d in (made, kept) for k, v in d.items()}  # (new group -> original group)
+    back = {str(v): k for d in maps for k, v in d.items()}  # (new group -> original group)
     for g, new in extra.items():
         if isinstance(g, tuple):
             _, og, noinl = g
@@ -405,19 +416,30 @@ def main(src, dst, unit=None):
             raise SystemExit(f"size_fns: {unit} defines no {sorted(missing)}")
         names |= set(COLD_OPT.get(unit, ())) & set(funcs)
         names |= cold_helpers(funcs, glob, names)
+        opt_names = set(OPTSIZE.get(unit, ()))
+        opt_missing = opt_names - set(funcs)
+        if opt_missing:
+            raise SystemExit(f"size_fns: {unit} defines no {sorted(opt_missing)}")
+        if opt_names:
+            opt_helpers = cold_helpers(funcs, glob, names | opt_names) - names
+            # keep shared fm_* and SHARED_INLINES on consistent -O2 linkonce_odr copies across units
+            opt_helpers = {n for n in opt_helpers if not n.startswith("fm_") and n not in SHARED_INLINES}
+            opt_names |= opt_helpers
     else:
         hot = reachable(funcs, glob)
         names = {fn for rel in SIZE_FILES for fn in definitions((SRC / rel).read_text())}
+        opt_names = set()
     pick = {n for n in names & set(funcs) if n not in hot and " section " not in funcs[n][0]}
+    opt_pick = {n for n in opt_names & set(funcs) if n not in pick and n not in hot and " section " not in funcs[n][0]}
     if unit:
-        protect = set(funcs) - pick
+        protect = set(funcs) - pick - opt_pick
     else:
         protect = {n for n in funcs if n in hot or " section " in funcs[n][0]}
 
-    # each picked definition gets its own attribute group: the old one plus minsize
+    # each picked definition gets its own attribute group: the old one plus minsize (or optsize+nooutline)
     groups = dict(re.findall(r"^attributes #(\d+) = \{ (.*) \}$", ir, re.M))
     nxt = max(map(int, groups)) + 1 if groups else 0
-    made, kept = {}, {}
+    made, opt_made, kept = {}, {}, {}
 
     def mark(m):
         nonlocal nxt
@@ -428,6 +450,11 @@ def main(src, dst, unit=None):
                 made[g] = nxt
                 nxt += 1
             return m.group(0)[:m.start(1) - m.start(0)] + str(made[g]) + m.group(0)[m.end(1) - m.start(0):]
+        if n in opt_pick:
+            if g not in opt_made:
+                opt_made[g] = nxt
+                nxt += 1
+            return m.group(0)[:m.start(1) - m.start(0)] + str(opt_made[g]) + m.group(0)[m.end(1) - m.start(0):]
         if n in protect:
             if g not in kept:         # (no machine outlining in hot -O2 DSP, ISR-reachable, or section-placed code)
                 kept[g] = nxt
@@ -436,7 +463,7 @@ def main(src, dst, unit=None):
         return m.group(0)
     ir = re.sub(r"^define [^\n]* #(\d+) [^\n]*\{$", mark, ir, flags=re.M)
     if unit in RAM_SETS:
-        ir = ram_place(ir, RAM_SETS[unit][0], RAM_SETS[unit][1], groups, made, kept)
+        ir = ram_place(ir, RAM_SETS[unit][0], RAM_SETS[unit][1], groups, made, kept, (opt_made,))
     if unit:
         ir = share_math(ir, pick)
     else:
@@ -444,16 +471,43 @@ def main(src, dst, unit=None):
         u_cold = pick | {n for n, (h, _) in funcs.items()
                          if (mm := re.search(r" #(\d+) ", h)) and mm.group(1) in minsize_g}
         ir = share_math(ir, u_cold)
+    call_noinl = {}
+    if opt_pick:
+        # keep transcendental fm_* calls inside optsize functions out-of-line to shared -O2 copies
+        cnxt = 1 + max([int(x) for x in re.findall(r"^attributes #(\d+) =", ir, re.M)] + [nxt])
+
+        def noinl_fm_body(m):
+            nonlocal cnxt
+            hdr, body = m.group(1), m.group(2)
+            if IR_DEF.match(hdr).group(1) not in opt_pick:
+                return m.group(0)
+
+            def rep(cm):
+                nonlocal cnxt
+                cg = cm.group(2) or ""
+                if cg not in call_noinl:
+                    call_noinl[cg] = cnxt
+                    cnxt += 1
+                return f"{cm.group(1)} #{call_noinl[cg]}"
+            return f"{hdr}\n{NOINLINE_FM.sub(rep, body)}}}"
+        ir = re.sub(r"^(define [^\n]*\{)\n(.*?)^\}", noinl_fm_body, ir, flags=re.M | re.S)
     for g, new in made.items():
         a = groups[g] if "optsize" in groups[g].split() else "optsize " + groups[g]
         if unit and "noinline" not in a.split():
             a = "noinline " + a           # (inlined, a cold function would take its hot caller's code with it)
         ir += f"\nattributes #{new} = {{ minsize {a} }}\n"
+    for g, new in opt_made.items():
+        a = groups[g] if "optsize" in groups[g].split() else "optsize " + groups[g]
+        ir += f"\nattributes #{new} = {{ nooutline {a} }}\n"
     for g, new in kept.items():
         ir += f"\nattributes #{new} = {{ nooutline {groups[g]} }}\n"
+    for g, new in call_noinl.items():
+        a = groups[g] if g in groups else 'nounwind "no-builtins"'
+        ir += f"\nattributes #{new} = {{ noinline {a} }}\n"
     Path(dst).write_text(ir)
     if unit:
-        print(f"size: {unit}: {len(pick)} functions built for size")
+        opt_note = f", {len(opt_pick)} at -Os" if opt_pick else ""
+        print(f"size: {unit}: {len(pick)} functions built for size{opt_note}")
     else:
         print(f"size: {len(pick)} main-loop functions built for size; {len(names & set(funcs) & hot)} in those "
               f"files reachable from an interrupt keep -Os")
