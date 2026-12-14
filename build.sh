@@ -11,11 +11,10 @@ case $0 in */*) cd -- "${0%/*}";; esac      # (the repository: this script's fol
 : "${JIELI_TOOLCHAIN:=$HOME/.jieli/toolchain}" "${AC79_SDK:=$HOME/fw-AC79_AIoT_SDK}"
 # ld.lld (the open toolchain, fm1.toml): strings that end another share its bytes (-O2), and functions of the same code
 # are kept once (--icf=safe: never one whose address is taken, -faddrsig's tables). 3.7 KB of flash (2026-12-04)
-: "${FM1B_OPEN_LDFLAGS=-O2 --icf=safe}" "${FM1B_OPEN_CFLAGS=-faddrsig}"
-# the machine outliner: runs of instructions the UI's code repeats, kept once (tools/size_fns.py marks the rest, all
-# an interrupt can reach, nooutline). 3 KB of flash (2026-12-13)
-: "${FM1B_OPEN_UNITY_CFLAGS=-mllvm -enable-machine-outliner}"
-export JIELI_TOOLCHAIN AC79_SDK FM1B_OPEN_LDFLAGS FM1B_OPEN_CFLAGS FM1B_OPEN_UNITY_CFLAGS
+# the machine outliner (-mllvm -enable-machine-outliner): runs of instructions repeated by cold/main-loop code kept
+# once across unity.o and o2/*.o (tools/size_fns.py marks ISR-reachable, RAM, and hot -O2 DSP functions nooutline)
+: "${FM1B_OPEN_LDFLAGS=-O2 --icf=safe}" "${FM1B_OPEN_CFLAGS=-faddrsig -mllvm -enable-machine-outliner}"
+export JIELI_TOOLCHAIN AC79_SDK FM1B_OPEN_LDFLAGS FM1B_OPEN_CFLAGS
 PY="${PYTHON:-python3}"
 # a release leaves the diagnostics out (app/diag.h LOOM_DIAG; tools/gen_build.py), DEVTEST keeps them
 LOOM_RELEASE=0; prev=
