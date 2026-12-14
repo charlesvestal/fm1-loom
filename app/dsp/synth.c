@@ -873,7 +873,7 @@ static inline float knit_detune(float x)
         return 0.02f + (x - 0.1f) * 0.575f;
     return 0.25f + (x - 0.5f) * 1.5f;
 }
-SY_INLINE void knit_hp(float *x, float *lo, float *bp, float f, int m)
+static __attribute__((noinline)) void knit_hp(float *x, float *lo, float *bp, float f, int m)
 {
     float l = *lo, b = *bp;
     int i;
@@ -1215,6 +1215,30 @@ static __attribute__((noinline)) void knit_analog(voice_t *v, float *xl, float *
         v->kan_lp[ch] = fm_flush(y);
     }
 }
+static __attribute__((noinline)) void knit_osc_add_m(float *ph, float d, float pw, float mix, float gl,
+                                                     float *xl, int m)
+{
+    knit_osc_seg(ph, d, pw, mix, gl, gl, xl, xl, m, 0, 0);
+}
+static __attribute__((noinline)) void knit_osc_add_s(float *ph, float d, float pw, float mix, float gl, float gr,
+                                                     float *xl, float *xr, int m)
+{
+    knit_osc_seg(ph, d, pw, mix, gl, gr, xl, xr, m, 1, 0);
+}
+static __attribute__((noinline)) void knit_sub_sine(voice_t *v, float *xl, float *xr, int m, int stereo, float drs)
+{
+    const cfg_t *c = &v->c;
+    float p = v->o[8], d = c->ex[15] * drs, gs = c->ex[16], gn = c->ex[17];
+    for (int i = 0; i < m; i++) {
+        float x;
+        p = step1(p, d);
+        x = fm_sin_pi((p < 0.5f ? p : p - 1.0f) * FM_TWO_PI) * gs + frand(&v->rng) * gn;
+        xl[i] += x;
+        if (stereo)
+            xr[i] += x;
+    }
+    v->o[8] = p;
+}
 SY_INLINE void knit_loop(voice_t *v, float *xl, float *xr, int m, const int stereo)
 {
     const cfg_t *c = &v->c;
@@ -1225,7 +1249,7 @@ SY_INLINE void knit_loop(voice_t *v, float *xl, float *xr, int m, const int ster
                                                                       v->flt.level)
                                            : c->ex[4];   /* (the sweep on its width: the Prophet's Poly-Mod on PW) */
     float d[KNIT_MAX + 1], gg[2 * KNIT_MAX + 2];
-    int i, k;
+    int k;
     for (k = 0; k < n; k++) {                    /* the voices: the centre, then the pairs (upper right, lower left); an
                                                   * even count's last voice has no lower one: the centre is its partner,
                                                   * on the left (fm1-loom#15: it leaned right) */
@@ -1243,9 +1267,12 @@ SY_INLINE void knit_loop(voice_t *v, float *xl, float *xr, int m, const int ster
     for (k = 0; k < n; k++)                      /* the voices: the centre first (it sets the buffers), then the pairs */
         if (ix > 0.0f)
             knit_osc_fm(&v->o[k], d[k], pw, mix, gg[2 * k], gg[2 * k + 1], xl, xr, m, stereo, !k, x2, ix);
-        else if (k)
-            knit_osc_seg(&v->o[k], d[k], pw, mix, gg[2 * k], gg[2 * k + 1], xl, xr, m, stereo, 0);
-        else
+        else if (k) {
+            if (stereo)
+                knit_osc_add_s(&v->o[k], d[k], pw, mix, gg[2 * k], gg[2 * k + 1], xl, xr, m);
+            else
+                knit_osc_add_m(&v->o[k], d[k], pw, mix, gg[2 * k], xl, m);
+        } else
             knit_osc_seg(&v->o[0], d[0], pw, mix, gg[0], gg[1], xl, xr, m, stereo, 1);
     if (n > 1) {
         knit_hp(xl, &v->o[12], &v->o[13], c->ex[11], m);
@@ -1265,23 +1292,16 @@ SY_INLINE void knit_loop(voice_t *v, float *xl, float *xr, int m, const int ster
                 m2 = s2 < 0.5f ? s2 * 2.0f : 1.0f;
                 w2 = s2 < 0.5f ? 0.5f : 0.5f - (s2 - 0.5f) * 0.8f;
             }
-            knit_osc_seg(&v->o[7], d, w2, m2, c->ex[14], c->ex[14], xl, xr, m, stereo, 0);
+            if (stereo)
+                knit_osc_add_s(&v->o[7], d, w2, m2, c->ex[14], c->ex[14], xl, xr, m);
+            else
+                knit_osc_add_m(&v->o[7], d, w2, m2, c->ex[14], xl, m);
         }
     }
     if (v->ksub && c->ex[16] > 0.0f)             /* the sub a square or a narrow pulse (the 101's), and the noise */
         knit_sub_sq(v, xl, xr, m, stereo, drs);
-    else if (c->ex[16] > 0.0f || c->ex[17] > 0.0f) {  /* the sub (a sine an octave down) and the noise */
-        float p = v->o[8], d = c->ex[15] * drs, gs = c->ex[16], gn = c->ex[17];
-        for (i = 0; i < m; i++) {
-            float x;
-            p = step1(p, d);
-            x = fm_sin_pi((p < 0.5f ? p : p - 1.0f) * FM_TWO_PI) * gs + frand(&v->rng) * gn;
-            xl[i] += x;
-            if (stereo)
-                xr[i] += x;
-        }
-        v->o[8] = p;
-    }
+    else if (c->ex[16] > 0.0f || c->ex[17] > 0.0f)   /* the sub (a sine an octave down) and the noise */
+        knit_sub_sine(v, xl, xr, m, stereo, drs);
     if (v->kanalog)                              /* analog's softer edges and saturation, last */
         knit_analog(v, xl, xr, m, stereo);
 }
@@ -1469,7 +1489,7 @@ static float tl_cached(int own, const cs_src_t *fs, float span, uint32_t *rng, i
     return -1.0f;
 }
 #endif
-static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t *cw)
+static __attribute__((noinline)) tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t *cw)
 {
     const cfg_t *c = &v->c;
     tl_grain_t *g = 0;
@@ -1566,6 +1586,50 @@ static tl_grain_t *tl_spawn(voice_t *v, unsigned ranges, int mine, const tl_cw_t
     g->on = 1;
     return g;
 }
+#if FM1B_SD
+static __attribute__((noinline)) void tl_scat_mark(const voice_t *v)
+{
+    cs_stream_t *st = &smp_cs[v->vi % NVOICE];
+    const cs_src_t *const ssrc = st->src;    /* (each read once: the other core may stop it meanwhile) */
+    void *const sring = st->ring;
+    const uint32_t ns = st->cap;
+    if (ssrc && ssrc->fmt == CS_DD4 && st->scat && sring && CS_TILES_OK(ns)) {   /* (tiles only on a packed file's ring) */
+        cs_tiles_t *t = (cs_tiles_t *)(void *)((uint8_t *)sring + ns * 512u);
+        const uint16_t mk = t->clk;   /* (once: the pump may move it meanwhile, on the other core) */
+        uint32_t nrq = 0;
+        for (int q = 0; q < TL_POOL; q++) {  /* (every grain reading this stream: any note's) */
+            const tl_grain_t *g = &tl_mem[q];
+            if (!g->on || g->c.st != (uint8_t)(v->vi % NVOICE + 1u))
+                continue;
+            const float fps = (float)ssrc->fps;
+            const float left = (1.0f - g->ph) / fm_maxf(g->dph, 1e-6f) * g->inc + (float)SMP_WIN,
+                        ah = fm_minf(left, (4.0f + fm_floorf(g->inc)) * fps);   /* (what it reads next: kept,
+                                              * and asked for; tiles further on may go, and come again) */
+            const float lo = g->dir < 0 ? (float)g->pos - ah : (float)g->pos - (float)SMP_WIN,
+                        hi = g->dir < 0 ? (float)g->pos + (float)SMP_WIN : (float)g->pos + ah;
+            const uint32_t a = lo > 0.0f ? (uint32_t)lo : 0u, b = (uint32_t)hi;
+            for (uint32_t r = 0; r < ns; r++)
+                if (t->n[r] && t->L0[r] < b && t->L0[r] + t->n[r] > a)
+                    t->use[r] = mk;
+            if (nrq < 8u && b > a && !cs_scat_has(st, a, b - a)) {
+                const uint32_t s0 = a / ssrc->fps, s1 = (b - 1u) / ssrc->fps;
+                t->rq_sec[nrq] = s0;
+                t->rq_n[nrq] = (uint8_t)(s1 - s0 + 1u > 255u ? 255u : s1 - s0 + 1u);
+                nrq++;
+            }
+        }
+        t->nrq = (uint8_t)nrq;               /* (the grains' next sectors: the pump reads these first) */
+        if (st->sw_n)
+            for (uint32_t r = 0; r < ns; r++)
+                if (t->n[r] && t->L0[r] < st->sw_at + st->sw_n && t->L0[r] + t->n[r] > st->sw_at)
+                    t->use[r] = mk;
+        for (uint32_t r = 0; r < ns; r++)    /* (long unread: kept within reach of the 16-bit clock) */
+            if ((int16_t)(uint16_t)(mk - t->use[r]) > 8000)
+                t->use[r] = (uint16_t)(mk - 8000u);
+        t->mk = mk;                          /* (the pass done: tiles not marked now may be replaced) */
+    }
+}
+#endif
 static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, int m)
 {
     const cfg_t *c = &v->c;
@@ -1693,48 +1757,8 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
 #if FM1B_SD
     if (cw && !cw->scat)
         tl_card_rd(v, cw->back);
-    if (cw && cw->scat) {                        /* (the tiles its grains will still read, and the place asked for:
-                                                  * marked read now, so the pump replaces others) */
-        cs_stream_t *st = &smp_cs[v->vi % NVOICE];
-        const cs_src_t *const ssrc = st->src;    /* (each read once: the other core may stop it meanwhile) */
-        void *const sring = st->ring;
-        const uint32_t ns = st->cap;
-        if (ssrc && ssrc->fmt == CS_DD4 && st->scat && sring && CS_TILES_OK(ns)) {   /* (tiles only on a packed file's ring) */
-            cs_tiles_t *t = (cs_tiles_t *)(void *)((uint8_t *)sring + ns * 512u);
-            const uint16_t mk = t->clk;   /* (once: the pump may move it meanwhile, on the other core) */
-            uint32_t nrq = 0;
-            for (int q = 0; q < TL_POOL; q++) {  /* (every grain reading this stream: any note's) */
-                const tl_grain_t *g = &tl_mem[q];
-                if (!g->on || g->c.st != (uint8_t)(v->vi % NVOICE + 1u))
-                    continue;
-                const float fps = (float)ssrc->fps;
-                const float left = (1.0f - g->ph) / fm_maxf(g->dph, 1e-6f) * g->inc + (float)SMP_WIN,
-                            ah = fm_minf(left, (4.0f + fm_floorf(g->inc)) * fps);   /* (what it reads next: kept,
-                                                  * and asked for; tiles further on may go, and come again) */
-                const float lo = g->dir < 0 ? (float)g->pos - ah : (float)g->pos - (float)SMP_WIN,
-                            hi = g->dir < 0 ? (float)g->pos + (float)SMP_WIN : (float)g->pos + ah;
-                const uint32_t a = lo > 0.0f ? (uint32_t)lo : 0u, b = (uint32_t)hi;
-                for (uint32_t r = 0; r < ns; r++)
-                    if (t->n[r] && t->L0[r] < b && t->L0[r] + t->n[r] > a)
-                        t->use[r] = mk;
-                if (nrq < 8u && b > a && !cs_scat_has(st, a, b - a)) {
-                    const uint32_t s0 = a / ssrc->fps, s1 = (b - 1u) / ssrc->fps;
-                    t->rq_sec[nrq] = s0;
-                    t->rq_n[nrq] = (uint8_t)(s1 - s0 + 1u > 255u ? 255u : s1 - s0 + 1u);
-                    nrq++;
-                }
-            }
-            t->nrq = (uint8_t)nrq;               /* (the grains' next sectors: the pump reads these first) */
-            if (st->sw_n)
-                for (uint32_t r = 0; r < ns; r++)
-                    if (t->n[r] && t->L0[r] < st->sw_at + st->sw_n && t->L0[r] + t->n[r] > st->sw_at)
-                        t->use[r] = mk;
-            for (uint32_t r = 0; r < ns; r++)    /* (long unread: kept within reach of the 16-bit clock) */
-                if ((int16_t)(uint16_t)(mk - t->use[r]) > 8000)
-                    t->use[r] = (uint16_t)(mk - 8000u);
-            t->mk = mk;                          /* (the pass done: tiles not marked now may be replaced) */
-        }
-    }
+    if (cw && cw->scat)                          /* (the tiles its grains will still read, and the place asked for) */
+        tl_scat_mark(v);
 #endif
     v->o[1] += c->ex[7] * (float)m;              /* the scan */
     v->o[1] -= fm_floorf(v->o[1]);
@@ -5294,20 +5318,21 @@ static void voice_subblock(synth_t *s, voice_t *v, int aligned)
  *   hp12:    its high-pass output, 12 dB
  *   bp12:    its band-pass output, scaled by 1 / Q so the peak stays at unity
  *   dynamic: the drum tracks' filter (drumline.c): on a synth voice it is a bypass */
-SY_INLINE void sample_loop(voice_t *v, float *xl, float *xr, float *l, float *r, float *s1, float *s2,
-                               int k, const int ftype, const int stereo, const int chr)
+/* Mono fused filter + output ramp loop for one sub-block (used when !stereo && ctype == EF_OFF). */
+SY_INLINE void sample_loop(voice_t *v, const float *xl, float *l, float *r, float *s1, float *s2,
+                           int k, const int ftype)
 {
     const cfg_t *c = &v->c;
     const float a1 = v->a1, a2 = v->a2, a3 = v->a3, b1 = v->b1, b2 = v->b2, b3 = v->b3, kq = c->kq;
     const float es = v->amp_step, sgs = v->sg_step, gls = v->gl_step, grs = v->gr_step;
-    const float g1 = c->g1, g2 = c->g2, wide = stereo ? 1.41421356f : 1.0f;
+    const float g1 = c->g1, g2 = c->g2;
     const float lcomp = 1.0f + b2 * 0.25f;       /* the ladder: its passband falls as the feedback rises */
     const int sends = g1 > 0.0f || g2 > 0.0f;
-    float f0 = v->f[0], f1 = v->f[1], f2 = v->f[2], f3 = v->f[3], f4 = v->f[4], f5 = v->f[5], f6 = v->f[6], f7 = v->f[7];
+    float f0 = v->f[0], f1 = v->f[1], f2 = v->f[2], f3 = v->f[3];
     float e = v->amp_cur, sg = v->steal_gain, glc = v->glc, grc = v->grc, pk = 0.0f;
     int j;
     for (j = 0; j < k; j++) {
-        float yl, yr, ol, or_, a;
+        float yl, ol, or_, a;
         if (ftype == FT_LADDER) {
             float x = xl[j] - b2 * soft3(f3);
             f0 += b1 * (x - f0);
@@ -5315,8 +5340,6 @@ SY_INLINE void sample_loop(voice_t *v, float *xl, float *xr, float *l, float *r,
             f2 += b1 * (f1 - f2);
             f3 += b1 * (f2 - f3);
             yl = f3 * lcomp;
-        } else if (ftype == FT_DYNAMIC) {
-            yl = xl[j];
         } else {
             float t3 = xl[j] - f1, t1 = a1 * f0 + a2 * t3, t2 = f1 + a2 * f0 + a3 * t3;
             f0 = 2.0f * t1 - f0;
@@ -5329,44 +5352,13 @@ SY_INLINE void sample_loop(voice_t *v, float *xl, float *xr, float *l, float *r,
                 yl = w2;
             }
         }
-        if (stereo) {
-            if (ftype == FT_LADDER) {
-                float x = xr[j] - b2 * soft3(f7);
-                f4 += b1 * (x - f4);
-                f5 += b1 * (f4 - f5);
-                f6 += b1 * (f5 - f6);
-                f7 += b1 * (f6 - f7);
-                yr = f7 * lcomp;
-            } else if (ftype == FT_DYNAMIC) {
-                yr = xr[j];
-            } else {
-                float u3 = xr[j] - f5, u1 = a1 * f4 + a2 * u3, u2 = f5 + a2 * f4 + a3 * u3;
-                f4 = 2.0f * u1 - f4;
-                f5 = 2.0f * u2 - f5;
-                yr = ftype == FT_HP12 ? xr[j] - kq * u1 - u2 : ftype == FT_BP12 ? kq * u1 : u2;
-                if (ftype == FT_LP24) {
-                    float w3 = yr - f7, w1 = b1 * f6 + b2 * w3, w2 = f7 + b2 * f6 + b3 * w3;
-                    f6 = 2.0f * w1 - f6;
-                    f7 = 2.0f * w2 - f7;
-                    yr = w2;
-                }
-            }
-        } else {
-            yr = yl;
-        }
-        if (chr) {
-            xl[j] = yl;
-            if (stereo)
-                xr[j] = yr;
-            continue;
-        }
         e += es;
         sg += sgs;
         glc += gls;
         grc += grs;
-        a = e * sg * wide;
+        a = e * sg;
         ol = yl * a * glc;
-        or_ = yr * a * grc;
+        or_ = yl * a * grc;
         l[j] += ol;
         r[j] += or_;
         if (sends) {
@@ -5382,13 +5374,10 @@ SY_INLINE void sample_loop(voice_t *v, float *xl, float *xr, float *l, float *r,
     v->steal_gain = sg;
     v->glc = glc;
     v->grc = grc;
-    pk *= e * sg * wide * (glc > grc ? glc : grc);   /* the meter: this block's loudest, roughly */
+    pk *= e * sg * (glc > grc ? glc : grc);   /* the meter: this block's loudest, roughly */
     if (pk > v->peak)
         v->peak = pk;
     v->f[0] = fm_flush(f0); v->f[1] = fm_flush(f1); v->f[2] = fm_flush(f2); v->f[3] = fm_flush(f3);
-    if (stereo) {
-        v->f[4] = fm_flush(f4); v->f[5] = fm_flush(f5); v->f[6] = fm_flush(f6); v->f[7] = fm_flush(f7);
-    }
 }
 
 /* a stereo voice's filter, one channel at a time (ch 0: f[0..3], 1: f[4..7]), its output back into x: the same
@@ -5429,7 +5418,7 @@ SY_INLINE void flt_loop(voice_t *v, float *x, int k, const int ftype, const int 
     f[2] = fm_flush(f2);
     f[3] = fm_flush(f3);
 }
-static void flt_channel(voice_t *v, float *x, int k, int ch)
+static __attribute__((noinline)) void flt_channel(voice_t *v, float *x, int k, int ch)
 {
     switch (v->c.ftype) {
     case FT_LP24: flt_loop(v, x, k, FT_LP24, ch); break;
@@ -5583,7 +5572,7 @@ static void voice_samples(synth_t *s, voice_t *v, float *l, float *r, float *s1,
             if (v->c.stereo)
                 low_cut(v->c.hpk, v->hp + 2, xr, k);
         }
-#define SL(ft, ch) sample_loop(v, xl, xr, l + i, r + i, s1 + i, s2 + i, k, ft, 0, ch)
+#define SL(ft) sample_loop(v, xl, l + i, r + i, s1 + i, s2 + i, k, ft)
         if (v->c.stereo) {                       /* the filter a channel at a time, the character, the outputs */
             flt_channel(v, xl, k, 0);
             flt_channel(v, xr, k, 1);
@@ -5592,22 +5581,19 @@ static void voice_samples(synth_t *s, voice_t *v, float *l, float *r, float *s1,
             out_stereo(v, xl, xr, l + i, r + i, s1 + i, s2 + i, k);
         } else if (v->c.ctype == EF_OFF) {
             switch (v->c.ftype) {
-            case FT_LP24: SL(FT_LP24, 0); break;
-            case FT_LADDER: SL(FT_LADDER, 0); break;
-            case FT_LP12: SL(FT_LP12, 0); break;
-            case FT_HP12: SL(FT_HP12, 0); break;
-            case FT_BP12: SL(FT_BP12, 0); break;
-            default: SL(FT_DYNAMIC, 0); break;
+            case FT_LP24: SL(FT_LP24); break;
+            case FT_LADDER: SL(FT_LADDER); break;
+            case FT_LP12: SL(FT_LP12); break;
+            case FT_HP12: SL(FT_HP12); break;
+            case FT_BP12: SL(FT_BP12); break;
+            default:
+                for (int q = 0; q < 4; q++)
+                    v->f[q] = fm_flush(v->f[q]);
+                out_mono(v, xl, l + i, r + i, s1 + i, s2 + i, k);
+                break;
             }
-        } else {                                 /* the filter, the character stage, then the outputs */
-            switch (v->c.ftype) {
-            case FT_LP24: SL(FT_LP24, 1); break;
-            case FT_LADDER: SL(FT_LADDER, 1); break;
-            case FT_LP12: SL(FT_LP12, 1); break;
-            case FT_HP12: SL(FT_HP12, 1); break;
-            case FT_BP12: SL(FT_BP12, 1); break;
-            default: break;                      /* (dynamic: a bypass, xl / xr as they are) */
-            }
+        } else {                                 /* the filter (same arithmetic as flt_channel), character, outputs */
+            flt_channel(v, xl, k, 0);
             efx_char_stage(v->c.cx, v->cz, v->c.ctype, v->c.stereo, xl, xr, k);
             out_mono(v, xl, l + i, r + i, s1 + i, s2 + i, k);
         }
