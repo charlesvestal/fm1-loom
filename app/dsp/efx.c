@@ -981,12 +981,13 @@ static const int16_t SAP_AT[4] = {0, 379, 506, 907}, SAP_LEN[4] = {379, 127, 401
 #define SAP_COMP 522.0f
 #define SAP_IN 1044                              /* (the send's wait: SAP_COMP samples) */
 _Static_assert(SAP_IN + (int)SAP_COMP == EFX_SMEAR_N, "efx.h EFX_SMEAR_N: smear's lines");
-static inline float sap_run(efx_delay_t *f, int16_t *cho, int k, float x, float g)
+static __attribute__((noinline)) float dl_tanh(float x) { return fm_tanhf(x); }   /* (past full scale only: rare) */
+static __attribute__((noinline)) float sap_run(efx_delay_t *f, int16_t *cho, int k, float x, float g)
 {
     int16_t *b = cho + SAP_AT[k];
     int32_t p = f->sap[k];
     float d = s16f(b[p]), w = x + g * d;
-    if (w > 1.0f || w < -1.0f) w = fm_tanhf(w);
+    if (w > 1.0f || w < -1.0f) w = dl_tanh(w);
     b[p] = f16(w);
     f->sap[k] = p + 1 < SAP_LEN[k] ? p + 1 : 0;
     return d - g * w;
@@ -1083,8 +1084,8 @@ static inline __attribute__((always_inline)) void dl_run(efx_delay_t *f, int16_t
         }
         a = (lag ? 0.0f : xi) + fr * fb;      /* ping-pong: the send and the right into the left, */
         b = fl * fb;                          /* the left into the right */
-        if (a > 1.0f || a < -1.0f) a = fm_tanhf(a);
-        if (b > 1.0f || b < -1.0f) b = fm_tanhf(b);
+        if (a > 1.0f || a < -1.0f) a = plain ? fm_tanhf(a) : dl_tanh(a);
+        if (b > 1.0f || b < -1.0f) b = plain ? fm_tanhf(b) : dl_tanh(b);
         al += a;
         ar += b;
         if (lag) {                            /* the send into the line's past (not read yet: the time is longer) */
@@ -1093,7 +1094,7 @@ static inline __attribute__((always_inline)) void dl_run(efx_delay_t *f, int16_t
             if (p < 0)
                 p += L;
             v = s16f(f->l[p]) + 0.5f * xi;
-            if (v > 1.0f || v < -1.0f) v = fm_tanhf(v);
+            if (v > 1.0f || v < -1.0f) v = plain ? fm_tanhf(v) : dl_tanh(v);
             f->l[p] = f16(v);
         }
         if (ph) {                             /* the pair's second frame: its mean into the slot */

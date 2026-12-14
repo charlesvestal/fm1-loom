@@ -1,0 +1,22 @@
+# the gate on a track's insert: its place in the catalog (the last), its defaults, the pattern's and the rate's steps, its
+# list; on FX I and the master too (docs/MANUAL.md, Effects)
+wait 300
+track 2
+tap FX
+wait 300
+turn PRESET 40
+wait 300
+expect par2.ctype 19
+expect par2.camt 1
+expect par2.ctone 45
+expect par2.334 114
+expect par2.335 0
+expect par2.336 19
+# the pattern a detent at a time, stopping at the last
+turn K1 1
+expect par2.camt 2
+turn K1 60
+expect par2.camt 23
+# the rate a division at a time: 1/16 to 1/8T
+turn K2 1
+expect par2.ctone 58
