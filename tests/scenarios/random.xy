@@ -6,6 +6,8 @@ knob 2 player random
 expect par2.player 4
 tap ARP
 expect page Players
+turn SELECT 1
+expect page Weave
 shot random_players.png
 turn SELECT 1
 expect page Players_2

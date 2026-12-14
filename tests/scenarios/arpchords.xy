@@ -8,7 +8,7 @@ tap ARP
 expect page Players
 turn K1 1
 expect par2.player 1
-turn SELECT 2
+turn SELECT 3
 expect page Hold
 listen
 turn K2 1
@@ -26,7 +26,7 @@ reboot
 wait 400
 expect trk 2
 tap ARP
-turn SELECT 2
+turn SELECT 3
 expect page Hold
 listen
 turn K2 1

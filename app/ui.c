@@ -6354,11 +6354,19 @@ static void leds(void)
             }
             k |= ui.keys;
         } else if (ui.page == P_GLFO) {          /* the shared LFO: the tracks it moves, the kit sound (12: all) */
-            int ks = proj.trk[AUX_BRAIN].par[TP_P1];
+            int ks = proj.trk[AUX_BRAIN].par[TP_P1], kit = 0;   /* (the tracks and, with a kit among those it moves, its
+                                                  * sounds to choose: the glow) */
             for (i = 0; i < NTRK; i++)
-                if (glfo_route() >> i & 1u)
+                if (glfo_route() >> i & 1u) {
                     k |= 1u << BLACK_K[i];
-            k |= 1u << WHITE_K[ks >= 1 && ks <= NDRUM ? ks - 1 : NDRUM];
+                    kit |= is_drum((int)i);
+                } else
+                    dim |= 1u << BLACK_K[i];
+            for (i = 0; kit && i <= NDRUM; i++)
+                if ((int)i == (ks >= 1 && ks <= NDRUM ? ks - 1 : NDRUM))
+                    k |= 1u << WHITE_K[i];
+                else
+                    dim |= 1u << WHITE_K[i];
             k |= ui.keys;
         } else if (ui.page == P_ARRANGE && kit_mute_hold() >= 0) {   /* a kit's black key held: its sounds playing */
             int ks = kit_slot(ui.knote[kit_mute_hold()] & 0x7F);
