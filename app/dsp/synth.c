@@ -553,7 +553,8 @@ static void wt_prep(voice_t *v)
     c->ex[6] = dr * dr * 0.6f;                   /* depth, turns */
     c->stereo = 0;
 }
-static __attribute__((noinline)) void wt_run(voice_t *v, float *xl, float *xr, int m)
+/* straight: the warp point in the middle (bend 0), where q is p itself, to the bit; ripple: md > 0 */
+SY_INLINE void wt_loop(voice_t *v, float *xl, int m, const int straight, const int ripple)
 {
     const cfg_t *c = &v->c;
     int nf, fr = (int)c->ex[2];
@@ -563,13 +564,12 @@ static __attribute__((noinline)) void wt_run(voice_t *v, float *xl, float *xr, i
     float p = v->o[0], mp = v->o[1], d = c->ex[0], md = c->ex[5], fb = c->ex[3], w = c->ex[4];
     float ka = 0.5f / w, kb = 0.5f / (1.0f - w), depth = c->ex[6];
     int i;
-    (void)xr;
     for (i = 0; i < m; i++) {
         float q, s, fa, a, b;
         int k;
         p = step1(p, d);
-        q = p < w ? p * ka : 0.5f + (p - w) * kb;
-        if (md > 0.0f) {
+        q = straight ? p : p < w ? p * ka : 0.5f + (p - w) * kb;
+        if (ripple) {
             mp = step1(mp, md);
             q = wrap1(q + depth * fm_sin_turns(mp));
         }
@@ -583,6 +583,17 @@ static __attribute__((noinline)) void wt_run(voice_t *v, float *xl, float *xr, i
     }
     v->o[0] = p;
     v->o[1] = mp;
+}
+static __attribute__((noinline)) void wt_run(voice_t *v, float *xl, float *xr, int m)
+{
+    const int straight = v->c.ex[4] == 0.5f;
+    (void)xr;
+    if (!straight)
+        wt_loop(v, xl, m, 0, v->c.ex[5] > 0.0f);
+    else if (v->c.ex[5] > 0.0f)
+        wt_loop(v, xl, m, 1, 1);
+    else
+        wt_loop(v, xl, m, 1, 0);
 }
 
 _Static_assert(WT_FRAMES == WT_NFRAME, "synth.h's WT_FRAMES");
