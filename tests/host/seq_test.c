@@ -3730,6 +3730,25 @@ static void t_cue_bar(void)
     printf("ok %s\n", cur);
 }
 
+/* a pattern's length changed just after one of its steps played (or before, or between): that step is not played again,
+ * and the pattern comes round on its new length's grid (a step late from there until 2026-12-14) */
+static void t_len_live(void)
+{
+    static const uint32_t O[] = {20, 100, 160, 300, 2000, 5400};
+    cur = "len-live";
+    for (int i = 0; i < 6; i++) {
+        reset();
+        note(0, 0, 60, 100);
+        note(0, 5, 62, 100);
+        start();
+        run_to(T16(5) + O[i]);
+        tp_len_set(&P.pat[0][0], 12);
+        run_to(T16(13));
+        CHECK(count(E_ON, 0) == 3 && near(on_n(1)->t, T16(5), 3) && near(on_n(2)->t, T16(12), 3));
+    }
+    printf("ok %s\n", cur);
+}
+
 /* a scene cued while playing starts at the next bar line, or (cued to the end) when track 1's pattern ends; the
  * scene playing cued takes the cue off; seq_cue_left counts the sixteenths before it */
 static void t_cue_scene(void)
@@ -4854,6 +4873,7 @@ int main(void)
     t_cue_bar();
     t_flam();
     t_cue_scene();
+    t_len_live();
     t_weave();
     t_timing();
     t_scale();

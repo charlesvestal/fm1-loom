@@ -2029,9 +2029,10 @@ static void resync(seq_t *s, int t)
 {
     seq_trk_t *tr = &s->t[t];
     const tpat_t *tp = tpat(s, t);
-    uint32_t h = (uint32_t)ts_halves(tp), len = (uint32_t)loop_len(tp), d = h << 8, e, g, rem, k;
+    uint32_t h = (uint32_t)ts_halves(tp), len = (uint32_t)loop_len(tp), d = h << 8, e, g, rem, k, was_h;
     if (!tr->started || !tr->grid_h || (tr->grid_h == h && tr->grid_len == len - 1u))
         return;
+    was_h = tr->grid_h;
     tr->grid_h = (uint8_t)h;
     tr->grid_len = (uint8_t)(len - 1u);
     if (s->ext || tr->to_next == NEVER)
@@ -2039,6 +2040,9 @@ static void resync(seq_t *s, int t)
     e = now_h8(s) - tr->origin_h8;
     g = e / d;
     rem = e - g * d;
+    if (rem < 16u && was_h == h && tr->to_next > six_q8(s) >> 2)
+        rem = 16u;                           /* (that step has played, its length alone changed: the next one; played
+                                              * twice, the track ran a step late from there) */
     k = rem < 16u ? g : g + 1u;              /* (just past one of its steps, by a block or so: that step, now) */
     tr->stall = 0;
     kit_rt_clear(s, t);
