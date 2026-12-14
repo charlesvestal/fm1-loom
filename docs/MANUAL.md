@@ -578,8 +578,9 @@ Turn **SELECT** once more for the Levels page. **osc 2** sets how loud osc 2 is,
 
 Some of knit's presets come with an effect on Insert 2. The Juno-style ones (juno pad, juno brass, juno bass, juno str) have the juno chorus, and so do hoover, deep stab, liquid pad and rave stab. Dub chord has a delay, rat stab and noise burst have the rat, hypnotic and dirty reese have a phaser, and neuro has an autowah. Rumble is made for techno: put it on its own track and play a low note with each kick, and its rumble rings on under the beat.
 
-A wide unison costs more than an ordinary voice, so knit plays at most six voices, or five when its unison is set
-to seven. A new note beyond that takes over the oldest one.
+Unison costs processing power, so it decides how many notes knit can play at once, counted over all your knit tracks:
+ten with **voices** at one or two, six with more, and five at seven. One track plays at most eight of them. Sync, sweep and
+cross on the Mod page count as more unison. A new note beyond that takes over the oldest one.
 
 ### Rayon
 

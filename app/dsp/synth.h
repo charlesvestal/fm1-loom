@@ -22,6 +22,10 @@
 #ifndef NVOICE_TRK
 #define NVOICE_TRK 6                  /* the most one track takes (LOOM_TRK_VOICES=N ./build.sh --card: N, to measure) */
 #endif
+#ifndef NVOICE_LIGHT
+#define NVOICE_LIGHT 8                /* and of a light sound (synth.c trk_light: knit at one or two voices of unison, rayon
+                                       * without its ops, jacquard, bellows) */
+#endif
 #define TT_VOICES 2                   /* tartan's voices a track: the chord playing and the last one ringing out
                                        * (each note a chord of four oscillators; a third takes the oldest) */
 

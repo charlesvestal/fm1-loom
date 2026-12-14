@@ -3723,7 +3723,26 @@ int main(void)
     reset();
     for (k = 0; k < 8; k++)
         synth_note_on(S, 0, 40 + k, 100, 0, (uint32_t)k);
-    check("one track takes at most NVOICE_TRK voices (the rest steal its own)", synth_voices_used(S) <= NVOICE_TRK + 1);
+    check("one track takes at most its voices (the rest steal its own)", synth_voices_used(S) <= NVOICE_LIGHT);
+    {   /* the limits by a voice's cost: knit's unison, ten light notes, six, five at seven; a track at most eight */
+        static const struct { int uni, trks, want; } C[] = {{1, 1, 8}, {2, 2, 10}, {4, 1, 6}, {4, 2, 6}, {7, 2, 5}};
+        int c, t;
+        for (c = 0; c < (int)(sizeof C / sizeof C[0]); c++) {
+            char what[80];
+            reset();
+            for (t = 0; t < C[c].trks; t++)
+                par[t][TP_E3] = (uint8_t)C[c].uni;
+            for (k = 0; k < 16; k++) {
+                synth_note_on(S, k % C[c].trks, 40 + k, 100, 0, (uint32_t)(300 + k));
+                for (b = 0; b < 4; b++)
+                    block(N, &finite);
+            }
+            snprintf(what, sizeof what, "knit, unison %d on %d track(s): %d voices (%d)", C[c].uni, C[c].trks, C[c].want,
+                     synth_voices_used(S));
+            check(what, synth_voices_used(S) == C[c].want);
+        }
+        reset();
+    }
     synth_limit(S, 4);
     synth_all_off(S, -1);
     for (b = 0; b < 400 && synth_sounding(S, 0, NVOICE); b++)

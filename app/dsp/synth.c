@@ -3648,12 +3648,31 @@ static int track_voices(const synth_t *s, int trk)
     return n;
 }
 
-/* knit's cap (brocade's, whose unison it took): at most knit_cap() of its voices in the pool, by the unison of the
- * track that wants one (six at six or fewer, five at seven: such a voice costs about two and a half ordinary ones).
- * A voice counts as what it will play (a steal's pending note: its track's engine). */
-static int knit_cap(const synth_t *s, int trk)
+/* a track whose voices are cheap (synth_voice_cost: about 3 to 7 units): it may have more of them */
+static int trk_light(const synth_t *s, int trk)
 {
-    return P(s, trk, TP_E3) >= 7 ? 5 : 6;
+    switch (P(s, trk, TP_ENGINE)) {
+    case EG_KNIT: return P(s, trk, TP_E3) <= 2 && !P(s, trk, TP_KSYNC) && !P(s, trk, TP_KSWEEP) && !P(s, trk, TP_KCROSS);
+    case EG_RAYON: return !P(s, trk, TP_ROPS);
+    case EG_JACQUARD: case EG_BELLOWS: return 1;
+    default: return 0;
+    }
+}
+static int trk_cap(const synth_t *s, int trk)     /* the voices one track may have */
+{
+    int e = P(s, trk, TP_ENGINE);
+    return e == EG_TARTAN ? TT_VOICES : SY_MULTI(e) ? MS_VOICES :   /* (tartan: a chord and the last one's tail; each
+                                                                     * note four oscillators) */
+           trk_light(s, trk) && NVOICE_LIGHT > NVOICE_TRK ? NVOICE_LIGHT : NVOICE_TRK;
+}
+
+/* knit's cap (brocade's, whose unison it took): its voices in the pool weigh at most KNIT_POOL, each by its track's
+ * unison: ten light ones, six ordinary, five at seven (such a voice costs about two and a half ordinary ones). A voice
+ * counts as what it will play (a steal's pending note: its track's engine). */
+#define KNIT_POOL 30
+static int knit_weight(const synth_t *s, int trk)
+{
+    return trk_light(s, trk) ? 3 : P(s, trk, TP_E3) >= 7 ? 6 : 5;
 }
 static int knit_voice(const synth_t *s, const voice_t *v)
 {
@@ -3677,10 +3696,10 @@ static int knit_find(const synth_t *s, int trk) /* the knit voice to take when t
     uint32_t oldest = 0xFFFFFFFFu;
     for (i = 0; i < s->max_voices; i++)
         if (knit_voice(s, &s->v[i])) {
-            n++;
+            n += knit_weight(s, s->v[i].trk);
             saws += knit_saws(s, s->v[i].trk);
         }
-    over_cap = n >= knit_cap(s, trk);
+    over_cap = n + knit_weight(s, trk) > KNIT_POOL;
     if (!over_cap && saws + knit_saws(s, trk) <= KNIT_SAWS)
         return -1;
     for (i = 0; i < s->max_voices; i++) {        /* releasing first (the quietest), then the track's own oldest */
@@ -3856,10 +3875,10 @@ static void acid_reserve(synth_t *s, int vi, int trk)   /* the slot for an acid 
 /* the load check at a note's start (the FM-1's: there each track knows its voices' measured time): a free voice
  * adds the track's cost to this block's predicted load, scaled by LOAD_SHARE (the two cores share the voices); one
  * that would take it past LOAD_ADMIT % takes the quietest release tail instead (find_voice). The overload guard
- * (engine.c) only sees a block once it has overrun: a chord change's new voices could. 80, not 92: the block a chord
- * lands in also carries its sequencing and note starts (~10 %), and the FM-1 drops out a little under 100 % (pop's
- * chord change on the FM-1, 2026-11-14: 92 -> 103 % and 2-3 dropouts, 85 -> 97 % and 2, 80 -> 94 % and none) */
-#define LOAD_ADMIT 80.0f
+ * (engine.c) only sees a block once it has overrun: a chord change's new voices could. 80 until 2026-12-14, set when one
+ * block over 100 % was a dropout (pop's chord change, 2026-11-14); since then the render runs a block ahead
+ * (audio_ahead), and at 80 a song averaging 81 % lost ~25 tails a second */
+#define LOAD_ADMIT 92.0f
 #define LOAD_SHARE 0.6f
 void synth_load_hint(synth_t *s, uint32_t pct) { s->load_pred = (float)pct; }
 static float load_add(const synth_t *s, int trk)
@@ -3919,10 +3938,9 @@ static int find_voice(synth_t *s, int trk)
         return best;
     if (P(s, trk, TP_ENGINE) == EG_ACID && (best = acid_find(s, trk)) >= 0)
         return best;
-    if (track_voices(s, trk) >= (P(s, trk, TP_ENGINE) == EG_TARTAN ? TT_VOICES : SY_MULTI(P(s, trk, TP_ENGINE)) ? MS_VOICES : NVOICE_TRK)) {   /* (tartan: a chord
-                                                  * and the last one's tail; each note four oscillators) */
+    if (track_voices(s, trk) >= trk_cap(s, trk)) {
         for (i = 0; i < s->max_voices; i++)
-            if (s->v[i].trk == trk && s->v[i].steal_phase == 0 && s->v[i].age < oldest) {
+            if (s->v[i].trk == trk && v_sounding(&s->v[i]) && s->v[i].steal_phase == 0 && s->v[i].age < oldest) {
                 oldest = s->v[i].age;
                 best = i;
             }

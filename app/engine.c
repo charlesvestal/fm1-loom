@@ -196,13 +196,13 @@ int engine_core2_state(void)
  * anyway, and the block rendered ahead carries a run of late blocks whose lateness stays under a block (until
  * 2026-11-27 three blocks in a row over 92 % tripped it too, after fm1-base's old rule of three late renders in a row
  * dropping a half: it held a busy scene at eight voices and 70 % where sixteen played 80 %, its worst block 113 %,
- * without a dropout). It lets go a step at a time: once the average has stayed under 70 % for a second, two voices
+ * without a dropout). It lets go a step at a time: once the average has stayed under 80 % for a second, two voices
  * more, and so on each further second (8, 10 .. 16: the load the voices bring back is measured on the way); a trip on
  * the way starts again from eight. (Before, it waited for every block under 65 %, which a song averaging 60 % with its
  * spikes never gave: one trip kept eight voices for the rest of the song.) The platform reports each block's load
  * after rendering it (same context as engine_render); the change is made at the start of the next block. */
 #define GUARD_ON_AVG 85u
-#define GUARD_OFF 70u
+#define GUARD_OFF 80u                                     /* (70 until 2026-12-14: a song at 81 % never came back) */
 #define GUARD_STEP_FRAMES 44100u
 #define GUARD_VOICES 8
 static uint8_t guard_on, guard_applied, guard_cap = NVOICE;
