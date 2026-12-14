@@ -835,7 +835,7 @@ int main(void)
             l_own = rms_of(buf + 13230, 4410);
             a_early = diff_rms(buf + 441, 2205) / fm_maxf(rms_of(buf + 441, 2205), 1e-9f);
             a_late = diff_rms(buf + 13230, 4410) / fm_maxf(rms_of(buf + 13230, 4410), 1e-9f);
-            snprintf(name, sizeof name, "  its own decay: darker by itself (%.3f -> %.3f; as the amp, off: %.3f), still sounding (%.5f)",
+            snprintf(name, sizeof name, "  own decay: darker alone (%.3f -> %.3f; as the amp: %.3f), sounding (%.1e)",
                      (double)a_early, (double)a_late, (double)m0, (double)l_own);
             check(name, a_late < 0.6f * a_early && a_late < 0.6f * m0 && l_own > 1e-5f && l_off > l_own && !nan_seen);
             par[TP_DFE(0, DFE_D)] = 127;

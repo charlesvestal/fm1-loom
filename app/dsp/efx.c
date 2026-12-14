@@ -1735,7 +1735,7 @@ static __attribute__((noinline)) void lu_still(efx_reverb_t *f, const float *pc,
 {
     lu_run(f, pc, x, ol, orr, m, any, 0);
 }
-static __attribute__((noinline, minsize)) void lu_moving(efx_reverb_t *f, const float *pc, const float *x, float *ol, float *orr, int m, int any)
+static __attribute__((noinline)) void lu_moving(efx_reverb_t *f, const float *pc, const float *x, float *ol, float *orr, int m, int any)
 {
     lu_run(f, pc, x, ol, orr, m, any, 1);
 }
