@@ -1902,6 +1902,17 @@ int efx_big_awake(const int16_t *mem, int ef)
          : rv_lush(r->mode) ? r->lu.clear > 0 || r->lu.quiet < FX_RV_LEN * 2
          : r->spu.clear > 0 || r->spu.quiet < FX_RV_LEN * 2;
 }
+/* both sides alike, in and in their states (a mono sound in the middle)? Told at the first sample that differs */
+static __attribute__((noinline)) int ins_twin(const float *bl, const float *br, uint32_t n, const float *z, int nz)
+{
+    for (int i = 0; i < nz; i++)
+        if (z[i] != z[4 + i])
+            return 0;
+    for (uint32_t i = 0; i < n; i++)
+        if (bl[i] != br[i])
+            return 0;
+    return 1;
+}
 static __attribute__((noinline)) void ins_one(int ef, efx_ins_t *st, float *php, int16_t *mem, int nb, const float *kn,
                                               const uint8_t *xt, int mix, float rate, float bpm, const float *in,
                                               float *bl, float *br, uint32_t n)
@@ -1980,8 +1991,9 @@ static __attribute__((noinline)) void ins_one(int ef, efx_ins_t *st, float *php,
                                                   * (the 2x step), the filter */
         const float g = 1.0f + 2000.0f * k0 * k0 * k0, chp = efx_op_coef(300.0f), cg = efx_op_coef(fm_minf(1.0e6f / g, 18000.0f));
         const float ct = efx_op_coef(20000.0f * in_exp2(-5.3f * k1)), lv = kn[2] * kn[2] * (1.0f / (RAT_LV0 * RAT_LV0));
+        const int twin = ins_twin(bl, br, n, z, 4);
         float ei = 0.0f, eo = 0.0f, g0, g1, gs;
-        for (int c = 0; c < 2; c++) {
+        for (int c = 0; c < 2 - twin; c++) {
             float *x = c ? br : bl, *zs = z + 4 * c, lo = zs[0], op = zs[1], pv = zs[2], tn = zs[3];
             for (uint32_t i = 0; i < n; i++) {
                 float u0, u1, y;
@@ -2000,6 +2012,15 @@ static __attribute__((noinline)) void ins_one(int ef, efx_ins_t *st, float *php,
                 x[i] = tn;
             }
             zs[0] = fm_flush(lo), zs[1] = fm_flush(op), zs[2] = fm_flush(pv), zs[3] = fm_flush(tn);
+        }
+        if (twin) {                              /* (the right as the left; the powers added up in the same order) */
+            for (uint32_t i = 0; i < n; i++) {
+                ei += br[i] * br[i];
+                eo += bl[i] * bl[i];
+                br[i] = bl[i];
+            }
+            for (int i = 0; i < 4; i++)
+                z[4 + i] = z[i];
         }
         {                                        /* its make-up: the input's power over the clipped output's (each
                                                   * smoothed, RAT_SMOOTH), so at level 80 it sounds as loud as the track
