@@ -4134,7 +4134,8 @@ static void list_slot(int pg)
     int st, q, g = EFG_NONE;
     const uint8_t *par = slot_vals(pg, mp, &st, &q);
     const int cur = par[TP_SLOT[q][SL_EF]] % NEF;
-    for (int ef = 0; ef < NEF; ef++) {
+    for (int i = 0; i < NEF; i++) {
+        const int ef = EFX_ORDER[i];
         if (EFX[ef].group != g)
             list_head(EFG_NAME[g = EFX[ef].group]);
         list_add(EFX[ef].name, ef == cur ? "in use" : slot_fits(pg, ef, EFX[ef].xdef[0]) ? 0 : "no memory", LK_ACTION,

@@ -114,7 +114,7 @@ second.
 - A **player** sets what the keys do on a track: arp, strum, hold or random.
 - The **conductor** is an aux track that sets the key, scale and chords for the other tracks. It plays its own
   chords, or takes them from a track's notes.
-- LOOM-8 has nineteen **effects**, from drive to a trance gate, all in one list. Each track has two of them, in Insert 1
+- LOOM-8 has nineteen **effects**, from drive to reverb, all in one list. Each track has two of them, in Insert 1
   and Insert 2. FX I and FX II are the send effects, and Master FX is on the whole mix.
 - A **throw** is a momentary effect on the drums or the melodic tracks. To play one, hold a key on FX's Throws page.
 - To **weave** is to cross one pattern with another as they play. They take turns by bars or steps, or one plays
@@ -1165,7 +1165,7 @@ LOOM-8 has one list of effects, and you choose from it wherever an effect goes: 
 
 ### The list
 
-The effects come in five groups, and you turn **PRESETS** to step through them in this order. When you choose an effect, its knobs go to their starting values. Settings that don't fit on the knobs are in the page's **SEL** list, under the effects.
+The effects come in four groups, and you turn **PRESETS** to step through them in this order. When you choose an effect, its knobs go to their starting values. Settings that don't fit on the knobs are in the page's **SEL** list, under the effects.
 
 At their starting values, the effects sound about as loud as the sound without them, within about 1.5 dB on a track at an everyday level. So when you scroll through them, you compare sounds, not levels. The dirt effects keep the level, tremolo keeps it on average, and the effects with a dry and a wet sound (chorus, juno, lofi, delay, reverb) are as loud half mixed as dry. Rumble is the one effect that adds level, because its tail rings between the kicks, while the kicks stay as loud as dry. Gate takes level away, because it closes steps.
 
@@ -1177,11 +1177,12 @@ At their starting values, the effects sound about as loud as the sound without t
 | dirt | fold | amount: how far the wave folds over | bias: away from the center it folds one side more | | | |
 | dirt | crush | amount: how far the bits and the sample rate drop | bits/rate: to the left it lowers the sample rate, to the right the bits, and in the middle both | | | |
 | dirt | ring | depth of the ring modulation | ratio of its sine to the note, 0.25:1 to 7:1 | | | |
-| dirt | tilt | pivot, 150 Hz to 6 kHz | tilt: darker to the left, brighter to the right, 6 dB each way at the ends | | | |
+| color | tilt | pivot, 150 Hz to 6 kHz | tilt: darker to the left, brighter to the right, 6 dB each way at the ends | | | |
 | color | tape | amount: worn tape, with saturation and a pitch wow that deepens as you turn it up | tone: the top-end roll-off, 1.5 to 18 kHz | | | for its wow, on FX I, FX II and Master FX |
 | color | sampler | amount: an old sampler's grain, 26 kHz and 14 bits down to 11 kHz and 11 bits | tone: its output filter, 2 to 20 kHz | | | |
 | color | lofi | rate | bits | smooth | width | yes |
 | movement | tremolo | rate: synced divisions to the left, free rates to the right, as on the LFO | depth | pan: at 0 both sides rise and fall together; turn it up and they move apart, until it auto-pans at the top | | |
+| movement | gate | pattern: which of its 16 steps let the sound through | rate: the length of a step, 1/32 to 1/4D | length: how much of each step stays open | vary, smooth, swing | |
 | movement | phaser | freq | depth: how far the notches sweep | rate | feedback: sharper, more ringing notches | |
 | movement | univibe | rate, as on tremolo | depth | vibrato: at 0 you hear the classic chorus; turn it up for the swept sound alone, a pitch wobble | | |
 | movement | chorus | rate | depth | feedback | width | yes |
@@ -1190,7 +1191,6 @@ At their starting values, the effects sound about as loud as the sound without t
 | space | delay | time: a note value at the tempo | repeats | tone: how bright the repeats are | fine, width, wobble, smear | yes, a lot |
 | space | rumble | decay: how long it rings after each kick | tone: its low-pass, 80 to 320 Hz | | | yes |
 | space | reverb | size | decay (the plate: motion) | tone | type, damp (shimmer: shimmer) | yes, by its type |
-| rhythm | gate | pattern: which of its 16 steps let the sound through | rate: the length of a step, 1/32 to 1/4D | length: how much of each step stays open | vary, smooth, swing | |
 
 A knob that chooses from a list moves one value a click. That goes for the delay's time, the gate's pattern and rate, juno's mode, a synced rate and, in **SEL**, the reverb's type. On a synth track, ring and tape work on each note separately: ring's sine follows each note's pitch, and tape's wow bends every note together. On a kit, on FX I and FX II, and on Master FX, ring uses a ratio of C4, and tape's wow runs through a short delay line.
 

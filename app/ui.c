@@ -3207,10 +3207,15 @@ static void slot_effect(int pg, int ef, int d)
     const uint8_t *par = slot_vals(pg, mp, &trk, &q);
     const uint8_t was = cc_hand;
     if (d) {
-        for (ef = par[TP_SLOT[q][SL_EF]] + d; ef >= 0 && ef < NEF && !slot_fits(pg, ef, EFX[ef].xdef[0]); ef += d)
-            ;
-        if (ef < 0 || ef >= NEF)                 /* (past the first or the last: it stays) */
-            return;
+        int at = 0;
+        while (at < NEF - 1 && EFX_ORDER[at] != par[TP_SLOT[q][SL_EF]])
+            at++;
+        do {
+            at += d;
+            if (at < 0 || at >= NEF)             /* (past the first or the last: it stays) */
+                return;
+            ef = EFX_ORDER[at];
+        } while (!slot_fits(pg, ef, EFX[ef].xdef[0]));
     }
     if (ef == par[TP_SLOT[q][SL_EF]])            /* (the one in use: as it is) */
         return;

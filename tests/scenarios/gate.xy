@@ -1,10 +1,13 @@
-# the gate on a track's insert: its place in the catalog (the last), its defaults, the pattern's and the rate's steps, its
+# the gate on a track's insert: its place in the list (after tremolo: dsp/efx.c EFX_ORDER), its defaults, the pattern's and the rate's steps, its
 # list; on FX I and the master too (docs/MANUAL.md, Effects)
 wait 300
 track 2
 tap FX
 wait 300
-turn PRESET 40
+turn PRESET 10
+wait 300
+expect par2.ctype 10
+turn PRESET 1
 wait 300
 expect par2.ctype 19
 expect par2.camt 1
@@ -20,3 +23,13 @@ expect par2.camt 23
 # the rate a division at a time: 1/16 to 1/8T
 turn K2 1
 expect par2.ctone 58
+# on from it the phaser, and back; the list's last is the reverb (18)
+turn PRESET 1
+wait 300
+expect par2.ctype 11
+turn PRESET -1
+wait 300
+expect par2.ctype 19
+turn PRESET 30
+wait 300
+expect par2.ctype 18

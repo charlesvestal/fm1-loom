@@ -13,7 +13,7 @@
 /* ---- the catalog: numbers fixed, a new effect only ever appended ---- */
 enum { EF_OFF, EF_DRIVE, EF_RAT, EF_FOLD, EF_CRUSH, EF_RING, EF_TILT, EF_TAPE, EF_SAMPLER, EF_LOFI, EF_TREMOLO,
        EF_PHASER, EF_UNIVIBE, EF_CHORUS, EF_JUNO, EF_AUTOWAH, EF_DELAY, EF_RUMBLE, EF_REVERB, EF_GATE, NEF };
-enum { EFG_NONE, EFG_DIRT, EFG_COLOR, EFG_MOVE, EFG_SPACE, EFG_RHYTHM, NEFG };   /* the groups (PRESETS steps through them) */
+enum { EFG_NONE, EFG_DIRT, EFG_COLOR, EFG_MOVE, EFG_SPACE, NEFG };   /* the groups (PRESETS steps through them) */
 extern const char *const EFG_NAME[NEFG];
 /* how a knob's value reads: 00..99, a percentage, bipolar (64 = 0), the LFO's rate (synced divisions, then Hz), one of
  * a list (efx_list_name), the delay's time (a division of the tempo), a ratio (ring's) */
@@ -34,6 +34,8 @@ typedef struct {
     uint8_t xdef[4];                         /* the extras' */
 } efx_info_t;
 extern const efx_info_t EFX[NEF];
+extern const uint8_t EFX_ORDER[NEF];         /* the effects as the list shows them and PRESETS turns through them, their groups
+                                              * together (their numbers are what is saved, a new one's always the last) */
 const char *efx_knob_name(int ef, int k);    /* k 0..2 a knob ("-": none), 3..6 an extra (0: none) */
 const char *efx_knob_word(int ef, int mode, int k);   /* the same, in the reverb's mode (the plate's knob 2 its motion,
                                                        * shimmer's damp its shimmer) */
