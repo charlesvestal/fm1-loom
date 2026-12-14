@@ -1504,11 +1504,42 @@ static void do_spu(efx_reverb_t *f, const float *pc, const float *x, float *ol, 
  * tank, its seven taps a side, then back to 44.1 kHz linearly (half a tick late) and the plate's tone. A lag is more
  * pre-delay (as the SPU's). The lengths follow the gliding size a block (whole samples); the two tank allpasses wander
  * +-12 samples (x size) on a 0.7 Hz sine, a quarter turn apart */
-#define LU_RD(l, k) spu_rd(w, n, b, off[l] + (k))
-#define LU_WR(l, v) (wz |= spu_wr(w, n, b, off[l], (v)))
-/* a line read at its length, a tap at Dattorro's count k: whole samples, or (its size gliding: mv) between them */
-#define LU_RL(l) (mv ? lu_rdm(w, n, b, off[l], lf[l]) : LU_RD(l, u->len[l]))
-#define LU_TAP(l, k) (mv ? lu_rdm(w, n, b, off[l], (float)(k) * sc) : LU_RD(l, (int32_t)((float)(k) * sc)))
+/* Its 38 places on the ring (each line's write, its read at its length, the 14 taps) are the same from tick to tick
+ * while the size is still, all a sample further down each: worked out once (lu_places), then w0 moves instead, as far as
+ * the first of them reaches the ring's start, where they are worked out again (2026-12-14: before, each access added the
+ * line's place and checked the ring's end, each tap multiplied by the size: the same samples) */
+#define LU_WR(l, v) (wz |= mv ? spu_wr(w, n, b, off[l], (v)) : lu_put(w0 + q[l], (v)))
+static inline float lu_get(const int16_t *p) { return (float)*p * (1.0f / 32768.0f); }   /* (spu_rd, spu_wr) */
+static inline int32_t lu_put(int16_t *p, float v)
+{
+    int32_t k = (int32_t)(v * 32768.0f);
+    k = k > 32767 ? 32767 : k < -32768 ? -32768 : k;
+    *p = (int16_t)k;
+    return k;
+}
+/* a line read at its length, tap t at Dattorro's count: whole samples, or (its size gliding: mv) between them */
+#define LU_RL(l) (mv ? lu_rdm(w, n, b, off[l], lf[l]) : lu_get(w0 + q[NLU + (l)]))
+#define LU_TAP(t) (mv ? lu_rdm(w, n, b, off[LU_TAPS[t].line], (float)LU_TAPS[t].k * sc) : lu_get(w0 + q[2 * NLU + (t)]))
+/* Dattorro's taps (his sample counts, scaled): the left's seven, the right's */
+#define LU_NTAP 14
+static const struct { uint16_t line, k; } LU_TAPS[LU_NTAP] = {
+    {LU_DR1, 266}, {LU_DR1, 2974}, {LU_APR, 1913}, {LU_DR2, 1996}, {LU_DL1, 1990}, {LU_APL, 187}, {LU_DL2, 1066},
+    {LU_DL1, 353}, {LU_DL1, 3627}, {LU_APL, 1228}, {LU_DL2, 2673}, {LU_DR1, 2111}, {LU_APR, 335}, {LU_DR2, 121}};
+#define LU_NQ (2 * NLU + LU_NTAP)
+/* the places with the ring's base at b -> how many ticks they hold */
+static __attribute__((noinline)) int32_t lu_places(int32_t *q, const lush_t *u, const int32_t *off, uint32_t n, uint32_t b, float sc)
+{
+    int32_t i, least;
+    for (i = 0; i < NLU; i++) {
+        q[i] = (int32_t)spu_at(n, b, off[i]);
+        q[NLU + i] = (int32_t)spu_at(n, b, off[i] + u->len[i]);
+    }
+    for (i = 0; i < LU_NTAP; i++)
+        q[2 * NLU + i] = (int32_t)spu_at(n, b, off[LU_TAPS[i].line] + (int32_t)((float)LU_TAPS[i].k * sc));
+    for (least = q[0], i = 1; i < LU_NQ; i++)
+        least = q[i] < least ? q[i] : least;
+    return least + 1;
+}
 #define LU_AP(l, g, x)                                                                        \
     do {                                                                                       \
         float d_ = LU_RL(l), v_ = (x) - (g) * d_;                                             \
@@ -1517,7 +1548,8 @@ static void do_spu(efx_reverb_t *f, const float *pc, const float *x, float *ol, 
     } while (0)
 #define LU_DS 5.6e-5f                            /* the size's glide a tick: its longest line a quarter sample (a turn
                                                   * a warp of its tail, a few cents; the whole range in 0.6 s) */
-static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol, float *orr, int m, int any)
+static inline __attribute__((always_inline)) void lu_run(efx_reverb_t *f, const float *pc, const float *x, float *ol,
+                                                         float *orr, int m, int any, const int mv)
 {
     lush_t *u = &f->lu;
     int16_t *w = f->line;
@@ -1527,19 +1559,11 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
     const float lpk = 0.55f, exc = 12.0f * pc[0];          /* (lpk: the send's low-pass, ~5.6 kHz before decimation) */
     const float shm = f->shm;                              /* (shimmer's feedback; 0: lush) */
     float tl = u->tl, th = u->th, tr = u->tr, thr = u->thr, sc = u->scale, lf[NLU] = {0};
-    int i, l, mv;
-    if (u->clear > 0) {                       /* a new mode: the line emptied first, silent meanwhile */
-        rv_clear(w, n, &u->clear);
-        return;
-    }
-    if (!any && u->quiet >= FX_RV_LEN * 2)    /* silent in, an empty line: nothing to read */
-        return;
-    if (sc == 0.0f) {                         /* (fresh: at its size) */
+    int32_t q[LU_NQ], left = 0;               /* (still: the places, the ticks they hold) */
+    int16_t *w0 = w;
+    int i, l;
+    if (sc == 0.0f)                           /* (fresh: at its size) */
         sc = sct;
-        u->pre = pc[4];
-    }
-    mv = sc != sct || u->pre != pc[4];        /* (its size turned: its lines' lengths glide, LU_DS a tick, read between
-                                               * samples, till they are there; whole samples, still, as before) */
     if (!mv && sc != u->scale) {
         for (l = LU_IN1; l < NLU; l++)
             u->len[l] = (int32_t)(LU_LEN[l] * sc);
@@ -1555,6 +1579,10 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
             const uint32_t b = u->base;
             int32_t wz = 0;
             float s = 0.5f * (u->hold + u->lp), a, c, mo, l0, r0;
+            if (!mv && !left) {
+                left = lu_places(q, u, off, n, b, sc);
+                w0 = w;
+            }
             if (mv) {                         /* (gliding: a tick's step, the lengths between samples) */
                 const float ds = off == LU_OFF_S ? LU_DS * 2.0f * sc : LU_DS;   /* (lush S: its step its size's
                                                   * share, so its short lines bend no faster than lush's shortest,
@@ -1624,11 +1652,8 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
             LU_WR(LU_DR2, c);
             u->fb[0] = LU_RL(LU_DL2);
             u->fb[1] = LU_RL(LU_DR2);
-            /* Dattorro's taps (his sample counts, scaled) */
-            l0 = LU_TAP(LU_DR1, 266) + LU_TAP(LU_DR1, 2974) - LU_TAP(LU_APR, 1913) + LU_TAP(LU_DR2, 1996)
-                 - LU_TAP(LU_DL1, 1990) - LU_TAP(LU_APL, 187) - LU_TAP(LU_DL2, 1066);
-            r0 = LU_TAP(LU_DL1, 353) + LU_TAP(LU_DL1, 3627) - LU_TAP(LU_APL, 1228) + LU_TAP(LU_DL2, 2673)
-                 - LU_TAP(LU_DR1, 2111) - LU_TAP(LU_APR, 335) - LU_TAP(LU_DR2, 121);
+            l0 = LU_TAP(0) + LU_TAP(1) - LU_TAP(2) + LU_TAP(3) - LU_TAP(4) - LU_TAP(5) - LU_TAP(6);
+            r0 = LU_TAP(7) + LU_TAP(8) - LU_TAP(9) + LU_TAP(10) - LU_TAP(11) - LU_TAP(12) - LU_TAP(13);
             u->prev[0] = u->cur[0];
             u->prev[1] = u->cur[1];
             u->cur[0] = l0 * 0.45f;                 /* (0.6 was a little loud beside the dry: Charles) */
@@ -1636,6 +1661,8 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
             if (shm > 0.0f)                         /* (shimmer's line: the output, for its heads) */
                 wz |= spu_wr(w, n, b, SH_OFF, (u->cur[0] + u->cur[1]) * 0.5f);
             u->base = b ? b - 1u : n - 1u;
+            w0--;
+            left--;
             u->quiet = (wz == 0 && !any) ? u->quiet + 2 : 0;
         }
         yl = u->phase ? 0.5f * (u->prev[0] + u->cur[0]) : u->cur[0];
@@ -1662,7 +1689,32 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
     u->tr = fm_flush(tr);
     u->thr = fm_flush(thr);
 }
-#undef LU_RD
+static __attribute__((noinline)) void lu_still(efx_reverb_t *f, const float *pc, const float *x, float *ol, float *orr, int m, int any)
+{
+    lu_run(f, pc, x, ol, orr, m, any, 0);
+}
+static __attribute__((noinline, minsize)) void lu_moving(efx_reverb_t *f, const float *pc, const float *x, float *ol, float *orr, int m, int any)
+{
+    lu_run(f, pc, x, ol, orr, m, any, 1);
+}
+static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol, float *orr, int m, int any)
+{
+    lush_t *u = &f->lu;
+    if (u->clear > 0) {                       /* a new mode: the line emptied first, silent meanwhile */
+        rv_clear(f->line, f->n, &u->clear);
+        return;
+    }
+    if (!any && u->quiet >= FX_RV_LEN * 2)    /* silent in, an empty line: nothing to read */
+        return;
+    if (u->scale == 0.0f)                     /* (fresh: at its size) */
+        u->pre = pc[4];
+    /* its size turned: its lines' lengths glide, LU_DS a tick, read between samples, till they are there; whole
+     * samples, still, as before */
+    if ((u->scale != 0.0f && u->scale != pc[0] * (22050.0f / 29761.0f)) || u->pre != pc[4])
+        lu_moving(f, pc, x, ol, orr, m, any);
+    else
+        lu_still(f, pc, x, ol, orr, m, any);
+}
 #undef LU_WR
 #undef LU_AP
 #undef LU_RL
