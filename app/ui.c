@@ -4485,272 +4485,253 @@ static int list_follow_trk(void)
 }
 static void list_change_do(int32_t e)
 {
-    int d = e > 0 ? 1 : -1;
+    int d = e > 0 ? 1 : -1, id;
     list_build();
     if (!lst.n || lst.row[lst.sel].off)          /* (a row not usable now: nothing to change) */
         return;
-    switch (lst.row[lst.sel].kind) {
-    case LK_KNOB: {
+    id = lst.row[lst.sel].id;
+    if (lst.row[lst.sel].kind == LK_KNOB) {
         uint8_t keep = ui.page;
-        ui.page = (uint8_t)(lst.row[lst.sel].id >> 2);
-        knob(lst.row[lst.sel].id & 3, e);
+        ui.page = (uint8_t)(id >> 2);
+        knob(id & 3, e);
         ui.page = keep;
         ui.touched = -1;
+        return;
+    }
+    if (lst.row[lst.sel].kind != LK_PICK)
+        return;
+    for (uint32_t i = 0; i < sizeof BIT_SET / sizeof BIT_SET[0]; i++)
+        if (BIT_SET[i].id == id) {
+            const bit_set_t *b = &BIT_SET[i];
+            if ((d > 0) ^ b->inv)
+                proj.rsv[b->rsv] |= b->bit;
+            else
+                proj.rsv[b->rsv] &= (uint8_t)~b->bit;
+            if (id == A_LOOP_FREE)
+                seq.loop_free = (uint8_t)((proj.rsv[2] & LOOP_FREE) != 0);
+            mark_dirty();
+            if (id == A_AUTOSAVE && !playing() && proj_slot < NPROJ)
+                save_project(proj_slot);
+            return;
+        }
+    {   /* simple uint8_t wrap/clamp pickers (flags: bit 0 = wrap, bit 1 = mark_dirty, bit 2 = mod n first) */
+        static const struct { uint8_t *p; uint8_t id, n, flags; } UPICK[] = {
+            {&ui.pick_clear,  A_CLEAR,       3,             4},
+            {&ui.pick_paste,  A_PASTE,       2,             0},
+            {&ui.sl_start,    A_SL_START,    4,             0},
+            {&ui.pick_slot,   A_SAVE_PRESET, NUSER_PRESETS, 1},
+            {&ui.pick_kit,    A_KIT,         NKITS,         1},
+            {&ui.pick_kslot,  A_SAVE_KIT,    NUSER_KITS,    1},
+            {&ui.pick_save,   A_SAVE_TO,     NPROJ,         1},
+            {&proj.usb_full,  A_USB_AUDIO,   3,             2},
+            {&proj.rsv[0],    A_COUNT_IN,    NCIN,          6},
+        };
+        for (uint32_t i = 0; i < sizeof UPICK / sizeof UPICK[0]; i++)
+            if (UPICK[i].id == id) {
+                const uint8_t n = UPICK[i].n, fl = UPICK[i].flags;
+                int v = *UPICK[i].p;
+                if (fl & 4)
+                    v = v < n ? v : (id == A_CLEAR ? v % n : 0);
+                v = fl & 1 ? (v + d + n) % n : clampi(v + d, 0, n - 1);
+                if ((fl & 2) && (id != A_USB_AUDIO || v != *UPICK[i].p))
+                    mark_dirty();
+                *UPICK[i].p = (uint8_t)v;
+                return;
+            }
+    }
+    switch (id) {
+    case A_ENGINE: ui.pick_engine = (uint8_t)eg_step(ui.pick_engine, d); break;
+    case A_ROTATE: case A_SHIFT: {               /* how far: never 0 (left / down past 1 goes to -1) */
+        int8_t *v = id == A_ROTATE ? &ui.pick_rot : &ui.pick_shift;
+        int m = id == A_ROTATE ? 16 : 24, n = pick_amount(*v) + d;
+        if (n == 0)
+            n = d;
+        *v = (int8_t)clampi(n, -m, m);
         break;
     }
-    case LK_PICK:
-        switch (lst.row[lst.sel].id) {
-        case A_ENGINE: ui.pick_engine = (uint8_t)eg_step(ui.pick_engine, d); break;
-        case A_CLEAR: ui.pick_clear = (uint8_t)clampi(ui.pick_clear % 3u + d, 0, 2); break;
-        case A_ROTATE: case A_SHIFT: {           /* how far: never 0 (left / down past 1 goes to -1) */
-            int8_t *v = lst.row[lst.sel].id == A_ROTATE ? &ui.pick_rot : &ui.pick_shift;
-            int m = lst.row[lst.sel].id == A_ROTATE ? 16 : 24, n = pick_amount(*v) + d;
-            if (n == 0)
-                n = d;
-            *v = (int8_t)clampi(n, -m, m);
-            break;
-        }
-        case A_PASTE: ui.pick_paste = (uint8_t)(d > 0); break;
-        case A_SL_START: ui.sl_start = (uint8_t)clampi(ui.sl_start + d, 0, 3); break;
-        case A_MOD_KIND: {                       /* the lane picked: its shape, the next (right) or the one before
+    case A_MOD_KIND: {                           /* the lane picked: its shape, the next (right) or the one before
                                                   * (left), stopping at the ends */
-            const int l = mod_lane_now();
-            if (l >= 0)
-                mod_set_shape(l, clampi(lane_shape(&pats.lane[l]) + (d > 0 ? 1 : -1), 0, NLS - 1));
-            break;
-        }
-        case A_MOD_TTRK: case A_MOD_TPG: case A_MOD_TKNOB:   /* the lane picked to another target */
-            mod_retarget_step(lst.row[lst.sel].id, d > 0 ? 1 : -1);
-            break;
-        case A_MOD_TRK: case A_MOD_PG: {          /* another track (its first page), another page: its first knob a
+        const int l = mod_lane_now();
+        if (l >= 0)
+            mod_set_shape(l, clampi(lane_shape(&pats.lane[l]) + d, 0, NLS - 1));
+        break;
+    }
+    case A_MOD_TTRK: case A_MOD_TPG: case A_MOD_TKNOB:   /* the lane picked to another target */
+        mod_retarget_step(id, d);
+        break;
+    case A_MOD_TRK: case A_MOD_PG: {              /* another track (its first page), another page: its first knob a
                                                   * lane can take */
-            uint8_t pl[24];
-            int n, pg;
-            if (lst.row[lst.sel].id == A_MOD_TRK) {
-                ui.mpick_t = (uint8_t)((ui.mpick_t + d + NTRK + 3) % (NTRK + 3));
-                ui.mpick_p = 0;
-            } else if ((n = mod_pages(mod_pick_tgt(), pl)) > 0)
-                ui.mpick_p = (uint8_t)((ui.mpick_p % n + d + n) % n);
-            for (ui.mpick_k = 0; ui.mpick_k < 3 && mod_pick_param(&pg) < 0; ui.mpick_k++)
-                ;
-            break;
+        uint8_t pl[24];
+        int n, pg;
+        if (id == A_MOD_TRK) {
+            ui.mpick_t = (uint8_t)((ui.mpick_t + d + NTRK + 3) % (NTRK + 3));
+            ui.mpick_p = 0;
+        } else if ((n = mod_pages(mod_pick_tgt(), pl)) > 0)
+            ui.mpick_p = (uint8_t)((ui.mpick_p % n + d + n) % n);
+        for (ui.mpick_k = 0; ui.mpick_k < 3 && mod_pick_param(&pg) < 0; ui.mpick_k++)
+            ;
+        break;
+    }
+    case A_MOD_KNOB: {                           /* the page's next knob a lane can take */
+        int pg;
+        for (int i = 0; i < 4; i++) {
+            ui.mpick_k = (uint8_t)((ui.mpick_k + d + 4) & 3);
+            if (mod_pick_param(&pg) >= 0)
+                break;
         }
-        case A_MOD_KNOB: {                       /* the page's next knob a lane can take */
-            int pg;
-            for (int i = 0; i < 4; i++) {
-                ui.mpick_k = (uint8_t)((ui.mpick_k + d + 4) & 3);
-                if (mod_pick_param(&pg) >= 0)
-                    break;
-            }
-            break;
-        }
-        case A_PRESET: ui.pick_preset = (uint16_t)((ui.pick_preset + d + NPRESETS) % (NPRESETS ? NPRESETS : 1)); break;
-        case A_SAVE_PRESET: ui.pick_slot = (uint8_t)((ui.pick_slot + d + NUSER_PRESETS) % NUSER_PRESETS); break;
-        case A_KIT: ui.pick_kit = (uint8_t)((ui.pick_kit + d + NKITS) % NKITS); break;
-        case A_SAVE_KIT: ui.pick_kslot = (uint8_t)((ui.pick_kslot + d + NUSER_KITS) % NUSER_KITS); break;
-        case A_SAVE_TO: ui.pick_save = (uint8_t)((ui.pick_save + d + NPROJ) % NPROJ); break;
-        case A_USB_AUDIO: {                           /* follows knob, full, stereo */
-            int v = (int)proj.usb_full + (d > 0 ? 1 : -1);
-            v = v < 0 ? 0 : v > 2 ? 2 : v;
-            if (proj.usb_full != (uint8_t)v) {
-                proj.usb_full = (uint8_t)v;
-                mark_dirty();
-            }
-            break;
-        }
-        case A_BT_AUDIO:
-            if (bt.want != (uint8_t)(d > 0))
-                bt_audio_set(d > 0);
-            break;
-        case A_BT_MIDI:
-            if (bt.midi != (uint8_t)(d > 0))
-                bt_midi_set(d > 0);
-            break;
-        case A_BT_FORGET: {
-            int n = 0;
-            while (n < 4 && BTA(known)(n, 0))
-                n++;
-            ui.pick_bt = (uint8_t)(n ? (ui.pick_bt + d + n) % n : 0);
-            break;
-        }
+        break;
+    }
+    case A_PRESET: ui.pick_preset = (uint16_t)((ui.pick_preset + d + NPRESETS) % (NPRESETS ? NPRESETS : 1)); break;
+    case A_BT_AUDIO:
+        if (bt.want != (uint8_t)(d > 0))
+            bt_audio_set(d > 0);
+        break;
+    case A_BT_MIDI:
+        if (bt.midi != (uint8_t)(d > 0))
+            bt_midi_set(d > 0);
+        break;
+    case A_BT_FORGET: {
+        int n = 0;
+        while (n < 4 && BTA(known)(n, 0))
+            n++;
+        ui.pick_bt = (uint8_t)(n ? (ui.pick_bt + d + n) % n : 0);
+        break;
+    }
 #if FM1B_USB_DRIVE
-        case A_USB_HOST:                         /* USB PORT: the FM-1's setting, saved (every start the computer's
+    case A_USB_HOST:                             /* USB PORT: the FM-1's setting, saved (every start the computer's
                                                   * first all the same: app.c drive_poll); standard: CARD the m-card */
-            proj.rsv[9] = (uint8_t)(d > 0 ? proj.rsv[9] | USB_HOST_ON : proj.rsv[9] & ~(USB_HOST_ON | DRIVE_USB));
-            port_saved();
-            app_usb_port();
-            break;
-        case A_CARD:                             /* CARD, with USB PORT host: the m-card (MIDI devices on the port) or
+        proj.rsv[9] = (uint8_t)(d > 0 ? proj.rsv[9] | USB_HOST_ON : proj.rsv[9] & ~(USB_HOST_ON | DRIVE_USB));
+        port_saved();
+        app_usb_port();
+        break;
+    case A_CARD:                                 /* CARD, with USB PORT host: the m-card (MIDI devices on the port) or
                                                   * a USB drive */
-            proj.rsv[9] = (uint8_t)(d > 0 ? proj.rsv[9] | DRIVE_USB | USB_HOST_ON : proj.rsv[9] & ~DRIVE_USB);
-            port_saved();
-            app_usb_port();
-            break;
+        proj.rsv[9] = (uint8_t)(d > 0 ? proj.rsv[9] | DRIVE_USB | USB_HOST_ON : proj.rsv[9] & ~DRIVE_USB);
+        port_saved();
+        app_usb_port();
+        break;
 #elif FM1B_USB_HOST
-        case A_USB_HOST:                         /* (not saved: every start is the computer's, as the update needs) */
-            plat_usb_host(d > 0);
-            break;
+    case A_USB_HOST:                             /* (not saved: every start is the computer's, as the update needs) */
+        plat_usb_host(d > 0);
+        break;
 #endif
-        case A_AUTOSAVE:                         /* (saved at once when stopped: off, nothing would save it) */
-            proj.rsv[2] = (uint8_t)(d > 0 ? proj.rsv[2] & ~AUTOSAVE_OFF : proj.rsv[2] | AUTOSAVE_OFF);
+    case A_AUDITION:
+        proj.rsv[9] = (uint8_t)((proj.rsv[9] & ~(AUD_ALWAYS | AUD_NEVER)) |
+                                (uint32_t)((clampi(audition() + d, 0, 2) + 2) % 3) * AUD_ALWAYS);
+        mark_dirty();
+        break;
+    case A_RISE: case A_TAIL:                    /* the slot picked's riser, its tail */
+        if (ui.name_slot < pats.song.len) {
+            song_slot_t *sl = &pats.song.slot[ui.name_slot];
+            undo_arr();
+            if (id == A_RISE)
+                sl->rise = (uint8_t)clampi(sl->rise + d, 0, NRISE - 1);
+            else
+                slot_tail_set(sl, clampi(slot_tail(sl) + d, 0, NTAIL - 1));
+            mark_dirty();
+        }
+        break;
+    case A_LOOP_LEAD:                            /* (2, 4, 8 bars; not saved) */
+        loop_lead = (uint8_t)(d > 0 ? (loop_lead < 8 ? loop_lead * 2 : 8) : (loop_lead > 2 ? loop_lead / 2 : 2));
+        break;
+    case A_THEME:
+        theme_step(d);
+        mark_dirty();
+        break;
+    case A_LARGE_TYPE:                           /* ("on (reinstall)" while L's data is missing: drawn from B) */
+        large_type_set(d > 0);
+        mark_dirty();
+        break;
+    case A_PLAYMODE: {
+        int t = sel_trk(), kit = is_drum(t), q = kit ? TP_DRUM(ui.dsound % DL_NSOUND, DP_MODE) : TP_SLGATED;
+        set_tp(t, q, clampi(proj.trk[t].par[q] + d, 0, kit ? NPM - 1 : PM_GATED));
+        break;
+    }
+    case A_FTYPE: {                              /* (a kit: the key's, KEY FILTER) */
+        int t = sel_trk(), q = is_drum(t) ? TP_DRUM(ui.dsound % DL_NSOUND, DP_FTYPE) : ftype_param(t, ui.page);
+        set_tp(t, q, clampi(proj.trk[t].par[q] + d, 0, tp_info_par(q, proj.trk[t].par)->hi));
+        break;
+    }
+    case A_KIT_FILTER:                           /* the kit's bus: on (dynamic) / off */
+        set_tp(sel_trk(), TP_FTYPE, d > 0 ? FT_DYNAMIC : FT_LP24);
+        break;
+    case A_ME_TGT1: case A_ME_SUS1: case A_ME_LOOP1: case A_ME_TGT2: case A_ME_SUS2: case A_ME_LOOP2: {
+        const int mi = id - A_ME_TGT1, t = sel_trk(), q = TP_ME(mi / 3, ME_ROW[mi % 3]);
+        int v = proj.trk[t].par[q];
+        if (mi % 3 == 1)                         /* RELEASE: as a knob */
+            v += (int)accel(EN_ALGO, e);
+        else if (mi % 3 == 2)                    /* LOOP: on, off */
+            v = d > 0;
+        else                                     /* TARGET: the next the engine has (off at either end) */
+            do
+                v = clampi(v + d, 0, menv_targets());
+            while (v && v < menv_targets() && !menv_target_ok(proj.trk[t].par[TP_ENGINE], v - 1));
+        if (mi % 3 == 0 && v && !menv_target_ok(proj.trk[t].par[TP_ENGINE], v - 1))
+            v = proj.trk[t].par[q];              /* (none further that way) */
+        set_tp(t, q, v);
+        break;
+    }
+    case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
+        slot_turn(list_slot_pg(), SL_X1 + id - A_SLOT_X1, accel(EN_ALGO, e));
+        break;
+    case A_K1LEVEL: {                            /* knit's osc 1 level (stored as how far down: TP_K1CUT) */
+        const int t = sel_trk();
+        set_tp(t, TP_K1CUT, clampi(proj.trk[t].par[TP_K1CUT] - (int)accel(EN_ALGO, e), 0, 127));
+        break;
+    }
+    case A_KSWTO:                                /* knit's sweep: osc 2's pitch / osc 1's width */
+        set_tp(sel_trk(), TP_KSWTO, d > 0);
+        break;
+    case A_FX_HP: case A_FX_LP: case A_FX_SEND: {
+        static const uint8_t FXQ[3] = {TP_FENV, TP_CUT, TP_SEND2};
+        int ft = list_slot_pg() == P_FX2 ? AUX_FX2 : AUX_FX1, q = FXQ[id - A_FX_HP];
+        set_tp(ft, q, proj.trk[ft].par[q] + (int)accel(EN_ALGO, e));
+        break;
+    }
+    case A_MIDI_OUT:
+        set_tp(sel_trk(), TP_CHAN, (proj.trk[sel_trk()].par[TP_CHAN] & ~1) | (d > 0));
+        break;
+    case A_MIDI_CH: {                            /* the track's channel, 1..16 (its own: stored as 0) */
+        int t = sel_trk(), v = proj.trk[t].par[TP_CHAN], c = clampi(tp_midi_ch(proj.trk[t].par, t) + d, 0, 15);
+        set_tp(t, TP_CHAN, (v & 1) | (c == t ? 0 : (c + 1) << 1));
+        break;
+    }
+    case A_MIDI_CC: {                            /* a MIDI track's knob's CC, 0..119 ("KNOB 3 CC") */
+        int k = lst.row[lst.sel].u.name[5] - '1', p = midi_cc_par(k & 7);
+        set_tp(sel_trk(), p, clampi(proj.trk[sel_trk()].par[p] + (int)accel(EN_ALGO, e), 0, NMIDI_CC - 1));
+        break;
+    }
+    case A_FOLLOW: {
+        int t = list_follow_trk();
+        set_tp(t, TP_BRAIN, (proj.trk[t].par[TP_BRAIN] % NBM + d + NBM) % NBM);
+        break;
+    }
+    case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: {   /* the master out page's list */
+        static const uint8_t MID[4] = {MS_PUMP_BY, MS_PUMP_REL, MS_PUMP_ACC, MS_LEVEL};
+        int m = MID[id - A_PUMP_BY];
+        int v = clampi(proj.master[m] + (m == MS_PUMP_REL || m == MS_LEVEL ? (int)accel(EN_ALGO, e) : d), 0,
+                       master_max(m));
+        if (v != proj.master[m]) {
+            undo_master();
+            proj.master[m] = (uint8_t)v;
+            engine_master(m, v);
+            cc_out_master(m);
+            mark_dirty();
+        }
+        break;
+    }
+    case A_CPU:                                  /* (saved at once when stopped: the next start reads it, project.c
+                                                  * app_cpu_396) */
+        if (DEBUG_BUILD && (d > 0) != ((proj.rsv[3] & CPU_396) != 0)) {   /* (a debug build's: releases
+                                                  * run at 360 MHz) */
+            proj.rsv[3] = (uint8_t)(d > 0 ? proj.rsv[3] | CPU_396 : proj.rsv[3] & ~CPU_396);
             mark_dirty();
             if (!playing() && proj_slot < NPROJ)
                 save_project(proj_slot);
-            break;
-        case A_SCENE_AT:
-            proj.rsv[2] = (uint8_t)(d > 0 ? proj.rsv[2] | SCENES_AT_END : proj.rsv[2] & ~SCENES_AT_END);
-            mark_dirty();
-            break;
-        case A_AUDITION:
-            proj.rsv[9] = (uint8_t)((proj.rsv[9] & ~(AUD_ALWAYS | AUD_NEVER)) |
-                                    (uint32_t)((clampi(audition() + d, 0, 2) + 2) % 3) * AUD_ALWAYS);
-            mark_dirty();
-            break;
-        case A_LOOP_FREE:
-            proj.rsv[2] = (uint8_t)(d > 0 ? proj.rsv[2] | LOOP_FREE : proj.rsv[2] & ~LOOP_FREE);
-            seq.loop_free = (uint8_t)((proj.rsv[2] & LOOP_FREE) != 0);
-            mark_dirty();
-            break;
-        case A_COUNT_IN:
-            proj.rsv[0] = (uint8_t)clampi(count_in() + d, 0, NCIN - 1);
-            mark_dirty();
-            break;
-        case A_RISE: case A_TAIL:                /* the slot picked's riser, its tail */
-            if (ui.name_slot < pats.song.len) {
-                song_slot_t *sl = &pats.song.slot[ui.name_slot];
-                undo_arr();
-                if (lst.row[lst.sel].id == A_RISE)
-                    sl->rise = (uint8_t)clampi(sl->rise + d, 0, NRISE - 1);
-                else
-                    slot_tail_set(sl, clampi(slot_tail(sl) + d, 0, NTAIL - 1));
-                mark_dirty();
-            }
-            break;
-        case A_LOOP_LEAD:                        /* (2, 4, 8 bars; not saved) */
-            loop_lead = (uint8_t)(d > 0 ? (loop_lead < 8 ? loop_lead * 2 : 8) : (loop_lead > 2 ? loop_lead / 2 : 2));
-            break;
-        case A_THEME:
-            theme_step(d);
-            mark_dirty();
-            break;
-        case A_LARGE_TYPE:                       /* ("on (reinstall)" while L's data is missing: drawn from B) */
-            large_type_set(d > 0);
-            mark_dirty();
-            break;
-        case A_PLAYMODE: {
-            int t = sel_trk(), kit = is_drum(t), q = kit ? TP_DRUM(ui.dsound % DL_NSOUND, DP_MODE) : TP_SLGATED;
-            set_tp(t, q, clampi(proj.trk[t].par[q] + d, 0, kit ? NPM - 1 : PM_GATED));
-            break;
-        }
-        case A_FTYPE: {                          /* (a kit: the key's, KEY FILTER) */
-            int t = sel_trk(), q = is_drum(t) ? TP_DRUM(ui.dsound % DL_NSOUND, DP_FTYPE) : ftype_param(t, ui.page);
-            set_tp(t, q, clampi(proj.trk[t].par[q] + d, 0, tp_info_par(q, proj.trk[t].par)->hi));
-            break;
-        }
-        case A_KIT_FILTER:                       /* the kit's bus: on (dynamic) / off */
-            set_tp(sel_trk(), TP_FTYPE, d > 0 ? FT_DYNAMIC : FT_LP24);
-            break;
-        case A_ME_TGT1: case A_ME_SUS1: case A_ME_LOOP1: case A_ME_TGT2: case A_ME_SUS2: case A_ME_LOOP2: {
-            const int id = lst.row[lst.sel].id - A_ME_TGT1, t = sel_trk(), q = TP_ME(id / 3, ME_ROW[id % 3]);
-            int v = proj.trk[t].par[q];
-            if (id % 3 == 1)                     /* RELEASE: as a knob */
-                v += (int)accel(EN_ALGO, e);
-            else if (id % 3 == 2)                /* LOOP: on, off */
-                v = d > 0;
-            else                                 /* TARGET: the next the engine has (off at either end) */
-                do
-                    v = clampi(v + d, 0, menv_targets());
-                while (v && v < menv_targets() && !menv_target_ok(proj.trk[t].par[TP_ENGINE], v - 1));
-            if (id % 3 == 0 && v && !menv_target_ok(proj.trk[t].par[TP_ENGINE], v - 1))
-                v = proj.trk[t].par[q];          /* (none further that way) */
-            set_tp(t, q, v);
-            break;
-        }
-        case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
-            slot_turn(list_slot_pg(), SL_X1 + lst.row[lst.sel].id - A_SLOT_X1, accel(EN_ALGO, e));
-            break;
-        case A_K1LEVEL: {                        /* knit's osc 1 level (stored as how far down: TP_K1CUT) */
-            const int t = sel_trk();
-            set_tp(t, TP_K1CUT, clampi(proj.trk[t].par[TP_K1CUT] - (int)accel(EN_ALGO, e), 0, 127));
-            break;
-        }
-        case A_KSWTO:                            /* knit's sweep: osc 2's pitch / osc 1's width */
-            set_tp(sel_trk(), TP_KSWTO, d > 0);
-            break;
-        case A_FX_HP: case A_FX_LP: case A_FX_SEND: {
-            int ft = list_slot_pg() == P_FX2 ? AUX_FX2 : AUX_FX1, id = lst.row[lst.sel].id;
-            int q = id == A_FX_HP ? TP_FENV : id == A_FX_LP ? TP_CUT : TP_SEND2;
-            set_tp(ft, q, proj.trk[ft].par[q] + (int)accel(EN_ALGO, e));
-            break;
-        }
-        case A_MIDI_OUT:
-            set_tp(sel_trk(), TP_CHAN, (proj.trk[sel_trk()].par[TP_CHAN] & ~1) | (d > 0));
-            break;
-        case A_MIDI_CH: {                        /* the track's channel, 1..16 (its own: stored as 0) */
-            int t = sel_trk(), v = proj.trk[t].par[TP_CHAN], c = clampi(tp_midi_ch(proj.trk[t].par, t) + d, 0, 15);
-            set_tp(t, TP_CHAN, (v & 1) | (c == t ? 0 : (c + 1) << 1));
-            break;
-        }
-        case A_MIDI_CC: {                        /* a MIDI track's knob's CC, 0..119 ("KNOB 3 CC") */
-            int k = lst.row[lst.sel].u.name[5] - '1', p = midi_cc_par(k & 7);
-            set_tp(sel_trk(), p, clampi(proj.trk[sel_trk()].par[p] + (int)accel(EN_ALGO, e), 0, NMIDI_CC - 1));
-            break;
-        }
-        case A_FOLLOW: {
-            int t = list_follow_trk();
-            set_tp(t, TP_BRAIN, (proj.trk[t].par[TP_BRAIN] % NBM + d + NBM) % NBM);
-            break;
-        }
-        case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: {   /* the master out page's list */
-            int id = lst.row[lst.sel].id;
-            int m = id == A_PUMP_BY ? MS_PUMP_BY : id == A_PUMP_REL ? MS_PUMP_REL : id == A_PUMP_ACC ? MS_PUMP_ACC : MS_LEVEL;
-            int v = clampi(proj.master[m] + (m == MS_PUMP_REL || m == MS_LEVEL ? (int)accel(EN_ALGO, e) : d), 0,
-                           master_max(m));
-            if (v != proj.master[m]) {
-                undo_master();
-                proj.master[m] = (uint8_t)v;
-                engine_master(m, v);
-                cc_out_master(m);
-                mark_dirty();
-            }
-            break;
-        }
-        case A_CC_OUT:
-            proj.rsv[2] = (uint8_t)(d > 0 ? proj.rsv[2] & ~CC_OUT_OFF : proj.rsv[2] | CC_OUT_OFF);
-            mark_dirty();
-            break;
-        case A_SCENES_OUT:
-            proj.rsv[2] = (uint8_t)(d > 0 ? proj.rsv[2] | SCENES_OUT : proj.rsv[2] & ~SCENES_OUT);
-            mark_dirty();
-            break;
-        case A_CC_IN:
-            proj.rsv[3] = (uint8_t)(d > 0 ? proj.rsv[3] | CC_IN_ENDLESS : proj.rsv[3] & ~CC_IN_ENDLESS);
-            mark_dirty();
-            break;
-        case A_OTHER_CH:
-            proj.rsv[3] = (uint8_t)(d > 0 ? proj.rsv[3] | OTHER_CH_OFF : proj.rsv[3] & ~OTHER_CH_OFF);
-            mark_dirty();
-            break;
-        case A_MOD_VIEW:
-            proj.rsv[3] = (uint8_t)(d > 0 ? proj.rsv[3] & ~MOD_VIEW_OFF : proj.rsv[3] | MOD_VIEW_OFF);
-            mark_dirty();
-            break;
-        case A_CPU:                              /* (saved at once when stopped: the next start reads it, project.c
-                                                  * app_cpu_396) */
-            if (DEBUG_BUILD && (d > 0) != ((proj.rsv[3] & CPU_396) != 0)) {   /* (a debug build's: releases
-                                                  * run at 360 MHz) */
-                proj.rsv[3] = (uint8_t)(d > 0 ? proj.rsv[3] | CPU_396 : proj.rsv[3] & ~CPU_396);
-                mark_dirty();
-                if (!playing() && proj_slot < NPROJ)
-                    save_project(proj_slot);
-                say_bb(d > 0 ? S_CPU_396_MHZ : S_CPU_360_MHZ, (d > 0) == plat_cpu_396() ? S_IN_USE_NOW : S_AFTER_A_RESTART);
-            }
-            break;
-        default: break;
+            say_bb(d > 0 ? S_CPU_396_MHZ : S_CPU_360_MHZ, (d > 0) == plat_cpu_396() ? S_IN_USE_NOW : S_AFTER_A_RESTART);
         }
         break;
-    default:
-        break;
+    default: break;
     }
 }
 static void list_change(int32_t e)               /* a SEL list row changed by hand: its CC (if any) goes out too */
@@ -4779,10 +4760,29 @@ static void act_clear_locks(void)
 }
 /* a track's kind for PASTE: the synth tracks share one, a kit, each aux track its own (each reads a step's notes its way) */
 static int pat_kind(int trk) { return is_drum(trk) ? NSEQT : trk < NTRK ? 0 : trk; }
+/* copy pattern steps and lanes from (st, sp) to (dt, dp); returns 1 if any lane ran out of room */
+static __attribute__((noinline)) int pat_copy_lanes(int st, int sp, int dt, int dp)
+{
+    int full = 0;
+    if (pat_copy(&pats, &pats.pat[dt][dp], &pats.pat[st][sp]))
+        pat_no_room = 1;
+    for (int k = 0; k < NLANE; k++)
+        if (pats.lane[k].used && pats.lane[k].trk == dt && pats.lane[k].pat == dp)
+            lane_clear(pats.lane, k);
+    for (int k = 0; k < NLANE; k++)
+        if (pats.lane[k].used && pats.lane[k].trk == st && pats.lane[k].pat == sp) {
+            int d = lane_alloc(pats.lane, dt, dp, pats.lane[k].param, lane_page(&pats.lane[k]) * PAGE_STEPS);
+            if (d >= 0)
+                memcpy(pats.lane[d].val, pats.lane[k].val, PAGE_STEPS);
+            else
+                full = 1;
+        }
+    return full;
+}
 /* PASTE: the pattern copied, its steps and its lanes (locks, motion, a kit's tunes) over this one's */
 static void act_paste_pat(void)
 {
-    int trk = sel_trk(), pt = cur_pat(trk), full = 0;
+    int trk = sel_trk(), pt = cur_pat(trk), full;
     if (clip_trk == trk && clip_pat == pt) {
         say_bb(S_PASTED, S_PATTERN_2);
         return;
@@ -4792,19 +4792,7 @@ static void act_paste_pat(void)
         return;
     }
     undo_keep();
-    if (pat_copy(&pats, &pats.pat[trk][pt], &pats.pat[clip_trk][clip_pat]))
-        pat_no_room = 1;
-    for (int k = 0; k < NLANE; k++)
-        if (pats.lane[k].used && pats.lane[k].trk == trk && pats.lane[k].pat == pt)
-            lane_clear(pats.lane, k);
-    for (int k = 0; k < NLANE; k++)
-        if (pats.lane[k].used && pats.lane[k].trk == clip_trk && pats.lane[k].pat == clip_pat) {
-            int d = lane_alloc(pats.lane, trk, pt, pats.lane[k].param, lane_page(&pats.lane[k]) * PAGE_STEPS);
-            if (d >= 0)
-                memcpy(pats.lane[d].val, pats.lane[k].val, PAGE_STEPS);
-            else
-                full = 1;
-        }
+    full = pat_copy_lanes(clip_trk, clip_pat, trk, pt);
     mark_dirty();
     if (full)
         say_no_bb(S_PASTED_LOCKS_FULL, S_SOME_LOCKS_LEFT_OUT);
@@ -4934,26 +4922,14 @@ static void act_keep_weave(void)
  * undo puts the scene back on the original */
 static void act_copy_empty(void)
 {
-    int trk = sel_trk(), from = cur_pat(trk), to = pat_first_empty(trk), full = 0;
+    int trk = sel_trk(), from = cur_pat(trk), to = pat_first_empty(trk), full;
     char t[8];
     if (to < 0) {
         say_no_bb(S_NO_EMPTY_PATTERN, S_CLEAR_ONE_FIRST);
         return;
     }
     undo_arr();
-    if (pat_copy(&pats, &pats.pat[trk][to], &pats.pat[trk][from]))
-        pat_no_room = 1;
-    for (int k = 0; k < NLANE; k++)
-        if (pats.lane[k].used && pats.lane[k].trk == trk && pats.lane[k].pat == to)
-            lane_clear(pats.lane, k);
-    for (int k = 0; k < NLANE; k++)
-        if (pats.lane[k].used && pats.lane[k].trk == trk && pats.lane[k].pat == from) {
-            int d = lane_alloc(pats.lane, trk, to, pats.lane[k].param, lane_page(&pats.lane[k]) * PAGE_STEPS);
-            if (d >= 0)
-                memcpy(pats.lane[d].val, pats.lane[k].val, PAGE_STEPS);
-            else
-                full = 1;
-        }
+    full = pat_copy_lanes(trk, from, trk, to);
     pattern_pick(trk, to);
     num_s((uint32_t)to + 1u, s_cat(t, "P"));
     if (full)
@@ -4985,7 +4961,7 @@ static void kit_pack(const uint8_t *par, const char *name, uint8_t *img);
 static void kit_apply(int trk, const uint8_t *img, int dev);
 /* PASTE SOUND: the track copied's sound onto this one, as a preset or a kit loads (the mix, players, MIDI OUT stay):
  * synth onto synth, kit onto kit, its slice points with it (none: this one's go). One undo for both */
-static void act_paste_sound(void)
+static __attribute__((noinline)) void act_paste_sound(void)
 {
     int trk = sel_trk(), src = snd_clip - 1;
     cuts_t c;
@@ -5073,7 +5049,7 @@ static void act_dup_bar(void)
 }
 /* DELETE BAR: the bar shown taken out, the steps after it (and their locks) moved up a bar, the pattern a bar shorter;
  * from its end, its middle or its start; the last bar left is cleared instead (the user, 2026-12-04) */
-static void act_del_bar(void)
+static __attribute__((noinline)) void act_del_bar(void)
 {
     int trk = sel_trk(), pt = cur_pat(trk), len, from, n, np = 0;
     tpat_t *tp = tpat(trk);
@@ -5151,7 +5127,7 @@ static void act_double(void)                     /* the pattern twice as long, p
         say_bs(S_DOUBLED, t);
     }
 }
-static void act_scramble(void)                   /* a random sound: the engine stays (a drum key keeps its model) */
+static __attribute__((noinline)) void act_scramble(void)                   /* a random sound: the engine stays (a drum key keeps its model) */
 {
     int trk = sel_trk();
     uint8_t *par = proj.trk[trk].par;
@@ -5224,15 +5200,18 @@ static void save_user_preset(int slot)
     num_s((uint32_t)slot + 1u, s_cat(t, "U"));
     say_bs(S_PRESET_SAVED, t);
 }
+static __attribute__((noinline)) void ask_num(uint16_t off, int n1, void (*fn)(void))
+{
+    char q[32];
+    s_cat(num_s((uint32_t)n1, bpe_cat(q, off)), "?");
+    ask(q, fn);
+}
 static void act_save_preset(int slot)
 {
     ui.ask_arg = (uint8_t)slot;
-    if (user_name[slot][0]) {
-        char q[32];
-        num_s((uint32_t)slot + 1u, bpe_cat(q, S_REPLACE_USER_PRESET));
-        s_cat(q + s_len(q), "?");
-        ask(q, do_save_preset);
-    } else
+    if (user_name[slot][0])
+        ask_num(S_REPLACE_USER_PRESET, slot + 1, do_save_preset);
+    else
         do_save_preset();
 }
 /* the kits: a kit is a name, the track's sound (par[0..NTP_SOUND)) and its keys (par[TP_DRUM0..TP_O2FINE)): app.h KIT_LEN.
@@ -5294,7 +5273,7 @@ static void kit_apply(int trk, const uint8_t *img, int dev)
     engine_set_all(trk);
     mark_dirty();
 }
-static void act_kit(int k)
+static __attribute__((noinline)) void act_kit(int k)
 {
     uint8_t img[KIT_LEN];
     char t[24];
@@ -5344,12 +5323,9 @@ static void act_save_kit(int slot)
     if (!is_drum(sel_trk()))
         return;
     ui.ask_arg = (uint8_t)slot;
-    if (user_kit_name[slot][0]) {
-        char q[32];
-        num_s((uint32_t)slot + 1u, bpe_cat(q, S_REPLACE_KIT_K));
-        s_cat(q + s_len(q), "?");
-        ask(q, do_save_kit);
-    } else {
+    if (user_kit_name[slot][0])
+        ask_num(S_REPLACE_KIT_K, slot + 1, do_save_kit);
+    else {
         lst.open = 0;
         do_save_kit();
     }
@@ -5401,12 +5377,9 @@ static void act_clear_scene(void)
 }
 static void act_clear_scene_ask(void)
 {
-    char q[32];
     ui.ask_arg = (uint8_t)cur_scene();
     ui.scene_from = 0xFF;
-    num_s((uint32_t)cur_scene() + 1u, bpe_cat(q, S_CLEAR_SCENE));
-    s_cat(q + s_len(q), "?");
-    ask(q, act_clear_scene);
+    ask_num(S_CLEAR_SCENE, cur_scene() + 1, act_clear_scene);
 }
 static int save_project(int slot)
 {
@@ -5444,12 +5417,9 @@ static void act_save_slot(int slot)
         return;
     }
     ui.ask_arg = (uint8_t)slot;
-    if (project_exists(slot) && slot != proj_slot) {
-        char q[32];
-        num_s((uint32_t)slot + 1u, bpe_cat(q, S_REPLACE_PROJECT));
-        s_cat(q + s_len(q), "?");
-        ask(q, do_save_slot);
-    } else
+    if (project_exists(slot) && slot != proj_slot)
+        ask_num(S_REPLACE_PROJECT, slot + 1, do_save_slot);
+    else
         do_save_slot();
 }
 static void after_load(void)
@@ -5539,7 +5509,6 @@ static void do_new_proj_here(void) { new_proj(ui.ask_arg % NPROJ); }
  * asked first when the open project has unsaved changes */
 static void act_project(int slot)
 {
-    char q[32];
     if (slot == proj_slot)
         return;
     if (project_away(slot)) {
@@ -5547,10 +5516,9 @@ static void act_project(int slot)
         return;
     }
     ui.ask_arg = (uint8_t)slot;
-    if (!project_exists(slot)) {
-        s_cat(num_s((uint32_t)slot + 1u, bpe_cat(q, S_NEW_PROJECT_IN_PROJ)), "?");
-        ask(q, do_new_proj_here);
-    } else if (ui.dirty)
+    if (!project_exists(slot))
+        ask_num(S_NEW_PROJECT_IN_PROJ, slot + 1, do_new_proj_here);
+    else if (ui.dirty)
         ask_b(S_LOSE_UNSAVED_CHANGES, do_load_proj);
     else {
         do_load_proj();
@@ -5726,10 +5694,50 @@ static void bt_poll(void)
     }
 }
 
-static void action_run(int a)
+/* Song slot insert / duplicate / delete (returns 1 if list should close) */
+static int song_slot_edit(int a)
 {
     song_t *sg = &pats.song;
     int cur = ui.name_slot <= sg->len ? ui.name_slot : sg->len;
+    if (a != A_INSERT_SLOT && cur >= sg->len) {
+        say_no_bb(S_NO_SLOT_HERE, BPE_NULL);
+        return 0;
+    }
+    if (a != A_DELETE_SLOT && sg->len >= NSONG) {
+        say_no_bb(S_SONG_FULL, S_N_64_SLOTS_AT_MOST);
+        return 0;
+    }
+    undo_arr();
+    if (a == A_DELETE_SLOT) {
+        for (int i = cur; i + 1 < sg->len; i++)
+            sg->slot[i] = sg->slot[i + 1];
+        sg->len--;
+        song_edited(cur, 0);
+    } else {
+        int at = a == A_DUP_SLOT ? cur + 1 : cur;
+        for (int i = sg->len; i > at; i--)
+            sg->slot[i] = sg->slot[i - 1];
+        if (a == A_DUP_SLOT)
+            sg->slot[at] = sg->slot[cur];
+        else {
+            sg->slot[at].scene = (uint8_t)cur_scene();
+            sg->slot[at].rep = cur ? sg->slot[cur - 1].rep : SONG_REP_DEF;
+            sg->slot[at].rise = 0;
+            slot_tail_set(&sg->slot[at], 0);
+        }
+        sg->len++;
+        song_edited(at, 1);
+        ui.name_slot = (uint8_t)at;
+    }
+    mark_dirty();
+    say_bb(a == A_DUP_SLOT ? S_DUPLICATED : a == A_INSERT_SLOT ? S_INSERTED : S_DELETED,
+           a == A_INSERT_SLOT ? S_THIS_SCENE : S_SLOT);
+    return 1;
+}
+static void action_run(int a)
+{
+    if (pick_sets(a))                            /* (ALGORITHM sets them; SEL leaves the list) */
+        return;
     switch (a) {
     case A_MOD_REMOVE: case A_MOD_CLEAR: {       /* the lane picked: gone, or its values */
         const int l = mod_lane_now();
@@ -5850,24 +5858,9 @@ static void action_run(int a)
         break;
     }
     case A_PASTE_SCENE: act_paste_scene(); break;
-    case A_DUP_SLOT:
-        if (cur >= sg->len) {
-            say_no_bb(S_NO_SLOT_HERE, BPE_NULL);
+    case A_DUP_SLOT: case A_INSERT_SLOT: case A_DELETE_SLOT:
+        if (!song_slot_edit(a))
             return;
-        }
-        if (sg->len >= NSONG) {
-            say_no_bb(S_SONG_FULL, S_N_64_SLOTS_AT_MOST);
-            return;
-        }
-        undo_arr();
-        for (int i = sg->len; i > cur + 1; i--)
-            sg->slot[i] = sg->slot[i - 1];
-        sg->slot[cur + 1] = sg->slot[cur];
-        sg->len++;
-        song_edited(cur + 1, 1);
-        ui.name_slot = (uint8_t)(cur + 1);
-        mark_dirty();
-        say_bb(S_DUPLICATED, S_SLOT);
         break;
     case A_CLEAR_BAR: act_clear_bar(); break;
     case A_DUP_BAR: act_dup_bar(); break;
@@ -5918,50 +5911,7 @@ static void action_run(int a)
         mark_dirty();
         say("RESET", EG_NAME[proj.trk[sel_trk()].par[TP_ENGINE] % NENGINE]);
         break;
-    case A_FOLLOW: case A_USB_AUDIO: case A_COUNT_IN: case A_THEME: case A_LARGE_TYPE: case A_PLAYMODE: case A_FTYPE: case A_FX_HP: case A_FX_LP:
-    case A_FX_SEND: case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: case A_SCENE_AT: case A_AUTOSAVE:
-#if FM1B_USB_DRIVE
-    case A_CARD:
-#endif
-    case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_SCENES_OUT: case A_MIDI_CC: case A_USB_HOST:
-    case A_KIT_FILTER:
-    case A_CC_IN: case A_OTHER_CH: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
-    case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD: case A_RISE: case A_TAIL: case A_AUDITION:
-    case A_ME_TGT1: case A_ME_SUS1: case A_ME_LOOP1: case A_ME_TGT2: case A_ME_SUS2: case A_ME_LOOP2:
-        return;   /* (ALGORITHM sets them; SEL
-                                                                                    * leaves the list) */
     case A_REMOVE_NOTE: act_remove_note(lst.sel); break;
-    case A_INSERT_SLOT:
-        if (sg->len >= NSONG) {
-            say_no_bb(S_SONG_FULL, S_N_64_SLOTS_AT_MOST);
-            return;
-        }
-        undo_arr();
-        for (int i = sg->len; i > cur; i--)
-            sg->slot[i] = sg->slot[i - 1];
-        sg->slot[cur].scene = (uint8_t)cur_scene();
-        sg->slot[cur].rep = cur ? sg->slot[cur - 1].rep : SONG_REP_DEF;
-        sg->slot[cur].rise = 0;
-        slot_tail_set(&sg->slot[cur], 0);
-        sg->len++;
-        song_edited(cur, 1);
-        ui.name_slot = (uint8_t)cur;
-        mark_dirty();
-        say_bb(S_INSERTED, S_THIS_SCENE);
-        break;
-    case A_DELETE_SLOT:
-        if (cur >= sg->len) {
-            say_no_bb(S_NO_SLOT_HERE, BPE_NULL);
-            return;
-        }
-        undo_arr();
-        for (int i = cur; i + 1 < sg->len; i++)
-            sg->slot[i] = sg->slot[i + 1];
-        sg->len--;
-        song_edited(cur, 0);
-        mark_dirty();
-        say_bb(S_DELETED, S_SLOT);
-        break;
     case A_CLEAR_SONG: ask_b(S_CLEAR_THE_SONG, do_clear_song); return;
     case A_PLAY_SONG:                            /* (from the top: slot 1) */
         ui.page = P_SONG;
