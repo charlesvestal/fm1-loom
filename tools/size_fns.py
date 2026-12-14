@@ -14,9 +14,10 @@ global they name is followed (a function pointer in a table counts as a call), a
 keeps -Os, whichever file it is in. Functions placed in a section (.ram_text, .c1_text) are left alone.
 SIZE_FILES are relative to the repository (the app's, and fm1-base's in base/).
 
-The same functions may have LLVM's machine outliner share their repeated runs of instructions (build.sh's
-FM1B_OPEN_UNITY_CFLAGS, 2026-12-13); every other function of the unity build, so all an interrupt can reach and the
-RAM code, is marked `nooutline`: an outlined run costs a call each time.
+Non-ISR main-loop functions in unity.o (UI, pages, stores, non-ISR BLE/FatFS/SD) and COLD functions in o2/*.o may have
+LLVM's machine outliner share their repeated runs of instructions (build.sh's FM1B_OPEN_CFLAGS); every ISR-reachable or
+section-placed function in unity.o and every non-COLD (hot -O2 DSP / RAM) function in o2/*.o is marked `nooutline`:
+an outlined run costs a call each time (and RAM code must never call into XIP flash).
 
 The DSP units (build.py O2_UNITS, built at -O2) name theirs in COLD: what runs once a note, a hit, a step
 or a setting change (and the UI's text), never once a sample or a block. The same IR round trip.
@@ -169,7 +170,7 @@ RAM_INLINE = ["fx_states", "zero16"]
 RAM_SETS = {"dsp/fx.c": (RAM_DSP, RAM_INLINE), "dsp/synth.c": (["synth_note_on"], [])}
 RAM_UNITS = list(RAM_SETS)
 RAM_SECTION = ".c1_text.dsp"
-ROOTS = re.compile(r"^(?:\w+_irq|fm1_fault_c|fm1_fatal_common|core2_job)$")
+ROOTS = re.compile(r"^(?:\w+_irq|fm1_fault_c|fm1_fatal_common|core2_job|plat_cpu2_run|plat_cpu2_wait|plat_cycles|boot_lzma|boot_image)$")
 DEF = re.compile(r"^(?:static\s+|inline\s+|const\s+|unsigned\s+|signed\s+|struct\s+\w+\s+|__attribute__\s*\(\(.*?\)\)\s*)*"
                  r"(?:void|int|char|float|uint\d+_t|int\d+_t|size_t|\w+_t)\s*\**\s*([A-Za-z_]\w*)\s*\(", re.M)
 IR_DEF = re.compile(r"^define [^\n]*?@\"?([\w.]+)\"?\(", re.M)
@@ -274,12 +275,14 @@ def share_math(ir, cold):
     return ir
 
 
-def ram_place(ir, names, inl, groups, made):
+def ram_place(ir, names, inl, groups, made, kept=None):
     """Place `names` into section .c1_text.dsp so they run from RAM without calling into XIP flash.
     Transitive callees (`inl`) called only from RAM functions get `alwaysinline` directly.
     Callees also referenced by XIP flash functions are cloned into private `alwaysinline` `@"fn.ram"`
     helpers for RAM callers, leaving the original `@fn` intact (preserving COLD/share_math in flash)."""
+    kept = kept or {}
     extra = {}
+    all_new = list(made.values()) + list(kept.values())
     funcs = ir_bodies(ir)[0]
     name_set = set(names)
     todo = [n for n in names if n in funcs]
@@ -318,12 +321,12 @@ def ram_place(ir, names, inl, groups, made):
     def alloc_sz(g, noinl=False):
         key = ("sz", g, noinl)
         if key not in extra:
-            extra[key] = 1 + max([int(x) for x in groups] + list(made.values()) + list(extra.values()))
+            extra[key] = 1 + max([int(x) for x in groups] + all_new + list(extra.values()))
         return extra[key]
 
     def alloc_ai(g):
         if g not in extra:
-            extra[g] = 1 + max([int(x) for x in groups] + list(made.values()) + list(extra.values()))
+            extra[g] = 1 + max([int(x) for x in groups] + all_new + list(extra.values()))
         return extra[g]
 
     shared_re = (re.compile(r"(call [^\n@(]*@)\"?(" +
@@ -372,18 +375,20 @@ def ram_place(ir, names, inl, groups, made):
     ir = re.sub(r"^(define [^\n]* #\d+ [^\n]*\{)\n(.*?)^\}", place, ir, flags=re.M | re.S)
     if clones:
         ir += "\n" + "".join(clones)
-    back = {str(v): k for k, v in made.items()}  # (a cold helper's new group: its attributes come later; its old ones)
+    back = {str(v): k for d in (made, kept) for k, v in d.items()}  # (new group -> original group)
     for g, new in extra.items():
         if isinstance(g, tuple):
             _, og, noinl = g
             src = groups[back.get(og, og)]
-            src = " ".join(a for a in src.split() if a not in ("noinline", "alwaysinline", "minsize", "optsize", "optnone", "inlinehint"))
-            pref = 'noinline optsize "no-jump-tables"="true"' if noinl else 'optsize "no-jump-tables"="true"'
+            src = " ".join(a for a in src.split()
+                           if a not in ("noinline", "alwaysinline", "minsize", "optsize", "optnone", "inlinehint", "nooutline"))
+            pref = 'noinline optsize nooutline "no-jump-tables"="true"' if noinl else 'optsize nooutline "no-jump-tables"="true"'
             ir += f"\nattributes #{new} = {{ {pref} {src} }}\n"
         else:
             src = groups[back.get(g, g)]
-            src = " ".join(a for a in src.split() if a not in ("noinline", "minsize", "optnone", "inlinehint"))
-            ir += f"\nattributes #{new} = {{ alwaysinline {src} }}\n"
+            src = " ".join(a for a in src.split()
+                           if a not in ("noinline", "minsize", "optnone", "inlinehint", "nooutline"))
+            ir += f"\nattributes #{new} = {{ alwaysinline nooutline {src} }}\n"
     return ir
 
 
@@ -404,6 +409,10 @@ def main(src, dst, unit=None):
         hot = reachable(funcs, glob)
         names = {fn for rel in SIZE_FILES for fn in definitions((SRC / rel).read_text())}
     pick = {n for n in names & set(funcs) if n not in hot and " section " not in funcs[n][0]}
+    if unit:
+        protect = set(funcs) - pick
+    else:
+        protect = {n for n in funcs if n in hot or " section " in funcs[n][0]}
 
     # each picked definition gets its own attribute group: the old one plus minsize
     groups = dict(re.findall(r"^attributes #(\d+) = \{ (.*) \}$", ir, re.M))
@@ -414,20 +423,20 @@ def main(src, dst, unit=None):
         nonlocal nxt
         n = IR_DEF.match(m.group(0)).group(1)
         g = m.group(1)
-        if n not in pick:
-            if unit:
-                return m.group(0)
-            if g not in kept:         # (the unity build: no machine outlining in what an interrupt may run)
+        if n in pick:
+            if g not in made:
+                made[g] = nxt
+                nxt += 1
+            return m.group(0)[:m.start(1) - m.start(0)] + str(made[g]) + m.group(0)[m.end(1) - m.start(0):]
+        if n in protect:
+            if g not in kept:         # (no machine outlining in hot -O2 DSP, ISR-reachable, or section-placed code)
                 kept[g] = nxt
                 nxt += 1
             return m.group(0)[:m.start(1) - m.start(0)] + str(kept[g]) + m.group(0)[m.end(1) - m.start(0):]
-        if g not in made:
-            made[g] = nxt
-            nxt += 1
-        return m.group(0)[:m.start(1) - m.start(0)] + str(made[g]) + m.group(0)[m.end(1) - m.start(0):]
+        return m.group(0)
     ir = re.sub(r"^define [^\n]* #(\d+) [^\n]*\{$", mark, ir, flags=re.M)
     if unit in RAM_SETS:
-        ir = ram_place(ir, RAM_SETS[unit][0], RAM_SETS[unit][1], groups, made)
+        ir = ram_place(ir, RAM_SETS[unit][0], RAM_SETS[unit][1], groups, made, kept)
     if unit:
         ir = share_math(ir, pick)
     else:
