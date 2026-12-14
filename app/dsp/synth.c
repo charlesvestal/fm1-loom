@@ -5664,11 +5664,18 @@ static __attribute__((noinline)) void tap_voice(const synth_tap_t *tp, const voi
                                                 const float *was, uint32_t at, int m)
 {
     const float k = tp->k / (v->pan_l + v->pan_r);
-    for (int j = 0; j < m; j++) {
-        uint32_t f = at + (uint32_t)j;
-        int16_t *q = (f < tp->run ? tp->p + f * tp->stride : tp->p2 + (f - tp->run) * tp->stride) + v->trk;
-        float x = fm_clampf((l[j] + r[j] - was[j]) * k, -65536.0f, 65536.0f) + (float)*q;
-        *q = (int16_t)(x > 32767.0f ? 32767 : x < -32768.0f ? -32768 : (int32_t)x);
+    const uint32_t st = tp->stride, n = (uint32_t)m;
+    uint32_t j = 0, e = at < tp->run ? (tp->run - at < n ? tp->run - at : n) : 0u;   /* (to the ring's end, then on) */
+    int16_t *q = tp->p + at * st + v->trk;
+    for (;;) {
+        for (; j < e; j++, q += st) {
+            float x = fm_clampf((l[j] + r[j] - was[j]) * k, -65536.0f, 65536.0f) + (float)*q;
+            *q = (int16_t)(x > 32767.0f ? 32767 : x < -32768.0f ? -32768 : (int32_t)x);
+        }
+        if (j >= n)
+            break;
+        q = tp->p2 + (at + j - tp->run) * st + v->trk;
+        e = n;
     }
 }
 
@@ -6148,11 +6155,18 @@ static void bus_out(synth_t *s, int core, int trk, float *bl, float *br, float *
                                                   * sum over the centre's gains) */
         const synth_tap_t *tp = &synth_tap[core != 0];
         const float k = tp->k * 0.70710678f;
-        for (j = 0; j < n; j++) {
-            uint32_t f = at + j;
-            int16_t *q = (f < tp->run ? tp->p + f * tp->stride : tp->p2 + (f - tp->run) * tp->stride) + trk;
-            float x = fm_clampf(bl[j] * k, -65536.0f, 65536.0f) + (float)*q;
-            *q = (int16_t)(x > 32767.0f ? 32767 : x < -32768.0f ? -32768 : (int32_t)x);
+        const uint32_t st = tp->stride;
+        uint32_t e = at < tp->run ? (tp->run - at < n ? tp->run - at : n) : 0u;   /* (to the ring's end, then on) */
+        int16_t *q = tp->p + at * st + trk;
+        for (j = 0;;) {
+            for (; j < e; j++, q += st) {
+                float x = fm_clampf(bl[j] * k, -65536.0f, 65536.0f) + (float)*q;
+                *q = (int16_t)(x > 32767.0f ? 32767 : x < -32768.0f ? -32768 : (int32_t)x);
+            }
+            if (j >= n)
+                break;
+            q = tp->p2 + (at + j - tp->run) * st + trk;
+            e = n;
         }
     }
 }
@@ -6221,6 +6235,7 @@ void synth_bus_join(synth_t *s, float *l, float *r, float *s1, float *s2, uint32
 void synth_split(synth_t *s, int on) { s->split_on = (uint8_t)(on == 2 ? 2 : on != 0); }
 void synth_drum_tracks(synth_t *s, uint32_t mask) { s->drum_trk = (uint8_t)mask; }
 int synth_voice_trk(const synth_t *s, int vi) { return vi >= 0 && vi < NVOICE ? s->v[vi].trk : -1; }
+int synth_tap_trk(const synth_t *s, int vi) { return s->grp[vi] ? s->grp[vi] - 1 : s->v[vi].trk; }
 void synth_split_ready(synth_t *s, uint32_t n)
 {
     if (s->split_on != 2 || n > BUS_N)

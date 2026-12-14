@@ -1180,12 +1180,7 @@ static void tap_set(uint32_t n, uint32_t at)            /* a stretch's sinks (re
     synth_tap[0] = (synth_tap_t){p, run < n ? plat_usb_ch(at + run, &run2) : p, run, PLAT_USB_CH_STRIDE, tap_k};
     synth_tap[1] = (synth_tap_t){&c2_trk[0][0], &c2_trk[0][0], n, NTRK, tap_k};
 }
-static volatile uint8_t c2_tapped;                     /* the second core rendered a voice into c2_trk this stretch */
-static inline __attribute__((always_inline)) int16_t *tap_at(uint32_t f)   /* the first core's sink: frame f, track 1 */
-{
-    const synth_tap_t *tp = &synth_tap[0];
-    return f < tp->run ? tp->p + f * tp->stride : tp->p2 + (f - tp->run) * tp->stride;
-}
+static volatile uint32_t c2_tapped;                    /* the tracks the second core rendered into c2_trk this stretch (bits) */
 static inline __attribute__((always_inline)) int16_t tap_sat(float x)
 {
     return (int16_t)(x > 32767.0f ? 32767 : x < -32768.0f ? -32768 : (int32_t)x);
@@ -1194,22 +1189,44 @@ static inline __attribute__((always_inline)) int16_t tap_sat(float x)
  * c0 to c1 over the stretch */
 static __attribute__((noinline)) void tap_drum(int t, const float *a, const float *b, float c0, float c1, uint32_t n)
 {
-    float c = c0, step = (c1 - c0) / (float)n, k = synth_tap[0].k * 0.5f;
-    for (uint32_t i = 0; i < n; i++) {
-        int16_t *q = tap_at(i) + t;
-        c += step;
-        *q = tap_sat((float)*q + fm_clampf((a[i] + b[i]) * c * k, -65536.0f, 65536.0f));
+    const synth_tap_t *tp = &synth_tap[0];
+    float c = c0, step = (c1 - c0) / (float)n, k = tp->k * 0.5f;
+    const uint32_t st = tp->stride;
+    uint32_t i = 0, e = tp->run < n ? tp->run : n;          /* (to the ring's end, then from its start) */
+    int16_t *q = tp->p + t;
+    for (;;) {
+        for (; i < e; i++, q += st) {
+            c += step;
+            *q = tap_sat((float)*q + fm_clampf((a[i] + b[i]) * c * k, -65536.0f, 65536.0f));
+        }
+        if (i >= n)
+            break;
+        q = tp->p2 + t;
+        e = n;
     }
 }
-static __attribute__((noinline)) void tap_c2(uint32_t n)   /* the second core's voices, into the first's sink */
+static uint32_t tap_due;                               /* a stretch's second core voices wait to be added (its frames) */
+static __attribute__((noinline)) void tap_c2(void)     /* the second core's voices, into the first's sink: once the master
+                                                        * is on the second core (the first waits for it at the end) */
 {
-    if (!c2_tapped)
-        return;
-    for (uint32_t i = 0; i < n; i++) {
-        int16_t *q = tap_at(i);
-        for (int t = 0; t < NTRK; t++) {
-            int32_t x = q[t] + c2_trk[i][t];
-            q[t] = (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x);
+    const synth_tap_t *tp = &synth_tap[0];
+    const uint32_t n = tap_due, st = tp->stride;
+    uint32_t m = c2_tapped;
+    tap_due = 0;
+    for (; n && m; m &= m - 1u) {                          /* (the tracks it played alone) */
+        const int t = __builtin_ctz(m);
+        const int16_t *s = &c2_trk[0][t];
+        uint32_t i = 0, e = tp->run < n ? tp->run : n;
+        int16_t *q = tp->p + t;
+        for (;;) {
+            for (; i < e; i++, q += st, s += NTRK) {
+                int32_t x = *q + *s;
+                *q = (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x);
+            }
+            if (i >= n)
+                break;
+            q = tp->p2 + t;
+            e = n;
         }
     }
 }
@@ -1462,10 +1479,14 @@ static void core2_job(uint32_t arg)
 #endif
     while ((vi = ws_take1()) >= 0) {
 #if TRK_TAP
-        if (synth_tap[1].p && !c2_tapped) {               /* (its tracks: cleared at its first voice; none, none) */
-            for (uint32_t i = 0; i < n * NTRK; i++)
-                synth_tap[1].p[i] = 0;
-            c2_tapped = 1;
+        if (synth_tap[1].p) {                             /* (a track's channel cleared at its first voice) */
+            const int t = synth_tap_trk(SY, vi);
+            if (t >= 0 && t < NTRK && !(c2_tapped >> t & 1u)) {
+                int16_t *q = &c2_trk[0][t];
+                for (uint32_t i = 0; i < n; i++, q += NTRK)
+                    *q = 0;
+                c2_tapped |= 1u << t;
+            }
         }
 #endif
         synth_render_on(SY, 1, vi, vi + 1, c2_l, c2_r, c2_s1, c2_s2, n);
@@ -1846,7 +1867,7 @@ static void render_sub(uint32_t n, uint32_t at)
         PROF_ADD(PR_WAIT, pt);                            /* what the first core waited for the second */
 #if TRK_TAP
         if (synth_tap[0].p)
-            tap_c2(n);                                    /* (its tracks: in c2_trk, whole only when it did not fail) */
+            tap_due = n;                                  /* (its tracks: in c2_trk, whole only when it did not fail) */
 #endif
     } else {
         zerof(c2_l, n);
@@ -2092,6 +2113,10 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
             DSP_FAR(master_process)(MST, perc_l, perc_r, mel_l, mel_r, mix_l + done, mix_r + done, k);
             PROF_ADD(PR_MST, pm);
         }
+#if TRK_TAP
+        if (tap_due)
+            tap_c2();
+#endif
         {
             PROF_T(pt);
             if (la_ok)

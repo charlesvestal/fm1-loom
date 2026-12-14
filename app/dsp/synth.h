@@ -508,6 +508,8 @@ void synth_split(synth_t *s, int on);
  * cores, the engine renders their voices into the drums' sum (synth_voice_trk: a voice's track) */
 void synth_drum_tracks(synth_t *s, uint32_t mask);
 int synth_voice_trk(const synth_t *s, int vi);
+int synth_tap_trk(const synth_t *s, int vi);        /* the track a voice's render adds to (a bus's: its slots' tail rings on
+                                                    * a voice of any track) */
 void synth_sound_new(int trk);        /* a preset loaded on trk: its voices' next notes start afresh (lace's resonators) */         /* the modes lace runs, 4..12 (12: all; fewer: the highest left out, the level kept) */
 /* the first core's own buses' buffers, free from synth_prepare until it renders its voices: synth_kit_scratch(k), five
  * of BUS_N (256) floats each (k 0..4: its pair for a bus on one core, then its pairs for the split buses), for the
