@@ -145,7 +145,7 @@ static inline float d9_env_tick(d9_env_t *e)
     }
     return o;
 }
-static inline void d9_env_anchor(d9_env_t *e)     /* back onto the closed form, once a call */
+static __attribute__((noinline)) void d9_env_anchor(d9_env_t *e)     /* back onto the closed form, once a call */
 {
     if (e->left)
         e->v = e->v0 * fm_exp2f(e->l2r * ((float)(e->k - e->left) / e->t1));
@@ -183,7 +183,7 @@ static inline float d9_biquad_tick(d9_biquad_t *f, float in)
     f->y2 = f->y1; f->y1 = y;
     return y;
 }
-static inline void d9_biquad_flush(d9_biquad_t *f)
+static __attribute__((noinline)) void d9_biquad_flush(d9_biquad_t *f)
 {
     f->x1 = fm_flush(f->x1); f->x2 = fm_flush(f->x2); f->y1 = fm_flush(f->y1); f->y2 = fm_flush(f->y2);
 }
@@ -601,10 +601,42 @@ static void render_snare(d909_t *v, float *out, int m)
     d9_biquad_flush(&v->bt.noise_hpf);
     d9_biquad_flush(&v->bt.noise_lpf);
 }
+/* Shared single-pass post-stage (waveshaper, optional output biquad + flush, and output gain). */
+static __attribute__((noinline)) void d9_shape_post(const d9_shape_t *s, float *st, d9_biquad_t *bq,
+                                                    float *out, int m, float g)
+{
+    int i;
+    const float k = s->k, sg = s->g;
+    if (s->type == 0) {
+        if (bq) {
+            const float b0 = bq->b0, b1 = bq->b1, b2 = bq->b2, a1 = bq->a1, a2 = bq->a2;
+            float x1 = bq->x1, x2 = bq->x2, y1 = bq->y1, y2 = bq->y2;
+            for (i = 0; i < m; ++i) {
+                const float x = d9_tanh(k * out[i]) * sg;
+                const float y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+                x2 = x1; x1 = x; y2 = y1; y1 = y;
+                out[i] = y * g;
+            }
+            bq->x1 = fm_flush(x1); bq->x2 = fm_flush(x2); bq->y1 = fm_flush(y1); bq->y2 = fm_flush(y2);
+        } else {
+            for (i = 0; i < m; ++i)
+                out[i] = (d9_tanh(k * out[i]) * sg) * g;
+        }
+        return;
+    }
+    for (i = 0; i < m; ++i) {
+        float y = d9_shape_other(s, out[i], st);
+        if (bq)
+            y = d9_biquad_tick(bq, y);
+        out[i] = y * g;
+    }
+    if (bq)
+        d9_biquad_flush(bq);
+}
 static void render_tom(d909_t *v, float *out, int m)
 {
     int i;
-    const float stick_g = v->tom.noise_level * 1.5f, g = v->out_gain;
+    const float stick_g = v->tom.noise_level * 1.5f;
     d9_env_anchor(&v->tom.pitch);
     d9_env_anchor(&v->tom.env[0]);
     d9_env_anchor(&v->tom.env[1]);
@@ -612,7 +644,7 @@ static void render_tom(d909_t *v, float *out, int m)
     d9_env_anchor(&v->tom.noise_env);
     for (i = 0; i < m; ++i) {
         const float f = d9_env_tick(&v->tom.pitch);
-        float o = 0.0f, stick = 0.0f, y;
+        float o = 0.0f, stick = 0.0f;
         v->tom.ph[0] += d9_inc(f);
         o += d9_diode20(d9_tri(v->tom.ph[0])) * d9_env_tick(&v->tom.env[0]);
         if (v->tom.env[1].left) {
@@ -626,16 +658,13 @@ static void render_tom(d909_t *v, float *out, int m)
         o *= 0.55f;
         if (v->tom.noise_env.left)
             stick = d9_biquad_tick(&v->tom.noise_bp, d9_noise(&v->rng)) * d9_env_tick(&v->tom.noise_env) * stick_g;
-        y = d9_shape(&v->shape, o + stick, v->crush_st);
-        y = d9_biquad_tick(&v->tom.dc_block, y);
-        out[i] = y * g;
+        out[i] = o + stick;
     }
-    d9_biquad_flush(&v->tom.dc_block);
+    d9_shape_post(&v->shape, v->crush_st, &v->tom.dc_block, out, m, v->out_gain);
 }
 static void render_rim(d909_t *v, float *out, int m)
 {
     int i;
-    const float g = v->rim.level * v->out_gain;
     d9_env_anchor(&v->rim.amp);
     for (i = 0; i < m; ++i) {
         float exc = 0.0f, a, y;
@@ -645,23 +674,20 @@ static void render_rim(d909_t *v, float *out, int m)
         }
         a = d9_env_tick(&v->rim.amp);
         y = d9_biquad_tick(&v->rim.bp1, exc) * 60.0f + d9_biquad_tick(&v->rim.bp2, exc) * 32.0f;
-        y = d9_shape(&v->shape, y * a, v->crush_st);
-        y = d9_biquad_tick(&v->rim.hp, y);
-        out[i] = y * g;
+        out[i] = y * a;
     }
     d9_biquad_flush(&v->rim.bp1);
     d9_biquad_flush(&v->rim.bp2);
-    d9_biquad_flush(&v->rim.hp);
+    d9_shape_post(&v->shape, v->crush_st, &v->rim.hp, out, m, v->rim.level * v->out_gain);
 }
 static void render_clap(d909_t *v, float *out, int m)
 {
     static const float AMP[4] = {1.22f, 1.35f, 1.68f, 1.0f};
     int i;
-    const float g = v->out_gain;
     d9_env_anchor(&v->clap.burst);
     d9_env_anchor(&v->clap.tail);
     for (i = 0; i < m; ++i) {
-        float env, y;
+        float env;
         if (v->clap.pulse_index < 4) {
             if (v->clap.next_pulse <= 0.0f) {
                 d9_env_set(&v->clap.burst, AMP[v->clap.pulse_index]);
@@ -676,13 +702,10 @@ static void render_clap(d909_t *v, float *out, int m)
             v->clap.next_pulse -= 1.0f;
         }
         env = d9_env_tick(&v->clap.burst) + d9_env_tick(&v->clap.tail);
-        y = d9_biquad_tick(&v->clap.bp, d9_noise(&v->rng)) * env;
-        y = d9_shape(&v->shape, y, v->crush_st);
-        y = d9_biquad_tick(&v->clap.hp, y);
-        out[i] = y * g;
+        out[i] = d9_biquad_tick(&v->clap.bp, d9_noise(&v->rng)) * env;
     }
     d9_biquad_flush(&v->clap.bp);
-    d9_biquad_flush(&v->clap.hp);
+    d9_shape_post(&v->shape, v->crush_st, &v->clap.hp, out, m, v->out_gain);
 }
 
 static void render_smp(d909_t *v, float *out, int m)
@@ -691,7 +714,7 @@ static void render_smp(d909_t *v, float *out, int m)
     const uint32_t len = v->smp.len;
     const float g = v->out_gain, pre = v->smp.pre;
     if (v->smp.pos >= len && v->shape.type != 6) {   /* past the sample's end (after Optimist 537fbf00): the shape's */
-        const float z = d9_shape(&v->shape, 0.0f, v->crush_st) * g;   /* 0, the same every sample (but Crush, whose */
+        const float z = (v->shape.type == 0 ? 0.0f : d9_shape_other(&v->shape, 0.0f, v->crush_st)) * g;
         for (i = 0; i < m; ++i)                       /* hold count runs on); the envelope is not read again before */
             out[i] = z;                               /* a hit sets it anew */
         return;
@@ -706,25 +729,24 @@ static void render_smp(d909_t *v, float *out, int m)
                 y = d9v_at(v, p);
                 p += inc;
             }
-            y *= d9_env_tick(&v->smp.out);
-            out[i] = d9_shape(&v->shape, y * pre, v->crush_st) * g;
+            out[i] = y * d9_env_tick(&v->smp.out) * pre;
         }
         v->smp.pos = p;
-        return;
-    }
-    for (i = 0; i < m; ++i) {
-        float y = 0.0f;
-        if (v->smp.pos < len) {                       /* linear, as 9W9's playbackRate */
-            float a, b;
-            d9v_pair(v, v->smp.pos, len, &a, &b);
-            const uint32_t f2 = v->smp.frac + v->smp.incf;
-            y = a + (b - a) * ((float)v->smp.frac * (1.0f / 4294967296.0f));
-            v->smp.pos += v->smp.inc + (f2 < v->smp.frac);
-            v->smp.frac = f2;
+    } else {
+        for (i = 0; i < m; ++i) {
+            float y = 0.0f;
+            if (v->smp.pos < len) {                   /* linear, as 9W9's playbackRate */
+                float a, b;
+                d9v_pair(v, v->smp.pos, len, &a, &b);
+                const uint32_t f2 = v->smp.frac + v->smp.incf;
+                y = a + (b - a) * ((float)v->smp.frac * (1.0f / 4294967296.0f));
+                v->smp.pos += v->smp.inc + (f2 < v->smp.frac);
+                v->smp.frac = f2;
+            }
+            out[i] = y * d9_env_tick(&v->smp.out) * pre;
         }
-        y *= d9_env_tick(&v->smp.out);
-        out[i] = d9_shape(&v->shape, y * pre, v->crush_st) * g;   /* (9W9: drive always above 0.25 on its pot) */
     }
+    d9_shape_post(&v->shape, v->crush_st, 0, out, m, g);
 }
 
 int d909_render(d909_t *v, float *out, int n)
