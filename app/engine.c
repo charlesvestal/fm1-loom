@@ -169,6 +169,7 @@ void engine_set_core2(int (*run)(void (*)(uint32_t), uint32_t), int (*wait)(void
 {
     c2_run = run;
     c2_wait = wait;
+    plat_bta_job_keep(1);                                  /* (Bluetooth audio's frames: fx_job_timed's) */
 }
 int engine_slice_at(int trk, synth_slice_t *q)
 {
@@ -1260,6 +1261,10 @@ static void fx_job_timed(uint32_t arg)                     /* the effects' job (
     uint32_t a;
     PROF_T(pt);
     fx_job();
+    for (int k = 0; k < 2 && plat_bta_job_pending(); k++)  /* Bluetooth audio's frames of the last block (two), here: one
+                                                            * core alone runs this job in a block, and the block waits for
+                                                            * it (fx_done) before they are sent */
+        plat_bta_job();
     PROF_ADD(PR_FXJ, pt);
     if (arg & 0x100u) {
         plat_cpu2_sync();
@@ -2028,7 +2033,7 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
         master_filters_block(MST, n);                 /* (the master filters' glides: once a block) */
         fx_lag_on[0] = (uint8_t)fx_lags(FXS(0));         /* (the type as set: fx_process takes it at its next call) */
         fx_lag_on[1] = (uint8_t)fx_lags(FXS(1));
-        if (fx_lag_on[0] || fx_lag_on[1]) {               /* the effects' job (the last block's sends) now, on the
+        if (fx_lag_on[0] || fx_lag_on[1] || plat_bta_job_pending()) {   /* the effects' job (the last block's sends) now, on the
                                                            * second core beside the sequencer; else here */
             if (c2_run && c2_run(fx_job_timed, 0x100u))
                 fx_c2 = 1;
