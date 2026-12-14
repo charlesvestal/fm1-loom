@@ -211,7 +211,9 @@ enum {
     TP_S2MIX, TP_S2X1, TP_S2X2, TP_S2X3, TP_S2X4,   /* slot 2's mix and extras (format 28: the one effects list). Last,
                                                      * so format 27's indices stay */
     TP_ME0,                                         /* the two mod envelopes (format 35): TP_ME(e, ME_*), below */
-    NTP = TP_ME0 + 14
+    TP_DFE0 = TP_ME0 + 14,                          /* each drum's filter envelope (format 39): TP_DFE(s, DFE_*), below.
+                                                     * Last, so format 38's indices stay */
+    NTP = TP_DFE0 + 11 * 2
 };
 /* knit's extras (its SEL list, 2026-11-27: the Prophet's), in rayon's Ops page's bytes (an engine change resets them;
  * 0 on any other engine's, so old projects and presets are knit as before): osc 1 turned down (0 full .. 127 silent: a
@@ -225,7 +227,7 @@ enum { TP_SLGATED = TP_RDEPTH };
  * +-100 % of its range; pitch +-12 semitones); LOOP: attack and decay again while the key is held */
 enum { ME_TGT, ME_A, ME_D, ME_S, ME_R, ME_AMT, ME_LOOP, ME_N };
 #define TP_ME(e, f) (TP_ME0 + (e) * ME_N + (f))
-_Static_assert(TP_ME(1, ME_N) == NTP, "two mod envelopes of ME_N");
+_Static_assert(TP_ME(1, ME_N) == TP_DFE0, "two mod envelopes of ME_N");
 int menv_targets(void);                          /* ME_TARGET[]'s length (TGT's values 1..this) */
 int menv_target_ok(int engine, int i);           /* the engine has target i (0-based), a continuous one */
 int menv_target_par(int i);                      /* its TP_* (-2: pitch) */
@@ -270,11 +272,18 @@ enum { BM_NO, BM_DIATONIC, BM_TRANSPOSE, BM_HARMONY, BM_DEGREE, NBM };
 #define TP_DRUM(s, k) (TP_DRUM0 + (s) * DP_N + (k))
 #define DPX_N 4                                      /* knobs 5..8 of a key's model */
 #define TP_DRUMX(s, j) (TP_DRUMX0 + (s) * DPX_N + (j))
+/* a drum's filter envelope, its reach DP_FENV: attack (a rise, 0 none), decay (a fall from the attack's end, 127: as the
+ * amp envelope's, which it all was before 2026-12-14) */
+enum { DFE_A, DFE_D, DFE_N };
+#define TP_DFE(s, j) (TP_DFE0 + (s) * DFE_N + (j))
+static inline int tp_is_dfe(int p) { return p >= TP_DFE0 && p < TP_DFE0 + 11 * DFE_N; }
+void dfe_defaults(uint8_t *par);                     /* par's: none of their own, as the amp envelopes */
 static inline int tp_is_dkey(int p) { return p >= TP_DRUM0 && p < TP_DRUMX0; }   /* a key's DP_* */
 static inline int tp_is_dknob2(int p) { return p >= TP_DRUMX0 && p < TP_O2FINE; }   /* a key's knob 5..8 */
 static inline int tp_dkey(int p)                     /* the kit's key (0..10) a parameter is of, -1 none */
 {
-    return tp_is_dkey(p) ? (p - TP_DRUM0) / DP_N : tp_is_dknob2(p) ? (p - TP_DRUMX0) / DPX_N : -1;
+    return tp_is_dkey(p) ? (p - TP_DRUM0) / DP_N : tp_is_dknob2(p) ? (p - TP_DRUMX0) / DPX_N
+         : tp_is_dfe(p) ? (p - TP_DFE0) / DFE_N : -1;
 }
 /* the MIDI engine (EG_MIDI): its knob k 0..7 (TP_E1..E4, TP_X1..X4) from a parameter, -1 none; the parameter
  * holding knob k's CC number (TP_A..TP_R, TP_FA..TP_FR) */

@@ -6,7 +6,7 @@ projnew
 wait 100
 tap ENV
 wait 100
-expect page Envelope
+expect page Amp_env
 listen
 press GLO
 wait 100
@@ -16,7 +16,7 @@ said MUTED T3
 expect mix3 1
 expect amute 4
 expect mute 0
-expect page Envelope
+expect page Amp_env
 tapkey b5
 wait 100
 said MUTED T6
@@ -30,7 +30,7 @@ said UNMUTED T3
 expect amute 32
 release GLO
 wait 200
-expect page Envelope
+expect page Amp_env
 leds
 # a black key let go after GLO, and the knobs with GLO held: no page opened either
 press GLO
@@ -39,7 +39,7 @@ turn K1 2
 wait 50
 release GLO
 wait 100
-expect page Envelope
+expect page Amp_env
 # Arrange: its own black keys are the scene's mutes; with GLO held, the mixer's
 tap HOME
 wait 100
@@ -103,7 +103,7 @@ wait 100
 expect amute 0
 release GLO
 wait 100
-expect page Envelope
+expect page Amp_env
 # no key made a sound on the way (EDIT, where they all play the track): none predicted to play and taken back
 turn ALGO 2
 wait 100

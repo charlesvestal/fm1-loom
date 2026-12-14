@@ -118,7 +118,7 @@ enum { P_ARRANGE, P_SONG, P_STEPS, P_BAR, P_ENGINE, P_PLAY, P_PLAY2, P_SUB, P_OS
        P_FX1, P_FX2, P_THROWS, P_LFO, P_LFO2, P_PLAYERS, P_PLAYERS2, P_PLAYERS3, P_WEAVE, P_MIX, P_MASTER, P_MASTER2, P_MFILT, P_MASTER3, P_GLFO, P_SETUP,
        P_VOICES, P_STATUS, P_MOD, NPAGES };   /* (P_MOD: the MOD track's one page, SEQ's when it is picked) */
 static const char *const PAGE_NAME[NPAGES] = {"Arrange", "Song", "Steps", "Feel", "Engine", "Notes", "Output", "Sub", "Osc 2", "Mod",
-                                              "Envelope",
+                                              "Amp env",
                                               "Filter", "Filter env", "Kit filter", "Mod env 1", "Mod env 2", "Insert 1", "Insert 2", "Sends", "FX I",
                                               "FX II", "Throws", "LFO", "LFO 2", "Players", "Players 2", "Hold", "Weave", "Mix",
                                               "Master EQ", "Master FX", "Master filter", "Master out", "LFO", "Setup",
@@ -808,14 +808,14 @@ static int sl_now(sl_t *v)                           /* 0: no such sample */
     v->k = ui.sl_k < v->n ? ui.sl_k : v->n - 1;
     return 1;
 }
-/* a page's name: a drum track's Play page is its Key page, its Filter env page the kit's envelope */
+/* a page's name: a drum track's Play page is its Key page, its Filter env page the key's */
 static int step_held(void) { return steps_page(ui.page) && ui.held && is_seqt(sel_trk()); }   /* the knobs: the step's */
 static const char *page_name_of(int p, int trk)
 {
     if (is_drum(trk) && p == P_PLAY)
         return "Sound";
-    if (is_drum(trk) && p == P_ENV2)
-        return "Kit env";
+    if (is_acid(trk) && p == P_ENV)                  /* (its 303's: the filter's and the level's in one) */
+        return "Envelope";
     if (is_drum(trk) && p == P_PLAY2)
         return "Sends";
     if (trk == AUX_WEAVE && p == P_ENGINE)
@@ -848,7 +848,7 @@ static const char *page_name_of(int p, int trk)
  * Filter pages), the kit bus's (Kit env, Kit filter), else the voice filter's */
 static int ftype_param(int trk, int page)
 {
-    if (is_drum(trk) && (page == P_ENV || page == P_FILTER))
+    if (is_drum(trk) && (page == P_ENV || page == P_FILTER || page == P_ENV2))
         return TP_DRUM(ui.dsound % DL_NSOUND, DP_FTYPE);
     return TP_FTYPE;
 }
@@ -1148,8 +1148,8 @@ static int tp_page_param(int p, int k, int trk)
         }
         if (p == P_MIX)                              /* (a kit has no track sends: FX, Sends has its keys') */
             return k < 2 ? -1 : M[p - P_ENGINE][k];
-        if (p == P_ENV2)                             /* the kit's envelope: lag, attack, random, length */
-            return M[P_ENV - P_ENGINE][k];
+        if (p == P_ENV2)                             /* the key's filter envelope: attack, decay, its reach (Filter's env) */
+            return k < 2 ? TP_DFE(key, k) : k == 2 ? TP_DRUM(key, DP_FENV) : -1;
         if (p == P_PLAY2)                            /* (a kit has no octave page: the key's sends, as FX's Sends) */
             return k < 2 ? TP_DRUM(key, DP_SEND1 + k) : -1;
     }
@@ -2930,7 +2930,7 @@ static void page_tag(char *t)
     case P_KITF: case P_MENV1: case P_MENV2: case P_LFO: case P_LFO2:
         track_crumb(t);
         if (is_drum(sel_trk()))                      /* the key the knobs edit (the kit's own pages: the whole kit) */
-            s_cat(s_cat(t + s_len(t), ">"), ui.page == P_ENV2 || ui.page == P_KITF ? "all sounds"
+            s_cat(s_cat(t + s_len(t), ">"), ui.page == P_KITF ? "all sounds"
                                              : DL_SOUND_NAME[ui.dsound % DL_NSOUND]);
         break;
     case P_SENDS:
@@ -3196,8 +3196,8 @@ static const char *page_footer_str(int trk)
             return "hold a step + SEQ for the pool|WHITE steps on or off";
         if (is_drum(trk) && ui.page == P_FILTER)
             return "PRESET type|BLACK choose sound";
-        if (is_drum(trk) && (ui.page == P_ENV2 || ui.page == P_KITF))
-            return ui.page == P_KITF ? "PRESET turn on or off|KEYS play" : "KEYS play";
+        if (is_drum(trk) && ui.page == P_KITF)
+            return "PRESET turn on or off|KEYS play";
         if (is_drum(trk) && ui.page <= P_LFO2)
             return !kit_edit_steps() ? "BLACK choose sound|KEYS play"
                    : ui.held ? "KNOBS set locks|SEL hold and turn to clear" : "BLACK choose sound|WHITE set its steps";
@@ -3270,7 +3270,7 @@ static void enc_line(char *t)
         const char *a = p == P_ARRANGE ? "scene" : p == P_SONG ? "slot"
                         : steps_page(p) && is_drum(trk) ? "sound"
                         : steps_page(p) && is_seqt(trk) ? "pattern"
-                        : (p == P_ENGINE || p == P_PLAY || p == P_ENV) && is_drum(trk) ? "key"
+                        : (p == P_ENGINE || p == P_PLAY || p == P_ENV || p == P_ENV2) && is_drum(trk) ? "key"
                         : p == P_ENGINE && is_fx(trk) ? "effect"
                         : sl_page() ? "slice" : p == P_MIX ? "track" : 0;   /* (Engine, Filter, the FX pages: the footer says it) */
         if (a)
@@ -7193,7 +7193,11 @@ static void draw_key_env(void)
     x += (float)p[DP_HOLD] * 36.0f / 127.0f;         /* the hold */
     px[n] = x, py[n++] = base - hh;
     if (open) {
-        px[n] = x0 + w, py[n++] = base - hh;
+        const float d = x0 + w - x;              /* (none of its own: the drum's, fading as it does) */
+        for (int i = 1; i <= 24; i++) {
+            float u = (float)i / 24.0f;
+            px[n] = x + d * u, py[n++] = base - hh * ease_exp(u);
+        }
     } else {
         float d = 6.0f + (float)p[DP_DECAY] * 98.0f / 127.0f;
         for (int i = 1; i <= 24; i++) {
@@ -7202,7 +7206,7 @@ static void draw_key_env(void)
         }
     }
     env_paint(px, py, n, base);
-    s_cat(s_cat(t, DL_SOUND_NAME[key]), open ? "'s envelope, decay off (full length)" : "'s envelope");
+    s_cat(s_cat(t, DL_SOUND_NAME[key]), open ? ": amp env, its own length" : ": amp envelope");
     text_fit(16, LY(16 + 84 + 3, MAIN_H - 15), F_CAP, t, 208, K_DIM);
     main_blit();
 }
@@ -7250,6 +7254,50 @@ static __attribute__((noinline)) void filt_paint(int32_t x0, int32_t y0, int32_t
     for (int32_t x = 0; x <= w; x++)
         pen_to(&pn, (float)(x0 + x), ys[x], K_NOW);
 }
+/* a drum's filter envelope goes somewhere: its own, or the amp envelope's it follows (off: the drum's own length, flat) */
+static int fenv_moves(const uint8_t *par, int key)
+{
+    const uint8_t *q = par + TP_DFE(key, 0), *p = par + TP_DRUM(key, 0);
+    return q[DFE_A] || q[DFE_D] < 127 || p[DP_ATTACK] || p[DP_DECAY] < 127;
+}
+/* the Filter env page on a kit: where the key's envelope takes its cutoff, up or down from the middle line, over time */
+static void draw_key_fenv(void)
+{
+    int trk = sel_trk(), key = ui.dsound % DL_NSOUND;
+    const uint8_t *par = par_now(trk), *p = par + TP_DRUM(key, 0), *q = par + TP_DFE(key, 0);
+    const int own = q[DFE_D] < 127, off = p[DP_FTYPE] % NDF == DF_OFF, amt = (int)p[DP_FENV] - 64, flat = !fenv_moves(par, key);
+    uint32_t h = hash_u(hash_tag(0xEAu), (uint32_t)trk | (uint32_t)key << 4 | (uint32_t)q[DFE_A] << 8 | (uint32_t)q[DFE_D] << 16 |
+                                          (uint32_t)p[DP_FENV] << 24);
+    float x0 = 16.0f, w = 208.0f, mid = 58.0f, hh = 40.0f * (float)amt / 64.0f, x = x0, px[48], py[48], a, hd, d;
+    int n = 0;
+    char t[56];
+    h = hash_u(h, (uint32_t)p[DP_ATTACK] | (uint32_t)p[DP_HOLD] << 8 | (uint32_t)p[DP_DECAY] << 16 | (uint32_t)off << 24);
+    if (!begin_main(h))
+        return;
+    cv_rect(16, (int32_t)mid, 208, 1, K_LINE);
+    a = (float)(q[DFE_A] ? q[DFE_A] : own ? 0 : p[DP_ATTACK]);
+    a = a > 0.0f ? 2.0f + a * 60.0f / 127.0f : 0.0f;
+    hd = own ? 0.0f : (float)p[DP_HOLD] * 36.0f / 127.0f;
+    d = flat || (!own && p[DP_DECAY] >= 127) ? 0.0f : 6.0f + (float)(own ? q[DFE_D] : p[DP_DECAY]) * 98.0f / 127.0f;
+    px[n] = x, py[n++] = mid;
+    for (int i = 1; i <= 8; i++)
+        px[n] = x + a * (float)i / 8.0f, py[n++] = mid - hh * (float)i / 8.0f;
+    x += a + hd;
+    px[n] = x, py[n++] = mid - hh;
+    for (int i = 1; d > 0.0f && i <= 24; i++) {
+        float u = (float)i / 24.0f;
+        px[n] = x + d * u, py[n++] = mid - hh * ease_exp(u);
+    }
+    px[n] = x0 + w, py[n] = py[n - 1], n++;
+    if (amt && !off)
+        env_paint(px, py, n, mid);
+    else
+        cv_rect(16, (int32_t)mid, 208, 2, K_DIM);
+    s_cat(s_cat(t, DL_SOUND_NAME[key]), off ? ": no filter. Choose one on Filter" : !amt ? ": turn env up or down to sweep"
+                                        : flat ? ": turn decay down to sweep" : amt > 0 ? ": opens the filter" : ": closes the filter");
+    text_fit(16, LY(16 + 84 + 3, MAIN_H - 15), F_CAP, t, 208, K_DIM);
+    main_blit();
+}
 /* a drum key's own filter: its response at the cutoff (bright), at where the envelope takes the cutoff
  * (faint), the cutoff's mark; off: a flat line */
 static void draw_key_filter(void)
@@ -7280,7 +7328,8 @@ static void draw_key_filter(void)
         if (p[DP_DRIVE])
             e = s_cat(e, ", driven");
         if (p[DP_FENV] != 64)
-            s_cat(e, p[DP_FENV] > 64 ? ", the envelope opens it" : ", the envelope closes it");
+            s_cat(e, !fenv_moves(par_now(trk), key) ? ", env shifts it" : p[DP_FENV] > 64 ? ", its envelope opens it"
+                                                                                         : ", its envelope closes it");
     }
     text_fit(x0, y0 + hh + 3, &FONT_XS, t, w, K_DIM);
     main_blit();
@@ -7288,7 +7337,6 @@ static void draw_key_filter(void)
 static void draw_env(int which)                      /* 0 the amp's, 1 the filter's, 2 + e mod envelope e */
 {
     int trk = sel_trk(), filter = which == 1, b = which == 0 ? TP_A : filter ? TP_FA : TP_ME(which - 2, ME_A);
-    int drum = is_drum(trk) && filter;
     const uint8_t *p = par_now(trk);
     char cap[40], num[12], unit[6];
     uint32_t h = hash_u(hash_tag(0xE7u), (uint32_t)trk | (uint32_t)which << 4 | (uint32_t)p[b] << 8 |
@@ -7296,7 +7344,7 @@ static void draw_env(int which)                      /* 0 the amp's, 1 the filte
     float x0 = 16.0f, y0 = 16.0f, w = 208.0f, hh = 84.0f, base = y0 + hh, x = x0, a, d, r, s;
     float px[64], py[64], dy;
     int n = 0, st;
-    h = hash_u(h, p[b + 3] | (uint32_t)drum << 8);
+    h = hash_u(h, p[b + 3]);
     if (which >= 2) {                                /* a mod envelope's: "to cutoff, +50 %, loop" */
         const int e = which - 2;
         h = hash_u(h, p[TP_ME(e, ME_TGT)] | (uint32_t)p[TP_ME(e, ME_AMT)] << 8 | (uint32_t)p[TP_ME(e, ME_LOOP)] << 16);
@@ -7311,7 +7359,7 @@ static void draw_env(int which)                      /* 0 the amp's, 1 the filte
                 s_cat(c, ", loop");
         }
     } else
-        s_cat(cap, drum ? "shapes every sound in the kit" : filter ? "filter envelope" : "amp envelope");
+        s_cat(cap, filter ? "filter envelope" : "amp envelope");
     if (is_acid(trk) && !which) {                   /* the 303's: over 3 s, the filter's opening (its attack's rise,
                                                       * its decay), an accented note's dimmer, the held note's level */
         const float ta = 0.3f * fm_exp2f(p[TP_A] * (13.28771238f / 127.0f)), td = 200.0f * fm_exp2f(p[TP_D] * (3.321928095f / 127.0f));
@@ -7337,23 +7385,7 @@ static void draw_env(int which)                      /* 0 the amp's, 1 the filte
                                                       * stage and level, a dot (a mod envelope's too) */
     dy = base - hh * fm_clampf(which >= 2 ? mv.mlv[which - 2] : filter ? mv.flv : mv.alv, 0.0f, 1.0f);
     /* the shape as points: each stage a curve (attack easing in, decay and release falling exponentially) */
-    if (drum) {                                      /* lag (a delay), attack, then the hit's length */
-        a = 2.0f + p[TP_A] * 40.0f / 127.0f;
-        d = 4.0f + p[TP_D] * 40.0f / 127.0f;
-        r = 20.0f + p[TP_R] * 100.0f / 127.0f;
-        px[n] = x, py[n++] = base;
-        x += a;
-        px[n] = x, py[n++] = base;
-        for (int i = 1; i <= 12; i++) {
-            float t = i / 12.0f;
-            px[n] = x + d * t, py[n++] = base - hh * (1.0f - (1.0f - t) * (1.0f - t));
-        }
-        x += d;
-        for (int i = 1; i <= 24; i++) {
-            float t = i / 24.0f;
-            px[n] = x + r * t, py[n++] = base - hh * ease_exp(t);
-        }
-    } else {
+    {
         a = 4.0f + p[b] * 60.0f / 127.0f;
         d = 4.0f + p[b + 1] * 60.0f / 127.0f;
         r = 4.0f + p[b + 3] * 60.0f / 127.0f;
@@ -8733,6 +8765,8 @@ static void draw_main(int trk)
             draw_sub();
         else if (ui.page == P_ENV && is_drum(trk))
             draw_key_env();
+        else if (ui.page == P_ENV2 && is_drum(trk))
+            draw_key_fenv();
         else if (ui.page == P_ENV || ui.page == P_ENV2 || ui.page == P_MENV1 || ui.page == P_MENV2)
             draw_env(ui.page == P_ENV ? 0 : ui.page == P_ENV2 ? 1 : 2 + ui.page - P_MENV1);
         else if (ui.page == P_FILTER || ui.page == P_KITF)

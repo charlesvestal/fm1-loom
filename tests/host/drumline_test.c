@@ -55,6 +55,7 @@ static void kit_default(void)
     for (s = 0; s < DL_NSOUND; s++) {                 /* (each key's own sends: a kit has no track sends) */
         par[TP_DRUM(s, DP_SEND1)] = 64;
         par[TP_DRUM(s, DP_SEND2)] = 32;
+        par[TP_DFE(s, DFE_D)] = 127;                  /* (the filter's envelope: as the amp's) */
     }
 }
 static void key_model(int s, int model)               /* key s plays a model with its defaults */
@@ -823,6 +824,29 @@ int main(void)
         snprintf(name, sizeof name, "  env 127: bright at the hit, darker as the decay closes it (%.3f -> %.3f)",
                  (double)a_early, (double)a_late);
         check(name, a_early > a_late * 1.5f);
+        {   /* the filter's own: the amp decay off (the level as without it), the cutoff falling by itself; a rise too */
+            float l_off, l_own;
+            par[TP_DRUM(0, DP_DECAY)] = 127;
+            GRAB(0);
+            l_off = rms_of(buf + 13230, 4410);
+            m0 = diff_rms(buf + 13230, 4410) / fm_maxf(rms_of(buf + 13230, 4410), 1e-9f);
+            par[TP_DFE(0, DFE_D)] = 70;
+            GRAB(0);
+            l_own = rms_of(buf + 13230, 4410);
+            a_early = diff_rms(buf + 441, 2205) / fm_maxf(rms_of(buf + 441, 2205), 1e-9f);
+            a_late = diff_rms(buf + 13230, 4410) / fm_maxf(rms_of(buf + 13230, 4410), 1e-9f);
+            snprintf(name, sizeof name, "  its own decay: darker by itself (%.3f -> %.3f; as the amp, off: %.3f), still sounding (%.5f)",
+                     (double)a_early, (double)a_late, (double)m0, (double)l_own);
+            check(name, a_late < 0.6f * a_early && a_late < 0.6f * m0 && l_own > 1e-5f && l_off > l_own && !nan_seen);
+            par[TP_DFE(0, DFE_D)] = 127;
+            par[TP_DFE(0, DFE_A)] = 80;               /* ~0.3 s up */
+            GRAB(0);
+            a_early = diff_rms(buf + 441, 2205) / fm_maxf(rms_of(buf + 441, 2205), 1e-9f);
+            a_late = diff_rms(buf + 17640, 4410) / fm_maxf(rms_of(buf + 17640, 4410), 1e-9f);
+            snprintf(name, sizeof name, "  its attack: opens over it (%.3f -> %.3f)", (double)a_early, (double)a_late);
+            check(name, a_early < 0.7f * a_late && !nan_seen);
+            par[TP_DFE(0, DFE_A)] = 0;
+        }
         /* drive: a quiet hit squared off, its level kept near a drum's */
         kit_default();
         {

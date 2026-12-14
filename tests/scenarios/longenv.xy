@@ -5,7 +5,7 @@ spin ALGO 1
 listen
 tap ENV
 wait 100
-expect page Envelope
+expect page Amp_env
 spin K4 200
 wait 100
 expect knobnum4 146

@@ -6,7 +6,7 @@ spin ALGO 2
 expect trk 3
 knob 3 engine knit
 tap ENV
-expect page Envelope
+expect page Amp_env
 turn SELECT 3
 expect page Mod_env_1
 expect knobs m1a m1d m1r m1amt
@@ -20,7 +20,7 @@ turn SELECT 1
 expect page Mod_env_2
 expect knobs m2a m2d m2r m2amt
 turn SELECT 1
-expect page Envelope
+expect page Amp_env
 turn SELECT -1
 expect page Mod_env_2
 turn SELECT -1
@@ -72,4 +72,4 @@ expect page Mod_env_1
 knob 3 engine kit
 tap ENV
 turn SELECT 4
-expect page Envelope
+expect page Amp_env

@@ -250,6 +250,7 @@ typedef struct {
     uint32_t et;                      /* samples since the hit began (after the lag) */
     float eatt, ehold, edec;          /* the attack's end, the hold's end (samples); the decay's log a sample (0: off) */
     float eg;                         /* the envelope now (at the sub-block's start) */
+    float featt, fedec, feg;          /* the filter's: the attack's end, the decay's log a sample (0: as the key's), now */
     float fz1, fz2;                   /* the filter's states */
     uint8_t ftype, sidx, sci, mq;     /* the filter's type (DF_*); the sample model's sample, its cache + 1; the Mix
                                        * page's mute of its key, faded: 0 heard .. 255 silent (control) */
@@ -962,6 +963,12 @@ static void start(drumline_t *d, dvoice_t *v, int sound, int vel, int pitch_semi
         v->edec = dk > 0.0f ? -6.9078f / (fm_maxf(dk, 0.001f) * SR) : 0.0f;
         v->eg = a > 0.0f ? 0.0f : 1.0f;
         v->et = 0;
+        {   /* the filter's own: a rise, a fall (127: the key's) */
+            const uint8_t *q = par + TP_DFE(sound, 0);
+            v->featt = key_secs(q[DFE_A]) * SR;
+            v->fedec = q[DFE_D] >= 127 ? 0.0f : -6.9078f / (fm_maxf(key_secs(q[DFE_D]), 0.001f) * SR);
+            v->feg = v->featt > 0.0f ? 0.0f : v->fedec < 0.0f ? 1.0f : v->eg;
+        }
     }
     {
         float at = (float)par[TP_D] * (0.100f / 127.0f) * SR;
@@ -1810,6 +1817,13 @@ static inline float key_env(const dvoice_t *v, float t)
         return 1.0f;
     return fm_expf(v->edec * (t - v->ehold));
 }
+/* the filter's envelope there, e the key's: its rise times the key's, or its own fall from the rise's end */
+static inline float key_fenv(const dvoice_t *v, float t, float e)
+{
+    if (t < v->featt)
+        return t / v->featt * (v->fedec < 0.0f ? 1.0f : e);
+    return v->fedec < 0.0f ? fm_expf(v->fedec * (t - v->featt)) : e;
+}
 /* m samples (<= SUB) of the voice's output in t[], in place. A neutral key (no filter, no drive, the
  * envelope flat at 1) is left as it is */
 static void key_post(const uint8_t *p, dvoice_t *v, float *t, int m)
@@ -1829,7 +1843,8 @@ static void key_post(const uint8_t *p, dvoice_t *v, float *t, int m)
     de = (e1 - e0) * (1.0f / (float)m);
     if (filt) {                                      /* a TPT state-variable section, its cutoff on the envelope */
         /* cutoff 50 Hz .. 20 kHz, the envelope's reach +-6 octaves, Q 0.5 .. 10 */
-        float oct = (float)p[DP_CUT] * (8.64385619f / 127.0f) + ((float)p[DP_FENV] - 64.0f) * (6.0f / 64.0f) * 0.5f * (e0 + e1);
+        const float f1 = key_fenv(v, (float)t1, e1);
+        float oct = (float)p[DP_CUT] * (8.64385619f / 127.0f) + ((float)p[DP_FENV] - 64.0f) * (6.0f / 64.0f) * 0.5f * (v->feg + f1);
         float hz = 50.0f * fm_exp2f(oct), g, a1, a2, a3, k = 2.0f * fm_exp2f((float)p[DP_RES] * (-4.3f / 127.0f));
         float z1 = v->fz1, z2 = v->fz2;
         hz = hz > 0.45f * SR ? 0.45f * SR : hz < 20.0f ? 20.0f : hz;
@@ -1845,6 +1860,7 @@ static void key_post(const uint8_t *p, dvoice_t *v, float *t, int m)
         }
         v->fz1 = fm_flush(z1);
         v->fz2 = fm_flush(z2);
+        v->feg = f1;
     }
     if (drv) {                                       /* gain 1..16; a peak of 0.5 (a drum's, about) keeps its level */
         float d = (float)p[DP_DRIVE] * (1.0f / 127.0f), dg = 1.0f + 15.0f * d * d, mk = 0.5f / tanh_r(0.5f * dg);

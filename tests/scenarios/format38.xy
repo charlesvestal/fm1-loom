@@ -1,0 +1,93 @@
+# a project and kits saved before format 39 (presets format 20; tests/fixtures/format38.loom8, a backup from the build
+# before): the drums' filter envelopes as their amp envelopes, all else as saved; a kit with its own kept beside them
+wait 300
+listen
+restore tests/fixtures/format38.loom8
+wait 1500
+reboot
+wait 500
+expect trk 1
+expect tempo 121
+expect par3.m1tgt 2
+expect mix5 1
+expect par1.d2.ftype 1
+expect par1.d2.cut 50
+expect par1.d2.fenv 100
+expect par1.d2.decay 70
+expect par1.d11.k1 77
+expect par1.r 40
+expect par1.d2.fdecay 127
+expect par1.d2.fattack 0
+expect par1.d11.fdecay 127
+expect par1.d11.fattack 0
+tap PLAY
+wait 4000
+tap PLAY
+wait 300
+knob 1 d2.cut 9
+tap EDIT
+tap SEL
+row KIT
+turn ALGO -8
+tap SEL
+wait 60
+expect par1.d2.ftype 1
+expect par1.d2.cut 50
+expect par1.d2.fenv 100
+expect par1.d2.decay 70
+expect par1.d11.k1 77
+expect par1.r 40
+expect par1.d2.fdecay 127
+expect par1.d2.fattack 0
+expect par1.d11.fdecay 127
+expect par1.d11.fattack 0
+knob 1 d2.fdecay 44
+knob 1 d11.fattack 9
+tap SEL
+row SAVE KIT
+turn ALGO 1
+tap SEL
+wait 60
+said KIT SAVED
+reboot
+wait 500
+expect trk 1
+tap EDIT
+tap SEL
+row KIT
+turn ALGO -1
+tap SEL
+wait 60
+expect par1.d1.k1 99
+expect par1.d2.fdecay 127
+expect par1.d2.fattack 0
+expect par1.d11.fdecay 127
+expect par1.d11.fattack 0
+tap EDIT
+tap SEL
+row KIT
+turn ALGO 1
+tap SEL
+wait 60
+expect par1.d2.cut 127
+tap EDIT
+tap SEL
+row KIT
+turn ALGO -7
+tap SEL
+wait 60
+expect par1.d2.ftype 1
+expect par1.d2.cut 50
+expect par1.d2.fenv 100
+expect par1.d2.decay 70
+expect par1.d11.k1 77
+expect par1.r 40
+expect par1.d2.fdecay 44
+expect par1.d11.fattack 9
+expect par1.d11.fdecay 127
+projsave 2
+reboot
+wait 500
+expect par1.d2.fdecay 44
+expect par1.d11.fattack 9
+expect par1.d2.cut 50

@@ -1,11 +1,11 @@
-# the kit's keys, each with its own envelope and filter (ENV: Envelope, Filter, Kit env, Kit filter); a lock on a
+# the kit's keys, each with its own envelope and filter (ENV: Amp env, Filter, Filter env, Kit filter); a lock on a
 # step reaching the step's key; the sample model on a key; the sample engine on track 3 with its presets and
 # the user bank (build/gen/user_bank.bin, made by tests/run_tests.sh with tools/loom_samples.py); WAVs of it all
 # (indices: TP_DRUM(key, DP_*) = 48 + key * 18 + DP_*: the snare's decay 77, its filter type 83)
 wait 300
 expect trk 1
 tap ENV
-expect page Envelope
+expect page Amp_env
 tapkey b1
 wait 40
 shot kit_key_env.png
@@ -44,9 +44,9 @@ shot kit_key_filter_list.png
 tap HOME
 turn SELECT 1
 wait 40
-shot kit_env.png
-spin K4 20
-expect par1.12 84
+shot kit_fenv.png
+spin K2 -20
+expect par1.d2.fdecay 107
 turn SELECT 1
 wait 40
 shot kit_filter.png
@@ -57,7 +57,7 @@ shot kit_filter_off.png
 turn PRESET 1
 expect par1.21 5
 turn SELECT 1
-expect page Envelope
+expect page Amp_env
 # a beat with the shaped snare, recorded
 tap SEQ
 tapkey b0

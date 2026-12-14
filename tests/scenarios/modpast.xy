@@ -20,7 +20,7 @@ tap ENV
 turn ALGO -1
 turn ALGO -1
 wait 30
-expect page Envelope
+expect page Amp_env
 tap FX
 turn ALGO 1
 turn ALGO 1

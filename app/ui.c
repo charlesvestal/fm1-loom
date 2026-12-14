@@ -2261,13 +2261,16 @@ static void key_down(int k)
         ui.knote[k] = (uint8_t)(w < 0 ? 255 : w);
         return;
     }
+    if (ui.btn >> B_GLO & 1u) {                  /* GLO held: Mix's keys from any page, the page and the track kept (#71);
+                                                  * the others nothing: no sound, no step */
+        mix_key(k, b, w);
+        return;
+    }
     if (lst.open) {                              /* (the keys play under a list: a preset auditioned as it is picked) */
         keyboard_down(k);
         return;
     }
     if (home_held())                             /* (HOME shifts the knobs and buttons, not the keys) */
-        return;
-    if (glo_mutes() && mix_key(k, b, w))         /* GLO held: Mix's keys from any page, the page and the track kept (#71) */
         return;
     if (p == P_GLFO && w >= 0 && w < NDRUM + 1) {   /* the shared LFO on a kit: white keys 1-11 its sound, 12 every one */
         set_tp(AUX_BRAIN, TP_P1, w == NDRUM ? 0 : w + 1);
@@ -2534,13 +2537,11 @@ static int key_plays(int k, int *tr, int *nt)
 {
     int trk = sel_trk(), w = ordinal(WHITE_K, 16, k), b = ordinal(BLACK_K, 11, k), p = ui.page;
     const int recording = (ui.btn >> B_SEQ & 1u) || ui.rec_armed || seq.rec || seq.rec_wait;
-    if (ui.ask || (ui.btn >> B_SAVE & 1u))
+    if (ui.ask || (ui.btn & (1u << B_SAVE | 1u << B_GLO)))   /* (GLO held: Mix's mutes, silent) */
         return 0;
     if (!lst.open) {
         if (home_held())
             return 0;
-        if (glo_mutes() && ((b >= 0 && b < NTRK) || (w >= 0 && mix_kit_hold() >= 0)))
-            return 0;                            /* (GLO held: Mix's keys, silent: mix_key) */
         if (p == P_GLFO && ((w >= 0 && w < NDRUM + 1) || (b >= 0 && b < NTRK)))
             return 0;
         if (p == P_ARRANGE || p == P_SONG || p == P_MOD || p == P_WEAVE || p == P_THROWS)
@@ -5070,6 +5071,7 @@ static void act_paste_key(void)
     undo_sound(trk);
     memcpy(par + TP_DRUM(k, 0), proj.trk[src].par + TP_DRUM(sk, 0), DP_N);
     memcpy(par + TP_DRUMX(k, 0), proj.trk[src].par + TP_DRUMX(sk, 0), DPX_N);
+    memcpy(par + TP_DFE(k, 0), proj.trk[src].par + TP_DFE(sk, 0), DFE_N);
     engine_set_all(trk);
     mark_dirty();
     say("PASTED", DL_SOUND_NAME[sk]);
@@ -5290,6 +5292,7 @@ static void kit_pack(const uint8_t *par, const char *name, uint8_t *img)
     memcpy(img + NAME_LEN + NTP_SOUND, par + TP_DRUM0, KIT_KEYS);
     for (int i = 0; i < KIT_NSLOT; i++)
         img[KIT_LEN16 + i] = par[KIT_SLOT[i]];
+    memcpy(img + KIT_LEN17, par + TP_DFE0, DL_NSOUND * DFE_N);
 }
 /* the factory kits, from the default kit (Loom): the others tools/gen_kits.py's (kits.h GKIT_DATA: model, flags|nk,
  * active knobs 1..nk, volume, optional pan/mode/decay when different from 64/0/127) */
@@ -5323,6 +5326,7 @@ static void kit_apply(int trk, const uint8_t *img, int dev)
     memcpy(par + TP_DRUM0, img + NAME_LEN + NTP_SOUND, KIT_KEYS);
     for (int i = 0; i < KIT_NSLOT; i++)
         par[KIT_SLOT[i]] = img[KIT_LEN16 + i];
+    memcpy(par + TP_DFE0, img + KIT_LEN17, DL_NSOUND * DFE_N);
     slot_extras(par, 0);                         /* (not kept: their effects' own) */
     slot_extras(par, 1);
     keys_fix(par, dev);                          /* (dev: a user kit saved by a development build) */

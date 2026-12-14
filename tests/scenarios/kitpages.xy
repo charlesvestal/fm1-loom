@@ -15,7 +15,7 @@ tapkey b3
 release SEQ
 wait 20
 expect drumhits 1
-expect page Envelope
+expect page Amp_env
 tap LFO
 wait 30
 tapkey b1

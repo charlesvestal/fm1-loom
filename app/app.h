@@ -256,7 +256,9 @@ void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, i
 #define DEBUG_BUILD (APP_VERSION[0] == 'D' && APP_VERSION[1] == 'E' && APP_VERSION[2] == 'V' && \
                      (!APP_VERSION[3] || APP_VERSION[3] == 'T'))   /* DEV, or the load test's DEVTEST */
 #define PROJ_MAGIC 0x384D4F4Cu          /* "LOM8" (was "XXY1": XY-1's projects start fresh) */
-#define PROJ_FORMAT 38u                 /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
+#define PROJ_FORMAT 39u                 /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
+                                         * 39: each drum's filter envelope (synth.h TP_DFE0: 22 values a track; older: as
+                                         *     its amp envelope);
                                          * 38: the arp's gate (TP_AP1 6..127, 5..100 % of its period; older: short /
                                          *     medium / long, 0..2: 25 / 50 / 90 %, its locks and motion too; #50);
                                          * 37: the patterns' steps on pages (pattern.h page_t; older: 64 steps each,
@@ -393,7 +395,8 @@ int user_preset_put(int k, const uint8_t *src, uint32_t fmt, uint32_t len);   /*
 #define KIT_KEYS (TP_O2FINE - TP_DRUM0)          /* (the keys and their knobs 5..8: not knit's osc 2 fine after them) */
 #define KIT_NSLOT 6                              /* (TP_ITYPE .. TP_I3, TP_S1K3, TP_S2MIX: ui.c kit_pack) */
 #define KIT_LEN16 (NAME_LEN + NTP_SOUND + KIT_KEYS)   /* (presets formats 8..16: without them) */
-#define KIT_LEN (KIT_LEN16 + KIT_NSLOT)
+#define KIT_LEN17 (KIT_LEN16 + KIT_NSLOT)        /* (presets formats 17..20: without the drums' filter envelopes) */
+#define KIT_LEN (KIT_LEN17 + DL_NSOUND * DFE_N)
 extern char user_kit_name[NUSER_KITS][NAME_LEN];   /* "" = an empty slot */
 int kit_put(int k, const uint8_t *src, uint32_t fmt, uint32_t len);   /* KIT_PUT: into user kit k, saved: 0 or rc */
 int kit_load(int slot, uint8_t *img);  /* img: KIT_LEN bytes; 0 = the slot holds a kit, 1 = one saved before presets

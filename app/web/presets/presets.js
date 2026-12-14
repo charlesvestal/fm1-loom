@@ -6,7 +6,7 @@
 // samples page's Link (loom_samples.js). LOOM-8 takes any presets format it can load and makes it its own; a newer one
 // it refuses (rc 9).
 export const USER_PUT = 0x1D, USER_NAMES = 0x1E, KIT_PUT = 0x1F, USER_GET = 0x20, KIT_GET = 0x21, KIT_NAMES = 0x22;
-export const NUSER = 64, NKITS = 8, PNAME_LEN = 11, KIT_LEN = 321, KIT_LEN16 = 315;
+export const NUSER = 64, NKITS = 8, PNAME_LEN = 11, KIT_LEN = 343, KIT_LEN17 = 321, KIT_LEN16 = 315;   // a kit's bytes: presets formats 21, 17..20, 11..16
 export const PUT_RC = { 1: "no such slot, or the wrong size", 3: "the FM-1 could not save it",
   5: "not a sound or kit LOOM-8 knows", 9: "made for a newer LOOM-8: update it first" };
 export function packUnpack(a) {
@@ -77,7 +77,7 @@ export function parseBackup(b) {
     const f = u32(u, 0), pl = presetLen(f);
     for (let k = 0; k < 32 && 4 + (k + 1) * pl <= u.length; k++) add(USER_PUT, f, u.subarray(4 + k * pl, 4 + (k + 1) * pl));
   }
-  const [kat, kl] = pf >= 19 ? [4, KIT_LEN] : pf >= 17 ? [4 + 16 * 79, KIT_LEN] : pf >= 11 ? [4 + 16 * presetLen(pf), KIT_LEN16] : [0, 0];
+  const [kat, kl] = pf >= 19 ? [4, pf >= 21 ? KIT_LEN : KIT_LEN17] : pf >= 17 ? [4 + 16 * 79, KIT_LEN17] : pf >= 11 ? [4 + 16 * presetLen(pf), KIT_LEN16] : [0, 0];
   for (let k = 0; kat && k < NKITS && kat + (k + 1) * kl <= pr.length; k++) add(KIT_PUT, pf, pr.subarray(kat + k * kl, kat + (k + 1) * kl));
   return out;
 }

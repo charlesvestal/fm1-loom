@@ -1519,6 +1519,8 @@ static int param_of(const char *s)                 /* a TP_* name, dK.NAME (drum
             for (k = 0; k < DP_N + DPX_N; k++)       /* (k5..k8: the key's knobs 5..8, TP_DRUMX) */
                 if (k < DP_N ? ieq(dot + 1, DPN[k]) : (dot[1] == 'k' && dot[2] == (char)('5' + k - DP_N) && !dot[3]))
                     return k < DP_N ? TP_DRUM(key - 1, k) : TP_DRUMX(key - 1, k - DP_N);
+        if (dot && key >= 1 && key <= NDRUM && (ieq(dot + 1, "fattack") || ieq(dot + 1, "fdecay")))   /* its filter envelope */
+            return TP_DFE(key - 1, ieq(dot + 1, "fdecay") ? DFE_D : DFE_A);
     }
     for (k = 0; k < TP_DRUM0; k++)
         if (ieq(s, TPN[k]))

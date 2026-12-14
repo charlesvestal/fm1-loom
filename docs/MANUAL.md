@@ -217,7 +217,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | **HOME** | Opens Arrange. On Arrange, it opens the Song page. Hold it as a shift key. With **HOME** held, **REC** undoes, **PLAY** redoes, **PRESETS** changes scenes, and turning a knob puts it back to its default. On Arrange, holding **HOME** and turning **KNOB 1** sets the tempo in tenths instead. In a **SEL** list, **HOME** goes back one level. When LOOM-8 asks a question, **HOME** means no. |
 | **SEQ** | Opens Steps. Turn **SELECT** for a second page of knobs. On the MOD track, it opens Lanes. Hold it on Steps to play the track on the keys and set what a step writes. While you hold it, **PRESETS** changes the track's sound, and **OCT−** / **OCT+** move the whole pattern an octave. Hold it on Steps or Bar and press **PLAY** to start from the bar on screen. On the Song page, it loops the change into the selected slot. |
 | **EDIT** | Opens Engine. The pages go from the sound to how it plays. On most engines, page 2 is Notes (mode, glide, bend and octave) and page 3 is Output (group, low cut and volume). On rayon, tulle and acid, page 2 is Sub, with the engine's second set of knobs. Lace has Exciter there, and tartan has Voices. Play and Output come next. Rayon has its Ops page after Sub, tulle its Grain page and tartan its Morph page. A MIDI track, and a kit key whose model has eight knobs, have Engine 2. On knit, the pages are Engine, Osc 2, Mod, Levels, Play and Output. A sample track in a loop mode has its Loop page second. On a drum track, page 2 holds the key's model, random, pan and volume, and page 3 its sends. On the conductor, the pages are its key, the routing and Follow. |
-| **ENV** | Opens Envelope, then Filter, then the filter's envelope and the two mod envelopes. Acid has Envelope, Filter and the mod envelopes, and a MIDI track has none. On a drum track, the pages are the key's Envelope (attack, hold, decay, delay) and Filter, then Kit env (delay, attack, random, length) and Kit filter. |
+| **ENV** | Opens Amp env, then Filter, Filter env and the two mod envelopes. Acid has Envelope, Filter and the mod envelopes, and a MIDI track has none. On a drum track, the pages are Amp env, Filter and Filter env for the selected drum, then Kit filter for the whole kit. |
 | **FX** | Opens Insert 1, then Insert 2, which hold the track's two effects. Next come Sends, where you set the track's sends to FX I and FX II, and then Throws. The two send effects themselves are on **GLO**. |
 | **LFO** | Opens LFO. Page 2 has the type's fourth and fifth knobs. |
 | **ARP** | Opens Players. With the arp, page 2 has its second set of knobs and page 3 is hold. With random, page 2 has its randomization and page 3 the octaves. Weave is last. |
@@ -297,7 +297,7 @@ LOOM-8 couldn't do something, and the message tells you why.
 
 ### The tracks
 
-Turn **ALGORITHM** to choose a track. After T1 to T8 come COND (the conductor), THROW (the throws), WEAVE and MOD. On Mix, **ALGORITHM** steps through the mixer strips instead: T1 to T8, then the effect returns FX I and FX II. On the Engine, Notes, Envelope, Filter, LFO and Players pages, the keys play the track you chose. On a drum track, the black keys are the eleven drum keys. On a kit's **EDIT** pages, the white keys are its steps (see [Kit](#kit)), and they play the drums while you hold **EDIT** or while you record. On FX I and FX II, the keys play the instrument track you chose last, so you can hear the effect.
+Turn **ALGORITHM** to choose a track. After T1 to T8 come COND (the conductor), THROW (the throws), WEAVE and MOD. On Mix, **ALGORITHM** steps through the mixer strips instead: T1 to T8, then the effect returns FX I and FX II. On the Engine, Notes, Amp env, Filter, LFO and Players pages, the keys play the track you chose. On a drum track, the black keys are the eleven drum keys. On a kit's **EDIT** pages, the white keys are its steps (see [Kit](#kit)), and they play the drums while you hold **EDIT** or while you record. On FX I and FX II, the keys play the instrument track you chose last, so you can hear the effect.
 
 ### The lights
 
@@ -479,7 +479,7 @@ To keep a weave, press **SEL** on the Weave page and choose KEEP AS PATTERN. It 
   moves until you play. That note lands on step 1, and everything runs from there.
 - To record while it plays, tap **REC** and play. Recording stays on until you tap **REC** again. To record only
   for a moment, hold **REC** and play. It records only while you hold **REC**.
-- While you record, any knob you turn on a sound page (Engine, Envelope, Filter, Insert 1, Sends, LFO ...) writes
+- While you record, any knob you turn on a sound page (Engine, Amp env, Filter, Insert 1, Sends, LFO ...) writes
   its motion onto the steps as locks as they play. To punch it in, hold **REC** while it plays and turn the knob.
   It records while you hold **REC**, and the keys record too.
 - To record chords on the conductor, turn **ALGORITHM** to COND and record the same way. Each chord lands on the
@@ -759,7 +759,7 @@ Turn **SELECT** for the Sound page, and once more for the Sends page, which has 
 sample model, PLAY MODE, COPY SOUND and PASTE SOUND. COPY SOUND copies that drum, and PASTE SOUND puts it on another
 key, in this kit or another. It copies the model, knobs, envelope, filter and sends, which makes it a quick way to start two snares tuned apart. On **ENV**, the **SEL** list has the sound's filter type (SOUND FILTER) and the kit's bus filter (KIT FILTER, on or off) on all four pages.
 
-You can load and save whole kits. On a kit track, **EDIT**'s **SEL** list has **KIT** and **SAVE KIT**. Use KIT to load a whole kit onto the track. You get its eleven keys with all their settings, plus the kit's envelope, filter, LFO and inserts, while the track's level, pan, player and MIDI OUT stay as they are. LOOM-8 comes with eleven kits, named for fibers and cloth:
+You can load and save whole kits. On a kit track, **EDIT**'s **SEL** list has **KIT** and **SAVE KIT**. Use KIT to load a whole kit onto the track. You get its eleven keys with all their settings, plus the kit's filter, LFO and inserts, while the track's level, pan, player and MIDI OUT stay as they are. LOOM-8 comes with eleven kits, named for fibers and cloth:
 
 - **Loom** is the kit a new project starts with.
 - **Nylon** uses the x models throughout.
@@ -781,14 +781,14 @@ with the user presets, and a backup includes them too.
 
 **ENV** on a drum track has four pages. The first two belong to the key shown, and follow its model:
 
-- **Envelope** has attack, hold, decay and delay. Attack rises from silence over up to a second, and hold keeps the key at full level for up to a second. Decay falls to silence, and at "off" the model's own length decides. Delay starts the key up to 60 ms late, for a lazy snare or a flam. The picture draws the shape, and the line above the knobs shows the key's name.
-- **Filter** has cutoff (50 Hz to 20 kHz), resonance, env and drive. Env sets how far the key's envelope moves the cutoff, up or down, so with a decay set you get a sweep on every hit. Drive squares off the key while keeping its level. Turn **PRESETS** to choose the type: off, low-pass, high-pass or band-pass. The picture draws the curve, and shows faintly where the envelope takes it.
+- **Amp env** shapes the drum's volume, with attack, hold, decay and delay. Attack rises from silence over up to a second, and hold keeps the key at full level for up to a second. Decay falls to silence, and at "off" the model's own length decides. Delay starts the key up to 60 ms late, for a lazy snare or a flam. The picture draws the shape, and the line above the knobs shows the key's name.
+- **Filter** has cutoff (50 Hz to 20 kHz), resonance, env and drive. Env sets how far the filter envelope moves the cutoff, up or down. Drive squares off the key while keeping its level. Turn **PRESETS** to choose the type: off, low-pass, high-pass or band-pass. The picture draws the curve, and shows faintly where the envelope takes it.
+- **Filter env** sweeps the drum's filter on every hit. Attack sets how long the filter takes to open, and decay how fast it falls back. Env is the same knob as on the Filter page. At "as amp", decay follows the drum's amp envelope. Turn it down to give the filter its own, so a long sound can start with a short zap. You need a filter type first, so choose one on the Filter page.
 
 A key left at its defaults sounds like its model alone and costs nothing extra. The defaults are attack, hold and
-delay at 0, decay off, no filter and no drive. The next two pages are for the whole kit:
+delay at 0, decay off, no filter and no drive. The last page is for the whole kit:
 
-- **Kit env** has delay, attack, random and length. Delay adds a wait before every hit, random varies every key's knobs on each hit, and length scales the length of every model.
-- **Kit filter** works on the kit's bus, after the keys are mixed together, with low cut, compression, drive and high cut. Turn **PRESETS** to switch it on or off.
+- **Kit filter** works on the entire kit, after the drums are mixed together, with low cut, compression, drive and high cut. Turn **PRESETS** to switch it on or off.
 
 Each key has its own sends, and a kit has no sends besides those of its keys. Press **FX** and turn **SELECT** to Sends to see the shown key's sends to FX I and FX II, and press a black key or turn **PRESETS** to choose the key. This lets you send the clap into the reverb and keep the kick and the hats dry. In a new kit, the clap and the fm key send a little to the reverb, and the rest are dry.
 
@@ -1118,7 +1118,7 @@ Synth tracks share the same pages for how a sound plays, its envelopes and filte
 
 On the Notes page, set the voice mode (poly, mono, legato or retrig), portamento, the bend range (off, 1 to 7 semitones, or an octave) and the sound's octave, from two down to two up. These four knobs are the same on every synth engine. Mono restarts the envelopes from where they are, so with a slow release, a new note starts partway up. Retrig is mono with both envelopes starting from zero on every note, which gives the same attack and filter sweep however the release is set. Bass presets come an octave or two down, and the octave moves every note the track plays, including the steps. Turn **SELECT** once more for Output. Use **GROUP** (**KNOB 1**) to put the track with the drums or the melodic tracks. The group decides which throws reach the track, how its fills play and which master filter it goes through (the drums' or the melodic one). A slice track starts as drums and every other engine as melodic. Set a slice track to melodic for a sliced vocal or chord, or a synth track to drums for a synth kick. A kit is always drums. Use **low cut** (**KNOB 3**) to take the lows out of each note before the filter, like the Juno-106's high-pass slider. It's off at 0, then runs from 20 Hz up to 2 kHz. Use it to thin out pads, strings and stabs so they sit above the bass. **KNOB 4** sets the track's volume.
 
-<img src="img/screen-envelope.png" width="240" alt="ENV: the amp envelope&#x27;s attack, decay, sustain and release, drawn" title="The Envelope page"> <img src="img/screen-filter.png" width="240" alt="ENV&#x27;s Filter page: an lp24 filter at 481 Hz, its curve drawn; PRESETS turns the type" title="The Filter page"> <img src="img/screen-lfo.png" width="240" alt="LFO: a wave LFO at 1/4 moving the filter cutoff, its shape drawn" title="The LFO page">
+<img src="img/screen-envelope.png" width="240" alt="ENV: the amp envelope&#x27;s attack, decay, sustain and release, drawn" title="The Amp env page"> <img src="img/screen-filter.png" width="240" alt="ENV&#x27;s Filter page: an lp24 filter at 481 Hz, its curve drawn; PRESETS turns the type" title="The Filter page"> <img src="img/screen-lfo.png" width="240" alt="LFO: a wave LFO at 1/4 moving the filter cutoff, its shape drawn" title="The LFO page">
 
 **ENV** opens on the amp envelope. Its attack, decay and release go from 1 ms to 10 s over most of the knob, and keep going past that up to about 40 s, for slow swells and long, sweeping releases. The filter's envelope works the same way. A MIDI CC reaches only 10 s, so set the longer times by hand. Next comes the filter, with cutoff in Hz, resonance, envelope amount and key tracking. Turn **PRESETS** to change its type (lp24, ladder, lp12, hp12, bp12, off). Then comes the filter's envelope, and last the two mod envelopes (see [Mod envelopes](#mod-envelopes)). **FX** has the track's two inserts (see [Effects](#effects)), then its sends to FX I and FX II, its pan and its level, and then Throws. The two send effects themselves are on **GLO**. **LFO** has the type and its first three knobs on page 1, and its fourth and fifth on page 2.
 When you choose a new type, it starts from its own defaults:
@@ -1415,7 +1415,7 @@ The lanes share their room with the locks and motion. The project holds 96 in al
 Press **GLO** for the Mix page, with a meter for each track. Each black key belongs to its track, and its mutes are the mixer's: they turn off the track's sound, not its notes. The track keeps playing underneath, so whatever is already in FX I and FX II rings out, and a mixer mute stays as it is whatever the scenes or the song do. The project saves these mutes, but the scenes don't hold them. Arrange's black keys are different, because they mute notes, scene by scene.
 
 - Tap a black key to mute the track's sound. Its own sound and its sends to FX I and FX II fade out over a few milliseconds. Tap it again to bring it back. A crossed speaker replaces the track's number, and its fader dims.
-- To do all of this from any other page, hold **GLO**. The black keys then work as they do here: tap to mute, hold to solo, hold a kit's key and press white keys for its sounds. The page and the selected track stay as they are, so you can sweep a filter with one hand and mute with the other.
+- To do all of this from any other page, hold **GLO**. The black keys then work as they do here: tap to mute, hold to solo, hold a kit's key and press white keys for its sounds. The page and the selected track stay as they are, so you can sweep a filter with one hand and mute with the other. While you hold it, the other keys do nothing, so you can't play a note or change a step by mistake.
 - Hold **SEL** and tap a black key to make the track **wet only**. Its own sound goes off, but its sends stay on, so you hear only its reverb and echoes. A "W" replaces its number. To bring the track back, do the same again, or just tap the key.
 - To mute a kit's sounds one by one at the mixer, hold the kit track's black key and press white keys 1 to 11. A lit white key means that sound is heard.
 - Hold a black key to solo its track until you let go. Every other track is muted at the mixer. Hold several keys to solo those tracks together. Each key you let go leaves the solo, and when you let go of the last one, the tracks come back as they were. A soloed track is heard even if you had muted it. To keep a solo after you let go, tap the black key twice. The track then stays soloed on every page, and **SOLO** shows to the right of the meters. It stays until you tap a track's black key on Mix again or mute another track there.
@@ -1559,8 +1559,8 @@ switch of the selected instrument track.
 | 9 | mute (64 and up: muted) | mute |
 | 74 | cutoff | the bus's hi cut |
 | 71 | resonance | the bus's low cut |
-| 73 | attack | kit attack |
-| 72 | release | kit length |
+| 73 | attack | - |
+| 72 | release | - |
 | 75 | decay | - |
 | 5 | glide | - |
 | 1 | LFO amount | - |
@@ -1657,13 +1657,13 @@ Press **Export MIDI** to save the notes as you wrote them, in a MIDI file at the
 | EDIT, SELECT (sample, loop modes) | Loop | loop start | loop len | | | play |
 | EDIT, SELECT (tartan; tulle; lace; midi) | Voices, then Morph; Sub, then Grain; Exciter; Engine 2 | see the engine's section | | | | play |
 | EDIT, drum track | Engine (Engine 2), Sound, Sends | the key's knobs; model, random, pan, volume; its fx I, fx II | | | | black: the key |
-| ENV | Envelope | attack | decay | sustain | release | play |
+| ENV | Amp env | attack | decay | sustain | release | play |
 | ENV, SELECT | Filter | cutoff | reso | env | keytrack | play; PRESETS: the type |
 | ENV, SELECT twice | Filter env (not on acid) | attack | decay | sustain | release | play |
 | ENV, SELECT 3 or 4 times (acid: twice or 3 times) | Mod env 1, Mod env 2 | attack | decay | release | amount | play; SEL: under knobs, MOD ENV 1 or 2: TARGET, SUSTAIN, LOOP |
-| ENV, drum track | Envelope | the key's attack | hold | decay | delay | black: the key |
+| ENV, drum track | Amp env | the drum's attack | hold | decay | delay | black: the key |
 | ENV, drum track, SELECT | Filter | the key's cutoff | reso | env | drive | black: the key; PRESETS: the type |
-| ENV, drum track, SELECT twice | Kit env | delay | attack | random | length | play |
+| ENV, drum track, SELECT twice | Filter env | the drum's filter attack | decay | env | - | black: the drum |
 | ENV, drum track, SELECT 3 times | Kit filter | low cut | comp | drive | hi cut | play; PRESETS: on or off |
 | FX | Insert 1 | the effect's first | second | third | mix | play; PRESETS: the effect; SEL: the effects, its extras |
 | FX, SELECT | Insert 2 | the effect's first | second | third | mix | play; PRESETS: the effect; SEL: the effects, its extras |

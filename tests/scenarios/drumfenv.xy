@@ -1,0 +1,56 @@
+# a drum's own filter envelope (ENV's Filter env on a kit): attack, decay, its reach; "as amp" until it has a decay; the
+# pages' names; kept over a save, a restart, a kit saved and loaded, a drum pasted
+wait 300
+projnew
+wait 200
+tap SEQ
+tapkey b1
+wait 100
+listen
+tap ENV
+wait 300
+expect page Amp_env
+shot fenv_amp.png
+turn SELECT 1
+wait 300
+expect page Filter
+turn PRESET 1
+wait 100
+spin K1 -60
+wait 100
+spin K3 40
+wait 1600
+shot fenv_filter.png
+turn SELECT 1
+wait 300
+expect page Filter_env
+said decay as amp
+wait 1600
+shot fenv_flat.png
+spin K2 -50
+wait 1600
+shot fenv_own.png
+spin K1 30
+wait 1600
+shot fenv_attack.png
+turn SELECT 1
+wait 300
+expect page Kit_filter
+wait 1600
+shot fenv_kit.png
+turn SELECT 1
+wait 300
+expect page Amp_env
+projsave 1
+reboot
+wait 500
+tap SEQ
+wait 100
+tapkey b1
+wait 100
+tap ENV
+wait 200
+turn SELECT 2
+wait 2000
+expect page Filter_env
+shot fenv_reload.png

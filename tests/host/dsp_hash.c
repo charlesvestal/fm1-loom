@@ -198,6 +198,7 @@ static void drum_cases(void)
             for (s = 0; s < DL_NSOUND; s++) {         /* (the keys' own sends) */
                 dpar[TP_DRUM(s, DP_SEND1)] = 64;
                 dpar[TP_DRUM(s, DP_SEND2)] = 32;
+                dpar[TP_DFE(s, DFE_D)] = 127;
             }
             dpar[TP_DRUM(0, DP_MODEL)] = (uint8_t)m;
             for (k = 0; k < 4; k++)

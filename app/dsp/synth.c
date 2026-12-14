@@ -246,7 +246,7 @@ static smp_cache_t smp_xc[SMP_NXF];
 static uint8_t smp_xo[SMP_NXF] = {NVOICE, NVOICE, NVOICE, NVOICE};
 
 #define NTP_LOCK TP_DRUM0             /* the synth's locks: the kit's own parameters never reach a voice */
-#define NTP_LOCK2 (NTP - TP_O2FINE)   /* and the ones after the kit's (knit's osc 2: fine, wave, shape), after them */
+#define NTP_LOCK2 (TP_DFE0 - TP_O2FINE)   /* and the ones after the kit's (knit's osc 2: fine, wave, shape), after them */
 typedef struct {
     uint8_t lock[NTP_LOCK + NTP_LOCK2];
     perf_t perf;
@@ -433,7 +433,7 @@ static inline int P(const synth_t *s, int trk, int p)      /* the knob, or its l
 }
 static inline int lock_at(int p)                           /* a parameter's place in lock[], -1 none */
 {
-    return p >= 0 && p < NTP_LOCK ? p : p >= TP_O2FINE && p < NTP ? NTP_LOCK + p - TP_O2FINE : -1;
+    return p >= 0 && p < NTP_LOCK ? p : p >= TP_O2FINE && p < TP_DFE0 ? NTP_LOCK + p - TP_O2FINE : -1;
 }
 static inline int P2(const synth_t *s, int trk, int p)     /* P for one past the kit's (TP_O2FINE on) */
 {
@@ -6383,7 +6383,9 @@ static const tp_info_t DRUMP[DP_N] = {{"model", 0, NDM - 1, 0, PK_NAMES, DM_NAME
                                       {"env", 0, 127, 64, PK_BIP, 0}, {"drive", 0, 127, 0, PK_PCT, 0},
                                       {"type", 0, NDF - 1, DF_OFF, PK_NAMES, DFTYPE_N},
                                       {"fx I", 0, 127, 0, PK_PCT, 0}, {"fx II", 0, 127, 0, PK_PCT, 0}};
-/* a drumline track's kit pages: Kit env (TP_A..TP_R) and Kit filter (the bus: TP_CUT..TP_KTRK) */
+static const tp_info_t DFE_P[DFE_N] = {{"attack", 0, 127, 0, PK_DMS, 0}, {"decay", 0, 127, 127, PK_DECAY, 0}};
+/* a drumline track's kit values: TP_A..TP_R (the Kit env page until 2026-12-14: played as saved, no page) and Kit filter
+ * (the bus: TP_CUT..TP_KTRK) */
 static const tp_info_t DRUMENV[4] = {{"delay", 0, 127, 0, PK_PCT, 0}, {"attack", 0, 127, 0, PK_PCT, 0},
                                      {"random", 0, 127, 0, PK_PCT, 0}, {"length", 0, 127, 64, PK_PCT, 0}};
 static const tp_info_t DRUMFLT[4] = {{"low cut", 0, 127, 0, PK_HZ, 0}, {"comp", 0, 127, 0, PK_PCT, 0},
@@ -6728,7 +6730,9 @@ const tp_info_t *tp_info(int p, int engine)
         return &ITYPE_P;
     if (p == TP_S2MIX)
         return &SMIX_P;
-    if (p >= TP_ME0 && p < NTP)
+    if (tp_is_dfe(p))
+        return &DFE_P[(p - TP_DFE0) % DFE_N];
+    if (p >= TP_ME0 && p < TP_DFE0)
         return &ME_P[(p - TP_ME0) % ME_N];
     if ((p >= TP_I1 && p <= TP_I3) || p >= TP_S1K3)   /* (a slot's knobs and extras as its effect names them:
                                                   * tp_info_par) */
@@ -7121,7 +7125,12 @@ void tp_text_par(int p, int v, const uint8_t *par, char *num, char *unit)
         unit[0] = 0;
         return;
     }
-    if (p >= TP_ME0 && (p - TP_ME0) % ME_N == ME_TGT) {   /* a mod envelope's target: its name ("-": not this
+    if (tp_is_dfe(p) && (p - TP_DFE0) % DFE_N == DFE_D && v >= 127) {
+        unit[0] = 0;
+        put_s(num, "as amp");
+        return;
+    }
+    if (p >= TP_ME0 && p < TP_DFE0 && (p - TP_ME0) % ME_N == ME_TGT) {   /* a mod envelope's target: its name ("-": not this
                                                   * engine's) */
         const int t = menv_target_par(v - 1);
         unit[0] = 0;
@@ -7167,10 +7176,16 @@ void sound_default(uint8_t *par, int engine)
     for (k = 0; k < 4; k++)
         par[TP_S1X1 + k] = par[TP_S2X1 + k] = 0;
     menv_defaults(par);
+    dfe_defaults(par);
+}
+void dfe_defaults(uint8_t *par)
+{
+    for (int k = 0; k < DL_NSOUND; k++)
+        par[TP_DFE(k, DFE_A)] = 0, par[TP_DFE(k, DFE_D)] = 127;
 }
 void menv_defaults(uint8_t *par)                 /* the mod envelopes off, at their defaults */
 {
-    for (int p = TP_ME0; p < NTP; p++)
+    for (int p = TP_ME0; p < TP_DFE0; p++)
         par[p] = (uint8_t)menv_def(p - TP_ME0);
 }
 int menv_def(int f) { return ME_P[f % ME_N].def; }
