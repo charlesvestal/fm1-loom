@@ -6419,10 +6419,29 @@ static void leds(void)
                 }
             }
         }
-        if (sel_trk() == AUX_WEAVE && !steps_page(ui.page))   /* the tracks weaving: their keys */
+        if (sel_trk() == AUX_WEAVE && !steps_page(ui.page) && ui.page != P_WEAVE)   /* its tracks' keys, the glow; lit weaving */
             for (i = 0; i < NSEQT; i++)
                 if ((seq.wv_live | seq.wv_rec) >> i & 1u)
                     k |= 1u << WHITE_K[i];
+                else
+                    dim |= 1u << WHITE_K[i];
+        if (ui.page == P_WEAVE) {                /* ARP's Weave: the tracks and the patterns to weave in, the one woven lit */
+            for (i = 0; i < 11; i++)
+                k &= ~(1u << BLACK_K[i]), mid &= ~(1u << BLACK_K[i]);
+            for (i = 0; i < 16; i++)
+                k &= ~(1u << WHITE_K[i]), mid &= ~(1u << WHITE_K[i]);
+            for (i = 0; i < NSEQT; i++)
+                if (wv_from(trk) == (int)i + 1)
+                    k |= 1u << BLACK_K[i];
+                else
+                    dim |= 1u << BLACK_K[i];
+            for (i = 0; i < NPATT; i++)
+                if (wv_from(trk) && wv_pat(trk) == (int)i)
+                    k |= 1u << WHITE_K[i];
+                else
+                    dim |= 1u << WHITE_K[i];
+            k |= ui.keys;
+        }
         if (glo_mutes() && plat_ms() - ui.btn_t[B_GLO] >= 250u) {   /* GLO held (not a tap): the mixer's mutes */
             for (i = 0; i < 11; i++)
                 k &= ~(1u << BLACK_K[i]), mid &= ~(1u << BLACK_K[i]), dim &= ~(1u << BLACK_K[i]);
@@ -6456,6 +6475,8 @@ static void leds(void)
                 int fx = punch_of_key((int)i);
                 if (fx >= 0 && (fx < PX_MEL ? (eng_punch_drum >> fx & 1u) : (eng_punch_mel >> (fx - PX_MEL) & 1u)))
                     k |= 1u << i;
+                else if (fx >= 0 && !steps_page(ui.page))   /* (a key that throws: the glow) */
+                    dim |= 1u << i;
             }
         }
     }

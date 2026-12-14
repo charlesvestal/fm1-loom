@@ -973,16 +973,17 @@ static int group_n(int g)
                                           * key's own; Engine 2 after Engine when the key's model has eight knobs;
                                           * knit: Osc 2, Mod, Levels, Play, Play 2; rayon: Sub, Ops, Play, Play 2;
                                           * tulle and tartan as rayon: tartan had 4, its Play 2 out of reach) */
-    if (b == B_ARP)                                  /* (grp_page: Players, Players 2, Hold the arp's, Weave) */
-        return is_aux(trk) ? 1
-             : is_drum(trk) || pl_type(trk) == PL_OFF ? 2
+    if (b == B_ARP)                                  /* (grp_page: Players, Weave, Players 2, Hold the arp's; a kit: no
+                                                      * players, Weave alone) */
+        return is_aux(trk) || is_drum(trk) ? 1
+             : pl_type(trk) == PL_OFF ? 2
              : pl_type(trk) == PL_ARP || pl_type(trk) == PL_RAND ? 4 : 3;
     if (b == B_ENV)
         return is_drum(trk) ? 4 : is_midi(trk) ? 1 : is_acid(trk) ? 4 : 5;   /* a kit: the key's envelope, filter; the
                                                            * kit's envelope, filter (a MIDI track: none, page_button
                                                            * stays; acid: its 303's envelope and filter) */
-    if (b == B_LFO && is_midi(trk))
-        return 1;
+    if (b == B_LFO && (is_midi(trk) || (!is_aux(trk) && proj.trk[trk].par[TP_LTYPE] == LT_OFF)))
+        return 1;                                    /* (off: its second page has nothing on it) */
     if (b == B_FX)
         return is_midi(trk) ? 1 : 4;                 /* (grp_page: Insert 1, Insert 2, Sends, Throws; a MIDI track the
                                                       * throws alone) */
@@ -1068,13 +1069,14 @@ static int grp_page(int g, int i)
         return GLP[i >= 0 && i < (int)sizeof GLP ? i : 0];
     }
     if (PAGE_BTN[g].btn == B_ARP) {
-        static const uint8_t ARPP[4] = {P_PLAYERS, P_PLAYERS2, P_PLAYERS3, P_WEAVE};
-        static const uint8_t OTHER[3] = {P_PLAYERS, P_PLAYERS2, P_WEAVE};
+        static const uint8_t ARPP[4] = {P_PLAYERS, P_WEAVE, P_PLAYERS2, P_PLAYERS3};   /* (Weave
+                                                      * second on every track, whatever the player has) */
+        static const uint8_t OTHER[3] = {P_PLAYERS, P_WEAVE, P_PLAYERS2};
         int trk = sel_trk();
-        if (is_aux(trk))
+        if (is_aux(trk) || is_drum(trk))
             return P_WEAVE;
-        if (is_drum(trk) || pl_type(trk) == PL_OFF)
-            return i & 1 ? P_WEAVE : P_PLAYERS;      /* (a kit, or no player: its page shows it off, then Weave) */
+        if (pl_type(trk) == PL_OFF)
+            return i & 1 ? P_WEAVE : P_PLAYERS;      /* (no player: its page shows it off, then Weave) */
         return pl_type(trk) == PL_ARP || pl_type(trk) == PL_RAND ? ARPP[i & 3] : OTHER[(i % 3 + 3) % 3];
     }
     return PAGE_BTN[g].first + i;
