@@ -33,8 +33,8 @@ REVIEWED = {
         "mod_hands": 1, "kit_rec_fresh": 1, "seq_init": 1},
     "app/seq/seq.h": {"": 1},                                     # (the lanes' runtime)
     "app/ui.c": {
-        "lanes_get": 1, "lanes_set": 1, "act_clear_notes": 1, "act_paste_pat": 2, "paste_steps": 2, "mv_put": 1, "step_add": 1, "step_locks_add": 1, "step_vals_off": 1,
-        "act_copy_empty": 2, "act_clear_bar": 1, "act_double": 1,
+        "lanes_get": 1, "lanes_set": 1, "act_clear_notes": 1, "pat_copy_lanes": 2, "paste_steps": 2, "mv_put": 1, "step_add": 1, "step_locks_add": 1, "step_vals_off": 1,
+        "act_clear_bar": 1, "act_double": 1,
         "act_del_bar": 2},                                        # (a pattern's lanes: its track 0..9's, never cuts)
 }
 
