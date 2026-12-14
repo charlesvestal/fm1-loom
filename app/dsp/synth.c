@@ -6493,7 +6493,13 @@ static const tp_info_t MIDI_CC_P[8] = {{"knob 1", 0, NMIDI_CC - 1, 74, PK_NUM, 0
                                        {"knob 3", 0, NMIDI_CC - 1, 73, PK_NUM, 0}, {"knob 4", 0, NMIDI_CC - 1, 72, PK_NUM, 0},
                                        {"knob 5", 0, NMIDI_CC - 1, 1, PK_NUM, 0},  {"knob 6", 0, NMIDI_CC - 1, 75, PK_NUM, 0},
                                        {"knob 7", 0, NMIDI_CC - 1, 91, PK_NUM, 0}, {"knob 8", 0, NMIDI_CC - 1, 93, PK_NUM, 0}};
-static const char *const MIDI_CC_N[NMIDI_CC] = {"cc 0", "cc 1", "cc 2", "cc 3", "cc 4", "cc 5", "cc 6", "cc 7", "cc 8", "cc 9", "cc 10", "cc 11", "cc 12", "cc 13", "cc 14", "cc 15", "cc 16", "cc 17", "cc 18", "cc 19", "cc 20", "cc 21", "cc 22", "cc 23", "cc 24", "cc 25", "cc 26", "cc 27", "cc 28", "cc 29", "cc 30", "cc 31", "cc 32", "cc 33", "cc 34", "cc 35", "cc 36", "cc 37", "cc 38", "cc 39", "cc 40", "cc 41", "cc 42", "cc 43", "cc 44", "cc 45", "cc 46", "cc 47", "cc 48", "cc 49", "cc 50", "cc 51", "cc 52", "cc 53", "cc 54", "cc 55", "cc 56", "cc 57", "cc 58", "cc 59", "cc 60", "cc 61", "cc 62", "cc 63", "cc 64", "cc 65", "cc 66", "cc 67", "cc 68", "cc 69", "cc 70", "cc 71", "cc 72", "cc 73", "cc 74", "cc 75", "cc 76", "cc 77", "cc 78", "cc 79", "cc 80", "cc 81", "cc 82", "cc 83", "cc 84", "cc 85", "cc 86", "cc 87", "cc 88", "cc 89", "cc 90", "cc 91", "cc 92", "cc 93", "cc 94", "cc 95", "cc 96", "cc 97", "cc 98", "cc 99", "cc 100", "cc 101", "cc 102", "cc 103", "cc 104", "cc 105", "cc 106", "cc 107", "cc 108", "cc 109", "cc 110", "cc 111", "cc 112", "cc 113", "cc 114", "cc 115", "cc 116", "cc 117", "cc 118", "cc 119"};
+static const char *midi_cc_name(int c)
+{
+    static const char S0[] = "cc 0\0cc 1\0cc 2\0cc 3\0cc 4\0cc 5\0cc 6\0cc 7\0cc 8\0cc 9";
+    static const char S1[] = "cc 10\0cc 11\0cc 12\0cc 13\0cc 14\0cc 15\0cc 16\0cc 17\0cc 18\0cc 19\0cc 20\0cc 21\0cc 22\0cc 23\0cc 24\0cc 25\0cc 26\0cc 27\0cc 28\0cc 29\0cc 30\0cc 31\0cc 32\0cc 33\0cc 34\0cc 35\0cc 36\0cc 37\0cc 38\0cc 39\0cc 40\0cc 41\0cc 42\0cc 43\0cc 44\0cc 45\0cc 46\0cc 47\0cc 48\0cc 49\0cc 50\0cc 51\0cc 52\0cc 53\0cc 54\0cc 55\0cc 56\0cc 57\0cc 58\0cc 59\0cc 60\0cc 61\0cc 62\0cc 63\0cc 64\0cc 65\0cc 66\0cc 67\0cc 68\0cc 69\0cc 70\0cc 71\0cc 72\0cc 73\0cc 74\0cc 75\0cc 76\0cc 77\0cc 78\0cc 79\0cc 80\0cc 81\0cc 82\0cc 83\0cc 84\0cc 85\0cc 86\0cc 87\0cc 88\0cc 89\0cc 90\0cc 91\0cc 92\0cc 93\0cc 94\0cc 95\0cc 96\0cc 97\0cc 98\0cc 99";
+    static const char S2[] = "cc 100\0cc 101\0cc 102\0cc 103\0cc 104\0cc 105\0cc 106\0cc 107\0cc 108\0cc 109\0cc 110\0cc 111\0cc 112\0cc 113\0cc 114\0cc 115\0cc 116\0cc 117\0cc 118\0cc 119";
+    return c < 10 ? S0 + c * 5 : c < 100 ? S1 + (c - 10) * 6 : S2 + (c - 100) * 7;
+}
 static const tp_info_t STRUM_P[4] = {{"roll", 0, 63, 30, PK_NUM, 0}, {"pattern", 0, 3, 0, PK_NAMES, MPAT_N},
                                        {"-", 0, 0, 0, PK_NUM, 0}, {"hold", 0, 1, 0, PK_SWITCH, 0}};
 /* random: P1..P4 page 1 (TP_P1..TP_AP4 are contiguous); AP1..AP4 page 2 (seq.c rand_notes) */
@@ -6829,7 +6835,7 @@ const tp_info_t *tp_info_par(int p, const uint8_t *par)
     if (engine == EG_MIDI && midi_knob(p) >= 0) {   /* a knob named by its CC: "cc 74" */
         tp_info_t *i = &dk_ring[dk_at++ & 15u];
         *i = *tp_info(p, engine);
-        i->name = MIDI_CC_N[par[midi_cc_par(midi_knob(p))] % NMIDI_CC];
+        i->name = midi_cc_name(par[midi_cc_par(midi_knob(p))] % NMIDI_CC);
         return i;
     }
     if (lt >= NLT)
