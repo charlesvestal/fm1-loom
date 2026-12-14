@@ -994,16 +994,19 @@ static inline float sap_run(efx_delay_t *f, int16_t *cho, int k, float x, float 
 #define DL_WARP 0.5f                             /* the time's slew, at most a sample in two: a turn warps its repeats
                                                   * half again up or down at the most (9W9's own slew, unbounded, went
                                                   * 15 times over on a long turn: a zip) */
-static void do_delay(efx_delay_t *f, int16_t *cho, const float *pt, const float *pc, const float *x, float *ol,
-                     float *orr, int m, int any, int lag)
+/* plain: at full width, no wobble, no smear, its time reached (dcur at rest: a step more leaves it as it is, to the bit):
+ * the usual case, its loop without their questions, the same samples (dl_plain) */
+static inline __attribute__((always_inline)) void dl_run(efx_delay_t *f, int16_t *cho, const float *pt, const float *pc,
+                                                         const float *x, float *ol, float *orr, int m, int any, int lag,
+                                                         const int plain)
 {
     const int32_t L = f->len;                 /* (its line's length: its memory's) */
-    const float smear = pt[5] > 0.0f ? pc[5] : 0.0f, wob = pc[4];
+    const float smear = !plain && pt[5] > 0.0f ? pc[5] : 0.0f, wob = plain ? 0.0f : pc[4];
     const float target = pt[0] - (smear > 0.0f ? SAP_COMP : 0.0f), fb = pc[2], tc = pc[3];
     const float ea = ramp_to(f->wa, f->ta, m), eb = ramp_to(f->wb, f->tb, m);   /* (PING WIDTH gliding) */
     const float dwa = (ea - f->wa) / (float)m, dwb = (eb - f->wb) / (float)m;
     float wa = f->wa, wb = f->wb;
-    const int full = wa == 1.0f && wb == 0.0f && dwa == 0.0f && dwb == 0.0f;   /* (1 x tl + 0 x tr: tl) */
+    const int full = plain || (wa == 1.0f && wb == 0.0f && dwa == 0.0f && dwb == 0.0f);   /* (1 x tl + 0 x tr: tl) */
     const float hk = 0.0057f;                 /* (40 Hz) */
     float dcur = f->cur, lpl = f->lpl, lpr = f->lpr, al = f->al, ar = f->ar, hl = f->hl, hr = f->hr;
     float wsl = f->wsl, wsr = f->wsr, wtl = 0.0f, wtr = 0.0f;
@@ -1019,7 +1022,7 @@ static void do_delay(efx_delay_t *f, int16_t *cho, const float *pt, const float 
         f->wa = ea, f->wb = eb;
         return;
     }
-    if (wob > 0.0f || wsl != 0.0f || wsr != 0.0f) {   /* wobble: a 0.31 Hz sine and a drift (noise, low-passed
+    if (!plain && (wob > 0.0f || wsl != 0.0f || wsr != 0.0f)) {   /* wobble: a 0.31 Hz sine and a drift (noise, low-passed
                                                   * at ~0.5 Hz: about 0.5 of the sine), each side's, this block */
         uint32_t r = f->rnd ? f->rnd : 0x9E3779B9u;
         float nl, nr;
@@ -1037,7 +1040,7 @@ static void do_delay(efx_delay_t *f, int16_t *cho, const float *pt, const float 
     }
     for (i = 0; i < m; i++) {
         float rp, rq, tl, tr, a, b, fl, fr, xi = x[i];
-        if (smear > 0.0f) {                   /* (smear: the send waits as long as the allpasses take) */
+        if (!plain && smear > 0.0f) {                   /* (smear: the send waits as long as the allpasses take) */
             int16_t *q = cho + SAP_IN + f->sap[4];
             float v = s16f(*q);
             *q = f16(xi);
@@ -1046,12 +1049,13 @@ static void do_delay(efx_delay_t *f, int16_t *cho, const float *pt, const float 
             if (x[i] != 0.0f)                 /* (a send still waiting: the line not quiet till it is in) */
                 quiet = -2 * (int32_t)SAP_COMP;
         }
-        dcur += fm_clampf((target - dcur) * 0.0008f, -DL_WARP, DL_WARP);
+        if (!plain)
+            dcur += fm_clampf((target - dcur) * 0.0008f, -DL_WARP, DL_WARP);
         rp = (float)w + 0.5f * (float)ph - 0.5f * dcur;
         if (rp < 0.0f)
             rp += (float)L;
         rq = rp;
-        if (wtl != 0.0f || wsl != 0.0f || wsr != 0.0f) {   /* (wobble: each side's read moved, gliding) */
+        if (!plain && (wtl != 0.0f || wsl != 0.0f || wsr != 0.0f)) {   /* (wobble: each side's read moved, gliding) */
             wsl += 0.002f * (wtl - wsl);
             wsr += 0.002f * (wtr - wsr);
             rq = rp - 0.5f * wsr;
@@ -1069,7 +1073,7 @@ static void do_delay(efx_delay_t *f, int16_t *cho, const float *pt, const float 
         hr += hk * (lpr - hr);
         fl = lpl - hl;
         fr = lpr - hr;
-        if (smear > 0.0f) {                   /* smear: the repeats through the allpasses */
+        if (!plain && smear > 0.0f) {                   /* smear: the repeats through the allpasses */
             fr = sap_run(f, cho, 1, sap_run(f, cho, 0, fr, smear), smear);
             fl = sap_run(f, cho, 3, sap_run(f, cho, 2, fl, smear), smear);
         }
@@ -1120,6 +1124,26 @@ static void do_delay(efx_delay_t *f, int16_t *cho, const float *pt, const float 
     f->wsl = fm_flush(wsl);
     f->wsr = fm_flush(wsr);
     f->quiet = quiet;
+}
+static __attribute__((noinline)) void dl_plain(efx_delay_t *f, int16_t *cho, const float *pt, const float *pc, const float *x,
+                                               float *ol, float *orr, int m, int any, int lag)
+{
+    dl_run(f, cho, pt, pc, x, ol, orr, m, any, lag, 1);
+}
+static __attribute__((noinline)) void dl_full(efx_delay_t *f, int16_t *cho, const float *pt, const float *pc, const float *x,
+                                              float *ol, float *orr, int m, int any, int lag)
+{
+    dl_run(f, cho, pt, pc, x, ol, orr, m, any, lag, 0);
+}
+static void do_delay(efx_delay_t *f, int16_t *cho, const float *pt, const float *pc, const float *x, float *ol,
+                     float *orr, int m, int any, int lag)
+{
+    const float d = f->cur;
+    if (!(pt[5] > 0.0f) && !(pc[4] > 0.0f) && f->wsl == 0.0f && f->wsr == 0.0f && f->wa == 1.0f && f->wb == 0.0f &&
+        f->ta == 1.0f && f->tb == 0.0f && d + fm_clampf((pt[0] - d) * 0.0008f, -DL_WARP, DL_WARP) == d)
+        dl_plain(f, cho, pt, pc, x, ol, orr, m, any, lag);
+    else
+        dl_full(f, cho, pt, pc, x, ol, orr, m, any, lag);
 }
 
 static void do_lofi(efx_lofi_t *f, int16_t *cho, int32_t len, const float *pt, const float *pc, const float *x, float *ol,

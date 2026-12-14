@@ -969,8 +969,8 @@ static void perf_tick(uint32_t n)
     vib_ph += (float)n * (6.0f / 44100.0f);
     if (vib_ph >= 1.0f)
         vib_ph -= 1.0f;
-    lfo = fm_sin_turns(pan_lfo_ph);
-    vib = fm_sin_turns(vib_ph);
+    lfo = (punch_d | punch_m) >> PX_PAN & 1u ? fm_sin_turns(pan_lfo_ph) : 0.0f;   /* (only while a throw wants them) */
+    vib = (punch_d | punch_m) >> PX_WARBLE & 1u ? fm_sin_turns(vib_ph) : 0.0f;
     for (t = 0; t < NTRK; t++) {
         perf_t *p = synth_perf(SY, t);
         int drum = eng_drum[t], slice = epar[t][TP_ENGINE] == EG_SLICE, perc = drum || seq_is_perc(&seq, t);
@@ -1973,7 +1973,12 @@ static void glfo_kits(void)
     static const uint8_t DPD[NGD] = {DP_CUT, DP_RES, 0xFF, DP_PAN, DP_VOLUME, DP_SEND1, DP_SEND2, 0xFF};
     int route = (g[TP_LX] & 15) | (g[TP_LX2] & 15) << 4, dest = g[TP_LDEST] % NGD, snd = g[TP_P1];
     int on = g[TP_LTYPE] != 0 && g[TP_LTYPE] <= NGS;
-    float off = synth_glfo_now(SY) * fm_clampf(((float)g[TP_LAMT] - 64.0f) * (127.0f / 63.0f), -127.0f, 127.0f);
+    static uint8_t held;                                  /* (a knob may still be the LFO's: one to let go of) */
+    float off;
+    if (!on && !held)
+        return;                                           /* (off, and nothing to put back: 96 slots not looked through) */
+    held = (uint8_t)on;
+    off = synth_glfo_now(SY) * fm_clampf(((float)g[TP_LAMT] - 64.0f) * (127.0f / 63.0f), -127.0f, 127.0f);
     for (int t = 0; t < NTRK; t++)
         for (int k = 0; k <= NDRUM; k++) {
             int want = -1;
