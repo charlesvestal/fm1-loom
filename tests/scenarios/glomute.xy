@@ -1,0 +1,81 @@
+# GLO held + a black key 1-8: the track's mute at the mixer from any page, the page, the track and the knobs kept (#71);
+# its release then opens no page, a tap alone still opens GLO's. The lights: GLO held shows the mixer's
+# mutes on the black keys
+wait 300
+projnew
+wait 100
+tap ENV
+wait 100
+expect page Envelope
+listen
+press GLO
+wait 100
+tapkey b2
+wait 100
+said MUTED T3
+expect mix3 1
+expect amute 4
+expect mute 0
+expect page Envelope
+tapkey b5
+wait 100
+said MUTED T6
+expect amute 36
+wait 400
+leds
+shot glomute_env.png
+tapkey b2
+wait 100
+said UNMUTED T3
+expect amute 32
+release GLO
+wait 200
+expect page Envelope
+leds
+# a black key let go after GLO, and the knobs with GLO held: no page opened either
+press GLO
+wait 50
+turn K1 2
+wait 50
+release GLO
+wait 100
+expect page Envelope
+# Arrange: its own black keys are the scene's mutes; with GLO held, the mixer's
+tap HOME
+wait 100
+press GLO
+wait 50
+tapkey b5
+wait 50
+release GLO
+wait 100
+expect amute 0
+expect mute 0
+expect page Arrange
+# a tap: GLO's page, as before; on Mix the keys are Mix's own
+tap GLO
+wait 100
+expect page Mix
+press GLO
+wait 50
+tapkey b2
+wait 400
+release GLO
+expect mix3 1
+tap SEQ
+wait 100
+expect page Steps
+leds
+tapkey w4
+wait 200
+leds
+# held alone: the help card, gone with a mute
+press GLO
+wait 1000
+shot glomute_card.png
+tapkey b2
+wait 100
+expect mix3 0
+release GLO
+wait 100
+expect page Steps

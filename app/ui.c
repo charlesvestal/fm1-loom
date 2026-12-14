@@ -391,6 +391,7 @@ static void mix_put(int t, int st)
     proj.mixm[t] = (uint8_t)st;
     mark_dirty();
 }
+static int glo_mutes(void) { return (ui.btn >> B_GLO & 1u) && ui.page != P_MIX; }   /* GLO held off Mix: its mutes */
 static void mix_sound(int t, int snd)            /* a kit's key muted at the mixer, or back */
 {
     const int m = mix_keys(t) ^ 1 << snd;
@@ -2222,6 +2223,14 @@ static void key_down(int k)
     }
     if (home_held())                             /* (HOME shifts the knobs and buttons, not the keys) */
         return;
+    if (glo_mutes() && b >= 0 && b < NTRK) {     /* GLO held: black keys 1-8 mute at the mixer, as on Mix, the page and
+                                                  * the track kept (#71; on Mix its own keys, which solo too) */
+        ui.kmode[k] = KM_IDLE;
+        ui.solo_tap_trk = 0xFF;
+        mix_put(b, proj.mixm[b] == MIX_ON ? MIX_MUTE : MIX_ON);
+        mix_say(b);
+        return;
+    }
     if (p == P_GLFO && w >= 0 && w < NDRUM + 1) {   /* the shared LFO on a kit: white keys 1-11 its sound, 12 every one */
         set_tp(AUX_BRAIN, TP_P1, w == NDRUM ? 0 : w + 1);
         say("KIT SOUND", w == NDRUM ? "all" : DL_SOUND_NAME[w]);
@@ -6254,7 +6263,7 @@ static void input(void)
 static void leds(void)
 {
     uint32_t b = 0, k = 0, dim = 0, mid = 0, i;
-    int trk = sel_trk(), rec = recording();
+    int trk = sel_trk(), rec = recording(), mixk = ui.page == P_MIX;
     if (playing())
         b |= 1u << B_PLAY;
     if (rec)
@@ -6324,19 +6333,8 @@ static void leds(void)
                 if (!(mix_keys(t) >> i & 1))
                     k |= 1u << WHITE_K[i];
             k |= 1u << mix_kit_hold();
-        } else if (ui.page == P_MIX) {           /* Mix's black keys: T1-T8 off muted at the mixer (or out of a solo),
-                                                  * dim wet only, full the selected, mid the rest; then FX I and FX II */
-            static const uint8_t MT[10] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_FX1, AUX_FX2};
-            for (i = 0; i < 10; i++) {
-                const int st = MT[i] >= NTRK ? MIX_ON : eng_amix[MT[i]];   /* (as mix_send gave the engine) */
-                if (st == MIX_WET)
-                    dim |= 1u << BLACK_K[i];
-                else if (st == MIX_ON && MT[i] == trk)
-                    k |= 1u << BLACK_K[i];
-                else if (st == MIX_ON)
-                    mid |= 1u << BLACK_K[i];
-            }
-            k |= ui.keys;                         /* (white keys: play, same as every other page) */
+        } else if (mixk) {
+            k |= ui.keys;                         /* (white keys: play, same as every other page; the black ones below) */
         } else {
             k |= ui.keys;
             if (trk == AUX_BRAIN) {               /* the conductor: the key its degree stands for (pressing it sets
@@ -6355,7 +6353,26 @@ static void leds(void)
             for (i = 0; i < NSEQT; i++)
                 if ((seq.wv_live | seq.wv_rec) >> i & 1u)
                     k |= 1u << WHITE_K[i];
-        if (ui.page == P_THROWS || sel_trk() == AUX_PUNCH) {   /* the throws in effect */
+        if (glo_mutes() && plat_ms() - ui.btn_t[B_GLO] >= 250u) {   /* GLO held (not a tap): the mixer's mutes */
+            for (i = 0; i < 11; i++)
+                k &= ~(1u << BLACK_K[i]), mid &= ~(1u << BLACK_K[i]), dim &= ~(1u << BLACK_K[i]);
+            mixk = 1;
+        }
+        if (mixk && !(ui.page == P_MIX && mix_kit_hold() >= 0)) {   /* Mix's black keys: T1-T8 off muted at the mixer (or
+                                                  * out of a solo), dim wet only, full the selected, mid the rest; on
+                                                  * Mix FX I and FX II too */
+            static const uint8_t MT[10] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_FX1, AUX_FX2};
+            for (i = 0; i < (ui.page == P_MIX ? 10u : NTRK); i++) {
+                const int st = MT[i] >= NTRK ? MIX_ON : eng_amix[MT[i]];   /* (as mix_send gave the engine) */
+                if (st == MIX_WET)
+                    dim |= 1u << BLACK_K[i];
+                else if (st == MIX_ON && MT[i] == trk)
+                    k |= 1u << BLACK_K[i];
+                else if (st == MIX_ON)
+                    mid |= 1u << BLACK_K[i];
+            }
+        }
+        if (!glo_mutes() && (ui.page == P_THROWS || sel_trk() == AUX_PUNCH)) {   /* the throws in effect */
             for (i = 0; i < 24; i++) {
                 int fx = punch_of_key((int)i);
                 if (fx >= 0 && (fx < PX_MEL ? (eng_punch_drum >> fx & 1u) : (eng_punch_mel >> (fx - PX_MEL) & 1u)))
