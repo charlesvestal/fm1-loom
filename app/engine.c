@@ -2083,9 +2083,9 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
         mst_at = done;
         mst_k = k;
         mst_ran = 0;
-        if (done + k < n && c2_run && c2_run(mst_job, 0)) {   /* another stretch follows: its master on the second
-                                                           * core, beside the sequencer's call (which fires the next
-                                                           * stretch's steps); the block's last here, the output needs it */
+        if (c2_run && c2_run(mst_job, 0)) {               /* its master on the second core, beside the sequencer's call
+                                                           * (which fires the next stretch's steps) and, after the last
+                                                           * one, the next block's look-ahead (5 % of the first core) */
             mst_pend = 1;
         } else {
             PROF_T(pm);
@@ -2109,7 +2109,6 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
         }
         done += k;
     }
-    aud_mix(n);
     {   /* the next block, ahead: while playing on its own clock (else live, from where it is) */
         uint32_t pt = plat_cycles();                     /* (la_pct, the guard's hint: in a release too) */
         la_pct = 0;
@@ -2145,6 +2144,13 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
             seq.ahead = 0;
         PROF_ADD(PR_SEQ, pt);
     }
+    if (mst_pend) {
+        PROF_T(pw);
+        mst_finish();                                    /* (the output needs the last stretch's) */
+        PD_LAP(PD_MSTWAIT, pw);
+        (void)pw;
+    }
+    aud_mix(n);
     snd_n = n;                                           /* this block's sends: the next block's effects' */
     eng_scene_cue = seq.cue;
     eng_pump_db = master_pump_db(MST);
