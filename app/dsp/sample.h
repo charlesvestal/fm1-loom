@@ -159,6 +159,7 @@ enum { CE_OK, CE_SAME, CE_FIRST, CE_MIN, CE_MAX, CE_SHORT, CE_NOSMP, CE_LANES, C
 int cuts_edit(cuts_t *c, int what, int k, int d, uint32_t n);
 
 extern const uint16_t smp_nslots;
+int smp_dup(int i);                          /* (sample.c: a user slot a factory place shows) */
 static inline int smp_slots(void) { return smp_nslots; }   /* factory + user slots: a knob's range (inline: the
                                                             * note-start code in RAM reads it: size_fns.py) */
 int smp_factory(void);                    /* the factory samples */

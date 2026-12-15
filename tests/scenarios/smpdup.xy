@@ -1,0 +1,20 @@
+# the breaks added as a pack (user slots 1 to 4) are on the sample knob once: at their factory places (12 to 15, by
+# name), not again after the bowl (16); a random pick passes them too (the bank: build/gen/breaks.bin, the four alone)
+wait 300
+spin ALGO 2
+expect trk 3
+tap EDIT
+param 3 0 6
+samples build/gen/breaks.bin
+param 3 1 11
+spin K1 1
+expect par3.1 12
+expect smp3.1 1
+spin K1 4
+expect par3.1 16
+spin K1 1
+expect par3.1 16
+spin K1 3
+expect par3.1 16
+spin K1 -1
+expect par3.1 15

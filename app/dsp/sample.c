@@ -144,6 +144,20 @@ const smp_t *smp_get(int i)
     return 0;
 }
 
+/* user slot i (a knob's value, from SMP_NFACT) is the entry a factory place stands for (the breaks added as a pack:
+ * the place shows them; the knob and a random pick pass the slot, so they are not on it twice: issue from a tester,
+ * 2026-12-15) */
+int smp_dup(int i)
+{
+    i -= SMP_NFACT;
+    if (i < 0 || i >= (int)vis_n)
+        return 0;
+    for (int f = 0; f < SMP_NFACT; f++)
+        if (!fact[f].n && moved[f] == (int8_t)vis[i])
+            return 1;
+    return 0;
+}
+
 const smp_t *(*volatile smp_get_far)(int i) = smp_get;
 #ifdef PLAT_HOST
 uint16_t smp_rev(int i) { return i >= 0 && i < SMP_NFACT && fact[i].n ? 0 : smp_gen; }

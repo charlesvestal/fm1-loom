@@ -4087,7 +4087,7 @@ static __attribute__((noinline)) int smp_turn(int v, int32_t e)
     const int d = e > 0 ? 1 : -1, m = smp_slots();
     for (int32_t s = e > 0 ? e : -e; s > 0; s--) {
         int n = v + d;
-        while (n >= 0 && n < m && !smp_get(n))
+        while (n >= 0 && n < m && (!smp_get(n) || smp_dup(n)))   /* (a slot a factory place shows: there once) */
             n += d;
         if (n < 0 || n >= m)
             break;
@@ -4098,7 +4098,7 @@ static __attribute__((noinline)) int smp_turn(int v, int32_t e)
 static int smp_there(int v)                      /* a random sample: v if it is there, else the next one there (up, then
                                                   * down: issue 67) */
 {
-    if (smp_get(v))
+    if (smp_get(v) && !smp_dup(v))
         return v;
     const int n = smp_turn(v, 1);
     return n != v ? n : smp_turn(v, -1);
