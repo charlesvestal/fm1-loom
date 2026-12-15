@@ -30,6 +30,13 @@ async function before(midi, ui) {
   if (already) { already.close(); return {}; }
   const { link } = await seekLink(midi, 800);
   if (!link) return {};
+  if ((await ui.ask("This FM-1 runs the standard LOOM-8",
+    `<p>Installing LOOM-8 SD erases what the standard LOOM-8 keeps on the FM-1: its three projects and your presets.</p>
+    <p>Back up on the backup page first, then restore that backup on LOOM-8 SD's backup page.</p>`,
+    [["go", "I backed up, install"], ["cancel", "Cancel"]])) !== "go") {
+    link.close();
+    return false;
+  }
   let img = null;
   try {
     ui.say("Reading your samples…");

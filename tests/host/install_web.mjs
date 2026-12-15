@@ -103,7 +103,10 @@ class Fake {
 }
 const ui = (answer) => {
   const u = { asked: [], said: [], say: (t) => u.said.push(t), log: () => {}, progress: () => {} };
-  u.ask = async (title, body, choices) => { u.asked.push({ title, body, choices: choices.map((c) => c[0]) }); return answer; };
+  u.ask = async (title, body, choices) => {   // (answer: one for every question, or by its title)
+    u.asked.push({ title, body, choices: choices.map((c) => c[0]) });
+    return typeof answer === "function" ? answer(title) : answer;
+  };
   return u;
 };
 
@@ -332,12 +335,26 @@ const wrote = (dev) => Object.entries(WRITES).map(([c, nm]) => [nm, dev.cmds.fil
   const src = execFileSync(PY, ["-c", `import sys; sys.path.insert(0, "tools"); sys.argv = ["x"]
 import make_pages; sys.stdout.write(make_pages.card_js("install_card.js"))`], { maxBuffer: 1 << 24 }).toString();
   const CARD = new Function(PORTS + "\n" + src + "\nreturn { before };")();
-  for (const [what, img, asked] of [["an empty bank", null, 0], ["a user sample", oldBank([["mine", 9000, 22050]]), 1]]) {
-    const dev = new Fake(img), u = ui("skip"), t0 = Date.now();
+  const goOn = (t) => (/runs the standard/.test(t) ? "go" : "skip");   // (the crossing's question: past it)
+  for (const [what, img, asked] of [["an empty bank", null, 1], ["a user sample", oldBank([["mine", 9000, 22050]]), 2]]) {
+    const dev = new Fake(img), u = ui(goOn), t0 = Date.now();
     const st = await Promise.race([CARD.before(dev.midi, u), new Promise((r) => setTimeout(() => r("timeout"), 20000))]);
     const ms = Date.now() - t0;
     check(`10. LOOM-8 SD's installer from a standard LOOM-8, ${what}: its first step ends in ${ms} ms, ${asked} question`,
-      st !== "timeout" && ms < 8000 && u.asked.length === asked);
+      st !== "timeout" && ms < 8000 && u.asked.length === asked && /runs the standard/.test(u.asked[0].title));
+  }
+  {   // cancelled at the crossing's question: nothing is written
+    const u = ui("cancel");
+    const st = await CARD.before(new Fake(null).midi, u);
+    check("10. LOOM-8 SD's installer over the standard build, cancelled at its warning: no install", st === false && u.asked.length === 1);
+  }
+  {   // the standard installer over LOOM-8 SD (its port's name): warned, and cancel stops it
+    const dev = new Fake(null);
+    for (const p of dev.midi.inputs.values()) p.name = "LOOM-8 SD FM-1";
+    const u = ui("cancel");
+    const st = await APP.before(dev.midi, u);
+    check("10. the standard installer over LOOM-8 SD: warned that its open project goes, cancel stops it",
+      st === false && u.asked.length === 1 && /runs LOOM-8 SD/.test(u.asked[0].title) && /project that is\s+open/.test(u.asked[0].body));
   }
 }
 { // 11. no m-card in the FM-1: a USB drive filled on the computer instead

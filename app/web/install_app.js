@@ -84,8 +84,21 @@ async function decide(ui, kept, factory, r, tooBig) {
     [["skip", "Install without them"], ["cancel", "Cancel"]]);
 }
 
+// LOOM-8 SD running (its USB name, "LOOM-8 SD FM-1"; a development build's "LOOM-8 card FM-1"): the standard build in its
+// place erases what LOOM-8 SD keeps in the FM-1's own flash, the open project among it (2026-12-15) -> said and asked
+const SD_PORT = /LOOM-8 (SD|card) FM-1/i;
+async function crossing(midi, ui) {
+  if (![...midi.inputs.values()].some((p) => SD_PORT.test(p.name || ""))) return true;
+  return (await ui.ask("This FM-1 runs LOOM-8 SD",
+    `<p>Installing the standard LOOM-8 erases what LOOM-8 SD keeps on the FM-1 itself, including the project that is
+    open. The projects and samples on the card stay.</p>
+    <p>Back up on LOOM-8 SD's backup page first. A restore there brings everything back if you return.</p>`,
+    [["go", "I backed up, install"], ["cancel", "Cancel"]])) === "go";
+}
+
 async function before(midi, ui) {
   let factory;
+  if (!(await crossing(midi, ui))) return false;
   try { factory = await fetchFactory(); } catch (e) { ui.log(String(e.message)); return { factory: null }; }
   const { found, items: kept } = await readItems(midi, ui, 800);
   ui.say("");
