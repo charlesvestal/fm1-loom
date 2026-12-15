@@ -901,7 +901,7 @@ static inline float cho_tap(const int16_t *cho, float p, int32_t msk)   /* the s
  * the send that far into the line's past (a slot not read yet: every tap reads further back), so their output is
  * where it would have been, but for the line's rounding: the delay and the chorus add it to the feedback already
  * there (one int16 rounding more, and the delay's soft clip on the sum read back), the plate's combs likewise (its
- * 12 bits) */
+ * 14 bits and exponent, pl_put) */
 static inline int16_t add16(int16_t a, float x)                /* a + x on the int16 line (x in its units) */
 {
     float v = (float)a + x * 16384.0f;
@@ -1262,6 +1262,26 @@ __attribute__((noinline)) void efx_phaser(efx_phaser_t *f, const float *p, const
     f->fb = efb;
 }
 
+/* the plate's lines (2026-12-15): a 14-bit value and a 2-bit exponent a word, so a tail fades to about -100 dB in the
+ * same memory (it kept 12 bits, as 9W9: dead near -45 dB, grainy before). Exponent e: the value times 512 x 8^e, the
+ * largest e that fits; up to 16 as before; under 2^-17 nothing (the line falls quiet: do_reverb's rest) */
+static const float PL_IN[4] = {512.0f, 4096.0f, 32768.0f, 262144.0f};
+static const float PL_OUT[4] = {1.0f / 512.0f, 1.0f / 4096.0f, 1.0f / 32768.0f, 1.0f / 262144.0f};
+static inline float pl_get(int16_t w) { return (float)(w >> 2) * PL_OUT[w & 3]; }
+/* e from the value's own binary exponent k (a in [2^k, 2^(k+1))): 0 from k 1, 1 for -2..0, 2 for -5..-3, 3 below; a table
+ * over 3 - k (no branches); k under -17: nothing */
+static const uint8_t PL_E[21] = {0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3};
+static __attribute__((noinline)) int16_t pl_put(float v)   /* (out of line: inlined at its 12 writes, 1.5 KB of
+                                                             * flash the standard build does not have) */
+{
+    union { float f; uint32_t u; } b = {v};
+    const int32_t k = (int32_t)(b.u >> 23 & 0xFFu) - 127, j = 3 - k;
+    const int e = PL_E[j < 0 ? 0 : j > 20 ? 20 : j];
+    int32_t m = (int32_t)(v * PL_IN[e] + (v < 0.0f ? -0.5f : 0.5f));
+    m = m > 8191 ? 8191 : m < -8191 ? -8191 : m;
+    return k < -17 || !m ? 0 : (int16_t)(m * 4 | e);
+}
+
 static void do_reverb(efx_reverb_t *f, const float *pc, const float *x, float *ol, float *orr, int m, int any, int lag)
 {
     const float damp = pc[3], fb = pc[4], hpk = 0.017f;                                /* ~120 Hz on the send */
@@ -1302,39 +1322,36 @@ static void do_reverb(efx_reverb_t *f, const float *pc, const float *x, float *o
 #define RV_COMB_STEP(B, CAP, CD, DD, MD, P, NEG)                                              \
         do {                                                                                   \
             float rp_, a_, bb_, v_;                                                           \
-            int32_t i0_, i1_, k_;                                                             \
+            int32_t i0_, i1_;                                                                 \
+            int16_t k_;                                                                        \
             CD += DD;                                                                          \
             rp_ = (float)P - CD;                                                               \
             if (rp_ < 0.0f)                                                                    \
                 rp_ += (float)(CAP);                                                           \
             i0_ = (int32_t)rp_;                                                                \
             i1_ = i0_ + 1 >= (CAP) ? 0 : i0_ + 1;                                             \
-            a_ = (float)B[i0_];                                                                \
-            bb_ = (float)B[i1_];                                                               \
-            v_ = (a_ + (bb_ - a_) * (rp_ - (float)i0_)) * (1.0f / 2048.0f);                   \
+            a_ = pl_get(B[i0_]);                                                               \
+            bb_ = pl_get(B[i1_]);                                                               \
+            v_ = a_ + (bb_ - a_) * (rp_ - (float)i0_);                                        \
             acc += v_;                                                                         \
             accr += NEG ? -v_ : v_;                                                            \
             MD = v_ + (MD - v_) * damp;                                                        \
             if (LAG) {                        /* the send into the comb's past, its feedback here */ \
-                int32_t q_ = P - LAG < 0 ? P - LAG + (CAP) : P - LAG, j_;                     \
-                k_ = (int32_t)(MD * fb * 2048.0f);                                             \
-                j_ = (int32_t)B[q_] + (int32_t)(y * 2048.0f);                                  \
-                j_ = j_ > 32767 ? 32767 : j_ < -32767 ? -32767 : j_;                           \
-                B[q_] = (int16_t)j_;                                                           \
-                wr |= j_;                                                                      \
+                int32_t q_ = P - LAG < 0 ? P - LAG + (CAP) : P - LAG;                         \
+                k_ = pl_put(MD * fb);                                                        \
+                B[q_] = pl_put(pl_get(B[q_]) + y);                                           \
+                wr |= B[q_];                                                                   \
             } else {                                                                           \
-                k_ = (int32_t)((y + MD * fb) * 2048.0f);   /* 12 bits in the loop, as 9W9 */   \
+                k_ = pl_put(y + MD * fb);                                                      \
             }                                                                                  \
-            if (k_ > 32767) k_ = 32767;                                                        \
-            if (k_ < -32767) k_ = -32767;                                                      \
-            B[P] = (int16_t)k_;                                                                \
+            B[P] = k_;                                                                         \
             wr |= k_;                                                                          \
             P = P + 1 >= (CAP) ? 0 : P + 1;                                                    \
         } while (0)
 #define RV_AP_STEP(B, LEN, Q, S)                                                              \
         do {                                                                                   \
-            float bo_ = (float)B[Q] * (1.0f / 2048.0f), nv_ = (S + bo_ * 0.5f) * 2048.0f;     \
-            B[Q] = (int16_t)fm_clampf(nv_, -32767.0f, 32767.0f);                              \
+            float bo_ = pl_get(B[Q]);                                                          \
+            B[Q] = pl_put(S + bo_ * 0.5f);                                                     \
             S = bo_ - S * 0.5f;                                                                \
             Q = Q + 1 >= (LEN) ? 0 : Q + 1;                                                    \
         } while (0)
