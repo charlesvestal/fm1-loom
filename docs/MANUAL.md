@@ -1517,22 +1517,9 @@ When a phone or an app asks for a code to pair with the FM-1, the header shows t
 LOOM-8 speaks MIDI over USB and over Bluetooth, and it works the same on both. What comes in from either one plays,
 and what LOOM-8 sends goes out on both.
 
-#### USB devices on LOOM-8 SD
-
-In LOOM-8 SD, the FM-1's USB port can also host a device: a USB MIDI keyboard or controller, or a USB drive with
-your samples. Press **GLO**, press **SEL** and choose SETTINGS, then set **USB PORT** to **host**. Then set
-**CARD**: **m-card** to play a MIDI device on the port and keep your samples on the m-card, or **USB drive** to read
-your samples from a drive (see [A USB drive instead of the m-card](#a-usb-drive-instead-of-the-m-card)).
-
-- The FM-1 gives its USB port no power, so plug the device in through a powered OTG cable or a powered hub.
-- A MIDI device plays LOOM-8 as a computer would, and what LOOM-8 sends goes to it.
-- One device runs at a time. On a hub with several, LOOM-8 SD takes a USB drive when CARD is USB drive, and a MIDI
-  device when CARD is m-card. If there's none of that kind, it takes the first one it finds.
-- While USB PORT is host, a computer can't see the FM-1. Set it back to **standard** to connect a computer, install
-  or back up. At every start, the FM-1 waits 3 seconds for a computer before it hosts.
-- Audio devices on the port don't work. The standard LOOM-8 build has no USB host.
-
 While LOOM-8 runs, the FM-1 shows up as a Bluetooth MIDI device, unless BT MIDI is off. Its name is "FM-1" and four letters and digits of its own ("FM-1 5132"). The name stays the same every time, so you can tell two FM-1s apart. On a Mac, open Audio MIDI Setup, choose Window > Show MIDI Studio, click the Bluetooth button, and click Connect next to your FM-1. On an iPhone or iPad, connect from the app you play with. Most apps have a Bluetooth MIDI button in their MIDI settings. Bluetooth bunches messages together, so LOOM-8 plays a clock that comes over Bluetooth by the times the sender stamped on it. The tempo is as steady as over USB, but about 75 ms late. To line LOOM-8 up with your DAW, set the DAW's clock delay (or MIDI sync offset) to send the clock about 75 ms early. Notes and CCs play as they arrive.
+
+#### Clock
 
 Use CLOCK, in SETTINGS under MIDI, to decide who keeps time:
 
@@ -1551,23 +1538,17 @@ Use CLOCK, in SETTINGS under MIDI, to decide who keeps time:
 
 A project from 0.7 or older opens on send if it sent the clock, and on internal if it didn't.
 
+Notes and clock from USB and the TRS jack play about 6 ms after they arrive, always by the same amount, so a DAW's timing stays even.
+
+The TRS jack is a MIDI input. Notes, CCs, Program Change, and MIDI clock with start and stop all work from it, just as over USB. Only SysEx doesn't. The FM-1 has no MIDI out jack, so LOOM-8 sends only over USB and Bluetooth.
+
+#### Channels and notes
+
 Each track has its own channel. T1 to T8 start on channels 1 to 8. To put a track on another channel, use MIDI CHANNEL on the track's **SEL** list (**EDIT**). The track sends its notes and CCs on that channel, and notes and CCs that come in on it play the track. Several tracks can share a channel: they all send on it, and a note that comes in plays them all. FX I is on 9, FX II on 10, and the master and the scenes on 11, as long as no track is set to that channel. Notes on any channel that no track is set to (12 to 16 to start with) play whichever instrument track is selected. If the conductor or the throws track is selected, those notes play the last instrument track you had selected. To keep those channels free for other gear on the same MIDI connection, set OTHER CHANNELS (SETTINGS, under MIDI) to **ignore**. With **play selected**, the setting to start with, they play the selected track. LOOM-8 then ignores everything on a channel that no track, FX or the master is on, including CC 113 to 116. Like CC IN, OTHER CHANNELS belongs to the FM-1 and is kept across projects. Notes on 9 and 10 do nothing while FX I and FX II have them. On a kit track, notes 36 to 46 (C1 to A#1) play black keys 1 to 11, both coming in and going out. Other notes do nothing on a kit. Pitch bend on a track's channel (or on a channel no track is set to) bends that track up to 2 semitones either way.
 
 A sustain pedal (CC 64) works on the tracks of its channel, the same as their notes. While it's down, keys you let
 go keep sounding until the pedal comes up. Notes you record while it's down last until it comes up, so they play
 back the same without the pedal. A kit's keys ignore it.
-
-You can also record LOOM-8 on a computer over USB, where it appears as an audio input with ten channels at 44.1 kHz. Channels 1 and 2 carry the master, as you hear it. Channels 3 to 10 carry tracks 1 to 8, one track each, so you can record every track on its own. Each track's channel has the track at its level, before its pan, with its own filter and inserts. The send effects and the master's EQ, Master FX, filters, compressor and pump are only on channels 1 and 2. A track muted on Arrange or at the mixer is silent on its channel. To set the level of all ten, use USB AUDIO in SETTINGS. With **follows volume**, MASTER sets it. With **full level**, the speaker follows MASTER and the recording stays at full level. With **stereo**, the master is recorded at full level, as with **full level**, and channels 3 to 10 are silent. Use **stereo** when you only record the master, because sending the tracks takes some of LOOM-8's time, which a busy song may need.
-
-On Windows, a DAW such as Reaper uses one audio driver at a time. With WASAPI or ASIO, LOOM-8 and the device you
-listen on must run at the same rate. Most headphones and speakers are set to 48 kHz, so set yours to 44.1 kHz too:
-open Windows' Sound settings, choose the output device, and set its format to 44100 Hz. If it has to stay at
-48 kHz, choose DirectSound in your DAW instead, which converts between the two rates. A bridge such as ASIO4ALL also
-converts, but what you hear through it can distort. The recording itself stays clean.
-
-Notes and clock from USB and the TRS jack play about 6 ms after they arrive, always by the same amount, so a DAW's timing stays even.
-
-The TRS jack is a MIDI input. Notes, CCs, Program Change, and MIDI clock with start and stop all work from it, just as over USB. Only SysEx doesn't. The FM-1 has no MIDI out jack, so LOOM-8 sends only over USB and Bluetooth.
 
 Each track's **SEL** list on **EDIT** has MIDI OUT and MIDI CHANNEL. With MIDI OUT on, the track's notes go out on
 its channel, as long as NOTES OUT (SETTINGS, under MIDI) is on too. MIDI OUT is on in a new project. To play an outside synth that
@@ -1579,7 +1560,10 @@ strum they start either, so a DAW that sends them back doesn't cause a loop. The
 sequencer's notes do go out. A track's arp, strum or hold follows the last key that played it. So if a note from
 your DAW joins an arp you're holding on LOOM-8, the arp stays off MIDI out until you play a key on LOOM-8 again.
 
-A CC moves the matching knob or switch, scaled to its range. On a channel no track is set to, it moves the knob or
+#### CCs and Program Change
+
+Each track listens for CCs on its own channel. FX I listens on channel 9, FX II on channel 10 and the master on
+channel 11. A CC moves the matching knob or switch, scaled to its range. On a channel no track is set to, it moves the knob or
 switch of the selected instrument track.
 
 | CC | Synth track | Kit track |
@@ -1629,6 +1613,33 @@ Mutes are the exception. With CC OUT on, whenever a track's mute changes, LOOM-8
 PROGRAM CHANGE OUT comes after CC OUT and is off to start with. With it on, when the scene changes
 on LOOM-8 or when you load a project, LOOM-8 sends that scene's Program Change on channel 11. A scene change that
 came in over MIDI isn't sent back.
+
+
+#### Recording over USB
+
+You can also record LOOM-8 on a computer over USB, where it appears as an audio input with ten channels at 44.1 kHz. Channels 1 and 2 carry the master, as you hear it. Channels 3 to 10 carry tracks 1 to 8, one track each, so you can record every track on its own. Each track's channel has the track at its level, before its pan, with its own filter and inserts. The send effects and the master's EQ, Master FX, filters, compressor and pump are only on channels 1 and 2. A track muted on Arrange or at the mixer is silent on its channel. To set the level of all ten, use USB AUDIO in SETTINGS. With **follows volume**, MASTER sets it. With **full level**, the speaker follows MASTER and the recording stays at full level. With **stereo**, the master is recorded at full level, as with **full level**, and channels 3 to 10 are silent. Use **stereo** when you only record the master, because sending the tracks takes some of LOOM-8's time, which a busy song may need.
+
+On Windows, a DAW such as Reaper uses one audio driver at a time. With WASAPI or ASIO, LOOM-8 and the device you
+listen on must run at the same rate. Most headphones and speakers are set to 48 kHz, so set yours to 44.1 kHz too:
+open Windows' Sound settings, choose the output device, and set its format to 44100 Hz. If it has to stay at
+48 kHz, choose DirectSound in your DAW instead, which converts between the two rates. A bridge such as ASIO4ALL also
+converts, but what you hear through it can distort. The recording itself stays clean.
+
+#### USB devices on LOOM-8 SD
+
+In LOOM-8 SD, the FM-1's USB port can also host a device: a USB MIDI keyboard or controller, or a USB drive with
+your samples. Press **GLO**, press **SEL** and choose SETTINGS, then set **USB PORT** to **host**. Then set
+**CARD**: **m-card** to play a MIDI device on the port and keep your samples on the m-card, or **USB drive** to read
+your samples from a drive (see [A USB drive instead of the m-card](#a-usb-drive-instead-of-the-m-card)).
+
+- The FM-1 gives its USB port no power, so plug the device in through a powered OTG cable or a powered hub.
+- A MIDI device plays LOOM-8 as a computer would, and what LOOM-8 sends goes to it.
+- One device runs at a time. On a hub with several, LOOM-8 SD takes a USB drive when CARD is USB drive, and a MIDI
+  device when CARD is m-card. If there's none of that kind, it takes the first one it finds.
+- While USB PORT is host, a computer can't see the FM-1. Set it back to **standard** to connect a computer, install
+  or back up. At every start, the FM-1 waits 3 seconds for a computer before it hosts.
+- Audio devices on the port don't work. The standard LOOM-8 build has no USB host.
+
 ## Saving
 
 When you turn the FM-1 on, LOOM-8 opens the project you saved or loaded last. It saves by itself three seconds
