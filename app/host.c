@@ -793,7 +793,7 @@ static void cuts_sweep(void)
 {
     static const uint8_t NOT[] = {A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_PASTE_SOUND, A_SAVE_PRESET, A_NEW_PROJ, A_USB_AUDIO, A_SAVE_TO, A_AUTOSAVE, A_SAVE_KIT,
                                   A_USB_HOST, A_BT_MIDI, A_BT_AUDIO, A_BT_ADEV, A_BT_DEVICE, A_BT_DEV, A_BT_LOOK,
-                                  A_BT_FORGET, A_BT_DISCONNECT, A_LARGE_TYPE, A_THEME, A_CPU, A_PROJ1, A_PROJ2, A_PROJ3};
+                                  A_BT_FORGET, A_BT_DISCONNECT, A_LARGE_TYPE, A_THEME, A_CPU};
     cuts_t c[NTRK];
     int done = 0, locks = 0;
     for (int t = 0; t < NTRK; t++) {
@@ -807,6 +807,7 @@ static void cuts_sweep(void)
             int k, skip = 0;
             for (k = 0; k < (int)sizeof NOT; k++)
                 skip |= NOT[k] == a;
+            skip |= a >= A_PROJ1 && a <= A_PROJ_LAST;
             if (skip)
                 continue;
             clip_ok = 1, clip_trk = (uint8_t)trk, clip_pat = (uint8_t)((pt + 1) % NPATT), clip_kind = (uint8_t)(a % 3), clip_from = 2;
@@ -2867,7 +2868,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         int slot = a ? atoi(a) - 1 : -1, len, k, p, t, nl = 0;
         if (slot < 0 || slot >= NPROJ)
             host_die("upgrade9 SLOT", "");
-        len = plat_store_load(OBJ_PROJ(slot, 0), old, sizeof old);
+        len = plat_store_load(OBJ_SLOT(slot, 0), old, sizeof old);
         if (len != O_TRK + NALLTRK * OTRK || get32(old) != PROJ_MAGIC || get32(old + 4) != 9u)
             host_die("upgrade9: no format-9 project in slot", a);
         proj_slot = (uint8_t)slot;
@@ -2913,7 +2914,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
 #if LOOM_CARD
     else if (!strcmp(cmd, "projwipe")) {           /* projwipe: every project's objects gone from the flash, as an install
                                                     * of the standard build and back leaves it (its data erased) */
-        for (int s = 0; s < NPROJ; s++)
+        for (int s = 0; s < NPLACE; s++)
             for (int k = PROJ_NOBJ - 1; k >= 0; k--)
                 loom_store_save(OBJ_PROJ(s, k), io_buf, 0);
     }

@@ -751,8 +751,16 @@ static uint8_t stored_known[OBJ_NOBJ];
 /* which slots hold a project, as project_exists last read them (a bit a slot): HOME's list asks every frame (LOAD
  * PROJECT, SAVE TO on another slot), and a store read keeps interrupts off a while, so the LED scan stalls (the black
  * keys' mid level flickered). Forgotten at every write and a restore */
-static uint8_t slot_known, slot_have;
-_Static_assert(NPROJ <= 8, "a bit a slot");
+static uint16_t slot_known, slot_have;
+_Static_assert(NPROJ <= 16, "a bit a slot");
+char *slot_num(char *p, int slot)
+{
+    if (slot >= 9)
+        *p++ = (char)('0' + (slot + 1) / 10);
+    *p++ = (char)('0' + (slot + 1) % 10);
+    *p = 0;
+    return p;
+}
 static uint32_t hash_of(const uint8_t *p, uint32_t n)        /* FNV-1a */
 {
     uint32_t h = 2166136261u;
@@ -812,7 +820,7 @@ static int save_buf(uint32_t obj, uint32_t n)
 
 /* ---- the packed stream ---------------------------------------------------------------------- */
 
-static uint8_t stream_obj[NSTREAM];                   /* the slot's stream objects, OBJ_PROJ(slot, 1..) */
+static uint8_t stream_obj[NSTREAM];                   /* the slot's stream objects, OBJ_SLOT(slot, 1..) */
 
 /* the writer: fills io_buf after the object's header and writes it when full (measure: counts only) */
 typedef struct {
@@ -1167,26 +1175,27 @@ static void slot_objects(int slot)
 {
     int k;
     for (k = 0; k < NSTREAM; k++)
-        stream_obj[k] = (uint8_t)OBJ_PROJ(slot, k + 1);
+        stream_obj[k] = (uint8_t)OBJ_SLOT(slot, k + 1);
 }
 
 /* the defaults, then each object into its place: a load copies only what checks out */
 int project_load(int slot)
 {
-    int bad = 0, n;
+    int bad = 0, n, here = 1;
     if (slot < 0 || slot >= NPROJ)
         slot = 0;
 #if LOOM_CARD
     lproj_open(slot);                                 /* (in the flash, the other projects out; not there: defaults) */
+    here = lp_in_flash(slot);                         /* (its place perhaps another slot's: nothing of that read) */
 #endif
     proj_slot = (uint8_t)slot;
     slot_objects(slot);
     project_defaults();
     packed_len = 0;
     load_format = PROJ_FORMAT;
-    n = plat_store_load(OBJ_PROJ(slot, 0), io_buf, sizeof io_buf);
+    n = here ? plat_store_load(OBJ_SLOT(slot, 0), io_buf, sizeof io_buf) : -1;
     if (n > 0)
-        stored_hash[OBJ_PROJ(slot, 0)] = hash_of(io_buf, (uint32_t)n);
+        stored_hash[OBJ_SLOT(slot, 0)] = hash_of(io_buf, (uint32_t)n);
     if (settings_unpack(n) == 0 && settings_valid(&proj)) {
         load_format = (uint8_t)proj.format;
         proj.format = PROJ_FORMAT;                    /* (an older one migrated: saved as this format next) */
@@ -1249,7 +1258,7 @@ int project_load(int slot)
                                                        * from before C3, when it held the channel: on, its own) */
             if (proj.trk[t].par[TP_CHAN] > TP_CHAN_MAX || (load_format < 36u && proj.trk[t].par[TP_CHAN]))
                 proj.trk[t].par[TP_CHAN] = 1;
-        stored_known[OBJ_PROJ(slot, 0)] = 1;
+        stored_known[OBJ_SLOT(slot, 0)] = 1;
     } else {
         project_defaults();                           /* (an unpack may have left part of it) */
         bad = 1;
@@ -1258,7 +1267,7 @@ int project_load(int slot)
                                            * writes over it unasked (it took a song once, 2026-10-19); SAVE TO
                                            * chooses a slot */
     }
-    n = plat_store_load(stream_obj[0], io_buf, sizeof io_buf);
+    n = here ? plat_store_load(stream_obj[0], io_buf, sizeof io_buf) : -1;
     if (n >= 4 && get32(io_buf) == PROJ_STREAM) {
         if (load_stream(n, 0)) {                      /* torn (a power cut mid-save) or broken: the previous
                                                        * copies, fewest first (the newest save that checks out) */
@@ -1334,11 +1343,12 @@ int project_save(int slot)
     if (slot < 0 || slot >= NPROJ)
         return -1;
 #if LOOM_CARD
-    lproj_saving(slot);                               /* (the other projects to the card first: the pool's room) */
+    if (lproj_saving(slot))                           /* (the other projects to the card first: the pool's room) */
+        return -1;                                    /* (its place another slot's, the card out: nothing over it) */
 #endif
     if (slot != proj_slot) {                          /* a new slot: nothing known about its flash */
         for (i = 0; i < PROJ_NOBJ; i++)
-            stored_known[OBJ_PROJ(slot, i)] = 0;
+            stored_known[OBJ_SLOT(slot, i)] = 0;
     }
     proj_slot = (uint8_t)slot;
     slot_objects(slot);
@@ -1364,6 +1374,9 @@ static int project_write(int slot)
 {
     int rc, n;
     count_next();
+#if LOOM_CARD
+    proj.rsv[0] = (uint8_t)((proj.rsv[0] & 15u) | (uint32_t)slot << 4);   /* (PROJ_TAG: lproj.c lp_in_flash) */
+#endif
     if ((n = settings_pack()) < 0)
         return store_err = -12, -1;
     if (stream_measure())
@@ -1374,7 +1387,7 @@ static int project_write(int slot)
         if (room >= 0 && room < save_objects())
             return store_err = -11, -7;
     }
-    if ((rc = save_buf(OBJ_PROJ(slot, 0), (uint32_t)n)) != 0)
+    if ((rc = save_buf(OBJ_SLOT(slot, 0), (uint32_t)n)) != 0)
         return rc < 0 ? -1 : rc;
     rc = save_stream();
     if (rc == 0 && migrated == slot)
@@ -1391,7 +1404,7 @@ static uint32_t slot_count(int slot)
 #if LOOM_CARD
     int n = lproj_head(slot, io_buf, (uint32_t)(COUNT_AT + 4u));
 #else
-    int n = plat_store_load(OBJ_PROJ(slot, 0), io_buf, (uint32_t)(COUNT_AT + 4u));
+    int n = plat_store_load(OBJ_SLOT(slot, 0), io_buf, (uint32_t)(COUNT_AT + 4u));
 #endif
     if (n < (int)(COUNT_AT + 4u) || get32(io_buf) != PROJ_MAGIC || !FORMAT_OK(get32(io_buf + 4)))
         return 0;
@@ -1430,7 +1443,7 @@ int app_cpu_396(void)                             /* a debug build's choice only
     int on = 0;
     if (!DEBUG_BUILD)
         return 0;
-    for (int s = 0; s < NPROJ; s++)
+    for (int s = 0; s < NPLACE; s++)
         if (plat_store_head(OBJ_PROJ(s, 0), h, sizeof h) == (int)sizeof h && get32(h) == PROJ_MAGIC &&
             FORMAT_OK(get32(h + 4)) && (c = get32(h + COUNT_AT)) > best) {
             best = c;
@@ -1443,11 +1456,18 @@ int project_touch(int slot)                       /* (only the settings change: 
     int n;
     if (slot < 0 || slot >= NPROJ)
         return -1;
+#if LOOM_CARD
+    if (lp_taken(slot))                           /* (its place another slot's: the card out when it opened) */
+        return -1;
+#endif
     if (migrated == slot)                         /* (an older format's patterns there: the whole project, now) */
         return project_write(slot) == 0 ? 0 : -1;
     count_next();
+#if LOOM_CARD
+    proj.rsv[0] = (uint8_t)((proj.rsv[0] & 15u) | (uint32_t)slot << 4);
+#endif
     n = settings_pack();
-    if (n < 0 || save_buf(OBJ_PROJ(slot, 0), (uint32_t)n) < 0)
+    if (n < 0 || save_buf(OBJ_SLOT(slot, 0), (uint32_t)n) < 0)
         return -1;
 #if LOOM_CARD
     lproj_saved(slot);
@@ -1474,7 +1494,7 @@ int project_exists(int slot)
 #if LOOM_CARD
     n = lproj_head(slot, io_buf, SLOT_HEAD);
 #else
-    n = plat_store_load(OBJ_PROJ(slot, 0), io_buf, SLOT_HEAD);
+    n = plat_store_load(OBJ_SLOT(slot, 0), io_buf, SLOT_HEAD);
 #endif
     n = n >= (int)SLOT_HEAD && get32(io_buf) == PROJ_MAGIC && FORMAT_OK(get32(io_buf + 4));
     if (n) {                                      /* (the tempo and scenes for GLO's list, read with it) */
@@ -1482,8 +1502,8 @@ int project_exists(int slot)
         slot_tempo[slot] = (uint16_t)(t[0] | t[1] << 8);
         slot_scenes[slot] = io_buf[offsetof(settings_t, rsv) + RSV_SCENES];
     }
-    slot_known |= (uint8_t)(1u << slot);
-    slot_have = (uint8_t)(n ? slot_have | 1u << slot : slot_have & ~(1u << slot));
+    slot_known |= (uint16_t)(1u << slot);
+    slot_have = (uint16_t)(n ? slot_have | 1u << slot : slot_have & ~(1u << slot));
     return n;
 }
 int project_slot_info(int slot, uint16_t *tempo_x10, uint8_t *scenes)

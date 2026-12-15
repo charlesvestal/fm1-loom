@@ -70,6 +70,9 @@ static void res_load(void)
 {
     loom_l = res_data(RES_TAG('L', 'F', 'L', '1'), LFONT_L_LEN);
     synth_wt = (const int8_t *)res_data(RES_TAG('W', 'T', 'B', '1'), synth_wt_len);
+#ifdef CARD_TEXT_LEN
+    card_text = res_data(RES_TAG('C', 'R', 'D', '1'), CARD_TEXT_LEN);
+#endif
 }
 
 /* ---- the contract */
@@ -798,7 +801,15 @@ void app_card_scanning(uint32_t files, int sorting)
  * what is not saved stays so); no saving while a backup streams; a restore: everything from the flash again */
 int app_backup_playing(void) { return seq.playing != 0; }
 void app_backup_flush(void) {}
-void app_backup_hold(int on) { store_held = (uint8_t)(on != 0); }
+void app_backup_hold(int on)
+{
+#if LOOM_CARD
+    if (on)
+        lproj_flush();                              /* (the open project's copy on the card first: a restore's commit
+                                                     * erases the flash's projects, and a slot past 3 isn't in it) */
+#endif
+    store_held = (uint8_t)(on != 0);
+}
 void app_backup_restored(void)
 {
 #if LOOM_CARD

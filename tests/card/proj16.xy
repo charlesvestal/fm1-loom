@@ -1,0 +1,71 @@
+# sixteen projects in the card build (app/lproj.c): slots 1 and 4..16 share the flash's first place (one open at a
+# time, its settings name the slot), 2 and 3 have their own; each lives on the card as S1K0.. S16K6
+sd build/gen/card.img
+cardin
+projnew
+bpm 101
+wait 20
+projsave 1
+projnew
+bpm 105
+wait 20
+projsave 5
+expect projat 1 2
+expect projat 5 1
+projnew
+bpm 116
+wait 20
+projsave 16
+wait 300
+expect projat 5 2
+expect projat 16 3
+projload 1
+expect tempo 101
+expect projat 16 2
+projload 5
+expect tempo 105
+projload 16
+expect tempo 116
+# slot 2 its own place, beside the first
+projnew
+bpm 102
+wait 20
+projsave 2
+projload 5
+expect tempo 105
+projload 2
+expect tempo 102
+# power-on opens the one saved last
+projload 16
+reboot
+wait 1500
+expect tempo 116
+# the card out: the ones only on it out of reach, the open one kept
+cardout
+expect projat 16 1
+expect projat 1 4
+expect projat 5 4
+cardin
+wait 300
+# the flash's projects gone (an install of the other build): the card's newest opens
+projwipe
+reboot
+wait 1500
+expect tempo 116
+projload 1
+expect tempo 101
+projload 5
+expect tempo 105
+# a backup and restore leave the projects past 3 on the card as they are
+backup out:p16.loom8
+projload 16
+bpm 120
+wait 20
+projsave 16
+wait 300
+restore out:p16.loom8
+wait 1500
+projload 16
+expect tempo 120
+projload 1
+expect tempo 101

@@ -14,16 +14,16 @@
  * one whole), and a restore of it leaves those as they are. Included by project.c (its io_buf, its object caches). */
 #if LOOM_CARD
 #define LP_DIR CS_DIR "/PROJ"
-#define LP_NAME (sizeof LP_DIR + 10u)
+#define LP_NAME (sizeof LP_DIR + 11u)
 static uint8_t lp_card;                               /* the card in and read (lproj_mount) */
 
-static void lp_name(char *p, int slot, int k, int stg)    /* LP_DIR/S1K0, or LP_DIR/S1K0.NEW (staged) */
+static void lp_name(char *p, int slot, int k, int stg)    /* LP_DIR/S1K0 .. S16K6, or LP_DIR/S1K0.NEW (staged) */
 {
     static const char d[] = LP_DIR "/S";
     uint32_t i = 0;
     for (; d[i]; i++)
         p[i] = d[i];
-    p[i++] = (char)('1' + slot);
+    i = (uint32_t)(slot_num(p + i, slot) - p);
     p[i++] = 'K';
     p[i++] = (char)('0' + k);
     if (stg) {
@@ -31,10 +31,13 @@ static void lp_name(char *p, int slot, int k, int stg)    /* LP_DIR/S1K0, or LP_
     }
     p[i] = 0;
 }
+#define TAG_AT ((uint32_t)offsetof(settings_t, rsv))
 static int lp_in_flash(int slot)                      /* the slot's settings in the flash (its other objects with them) */
 {
-    uint8_t h[4];
-    return plat_store_head(OBJ_PROJ(slot, 0), h, sizeof h) == (int)sizeof h && get32(h) == PROJ_MAGIC;
+    uint8_t h[TAG_AT + 1u];
+    if (plat_store_head(OBJ_SLOT(slot, 0), h, sizeof h) != (int)sizeof h || get32(h) != PROJ_MAGIC)
+        return 0;
+    return PROJ_PLACE(slot) != 0 || h[TAG_AT] >> 4 == slot;   /* (the first place: whichever slot its tag names) */
 }
 /* object k of the slot's files: up to max bytes of its payload (all of it checked against its CRC), its length; -1 none */
 static int lp_file_load(int slot, int k, void *dst, uint32_t max, int stg)
@@ -83,14 +86,14 @@ static int lp_file_save(int slot, int k, const uint8_t *src, uint32_t len, int s
 static void lp_forget(int slot)                       /* what project.c knew of the slot's flash copies: stale */
 {
     for (int k = 0; k < PROJ_NOBJ; k++)
-        stored_known[OBJ_PROJ(slot, k)] = 0;
+        stored_known[OBJ_SLOT(slot, k)] = 0;
     slot_known = 0;
 }
 /* the slot from the flash to the card: every object's file written and read back, then its flash copies erased */
 static int lp_out(int slot)
 {
     for (int k = 0; k < PROJ_NOBJ; k++) {
-        int n = plat_store_load(OBJ_PROJ(slot, k), io_buf, PLAT_STORE_MAX);
+        int n = plat_store_load(OBJ_SLOT(slot, k), io_buf, PLAT_STORE_MAX);
         if (n < 0)
             n = 0;
         const uint32_t c = crc32_of(io_buf, (uint32_t)n);
@@ -101,7 +104,7 @@ static int lp_out(int slot)
     }
     lp_forget(slot);
     for (int k = PROJ_NOBJ - 1; k >= 0; k--)          /* (the settings last: till then the slot is the flash's) */
-        if (loom_store_save(OBJ_PROJ(slot, k), io_buf, 0))
+        if (loom_store_save(OBJ_SLOT(slot, k), io_buf, 0))
             return -1;
     return 0;
 }
@@ -112,7 +115,7 @@ static uint8_t lp_due;                                /* slot + 1 saved and not 
 static int lp_copy(int slot)
 {
     for (int k = 0; k < PROJ_NOBJ; k++) {
-        int n = plat_store_load(OBJ_PROJ(slot, k), io_buf, PLAT_STORE_MAX);
+        int n = plat_store_load(OBJ_SLOT(slot, k), io_buf, PLAT_STORE_MAX);
         if (n < 0)
             n = 0;
         const uint32_t c = crc32_of(io_buf, (uint32_t)n);
@@ -124,6 +127,7 @@ static int lp_copy(int slot)
     return 0;
 }
 static void lproj_saved(int slot) { lp_due = (uint8_t)(slot + 1); }
+void lproj_flush(void) { lproj_tick(0); }         /* the copy due, now (a restore erases the flash's projects) */
 void lproj_tick(int busy)                             /* the main loop: a copy due, now, unless the card is busy */
 {
     const int s = lp_due - 1;
@@ -142,7 +146,7 @@ static int lp_in(int slot)
         int n = lp_file_load(slot, sk, io_buf, PLAT_STORE_MAX, 0);
         if (n < 0)
             n = 0;
-        if (loom_store_save(OBJ_PROJ(slot, sk), io_buf, (uint32_t)n))
+        if (loom_store_save(OBJ_SLOT(slot, sk), io_buf, (uint32_t)n))
             return -1;
     }
     return 0;
@@ -170,17 +174,26 @@ static int lproj_open(int slot)
         return -1;                                    /* (an empty slot: the defaults) */
     return lp_in(slot);
 }
-/* project_save's: the slot about to be saved, the others out first (room in the pool) */
-static void lproj_saving(int slot)
+/* the slot's place holds another slot's project (the first place: slots 1 and 4..16) */
+static int lp_taken(int slot)
+{
+    uint8_t h[4];
+    return !lp_in_flash(slot) && plat_store_head(OBJ_SLOT(slot, 0), h, sizeof h) == (int)sizeof h &&
+           get32(h) == PROJ_MAGIC;
+}
+/* project_save's: the slot about to be saved, the others out first (room in the pool); -1 its place still another's
+ * (the card out, or a move failed): not saved */
+static int lproj_saving(int slot)
 {
     if (lp_card)
         lp_settle(slot);
+    return lp_taken(slot) ? -1 : 0;
 }
 /* the first bytes of slot's settings, wherever they are */
 static int lproj_head(int slot, void *dst, uint32_t n)
 {
     if (lp_in_flash(slot))
-        return plat_store_load(OBJ_PROJ(slot, 0), dst, n);
+        return plat_store_load(OBJ_SLOT(slot, 0), dst, n);
     return lp_file_load(slot, 0, dst, n, 0);
 }
 int project_away(int slot)                            /* a project out of reach: the card out, the slot not in the flash */
@@ -193,7 +206,7 @@ static void lp_staged(int commit)
 {
     char p[LP_NAME], q[LP_NAME];
     FILINFO fi;
-    for (int s = 0; s < NPROJ; s++)
+    for (int s = 0; s < NPLACE; s++)                  /* (a backup holds slots 1..3: lp_obj) */
         for (int k = 0; k < PROJ_NOBJ; k++) {
             lp_name(p, s, k, 1);
             if (f_stat(p, &fi) != FR_OK)
@@ -233,7 +246,7 @@ int lproj_mount(void)
 /* backup and restore (fm1-base backup.c, APP_BACKUP_ELSEWHERE): a project not in the flash is its files */
 static int lp_obj(uint32_t obj, int *slot, int *k)
 {
-    if (obj < OBJ_PROJ0 || obj >= OBJ_PROJ0 + NPROJ * PROJ_NOBJ)
+    if (obj < OBJ_PROJ0 || obj >= OBJ_PROJ0 + NPLACE * PROJ_NOBJ)   /* (a backup holds slots 1..3: the others stay on the card) */
         return 0;
     *slot = (int)((obj - OBJ_PROJ0) / PROJ_NOBJ);
     *k = (int)((obj - OBJ_PROJ0) % PROJ_NOBJ);

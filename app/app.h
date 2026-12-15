@@ -38,14 +38,19 @@
  * keep its own platform's (four slots); it does, but for the fourth slot: the same numbers at the same places, so
  * what a development build saved in slots 1 to 3 and the presets carry over (the sample bank moved: upload it
  * again) */
-#define NPROJ 3                         /* project slots in flash */
+char *slot_num(char *p, int slot);       /* slot (from 0) as its number from 1, "1".."16" at p: the end */
+#define NPLACE 3                        /* projects' places in the flash (the store map's); NPROJ, the slots, below */
 #define PROJ_NOSLOT 0xFFu                /* proj_slot of a new project when every slot is taken: SAVE TO gives it one */
 #define PROJ_NOBJ 7
 /* OBJ_UP0, OBJ_UP1: the user presets, 32 each (presets format 19, 2026-11-27: 64 of them; the presets object the kits
  * alone), pooled after the projects' objects; OBJ_BLE after them (its id moved from 23: the radio's pairing kept in
  * Felucca's settings pair under its old id is read as none once, and made again) */
-enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPROJ * PROJ_NOBJ, OBJ_UP1, OBJ_BLE, OBJ_NOBJ };
-#define OBJ_PROJ(slot, k) (OBJ_PROJ0 + (slot) * PROJ_NOBJ + (k))
+enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPLACE * PROJ_NOBJ, OBJ_UP1, OBJ_BLE, OBJ_NOBJ };
+#define OBJ_PROJ(place, k) (OBJ_PROJ0 + (place) * PROJ_NOBJ + (k))
+/* a slot's place: slots 1..3 their own; the card build's 4..16 the first's (one project in the flash at a time there,
+ * the open one; which slot is in the first place: its settings' rsv[0] high nibble, PROJ_TAG) */
+#define PROJ_PLACE(slot) ((slot) < NPLACE ? (slot) : 0)
+#define OBJ_SLOT(slot, k) OBJ_PROJ(PROJ_PLACE(slot), k)
 #define APP_STORE_MAP {0xDC000u, 0xDE000u, \
     0x97000u, 0x99000u, 0x9B000u, 0x9D000u, 0x9F000u, 0xA1000u, 0xA3000u, \
     0xA5000u, 0xA7000u, 0xA9000u, 0xAB000u, 0xAD000u, 0xAF000u, 0xB1000u, \
@@ -72,8 +77,10 @@ enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPROJ * PROJ_NOB
  * their numbers, so either build reads what the other left as what it is; what the standard build kept in
  * 0x97000..0x9EFFF is the card build's code (back up first: the installer asks) */
 #define LOOM_CARD 1
+#define NPROJ 16                         /* project slots: the open one in the flash, the rest files on the card (lproj.c) */
 #define APP_BACKUP_ELSEWHERE                     /* backup and restore: the projects not open are files on the card (lproj.c) */
 int lproj_mount(void);                           /* the card read: its projects (lproj.c); 1: the flash holds none, the card one */
+void lproj_flush(void);
 void lproj_tick(int busy);                       /* the main loop: the open project's copy to the card, when not busy */
 void lproj_gone(void);                           /* the card gone: its projects out of reach */
 #define DRIVE_USB 1u                             /* proj.rsv[9]: CARD is a USB drive (fm1.toml usb_drive: the FM-1's own
@@ -135,6 +142,7 @@ const char *card_pick_name(int trk, int p);      /* the file the sample knob sho
 #define APP_STORE_POOL_OLD 10u
 #else
 #define LOOM_CARD 0
+#define NPROJ NPLACE                     /* project slots, each in its place in the flash */
 #define APP_STORE_POOL_BASE 0x97000u
 #define APP_STORE_POOL_N 20u
 #define APP_STORE_POOL_OLD 42u
@@ -143,7 +151,7 @@ const char *card_pick_name(int trk, int p);      /* the file the sample knob sho
 #define CYMBALS_OK() d909_res_ok()                /* the 909 cymbals there (the card build's: lcard.c) */
 #endif
 #define APP_STORE_POOL_OBJ0 OBJ_PROJ0
-#define APP_STORE_POOL_OBJN (NPROJ * PROJ_NOBJ + 2)   /* (and OBJ_UP0, OBJ_UP1) */
+#define APP_STORE_POOL_OBJN (NPLACE * PROJ_NOBJ + 2)   /* (and OBJ_UP0, OBJ_UP1) */
 /* up to 0.12 a save wrote every stream object past the packed stream as its format word alone (project.c st_flush:
  * PROJ_STREAM, 4 bytes): nothing to keep, so not moved into the pool (a stream object holds data after the word) */
 /* the resource region (fm1-base device/res.c; fm1.toml resources): the 909 cymbals' samples (tools/gen_909res.py), in

@@ -159,11 +159,11 @@ int ms_list_name(uint32_t i, char *o)
 /* ---- the instruments ---- */
 static const char *ms_tab(int slot)              /* a table's file: CUR, or PROJ1.. (slot from 0) */
 {
-    static char p[] = MS_INST_DIR "/PROJ1";
+    static char p[] = MS_INST_DIR "/PROJ16";
     static const char cur[] = MS_INST_DIR "/CUR";
     if (slot < 0)
         return cur;
-    p[sizeof p - 2] = (char)('1' + slot);
+    slot_num(p + sizeof MS_INST_DIR + 4u, slot);
     return p;
 }
 static const char *ms_regs(int in)               /* instrument in's regions (in from 1) */

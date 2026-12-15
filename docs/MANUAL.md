@@ -204,7 +204,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | save | LOOM-8 saves by itself when it is stopped and quiet. Press **SAVE** to save at once. Hold **SAVE** and press white key 1 to 3 to save to that slot. <!-- hint: press SAVE --> |
 | keep a sound | On a sound page, hold **SAVE** and press a white key. The sound becomes that user preset, U1 to U16. To save up to U64, use SAVE AS PRESET on the **SEL** list. <!-- hint: hold SAVE; white 1 --> |
 | add a preset pack | Open the site's Presets page in Chrome or Edge, connect, open the pack (or a Juno-106 or Prophet-5 bank), drag presets onto slots and press Send to the FM-1. |
-| load a project | Press **GLO**, press **SEL**, and press **SEL** again on PROJECTS. The list shows your three projects, each with its tempo and scenes. Turn **SELECT** to choose one and press **SEL** to load it. Choosing an empty slot starts a new project there with random sounds. <!-- hint: press GLO, SEL; turn SELECT --> |
+| load a project | Press **GLO**, press **SEL**, and press **SEL** again on PROJECTS. The list shows your projects, three or, on LOOM-8 SD, sixteen, each with its tempo and scenes. Turn **SELECT** to choose one and press **SEL** to load it. Choosing an empty slot starts a new project there with random sounds. <!-- hint: press GLO, SEL; turn SELECT --> |
 | listen on Bluetooth headphones | Put them in pairing mode. Press **GLO** and press **SEL**. Choose SETTINGS, then BLUETOOTH, then AUDIO DEVICE, pressing **SEL** each time. Turn **SELECT** to the headphones and press **SEL**. |
 
 ### The buttons
@@ -276,7 +276,7 @@ its four knobs from the list. **HOME** goes back one level, and the page's butto
 
 On a **GLO** page, the list starts with PROJECTS and SETTINGS:
 
-- PROJECTS has your three projects, SAVE TO and NEW PROJECT (see [Saving](#saving)).
+- PROJECTS has your projects, SAVE TO and NEW PROJECT (see [Saving](#saving)).
 - SETTINGS has the FM-1's own settings. In LOOM-8 SD, USB PORT comes first: **standard** for a computer, or
   **host** for a USB MIDI keyboard or controller, or a USB drive (see
   [USB devices on LOOM-8 SD](#usb-devices-on-loom-8-sd)). With host, CARD chooses where samples come from: the
@@ -1019,8 +1019,9 @@ Every engine that plays samples plays the card's: the sample engine, the slice e
 model. Each sample's start is kept on the FM-1, so a note starts at once, and the card gives the rest as it plays.
 A long sample's picture fills in a few seconds after you pick it.
 
-To back up LOOM-8 SD, switch the FM-1 on with the card in and use its backup page, which saves all three projects,
-your presets and your kits. Then copy the card's FM1 and samples folders to your computer to keep your samples too.
+To back up LOOM-8 SD, switch the FM-1 on with the card in and use its backup page, which saves projects 1 to 3,
+your presets and your kits. Projects 4 to 16 live only on the card, and a restore leaves them as they are. To keep
+them and your samples, copy the card's FM1 and samples folders to your computer.
 
 You can also back up without the card. LOOM-8 SD keeps the open project, your presets and your kits in its own memory,
 so the backup holds those, and both the page and the FM-1 tell you the projects on the card were left out. Restoring
@@ -1609,11 +1610,11 @@ When you turn the FM-1 on, LOOM-8 opens the project you saved or loaded last. It
 after your last change, but only once it is stopped and silent, because writing to the flash would cut the sound.
 Until it saves, the header says "unsaved" and **SAVE** lights. Press **SAVE** to save at once.
 
-To save to another slot, hold **SAVE** and press white key 1 to 3. You can also choose SAVE TO in PROJECTS, on **GLO**'s **SEL** list, and turn **ALGORITHM** to the slot. If the slot holds another project, LOOM-8 asks first. NEW PROJECT starts in the first empty slot. If all three slots are taken, the new project has no slot, and it isn't saved until you use SAVE TO. To save only when you press **SAVE**, press **GLO**, press **SEL**, and set AUTOSAVE to off in SETTINGS, under PLAYING. That setting applies to every project.
+To save to another slot, hold **SAVE** and press white key 1 to 3, or 1 to 16 on LOOM-8 SD. You can also choose SAVE TO in PROJECTS, on **GLO**'s **SEL** list, and turn **ALGORITHM** to the slot. If the slot holds another project, LOOM-8 asks first. NEW PROJECT starts in the first empty slot. If all three slots are taken, the new project has no slot, and it isn't saved until you use SAVE TO. To save only when you press **SAVE**, press **GLO**, press **SEL**, and set AUTOSAVE to off in SETTINGS, under PLAYING. That setting applies to every project.
 
 A new project starts with a band chosen at random from the factory presets. T1 gets the kit. T2 to T8 get a mono bass, a polyphonic synth, a pad, a mono lead, keys, an effect, and a pluck, bell or voice, and every track follows the conductor. To choose another band for T2 to T8, use RANDOMIZE T2 TO T8 on **HOME**'s **SEL** list. It asks first, and it keeps your patterns, the kit and the mix. A project saves every knob as you left it, not the preset it came from.
 
-Projects have no names. Each project is its slot. PROJECTS, on **GLO**'s **SEL** list, shows them as PROJ 1, PROJ 2 and PROJ 3, each with its tempo and scenes, and marks which slots are empty and which one is open. SAVE TO shows the slot it will save to the same way.
+Projects have no names. Each project is its slot. PROJECTS, on **GLO**'s **SEL** list, shows them as PROJ 1 to PROJ 3, or PROJ 1 to PROJ 16 on LOOM-8 SD, each with its tempo and scenes, and marks which slots are empty and which one is open. SAVE TO shows the slot it will save to the same way.
 
 LOOM-8 loads projects saved by 0.5-beta to 0.5.4-beta and converts them. Their scenes go into the thirty-two scenes, MIDI notes are switched on, and T1 to T8 go on channels 1 to 8. Projects saved by this version don't open in older versions.
 

@@ -941,7 +941,7 @@ static void do_undo(int redo)
 /* -------------------------------------------------------- transport --- */
 #define PLAY_TWICE_MS 400u
 /* the count-in: REC's knobs; 0, 1 or 2 bars, or CIN_NOTE: the transport waits for the first note, which lands on step 1 */
-static int count_in(void) { return proj.rsv[0] < NCIN ? proj.rsv[0] : 0; }
+static int count_in(void) { return (proj.rsv[0] & 15u) < NCIN ? proj.rsv[0] & 15 : 0; }   /* (the high nibble: the slot, PROJ_TAG) */
 static void rec_begin(void)                      /* a take: one undo for it (and the punches close after it) */
 {
     undo_pat(sel_trk(), cur_pat(sel_trk()), UNDO_REC_MS);
@@ -1083,7 +1083,7 @@ static void rec_knob(int k, int32_t e)
         proj.metronome = (uint8_t)clampi(proj.metronome + e, 0, 2);
         engine_metronome(proj.metronome);
     } else if (k == 1)
-        proj.rsv[0] = (uint8_t)clampi(count_in() + e, 0, NCIN - 1);
+        proj.rsv[0] = (uint8_t)((proj.rsv[0] & 0xF0u) | (uint32_t)clampi(count_in() + e, 0, NCIN - 1));
     else if (k == 2) {
         if (!is_seqt(trk))
             return;
@@ -3016,7 +3016,7 @@ static int cued_pat(int trk)                     /* the pattern cued to come nex
 }
 /* the track's pattern in this scene d on (Arrange's KNOB 4, Steps' KNOB 1); below P1 on tracks 1..8 "-": none, the track
  * stopped from the next bar, and out of it that pattern from step 1 */
-static void pattern_step(int trk, int d)
+static __attribute__((noinline)) void pattern_step(int trk, int d)
 {
     uint8_t *sp = &pats.scene[cur_scene()].pat[trk];
     const int now = pat_none(trk) ? -1 : cued_pat(trk), to = clampi(now + d, trk < NTRK ? -1 : 0, NPATT - 1);
@@ -3109,10 +3109,7 @@ static void steps_knob(int k, int32_t e)
     if (!is_seqt(trk))
         return;
     if (k == 0) {
-        if (pat_none(trk) || cued_pat(trk) + (int)e < 0)
-            pattern_step(trk, e > 0 ? 1 : -1);   /* (into or out of "-") */
-        else
-            pattern_pick(trk, cued_pat(trk) + (int)e);
+        pattern_step(trk, (int)e);
         return;
     }
     if (pat_none(trk))                           /* (no pattern: nothing else to set) */
@@ -4676,7 +4673,7 @@ static void list_change_do(int32_t e)
             mark_dirty();
             break;
         case A_COUNT_IN:
-            proj.rsv[0] = (uint8_t)clampi(count_in() + d, 0, NCIN - 1);
+            proj.rsv[0] = (uint8_t)((proj.rsv[0] & 0xF0u) | (uint32_t)clampi(count_in() + d, 0, NCIN - 1));
             mark_dirty();
             break;
         case A_RISE: case A_TAIL:                /* the slot picked's riser, its tail */
@@ -5813,6 +5810,10 @@ static void action_run(int a)
 {
     song_t *sg = &pats.song;
     int cur = ui.name_slot <= sg->len ? ui.name_slot : sg->len;
+    if (a >= A_PROJ1 && a <= A_PROJ_LAST) {
+        act_project(a - A_PROJ1);
+        return;
+    }
     switch (a) {
     case A_MOD_REMOVE: case A_MOD_CLEAR: {       /* the lane picked: gone, or its values */
         const int l = mod_lane_now();
@@ -6053,7 +6054,7 @@ static void action_run(int a)
             engine_transport(0);
         play_press();
         break;
-    case A_PROJ1: case A_PROJ2: case A_PROJ3: act_project(a - A_PROJ1); return;
+
     case A_NEW_PROJ: ask("NEW PROJECT?", do_new_proj); return;
     case A_RANDOM_SOUNDS: ask("NEW SOUNDS ON T2 TO T8?", do_random_sounds); return;
     case A_SAVE_TO: act_save_slot(ui.pick_save % NPROJ); break;
@@ -6148,7 +6149,7 @@ static void save_key(int k)
         return;
     }
     if (w >= NPROJ) {
-        say_no("THREE PROJECTS", "use white keys 1 to 3");
+        say_no("THREE PROJECTS", "use white keys 1 to 3");   /* (the card build: 16, a key each) */
         return;
     }
     act_save_slot(w);

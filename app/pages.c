@@ -343,7 +343,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_DU
        A_KIT, A_SAVE_KIT, A_MIDI_CC, A_USB_HOST, A_BT_MIDI, A_BT_AUDIO, A_BT_ADEV, A_BT_DEVICE, A_BT_DEV, A_BT_LOOK,
        A_BT_FORGET, A_BT_DISCONNECT, A_CLEAR, A_ROTATE, A_PASTE, A_COPY_EMPTY, A_CLEAR_BAR,
        A_COPY_SOUND, A_PASTE_SOUND, A_COPY_KEY, A_PASTE_KEY, A_COPY_SCENE, A_PASTE_SCENE, A_DUP_SLOT, A_KIT_FILTER,
-       A_SHIFT, A_LARGE_TYPE, A_CC_IN, A_OTHER_CH, A_MOD_VIEW, A_CPU, A_PROJ1, A_PROJ2, A_PROJ3,
+       A_SHIFT, A_LARGE_TYPE, A_CC_IN, A_OTHER_CH, A_MOD_VIEW, A_CPU, A_PROJ1, A_PROJ_LAST = A_PROJ1 + NPROJ - 1,
        A_MOD_LANE, A_MOD_REMOVE, A_MOD_CLEAR, A_MOD_TRK, A_MOD_PG, A_MOD_KNOB, A_MOD_ADD, A_MOD_LEARN,
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
@@ -355,6 +355,12 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_DU
        NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
                                                      * set as A_SLOT_X* are) */   /* (A_SLOT_X*: a slot page's
                                                      * extras; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
+#if NPROJ == 16                                     /* (GLO's rows are named by proj_row) */
+#define PROJ_NAMES "PROJ 1", "PROJ 2", "PROJ 3", "PROJ 4", "PROJ 5", "PROJ 6", "PROJ 7", "PROJ 8", "PROJ 9", \
+    "PROJ 10", "PROJ 11", "PROJ 12", "PROJ 13", "PROJ 14", "PROJ 15", "PROJ 16",
+#else
+#define PROJ_NAMES "PROJ 1", "PROJ 2", "PROJ 3",
+#endif
 static const char *const ACTION_NAME[NACTIONS] = {
     "CLEAR NOTES", "CLEAR LOCKS", "CLEAR NOTES AND LOCKS", "COPY PATTERN", "PASTE PATTERN",
     "DUPLICATE BAR", "ENGINE", "PRESET", "RANDOMIZE SOUND", "SAVE AS PRESET", "RESET SOUND", "FOLLOWS CONDUCTOR",
@@ -366,7 +372,7 @@ static const char *const ACTION_NAME[NACTIONS] = {
     "USB PORT", "BT MIDI", "BT AUDIO", "AUDIO DEVICE", "MIDI DEVICE", "DEVICE", "LOOK AGAIN", "FORGET", "DISCONNECT",
     "CLEAR", "ROTATE", "PASTE", "COPY TO EMPTY", "CLEAR BAR", "COPY SOUND", "PASTE SOUND", "COPY KIT", "PASTE KIT",
     "COPY SCENE", "PASTE SCENE", "DUPLICATE SLOT", "KIT FILTER", "SHIFT NOTES", "LARGE TYPE", "CC IN", "OTHER CHANNELS",
-    "SHOW MODULATION", "CPU", "PROJ 1", "PROJ 2", "PROJ 3", "LANE", "REMOVE LANE", "CLEAR LANE", "TRACK", "PAGE", "KNOB",
+    "SHOW MODULATION", "CPU", PROJ_NAMES "LANE", "REMOVE LANE", "CLEAR LANE", "TRACK", "PAGE", "KNOB",
     "ADD LANE", "LEARN", "SHAPE", "TARGET TRACK", "TARGET PAGE", "TARGET KNOB", "LEARN TARGET", "FX I", "FX II", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
     "TARGET", "RELEASE", "LOOP", "TARGET", "RELEASE", "LOOP", "SPLIT SLICE", "MERGE SLICE", "EVEN SLICES",
     "USE SAMPLE'S SLICES", "MIDI CHANNEL", "LOOP LEAD-IN", "RISER", "RISER TAIL", "DELETE BAR", "CLEAR STEP",
@@ -376,7 +382,6 @@ static const char *const ACTION_NAME[NACTIONS] = {
 #endif
 };
 static const char METER_NAME[NMETER][5] = {"4/4", "3/4", "5/4", "6/4", "7/4", "6/8", "7/8", "12/8"};   /* (MET_*) */
-_Static_assert(NPROJ == 3, "GLO's list: an action a slot (A_PROJ1..A_PROJ3)");
 static const char *const CLEAR_WHAT[3] = {"notes", "locks", "notes and locks"};
 /* a pick ALGORITHM sets at once (a setting: SEL only leaves the list), as against a choice SEL then carries out */
 static int pick_sets(int a)
@@ -857,7 +862,7 @@ static int ftype_param(int trk, int page)
 static int is_fx(int t) { return t == AUX_FX1 || t == AUX_FX2; }
 static int cur_scene(void) { return seq.scene < NSCENE ? seq.scene : 0; }
 static int cur_pat(int t) { return is_seqt(t) ? seq.ppat[t] % NPATT : 0; }
-static int pat_none(int t) { return t >= 0 && t < NTRK && pats.scene[cur_scene()].pat[t] == PAT_NONE; }   /* ("-": no pattern) */
+static __attribute__((noinline)) int pat_none(int t) { return t >= 0 && t < NTRK && pats.scene[cur_scene()].pat[t] == PAT_NONE; }   /* ("-": no pattern) */
 static tpat_t *tpat(int t) { return &pats.pat[is_seqt(t) ? t : 0][cur_pat(t)]; }
 static int playing(void) { return seq.playing; }
 #define NCIN 4                                       /* the count-in's choices (proj.rsv[0]): off, 1 bar, 2 bars, on note */
@@ -2448,7 +2453,7 @@ static void page_knobs(knob_t *k)
         static const char *const CIN[NCIN] = {"off", "1 bar", "2 bars", "first note"};
         static const char *const MODE[4] = {"auto", "overdub", "replace", "extend"};
         kname(&k[0], "CLICK", METRO_NAME, proj.metronome, 3);
-        kname(&k[1], "COUNT", CIN, proj.rsv[0] < NCIN ? proj.rsv[0] : 0, NCIN);
+        kname(&k[1], "COUNT", CIN, (proj.rsv[0] & 15) < NCIN ? proj.rsv[0] & 15 : 0, NCIN);
         if (is_seqt(trk))
             kn(&k[2], "QUANT", tp->quant, 100);
         kname(&k[3], "MODE", MODE, rec_mode(), 4);
@@ -3522,9 +3527,14 @@ static void draw_footer_as(void)
 #include "cards.h"
 #define NCARDS (sizeof CARD / sizeof CARD[0])
 /* Unpack help card i's title, l1, and optional l2 (NULL when empty) into caller-owned buf[CARD_BUF_MAX]. */
+#ifdef CARD_TEXT_LEN
+static const uint8_t *card_text;                 /* the text in the resource region (app.c res_load), 0 when missing */
+#else
+#define card_text CARD_TEXT
+#endif
 static void card_unpack(int i, char *buf, const char **title, const char **l1, const char **l2)
 {
-    const uint8_t *src = CARD_TEXT + CARD[i].off;
+    const uint8_t *src = card_text + CARD[i].off;
     uint8_t stk[CARD_STK_MAX];
     char *p = buf;
     const char *fld[3] = {buf, buf, buf};
@@ -3553,6 +3563,10 @@ static void card_unpack(int i, char *buf, const char **title, const char **l1, c
 static int card_find(int btn)
 {
     const int pg = sl_page() ? 63 : ui.page;
+#ifdef CARD_TEXT_LEN
+    if (!card_text)                              /* (the region not written yet: no cards) */
+        return -1;
+#endif
     for (uint32_t i = 0; i < NCARDS; i++)
         if (CARD[i].btn == btn && (CARD[i].pages >> pg & 1u))
             return (int)i;
@@ -3577,6 +3591,10 @@ static void cards_audit(void)                  /* every card on every page it is
 {
     char buf[CARD_BUF_MAX];
     const char *title, *l1, *l2;
+#ifdef CARD_TEXT_LEN
+    if (!card_text)                            /* (no region: no cards to check) */
+        return;
+#endif
     for (uint32_t i = 0; i < NCARDS; i++) {
         int32_t top;
         card_unpack((int)i, buf, &title, &l1, &l2);
@@ -3783,8 +3801,6 @@ static int pat_first_empty(int trk)
 static void list_head(const char *t) { list_add(t, 0, LK_HEAD, 0); }
 /* GLO's list, first: the slots (the open one marked) with their tempo and scenes as saved, then SAVE TO and NEW
  * PROJECT */
-static const char *const PROJ_ROW[2][NPROJ] = {{"PROJ 1", "PROJ 2", "PROJ 3"},
-                                                {"PROJ 1 (OPEN)", "PROJ 2 (OPEN)", "PROJ 3 (OPEN)"}};
 static void proj_summary(int slot, char *t)        /* "122 bpm, 4 scenes", "98.5 bpm", "empty" */
 {
     uint16_t tx;
@@ -3809,10 +3825,13 @@ static void proj_summary(int slot, char *t)        /* "122 bpm, 4 scenes", "98.5
 }
 static void list_projects(void)
 {
-    static char val[NPROJ][24], save_t[24];
+    static char row[NPROJ][16], val[NPROJ][24], save_t[24];
     for (int s = 0; s < NPROJ; s++) {
+        char *e = slot_num(s_cat(row[s], "PROJ "), s);
+        if (s == proj_slot)
+            s_cat(e, " (OPEN)");
         proj_summary(s, val[s]);
-        list_add(PROJ_ROW[s == proj_slot][s], val[s], LK_ACTION, A_PROJ1 + s);
+        list_add(row[s], val[s], LK_ACTION, A_PROJ1 + s);
     }
     proj_slot_text(ui.pick_save % NPROJ, save_t);
     list_pick(A_SAVE_TO, save_t);

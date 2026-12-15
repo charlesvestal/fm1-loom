@@ -381,8 +381,8 @@ static void lcard_fixed_tick(void)
 /* ---- the project's table (PROJ1 .. PROJ3: each project as saved) ---- */
 static const char *proj_tab(int slot)
 {
-    static char n[] = "PROJ1";
-    n[4] = (char)('1' + slot);
+    static char n[8] = "PROJ";
+    slot_num(n + 4, slot);
     return n;
 }
 /* the project in proj (slot: its table, from 0; -1 a new one: the numbers as they are) made the numbers' */
@@ -406,8 +406,9 @@ void lcard_boot(void)
     lc_tried = 0;
     lc_scan();
     ms_scan();
-    if (clib_boot())
-        for (int s = 0; s < NPROJ; s++)
+    if (clib_boot())                              /* (slots 1..3 only: 4..16 came later, each made its table at
+                                                   * its first save) */
+        for (int s = 0; s < NPLACE; s++)
             if (!clib_exists(proj_tab(s)))
                 clib_save(proj_tab(s));
     if (proj_slot < NPROJ)

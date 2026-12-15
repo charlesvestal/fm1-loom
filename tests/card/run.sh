@@ -29,6 +29,10 @@ app/build/host/loom-card_host tests/card/projback.xy build/card > build/card/pro
 if grep -q FAIL build/card/projback.txt; then grep FAIL build/card/projback.txt; exit 1; fi
 grep -c "  ok" build/card/projback.txt | sed "s/^/projback.xy: /; s/$/ checks ok/"
 "$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
+app/build/host/loom-card_host tests/card/proj16.xy build/card > build/card/proj16.txt 2>&1 || { cat build/card/proj16.txt; exit 1; }
+if grep -q FAIL build/card/proj16.txt; then grep FAIL build/card/proj16.txt; exit 1; fi
+grep -c "  ok" build/card/proj16.txt | sed "s/^/proj16.xy: /; s/$/ checks ok/"
+"$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
 app/build/host/loom-card_host tests/card/factory.xy build/card > build/card/factory.txt 2>&1 || { cat build/card/factory.txt; exit 1; }
 if grep -q FAIL build/card/factory.txt; then grep FAIL build/card/factory.txt; exit 1; fi
 grep -c "  ok" build/card/factory.txt | sed "s/^/factory.xy: /; s/$/ checks ok/"

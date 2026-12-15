@@ -28,7 +28,7 @@ const SD_MARK = {
   tag: "LSD1",
   what: "",
   async backup() { return new Uint8Array([1]); },
-  check() { return "made by LOOM-8 SD"; },
+  check() { return "made by LOOM-8 SD, with projects 1 to 3 (projects 4 to 16 stay on the card as they are)"; },
   async restore(link, data, onProgress = () => {}) { onProgress(1); },
 };
 // a backup made with no card in the FM-1 (fm1-base's page: the parts left out of it)
