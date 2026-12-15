@@ -97,7 +97,7 @@ COLD = {
                     # (once a note/steal/block/knob lookup: never per-sample; synth_note_on keeps its -O2 .ram clone)
                     "voice_steal", "voice_start", "dknob_of", "synth_bus_reset", "slc_find"],
     # (the effects' coefficients, when a knob moves; the pages' pictures and texts)
-    "dsp/efx.c": ["efx_jet", "efx_phaser", "big_run",   # (2026-12-15: jet and deep, a line's taps a sample: 2 KB at -O2, its loops twice)
+    "dsp/efx.c": ["efx_jet",   # (2026-12-15: jet and deep, a line's taps a sample: 2 KB at -O2, its loops twice)
                   "efx_gate_levels", "lu_moving", "efx_char_coefs", "efx_char_picture", "efx_char_hz", "efx_knob_name", "efx_list_name", "ch_lp_hz",
                   "ch_pivot_hz", "ch_alpha", "ch_tape_hz", "ch_smp_hz", "ch_smp_rate", "efx_send_nums", "efx_nums",
                   "efx_delay_secs", "fx_delay_fb", "efx_knob_word", "efx_rv_ring", "efx_lfo_hz", "efx_op_coef",

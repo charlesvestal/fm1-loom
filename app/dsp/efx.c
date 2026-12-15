@@ -1275,46 +1275,35 @@ static const jet_type_t JET_TYPE[2] = {
     {0.1439f, 0.1556f, 0.1133f, 0.99f, -1.0f, -0.370033f, 0.992619f, -0.931f, 0.058839f, 0.86f, 0.704f, 11.8876f},
 };
 #define JET_IN 0.25f                                 /* (the line holds a quarter: int16 at 2^14 to 1, so +-8) */
-static inline float jet_lp(float a, float x, float *x1, float *y1)
-{
-    const float y = 0.5f * (1.0f - a) * (x + *x1) + a * *y1;
-    *x1 = x, *y1 = y;
-    return y;
-}
-static inline float jet_hp(float a, float x, float *x1, float *y1)
-{
-    const float y = 0.5f * (1.0f + a) * (x - *x1) + a * *y1;
-    *x1 = x, *y1 = y;
-    return y;
-}
-static inline float jet_tap(const int16_t *ln, int32_t msk, int32_t newest, float d)   /* d samples before newest, cubic */
+static inline float jet_tap(const int16_t *ln, int32_t msk, int32_t newest, float d)   /* d samples before newest,
+                                                  * linear (cubic: 3 points of load more, the top a dB brighter) */
 {
     const int32_t i = (int32_t)d, b = newest - i;
-    const float f = d - (float)i, x1 = s16f(ln[b & msk]), x2 = s16f(ln[(b - 1) & msk]);
-    if (!i)
-        return x1 + f * (x2 - x1);
-    {
-        const float x0 = s16f(ln[(b + 1) & msk]), x3 = s16f(ln[(b - 2) & msk]);
-        const float c1 = 0.5f * (x2 - x0), c2 = x0 - 2.5f * x1 + 2.0f * x2 - 0.5f * x3, c3 = 0.5f * (x3 - x0) + 1.5f * (x1 - x2);
-        return ((c3 * f + c2) * f + c1) * f + x1;
-    }
+    const float f = d - (float)i, x1 = s16f(ln[b & msk]);
+    return x1 + f * (s16f(ln[(b - 1) & msk]) - x1);
 }
 /* style 1 jet, 2 deep, on the pair (bl, br: n frames, the wet added) with its line (ln, len a power of 2) and its
  * states z (15; tag: the style they are of, else they start at rest). kn: freq (the taps' centre: at 50 the type's, an octave
  * each 40 down or up), depth (at 90 the type's swing), rate (Hz, the phaser's); fbk the feedback extra (at 80 the
  * type's loop); sync 0 free, else the bars a sweep takes, its place the song's (efx_song: from the bar, every PLAY) */
-static __attribute__((noinline)) void efx_jet(int style, float *z, float *tag, int16_t *ln, int32_t len, const float *kn, int fbk,
-                                              int sync, float bpm, float *bl, float *br, uint32_t n)
+static __attribute__((noinline)) void efx_jet(int style, float *z, float *tag, int16_t *ln, int32_t len, const float *kn,
+                                              int fbk, int sync, float bpm, float *bl, float *br, uint32_t n)
 {
     const jet_type_t *ty = &JET_TYPE[style == 2];
     const int32_t msk = len - 1;
     const float ms = 0.001f * SR, sc = fm_exp2f((50.0f - kn[0]) * (1.0f / 40.0f)), dep = kn[1] * (1.0f / 90.0f);
     const float lim = (float)(len - 4);
     float cp = fm_minf(ty->cp * ms * sc, lim), cn = fm_minf(ty->cn * ms * sc, lim), a = ty->a * ms * sc * dep;
+    /* (every number and state a local through the loop: on the FM-1 a load or a store costs as much as a multiply,
+     * and the states through z cost jet 11 points of load) */
     const float lam = fm_clampf(ty->lam * (float)fbk * (1.0f / 80.0f), -0.97f, 0.97f), g = ty->wg, rr = ty->r;
+    const float adv = ty->adv, la = ty->llp, lb = 0.5f * (1.0f - la), ia = ty->ihp, ib = 0.5f * (1.0f + ia);
+    const float ha = ty->whp, hb = 0.5f * (1.0f + ha), wa = ty->wlp, wb = 0.5f * (1.0f - wa);
+    const int early = adv > 0.0f, hp_on = ha > -1.0f;
     union { float f; uint32_t u; } *pz = (void *)&z[1];   /* (the sweep's place: 2^32 a turn, as a float's bits. A float
                                                   * place lost a few % of jet's 12 s sweep to rounding) */
     uint32_t inc = (uint32_t)(0.03f * fm_exp2f(kn[2] * (8.06f / 127.0f)) * (4294967296.0f * INV_SR)), ph;
+    float fe, ix, iy, lx, ly, hlx, hly, hrx, hry, llx, lly, lrx, lry;
     int32_t w;
     a = fm_minf(a, fm_minf(cp, cn));                  /* (no tap past the newest) */
     if (cp + a > lim)
@@ -1335,66 +1324,70 @@ static __attribute__((noinline)) void efx_jet(int style, float *z, float *tag, i
         ph = (uint32_t)(f * 4294967040.0f);
         inc = (uint32_t)(bpm * (INV_SR / 15.0f) / bars * 4294967296.0f);
     }
+    fe = z[2], ix = z[3], iy = z[4], lx = z[5], ly = z[6], hlx = z[7], hly = z[8], hrx = z[9], hry = z[10];
+    llx = z[11], lly = z[12], lrx = z[13], lry = z[14];
     for (uint32_t i = 0; i < n; i++) {
         const float p = (float)ph * (1.0f / 4294967296.0f);
         const float tri = p < 0.25f ? 4.0f * p : p < 0.75f ? 2.0f - 4.0f * p : 4.0f * p - 4.0f;
         const float P = cp + a * tri, N = cn - a * tri;
-        float fb, u, vp, vn, yl, yr;
+        float fb, u, vp, vn, yl, yr, t;
         ph += inc;
-        if (ty->adv > 0.0f)
-            fb = z[2];                                /* (deep: read sooner, after the last write) */
+        if (early)
+            fb = fe;                                  /* (deep: read sooner, after the last write) */
         else {
             const float d = N - 1.0f;
             const int32_t k = (int32_t)d, b = w - 1 - k;
             const float f = d - (float)k, a0 = s16f(ln[b & msk]);
             fb = (a0 + f * (s16f(ln[(b - 1) & msk]) - a0)) * (1.0f / JET_IN);
         }
-        fb = jet_lp(ty->llp, fb, &z[5], &z[6]) * lam;
-        u = jet_hp(ty->ihp, 0.5f * (bl[i] + br[i]) + fb, &z[3], &z[4]);
+        t = lb * (fb + lx) + la * ly, lx = fb, ly = t;   /* (the loop's low-pass) */
+        fb = t * lam;
+        t = 0.5f * (bl[i] + br[i]) + fb;
+        u = ib * (t - ix) + ia * iy, ix = t, iy = u;  /* (the line's input high-pass) */
         ln[w & msk] = f16(u * JET_IN);
-        if (ty->adv > 0.0f) {
-            const float d = fm_maxf(N - 1.0f - ty->adv, 0.0f);
+        if (early) {
+            const float d = fm_maxf(N - 1.0f - adv, 0.0f);
             const int32_t k = (int32_t)d;
             const float f = d - (float)k, a0 = s16f(ln[(w - k) & msk]);
-            z[2] = (a0 + f * (s16f(ln[(w - k - 1) & msk]) - a0)) * (1.0f / JET_IN);
+            fe = (a0 + f * (s16f(ln[(w - k - 1) & msk]) - a0)) * (1.0f / JET_IN);
         }
         vp = jet_tap(ln, msk, w, P) * (1.0f / JET_IN);
         vn = jet_tap(ln, msk, w, N) * (1.0f / JET_IN);
         w = (w + 1) & msk;
         yl = vp - rr * vn, yr = vn - rr * vp;
-        if (ty->whp > -1.0f) {
-            yl = jet_hp(ty->whp, yl, &z[7], &z[8]);
-            yr = jet_hp(ty->whp, yr, &z[9], &z[10]);
+        if (hp_on) {
+            t = hb * (yl - hlx) + ha * hly, hlx = yl, hly = t, yl = t;
+            t = hb * (yr - hrx) + ha * hry, hrx = yr, hry = t, yr = t;
         }
-        yl = jet_lp(ty->wlp, yl, &z[11], &z[12]);
-        yr = jet_lp(ty->wlp, yr, &z[13], &z[14]);
+        t = wb * (yl + llx) + wa * lly, llx = yl, lly = t, yl = t;
+        t = wb * (yr + lrx) + wa * lry, lrx = yr, lry = t, yr = t;
         bl[i] += g * yl;
         br[i] += g * yr;
     }
-    for (int k = 2; k < 15; k++)
-        z[k] = fm_flush(z[k]);
+    z[2] = fm_flush(fe), z[3] = fm_flush(ix), z[4] = fm_flush(iy), z[5] = fm_flush(lx), z[6] = fm_flush(ly);
+    z[7] = fm_flush(hlx), z[8] = fm_flush(hly), z[9] = fm_flush(hrx), z[10] = fm_flush(hry);
+    z[11] = fm_flush(llx), z[12] = fm_flush(lly), z[13] = fm_flush(lrx), z[14] = fm_flush(lry);
     z[0] = (float)w;
     pz->u = ph;
 }
 
-/* the plate's lines (2026-12-15): a 14-bit value and a 2-bit exponent a word, so a tail fades to about -100 dB in the
- * same memory (it kept 12 bits, as 9W9: dead near -45 dB, grainy before). Exponent e: the value times 512 x 8^e, the
- * largest e that fits; up to 16 as before; under 2^-17 nothing (the line falls quiet: do_reverb's rest) */
-static const float PL_IN[4] = {512.0f, 4096.0f, 32768.0f, 262144.0f};
-static const float PL_OUT[4] = {1.0f / 512.0f, 1.0f / 4096.0f, 1.0f / 32768.0f, 1.0f / 262144.0f};
-static inline float pl_get(int16_t w) { return (float)(w >> 2) * PL_OUT[w & 3]; }
-/* e from the value's own binary exponent k (a in [2^k, 2^(k+1))): 0 from k 1, 1 for -2..0, 2 for -5..-3, 3 below; a table
- * over 3 - k (no branches); k under -17: nothing */
-static const uint8_t PL_E[21] = {0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3};
-static __attribute__((noinline)) int16_t pl_put(float v)   /* (out of line: inlined at its 12 writes, 1.5 KB of
-                                                             * flash the standard build does not have) */
+/* the plate's lines (2026-12-15): each word a half float of our own, the value's sign, 5 bits of exponent and the top
+ * 10 bits of its fraction, rounded, so a tail fades in the same memory (it kept 12 bits, as 9W9: grainy, then dead
+ * near -45 dB) to -102 dB, where it stops so the plate can rest; up to 16 as before. By bit operations alone: an
+ * exponent and scale a word (2026-12-15's first form) cost the plate 5 points of load more than this on the FM-1 */
+static inline float pl_get(int16_t w)
+{
+    const uint32_t h = (uint16_t)w;
+    union { uint32_t u; float f; } b = {(h & 0x8000u) << 16 | ((h >> 10 & 31u) + 100u) << 23 | (h & 0x3FFu) << 13};
+    return h ? b.f : 0.0f;
+}
+static inline int16_t pl_put(float v)
 {
     union { float f; uint32_t u; } b = {v};
-    const int32_t k = (int32_t)(b.u >> 23 & 0xFFu) - 127, j = 3 - k;
-    const int e = PL_E[j < 0 ? 0 : j > 20 ? 20 : j];
-    int32_t m = (int32_t)(v * PL_IN[e] + (v < 0.0f ? -0.5f : 0.5f));
-    m = m > 8191 ? 8191 : m < -8191 ? -8191 : m;
-    return k < -17 || !m ? 0 : (int16_t)(m * 4 | e);
+    const uint32_t r = (b.u & 0x7FFFFFFFu) + 0x1000u, e = r >> 23;   /* (rounded: a carry may reach the exponent) */
+    if (e < 110u)                                     /* (under 2^-17: nothing) */
+        return 0;
+    return (int16_t)(uint16_t)((b.u >> 16 & 0x8000u) | (e > 131u ? 0x7FFFu : ((e - 100u) << 10 | (r >> 13 & 0x3FFu))));
 }
 
 static void do_reverb(efx_reverb_t *f, const float *pc, const float *x, float *ol, float *orr, int m, int any, int lag)
