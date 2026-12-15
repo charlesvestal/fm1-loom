@@ -857,6 +857,7 @@ static int ftype_param(int trk, int page)
 static int is_fx(int t) { return t == AUX_FX1 || t == AUX_FX2; }
 static int cur_scene(void) { return seq.scene < NSCENE ? seq.scene : 0; }
 static int cur_pat(int t) { return is_seqt(t) ? seq.ppat[t] % NPATT : 0; }
+static int pat_none(int t) { return t >= 0 && t < NTRK && pats.scene[cur_scene()].pat[t] == PAT_NONE; }   /* ("-": no pattern) */
 static tpat_t *tpat(int t) { return &pats.pat[is_seqt(t) ? t : 0][cur_pat(t)]; }
 static int playing(void) { return seq.playing; }
 #define NCIN 4                                       /* the count-in's choices (proj.rsv[0]): off, 1 bar, 2 bars, on note */
@@ -2503,7 +2504,7 @@ static void page_knobs(knob_t *k)
                 *ce++ = '>';
                 num_s((uint32_t)seq.pcue[trk] + 1u, ce);
                 kv(&k[3], pn, c, seq.pcue[trk] + 1, NPATT);
-            } else if (pats.scene[cur_scene()].pat[trk] == PAT_NONE)
+            } else if (pat_none(trk))
                 kv(&k[3], pn, "-", 0, NPATT);     /* (no pattern: the track stopped) */
             else
                 kn(&k[3], pn, cur_pat(trk) + 1, NPATT);
@@ -2540,7 +2541,9 @@ static void page_knobs(knob_t *k)
             *ce++ = '>';
             num_s((uint32_t)seq.pcue[trk] + 1u, ce);
             kv(&k[0], "NEXT", c, seq.pcue[trk] + 1, NPATT);
-        } else
+        } else if (pat_none(trk))
+            kv(&k[0], "PATTERN", "-", 0, NPATT);
+        else
             kn(&k[0], "PATTERN", cur_pat(trk) + 1, NPATT);
         kn(&k[1], "PAT LEN", tp_len(tp), NSTEP);
         if (drum_held())
@@ -4866,7 +4869,7 @@ static void draw_arrange(void)
     }
     for (int tr = 0; tr < NSEQT; tr++) {
         int32_t y = 2 + tr * 10 + (tr >= NTRK ? 4 : 0);
-        const int none = tr < NTRK && pats.scene[cur_scene()].pat[tr] == PAT_NONE;
+        const int none = pat_none(tr);
         int muted = (seq.mute >> tr & 1u) || none, pt = seq.ppat[tr] % NPATT, len = tp_len(tpat(tr)), pos = eng_step[tr];
         uint16_t ink = muted ? K_FAINT : K_DIM;
         char nm[8];
@@ -5181,6 +5184,18 @@ static void draw_steps_as(void)
 {
     if (sel_trk() == AUX_WEAVE) {
         draw_weave_steps();
+        return;
+    }
+    if (pat_none(sel_trk())) {                   /* "-": no pattern in this scene, so no steps to show */
+        const uint32_t h = hash_u(hash_tag(0x58u), (uint32_t)sel_trk() | (uint32_t)cur_scene() << 4);
+        char t[48];
+        if (!begin_main(h))
+            return;
+        cv_text(12, LY(40, 30), &FONT_L, "No pattern", K_TEXT);
+        t[0] = 0;
+        s_cat(s_cat(t, TRACK_NAME[sel_trk()]), " stops in this scene. Turn KNOB 1 to give it one.");
+        wrap(12, LY(80, 76), 216, &FONT_XS, t, K_DIM);
+        main_blit();
         return;
     }
     {

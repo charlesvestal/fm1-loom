@@ -35,3 +35,18 @@ turn K4 -1
 expect spat2.2 256
 turn K4 1
 expect spat2.2 1
+# Steps with "-": no steps shown, a white key writes nothing, KNOB 1 up gives P1 and down "-" again
+turn K4 -1
+expect spat2.2 256
+tap SEQ
+wait 300
+expect page Steps
+listen
+tapkey w3
+wait 100
+said NO PATTERN
+expect spat2.2 256
+turn K1 1
+expect spat2.2 1
+turn K1 -1
+expect spat2.2 256

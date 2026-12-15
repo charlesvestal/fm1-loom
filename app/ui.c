@@ -2382,6 +2382,11 @@ static void key_down(int k)
     if (steps_page(p)) {                         /* Steps and Bar */
         if (!is_seqt(trk))
             return;
+        if (pat_none(trk) && (w >= 0 || (ui.btn >> B_SEQ & 1u) || ui.rec_armed || seq.rec)) {   /* "-": no steps to write */
+            ui.kmode[k] = KM_IDLE;
+            say_no("NO PATTERN", "turn KNOB 1");
+            return;
+        }
         if (p == P_STEPS && ui.chordmode && !is_drum(trk)) {   /* chord mode: a key writes the chord */
             int note = key_note(k);
             ui.kmode[k] = KM_STEPCHORD;
@@ -2955,6 +2960,7 @@ static void holds(void)
 /* -------------------------------------------------------------- knobs --- */
 static int cued_pat(int trk);
 static void pattern_pick(int trk, int p);
+static void pattern_step(int trk, int d);
 static void arrange_knob(int k, int32_t e)
 {
     int trk = sel_trk();
@@ -2978,25 +2984,8 @@ static void arrange_knob(int k, int32_t e)
         undo_keep();
         tpat(trk)->groove = (int8_t)clampi(tpat(trk)->groove + e, -99, 99);
         mark_dirty();
-    } else if (is_seqt(trk)) {                   /* the selected track's pattern in this scene (ALGORITHM picks the track);
-                                                  * below P1 on tracks 1..8, "-": none, the track stopped from the next bar */
-        uint8_t *sp = &pats.scene[cur_scene()].pat[trk];
-        const int now = *sp == PAT_NONE ? -1 : cued_pat(trk), to = clampi(now + (e > 0 ? 1 : -1), trk < NTRK ? -1 : 0, NPATT - 1);
-        if (to == now)
-            return;
-        undo_arr();
-        if (to < 0) {
-            *sp = PAT_NONE;
-            seq.pcue[trk] = 0xFF;
-            mark_dirty();
-        } else if (now < 0) {
-            *sp = (uint8_t)to;                   /* (out of "-": that pattern from step 1 at the next bar) */
-            if (to != cur_pat(trk))
-                seq_cue_pattern(&seq, trk, to);
-            mark_dirty();
-        } else
-            pattern_pick(trk, to);
-    }
+    } else if (is_seqt(trk))                     /* the selected track's pattern in this scene (ALGORITHM picks the track) */
+        pattern_step(trk, e > 0 ? 1 : -1);
 }
 static void song_knob(int k, int32_t e)
 {
@@ -3024,6 +3013,30 @@ static void song_knob(int k, int32_t e)
 static int cued_pat(int trk)                     /* the pattern cued to come next, or the one playing */
 {
     return playing() && seq.pcue[trk] < NPATT ? seq.pcue[trk] : cur_pat(trk);
+}
+/* the track's pattern in this scene d on (Arrange's KNOB 4, Steps' KNOB 1); below P1 on tracks 1..8 "-": none, the track
+ * stopped from the next bar, and out of it that pattern from step 1 */
+static void pattern_step(int trk, int d)
+{
+    uint8_t *sp = &pats.scene[cur_scene()].pat[trk];
+    const int now = pat_none(trk) ? -1 : cued_pat(trk), to = clampi(now + d, trk < NTRK ? -1 : 0, NPATT - 1);
+    if (to == now)
+        return;
+    if (to >= 0 && now >= 0) {
+        pattern_pick(trk, to);
+        return;
+    }
+    undo_arr();
+    *sp = (uint8_t)(to < 0 ? PAT_NONE : to);
+    seq.pcue[trk] = 0xFF;
+    if (to >= 0 && to != cur_pat(trk))
+        seq_cue_pattern(&seq, trk, to);
+    ui.bar = 0;
+    {
+        char pn[4] = {'P', (char)('1' + (to < 0 ? 0 : to)), 0, 0};
+        say("PATTERN", to < 0 ? "none" : pn);
+    }
+    mark_dirty();
 }
 static void pattern_pick(int trk, int p)
 {
@@ -3096,9 +3109,14 @@ static void steps_knob(int k, int32_t e)
     if (!is_seqt(trk))
         return;
     if (k == 0) {
-        pattern_pick(trk, cued_pat(trk) + (int)e);
+        if (pat_none(trk) || cued_pat(trk) + (int)e < 0)
+            pattern_step(trk, e > 0 ? 1 : -1);   /* (into or out of "-") */
+        else
+            pattern_pick(trk, cued_pat(trk) + (int)e);
         return;
     }
+    if (pat_none(trk))                           /* (no pattern: nothing else to set) */
+        return;
     undo_keep();
     if (k == 1) {
         tp_len_set(tp, len_turn(tp_len(tp), e));
