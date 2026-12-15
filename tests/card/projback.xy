@@ -1,0 +1,37 @@
+# the open project's copy on the card (app/lproj.c lp_copy): written after a save, once nothing plays; with the flash's
+# projects gone (an install of the standard build and back erases them) the card's newest opens at power-on
+sd build/gen/card.img
+cardin
+projnew
+bpm 107
+wait 20
+tap PLAY
+wait 200
+projsave 1
+wait 300
+# saved while playing: in the flash, not yet on the card
+expect projat 1 1
+tap PLAY
+wait 300
+expect projat 1 3
+# another change, saved again: the copy follows
+bpm 111
+wait 20
+projsave 1
+wait 300
+projwipe
+expect projat 1 2
+reboot
+wait 1500
+expect tempo 111
+expect projat 1 3
+# changed since power-on: a card that comes later leaves it alone
+projwipe
+reboot
+cardout
+wait 300
+bpm 99
+wait 300
+cardin
+wait 1500
+expect tempo 99

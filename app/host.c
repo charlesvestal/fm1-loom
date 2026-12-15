@@ -2909,6 +2909,14 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             host_die("upgrade9: not saved", a);
         printf("upgrade9: slot %d made format %u (%d lanes)\n", slot + 1, PROJ_FORMAT, nl);
     }
+#if LOOM_CARD
+    else if (!strcmp(cmd, "projwipe")) {           /* projwipe: every project's objects gone from the flash, as an install
+                                                    * of the standard build and back leaves it (its data erased) */
+        for (int s = 0; s < NPROJ; s++)
+            for (int k = PROJ_NOBJ - 1; k >= 0; k--)
+                loom_store_save(OBJ_PROJ(s, k), io_buf, 0);
+    }
+#endif
     else if (!strcmp(cmd, "storesave") || !strcmp(cmd, "storeload")) {   /* storesave FILE / storeload FILE: the
                                                      * simulated flash's store objects to a file and back (an old
                                                      * build's projects, for the migrations' tests) */

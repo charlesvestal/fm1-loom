@@ -73,7 +73,8 @@ enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPROJ * PROJ_NOB
  * 0x97000..0x9EFFF is the card build's code (back up first: the installer asks) */
 #define LOOM_CARD 1
 #define APP_BACKUP_ELSEWHERE                     /* backup and restore: the projects not open are files on the card (lproj.c) */
-void lproj_mount(void);                          /* the card read: its projects (lproj.c) */
+int lproj_mount(void);                           /* the card read: its projects (lproj.c); 1: the flash holds none, the card one */
+void lproj_tick(int busy);                       /* the main loop: the open project's copy to the card, when not busy */
 void lproj_gone(void);                           /* the card gone: its projects out of reach */
 #define DRIVE_USB 1u                             /* proj.rsv[9]: CARD is a USB drive (fm1.toml usb_drive: the FM-1's own
                                                   * setting, project.c DEV_BITS9; rsv[3] is full); the port a host */

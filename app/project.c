@@ -1349,8 +1349,10 @@ int project_save(int slot)
     proj.scene = seq.scene;
 #if LOOM_CARD
     const int rc = project_write(slot);
-    if (rc == 0)
+    if (rc == 0) {
         lcard_saved(slot);                         /* (which files its samples are: a table on the card) */
+        lproj_saved(slot);                         /* (and a copy of it there, soon: lproj.c) */
+    }                         /* (which files its samples are: a table on the card) */
     return rc;
 #else
     return project_write(slot);
@@ -1445,7 +1447,12 @@ int project_touch(int slot)                       /* (only the settings change: 
         return project_write(slot) == 0 ? 0 : -1;
     count_next();
     n = settings_pack();
-    return n < 0 || save_buf(OBJ_PROJ(slot, 0), (uint32_t)n) < 0 ? -1 : 0;
+    if (n < 0 || save_buf(OBJ_PROJ(slot, 0), (uint32_t)n) < 0)
+        return -1;
+#if LOOM_CARD
+    lproj_saved(slot);
+#endif
+    return 0;
 }
 
 #ifdef PLAT_HOST

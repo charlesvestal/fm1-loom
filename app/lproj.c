@@ -105,6 +105,34 @@ static int lp_out(int slot)
             return -1;
     return 0;
 }
+/* the open project copied to the card too, after each save (2026-12-15: it lived in the flash alone, so an install of
+ * the standard build and back, which erases the other build's data, lost it; the card kept an older copy). Not while a
+ * card sample streams or the song plays (lproj_tick): the card's bus is theirs. The copy is checked as lp_out's */
+static uint8_t lp_due;                                /* slot + 1 saved and not yet copied; 0 none */
+static int lp_copy(int slot)
+{
+    for (int k = 0; k < PROJ_NOBJ; k++) {
+        int n = plat_store_load(OBJ_PROJ(slot, k), io_buf, PLAT_STORE_MAX);
+        if (n < 0)
+            n = 0;
+        const uint32_t c = crc32_of(io_buf, (uint32_t)n);
+        if (lp_file_save(slot, k, io_buf, (uint32_t)n, 0))
+            return -1;
+        if (n && (lp_file_load(slot, k, io_buf, PLAT_STORE_MAX, 0) != n || crc32_of(io_buf, (uint32_t)n) != c))
+            return -1;
+    }
+    return 0;
+}
+static void lproj_saved(int slot) { lp_due = (uint8_t)(slot + 1); }
+void lproj_tick(int busy)                             /* the main loop: a copy due, now, unless the card is busy */
+{
+    const int s = lp_due - 1;
+    if (!lp_due || busy || !lp_card)
+        return;
+    if (s < NPROJ && lp_in_flash(s) && lp_copy(s))
+        return;                                       /* (tried again on the next pass) */
+    lp_due = 0;
+}
 /* the slot from the card to the flash (its files stay: lp_out writes them all again) */
 static int lp_in(int slot)
 {
@@ -186,7 +214,7 @@ void lproj_gone(void)
 }
 /* the card read (app_ui_init): a restore's staged projects settled, then any project the flash holds but the open one
  * moved to the card */
-void lproj_mount(void)
+int lproj_mount(void)
 {
     int any = 0;
     lp_card = 1;
@@ -197,6 +225,9 @@ void lproj_mount(void)
     lp_staged(!any);                                  /* (a committed restore erased the flash's: its projects current) */
     lp_settle(proj_slot);
     slot_known = 0;
+    for (int s = 0; s < NPROJ && !any; s++)           /* none in the flash, one on the card: app.c opens the newest */
+        any = lp_file_load(s, 0, io_buf, 4, 0) == 4 ? 2 : 0;
+    return any == 2;
 }
 
 /* backup and restore (fm1-base backup.c, APP_BACKUP_ELSEWHERE): a project not in the flash is its files */

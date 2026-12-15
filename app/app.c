@@ -73,6 +73,9 @@ static void res_load(void)
 }
 
 /* ---- the contract */
+#if LOOM_CARD
+static uint8_t boot_none;                           /* the flash had no project at power-on (card_up) */
+#endif
 void app_init(void)
 {
 #ifndef PLAT_HOST
@@ -106,6 +109,9 @@ void app_init(void)
     d909_res_get = res_samples;                     /* the 909 cymbals' samples: the resource region (fm1.toml) */
 #endif
     project_load(project_last_slot());              /* the slot used last; defaults when nothing (or another format) is saved */
+#if LOOM_CARD
+    boot_none = !project_exists(proj_slot);         /* (nothing in the flash: the card may have it, card_up) */
+#endif
     presets_load();
     engine_init(&pats, proj_par);
     project_apply();
@@ -168,7 +174,15 @@ static void card_up(void)                           /* the card (or the USB driv
         plat_sd_cache(efx_pool[lent], CARD_CACHE_NB * sizeof efx_pool[0]);
     if (plat_sd_start() == 0)                       /* the card: the slots' files (main loop from here: docs/SD.md) */
     {
-        lproj_mount();                              /* (the projects not open: on the card, lproj.c) */
+        if (lproj_mount() && boot_none && !ui_dirty()) {   /* the flash held no project (an install of the other build
+                                                     * erases its data), the card does: the one saved last, as at
+                                                     * power-on, while nothing has been changed since */
+            engine_transport(0);
+            engine_panic();
+            project_load(project_last_slot());
+            after_load();
+        }
+        boot_none = 0;
         cse_check();
         clib_scan();
         lcard_boot();                               /* (the project's samples: its table) */
@@ -682,6 +696,7 @@ void app_frame(void)
         redraw_due = 0;
         ui_redraw();
     }
+    lproj_tick(seq.playing || card_streaming());    /* (the open project's copy on the card, after a save) */
 #endif
     plat_usb_audio_full(proj.usb_full != 0);        /* Setup's USB AUDIO: follows the knob, full, or stereo (full,
                                                      * the master alone) */
