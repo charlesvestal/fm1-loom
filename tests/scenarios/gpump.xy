@@ -1,0 +1,35 @@
+# the shared LFO's pump (GLO > LFO, KNOB 1 "pump"): it ducks the tracks it moves on its source's hits, as a track's
+# pump; KNOB 2 source (kick at first), 3 depth, 4 release; out of pump the knobs are a shape's again
+wait 200
+master 0
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+tap GLO
+turn SELECT 7
+expect page LFO
+turn K1 7
+wait 40
+expect par9.ltype 7
+expect par9.lspeed 11
+tapkey b2
+turn K4 80
+wait 40
+expect par9.ldest 127
+listen
+turn K3 1
+wait 60
+said amount 51%
+shot glfo_pump.png
+tap PLAY
+wait 1200
+expect glfo <-30
+tap PLAY
+turn K4 -127
+wait 400
+expect glfo >-2
+turn K1 -1
+wait 40
+expect par9.ltype 6
+expect par9.ldest 0

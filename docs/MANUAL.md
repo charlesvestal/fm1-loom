@@ -1459,13 +1459,15 @@ The FM-1's own settings are in SETTINGS, at the top of every GLO page's **SEL** 
 
 The **LFO** page comes after Master out, and it holds the shared LFO. The project has one, and it moves the tracks you choose. Use it to open the filters of a few tracks together in one sweep, or to make a one-bar loop breathe across a 16-bar section.
 
-- **KNOB 1** sets the shape: off, sine, triangle, saw up, saw down, square or random.
+- **KNOB 1** sets the shape: off, sine, triangle, saw up, saw down, square, random or pump.
 - **KNOB 2** sets the rate, from 16 bars to a sixteenth in time with the tempo, or 0.02 to 10 Hz free.
 - **KNOB 3** sets how much, in either direction.
 - **KNOB 4** sets what it moves: cutoff, resonance, pitch (up to 12 semitones), pan, volume, the FX I or FX II
   send, or Insert 1's first knob ("insert 1").
 
 Press black keys 1 to 8 to choose the tracks it moves, and their keys light up. The LFO starts again from the beginning when you press **PLAY**, so a long sweep lines up with the bars. On a kit, it moves every sound or just one. Press white keys 1 to 11 to choose one sound, such as a hat's pitch or the snare's send, and press white key 12 to go back to every sound. The "insert 1" destination always moves the whole kit's Insert 1.
+
+Choose **pump** to duck the tracks you choose, as a track LFO's pump does, but for several tracks at once. Use it to duck a pad and a bass under the kick and leave a drum loop alone. With pump, **KNOB 2** sets the source (kicks at first, or a track, the metronome), **KNOB 3** how much it ducks and **KNOB 4** how fast the sound comes back. A pump always ducks the volume. On a kit, press a white key to duck just one sound, such as the hats.
 
 **Master FX** puts one effect on the whole mix, after the EQ and before the compressor. You can choose any effect from the list the inserts and FX I and FX II use. For details, see [Master FX](#master-fx).
 

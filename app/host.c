@@ -510,6 +510,8 @@ int app_expect(const char *what, int *got)
         *got = seq.playing;
     else if (!strcmp(what, "degree"))               /* the conductor's chord: its degree */
         *got = (int8_t)seq.brain_deg;
+    else if (!strcmp(what, "glfo"))                 /* the shared LFO now, -100..100 (a pump: -depth at a hit) */
+        *got = (int)(engine_glfo_now() * 100.0f);
     else if (!strcmp(what, "sounding")) {           /* the selected track's lowest note on, as MIDI out has it (0: none) */
         const int trk = sel_trk();
         *got = 0;

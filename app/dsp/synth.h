@@ -333,8 +333,15 @@ enum { LT_OFF, LT_WAVE, LT_WOBBLE, LT_DRIFT, LT_PUMP, NLT };
  * the destination's range), TP_LDEST the destination (GD_*), TP_LX / TP_LX2 the tracks it moves (T1-T4, T5-T8: a bit
  * each), TP_P1 a kit's sound it moves (0 every one, 1..11 that key: engine.c glfo_kits). It restarts when the
  * transport starts. */
-enum { GS_SINE, GS_TRI, GS_UP, GS_DOWN, GS_SQUARE, GS_RANDOM, NGS };
+enum { GS_SINE, GS_TRI, GS_UP, GS_DOWN, GS_SQUARE, GS_RANDOM, GS_PUMP, NGS };   /* GS_PUMP (2026-12-15): it ducks the
+                                                  * tracks it moves on its source's hits, as a track's pump does:
+                                                  * TP_LSPEED the source (DUCK_*), TP_LAMT the depth (0..127), TP_LDEST
+                                                  * the release (as the track pump's); the volume its destination */
 enum { GD_CUT, GD_RES, GD_PITCH, GD_PAN, GD_VOL, GD_SEND1, GD_SEND2, GD_CHAR, NGD };
+static inline int glfo_dest(const uint8_t *g)     /* the shared LFO's destination: a pump's is the volume */
+{
+    return g[TP_LTYPE] == 1 + GS_PUMP ? GD_VOL : g[TP_LDEST] % NGD;
+}
 #define GL_SYNC_N 9
 #define TP_BSNAP TP_X1                           /* the conductor's SNAP (Engine's knob 4): 1 = a diatonic
                                                   * follower's notes go into the scale at degree 0 too; 0 (the

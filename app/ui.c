@@ -3200,12 +3200,28 @@ static void bar_knob(int k, int32_t e)
 static void glfo_knob(int k, int32_t e)          /* the shared LFO's knobs (synth.h: the conductor's LFO slots) */
 {
     static const uint8_t P[4] = {TP_LTYPE, TP_LSPEED, TP_LAMT, TP_LDEST};
-    static const uint8_t HI[4] = {NGS, 127, 127, NGD - 1};
     const uint8_t *g = proj.trk[AUX_BRAIN].par;
-    int d = k == 1 || k == 2 ? (int)e : (e > 0 ? 1 : -1);   /* (e: knob() accelerated it) */
+    const int pump = g[TP_LTYPE] == 1 + GS_PUMP;  /* (a pump: source, depth, release) */
+    const uint8_t hi[4] = {NGS, pump ? DUCK_KICK : 127, 127, pump ? 127 : NGD - 1};
+    int d = k == 1 || k == 2 || (pump && k == 3) ? (int)e : (e > 0 ? 1 : -1);   /* (e: knob() accelerated it) */
     if (k < 0 || k > 3)
         return;
-    set_tp(AUX_BRAIN, P[k], clampi(g[P[k]] + d, 0, HI[k]));
+    if (pump && k == 1)
+        d = e > 0 ? 1 : -1;
+    if (k == 0 && (g[TP_LTYPE] + d == 1 + GS_PUMP || pump)) {   /* into a pump, or out: the knobs' values for it */
+        set_tp(AUX_BRAIN, TP_LTYPE, clampi(g[TP_LTYPE] + d, 0, NGS));
+        if (g[TP_LTYPE] == 1 + GS_PUMP) {
+            set_tp(AUX_BRAIN, TP_LSPEED, DUCK_KICK);
+            set_tp(AUX_BRAIN, TP_LAMT, 64);
+            set_tp(AUX_BRAIN, TP_LDEST, 76);
+        } else if (pump) {
+            set_tp(AUX_BRAIN, TP_LSPEED, 4);
+            set_tp(AUX_BRAIN, TP_LAMT, 64);
+            set_tp(AUX_BRAIN, TP_LDEST, GD_CUT);
+        }
+        return;
+    }
+    set_tp(AUX_BRAIN, P[k], clampi(g[P[k]] + d, 0, hi[k]));
 }
 /* a master value set by hand: its undo step, the engine, its CC (fx.h MS_*) */
 static void master_to(int m, int v)

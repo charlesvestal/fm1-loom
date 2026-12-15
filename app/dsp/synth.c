@@ -296,7 +296,8 @@ struct synth {
     trk_t t[NTRK];
     voice_t v[NVOICE];
     float goff[NCK];                  /* the shared LFO's offset at each chunk of the block (knob units, +-127) */
-    float g_ph, g_sh, g_now;          /* its phase, its random value, its value at the block's end (-1..1) */
+    float g_ph, g_sh, g_now;          /* its phase, its random value, its value at the block's end (-1..1); a pump
+                                       * (GS_PUMP) has neither: g_ph its hit's hold (s), g_sh its duck (1 at a hit) */
     uint32_t g_rng;                   /* (its random steps' generator)*/
     uint8_t grp[NVOICE];              /* this block: a voice on its track's bus, its track + 1 (bus_prepare; 0: on its own) */
     int8_t lead[NTRK];                /* each track's bus's first voice this block, which renders them all (-1 none) */
@@ -4410,6 +4411,8 @@ int synth_voice_cost(const synth_t *s, int vi)
 void synth_duck_trigger(synth_t *s, int src)
 {
     int i;
+    if (s->par[SY_GLFO_TRK][TP_LTYPE] == 1 + GS_PUMP && s->par[SY_GLFO_TRK][TP_LSPEED] == src)
+        s->g_sh = 1.0f, s->g_ph = 0.01f;         /* (the shared LFO's pump: its duck, held 10 ms) */
     for (i = 0; i < NTRK; i++)
         if (P(s, i, TP_LTYPE) == LT_PUMP && P(s, i, TP_LSPEED) == src) {
             s->t[i].duck = 1.0f;
@@ -4518,6 +4521,22 @@ static void glfo_prepare(synth_t *s)
         s->g_now = 0.0f;
         return;
     }
+    if (type == 1 + GS_PUMP) {                    /* a pump: its duck on the tracks' volume (voice_chunk's GD_VOL:
+                                                  * 1 + goff / 127 a gain), down by the depth at a hit */
+        const float rel = fm_expf(-6.9f * CHUNK_S / env_seconds((float)g[TP_LDEST] * (1.0f / 127.0f)));
+        const float depth = (float)g[TP_LAMT] * (1.0f / 127.0f);
+        for (k = 0; k < s->nck; k++) {
+            if (s->g_ph > 0.0f)
+                s->g_ph -= CHUNK_S;
+            else
+                s->g_sh = fm_flush(s->g_sh * rel);
+            s->g_now = -depth * s->g_sh;
+            s->goff[k] = s->g_now * 127.0f;
+        }
+        return;
+    }
+    if (!(s->g_ph >= 0.0f && s->g_ph < 1.0f))   /* (after a pump: its hold left behind) */
+        s->g_ph = 0.0f;
     dph = glfo_hz(g[TP_LSPEED], s->bpm) * CHUNK_S;
     amt = fm_clampf(((float)g[TP_LAMT] - 64.0f) * (127.0f / 63.0f), -127.0f, 127.0f);
     for (k = 0; k < s->nck; k++) {
@@ -4543,7 +4562,7 @@ static void mod_publish(const synth_t *s, const voice_t *v, int trk)
     volatile synth_mod_t *m = &synth_mod;
     const trk_t *t = &s->t[trk];
     const uint8_t *gp = s->par[SY_GLFO_TRK];
-    int gd = ((gp[TP_LX] & 15) | (gp[TP_LX2] & 15) << 4) >> trk & 1 ? gp[TP_LDEST] % NGD : -1;
+    int gd = ((gp[TP_LX] & 15) | (gp[TP_LX2] & 15) << 4) >> trk & 1 ? glfo_dest(gp) : -1;
     float lenv = 1.0f, lo, cut;
     m->ast = m->fst = m->mst[0] = m->mst[1] = 0;
     m->mp[0] = m->mp[1] = -1;
@@ -4917,7 +4936,7 @@ static void voice_chunk(synth_t *s, voice_t *v)
     const uint8_t *gp = s->par[SY_GLFO_TRK];
     const int groute = (gp[TP_LX] & 15) | (gp[TP_LX2] & 15) << 4;
     const float g = groute >> trk & 1 ? s->goff[k] : 0.0f;   /* the shared LFO on this track (synth.h GD_*) */
-    const int gd = g != 0.0f ? gp[TP_LDEST] % NGD : -1;
+    const int gd = g != 0.0f ? glfo_dest(gp) : -1;
     v->ck = (uint8_t)(v->ck + 1);
     v->nchunk = (uint8_t)(v->nchunk + 1);
     if (!v_sounding(v))
@@ -5956,7 +5975,7 @@ static void bus_prepare(synth_t *s, uint32_t n)
         const int dest = t->ldest,
                   vr = kit ? 0 : ef0 == EF_RING ? 1 : ef1 == EF_RING ? 2 : 0;
         float off = t->loff[last], g = groute >> i & 1 ? s->goff[last] : 0.0f, vol, lev, ct = 0.0f;
-        int gd = g != 0.0f ? gp[TP_LDEST] % NGD : -1;
+        int gd = g != 0.0f ? glfo_dest(gp) : -1;
         s->lead[i] = -1;
         t->nbus = t->nins = t->wowon = 0;
         for (int q = 0; q < 2; q++) {            /* (a kit's knobs as the engine has them: its LFOs write them) */

@@ -2003,14 +2003,15 @@ static void glfo_kits(void)
 {
     const uint8_t *g = epar[AUX_BRAIN];
     static const uint8_t DPD[NGD] = {DP_CUT, DP_RES, 0xFF, DP_PAN, DP_VOLUME, DP_SEND1, DP_SEND2, 0xFF};
-    int route = (g[TP_LX] & 15) | (g[TP_LX2] & 15) << 4, dest = g[TP_LDEST] % NGD, snd = g[TP_P1];
+    int route = (g[TP_LX] & 15) | (g[TP_LX2] & 15) << 4, dest = glfo_dest(g), snd = g[TP_P1];
     int on = g[TP_LTYPE] != 0 && g[TP_LTYPE] <= NGS;
     static uint8_t held;                                  /* (a knob may still be the LFO's: one to let go of) */
     float off;
     if (!on && !held)
         return;                                           /* (off, and nothing to put back: 96 slots not looked through) */
     held = (uint8_t)on;
-    off = synth_glfo_now(SY) * fm_clampf(((float)g[TP_LAMT] - 64.0f) * (127.0f / 63.0f), -127.0f, 127.0f);
+    off = synth_glfo_now(SY) * (g[TP_LTYPE] == 1 + GS_PUMP ? 127.0f    /* (a pump's value is its duck, -depth..0) */
+                                : fm_clampf(((float)g[TP_LAMT] - 64.0f) * (127.0f / 63.0f), -127.0f, 127.0f));
     for (int t = 0; t < NTRK; t++)
         for (int k = 0; k <= NDRUM; k++) {
             int want = -1;
@@ -2043,7 +2044,7 @@ static int glfo_kit_semis(int trk, int sound)            /* the shared LFO on a 
     const uint8_t *g = epar[AUX_BRAIN];
     int route = (g[TP_LX] & 15) | (g[TP_LX2] & 15) << 4, snd = g[TP_P1];
     float off;
-    if (!g[TP_LTYPE] || g[TP_LTYPE] > NGS || g[TP_LDEST] % NGD != GD_PITCH || !(route >> trk & 1) ||
+    if (!g[TP_LTYPE] || g[TP_LTYPE] > NGS || glfo_dest(g) != GD_PITCH || !(route >> trk & 1) ||
         (snd && snd != sound + 1))
         return 0;
     off = synth_glfo_now(SY) * fm_clampf(((float)g[TP_LAMT] - 64.0f) * (127.0f / 63.0f), -127.0f, 127.0f);

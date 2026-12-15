@@ -125,7 +125,7 @@ static const char *const PAGE_NAME[NPAGES] = {"Arrange", "Song", "Steps", "Feel"
                                               "Voices", "Debug", "Lanes"};
 static char *s_cat(char *b, const char *s);
 static char *num_s(uint32_t v, char *b);
-static const char *const GLFO_SHAPE[NGS + 1] = {"off", "sine", "triangle", "saw up", "saw down", "square", "random"};
+static const char *const GLFO_SHAPE[NGS + 1] = {"off", "sine", "triangle", "saw up", "saw down", "square", "random", "pump"};
 static const char *const GLFO_DEST[NGD] = {"cutoff", "reso", "pitch", "pan", "volume", "FX I", "FX II", "insert 1"};
 static void glfo_rate_text(int v, char *t)       /* synth.c glfo_hz: 16 bars .. 1/16 synced, then 0.02 .. 10 Hz */
 {
@@ -2699,6 +2699,14 @@ static void page_knobs(knob_t *k)
         static char rt[12];
         glfo_rate_text(g[TP_LSPEED], rt);
         kname(&k[0], "SHAPE", GLFO_SHAPE, g[TP_LTYPE] % (NGS + 1), NGS + 1);
+        if (g[TP_LTYPE] == 1 + GS_PUMP) {            /* a pump: its source, depth, release (as a track's pump) */
+            static uint8_t pp[NTP];                  /* (a track's pump, for its knobs' texts: release in TP_LX) */
+            pp[TP_LTYPE] = LT_PUMP;
+            kpar_val(&k[1], pp, TP_LSPEED, g[TP_LSPEED] > DUCK_KICK ? DUCK_KICK : g[TP_LSPEED]);
+            kpar_val(&k[2], pp, TP_LAMT, g[TP_LAMT]);
+            kpar_val(&k[3], pp, TP_LX, g[TP_LDEST]);
+            break;
+        }
         kv(&k[1], "RATE", rt, g[TP_LSPEED], 127);
         kn(&k[2], "AMOUNT", (int)g[TP_LAMT] - 64, 0);
         kname(&k[3], "TARGET", GLFO_DEST, g[TP_LDEST] % NGD, NGD);
@@ -8395,12 +8403,16 @@ static void draw_glfo(void)
             case GS_DOWN: v = 1.0f - 2.0f * ph; break;
             case GS_SQUARE: v = ph < 0.5f ? 1.0f : -1.0f; break;
             case GS_RANDOM: v = (float)((i / 13 * 5 + 3) % 7 - 3) / 3.0f; break;
+            case GS_PUMP: v = ph < 0.03f ? -1.0f : -fm_expf((0.03f - ph) * 5.0f); break;   /* (a duck, coming back) */
             default: v = fm_sin_turns(ph); break;
             }
             pen_to(&pn, (float)x0 + ph * (float)w, (float)cy - v * (float)(24 - up / 4), K_NOW);
         }
         cv_round(x0 + w + 4, cy - now - 3, 6, 6, 3, K_TEXT);   /* (where it is now, at the right) */
-        s_cat(s_cat(t, "moves "), GLFO_DEST[g[TP_LDEST] % NGD]);
+        if (sh - 1 == GS_PUMP)
+            s_cat(t, "ducks the volume");
+        else
+            s_cat(s_cat(t, "moves "), GLFO_DEST[g[TP_LDEST] % NGD]);
         cv_text(16, 72 - up, F_CAP, t, K_DIM);
         {                                         /* (on a kit: the sound it moves) */
             int ks = g[TP_P1];
