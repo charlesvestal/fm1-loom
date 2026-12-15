@@ -1281,6 +1281,14 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             host_fails++;
         } else
             printf("  ok pool %s %s == 0x%03x\n", t, pt, got);
+    } else if (!strcmp(what, "euc")) {             /* expect euc T PAT E FIELD VALUE: Euclid's entry E (from 1), FIELD 0 pulses,
+                                                     * 1 length, 2 rotate, 3 velocity, 4 the note; none: 0 */
+        int t = 0, pt = 0, e = 0, f = 0, want = 0;
+        sscanf(plat_host_line, "%*s %*s %d %d %d %d %d", &t, &pt, &e, &f, &want);
+        const int v = lane_val(pats.lane, NLANE, t - 1, pt - 1, LANE_EUC, f == 4 ? EU_NOTE : EU_AT(e - 1) + f);
+        host_fails += (v == LOCK_NONE ? 0 : v) != want;
+        printf("%s euc %d %d %d %d: %d (want %d)\n", (v == LOCK_NONE ? 0 : v) == want ? "  ok" : "FAIL", t, pt, e, f,
+               v == LOCK_NONE ? 0 : v, want);
     } else if (!strcmp(what, "lane")) {            /* expect lane T PAT PARAM N: the steps a lock / motion lane holds */
         char t[16] = {0}, pt[16] = {0}, pn[24] = {0}, nv[16] = {0};
         int ln, got = 0;
@@ -2119,6 +2127,15 @@ static int song_cmd(const char *cmd)
                 if (vel > st->vel)
                     st->vel = (uint8_t)vel;
             }
+    } else if (!strcmp(cmd, "euc")) {               /* euc T PAT E PULSES LEN ROT VEL [NOTE]: Euclid's entry E (a kit's
+                                                     * sound 1..11, a synth track's 1) on pattern PAT (pattern.h LANE_EUC) */
+        const int t = atoi(w[1]) - 1, pt = atoi(w[2]) - 1, e = atoi(w[3]) - 1;
+        if (n < 8 || t < 0 || t >= NSEQT || pt < 0 || pt >= NPATT || e < 0 || e >= NDRUM)
+            host_die("euc T PAT E PULSES LEN ROT VEL [NOTE]", "");
+        for (int k = 0; k < 4; k++)
+            step_val_put(t, pt, LANE_EUC, EU_AT(e) + k, atoi(w[4 + k]) ? atoi(w[4 + k]) : LOCK_NONE);
+        if (n > 8)
+            step_val_put(t, pt, LANE_EUC, EU_NOTE, atoi(w[8]));
     } else if (!strcmp(cmd, "notes")) {             /* notes T PAT S LEN VEL N1 [N2 [N3 [N4]]] */
         tpat_t *tp = pat_or_die(w[1], w[2]);
         step_t *st = step_or_die(tp, w[3]);

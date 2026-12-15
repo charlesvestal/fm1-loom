@@ -171,7 +171,27 @@ static inline int lane_is_hit(unsigned param) { return param >= LANE_HIT0 && par
                                                * after (1..254; none: the pattern's), one lane for the whole pattern. A
                                                * firmware before 2026-12-13 drops it when it loads the project */
 #define DLEN_MAX 254
-static inline int lane_is_pool(unsigned param) { return param == LANE_POOL || param == LANE_DLEN; }   /* (no steps' values) */
+/* a pattern's Euclid (SEQ's Euclid page, 2026-12-15): hits of its own, spread evenly, played with the steps (seq.c
+ * eu_at), never written into them; one lane for the whole pattern. A kit's: EU_AT(k) for sound k + 1, a synth track's
+ * EU_AT(0), its note at EU_NOTE. Each: pulses (0 or none: off), length (none: the pattern's loop, the hits by its
+ * place; else its own, 1..EU_MAX, counted as a drum length is), rotate, velocity (none: 100). A firmware before it
+ * drops the lane when it loads the project */
+#define LANE_EUC 0xFFFAu
+#define EU_AT(k) ((k) * 4)
+enum { EU_PULSES, EU_LEN, EU_ROT, EU_VEL };
+#define EU_NOTE (EU_AT(NDRUM))
+#define EU_MAX 64
+/* hit i (0..n-1) of k pulses over n steps, turned rot to the right: the pulses as evenly as they go, the first on 0 */
+static inline int eu_hit(int k, int n, int rot, int i)
+{
+    if (k <= 0 || n <= 0)
+        return 0;
+    if (k > n)
+        k = n;
+    i = ((i - rot) % n + n) % n;
+    return i * k % n < k;
+}
+static inline int lane_is_pool(unsigned param) { return param == LANE_POOL || param == LANE_DLEN || param == LANE_EUC; }   /* (no steps' values) */
 static inline int lane_is_note(unsigned param)   /* a lane of notes, not locks (project keeps these) */
 {
     return lane_is_step_note(param) || lane_is_pool(param);

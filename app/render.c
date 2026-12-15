@@ -87,6 +87,20 @@ static rm_ev_t rm_ev[SONG_BARS * 2 * METER_MAX * NDRUM];    /* a song slot of a 
 /* track t's notes in song slot k (of the song render_song left): how many, in rm_ev. As the sequencer: a track starts
  * its pattern's loop again when a slot gives it another pattern, else it carries on; muted tracks and kit sounds are
  * silent meanwhile */
+/* Euclid's entry e (pattern.h LANE_EUC) hits the j-th step since the pattern started (q0: its place, f the loop's start,
+ * span its length): its velocity, 0 none. As seq.c eu_on: its own length counts the steps, else the place */
+static int rm_eu(int t, int pat, int e, uint32_t j, int q0, int f, int span)
+{
+    const int k = lane_val(pats.lane, NLANE, t, pat, LANE_EUC, EU_AT(e) + EU_PULSES);
+    const int own = lane_val(pats.lane, NLANE, t, pat, LANE_EUC, EU_AT(e) + EU_LEN);
+    const int r = lane_val(pats.lane, NLANE, t, pat, LANE_EUC, EU_AT(e) + EU_ROT);
+    const int v = lane_val(pats.lane, NLANE, t, pat, LANE_EUC, EU_AT(e) + EU_VEL);
+    const int n = own != LOCK_NONE && own ? own : span;
+    const int i = own != LOCK_NONE && own ? (int)(j % (uint32_t)own) : q0 - f;
+    if (k == LOCK_NONE || !k || !eu_hit(k, n, r == LOCK_NONE ? 0 : r, i))
+        return 0;
+    return v == LOCK_NONE || !v ? 100 : v;
+}
 static int render_midi(int t, int k)
 {
     static const uint8_t HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};
@@ -124,18 +138,27 @@ static int render_midi(int t, int k)
         const step_t *st0 = pat_st(&pats, p, q0);
         const int32_t nd = (int32_t)(step / 24u) * st0->nudge / (step == RM_SIX / 2u ? 2 : 1);
         const uint32_t on = from + j * step + (uint32_t)(j || nd > 0 ? nd : 0);   /* (the first can't start early) */
-        if ((step_empty(st0) && !kit) || on < at || on >= to)
+        const int ev = !kit && step_empty(st0) ? rm_eu(t, pat, 0, j, q0, f, e - f) : 0;   /* (Euclid's note there) */
+        if ((step_empty(st0) && !kit && !ev) || on < at || on >= to)
             continue;
         len = st0->len ? (uint32_t)step_len_q(st0->len) * step / 4u : step * (p->nlen > 100 ? 100u : p->nlen) / 100u;
         for (int i = 0; i < (kit ? NDRUM : SN); i++) {
             const int own = kit ? drum_len_plays(drum_len(pats.lane, t, pat, i), p) : 0, q = own ? (int)(j % (uint32_t)own) : q0;
             const step_t *st = own ? pat_st(&pats, p, q) : st0;   /* (a drum with a length of its own: its step) */
             int note = kit ? (kit_has(st, i + 1) && !(km >> i & 1u) ? KIT_NOTE0 + i : 0) : st->note[i], v = st->vel ? st->vel : 100;
+            if (kit && !note && !(km >> i & 1u) && (v = rm_eu(t, pat, i, j, q0, f, e - f)) > 0)
+                note = KIT_NOTE0 + i;                /* (Euclid's sound, its velocity) */
+            else if (!kit && ev && !i) {
+                const int en = lane_val(pats.lane, NLANE, t, pat, LANE_EUC, EU_NOTE);
+                note = en == LOCK_NONE || !en ? 60 : en;
+                v = ev;
+            } else if (!note)
+                v = st->vel ? st->vel : 100;
             if (own)
                 len = st->len ? (uint32_t)step_len_q(st->len) * step / 4u : step * (p->nlen > 100 ? 100u : p->nlen) / 100u;
             if (!note || note > 127 || n >= (int)(sizeof rm_ev / sizeof rm_ev[0]))
                 continue;
-            if (kit) {                               /* a sound's own velocity */
+            if (kit && kit_has(st, i + 1)) {          /* a sound's own velocity */
                 const int l = lane_find(pats.lane, t, pat, LANE_VEL0 + i, q);
                 if (l >= 0 && pats.lane[l].val[LV(q)] != LOCK_NONE)
                     v = pats.lane[l].val[LV(q)];

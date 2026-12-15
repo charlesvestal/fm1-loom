@@ -1,0 +1,46 @@
+# Euclid (pattern.h LANE_EUC): hits of its own with the steps, never written into them. The kit's hat: 4 over the
+# pattern's 16, by its place; the steps themselves stay empty. Own length: 5 over 7 goes round across the bars
+# (polymeter). A synth track: its note on the steps with none. A sound the step already has plays once
+wait 300
+master 0
+bpm 120
+wait 50
+euc 1 1 3 4 0 0 100
+tap PLAY
+bars 1.9
+expect drumhits 8
+tap PLAY
+wait 200
+expect nsteps 1 0
+# a hat already on step 1 (where Euclid's first hit is): it plays once
+hits 1 1 3 x...............
+tap PLAY
+bars 1.9
+expect drumhits 16
+tap PLAY
+wait 200
+expect nsteps 1 1
+# its own length: 5 over 7, counted from the pattern's start across the bars (steps 1..30, as far as 1.9 bars plays:
+# 21 hits)
+euc 1 1 3 5 7 0 100
+tap PLAY
+bars 1.9
+expect drumhits 37
+tap PLAY
+wait 200
+# rotate 1: the hits a step later (steps 2, 6, ..), so step 1's own hat plays apart from them: 9 in two bars
+euc 1 1 3 4 0 1 100
+tap PLAY
+bars 1.9
+expect drumhits 46
+tap PLAY
+wait 200
+# a synth track: 3 over 8 on T2, its note 64 (steps 1..30: 11)
+euc 1 1 3 0 0 0 0
+euc 2 1 1 3 8 0 90 64
+tap PLAY
+bars 1.9
+expect noteons 11
+tap PLAY
+wait 200
+expect nsteps 2 0

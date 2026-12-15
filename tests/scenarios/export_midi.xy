@@ -45,6 +45,9 @@ hits 1 1 5 ..x...x...x...x.
 rawlane 0 0 0xFF01 255 255 255 255 33 255 255 255 255 255 255 255 99
 # sound 5 goes round 13 steps of its own
 rawlane 0 0 0xFFFB 255 255 255 255 13
+# Euclid (played, never written): sound 6 3 over 8 of its own at 70; T6 3 over the pattern's 16, turned 1, note 67
+euc 1 1 6 3 8 0 70
+euc 6 1 1 3 0 1 90 67
 pat 2 1 12
 notes 2 1 1 2 100 C4 E4 G4
 notes 2 1 6 1 64 A3

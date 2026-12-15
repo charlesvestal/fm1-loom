@@ -1081,6 +1081,56 @@ static int drum_at(const seq_t *s, int t, int i, int *len)
     }
     return -1;
 }
+/* the pattern's Euclid (pattern.h LANE_EUC), 0 none */
+static const lane_t *eu_lane(const seq_t *s, int t)
+{
+    if (!lane_masks_ok)
+        lane_masks_make(s);
+    for (int k = lane_next(t, 0); k >= 0; k = lane_next(t, k + 1)) {
+        const lane_t *l = &s->P->lane[k];
+        if (l->used && l->param == LANE_EUC && l->trk == t && l->pat == s->ppat[t])
+            return l;
+    }
+    return 0;
+}
+static int eu_v(const lane_t *l, int i) { return l->val[i] == LOCK_NONE ? 0 : l->val[i]; }
+/* entry e's hit on step p: by its own length, counted as a drum length is (the steps since the pattern started), else by
+ * the step's place in the pattern's loop */
+static int eu_on(const seq_t *s, int t, const tpat_t *tp, const lane_t *l, int e, int p)
+{
+    const int k = eu_v(l, EU_AT(e) + EU_PULSES), own = eu_v(l, EU_AT(e) + EU_LEN);
+    const int n = own ? own : loop_len(tp), i = own ? (int)(s->t[t].nstep % (uint32_t)own) : p - loop_from(tp);
+    return k && eu_hit(k, n, eu_v(l, EU_AT(e) + EU_ROT), i);
+}
+/* step p as it plays with Euclid's hits (tr->eu_st): a kit's sounds added that the step does not have, a synth track's
+ * note on a step with none (its velocity Euclid's); else st itself */
+static const step_t *eu_at(seq_t *s, int t, const tpat_t *tp, int p, const step_t *st)
+{
+    seq_trk_t *tr = &s->t[t];
+    const lane_t *l = eu_lane(s, t);
+    uint32_t m = 0;
+    tr->eu_mask = 0;
+    if (!l)
+        return st;
+    if (is_drum(s, t)) {
+        for (int i = 0; i < NDRUM; i++)
+            if (!kit_has(st, i + 1) && eu_on(s, t, tp, l, i, p))
+                m |= 1u << i;
+        if (!m)
+            return st;
+        tr->eu_st = *st;
+        for (uint32_t b = m; b; b &= b - 1u)
+            kit_toggle(&tr->eu_st, (int)__builtin_ctz(b) + 1);
+        tr->eu_mask = (uint16_t)m;
+        return &tr->eu_st;
+    }
+    if (!step_empty(st) || !eu_on(s, t, tp, l, 0, p))
+        return st;
+    tr->eu_st = STEP_NONE;
+    tr->eu_st.note[0] = (uint8_t)(eu_v(l, EU_NOTE) ? eu_v(l, EU_NOTE) : 60);
+    tr->eu_st.vel = (uint8_t)(eu_v(l, EU_AT(0) + EU_VEL) ? eu_v(l, EU_AT(0) + EU_VEL) : 100);
+    return &tr->eu_st;
+}
 static void fire_notes(seq_t *s, int t, const step_t *st, int p, uint32_t L, int ratchet, const seq_sink_t *o)
 {
     seq_trk_t *tr = &s->t[t];
@@ -2324,6 +2374,10 @@ static void kit_emit(seq_t *s, int t, const step_t *st, int p, uint32_t L, uint3
         if (r->n > 1 && !r->flam && len_q8 > L / r->n)
             len_q8 = L / r->n;
         own = vl[i] >= 0 ? s->P->lane[vl[i]].val[LV(p)] : LOCK_NONE;
+        if (own == LOCK_NONE && (tr->eu_mask >> i & 1u)) {   /* (Euclid's sound: its velocity) */
+            const lane_t *el = eu_lane(s, t);
+            own = el && eu_v(el, EU_AT(i) + EU_VEL) ? eu_v(el, EU_AT(i) + EU_VEL) : LOCK_NONE;
+        }
         if (own != LOCK_NONE)         /* its own velocity: the step's groove, tricks and echo scale it alike */
             v = v * own / base;
         v = v < 1 ? 1 : v > 127 ? 127 : v;
@@ -2428,6 +2482,7 @@ static void kit_step(seq_t *s, int t, const step_t *st, int p, uint32_t L, uint3
         if (drum_at(s, t, i, &ok2) >= 0)
             own |= 1u << i;
     mask &= ~(cov | own);
+    mask |= tr->eu_mask & ~cov;       /* (Euclid's: by its own count, a drum length or not) */
     s->ksub[t] = 0;
     kit_lanes(s, t, p, vl, 0, hs);
     for (b = mask; b; b &= b - 1u)
@@ -2536,6 +2591,7 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
         lp = p;
         st = weave_at(s, t, tp, p);
     }
+    st = eu_at(s, t, tp, lp, st);     /* (Euclid's hits with the steps: pattern.h LANE_EUC) */
     if (tr->skip_pos != p)
         skip_clear(tr);
     tr->pos = (uint8_t)p;

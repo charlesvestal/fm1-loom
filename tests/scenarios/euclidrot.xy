@@ -1,0 +1,29 @@
+# ROTATE on Steps turns Euclid's hits with the steps (ui.c eu_rotate), round its length; undone with the steps
+wait 300
+euc 1 1 3 4 0 0 100
+euc 1 1 1 3 8 0 100
+tap SEQ
+wait 200
+expect page Steps
+tap SEL
+wait 200
+listgo ROTATE
+wait 50
+tap SEL
+wait 100
+expect euc 1 1 3 2 1
+expect euc 1 1 1 2 1
+expect euc 1 1 2 2 0
+press HOME
+tap REC
+release HOME
+wait 100
+expect euc 1 1 3 2 0
+# CLEAR NOTES clears the steps, not Euclid
+tap SEL
+wait 200
+listgo CLEAR
+wait 50
+tap SEL
+wait 100
+expect euc 1 1 3 0 4

@@ -419,6 +419,17 @@ On a drum track, each sound can have its own length, so a 12-step hat can run ag
 
 Turn **SELECT** for the second page of knobs, Feel. The steps stay on screen and the keys work as on Steps. Turn **KNOB 1** (GROOVE) to set the groove amount, **KNOB 2** (GATE) to set the note length of steps that have none of their own, as a percentage of a step, **KNOB 3** (ROTATE) to slide the pattern along its steps, and **KNOB 4** (RAMP) to smooth the pattern's locks into ramps. On a drum track, ROTATE slides only the sound you chose, so you can shift the hats against the kick. What goes past the last step comes around to the first, and locks go with their notes. The knob counts how far you've turned it. Turn it back to 0, or undo, and the pattern is as it was. If you change PAT LEN in between, the count stays, and the notes wrap at the new length from then on. The count starts from 0 for another pattern or drum sound.
 
+Turn **SELECT** again for the third page, Euclid. It gives the track hits of its own, spread as evenly as they go, and they play along with your steps. They aren't written into the steps, so turning these knobs never changes what you wrote, and you can come back and change them any time.
+
+- **KNOB 1** (PULSES) sets how many hits there are. At 0, Euclid is off.
+- **KNOB 2** (LENGTH) sets how many steps the hits are spread over. At "pattern", they follow the pattern's loop. Turn it up for a length of its own, such as 5 hits over 7 steps against a 16-step kick. A length of its own keeps counting across the pattern's repeats, so the two drift apart and meet again.
+- **KNOB 3** (ROTATE) moves the hits along, so the first one lands later.
+- **KNOB 4** (VELOCITY) sets how hard they play.
+
+On a kit, each sound has its own Euclid. Play a sound's key, or turn **PRESETS**, to choose it. So you can give the hats 5 over 8 and the kick 4 over 16. On a synth track, Euclid plays one note: the last key you played on this page.
+
+Euclid's hits show on Steps as outlines, in steps you haven't filled. Where your step and a Euclid hit land on the same step, it plays once, as your step. Locks belong to the step, so a lock on step 5 also changes a Euclid hit there. ROTATE on Feel and in the **SEL** list turns Euclid's hits with the steps. Copying a pattern takes its Euclid with it.
+
 Press **SEL** on either page for the actions. The pattern's actions come first, then the bar's, then the two pages' knobs under "knobs". For a row with a value, such as ROTATE's "R1", turn **ALGORITHM** to choose it, and press **SEL** to do it. PASTE stays dimmed until you copy a pattern or a bar.
 
 - **COPY TO EMPTY** copies the pattern into the track's first empty pattern, with its locks and motion. The

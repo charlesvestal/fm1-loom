@@ -114,10 +114,10 @@ static uint16_t col_mix(uint16_t a, uint16_t b, uint32_t s)   /* a moved s/16 of
  * Play, Play 2; knit: Engine, Osc 2 (osc 2's interval, fine, wave, shape), Mod (P_KMOD: sync, sweep, cross, the sub's
  * type), Levels (the Sub page: osc 2's level, sub, noise, analog), Play, Play 2; a kit or an FX track
  * Engine and Play; the conductor Engine, Play (routing), Sub (Follow) */
-enum { P_ARRANGE, P_SONG, P_STEPS, P_BAR, P_ENGINE, P_PLAY, P_PLAY2, P_SUB, P_OSC2, P_KMOD, P_ENV, P_FILTER, P_ENV2, P_KITF, P_MENV1, P_MENV2, P_CHARACTER, P_INSERT, P_SENDS,
+enum { P_ARRANGE, P_SONG, P_STEPS, P_BAR, P_EUC, P_ENGINE, P_PLAY, P_PLAY2, P_SUB, P_OSC2, P_KMOD, P_ENV, P_FILTER, P_ENV2, P_KITF, P_MENV1, P_MENV2, P_CHARACTER, P_INSERT, P_SENDS,
        P_FX1, P_FX2, P_THROWS, P_LFO, P_LFO2, P_PLAYERS, P_PLAYERS2, P_PLAYERS3, P_WEAVE, P_MIX, P_MASTER, P_MASTER2, P_MFILT, P_MASTER3, P_GLFO, P_SETUP,
        P_VOICES, P_STATUS, P_MOD, NPAGES };   /* (P_MOD: the MOD track's one page, SEQ's when it is picked) */
-static const char *const PAGE_NAME[NPAGES] = {"Arrange", "Song", "Steps", "Feel", "Engine", "Notes", "Output", "Sub", "Osc 2", "Mod",
+static const char *const PAGE_NAME[NPAGES] = {"Arrange", "Song", "Steps", "Feel", "Euclid", "Engine", "Notes", "Output", "Sub", "Osc 2", "Mod",
                                               "Amp env",
                                               "Filter", "Filter env", "Kit filter", "Mod env 1", "Mod env 2", "Insert 1", "Insert 2", "Sends", "FX I",
                                               "FX II", "Throws", "LFO", "LFO 2", "Players", "Players 2", "Hold", "Weave", "Mix",
@@ -161,7 +161,7 @@ static void mst_par(uint8_t *par)
         par[TP_SLOT[0][j]] = proj.master[MS_SLOT[j]];
 }
 static const struct { uint8_t btn, first, n; } PAGE_BTN[] = {
-    {B_HOME, P_ARRANGE, 2}, {B_SEQ, P_STEPS, 2}, {B_EDIT, P_ENGINE, 6}, {B_ENV, P_ENV, 6}, {B_FX, P_CHARACTER, 6},
+    {B_HOME, P_ARRANGE, 2}, {B_SEQ, P_STEPS, 3}, {B_EDIT, P_ENGINE, 6}, {B_ENV, P_ENV, 6}, {B_FX, P_CHARACTER, 6},
     {B_LFO, P_LFO, 2}, {B_ARP, P_PLAYERS, 4}, {B_GLO, P_MIX, 9}, {B_SEQ, P_MOD, 1}};   /* (ranges; FX I and FX II
                                                      * are GLO's: page_group) */   /* (the last: the MOD track's,
                                                      * page_button) */
@@ -1623,6 +1623,33 @@ static void kn(knob_t *k, const char *name, int32_t v, int32_t max)
     k->num = v;
     k->max = max;
 }
+/* the Euclid page's (P_EUC): the entry it shows (a kit: the key shown; a synth track: its one), and its values (none: 0)
+ * on the pattern shown; the length its hits go round (its own, else the pattern's loop) */
+static int eu_entry(int trk) { return is_drum(trk) ? ui.dsound % NDRUM : 0; }
+static int eu_get(int trk, int f)
+{
+    const int v = lane_val(pats.lane, NLANE, trk, cur_pat(trk), LANE_EUC, f == EU_NOTE ? EU_NOTE : EU_AT(eu_entry(trk)) + f);
+    return v == LOCK_NONE ? 0 : v;
+}
+/* Euclid hits step s (the entry shown), by its place in the pattern's loop (its own length: the first round from the
+ * loop's start, as it plays once the pattern starts) */
+static int eu_step(int trk, int s)
+{
+    const int k = eu_get(trk, EU_PULSES), own = eu_get(trk, EU_LEN);
+    int f, e;
+    if (!k)
+        return 0;
+    pat_loop(tpat(trk), &f, &e);
+    if (s < f || s >= e)
+        return 0;
+    return eu_hit(k, own ? own : e - f, eu_get(trk, EU_ROT), own ? (s - f) % own : s - f);
+}
+static int eu_len(int trk)
+{
+    int f, e;
+    pat_loop(tpat(trk), &f, &e);
+    return eu_get(trk, EU_LEN) ? eu_get(trk, EU_LEN) : e - f;
+}
 /* the master filter's three knobs (fx.h MS_DFILT, MS_MELF, MS_MFILT): which (0 drums, 1 melodic, 2 mix; -1 another) */
 static int mfilt_k(int m) { return m == MS_DFILT ? 0 : m == MS_MELF ? 1 : m == MS_MFILT ? 2 : -1; }
 /* a master filter's knob: "LP 5.8 kHz", "off", "HP 120 Hz" */
@@ -2578,6 +2605,17 @@ static void page_knobs(knob_t *k)
         }
         kn(&k[3], "RAMP", tp->shape, 100);
         break;
+    case P_EUC:                                      /* Euclid: its hits of the key shown (a kit) or the track */
+        if (!is_seqt(trk) || is_aux(trk))
+            break;
+        kn(&k[0], "PULSES", eu_get(trk, EU_PULSES) < eu_len(trk) ? eu_get(trk, EU_PULSES) : eu_len(trk), eu_len(trk));
+        if (eu_get(trk, EU_LEN))
+            kn(&k[1], "LENGTH", eu_get(trk, EU_LEN), EU_MAX);
+        else
+            kv(&k[1], "LENGTH", "pattern", 0, EU_MAX);
+        kn(&k[2], "ROTATE", eu_get(trk, EU_ROT) % (eu_len(trk) > 0 ? eu_len(trk) : 1), eu_len(trk) - 1);
+        kn(&k[3], "VELOCITY", eu_get(trk, EU_VEL) ? eu_get(trk, EU_VEL) : 100, 127);
+        break;
     case P_ENGINE:
         if (is_aux(trk))
             aux_engine_knobs(k, trk);
@@ -2928,6 +2966,11 @@ static void page_tag(char *t)
     case P_SONG:
         num_s((uint32_t)pats.song.len, s_cat(t, "song>slots "));
         break;
+    case P_EUC:
+        track_crumb(t);
+        if (is_drum(sel_trk()))
+            s_cat(s_cat(t + s_len(t), ">"), DL_SOUND_NAME[ui.dsound % DL_NSOUND]);
+        break;
     case P_STEPS: case P_BAR:
         track_crumb(t);
         if (ui.lockpg) {
@@ -3059,8 +3102,11 @@ static void draw_tag(void)
             text_c(r + 9, cap_y(2, 20, &FONT_XS), &FONT_XS, q, b == ui.bar || b == pb ? K_BG : K_TEXT);
         }
         x = 8;
+        const int32_t hw = hd[0] ? text_w(&FONT_S, hd) + 8 : 0;   /* (the note whole, the name in what is left: SEQ's
+                                                      * third page's dot cut C4 to C) */
         if (nm[0])
-            x = text_fit(x, cap_y(0, TAG_H, &FONT_S), &FONT_S, nm, 80, K_TEXT) + 8;
+            x = text_fit(x, cap_y(0, TAG_H, &FONT_S), &FONT_S, nm, r - 6 - x - hw < 80 ? (r - 6 - x - hw > 24 ? r - 6 - x - hw : 24) : 80,
+                         K_TEXT) + 8;
         if (hd[0])
             text_fit(x, cap_y(0, TAG_H, &FONT_S), &FONT_S, hd, r - 6 - x, K_DIM);
         cv_blit(0, TAG_Y);
@@ -3143,6 +3189,10 @@ static const char *page_footer_str(int trk)
         return "KEYS play";
     switch (ui.page) {
     case P_SONG: return "WHITE add scene|PLAY song|OCT 1-16, 17-32";
+    case P_EUC:
+        if (!is_seqt(trk) || is_aux(trk))
+            return "ALGO choose another track";
+        return is_drum(trk) ? "KEYS choose sound" : "KEYS set the note";
     case P_STEPS: case P_BAR:
         if (trk == AUX_WEAVE && steps_page(ui.page))
             return ui.wv_step < WV_NSTEP ? "BLACK 1-10 choose tracks|WHITE set end" : "WHITE tap to add, again to clear";
@@ -5262,10 +5312,12 @@ static void draw_steps_as(void)
         char nm[NAME_LEN + 2];
         int32_t x = ST_X + 2;
         steps_head(trk, nm, t);
+        const int32_t lim = nm[0] && !LARGE ? 168 : 232, tw = t[0] ? text_w(&FONT_XS, t) + 8 : 0;   /* (the note whole,
+                                                      * the name in what is left: a long name cut C4 to C) */
         if (nm[0])
-            x = text_fit(x, 0, &FONT_XS, nm, 96, K_TEXT) + 8;
+            x = text_fit(x, 0, &FONT_XS, nm, lim - x - tw < 96 ? (lim - x - tw > 24 ? lim - x - tw : 24) : 96, K_TEXT) + 8;
         if (t[0])
-            text_fit(x, 0, &FONT_XS, t, (nm[0] ? 168 : 232) - x, K_DIM);
+            text_fit(x, 0, &FONT_XS, t, lim - x, K_DIM);
     }
     if (!LARGE) {
         int nb = (tp_len(tp) + 15) / 16, pb = ph / 16;
@@ -5295,6 +5347,9 @@ static void draw_steps_as(void)
         cv_round(x, y, ST_CW - 2, ST_CH, 4, bg);
         if (!in)
             cv_frame(x, y, ST_CW - 2, ST_CH, 4, K_LINE, K_BG);
+        else if (!on && eu_step(trk, s))            /* Euclid's hit: an inset outline, not a step of yours */
+            cv_frame(x + 3, y + 13, ST_CW - 8, ST_CH - 16, 3, bg == K_NOW_T ? K_BG : K_TEXT, bg);   /* (under the number's
+                                                      * ink, 3-11) */
         if (held)
             cv_frame(x, y, ST_CW - 2, ST_CH, 4, K_SEL, bg), cv_frame(x + 1, y + 1, ST_CW - 4, ST_CH - 2, 3, K_SEL, bg);
         if ((ui.rec_armed && s == ui.cursor) || (seq.rec_wait && s == 0 && (ui.frame / 8 & 1u)))
@@ -8802,11 +8857,46 @@ static void draw_page(void)
         draw_main(sel_trk());
     main_r0 = 0;
 }
+/* the Euclid page: how many hits over how many steps, what it does, and the steps of one round, its hits lit */
+static void draw_euclid(int trk)
+{
+    const int n = is_seqt(trk) && !is_aux(trk) ? eu_len(trk) : 0, k0 = n ? eu_get(trk, EU_PULSES) : 0, k = k0 < n ? k0 : n;
+    const int r = n ? eu_get(trk, EU_ROT) % n : 0, cs = LARGE ? 9 : 12, rows = (n + 15) / 16 > 4 ? 4 : (n + 15) / 16;
+    const uint32_t h = hash_u(hash_u(hash_u(hash_tag(0x45u), (uint32_t)trk | (uint32_t)ui.dsound << 8 | (uint32_t)n << 16),
+                                     (uint32_t)k | (uint32_t)r << 8), (uint32_t)cur_pat(trk));
+    char t[48];
+    if (!begin_main(h))
+        return;
+    if (!n) {
+        wrap(12, LY(20, 10), 216, LARGE ? &LFONT_S : &FONT_XS, "Euclid works on T1 to T8.", K_DIM);
+        main_blit();
+        return;
+    }
+    t[0] = 0;
+    if (k)
+        s_cat(num_s((uint32_t)n, s_cat(num_s((uint32_t)k, t), " of ")), "");
+    else
+        s_cat(t, "Off");
+    cv_text(12, LY(8, 2), &FONT_L, t, K_TEXT);
+    if (!LARGE) {
+        t[0] = 0;
+        if (k)
+            s_cat(t, "Hits spread evenly, played with your steps.");
+        else
+            s_cat(t, "Turn PULSES to add hits.");
+        wrap(12, 40, 216, &FONT_XS, t, K_DIM);
+    }
+    for (int i = 0; i < rows * 16 && i < n; i++)
+        cv_round(12 + (i % 16) * (cs + 2), LY(64, 38) + (i / 16) * (cs + 2), cs, cs, LARGE ? 2 : 3,
+                 eu_hit(k, n, r, i) ? K_TEXT : K_PANEL);
+    main_blit();
+}
 static void draw_main(int trk)
 {
     switch (ui.page) {
     case P_ARRANGE: draw_arrange(); break;
     case P_SONG: draw_song(); break;
+    case P_EUC: draw_euclid(trk); break;
     case P_STEPS: case P_BAR:                        /* (P_BAR: SEQ's second page of knobs, the same steps; 2026-12-04) */
         if (ui.chordmode && is_seqt(trk) && !is_drum(trk))
             if (ui.chord_pool)

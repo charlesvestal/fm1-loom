@@ -184,7 +184,7 @@ function readMidi(b) {
   const bytes = exportMidi({ slot: 0, scene: -1 }), m = readMidi(bytes), tr = m.tracks.slice(1);
   check("MIDI: format 1, 384 a quarter, tempo 120, each track whole", m.ok && m.format === 1 && m.ppq === 384 && m.tracks[0].tempo === 500000 &&
         m.tracks.every((t) => !t.bad && !t.hung && t.len === 8 * 4 * 384), `${bytes.length} B, ${m.tracks.length} tracks`);
-  check("MIDI: the five tracks with notes, named, each on its channel", tr.map((t) => t.name.slice(0, 7)).join() === "T1 kit,T2 knit,T3 knit,T4 knit,T5 knit" &&
+  check("MIDI: the six tracks with notes (T6 Euclid's alone), named, each on its channel", tr.map((t) => t.name.slice(0, 7)).join() === "T1 kit,T2 knit,T3 knit,T4 knit,T5 knit,T6 knit" &&
         tr.every((t, i) => t.notes.every((n) => n.ch === i)), tr.map((t) => `${t.name}: ${t.notes.length}`).join(", "));
   const ms = (t) => t / 384 * 500, got = tr.flatMap((t) => t.notes).map((n) => ({ ...n, at: ms(n.at), off: ms(n.off) }));
   const want = [], open = new Map();
@@ -210,7 +210,7 @@ function readMidi(b) {
   // one scene, twice: its own notes from the start
   const one = readMidi(exportMidi({ slot: 0, scene: 1, loops: 2 }));
   check("MIDI: a scene twice, its muted track and kit sound left out", one.ok && one.tracks.every((t) => !t.bad && !t.hung) &&
-        one.tracks.slice(1).map((t) => t.name.slice(0, 2)).join() === "T1,T2,T3,T5" && one.tracks[1].notes.length > 0 &&
+        one.tracks.slice(1).map((t) => t.name.slice(0, 2)).join() === "T1,T2,T3,T5,T6" && one.tracks[1].notes.length > 0 &&
         one.tracks[1].notes.every((n) => n.note !== 39), one.tracks.slice(1).map((t) => `${t.name}: ${t.notes.length}`).join(", "));
   // in the stems' zip, the same file
   const zip = await exportRender({ slot: 0, scene: 1, loops: 2, stems: true }), solo = exportMidi({ slot: 0, scene: 1, loops: 2 });

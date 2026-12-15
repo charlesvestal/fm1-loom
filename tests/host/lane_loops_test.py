@@ -17,9 +17,14 @@ REVIEWED = {
     "app/lmulti.c": {"ms_used_but": 1},                       # (a track's locks of its instrument knob: trk < NTRK and
                                                                  # param TP_E1, never cuts; multi.xy)
     "app/host.c": {"steps_print": 1, "app_host_cmd": 1,           # (upgrade9, before the clamp)
-                   "song_cmd": 3},                                # (rawlane's free place, lanefill)
-    "app/pages.c": {"mv_take": 1, "hits_gc": 1},
-    "app/project.c": {"patterns_clamp": 1, "project_load": 4},   # (the arp gate's, format 38: a track's locks, trk < NTRK; migrate37.xy)
+                   "song_cmd": 3,                                 # (rawlane's free place, lanefill)
+                   "expect_more": 1},                             # (expect euc: lane_val of LANE_EUC on a track 1..10's
+                                                                  # pattern, never a cut's; euclid.xy)
+    "app/pages.c": {"mv_take": 1, "hits_gc": 1,
+                    "eu_get": 1},                                 # (Euclid's lane by trk and LANE_EUC: never a cut's; euclid.xy)
+    "app/project.c": {"patterns_clamp": 1, "project_load": 4},
+    "app/render.c": {"render_midi": 1, "rm_eu": 4},               # (Euclid's lane by trk and LANE_EUC: never a cut's;
+                                                                  # export_midi.xy)   # (the arp gate's, format 38: a track's locks, trk < NTRK; migrate37.xy)
     "app/seq/pattern.c": {
         "patterns_init": 1, "mod_lanes": 1, "mod_lane_find": 1, "lane_find": 1, "lane_alloc": 2, "lane_clear": 1,
         "lane_count": 1, "drum_len": 1, "step_has_lock": 1, "step_tune": 1, "step_tune_own": 1, "step_vel": 1, "step_hit": 1,
@@ -35,7 +40,9 @@ REVIEWED = {
     "app/ui.c": {
         "lanes_get": 1, "lanes_set": 1, "act_clear_notes": 1, "act_paste_pat": 2, "paste_steps": 2, "mv_put": 1, "step_add": 1, "step_locks_add": 1, "step_vals_off": 1,
         "act_copy_empty": 2, "act_clear_bar": 1, "act_double": 1,
-        "act_del_bar": 2},                                        # (a pattern's lanes: its track 0..9's, never cuts)
+        "act_del_bar": 2,
+        "eu_rotate": 3},                                          # (Euclid's lane by trk and LANE_EUC: never a cut's;
+                                                                  # euclidrot.xy)                                        # (a pattern's lanes: its track 0..9's, never cuts)
 }
 
 

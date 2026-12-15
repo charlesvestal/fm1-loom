@@ -1113,6 +1113,7 @@ static void step_fresh_if_empty(step_t *st)      /* a step with no notes left fo
     }
 }
 static void drum_len_put(int n);
+static void eu_put(int trk, int f, int v);
 static void step_toggle(int i)
 {
     int trk = sel_trk(), s = step_shown(i);
@@ -1619,6 +1620,24 @@ static void step_move(int d)                         /* a step held + OCT-/OCT+:
     num_s((uint32_t)s + 1u, s_cat(t, "step "));
     mv_said(r, "MOVED", t);
 }
+/* Euclid's hits turned with the steps (ROTATE, the Bar page's rotate knob): every entry of the pattern's, or a kit's
+ * sound alone (snd 0..), d steps, round its length (its own, else the pattern's loop) */
+static void eu_rotate(int trk, int d, int snd)
+{
+    const int pt = cur_pat(trk), ne = is_drum(trk) ? NDRUM : 1;
+    int f, e;
+    pat_loop(tpat(trk), &f, &e);
+    for (int k = 0; k < ne; k++) {
+        const int pu = lane_val(pats.lane, NLANE, trk, pt, LANE_EUC, EU_AT(k) + EU_PULSES);
+        int own = lane_val(pats.lane, NLANE, trk, pt, LANE_EUC, EU_AT(k) + EU_LEN), r, n;
+        if ((snd != 0xFF && k != snd) || pu == LOCK_NONE || !pu)
+            continue;
+        r = lane_val(pats.lane, NLANE, trk, pt, LANE_EUC, EU_AT(k) + EU_ROT);
+        n = own != LOCK_NONE && own ? own : e - f;
+        r = n > 0 ? (((r == LOCK_NONE ? 0 : r) + d) % n + n) % n : 0;
+        step_val_put(trk, pt, LANE_EUC, EU_AT(k) + EU_ROT, r ? r : LOCK_NONE);
+    }
+}
 /* the pattern (snd 0xFF), or a kit's sound alone, d steps along from where the turning started: back at 0 it is as it
  * was. One undo */
 static void pat_rotate(int d, int snd)
@@ -1634,6 +1653,7 @@ static void pat_rotate(int d, int snd)
         smv.base = 0;
     }
     mv_put((smv.d + d) % mv_len());
+    eu_rotate(sel_trk(), d, snd);
 }
 static void lock_knob(int k, int32_t e)
 {
@@ -2121,6 +2141,8 @@ static void keyboard_down(int k)
             }
         } else if (!is_aux(sel_trk())) {
             chord_remember(note);
+            if (ui.page == P_EUC && eu_get(trk, EU_PULSES))   /* (Euclid's note: the key played on its page) */
+                eu_put(trk, EU_NOTE, note);
         }
         if (srec && !is_aux(sel_trk()))
             step_rec_key(note);
@@ -3123,6 +3145,35 @@ static void steps_knob(int k, int32_t e)
         tp->scale = (uint8_t)clampi(tp->scale + e, 0, NTS - 1);
     else
         tp->groove = (int8_t)clampi(tp->groove + e, -99, 99);
+    mark_dirty();
+}
+/* the Euclid page's knobs: PULSES (0 off, up to the length), LENGTH (0: the pattern's loop, else its own 1..EU_MAX),
+ * ROTATE (round the length), VELOCITY; of the key shown (a kit) or the track, on the pattern shown. One undo a turn */
+static void eu_put(int trk, int f, int v)
+{
+    if (!step_val_put(trk, cur_pat(trk), LANE_EUC, f == EU_NOTE ? EU_NOTE : EU_AT(eu_entry(trk)) + f, v ? v : LOCK_NONE))
+        say_no("NO LANE LEFT", "clear locks first");
+}
+static void eu_knob(int k, int32_t e)
+{
+    const int trk = sel_trk();
+    int n, v;
+    if (!is_seqt(trk) || is_aux(trk))
+        return;
+    undo_keep();
+    n = eu_len(trk);
+    if (k == 0)
+        eu_put(trk, EU_PULSES, clampi((eu_get(trk, EU_PULSES) < n ? eu_get(trk, EU_PULSES) : n) + (int)e, 0, n));
+    else if (k == 1) {
+        eu_put(trk, EU_LEN, clampi(eu_get(trk, EU_LEN) + (int)e, 0, EU_MAX));   /* (the pulses and the turn
+                                                  * kept as they are: eu_hit holds them to the length, so turning
+                                                  * through a short one loses nothing) */
+    } else if (k == 2 && n > 0)
+        eu_put(trk, EU_ROT, ((eu_get(trk, EU_ROT) + (int)e) % n + n) % n);
+    else if (k == 3) {
+        v = clampi((eu_get(trk, EU_VEL) ? eu_get(trk, EU_VEL) : 100) + (int)e, 1, 127);
+        eu_put(trk, EU_VEL, v == 100 ? 0 : v);
+    }
     mark_dirty();
 }
 static void bar_knob(int k, int32_t e)
@@ -4223,6 +4274,7 @@ static void knob_do(int k, int32_t e)
     case P_SONG: song_knob(k, e); return;
     case P_STEPS: steps_knob(k, e); return;
     case P_BAR: bar_knob(k, e); return;
+    case P_EUC: eu_knob(k, e); return;
     case P_MASTER: case P_MFILT: case P_MASTER3: master_knob(k, e); return;
     case P_SETUP: setup_knob(k, e); return;
     case P_VOICES: return;
@@ -4311,6 +4363,12 @@ static void presets(int32_t e)
         break;
     case P_SONG:
         song_knob(0, d);
+        break;
+    case P_EUC:                                  /* a kit: the key whose Euclid the page shows */
+        if (is_drum(trk)) {
+            ui.dsound = (uint8_t)((ui.dsound + d + DL_NSOUND) % DL_NSOUND);
+            say("SOUND", DL_SOUND_NAME[ui.dsound]);
+        }
         break;
     case P_STEPS: case P_BAR:
         if (is_drum(trk) && ui.held && kit_mask(pat_st(&pats, tpat(trk), step_shown(ui.held_first)))) {
@@ -4846,7 +4904,8 @@ static void act_clear_notes(void)
     pat_free(tp);                                  /* (its steps empty: no pages) */
     for (int k = 0; k < NLANE; k++)                /* (a kit's steps' notes: their tunes, their sounds' velocities) */
         if (pats.lane[k].used && pats.lane[k].trk == sel_trk() && pats.lane[k].pat == cur_pat(sel_trk()) &&
-            lane_is_note(pats.lane[k].param))
+            lane_is_note(pats.lane[k].param) && pats.lane[k].param != LANE_EUC)   /* (Euclid's stays: not a step's;
+                                                      * PULSES 0 turns it off) */
             lane_clear(pats.lane, k);
     mark_dirty();
 }
@@ -6755,7 +6814,20 @@ static void sp_state(void)
 static void sp_main(void)
 {
     int trk = sel_trk();
-    if (steps_page(ui.page) && pat_none(trk)) {  /* (as its page says: "No pattern", why, what to do) */
+    if (ui.page == P_EUC && is_seqt(trk) && !is_aux(trk)) {   /* (as its page shows: how many over how many) */
+        const int n = eu_len(trk), k = eu_get(trk, EU_PULSES) < n ? eu_get(trk, EU_PULSES) : n;
+        if (is_drum(trk)) {
+            sp_cat(DL_SOUND_NAME[ui.dsound % DL_NSOUND]);
+            sp_cat(": ");
+        }
+        if (k) {
+            sp_int(k);
+            sp_cat(" of ");
+            sp_int(n);
+            sp_cat(", played with your steps");
+        } else
+            sp_cat("off. Turn PULSES to add hits.");
+    } else if (steps_page(ui.page) && pat_none(trk)) {  /* (as its page says: "No pattern", why, what to do) */
         sp_cat("No pattern. ");
         sp_cat(TRACK_NAME[trk]);
         sp_cat(" is stopped in this scene. Turn KNOB 1 to choose.");

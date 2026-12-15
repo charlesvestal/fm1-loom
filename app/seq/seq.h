@@ -178,6 +178,8 @@ typedef struct {                      /* one track's runtime (interrupt only) */
     uint32_t age;                     /* samples since the step fired, Q8 (live record quantise) */
     int32_t off_q8;                   /* the current step's timing offset (groove, nudge), Q8 */
     step_t wv_st;                     /* the woven step playing (weave_step), while the track weaves */
+    step_t eu_st;                     /* the step playing with Euclid's hits added (seq.c eu_at), when it has some */
+    uint16_t eu_mask;                 /* a kit's sounds Euclid adds on the step playing (bit k: sound k + 1) */
     uint8_t wv_on;                    /* 1: the step playing is wv_st (its ratchets repeat it) */
     uint8_t none;                     /* stopped by its scene's "-" (no pattern): from step 1 when it has one again */
 } seq_trk_t;
