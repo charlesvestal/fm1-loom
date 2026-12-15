@@ -3203,12 +3203,10 @@ static void bar_knob(int k, int32_t e)
     undo_keep();
     if (k == 0)
         tp->groove = (int8_t)clampi(tp->groove + e, -99, 99);
-    else if (k == 1)
-        tp->nlen = (uint8_t)clampi(tp->nlen + e, 0, 100);
-    else if (k == 2)                              /* (the list's row) */
-        tp->quant = (uint8_t)clampi(tp->quant + e, 0, 100);
-    else
-        tp->shape = (uint8_t)clampi(tp->shape + e, 0, 100);
+    else {
+        uint8_t *f = k == 1 ? &tp->nlen : k == 2 ? &tp->quant : &tp->shape;
+        *f = (uint8_t)clampi(*f + e, 0, 100);
+    }
     mark_dirty();
 }
 static void glfo_knob(int k, int32_t e)          /* the shared LFO's knobs (synth.h: the conductor's LFO slots) */
@@ -3537,6 +3535,21 @@ static void mod_retarget_step(int a, int d)
     if (p >= 0)
         mod_retarget(l, tg, p);
 }
+/* nudge one step st of MOD lane l by e (allocating its page lane if needed); 0 if pool full */
+static int mod_step_nudge(int l, int st, int32_t e)
+{
+    const lane_t *L = &pats.lane[l];
+    const int tg = lane_mod_tgt(L), p = L->param, hi = mod_hi(tg, p);
+    const int j = mod_lane_pgw(pats.lane, l, st);
+    int v;
+    if (j < 0) {
+        say_no_bb(S_NO_LANE_LEFT, S_CLEAR_LOCKS_FIRST);
+        return 0;
+    }
+    v = pats.lane[j].val[LV(st)] == LOCK_NONE ? mod_val(tg, p) : pats.lane[j].val[LV(st)];
+    pats.lane[j].val[LV(st)] = (uint8_t)clampi(v + (hi < 16 ? (e > 0 ? 1 : -1) : (int)e), mod_lo(tg, p), hi);
+    return 1;
+}
 /* a lane's target set by hand (KNOB 4 on its page): the knob's own value (its CC, its undo), the MOD lane letting go
  * until its next value (the engine's seq_mod_hand); REC held while playing: written on the step playing */
 static void mod_knob(int k, int32_t e)
@@ -3544,26 +3557,11 @@ static void mod_knob(int k, int32_t e)
     const int l = mod_lane_now(), pt = mod_pat_now();
     modpat_t *mp = &pats.mod[pt];
     if (ui.held) {                               /* a step held: KNOB 4 its value (none yet: from the knob's) */
-        lane_t *L;
-        int tg, p, lo, hi;
         if (k != 3 || l < 0)
             return;
-        L = &pats.lane[l];
-        tg = lane_mod_tgt(L);
-        p = L->param;
-        lo = mod_lo(tg, p);
-        hi = mod_hi(tg, p);
         for (int i = 0; i < 16; i++)
-            if (ui.held >> i & 1u) {
-                const int st = step_shown(i), j = mod_lane_pgw(pats.lane, l, st);   /* (its page's lane) */
-                int v;
-                if (j < 0) {
-                    say_no_bb(S_NO_LANE_LEFT, S_CLEAR_LOCKS_FIRST);
-                    break;
-                }
-                v = pats.lane[j].val[LV(st)] == LOCK_NONE ? mod_val(tg, p) : pats.lane[j].val[LV(st)];
-                pats.lane[j].val[LV(st)] = (uint8_t)clampi(v + (hi < 16 ? (e > 0 ? 1 : -1) : (int)e), lo, hi);
-            }
+            if ((ui.held >> i & 1u) && !mod_step_nudge(l, step_shown(i), e))
+                break;
         ui.held_used = 1;
         mod_edited();
         return;
@@ -3598,25 +3596,19 @@ static void mod_knob(int k, int32_t e)
         int tg, p, hi, n, st;
         if (l < 0)
             return;
-        L = &pats.lane[l];
-        tg = lane_mod_tgt(L);
-        p = L->param;
-        hi = mod_hi(tg, p);
         if (!(seq.rec && playing())) {           /* (setting a value, not playing the parameter) */
             if ((st = mod_tap_step(l)) < 0) {
                 say_no_bb(S_HOLD_A_STEP, S_OR_TAP_ONE_FIRST);
                 return;
             }
-            const int j = mod_lane_pgw(pats.lane, l, st);
-            if (j < 0) {
-                say_no_bb(S_NO_LANE_LEFT, S_CLEAR_LOCKS_FIRST);
-                return;
-            }
-            n = pats.lane[j].val[LV(st)] == LOCK_NONE ? mod_val(tg, p) : pats.lane[j].val[LV(st)];
-            pats.lane[j].val[LV(st)] = (uint8_t)clampi(n + (hi < 16 ? (e > 0 ? 1 : -1) : (int)e), mod_lo(tg, p), hi);
-            mod_edited();
+            if (mod_step_nudge(l, st, e))
+                mod_edited();
             return;
         }
+        L = &pats.lane[l];
+        tg = lane_mod_tgt(L);
+        p = L->param;
+        hi = mod_hi(tg, p);
         n = seq_mod_value(&seq, tg, p);          /* (from the value playing: the knob takes over from there) */
         n = clampi((n >= 0 ? n : mod_val(tg, p)) + (hi < 16 ? (e > 0 ? 1 : -1) : (int)e), mod_lo(tg, p), hi);
         if (tg == MODT_MST)
@@ -4287,6 +4279,16 @@ static void knob_do(int k, int32_t e)
         return;
     }
     switch (ui.page) {
+    case P_ARRANGE: arrange_knob(k, e); return;
+    case P_SONG:    song_knob(k, e); return;
+    case P_STEPS:   steps_knob(k, e); return;
+    case P_BAR:     bar_knob(k, e); return;
+    case P_EUC:     eu_knob(k, e); return;
+    case P_MASTER: case P_MFILT: case P_MASTER3: master_knob(k, e); return;
+    case P_SETUP:   setup_knob(k, e); return;
+    case P_STATUS:  debug_knob(k, e); return;
+    case P_GLFO:    glfo_knob(k, e); return;
+    case P_VOICES:  return;
     case P_THROWS:
         if (k == 0)
             set_tp(AUX_PUNCH, TP_E1, clampi(proj.trk[AUX_PUNCH].par[TP_E1] + (e > 0 ? 1 : -1), 0, 1));
@@ -4300,29 +4302,12 @@ static void knob_do(int k, int32_t e)
             weave_set(trk, -1, -1, -1);          /* (applied, marked unsaved) */
         }
         return;
-    case P_ARRANGE: arrange_knob(k, e); return;
-    case P_SONG: song_knob(k, e); return;
-    case P_STEPS: steps_knob(k, e); return;
-    case P_BAR: bar_knob(k, e); return;
-    case P_EUC: eu_knob(k, e); return;
-    case P_MASTER: case P_MFILT: case P_MASTER3: master_knob(k, e); return;
-    case P_SETUP: setup_knob(k, e); return;
-    case P_VOICES: return;
-    case P_STATUS: debug_knob(k, e); return;
-    case P_GLFO: glfo_knob(k, e); return;
-    default: break;
+    default:
+        break;
     }
-    if (ui.page == P_SENDS) {
+    if (ui.page == P_SENDS)
         trk = inst_trk();
-        p = tp_page_param(P_SENDS, k, trk);
-        if (p < 0)
-            return;
-        set_tp(trk, p, tp_turn(trk, p, k, e));
-        if (seq.rec && playing() && trk == sel_trk())
-            seq_rec_knob(&seq, trk, p, proj.trk[trk].par[p]);
-        return;
-    }
-    if (is_aux(trk) && ui.page != P_MIX) {
+    else if (is_aux(trk) && ui.page != P_MIX) {
         aux_knob(trk, k, e);
         return;
     }
@@ -4347,17 +4332,16 @@ static void knob_do(int k, int32_t e)
     if (p < 0)
         return;
 #if LOOM_CARD
-    if (!is_aux(trk) && tp_info_par(p, proj.trk[trk].par)->kind == PK_SAMPLE) {
-        card_turn(trk, p, e);
-        return;
-    }
-    if (!is_aux(trk) && tp_info_par(p, proj.trk[trk].par)->kind == PK_INST) {
-        inst_turn(trk, p, e);
-        return;
+    if (!is_aux(trk)) {
+        const int kd = tp_info_par(p, proj.trk[trk].par)->kind;
+        if (kd == PK_SAMPLE || kd == PK_INST) {
+            (kd == PK_SAMPLE ? card_turn : inst_turn)(trk, p, e);
+            return;
+        }
     }
 #endif
     set_tp(trk, p, tp_turn(trk, p, k, e));
-    if (seq.rec && playing() && !is_aux(trk))
+    if (seq.rec && playing() && !is_aux(sel_trk()))
         seq_rec_knob(&seq, trk, p, proj.trk[trk].par[p]);
 }
 static void knob(int k, int32_t e)               /* a knob turned by hand: what it changes goes out as its CC */
