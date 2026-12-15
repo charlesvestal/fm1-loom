@@ -6568,8 +6568,8 @@ static void sp_end(const char *s)
     while (sp_n && sp_buf[sp_n - 1] == ' ')
         sp_n--;
     sp_buf[sp_n] = 0;
-    if (sp_n && sp_buf[sp_n - 1] != '.' && sp_buf[sp_n - 1] != '?' && sp_buf[sp_n - 1] != ':')
-        sp_cat(s);
+    if (sp_n && sp_buf[sp_n - 1] != '.' && sp_buf[sp_n - 1] != '?' && sp_buf[sp_n - 1] != ':' && sp_buf[sp_n - 1] != ',')
+        sp_cat(s);   /* (after a comma: a space, no stop: a help card's first line ending mid-sentence) */
     else if (sp_n)
         sp_cat(" ");
 }
@@ -6733,7 +6733,11 @@ static void sp_state(void)
 static void sp_main(void)
 {
     int trk = sel_trk();
-    if (steps_page(ui.page) && is_seqt(trk)) {
+    if (steps_page(ui.page) && pat_none(trk)) {  /* (as its page says: "No pattern", why, what to do) */
+        sp_cat("No pattern. ");
+        sp_cat(TRACK_NAME[trk]);
+        sp_cat(" is stopped in this scene. Turn KNOB 1 to choose.");
+    } else if (steps_page(ui.page) && is_seqt(trk)) {
         const tpat_t *tp = tpat(trk);
         int n = 0;
         sp_cat("steps on: ");

@@ -42,6 +42,8 @@ tap SEQ
 wait 300
 expect page Steps
 listen
+where
+said No pattern. T2 is stopped in this scene. Turn KNOB 1 to choose.
 tapkey w3
 wait 100
 said NO PATTERN

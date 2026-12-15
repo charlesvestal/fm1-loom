@@ -667,15 +667,6 @@ static int upper_only(const char *s)
             return 0;
     return 1;
 }
-static int32_t pill_o(int32_t x, int32_t y, int32_t w, const char *s, uint16_t c, uint16_t fg)
-{
-    if (!w)
-        w = text_w(&FONT_S, s) + 16;
-    cv_round(x, y, w, 20, 6, c);
-    cv_round(x + 1, y + 1, w - 2, 18, 5, K_BG);
-    text_c(x + w / 2, cap_y(y, 20, &FONT_S), &FONT_S, s, fg);
-    return x + w;
-}
 static int32_t wrap_do(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, const char *s, uint16_t c, int draw)
 {
     char line[48];
@@ -766,6 +757,17 @@ static uint8_t large_on;                             /* the band is not BANDS[0]
 #define ENC_Y (band->enc_y)
 #define FOOT_Y (band->foot_y)
 #define LARGE large_on                               /* large type on (gfx_loom.c lt_on) */
+#define PILL_O_H (LARGE ? 24 : 20)
+static int32_t pill_o(int32_t x, int32_t y, int32_t w, const char *s, uint16_t c, uint16_t fg)
+{
+    const int32_t h = PILL_O_H;                  /* (large type: its 20 px face touched a 20 px pill) */
+    if (!w)
+        w = text_w(&FONT_S, s) + 16;
+    cv_round(x, y, w, h, 6, c);
+    cv_round(x + 1, y + 1, w - 2, h - 2, 5, K_BG);
+    text_c(x + w / 2, cap_y(y, h, &FONT_S), &FONT_S, s, fg);
+    return x + w;
+}
 #define PIC_H (MAIN_H - 32)                          /* an engine's picture under its name (88 today) */
 #define LY(a, b) (LARGE ? (b) : (a))                 /* a coordinate today, in large type */
 #define MY(y) (LARGE ? (y) * 82 / 120 : (y))       /* a y in the main band, scaled to large type's shorter band */
@@ -3626,6 +3628,7 @@ static void card_paint(int i)
     int32_t x, y;
     char buf[CARD_BUF_MAX];
     const char *title = 0, *l1 = 0, *l2 = 0;
+    int32_t top0;
     cv_round(8, 4, 224, CARD_H - 8, 8, K_PANEL);
     {
         int32_t top = 4 + (CARD_H - 8 - 20) / 2;
@@ -3635,10 +3638,11 @@ static void card_paint(int i)
         } else if (top < 10)
             top = 10;
         x = pill_o(18, top, 0, BTN_LABEL[(ui.card - 1) % NB], K_TEXT, K_TEXT);
-        y = top + 30;
+        top0 = top;
+        y = top + 30;                            /* (large type's taller pill: 6 px under it, not 10) */
     }
     if (i >= 0) {
-        cv_text(x + 10, cap_y(y - 30, 20, &FONT_B), &FONT_B, title, K_TEXT);
+        cv_text(x + 10, cap_y(top0, PILL_O_H, &FONT_B), &FONT_B, title, K_TEXT);
         cv_rect(18, y - 6, 204, 1, K_DIM);
         y = wrap(20, y, 200, &FONT_S, l1, K_TEXT);
         if (l2)
