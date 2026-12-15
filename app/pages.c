@@ -7057,7 +7057,7 @@ static void draw_rayon_fall(void)
     if (!begin_main(h))
         return;
     cv_text(12, 6, &FONT_B, fl ? "the brightness falls" : "the brightness holds", K_TEXT);
-    cv_text(12, 24, F_CAP, fl ? "from the note's start, over two seconds" : "with fm decay at 0, brightness stays",
+    cv_text(12, 24, F_CAP, fl ? "from the note's start, over two seconds" : "turn FM DECAY up to make it fall",
             K_DIM);
     cv_rect(x0, y0 + hh, w, 1, K_LINE);
     for (int i = 0; i <= w; i++) {
@@ -7532,7 +7532,7 @@ static void draw_env(int which)                      /* 0 the amp's, 1 the filte
                 cv_rect((int32_t)x0 + xi, (int32_t)(base - hh * fl + 1.5f), 1, (int32_t)(hh * fl), K_TINT);
             pen_to(&pa, x0 + (float)xi, base - hh * fl, K_NOW);
         }
-        cv_text(16, 16 + 84 + 3, &FONT_XS, "filter bright, accent dim, level as a line", K_DIM);
+        cv_text(16, 16 + 84 + 3, &FONT_XS, "bright: filter, dim: accent, line: level", K_DIM);
         main_blit();
         return;
     }
@@ -7940,7 +7940,7 @@ static void draw_lfo(void)
         text_c(120, 40, &FONT_S, "LFO off", K_DIM);
     if (lt == LT_PUMP) {                          /* a pump: a record of its duck, scrolling (duck_trace) */
         duck_trace(trk, engine_duck_now(trk), x0, y0 + 6, w, hh - 12);
-        cv_text(x0, y0 + hh + 3, &FONT_XS, "pump: the last few seconds", K_DIM);
+        cv_text(x0, y0 + hh + 3, &FONT_XS, "the last few seconds of ducking", K_DIM);
         main_blit();
         return;
     }
@@ -7999,14 +7999,14 @@ static void draw_players(void)
         return;
     if (is_drum(trk)) {
         cv_text(12, 4, &FONT_B, "no player", K_DIM);
-        cv_text(12, 24, F_CAP, "kit keys play sounds, so no arp or strum", K_DIM);
-        cv_text(12, LY(48, 40), LY(&FONT_S, F_CAP), "press SELECT to reach WEAVE", K_DIM);
+        cv_text(12, 24, F_CAP, "Kits play sounds, not notes, so they have no player.", K_DIM);
+        cv_text(12, LY(48, 40), LY(&FONT_S, F_CAP), "Press SELECT for Weave.", K_DIM);
         main_blit();
         return;
     }
     int32_t ty = title_sub(tp_info_par(TP_PLAYER, proj.trk[trk].par)->names[pl],
                            pl == PL_OFF ? "keys play normally" : pl == PL_ARP ? arp_chords(trk) ? "each key adds its chord's notes" : "held notes play one after another"
-                           : pl == PL_STRUM ? "press one key to strum, several to set the chord"
+                           : pl == PL_STRUM ? "one key strums the chord, several set it"
                            : pl == PL_RAND ? "plays notes from the pool at random" : "each note holds until the next", K_DIM);
     const int dial = pl == PL_STRUM ? proj.trk[trk].par[TP_P3] : CH_HELD;   /* (KNOB 4's shape: no held chord shown) */
     e = s_cat(t, pl == PL_STRUM ? "chord: " : "held: ");
@@ -8720,7 +8720,7 @@ static void draw_weave_play(void)
         } else
             text_c(x + 21, LY(y + 22, y + 16), F_CAP, "-", K_FAINT);
     }
-    cv_text(8, LY(99, 66), F_CAP, !any ? "no weaves yet. Add one from a track's ARP"
+    cv_text(8, LY(99, 66), F_CAP, !any ? "No weaves yet. Set one up on a track's ARP."
                              : proj.trk[AUX_WEAVE].par[TP_E1] ? "tap a key to weave, again to stop" : "hold a key to weave its track",
             K_DIM);
     main_blit();
@@ -8956,7 +8956,7 @@ static void draw_euclid(int trk)
     if (!LARGE) {
         t[0] = 0;
         if (k)
-            s_cat(t, "Hits spread evenly, played with your steps.");
+            s_cat(t, "Spreads pulses across your pattern.");
         else
             s_cat(t, "Turn PULSES to add hits.");
         wrap(12, 40, 216, &FONT_XS, t, K_DIM);

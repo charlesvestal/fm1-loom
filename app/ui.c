@@ -6840,7 +6840,7 @@ static void sp_main(void)
             sp_int(k);
             sp_cat(" of ");
             sp_int(n);
-            sp_cat(", played with your steps");
+            sp_cat(", spread across your pattern");
         } else
             sp_cat("off. Turn PULSES to add hits.");
     } else if (steps_page(ui.page) && pat_none(trk)) {  /* (as its page says: "No pattern", why, what to do) */
