@@ -8384,7 +8384,9 @@ static void draw_glfo(void)
     int sh = g[TP_LTYPE] % (NGS + 1), now = (int)(engine_glfo_now() * (float)LY(24, 18)), route = (int)glfo_route();
     uint32_t h = hash_u(hash_tag(0x6F0u), (uint32_t)sh | (uint32_t)route << 4 | (uint32_t)g[TP_LDEST] << 12 |
                                            (uint32_t)(now + 32) << 16 | (uint32_t)g[TP_LAMT] << 24);
-    h = hash_u(h, g[TP_P1]);
+    h = hash_u(h, g[TP_P1] | (uint32_t)proj.tempo_x10 << 8);
+    if (sh - 1 == GS_PUMP)                       /* (its dot moves along: finer than a pixel of height) */
+        h = hash_u(h, (uint32_t)(int32_t)(engine_glfo_now() * 2000.0f));
     const int32_t x0 = 16, w = 208, up = LY(0, 27), cy = 40 - up * 2 / 3;   /* (large type: the rows up) */
     pen_t pn = {0};
     char t[24];
@@ -8393,6 +8395,31 @@ static void draw_glfo(void)
     if (!sh) {
         text_c(120, 24 - up / 2, &FONT_B, "the shared LFO is off", K_TEXT);
         text_c(120, 50 - up / 2, LY(&FONT_S, F_CAP), "turn KNOB 1 to choose a shape", K_DIM);
+    } else if (sh - 1 == GS_PUMP) {              /* a pump: its duck over one beat at its amount and release (synth.c
+                                                  * glfo_prepare: 10 ms held, then -6.9 over the release), and where it
+                                                  * is now on it: the time since the last hit, from the duck's value */
+        const float beat = 600.0f / (float)(proj.tempo_x10 ? proj.tempo_x10 : 1200u);
+        const float rel = 0.001f * fm_exp2f((float)g[TP_LDEST] * (13.2877124f / 127.0f)), dep = (float)g[TP_LAMT] / 127.0f;
+        const float amp = (float)(24 - up / 4) * 2.0f;
+        const int32_t top = cy - (24 - up / 4);  /* (no duck: the top; full: the bottom) */
+        float duck = dep > 0.0f ? -engine_glfo_now() / dep : 0.0f, at;
+        cv_rect(x0, top, w, 1, K_LINE);
+        for (int i = 0; i <= 52; i++) {
+            float tt = beat * (float)i / 52.0f, d = tt < 0.01f ? 1.0f : fm_expf(-6.9f * (tt - 0.01f) / rel);
+            pen_to(&pn, (float)x0 + (float)i * (float)w / 52.0f, (float)top + dep * d * amp, K_NOW);
+        }
+        at = duck >= 1.0f ? 0.0f : duck > 0.001f ? 0.01f + fm_logf(duck) * rel / -6.9f : beat;
+        at = at > beat ? beat : at;
+        cv_round(x0 + (int32_t)(at / beat * (float)w) - 3, top + (int32_t)(dep * (duck > 1.0f ? 1.0f : duck) * amp) - 3,
+                 6, 6, 3, K_TEXT);
+        s_cat(t, "ducks the volume");
+        cv_text(16, 72 - up, F_CAP, t, K_DIM);
+        {
+            int ks = g[TP_P1];
+            char kt[24];
+            s_cat(s_cat(kt, "kits: "), ks >= 1 && ks <= NDRUM ? DL_SOUND_NAME[ks - 1] : "all sounds");
+            text_r(224, 72 - up, F_CAP, kt, K_DIM);
+        }
     } else {
         cv_rect(x0, cy, w, 1, K_LINE);
         for (int i = 0; i <= 52; i++) {           /* (the random shape: a few steps, as it holds a value a cycle) */
@@ -8403,16 +8430,12 @@ static void draw_glfo(void)
             case GS_DOWN: v = 1.0f - 2.0f * ph; break;
             case GS_SQUARE: v = ph < 0.5f ? 1.0f : -1.0f; break;
             case GS_RANDOM: v = (float)((i / 13 * 5 + 3) % 7 - 3) / 3.0f; break;
-            case GS_PUMP: v = ph < 0.03f ? -1.0f : -fm_expf((0.03f - ph) * 5.0f); break;   /* (a duck, coming back) */
             default: v = fm_sin_turns(ph); break;
             }
             pen_to(&pn, (float)x0 + ph * (float)w, (float)cy - v * (float)(24 - up / 4), K_NOW);
         }
         cv_round(x0 + w + 4, cy - now - 3, 6, 6, 3, K_TEXT);   /* (where it is now, at the right) */
-        if (sh - 1 == GS_PUMP)
-            s_cat(t, "ducks the volume");
-        else
-            s_cat(s_cat(t, "moves "), GLFO_DEST[g[TP_LDEST] % NGD]);
+        s_cat(s_cat(t, "moves "), GLFO_DEST[g[TP_LDEST] % NGD]);
         cv_text(16, 72 - up, F_CAP, t, K_DIM);
         {                                         /* (on a kit: the sound it moves) */
             int ks = g[TP_P1];
