@@ -111,6 +111,7 @@ extern volatile uint8_t eng_midi_trk;                    /* the unset channels' 
 
 /* state for the screen (written by the interrupt) */
 extern volatile uint8_t eng_step[NSEQT];                 /* playheads */
+float engine_duck_now(int trk);                           /* a track's pump: how far it ducks now, 0..1 (LFO page) */
 float engine_glfo_now(void);                             /* the shared LFO's value now, -1..1 (GLO's LFO page) */
 int engine_cc_take(uint32_t *pkt);                       /* the main loop: the next CC / Program Change / master-channel
                                                           * note-on from MIDI in (a USB-MIDI packet), 0 none */

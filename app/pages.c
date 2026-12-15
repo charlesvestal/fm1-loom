@@ -7881,6 +7881,37 @@ static void draw_sends(void)                         /* the instrument's two sen
         cv_text(12, MAIN_H - 17, &FONT_XS, "Set up FX I and FX II on GLO", K_DIM);
     main_blit();
 }
+/* a pump's record (the track LFO's and the shared LFO's pages): how far it ducked (0..1) over the last 208 frame
+ * pairs, the newest at the right, a line hanging from the top (no duck) and a dot at now; key: whose (a track, NTRK the
+ * shared LFO), a new one starting flat */
+static void duck_trace(int key, float v, int32_t x0, int32_t top, int32_t w, int32_t span)
+{
+    static uint8_t rec[208];
+    static uint32_t at;
+    static int16_t who = -1;
+    const uint32_t now = ui.frame / 2u;
+    uint32_t n = now - at;
+    uint8_t q = (uint8_t)(v <= 0.0f ? 0 : v >= 1.0f ? 255 : (int)(v * 255.0f));
+    pen_t pn = {0};
+    if (w > 208)
+        w = 208;
+    if (key != who) {
+        who = (int16_t)key;
+        memset(rec, 0, sizeof rec);
+        n = 1;
+    }
+    at = now;
+    if (n > (uint32_t)w)
+        n = (uint32_t)w;
+    if (n) {
+        for (int32_t x = 0; x < w; x++)
+            rec[x] = x + (int32_t)n < w ? rec[x + n] : q;
+    }
+    cv_rect(x0, top, w, 1, K_LINE);
+    for (int32_t x = 0; x < w; x++)
+        pen_to(&pn, (float)(x0 + x), (float)top + (float)rec[x] * (float)span * (1.0f / 255.0f), K_NOW);
+    cv_round(x0 + w - 3, top + rec[w - 1] * span / 255 - 3, 6, 6, 3, K_TEXT);
+}
 /* an LFO shape at phase ph (0..1), -1..1: 0 sine, 1 saw (falling), 2 exponential, 3 square, 4 blip, 5 ramp (rising) */
 static float lfo_shape_v(int shape, float ph)
 {
@@ -7907,6 +7938,12 @@ static void draw_lfo(void)
     cv_rect(x0, cy, w, 1, K_LINE);
     if (lt == LT_OFF)
         text_c(120, 40, &FONT_S, "LFO off", K_DIM);
+    if (lt == LT_PUMP) {                          /* a pump: a record of its duck, scrolling (duck_trace) */
+        duck_trace(trk, engine_duck_now(trk), x0, y0 + 6, w, hh - 12);
+        cv_text(x0, y0 + hh + 3, &FONT_XS, "pump: the last few seconds", K_DIM);
+        main_blit();
+        return;
+    }
     {
         pen_t pn = {0};
         float scroll = (float)(ui.frame / 2u) * 2.0f;     /* the curve slides left as it runs */
@@ -8385,8 +8422,8 @@ static void draw_glfo(void)
     uint32_t h = hash_u(hash_tag(0x6F0u), (uint32_t)sh | (uint32_t)route << 4 | (uint32_t)g[TP_LDEST] << 12 |
                                            (uint32_t)(now + 32) << 16 | (uint32_t)g[TP_LAMT] << 24);
     h = hash_u(h, g[TP_P1] | (uint32_t)proj.tempo_x10 << 8);
-    if (sh - 1 == GS_PUMP)                       /* (its dot moves along: finer than a pixel of height) */
-        h = hash_u(h, (uint32_t)(int32_t)(engine_glfo_now() * 2000.0f));
+    if (sh - 1 == GS_PUMP)                       /* (its record scrolls) */
+        h = hash_u(h, ui.frame / 2);
     const int32_t x0 = 16, w = 208, up = LY(0, 27), cy = 40 - up * 2 / 3;   /* (large type: the rows up) */
     pen_t pn = {0};
     char t[24];
@@ -8395,23 +8432,8 @@ static void draw_glfo(void)
     if (!sh) {
         text_c(120, 24 - up / 2, &FONT_B, "the shared LFO is off", K_TEXT);
         text_c(120, 50 - up / 2, LY(&FONT_S, F_CAP), "turn KNOB 1 to choose a shape", K_DIM);
-    } else if (sh - 1 == GS_PUMP) {              /* a pump: its duck over one beat at its amount and release (synth.c
-                                                  * glfo_prepare: 10 ms held, then -6.9 over the release), and where it
-                                                  * is now on it: the time since the last hit, from the duck's value */
-        const float beat = 600.0f / (float)(proj.tempo_x10 ? proj.tempo_x10 : 1200u);
-        const float rel = 0.001f * fm_exp2f((float)g[TP_LDEST] * (13.2877124f / 127.0f)), dep = (float)g[TP_LAMT] / 127.0f;
-        const float amp = (float)(24 - up / 4) * 2.0f;
-        const int32_t top = cy - (24 - up / 4);  /* (no duck: the top; full: the bottom) */
-        float duck = dep > 0.0f ? -engine_glfo_now() / dep : 0.0f, at;
-        cv_rect(x0, top, w, 1, K_LINE);
-        for (int i = 0; i <= 52; i++) {
-            float tt = beat * (float)i / 52.0f, d = tt < 0.01f ? 1.0f : fm_expf(-6.9f * (tt - 0.01f) / rel);
-            pen_to(&pn, (float)x0 + (float)i * (float)w / 52.0f, (float)top + dep * d * amp, K_NOW);
-        }
-        at = duck >= 1.0f ? 0.0f : duck > 0.001f ? 0.01f + fm_logf(duck) * rel / -6.9f : beat;
-        at = at > beat ? beat : at;
-        cv_round(x0 + (int32_t)(at / beat * (float)w) - 3, top + (int32_t)(dep * (duck > 1.0f ? 1.0f : duck) * amp) - 3,
-                 6, 6, 3, K_TEXT);
+    } else if (sh - 1 == GS_PUMP) {              /* a pump: a record of its duck, scrolling (duck_trace) */
+        duck_trace(NTRK, -engine_glfo_now(), x0, cy - (24 - up / 4), w, (24 - up / 4) * 2);
         s_cat(t, "ducks the volume");
         cv_text(16, 72 - up, F_CAP, t, K_DIM);
         {

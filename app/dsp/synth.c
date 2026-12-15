@@ -4504,6 +4504,10 @@ static float glfo_shape(int sh, float ph, float rnd)
 }
 void synth_glfo_restart(synth_t *s) { s->g_reset = 1; }
 float synth_glfo_now(const synth_t *s) { return s->g_now; }
+float synth_duck_now(const synth_t *s, int trk)
+{
+    return s->t[trk].duck * (float)P(s, trk, TP_LAMT) * (1.0f / 127.0f);
+}
 /* the shared LFO over the block's chunks (synth.h GS_*, GD_*): its offset per chunk, which voice_chunk adds to the
  * routed tracks' destination */
 static void glfo_prepare(synth_t *s)
