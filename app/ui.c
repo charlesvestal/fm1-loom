@@ -5875,6 +5875,28 @@ static void action_run(int a)
         say("CLEARED", "notes");
         break;
     case A_CLEAR_LOCKS: act_clear_locks(); say("CLEARED", "locks"); break;
+    case A_CLEAR_SOUND: {                        /* a kit: the key shown off every step of the pattern, its settings
+                                                  * and pitch on them with it */
+        const int trk = sel_trk(), snd = ui.dsound % NDRUM;
+        tpat_t *tp = tpat(trk);
+        int n = 0;
+        if (!is_drum(trk))
+            break;
+        undo_keep();
+        for (int s = 0; s < tp_len(tp); s++) {
+            if (!kit_has(pat_st(&pats, tp, s), snd + 1))
+                continue;
+            step_t *st = pat_stw(&pats, tp, s);
+            kit_toggle(st, snd + 1);
+            hit_sound_off(trk, cur_pat(trk), s, snd);
+            step_fresh_if_empty(st);
+            n++;
+        }
+        if (n)
+            mark_dirty();
+        say(n ? "CLEARED" : "NOTHING TO CLEAR", DL_SOUND_NAME[snd % DL_NSOUND]);
+        break;
+    }
     case A_CLEAR_BOTH: act_clear_notes(); act_clear_locks(); say("CLEARED", "notes and locks"); break;
     case A_COPY_PAT: case A_COPY_BAR: case A_COPY_STEP:
         clip_trk = (uint8_t)sel_trk();

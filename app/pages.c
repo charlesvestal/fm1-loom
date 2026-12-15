@@ -348,7 +348,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_DU
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
        A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, A_RISE, A_TAIL, A_DEL_BAR, A_CLEAR_STEP,
-       A_AUDITION, A_METER,
+       A_AUDITION, A_METER, A_CLEAR_SOUND,
 #if FM1B_USB_DRIVE
        A_CARD,                                      /* (LOOM-8 SD: CARD, with USB PORT host) */
 #endif
@@ -376,7 +376,7 @@ static const char *const ACTION_NAME[NACTIONS] = {
     "ADD LANE", "LEARN", "SHAPE", "TARGET TRACK", "TARGET PAGE", "TARGET KNOB", "LEARN TARGET", "FX I", "FX II", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
     "TARGET", "RELEASE", "LOOP", "TARGET", "RELEASE", "LOOP", "SPLIT SLICE", "MERGE SLICE", "EVEN SLICES",
     "USE SAMPLE'S SLICES", "MIDI CHANNEL", "LOOP LEAD-IN", "RISER", "RISER TAIL", "DELETE BAR", "CLEAR STEP",
-    "AUDITION", "TIME SIGNATURE",
+    "AUDITION", "TIME SIGNATURE", "CLEAR SOUND",
 #if FM1B_USB_DRIVE
     "CARD",
 #endif
@@ -3978,6 +3978,15 @@ static void list_steps(int trk)
     list_act0(A_COPY_PAT);
     list_paste(paste && clip_kind == CK_PAT, "pattern");
     list_pick(A_CLEAR, CLEAR_WHAT[ui.pick_clear % 3u]);
+    if (is_drum(trk)) {                              /* the key shown, alone: "CLEAR HAT" (a tester: the hats cleared
+                                                      * at once, 2026-12-15) */
+        static char cs_t[20];
+        char *e = s_cat(cs_t, "CLEAR ");
+        for (const char *n = DL_SOUND_NAME[ui.dsound % DL_NSOUND]; *n; n++)
+            *e++ = *n >= 'a' && *n <= 'z' ? (char)(*n - 32) : *n;
+        *e = 0;
+        list_add(cs_t, 0, LK_ACTION, A_CLEAR_SOUND);
+    }
     {
         int r = pick_amount(ui.pick_rot);
         num_s((uint32_t)(r < 0 ? -r : r), s_cat(rot_t, r < 0 ? "L" : "R"));

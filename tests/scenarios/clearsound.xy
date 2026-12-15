@@ -1,0 +1,31 @@
+# CLEAR <sound> on a kit's Steps list: the key shown off every step of the pattern, the others kept; undone with
+# HOME + REC (a tester: the hats cleared at once, 2026-12-15)
+wait 300
+hits 1 1 1 x...x...x...x...
+hits 1 1 3 x.x.x.x.x.x.x.x.
+tap SEQ
+wait 200
+expect page Steps
+expect trk 1
+tapkey b2
+wait 100
+expect nsteps 1 8
+tap SEL
+wait 200
+listgo CLEAR_HAT
+wait 50
+listen
+tap SEL
+wait 100
+said CLEARED hat
+expect smask 1 1 1
+expect smask 1 3 0
+expect smask 1 5 1
+expect nsteps 1 4
+press HOME
+tap REC
+release HOME
+wait 100
+expect smask 1 1 5
+expect smask 1 3 4
+expect nsteps 1 8

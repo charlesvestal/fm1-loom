@@ -428,6 +428,8 @@ Press **SEL** on either page for the actions. The pattern's actions come first, 
   started from keeps the original. Undo puts the scene back on the original.
 - **COPY PATTERN** copies the pattern, and **PASTE** (pattern, or locks only) pastes it where you want it. LOOM-8 reads the copied pattern when you paste, so changes you make to it in between are pasted too. A kit's steps paste only onto a kit.
 - **CLEAR** clears the notes, the locks, or both.
+- On a kit track, **CLEAR HAT** (or CLEAR SNARE, CLEAR KICK, after the sound you've chosen with a black key) takes
+  that one sound off every step of the pattern and leaves the others.
 - **ROTATE** moves every step, with its notes and locks, along the pattern. On a drum track it moves all the sounds together. Turn **ALGORITHM** to set how far, from
   L16 (16 steps to the left) to R16, and press **SEL** to do it. **SHIFT NOTES** moves every note up or down, from
   -24 to +24 semitones. It isn't there on a kit or THROW. Both keep the amount you set, and the list reopens on
