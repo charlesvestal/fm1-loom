@@ -5191,10 +5191,10 @@ static void draw_steps_as(void)
         char t[48];
         if (!begin_main(h))
             return;
-        cv_text(12, LY(40, 30), &FONT_L, "No pattern", K_TEXT);
+        cv_text(12, LY(40, 6), &FONT_L, "No pattern", K_TEXT);   /* (large type: above the sound's row) */
         t[0] = 0;
-        s_cat(s_cat(t, TRACK_NAME[sel_trk()]), " stops in this scene. Turn KNOB 1 to give it one.");
-        wrap(12, LY(80, 76), 216, &FONT_XS, t, K_DIM);
+        s_cat(s_cat(t, TRACK_NAME[sel_trk()]), " is stopped in this scene. Turn KNOB 1 to choose.");
+        wrap(12, LY(80, 40), 216, LARGE ? &LFONT_S : &FONT_XS, t, K_DIM);
         main_blit();
         return;
     }
