@@ -1028,9 +1028,19 @@ static void midi_in(uint32_t pkt, uint32_t src)   /* src: the port it came from 
     if (st >= 0xF8 && st <= 0xFC && !seq_ext_from(&seq, (int)src, st == 0xF8))   /* (two ports' clocks
                                                     * at once added up to twice the tempo: the first one's alone) */
         return;
+    if (st == 0xF2) {                               /* Song Position Pointer: where the next Continue starts */
+        if (seq.clock == SEQ_CLK_RECEIVE)
+            seq_song_position(&seq, d1 | d2 << 7);
+        return;
+    }
     switch (st) {
     case 0xF8: seq_ext_clock(&seq); return;
-    case 0xFA: seq_start(&seq, 1); return;
+    case 0xFA:                                      /* Start: from the top, the song's too (its first slot; the
+                                                    * slot it stopped in was where it went on, 0.36) */
+        if (seq.song_on)
+            seq.song_pos = 0, seq.song_rep = 0;
+        seq_start(&seq, 1);
+        return;
     case 0xFB: seq_continue(&seq); return;
     case 0xFC: seq_stop(&seq); return;
     default: break;

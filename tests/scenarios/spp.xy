@@ -1,0 +1,57 @@
+# MIDI's Song Position Pointer (F2, sixteenths): heard while stopped, the next Continue (FB) starts there; Start (FA)
+# from the top. The song S1 4 bars, S2 2, S3 4: 84 sixteenths is S2's second bar, 4 sixteenths in; 96 is S3's start.
+# Without the song: each track at the step it would be on (T1's 16 steps: 21 sixteenths is its step 6)
+wait 300
+master 0
+bpm 120
+wait 50
+hits 1 1 1 x...x...x...x...
+scenedef 1 1 1 1 1 1 1 1 1 1
+scenedef 2 1 1 1 1 1 1 1 1 1
+scenedef 3 1 1 1 1 1 1 1 1 1
+song 1:4 2:2 3:4
+songloop 0
+tap HOME
+tap HOME
+expect page Song
+tap PLAY
+wait 100
+expect playing 1
+tap PLAY
+wait 100
+expect playing 0
+midi F2 54 00
+midi FB
+wait 20
+expect playing 1
+expect songpos 2
+midi FC
+wait 50
+expect playing 0
+midi F2 60 00
+midi FB
+wait 20
+expect songpos 3
+midi FC
+wait 50
+# Start: from the top, whatever came before
+midi F2 60 00
+midi FA
+wait 20
+expect songpos 1
+midi FC
+wait 50
+# Arrange, no song: T1 at the step the place falls on
+tap HOME
+expect page Arrange
+midi F2 15 00
+midi FB
+wait 10
+expect playing 1
+expect step 1 5
+midi FC
+wait 50
+# a Continue with no place: on from where it stopped, as before
+midi FB
+wait 10
+expect playing 1

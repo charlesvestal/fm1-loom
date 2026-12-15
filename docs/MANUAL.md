@@ -1520,6 +1520,10 @@ Use CLOCK, in SETTINGS under MIDI, to decide who keeps time:
   it goes back to its own tempo.
   If clocks come in on two ports, such as USB and the TRS jack, LOOM-8 follows the first one and ignores the other,
   with its Start and Stop, until the first has stopped for half a second.
+  When your DAW starts from the middle of its song over USB, LOOM-8 starts there too. The DAW sends LOOM-8 a Song
+  Position Pointer, and on Continue LOOM-8 starts at that place. On the Song page, that means the right slot and bar.
+  On other pages, each track starts at the step it would be on. Start always plays from the top, including the
+  song's first slot.
 - **send** has LOOM-8 keep time and send its clock, with Start, Continue and Stop, over USB and Bluetooth. It
   ignores any clock or Start and Stop coming in.
 - **internal** has LOOM-8 keep time without following or sending a clock.

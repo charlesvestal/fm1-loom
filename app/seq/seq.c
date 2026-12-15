@@ -3901,7 +3901,33 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
 {
     int t;
     if (from_top) {
-        int at = s->req_at, end = 0, bars_in = 0;
+        int at = s->req_at, end = 0, bars_in = 0, spp = s->req_spp - 1, rest = 0;
+        s->req_spp = 0;
+        if (spp >= 0 && !s->cl_on) {  /* Song Position Pointer: the song's slot and bars into it, the sixteenths
+                                       * after; no song: every track at the step it would be on */
+            const int bar = (int)bar_now(s);
+            if (song_plays(s) && bar > 0) {
+                const song_t *sg = &s->P->song;
+                int bars = spp / bar, k = 0;
+                rest = spp % bar;
+                for (int n = 0; n < 4 * NSONG && bars > 0; n++) {   /* (a looped song: round again) */
+                    const int r = sg->slot[k].rep ? sg->slot[k].rep : 1;
+                    if (bars < r)
+                        break;
+                    bars -= r;
+                    if (++k >= sg->len) {
+                        if (!sg->loop) {
+                            k = sg->len - 1, bars = 0, rest = 0;
+                            break;
+                        }
+                        k = 0;
+                    }
+                }
+                s->song_pos = (uint8_t)k;
+                bars_in = bars;
+            } else
+                rest = spp;
+        }
         if (s->cl_on) {               /* looping a change: from its start (the slot, the bars gone in it) */
             int f, n = song_plays(s) ? cl_plan(s, &f, &bars_in) : 0;
             if (n > 0) {
@@ -3917,10 +3943,12 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
         for (t = 0; t < NSEQT; t++)
             track_reset(s, t);
         s->req_at = 0;
-        if (at > 0 || bars_in > 0) {  /* from a page: each track from the step it would be on, that many steps of the
-                                       * track asked for in (its scale: others at other speeds, at the same time); a
-                                       * loop, that many bars into its slot */
+        if (at > 0 || bars_in > 0 || rest > 0) {  /* from a page: each track from the step it would be on, that many
+                                       * steps of the track asked for in (its scale: others at other speeds, at the
+                                       * same time); a loop, that many bars into its slot; a Song Position Pointer,
+                                       * its bars and sixteenths (halves of a sixteenth: 2 each) */
             int32_t h = bars_in ? (int32_t)bars_in * 2 * (int32_t)bar_now(s) : (int32_t)at * ts_halves(tpat(s, s->req_at_trk % NSEQT));
+            h += (int32_t)rest * 2;
             for (t = 0; t < NSEQT; t++) {
                 const tpat_t *tp = tpat(s, t);
                 int f, e, p = (int)(h / ts_halves(tp)) % pat_len(tp);
@@ -4585,9 +4613,14 @@ void seq_start(seq_t *s, int from_start)
 {
     s->req_at = 0;
     if (from_start)
-        s->req_start = 1;
+        s->req_start = 1, s->req_spp = 0;
     else
         s->req_cont = 1;
+}
+void seq_song_position(seq_t *s, int six)
+{
+    if (!s->playing)
+        s->req_spp = six > 0 ? six + 1 : 1;
 }
 void seq_loop_change(seq_t *s, int k, int lead)
 {
@@ -4605,7 +4638,13 @@ void seq_stop(seq_t *s)
     s->req_start = s->req_cont = 0;
     s->req_stop = 1;
 }
-void seq_continue(seq_t *s) { s->req_cont = 1; }
+void seq_continue(seq_t *s)
+{
+    if (s->req_spp)                   /* (a place given: from there, as a start; Song Position Pointer) */
+        s->req_at = 0, s->req_start = 1;
+    else
+        s->req_cont = 1;
+}
 int seq_ext_from(seq_t *s, int src, int tick)
 {
     if (!s->ext && !s->ext_pending) {              /* (no clock followed, or gone for half a second) */

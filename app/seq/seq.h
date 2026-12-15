@@ -287,6 +287,8 @@ typedef struct {
     volatile uint32_t ext_pending;
     volatile uint8_t req_start, req_stop, req_cont, req_from_start;
     volatile int16_t req_at;          /* seq_start_at: the step the start is from (0: step 1) */
+    volatile int32_t req_spp;         /* a MIDI Song Position Pointer while stopped (seq_song_position): sixteenths + 1,
+                                       * the next Continue's place; 0 none */
     volatile uint8_t req_at_trk;      /* and the track whose step it is (its scale: the others' steps at that time) */
     uint8_t ext_src;                  /* the port followed while ext is on (seq_ext_from) */
     uint32_t rng;
@@ -376,6 +378,9 @@ void seq_start(seq_t *s, int from_start);
 void seq_start_at(seq_t *s, int trk, int step);   /* from the top, but from track trk's step (0..): every track from
                                                   * the step it would be on then, in its loop */
 void seq_stop(seq_t *s);
+/* MIDI's Song Position Pointer (F2, sixteenths from the start): heard while stopped, the next Continue starts there
+ * (the song: its slot and the bars into it; else each track at the step it would be on); Start (FA) is the top */
+void seq_song_position(seq_t *s, int six);
 /* looping a change: the song from lead bars (2 / 4 / 8) before slot k's start to CL_AFTER bars after it, again and
  * again (each pass a start from there: the notes held end, the effects' tails ring on); seq_stop ends it */
 #define CL_AFTER 2
