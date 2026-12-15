@@ -42,7 +42,7 @@ CARDS = [
      "Turn KNOB 1 for the type and the others to shape it.",
      "Turn SELECT for two more knobs."),
     ("B_ARP", "PG_ANY", "Players",
-     "Arp, strum, hold or random play what you hold. Weave is page 2.",
+     "Plays the notes you hold as an arp, a strum, held or at random.",
      "Random: tap steps on or off. Hold one and press SEQ for the pool."),
     ("B_ARP", "PG_STEPS", "Tricks",
      "Hold a step and press ARP. Turn KNOB 1 and 3 to choose tricks,",
