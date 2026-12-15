@@ -5220,7 +5220,7 @@ static void draw_steps_as(void)
     }
     if (pat_none(sel_trk())) {                   /* "-": no pattern in this scene, so no steps to show */
         const uint32_t h = hash_u(hash_tag(0x58u), (uint32_t)sel_trk() | (uint32_t)cur_scene() << 4);
-        char t[48];
+        char t[64];                                  /* (a track's name and the 49 characters after it) */
         if (!begin_main(h))
             return;
         cv_text(12, LY(40, 6), &FONT_L, "No pattern", K_TEXT);   /* (large type: above the sound's row) */
