@@ -1,0 +1,63 @@
+# strum's chord knob (KNOB 4 on Players; seq/chords.h): held (the keys' chord, the scale's triad at first), a scale
+# shape (7th: on D in C major, Dm7), a fixed shape (m7: A C E G on A); a held chord named on the knob, moved along the
+# scale as before; a shape kept with the project. Roll 0: the chord at once
+wait 300
+master 0
+turn ALGO 1
+expect trk 2
+tap ARP
+expect page Players
+turn K1 2
+expect par2.player 2
+turn K2 -30
+wait 100
+key w2 down
+wait 100
+expect chordon 57 60 64
+key w2 up
+wait 100
+turn K4 13
+wait 100
+key w2 down
+wait 100
+expect chordon 57 60 64 67
+key w2 up
+wait 100
+turn K4 -11
+wait 100
+key w5 down
+wait 100
+expect chordon 62 65 69 72
+key w5 up
+wait 100
+# held: A C E G held together is Am7, named; D then strums it a scale step on at a time: Dm7
+turn K4 -2
+wait 100
+key w2 down
+key w4 down
+key w6 down
+key w8 down
+wait 200
+key w2 up
+key w4 up
+key w6 up
+key w8 up
+wait 100
+key w5 down
+wait 100
+expect chordon 62 65 69 72
+key w5 up
+wait 100
+# a shape kept with the project
+turn K4 17
+wait 100
+projsave 1 strumchord
+reboot
+wait 400
+expect trk 2
+tap ARP
+wait 200
+key w2 down
+wait 100
+expect chordon 57 60 64 67 71
+key w2 up

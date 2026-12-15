@@ -571,6 +571,7 @@ static char *upcase(char *s)
     return s;
 }
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+#include "seq/chords.h"
 #include "bt.c"                                      /* Bluetooth audio and MIDI devices: their state, their words */
 static char *note_name(int n, char *b)               /* "C4" (60), "Eb3" */
 {
@@ -2722,6 +2723,20 @@ static void page_knobs(knob_t *k)
             kv(&k[0], "GROUP", trk_drums(trk) ? "drums" : "melodic", trk_drums(trk), 1);
         if (p == P_PLAYERS3 && pl_type(trk) == PL_ARP)   /* KNOB 2: the arp's keys (arp_chords) */
             kv(&k[1], "KEYS", arp_chords(trk) ? "chords" : "notes", arp_chords(trk), 1);
+        if (p == P_PLAYERS && pl_type(trk) == PL_STRUM && proj.trk[trk].par[TP_P3] == CH_HELD) {   /* KNOB 4, chord, on held:
+                                                      * the held chord's name ("m9"), or how many notes it has */
+            const player_t *pl = &seq.player[trk];
+            const char *nm = pl->nchord ? chord_shape_name(pl->chord, pl->nchord) : 0;
+            static char hn[12];
+            hn[0] = 0;
+            if (nm)
+                s_cat(hn, nm);
+            else if (pl->nchord)
+                s_cat(num_s((uint32_t)pl->nchord, hn), " notes");
+            else
+                s_cat(hn, "held");
+            kv(&k[3], "chord", hn, CH_HELD, NCHORD - 1);
+        }
         break;
     }
     if (seq.mod_own && mod_view())                   /* MOD VIEW: a knob a MOD lane holds shows the value playing */
@@ -7934,7 +7949,7 @@ static void draw_players(void)
         h = hash_u(h, pr->chord[i]);
     for (int i = 0; i < 4; i++)
         h = hash_u(h, pr->phys[i]);
-    h = hash_u(h, (uint32_t)ui.oct + 8u);
+    h = hash_u(h, (uint32_t)ui.oct + 8u | (uint32_t)proj.trk[trk].par[TP_P3] << 8);   /* (strum's chord knob: its line) */
     if (!begin_main(h))
         return;
     if (is_drum(trk)) {
@@ -7948,8 +7963,11 @@ static void draw_players(void)
                            pl == PL_OFF ? "keys play normally" : pl == PL_ARP ? arp_chords(trk) ? "each key adds its chord's notes" : "held notes play one after another"
                            : pl == PL_STRUM ? "press one key to strum, several to set the chord"
                            : pl == PL_RAND ? "plays notes from the pool at random" : "each note holds until the next", K_DIM);
+    const int dial = pl == PL_STRUM ? proj.trk[trk].par[TP_P3] : CH_HELD;   /* (KNOB 4's shape: no held chord shown) */
     e = s_cat(t, pl == PL_STRUM ? "chord: " : "held: ");
-    if (pl == PL_STRUM) {
+    if (dial > CH_HELD && dial < NCHORD) {
+        e = s_cat(s_cat(e, CHORD_N[dial]), dial < CH_FIXED ? ", in the scale, on any key" : ", on any key");
+    } else if (pl == PL_STRUM) {
         e = chord_name(pr->chord, pr->nchord < SN * 2 ? pr->nchord : SN * 2, e);
         for (int i = 0; i < pr->nchord && i < SN * 2; i++) {
             if (i)
@@ -7993,7 +8011,7 @@ static void draw_players(void)
                         cv_frame(wx[k], y0, 9, bh, 2, K_LINE, c);
                 } else
                     cv_round(wx[k], y0, ww - 1, wh, 2, c);
-                if (ch && pl == PL_STRUM)            /* the chord a key strums: a dot under each of its notes */
+                if (ch && pl == PL_STRUM && dial == CH_HELD)   /* the chord a key strums: a dot under each of its notes */
                     cv_round(wx[k] + (blk ? 2 : 3), blk ? y0 + bh + 3 : y0 + wh + 3, 5, 4, 2, ink);
             }
         for (int i = 0; i < pr->nheld && i < 16; i++)    /* a held note off these keys (another octave): an arrow */

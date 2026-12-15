@@ -1255,6 +1255,12 @@ Press **ARP** and turn **KNOB 1** to choose the player: off, arp, strum, hold or
   moved along the scale. A C7 gives Dm7 on D and G7 on G, and a note outside the scale stays where it is. A key
   outside the scale plays the chord exactly as you held it, moved to that key. Use Roll to strum the chord, up to
   one note per step.
+  Use **KNOB 4** (chord) to dial a chord in without playing it. At **held** it plays the chord you last held, and the
+  knob shows its name, such as m7, or how many notes it has. Turn it right for shapes that follow the scale: **triad**,
+  **7th**, **9th**, **sus2** and **sus4**. In C major, 7th plays Cmaj7 on C, Dm7 on D and G7 on G. Then come fixed
+  shapes, the same on every key whatever the scale: **maj**, **m**, **5**, **6**, **m6**, **7**, **maj7**, **m7**,
+  **dim**, **aug**, **9**, **m9** and **add9**. A dialled shape is saved with the project. Turn back to held to play
+  what you hold again.
 - **hold** keeps the notes you play until you play the next ones.
 - **random** makes up each step's note from a pool of notes. The steps are its active slots, and you tap a step to switch it on. With no step set, every step plays, and the slots show dim. A step's note only sets the register, and a plain tap gives C4. The pool sets the pitches, and the pattern's length and scale set the grid. To choose the pool, go to Steps, hold a step and press **SEQ**, as you would for a chord. The keys then switch the current pattern's notes on and off. With no pool chosen, it uses all twelve notes, and each pattern has its own pool. A dot under a key marks a note your follow mode allows, which is the conductor's scale, or the notes of the chord for **harmony** and **chord deg**. A track that follows the conductor still harmonizes the notes it makes up. A step's own options apply to them as they do to a written note: ignore the progression, transpose only, or move by the scale. The player's settings are spread over three pages:
   - **density** is the chance a step sounds.

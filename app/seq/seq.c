@@ -34,6 +34,7 @@
  * chop and ring); the engine gets the union of held and sequenced FX through the sink (and seq_punch_mask per
  * track) and does the rest (wobble, pan). */
 #include "seq.h"
+#include "chords.h"
 #include "../diag.h"
 
 #define NEVER 0xFFFFFFFFu
@@ -3161,15 +3162,40 @@ static int chord_at(const seq_t *s, const uint8_t *ch, int n, int key, uint8_t *
             out[i] = (uint8_t)clamp_note(ch[i] - lo + key);
     return n;
 }
+/* strum's CHORD shape (chords.h) on key: a scale shape a step of the conductor's scale at a time from the key (a key off
+ * the scale: from its nearest step, moved back onto the key), a fixed one by semitones. Its notes into at */
+static int chord_shape(const seq_t *s, int shape, int key, uint8_t *at)
+{
+    if (shape >= CH_FIXED && shape < NCHORD) {
+        const uint8_t *c = CH_SEMI[shape - CH_FIXED];
+        for (int i = 0; i < c[0]; i++)
+            at[i] = (uint8_t)clamp_note(key + c[1 + i]);
+        return c[0];
+    }
+    {
+        const int sc = s->brain_scale < NBS && s->brain_scale != BS_CHROMATIC ? s->brain_scale : BS_MAJOR, k = s->brain_key % 12;
+        const uint16_t mask = scale_mask(sc);
+        const uint8_t *c = CH_STEPS[(shape - CH_TRIAD) % (CH_FIXED - 1)];
+        const int d = note_to_deg(key, k, mask), sh = key - deg_to_note(d, k, mask);
+        for (int i = 0; i < c[0]; i++)
+            at[i] = (uint8_t)clamp_note(deg_to_note(d + c[1 + i], k, mask) + sh);
+        return c[0];
+    }
+}
 static void maestro_play(seq_t *s, int t, int key, int vel, const seq_sink_t *o)
 {
     player_t *pl = &s->player[t];
+    const int shape = s->par[t][TP_P3];
     int n = pl->nchord, i, j, pat = s->par[t][TP_P2], roll = s->par[t][TP_P1], down;
     uint8_t list[SN * 2], at[SN * 2];
     sounding_off(s, t, o);
-    if (!n)
-        return;
-    chord_at(s, pl->chord, n, key, at);
+    if (shape > CH_HELD && shape < NCHORD)      /* (CHORD turned to a shape: it, whatever was held) */
+        n = chord_shape(s, shape, key, at);
+    else {
+        if (!n)
+            return;
+        chord_at(s, pl->chord, n, key, at);
+    }
     for (i = 0; i < n; i++) {         /* the chord on the key (chord_at), sorted up */
         uint8_t v = at[i];
         for (j = i; j > 0 && list[j - 1] > v; j--)

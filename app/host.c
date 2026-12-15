@@ -1289,6 +1289,22 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         host_fails += (v == LOCK_NONE ? 0 : v) != want;
         printf("%s euc %d %d %d %d: %d (want %d)\n", (v == LOCK_NONE ? 0 : v) == want ? "  ok" : "FAIL", t, pt, e, f,
                v == LOCK_NONE ? 0 : v, want);
+    } else if (!strcmp(what, "chordon")) {         /* expect chordon N1 N2 ..: the selected track sends exactly these notes */
+        const int trk = sel_trk();
+        uint32_t want[4] = {0}, got[4] = {0};
+        char *q = strstr(plat_host_line, "chordon") + 7;
+        int v, used;
+        while (sscanf(q, "%d%n", &v, &used) == 1 && v >= 0 && v < 128)
+            want[v >> 5] |= 1u << (v & 31), q += used;
+        for (int w = 0; trk < NTRK && w < 4; w++)
+            got[w] = seq.player[trk].sent[w];
+        int same = !memcmp(want, got, sizeof got);
+        printf("%s chordon:", same ? "  ok" : "FAIL");
+        for (int n = 0; n < 128; n++)
+            if (got[n >> 5] >> (n & 31) & 1u)
+                printf(" %d", n);
+        printf("\n");
+        host_fails += !same;
     } else if (!strcmp(what, "lane")) {            /* expect lane T PAT PARAM N: the steps a lock / motion lane holds */
         char t[16] = {0}, pt[16] = {0}, pn[24] = {0}, nv[16] = {0};
         int ln, got = 0;
