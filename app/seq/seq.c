@@ -2377,7 +2377,7 @@ static void kit_emit(seq_t *s, int t, const step_t *st, int p, uint32_t L, uint3
         own = vl[i] >= 0 ? s->P->lane[vl[i]].val[LV(p)] : LOCK_NONE;
         if (own == LOCK_NONE && (tr->eu_mask >> i & 1u)) {   /* (Euclid's sound: its velocity) */
             const lane_t *el = eu_lane(s, t);
-            own = el && eu_v(el, EU_AT(i) + EU_VEL) ? eu_v(el, EU_AT(i) + EU_VEL) : LOCK_NONE;
+            own = el && eu_v(el, EU_AT(i) + EU_VEL) ? (unsigned)eu_v(el, EU_AT(i) + EU_VEL) : LOCK_NONE;
         }
         if (own != LOCK_NONE)         /* its own velocity: the step's groove, tricks and echo scale it alike */
             v = v * own / base;
