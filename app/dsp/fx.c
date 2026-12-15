@@ -48,9 +48,10 @@ _Static_assert(sizeof(struct fxslot) <= FXSLOT_BYTES, "fxslot_t does not fit FXS
 
 static inline float onepole_k(float hz) { return hz >= 20000.0f ? 1.0f : 1.0f - fm_expf(-FM_TWO_PI * hz / SR); }
 static inline float k127(int v) { return (float)(v < 0 ? 0 : v > 127 ? 127 : v) * (1.0f / 127.0f); }
-static inline int send_own(int ef)            /* one of the sends' own (efx_send_run) */
+static inline int send_own(int ef, int mode)  /* one of the sends' own (efx_send_run); the phaser's jet and deep (mode:
+                                                * its STYLE) run as a slot's (fx_other), on a block of the send's memory */
 {
-    return ef == EF_CHORUS || ef == EF_DELAY || ef == EF_LOFI || ef == EF_PHASER || ef == EF_REVERB;
+    return ef == EF_CHORUS || ef == EF_DELAY || ef == EF_LOFI || (ef == EF_PHASER && !mode) || ef == EF_REVERB;
 }
 
 static void fx_point(fxslot_t *f)               /* the running effect's lines in its memory */
@@ -93,7 +94,7 @@ int fx_delay_halves(int time, int fine, float bpm, int32_t len)
 /* the knobs to the effect's numbers (a send's own; the others' per block, fx_other) */
 static void fx_derive(fxslot_t *f)
 {
-    if (send_own(f->type_t))
+    if (send_own(f->type_t, f->mode_t))
         efx_send_nums(&f->e, f->type_t, f->type_t == EF_DELAY ? (int)f->e.delay.len : f->mode_t, f->knob, f->bpm, f->x[2],
                       f->x[3]);                 /* (a delay: its line's length, for its time) */
 }
@@ -194,7 +195,7 @@ void fx_set(fxslot_t *f, int ef, const uint8_t k[3], const uint8_t x[4])
         efx_delay_width(&f->e.delay.ta, &f->e.delay.tb, f->x[1]);
     /* another reverb mode while the reverb runs: the interrupt takes it at its next block (fx_states: spu_reset, its
      * line cleared a slice a block) */
-    f->mode_t = (uint8_t)(ef == EF_REVERB && f->x[0] < NRV ? f->x[0] : RV_PLATE);
+    f->mode_t = (uint8_t)(ef == EF_REVERB && f->x[0] < NRV ? f->x[0] : ef == EF_PHASER && f->x[1] <= 2 ? f->x[1] : RV_PLATE);
     f->type_t = (uint8_t)ef;
     fx_derive(f);
 }
@@ -235,7 +236,7 @@ static void fx_other(fxslot_t *f, float *l, float *r, int m)
     for (int i = 0; i < 4; i++)
         sl->xt[i] = f->x[i];
     sl->mix = 127;
-    efx_slot_run(sl, 1, f->bpm, 0, efx_need(f->type, 0, 1) ? f->mem : 0, l, r, (uint32_t)m);
+    efx_slot_run(sl, 1, f->bpm, 0, efx_need(f->type, f->mode, 1) ? f->mem : 0, l, r, (uint32_t)m);
 }
 
 void fx_process(fxslot_t *f, const float *in, float *out_l, float *out_r, uint32_t n)
@@ -287,7 +288,7 @@ void fx_process_lag(fxslot_t *f, const float *in, float *out_l, float *out_r, ui
         }
         f->hps = fm_flush(hps);
         f->lps = fm_flush(lps);
-        if (send_own(f->type) && !out && f->lv >= 1.0f) {
+        if (send_own(f->type, f->mode) && !out && f->lv >= 1.0f) {
             efx_send_run(&f->e, f->type, x, out_l + o, out_r + o, m, any, lag);
         } else {
             float r[SUB], g = f->lv, dg = out ? -1.0f / (float)n : 1.0f / 256.0f;   /* (out: to silence across the
@@ -302,7 +303,7 @@ void fx_process_lag(fxslot_t *f, const float *in, float *out_l, float *out_r, ui
                     x[i] *= gi;
                 }
             }
-            if (send_own(f->type)) {
+            if (send_own(f->type, f->mode)) {
                 for (i = 0; i < m; i++)
                     r[i] = 0.0f;
                 for (i = 0; i < m; i++)
@@ -331,7 +332,7 @@ int fx_awake(const fxslot_t *f)
 {
     if (f->type == EF_OFF || !fx_has(f, f->type, f->mode))
         return 0;
-    return send_own(f->type) ? efx_send_awake(&f->e, f->type) : 1;
+    return send_own(f->type, f->mode) ? efx_send_awake(&f->e, f->type) : 1;
 }
 
 /* an old FX track's pick, knobs and the delay's three (fx.h) as the slot's values */
@@ -508,7 +509,8 @@ static void comp_coefs(master_t *m)
  * interrupt runs it as they are (efx_slot_run: a new effect from rest; its knobs and mix glide). Another effect (or
  * reverb mode) set while the sound plays: master_memory takes it at a block, the old one fading out a block first
  * (efx_slot_want); then it runs on no memory until master_memory gives it its own */
-static int slot_mode(const efx_slot_t *sl) { return sl->ef == EF_REVERB && sl->xt[0] < NRV ? sl->xt[0] : 0; }
+static int slot_mode(const efx_slot_t *sl) { return sl->ef == EF_REVERB && sl->xt[0] < NRV ? sl->xt[0]
+                                                            : sl->ef == EF_PHASER && sl->xt[1] <= 2 ? sl->xt[1] : 0; }   /* (the phaser's STYLE) */
 static void slot_set(master_t *m)
 {
     efx_slot_t *sl = &m->sl;

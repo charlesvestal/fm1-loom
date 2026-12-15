@@ -404,6 +404,64 @@ static void gate_test(void)
     check("the gate: vary only ever takes away, all of it at the top, in every pattern", vary_ok);
 }
 
+
+/* the phaser's jet and deep (STYLE, efx.c efx_jet) on a track's insert: noise in, the wet there and bounded, a tail
+ * that dies once the input stops, no memory: dry; SYNC: the sweep set by the song's place (two runs from one place
+ * the same, from another not) */
+static float jet_run(int style, int sync, float song, int16_t *mem, float *tail)
+{
+    static float l[BLK], r[BLK];
+    efx_ins_t st;
+    float ph = 0.0f, e = 0.0f, pk = 0.0f;
+    const uint8_t xt[4] = {80, (uint8_t)style, (uint8_t)sync, 0};
+    const float kn[3] = {50.0f, 90.0f, 23.0f};
+    memset(&st, 0, sizeof st);
+    if (mem)
+        memset(mem, 0, EFX_INS_N * sizeof *mem);
+    rng = 777;
+    for (int b = 0; b < 3 * SR / BLK; b++) {
+        efx_song = song + (float)b * BLK * (170.0f / 15.0f) / SR;
+        for (int i = 0; i < BLK; i++)
+            l[i] = r[i] = b < SR / BLK ? 0.3f * noise() : 0.0f;
+        const float d0 = l[0];
+        efx_insert(EF_PHASER, &st, &ph, mem, mem ? 1 : 0, kn, xt, 127, 0.0f, 170.0f, 0, l, r, BLK);
+        for (int i = 0; i < BLK; i++) {
+            if (!(l[i] == l[i]) || !(r[i] == r[i]))
+                return -1.0f;
+            pk = fm_maxf(pk, fm_maxf(fm_fabsf(l[i]), fm_fabsf(r[i])));
+            if (b >= SR / BLK + SR / BLK / 2 && b < 2 * SR / BLK)
+                e += l[i] * l[i];
+            if (b >= 2 * SR / BLK)
+                *tail = fm_maxf(*tail, fm_fabsf(l[i]));
+        }
+        (void)d0;
+    }
+    return pk + 1e-9f * e;
+}
+static void jet_test(void)
+{
+    static int16_t mem[EFX_INS_N];
+    printf("-- the phaser's jet and deep: wet, bounded, a tail that dies; dry without memory; SYNC from the song\n");
+    for (int sty = 1; sty <= 2; sty++) {
+        float t0 = 0.0f, t1 = 0.0f, t2 = 0.0f;
+        const float pk = jet_run(sty, 0, 0.0f, mem, &t0), pk0 = jet_run(sty, 0, 0.0f, 0, &t1);
+        char nm[96];
+        snprintf(nm, sizeof nm, "  %s: peak %.2f (dry %.2f), 1 s after: %.1g; no memory: as dry", sty == 1 ? "jet" : "deep",
+                 (double)pk, (double)pk0, (double)t0);
+        check(nm, pk > 0.0f && pk < 2.5f && pk != pk0 && t0 < 1e-3f && t1 == 0.0f);
+        (void)t2;
+    }
+    {
+        static float a[2], tl;
+        a[0] = jet_run(1, 2, 0.0f, mem, &tl);
+        a[1] = jet_run(1, 2, 0.0f, mem, &tl);
+        const float c = jet_run(1, 2, 24.0f, mem, &tl);
+        check("  sync 2 bars: the same song place sounds the same, another place not", a[0] == a[1] && c != a[0]);
+    }
+    check("  jet and deep take a block (track, send), the phaser none", efx_need(EF_PHASER, 1, 0) == 1 &&
+          efx_need(EF_PHASER, 2, 1) == 1 && efx_need(EF_PHASER, 0, 0) == 0 && efx_need(EF_PHASER, 80, 0) == 0);
+}
+
 int main(void)
 {
     static float in[BLK], ol[BLK], orr[BLK];
@@ -412,6 +470,7 @@ int main(void)
     run_t r;
 
     gate_test();
+    jet_test();
 
     printf("-- every effect at its defaults on an impulse and a noise burst (peak, RMS of the 3 s, the second\n"
            "   after the burst, the last second; dBFS), written to build/host/fx_<name>.wav\n");

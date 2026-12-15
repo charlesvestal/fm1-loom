@@ -1184,7 +1184,7 @@ At their starting values, the effects sound about as loud as the sound without t
 | color | lofi | rate | bits | smooth | width | yes |
 | movement | tremolo | rate: synced divisions to the left, free rates to the right, as on the LFO | depth | pan: at 0 both sides rise and fall together; turn it up and they move apart, until it auto-pans at the top | | |
 | movement | gate | pattern: which of its 16 steps let the sound through | rate: the length of a step, 1/32 to 1/4D | length: how much of each step stays open | vary, smooth, swing | |
-| movement | phaser | freq | depth: how far the notches sweep | rate | feedback: sharper, more ringing notches | |
+| movement | phaser | freq | depth: how far the notches sweep | rate | feedback: sharper, more ringing notches; style: phaser, jet or deep, the slow whoosh of 90s jungle's phasing; sync: for jet and deep, one sweep over 1, 2, 4 or 8 bars, starting with the bar | jet and deep |
 | movement | univibe | rate, as on tremolo | depth | vibrato: at 0 you hear the classic chorus; turn it up for the swept sound alone, a pitch wobble | | |
 | movement | chorus | rate | depth | feedback | width | yes |
 | movement | juno | mode: I, II or I+II, like the Juno-60's three buttons | tone: turn it down for a darker sound, like the Juno's bucket-brigade chips | | | yes |

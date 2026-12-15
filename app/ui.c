@@ -3322,6 +3322,10 @@ static void slot_turn(int pg, int j, int32_t e)
         if (passed >= 0)
             say_no("NO MEMORY", RV_NAME[passed]);
     }
+    if (j == SL_X2 && ef == EF_PHASER && n > 0 && v == 0 && !slot_fits(pg, EF_PHASER, n)) {
+        say_no("NO MEMORY", n == 1 ? "jet" : "deep");   /* (jet and deep take a block of the pool) */
+        return;
+    }
     if (n == v)
         return;
     slot_put(pg, j, n);

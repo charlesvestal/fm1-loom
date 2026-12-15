@@ -5809,7 +5809,8 @@ static float bus_sp[2][NSPLIT][2][BUS_N] __attribute__((section(".pool")));
  * blocks, cleared a slice at a time: slots_clear), kept while its effect (and the reverb's mode) stays, given back when it changes (or its mix goes to
  * 0: the slot off); never taken by another (a send, the master: they find theirs beside it). A project loaded: all given
  * back at once (efx_send_wait 2), then the tracks in order */
-static inline int slot_mode(const efx_slot_t *sl) { return sl->ef == EF_REVERB && sl->xt[0] < NRV ? sl->xt[0] : 0; }
+static inline int slot_mode(const efx_slot_t *sl) { return sl->ef == EF_REVERB && sl->xt[0] < NRV ? sl->xt[0]
+                                                            : sl->ef == EF_PHASER && sl->xt[1] <= 2 ? sl->xt[1] : 0; }   /* (the phaser's STYLE) */
 static inline int slot_need(const synth_t *s, const efx_slot_t *sl)   /* (a delay: what its time needs at the tempo,
                                                   * never fewer than it holds: efx_delay_blocks) */
 {
@@ -6474,6 +6475,8 @@ static const tp_info_t ITYPE_P = {"effect", 0, NEF - 1, EF_OFF, PK_NAMES, EF_N};
 static const tp_info_t SMIX_P = {"mix", 0, 127, 127, PK_PCT, 0};
 static const tp_info_t INS_ANY_P = {"", 0, 127, 0, PK_NN, 0};
 static const char *const JUNO_N[3] = {"I", "II", "I+II"};
+static const char *const PH_STYLE_N[3] = {"phaser", "jet", "deep"};   /* (efx.c efx_jet) */
+static const char *const PH_SYNC_N[5] = {"off", "1 bar", "2 bars", "4 bars", "8 bars"};
 static const tp_info_t *slot_info(const uint8_t *par, int q, int j)
 {
     static tp_info_t ring[8];                    /* (made on asking: a few held at once) */
@@ -6502,6 +6505,10 @@ static const tp_info_t *slot_info(const uint8_t *par, int q, int j)
         i->kind = PK_NN;
         if (ef == EF_REVERB && k == 3)           /* (the reverb's mode) */
             i->hi = NRV - 1, i->kind = PK_NAMES, i->names = RV_NAME;
+        if (ef == EF_PHASER && k == 4)           /* (its style; the sweep synced to bars, jet's and deep's) */
+            i->hi = 2, i->kind = PK_NAMES, i->names = PH_STYLE_N;
+        if (ef == EF_PHASER && k == 5)
+            i->hi = 4, i->kind = PK_NAMES, i->names = PH_SYNC_N;
     }
     return i;
 }

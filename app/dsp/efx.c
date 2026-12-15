@@ -19,11 +19,11 @@ const char *const EFG_NAME[NEFG] = {"", "dirt", "color", "movement", "space"};
 /* the knobs' names, by number (efx_info_t word) */
 enum { W_NONE, W_AMOUNT, W_TONE, W_DISTORT, W_FILTER, W_LEVEL, W_BIAS, W_WHICH, W_DEPTH, W_RATIO, W_PIVOT, W_TILT, W_RATE,
        W_BITS, W_SMOOTH, W_WIDTH, W_PAN, W_FREQ, W_FEEDBACK, W_VIBRATO, W_MODE, W_SENSE, W_RESO, W_DECAY, W_TIME,
-       W_REPEATS, W_FINE, W_WOBBLE, W_SMEAR, W_SIZE, W_DAMP, W_TYPE, W_PATTERN, W_LENGTH, W_VARY, W_SWING, NW };
+       W_REPEATS, W_FINE, W_WOBBLE, W_SMEAR, W_SIZE, W_DAMP, W_TYPE, W_PATTERN, W_LENGTH, W_VARY, W_SWING, W_STYLE, W_SYNC, NW };
 static const char *const WORD[NW] = {"-", "amount", "tone", "distort", "filter", "level", "bias", "bits/rate", "depth", "ratio",
                                      "pivot", "tilt", "rate", "bits", "smooth", "width", "pan", "freq", "feedback",
                                      "vibrato", "mode", "sense", "reso", "decay", "time", "repeats", "fine", "wobble",
-                                     "smear", "size", "damp", "type", "pattern", "length", "vary", "swing"};
+                                     "smear", "size", "damp", "type", "pattern", "length", "vary", "swing", "style", "sync"};
 #define KN(a, b, c) {W_##a, W_##b, W_##c
 #define XS(a, b, c, d) W_##a, W_##b, W_##c, W_##d}
 const efx_info_t EFX[NEF] = {
@@ -48,7 +48,7 @@ const efx_info_t EFX[NEF] = {
      {40, 0, 0, 0}},                         /* (its width reads its output back from a short line) */
     {"tremolo", EFG_MOVE, 0, KN(RATE, DEPTH, PAN), XS(NONE, NONE, NONE, NONE), {4, 80, 0}, {EK_SYNC, EK_PCT, EK_PCT},
      {0, 0, 0, 0}},
-    {"phaser", EFG_MOVE, 0, KN(FREQ, DEPTH, RATE), XS(FEEDBACK, NONE, NONE, NONE), {50, 90, 50},
+    {"phaser", EFG_MOVE, 0, KN(FREQ, DEPTH, RATE), XS(FEEDBACK, STYLE, SYNC, NONE), {50, 90, 50},
      {EK_NN, EK_PCT, EK_NN}, {80, 0, 0, 0}},
     {"univibe", EFG_MOVE, 0, KN(RATE, DEPTH, VIBRATO), XS(NONE, NONE, NONE, NONE), {70, 90, 0},
      {EK_SYNC, EK_PCT, EK_PCT}, {0, 0, 0, 0}},
@@ -667,6 +667,7 @@ int efx_need(int ef, int mode, int send)
     switch (ef) {
     case EF_CHORUS: case EF_LOFI: return send == 1 ? EFX_CHO_N / EFX_INS_N : 1;   /* (a send's line: its lag) */
     case EF_JUNO: return 1;
+    case EF_PHASER: return mode == 1 || mode == 2;   /* (jet, deep: a line; mode its STYLE) */
     case EF_TAPE: return send ? 1 : 0;        /* (its wow's line, a send's or the master's: a track's bends its voices,
                                                * a kit's has none) */
     case EF_RUMBLE: return 2;
@@ -1260,6 +1261,120 @@ __attribute__((noinline)) void efx_phaser(efx_phaser_t *f, const float *p, const
     f->xr = xr0; f->yr[0] = yr0; f->yr[1] = yr1; f->yr[2] = yr2; f->yr[3] = yr3;
     f->al = al; f->ar = ar; f->zl = zl; f->zr = zr;
     f->fb = efb;
+}
+
+/* the phaser's jet and deep styles (2026-12-15, extra 2: STYLE): not allpasses but one short line read at two taps
+ * that swing against each other on a triangle, crossed into the two sides (L = P - r N, R = N - r P), a negative
+ * loop from the second tap: the sweeping whoosh of 90s jungle's phasing. The pair's middle goes in; the wet is added
+ * to the pair. Its numbers: the taps' centres and swing (ms), the wet's gain, high-pass and low-pass (poles; -1
+ * none), the line's input high-pass, the loop's gain and low-pass, how much sooner the deep loop reads (samples), r,
+ * the triangle's period (s) */
+typedef struct { float cp, cn, a, wg, whp, wlp, ihp, lam, llp, adv, r, t; } jet_type_t;
+static const jet_type_t JET_TYPE[2] = {
+    {9.801f, 9.813f, 7.2564f, 0.987f, 0.949574f, -0.361955f, 0.992619f, -0.685f, 0.217401f, 0.0f, 0.704f, 11.8876f},
+    {0.1439f, 0.1556f, 0.1133f, 0.99f, -1.0f, -0.370033f, 0.992619f, -0.931f, 0.058839f, 0.86f, 0.704f, 11.8876f},
+};
+#define JET_IN 0.25f                                 /* (the line holds a quarter: int16 at 2^14 to 1, so +-8) */
+static inline float jet_lp(float a, float x, float *x1, float *y1)
+{
+    const float y = 0.5f * (1.0f - a) * (x + *x1) + a * *y1;
+    *x1 = x, *y1 = y;
+    return y;
+}
+static inline float jet_hp(float a, float x, float *x1, float *y1)
+{
+    const float y = 0.5f * (1.0f + a) * (x - *x1) + a * *y1;
+    *x1 = x, *y1 = y;
+    return y;
+}
+static inline float jet_tap(const int16_t *ln, int32_t msk, int32_t newest, float d)   /* d samples before newest, cubic */
+{
+    const int32_t i = (int32_t)d, b = newest - i;
+    const float f = d - (float)i, x1 = s16f(ln[b & msk]), x2 = s16f(ln[(b - 1) & msk]);
+    if (!i)
+        return x1 + f * (x2 - x1);
+    {
+        const float x0 = s16f(ln[(b + 1) & msk]), x3 = s16f(ln[(b - 2) & msk]);
+        const float c1 = 0.5f * (x2 - x0), c2 = x0 - 2.5f * x1 + 2.0f * x2 - 0.5f * x3, c3 = 0.5f * (x3 - x0) + 1.5f * (x1 - x2);
+        return ((c3 * f + c2) * f + c1) * f + x1;
+    }
+}
+/* style 1 jet, 2 deep, on the pair (bl, br: n frames, the wet added) with its line (ln, len a power of 2) and its
+ * states z (15; tag: the style they are of, else they start at rest). kn: freq (the taps' centre: at 50 the type's, an octave
+ * each 40 down or up), depth (at 90 the type's swing), rate (Hz, the phaser's); fbk the feedback extra (at 80 the
+ * type's loop); sync 0 free, else the bars a sweep takes, its place the song's (efx_song: from the bar, every PLAY) */
+static __attribute__((noinline)) void efx_jet(int style, float *z, float *tag, int16_t *ln, int32_t len, const float *kn, int fbk,
+                                              int sync, float bpm, float *bl, float *br, uint32_t n)
+{
+    const jet_type_t *ty = &JET_TYPE[style == 2];
+    const int32_t msk = len - 1;
+    const float ms = 0.001f * SR, sc = fm_exp2f((50.0f - kn[0]) * (1.0f / 40.0f)), dep = kn[1] * (1.0f / 90.0f);
+    const float lim = (float)(len - 4);
+    float cp = fm_minf(ty->cp * ms * sc, lim), cn = fm_minf(ty->cn * ms * sc, lim), a = ty->a * ms * sc * dep;
+    const float lam = fm_clampf(ty->lam * (float)fbk * (1.0f / 80.0f), -0.97f, 0.97f), g = ty->wg, rr = ty->r;
+    union { float f; uint32_t u; } *pz = (void *)&z[1];   /* (the sweep's place: 2^32 a turn, as a float's bits. A float
+                                                  * place lost a few % of jet's 12 s sweep to rounding) */
+    uint32_t inc = (uint32_t)(0.03f * fm_exp2f(kn[2] * (8.06f / 127.0f)) * (4294967296.0f * INV_SR)), ph;
+    int32_t w;
+    a = fm_minf(a, fm_minf(cp, cn));                  /* (no tap past the newest) */
+    if (cp + a > lim)
+        cp = lim - a;
+    if (cn + a > lim)
+        cn = lim - a;
+    if (*tag != (float)style) {                       /* (fresh, or another style's: at rest; the line as it is) */
+        for (int k = 0; k < 15; k++)
+            z[k] = 0.0f;
+        *tag = (float)style;
+    }
+    w = (int32_t)z[0];
+    ph = pz->u;
+    if (sync) {                                       /* (bars a sweep: the song's place, sixteenths) */
+        const float bars = (float)(1 << (sync - 1)) * 16.0f;
+        float f = efx_song / bars + 0.25f;
+        f -= fm_floorf(f);
+        ph = (uint32_t)(f * 4294967040.0f);
+        inc = (uint32_t)(bpm * (INV_SR / 15.0f) / bars * 4294967296.0f);
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        const float p = (float)ph * (1.0f / 4294967296.0f);
+        const float tri = p < 0.25f ? 4.0f * p : p < 0.75f ? 2.0f - 4.0f * p : 4.0f * p - 4.0f;
+        const float P = cp + a * tri, N = cn - a * tri;
+        float fb, u, vp, vn, yl, yr;
+        ph += inc;
+        if (ty->adv > 0.0f)
+            fb = z[2];                                /* (deep: read sooner, after the last write) */
+        else {
+            const float d = N - 1.0f;
+            const int32_t k = (int32_t)d, b = w - 1 - k;
+            const float f = d - (float)k, a0 = s16f(ln[b & msk]);
+            fb = (a0 + f * (s16f(ln[(b - 1) & msk]) - a0)) * (1.0f / JET_IN);
+        }
+        fb = jet_lp(ty->llp, fb, &z[5], &z[6]) * lam;
+        u = jet_hp(ty->ihp, 0.5f * (bl[i] + br[i]) + fb, &z[3], &z[4]);
+        ln[w & msk] = f16(u * JET_IN);
+        if (ty->adv > 0.0f) {
+            const float d = fm_maxf(N - 1.0f - ty->adv, 0.0f);
+            const int32_t k = (int32_t)d;
+            const float f = d - (float)k, a0 = s16f(ln[(w - k) & msk]);
+            z[2] = (a0 + f * (s16f(ln[(w - k - 1) & msk]) - a0)) * (1.0f / JET_IN);
+        }
+        vp = jet_tap(ln, msk, w, P) * (1.0f / JET_IN);
+        vn = jet_tap(ln, msk, w, N) * (1.0f / JET_IN);
+        w = (w + 1) & msk;
+        yl = vp - rr * vn, yr = vn - rr * vp;
+        if (ty->whp > -1.0f) {
+            yl = jet_hp(ty->whp, yl, &z[7], &z[8]);
+            yr = jet_hp(ty->whp, yr, &z[9], &z[10]);
+        }
+        yl = jet_lp(ty->wlp, yl, &z[11], &z[12]);
+        yr = jet_lp(ty->wlp, yr, &z[13], &z[14]);
+        bl[i] += g * yl;
+        br[i] += g * yr;
+    }
+    for (int k = 2; k < 15; k++)
+        z[k] = fm_flush(z[k]);
+    z[0] = (float)w;
+    pz->u = ph;
 }
 
 /* the plate's lines (2026-12-15): a 14-bit value and a 2-bit exponent a word, so a tail fades to about -100 dB in the
@@ -2053,6 +2168,17 @@ static __attribute__((noinline)) void ins_one(int ef, efx_ins_t *st, float *php,
     case EF_PHASER: {                            /* the send's, a side each (its own phase): freq, depth, rate, feedback
                                                   * (its extra); wet (its notches) */
         float p[6], ol[16], orr[16];
+        if (xt[1] == 1 || xt[1] == 2) {          /* jet, deep: its line (a block), the wet on the dry; none: dry */
+            if (mem)
+                efx_jet(xt[1], z, &ph, mem, EFX_INS_N, kn, xt[0], xt[2], bpm,
+                        bl, br, n);
+            break;
+        }
+        if (ph != 0.0f) {                        /* (after jet or deep: at rest; ph their tag, unused here) */
+            for (int k = 0; k < 16; k++)
+                z[k] = 0.0f;
+            ph = 0.0f;
+        }
         ins_nums(p, EF_PHASER, kn, xt);
         for (uint32_t j = 0; j < n; j += 16) {
             int m = n - j < 16u ? (int)(n - j) : 16, i;
