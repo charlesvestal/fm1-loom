@@ -179,7 +179,7 @@ RAM_INLINE = ["fx_states", "zero16"]
 RAM_SETS = {"dsp/fx.c": (RAM_DSP, RAM_INLINE), "dsp/synth.c": (["synth_note_on"], [])}
 RAM_UNITS = list(RAM_SETS)
 RAM_SECTION = ".c1_text.dsp"
-ROOTS = re.compile(r"^(?:\w+_irq|fm1_fault_c|fm1_fatal_common|core2_job|plat_cpu2_run|plat_cpu2_wait|plat_cycles|boot_lzma|boot_image)$")
+ROOTS = re.compile(r"^(?:\w+_irq|fm1_fault_c|fm1_fatal_common|core2_job|plat_bta_job|plat_cpu2_run|plat_cpu2_wait|plat_cycles|boot_lzma|boot_image)$")
 DEF = re.compile(r"^(?:static\s+|inline\s+|const\s+|unsigned\s+|signed\s+|struct\s+\w+\s+|__attribute__\s*\(\(.*?\)\)\s*)*"
                  r"(?:void|int|char|float|uint\d+_t|int\d+_t|size_t|\w+_t)\s*\**\s*([A-Za-z_]\w*)\s*\(", re.M)
 IR_DEF = re.compile(r"^define [^\n]*?@\"?([\w.]+)\"?\(", re.M)
