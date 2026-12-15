@@ -1246,13 +1246,32 @@ static inline float x_blep(uint32_t p, uint32_t i)
     }
     return 0.0f;
 }
+/* Cold edge-crossing PolyBLEP pair kept out of line so DM_XHAT's 6 squares share one copy. */
+static __attribute__((noinline)) float x_blep_pair(uint32_t p, uint32_t i)
+{
+    return x_blep(p, i) - x_blep(p ^ 0x80000000u, i);
+}
 /* a square's band-limiting, added to its naive +1 / -1 (the six naive squares are counted from their top bits): 0
  * unless an edge is within a step (p and p +- i straddle one), the usual case */
 static inline float x_sqfix(uint32_t p, uint32_t i)
 {
     if (!(((p ^ (p + i)) | (p ^ (p - i))) >> 31))
         return 0.0f;
-    return x_blep(p, i) - x_blep(p ^ 0x80000000u, i);
+    return x_blep_pair(p, i);
+}
+/* Shared waveshaper + 15 Hz DC blocker + gain stage for x-models (DM_XHAT/XKICK/XSNARE/XFM). */
+static __attribute__((noinline)) void x_post(float *t, int m, float sa, float sn, float *dxp, float *dyp, float g)
+{
+    float dx = *dxp, dy = *dyp;
+    for (int i = 0; i < m; i++) {
+        float y = x_shape(t[i], sa, sn);
+        float o = y - dx + XDC_R * dy;
+        dx = y;
+        dy = o;
+        t[i] = o * g;
+    }
+    *dxp = dx;
+    *dyp = fm_flush(dy);
 }
 #define XWRAP2(ph) do { if ((ph) >= 0.5f || (ph) < -0.5f) (ph) -= fm_floorf((ph) + 0.5f); } while (0)   /* (an FM'd
                                                                                  * phase may move a turn or more) */
@@ -1269,9 +1288,9 @@ static __attribute__((noinline)) void x_render(dvoice_t *v, float *t, int m, flo
         uint32_t p0 = v->hp[0], p1 = v->hp[1], p2 = v->hp[2], p3 = v->hp[3], p4 = v->hp[4], p5 = v->hp[5];
         const uint32_t i0 = v->hi[0], i1 = v->hi[1], i2 = v->hi[2], i3 = v->hi[3], i4 = v->hi[4], i5 = v->hi[5];
         xsvf_t f0 = v->hf[0], f1 = v->hf[1], f2 = v->hf[2];
-        float he = v->he, hk = v->hk, sa = v->hsa, sn = v->hsn, dx = v->hdx, dy = v->hdy;
+        float he = v->he, hk = v->hk;
         for (i = 0; i < m; i++) {
-            float r = XRISE(cnt, XA_DRUM), sq, y;
+            float r = XRISE(cnt, XA_DRUM), sq;
             if (cnt > 0)
                 cnt--;
             else {
@@ -1281,22 +1300,14 @@ static __attribute__((noinline)) void x_render(dvoice_t *v, float *t, int m, flo
             sq = (float)(6 - 2 * (int32_t)((p0 >> 31) + (p1 >> 31) + (p2 >> 31) + (p3 >> 31) + (p4 >> 31) + (p5 >> 31))) +
                  x_sqfix(p0, i0) + x_sqfix(p1, i1) + x_sqfix(p2, i2) + x_sqfix(p3, i3) + x_sqfix(p4, i4) + x_sqfix(p5, i5);
             p0 += i0; p1 += i1; p2 += i2; p3 += i3; p4 += i4; p5 += i5;
-            y = xsvf_bp(&f1, xsvf_hp(&f0, sq * env2 * r)) + xsvf_hp(&f2, xnoise(&rng) * he * r);
-            y = x_shape(y, sa, sn);
-            {
-                float o = y - dx + XDC_R * dy;
-                dx = y;
-                dy = o;
-                t[i] = o * g;
-            }
+            t[i] = xsvf_bp(&f1, xsvf_hp(&f0, sq * env2 * r)) + xsvf_hp(&f2, xnoise(&rng) * he * r);
         }
+        x_post(t, m, v->hsa, v->hsn, &v->hdx, &v->hdy, g);
         v->hp[0] = p0; v->hp[1] = p1; v->hp[2] = p2; v->hp[3] = p3; v->hp[4] = p4; v->hp[5] = p5;
         f0.s1 = fm_flush(f0.s1); f0.s2 = fm_flush(f0.s2); f1.s1 = fm_flush(f1.s1); f1.s2 = fm_flush(f1.s2);
         f2.s1 = fm_flush(f2.s1); f2.s2 = fm_flush(f2.s2);
         v->hf[0] = f0; v->hf[1] = f1; v->hf[2] = f2;
         v->he = he;
-        v->hdx = dx;
-        v->hdy = fm_flush(dy);
         if (cnt == 0 && env2 < 2e-5f && he < 2e-5f)
             env = 0.0f;
     } else {
@@ -1304,11 +1315,12 @@ static __attribute__((noinline)) void x_render(dvoice_t *v, float *t, int m, flo
         int32_t n1 = v->xn1, n2 = v->xn2;
         float e0 = v->xe[0], e1 = v->xe[1], e2 = v->xe[2], k0 = v->xk[0], k1 = v->xk[1], kk2 = v->xk[2];
         xsvf_t f0 = v->xf[0], f1 = v->xf[1], f2 = v->xf[2];
-        float sa = v->xsa, sn = v->xsn, dx = v->xdx, dy = v->xdy;
+        float sa = v->xsa, sn = v->xsn;
+        int dc_post = 1;
         switch (model) {
         case DM_XKICK:
             for (i = 0; i < m; i++) {
-                float r = XRISE(cnt, XA_DRUM), y, o;
+                float r = XRISE(cnt, XA_DRUM);
                 if (cnt > 0)
                     cnt--;
                 else {
@@ -1322,19 +1334,14 @@ static __attribute__((noinline)) void x_render(dvoice_t *v, float *t, int m, flo
                 WRAP(ph);
                 ph2 += inc2;
                 WRAP(ph2);
-                y = xsvf_lp(&f0, (sin_t(ph) * env2 + x_tri(ph2) * e0) * r) + xsvf_hp(&f1, xnoise(&rng) * e1 * r);
-                y = x_shape(y, sa, sn);
-                o = y - dx + XDC_R * dy;
-                dx = y;
-                dy = o;
-                t[i] = o * g;
+                t[i] = xsvf_lp(&f0, (sin_t(ph) * env2 + x_tri(ph2) * e0) * r) + xsvf_hp(&f1, xnoise(&rng) * e1 * r);
             }
             if (cnt == 0 && env2 < 2e-5f && e0 < 2e-5f && e1 < 2e-5f)
                 env = 0.0f;
             break;
         case DM_XSNARE:
             for (i = 0; i < m; i++) {
-                float r = XRISE(cnt, XA_DRUM), y, o, n;
+                float r = XRISE(cnt, XA_DRUM), n;
                 if (cnt > 0)
                     cnt--;
                 else {
@@ -1350,19 +1357,14 @@ static __attribute__((noinline)) void x_render(dvoice_t *v, float *t, int m, flo
                 ph2 += inc2;
                 WRAP(ph2);
                 n = xnoise(&rng) * r;
-                y = xsvf_lp(&f0, (x_tri(ph) * env2 + sin_t(ph2) * e0) * r) + xsvf_bp(&f1, n * e1) + xsvf_hp(&f2, n * e2);
-                y = x_shape(y, sa, sn);
-                o = y - dx + XDC_R * dy;
-                dx = y;
-                dy = o;
-                t[i] = o * g;
+                t[i] = xsvf_lp(&f0, (x_tri(ph) * env2 + sin_t(ph2) * e0) * r) + xsvf_bp(&f1, n * e1) + xsvf_hp(&f2, n * e2);
             }
             if (cnt == 0 && env2 < 2e-5f && e0 < 2e-5f && e1 < 2e-5f && e2 < 2e-5f)
                 env = 0.0f;
             break;
         case DM_XFM:
             for (i = 0; i < m; i++) {
-                float r = XRISE(cnt, XA_DRUM), y, o, mo;
+                float r = XRISE(cnt, XA_DRUM), mo;
                 if (cnt > 0)
                     cnt--;
                 else {
@@ -1372,15 +1374,10 @@ static __attribute__((noinline)) void x_render(dvoice_t *v, float *t, int m, flo
                 mo = sin_t(ph2);
                 ph2 += inc2;
                 WRAP(ph2);
-                y = xsvf_lp(&f0, sin_t(ph) * env2 * r) + xsvf_hp(&f1, xnoise(&rng) * e1 * r);
+                t[i] = xsvf_lp(&f0, sin_t(ph) * env2 * r) + xsvf_hp(&f1, xnoise(&rng) * e1 * r);
                 ph += inc + e0 * mo;                  /* the carrier's frequency, modulated in Hz */
                 XWRAP2(ph);
                 e0 *= k0;
-                y = x_shape(y, sa, sn);
-                o = y - dx + XDC_R * dy;
-                dx = y;
-                dy = o;
-                t[i] = o * g;
             }
             if (cnt == 0 && env2 < 2e-5f && e1 < 2e-5f)
                 env = 0.0f;
@@ -1389,6 +1386,7 @@ static __attribute__((noinline)) void x_render(dvoice_t *v, float *t, int m, flo
                                                        * the envelope */
             int32_t tt = n2;
             float lv = e1;
+            dc_post = 0;
             for (i = 0; i < m; i++) {
                 float r = XRISE(cnt, XA_SIMPLE), x = 0.0f, y, nl = lv;
                 if (cnt > 0)
@@ -1430,6 +1428,8 @@ static __attribute__((noinline)) void x_render(dvoice_t *v, float *t, int m, flo
             break;
         }
         }
+        if (dc_post)
+            x_post(t, m, sa, sn, &v->xdx, &v->xdy, g);
         v->xph2 = ph2;
         v->xinc2 = inc2;
         v->xn1 = n1;
@@ -1438,8 +1438,6 @@ static __attribute__((noinline)) void x_render(dvoice_t *v, float *t, int m, flo
         f0.s1 = fm_flush(f0.s1); f0.s2 = fm_flush(f0.s2); f1.s1 = fm_flush(f1.s1); f1.s2 = fm_flush(f1.s2);
         f2.s1 = fm_flush(f2.s1); f2.s2 = fm_flush(f2.s2);
         v->xf[0] = f0; v->xf[1] = f1; v->xf[2] = f2;
-        v->xdx = dx;
-        v->xdy = fm_flush(dy);
     }
     if (k != 1.0f)                                    /* a choke: the gate falls (it is 1 otherwise) */
         for (i = 0; i < m; i++) {
@@ -1826,9 +1824,8 @@ static float key_fenv(const dvoice_t *v, float t, float e)
         return t / a * (v->fed < 127 ? 1.0f : e);
     return v->fed < 127 ? fm_expf(-6.9078f * (t - a) / (fm_maxf(key_secs(v->fed), 0.001f) * SR)) : e;
 }
-/* m samples (<= SUB) of the voice's output in t[], in place. A neutral key (no filter, no drive, the
- * envelope flat at 1) is left as it is */
-static void key_post(const uint8_t *p, dvoice_t *v, float *t, int m)
+/* m samples (<= SUB) of the voice's output in t[], in place (non-neutral keys: filter, drive, or envelope). */
+static __attribute__((noinline)) void key_post_run(const uint8_t *p, dvoice_t *v, float *t, int m)
 {
     int i, ft = p[DP_FTYPE] % NDF, filt = ft != DF_OFF, drv = p[DP_DRIVE] > 0;
     float e0 = v->eg, e1, de;
@@ -1881,6 +1878,15 @@ static void key_post(const uint8_t *p, dvoice_t *v, float *t, int m)
     v->et = t1;
     if (v->edec < 0.0f && (float)t1 > v->ehold && e1 < 1e-4f)
         v->on = 0;                                   /* the key's decay has run out: the voice ends */
+}
+static inline void key_post(const uint8_t *p, dvoice_t *v, float *t, int m)
+{
+    int ft = p[DP_FTYPE] % NDF;
+    if (ft == DF_OFF && v->ftype == DF_OFF && !p[DP_DRIVE] && v->eatt == 0.0f && v->edec == 0.0f) {
+        v->et += (uint32_t)m;
+        return;
+    }
+    key_post_run(p, v, t, m);
 }
 
 /* the key's volume in dB: 0 silent, 1..76 = -30..0 dB, 76..127 = 0..+20 dB */
