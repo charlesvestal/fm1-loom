@@ -1,0 +1,37 @@
+# "-", no pattern (#62): in a scene with "-" a track stands still (nothing runs under it), and the next scene that
+# gives it a pattern starts it from step 1, even the same pattern. Arrange's KNOB 4 turns below P1 to "-"
+wait 200
+bpm 120
+pat 2 1 64
+notes 2 1 1 64 100 60
+scenedef 1 1 - 1 1 1 1 1 1 1 1
+scenedef 2 1 1 1 1 1 1 1 1 1 1
+song 1:1 2:4
+songloop 1
+expect spat1.2 256
+tap HOME
+wait 200
+turn SELECT 1
+wait 200
+expect page Song
+tap PLAY
+wait 1000
+# half-way through the 1-bar scene: track 2 stopped where it was set, track 1 moving
+expect step 2 0
+wait 1900
+# 0.9 s into scene 2: track 2 from its step 1 (on its 8th sixteenth, 7), where pattern 1 muted would be on 23
+expect scene 2
+expect step 2 7
+tap PLAY
+wait 300
+# Arrange (scene 2, where the song stopped): KNOB 4 on T2, down past P1 to "-", and back
+turn SELECT -1
+wait 200
+expect page Arrange
+track 2
+turn K4 -1
+expect spat2.2 256
+turn K4 -1
+expect spat2.2 256
+turn K4 1
+expect spat2.2 1

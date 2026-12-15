@@ -14,6 +14,7 @@
 enum { AUX_BRAIN = NTRK, AUX_PUNCH, AUX_FX1, AUX_FX2, AUX_WEAVE, NALLTRK };   /* (WEAVE: its own steps, wvpat_t) */
 #define NSEQT (AUX_PUNCH + 1)         /* sequenced tracks: 1-8, brain, punch */
 #define NPATT 8                       /* patterns per track */
+#define PAT_NONE 0xFF                 /* a scene's pattern for tracks 1..8: none, the track stopped (seq.c trk_off) */
 #define NSTEP 256                     /* a pattern's most steps: 16 bars of 16 (format 37; before: 64) */
 #define NBAR 4                        /* bars shown at once (a group of four: ui.bar / NBAR) */
 #define WV_NSTEP 64                   /* the WEAVE track's steps (wvpat_t): 4 bars */

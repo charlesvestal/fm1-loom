@@ -2271,12 +2271,13 @@ static int song_cmd(const char *cmd)
             host_die("patloop T PAT FROM TO", "");
         tp->lstart = (uint8_t)(atoi(w[3]) - 1);
         tp->lend = (uint8_t)atoi(w[4]);
-    } else if (!strcmp(cmd, "scenedef")) {          /* scenedef N P1 .. P10 */
+    } else if (!strcmp(cmd, "scenedef")) {          /* scenedef N P1 .. P10 ("-": no pattern, tracks 1..8) */
         int sc = atoi(w[1]) - 1;
         if (sc < 0 || sc >= NSCENE)
             host_die("no scene", w[1]);
         for (t = 0; t < NSEQT; t++)
-            pats.scene[sc].pat[t] = (uint8_t)(n > 2 + t && atoi(w[2 + t]) > 0 ? (atoi(w[2 + t]) - 1) % NPATT : 0);
+            pats.scene[sc].pat[t] = (uint8_t)(n > 2 + t && w[2 + t][0] == '-' && t < NTRK ? PAT_NONE   /* ("-": none) */
+                                              : n > 2 + t && atoi(w[2 + t]) > 0 ? (atoi(w[2 + t]) - 1) % NPATT : 0);
         pats.scene[sc].used = 1;
         pats.scene[sc].brain_key = seq.brain_key;
         pats.scene[sc].brain_scale = seq.brain_scale;

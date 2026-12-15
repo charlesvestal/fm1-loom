@@ -240,6 +240,8 @@ static void midi(const seq_sink_t *o, uint8_t st, uint8_t d1, uint8_t d2)
         o->midi(o->ctx, st, d1, d2);
 }
 
+/* the scene playing has no pattern for track t ("-" on Arrange): the track stands still, nothing underneath */
+static int trk_off(const seq_t *s, int t) { return t < NTRK && s->P->scene[s->scene % NSCENE].pat[t] == PAT_NONE; }
 static tpat_t *tpat(const seq_t *s, int t) { return &s->P->pat[t][s->ppat[t] < NPATT ? s->ppat[t] : 0]; }
 static int pat_len(const tpat_t *p) { return tp_len(p) < 1 ? 1 : tp_len(p) > NSTEP ? NSTEP : tp_len(p); }
 /* the pattern's loop (a crop of it: pat_loop): its steps, and the one after p (wrapping at the loop's end) */
@@ -1969,7 +1971,7 @@ static uint32_t bar_end(seq_t *s, int start, const seq_sink_t *o, int *end)
             s->pcue[t] = 0xFF;
         }
     for (t = 0; t < NSEQT; t++)
-        if (next[t] != s->ppat[t]) {
+        if (next[t] != s->ppat[t] || s->t[t].none != trk_off(s, t)) {   /* (into or out of "-": from step 1, or still) */
             s->ppat[t] = next[t];
             changed |= 1u << t;
         }
@@ -2118,7 +2120,8 @@ static void restart(seq_t *s, uint32_t tracks)   /* tracks whose pattern switche
         if (!(tracks >> t & 1u))
             continue;
         track_reset(s, t);
-        s->t[t].to_next = s->ext ? NEVER : 0;
+        s->t[t].none = (uint8_t)trk_off(s, t);
+        s->t[t].to_next = s->ext || s->t[t].none ? NEVER : 0;
     }
     if (tracks & 1u) {
         bar_len_update(s);
@@ -3456,8 +3459,10 @@ static void rec_key_off(seq_t *s, int t, int note)
 static void tracks_go(seq_t *s)
 {
     int t;
-    for (t = 0; t < NSEQT; t++)
-        s->t[t].to_next = s->ext ? NEVER : 0;
+    for (t = 0; t < NSEQT; t++) {
+        s->t[t].none = (uint8_t)trk_off(s, t);
+        s->t[t].to_next = s->ext || s->t[t].none ? NEVER : 0;
+    }
     for (t = 0; t < NTRK; t++)
         s->player[t].arp_sp = 0;       /* (an arp held: onto the beat that starts here) */
 }
@@ -4238,7 +4243,7 @@ static void ext_ticks(seq_t *s)
             if (++tr->ext_ticks < ext_tps(s, t))
                 continue;
             tr->ext_ticks = 0;
-            if (tr->to_next == NEVER) {
+            if (tr->to_next == NEVER && !tr->none) {
                 int32_t off = tr->off_q8;   /* this step's own offset, never early */
                 tr->to_next = off > 0 ? (uint32_t)off : 0;
             }
@@ -4368,7 +4373,7 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
         s->ext = 0;
         if (s->playing && !s->rec_wait) {
             for (t = 0; t < NSEQT; t++)
-                if (s->t[t].to_next == NEVER && !s->count_in)
+                if (s->t[t].to_next == NEVER && !s->count_in && !s->t[t].none)
                     s->t[t].to_next = 0;
             if (s->six_to_next == NEVER)
                 s->six_to_next = 0;
@@ -4399,7 +4404,7 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
             if (o->scene)
                 o->scene(o->ctx, k2);
             for (t = 0; t < NSEQT; t++)
-                if (next[t] != s->ppat[t]) {
+                if (next[t] != s->ppat[t] || s->t[t].none != trk_off(s, t)) {
                     s->ppat[t] = next[t];
                     ch |= 1u << t;
                 }

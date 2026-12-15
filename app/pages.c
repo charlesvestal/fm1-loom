@@ -2503,7 +2503,9 @@ static void page_knobs(knob_t *k)
                 *ce++ = '>';
                 num_s((uint32_t)seq.pcue[trk] + 1u, ce);
                 kv(&k[3], pn, c, seq.pcue[trk] + 1, NPATT);
-            } else
+            } else if (pats.scene[cur_scene()].pat[trk] == PAT_NONE)
+                kv(&k[3], pn, "-", 0, NPATT);     /* (no pattern: the track stopped) */
+            else
                 kn(&k[3], pn, cur_pat(trk) + 1, NPATT);
         }
         break;
@@ -4864,7 +4866,8 @@ static void draw_arrange(void)
     }
     for (int tr = 0; tr < NSEQT; tr++) {
         int32_t y = 2 + tr * 10 + (tr >= NTRK ? 4 : 0);
-        int muted = seq.mute >> tr & 1u, pt = seq.ppat[tr] % NPATT, len = tp_len(tpat(tr)), pos = eng_step[tr];
+        const int none = tr < NTRK && pats.scene[cur_scene()].pat[tr] == PAT_NONE;
+        int muted = (seq.mute >> tr & 1u) || none, pt = seq.ppat[tr] % NPATT, len = tp_len(tpat(tr)), pos = eng_step[tr];
         uint16_t ink = muted ? K_FAINT : K_DIM;
         char nm[8];
         if (tr < NTRK)
@@ -4876,7 +4879,10 @@ static void draw_arrange(void)
             cv_rect(4, y + 5 - mh[tr], 3, mh[tr], muted ? K_FAINT : trk_ink(tr));
         else if (tr >= NTRK && amh[tr - NTRK] > 0)
             cv_rect(4, y + 5 - AR_MH, 3, AR_MH, muted ? K_FAINT : trk_ink(tr));
-        num_s((uint32_t)pt + 1u, s_cat(t, "P"));
+        if (none)
+            s_cat(t, "-");
+        else
+            num_s((uint32_t)pt + 1u, s_cat(t, "P"));
         text_c(37, y - 3, &FONT_XS, t, muted ? K_FAINT : trk_ink(tr));
         cv_rect(52, y + 3, 84, 2, K_PANEL2);         /* (84 px: "mute" fits before the rule at 168) */
         int lf, le, bw = 84 * len / NSTEP;
@@ -4895,7 +4901,7 @@ static void draw_arrange(void)
             else                                     /* (inside the loop, repeating) */
                 cv_round(52 + (bw - 3) * (pos % len) / (len > 1 ? len - 1 : 1), y + 1, 3, 6, 1, trk_ink(tr));
         }
-        if (muted)
+        if (muted && !none)                          /* ("-": not a mute, the track stopped) */
             cv_text(140, y - 5, &FONT_XS, "mute", K_DIM);   /* (centred on its row's line) */
         else if (tr < NTRK && kit_slot(tr) >= 0 && seq.kmute[kit_slot(tr)]) {   /* its sounds the scene mutes: how many */
             char ko[12];

@@ -179,6 +179,7 @@ typedef struct {                      /* one track's runtime (interrupt only) */
     int32_t off_q8;                   /* the current step's timing offset (groove, nudge), Q8 */
     step_t wv_st;                     /* the woven step playing (weave_step), while the track weaves */
     uint8_t wv_on;                    /* 1: the step playing is wv_st (its ratchets repeat it) */
+    uint8_t none;                     /* stopped by its scene's "-" (no pattern): from step 1 when it has one again */
 } seq_trk_t;
 
 /* a kit sound's tricks as it plays (seq.c kit_step): each sound of a kit its own ratchets or flam, its pulse or hold, its

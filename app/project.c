@@ -711,7 +711,7 @@ static void patterns_clamp(void)
     for (k = 0; k < NSCENE; k++) {
         scene_t *sc = &pats.scene[k];
         for (t = 0; t < NSEQT; t++)
-            if (sc->pat[t] >= NPATT)
+            if (sc->pat[t] >= NPATT && !(t < NTRK && sc->pat[t] == PAT_NONE))   /* ("-": tracks 1..8 only) */
                 sc->pat[t] = 0;
         if (sc->brain_scale >= NBS)
             sc->brain_scale = 0;

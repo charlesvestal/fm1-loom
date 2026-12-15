@@ -102,13 +102,13 @@ static int render_midi(int t, int k)
         sc = &pats.scene[sg->slot[i].scene];
         if (i)
             at += (sg->slot[i - 1].rep ? sg->slot[i - 1].rep : 1u) * seq_bar_six(&pats) * RM_SIX;
-        f = sc->pat[t] < NPATT ? sc->pat[t] : 0;
+        f = sc->pat[t] == PAT_NONE ? -2 : sc->pat[t] < NPATT ? sc->pat[t] : 0;   /* ("-": stopped, from step 1 after) */
         if (f != pat) {
             pat = f;
             from = at;
         }
     }
-    if (sc->mute >> t & 1u)
+    if ((sc->mute >> t & 1u) || sc->pat[t] == PAT_NONE)
         return 0;
     for (int i = 0; i < t; i++)
         kn += proj.trk[i].par[TP_ENGINE] == EG_DRUMLINE;

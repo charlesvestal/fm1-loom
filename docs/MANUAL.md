@@ -1265,7 +1265,7 @@ The 16 white keys are scenes 1 to 16. Press **OCT+** to put scenes 17 to 32 on t
 
 - While stopped, press a scene's key to switch to it at once.
 - While playing, press a scene's key and it starts at the next bar line. Press its key again to switch at once, or press the playing scene's key to cancel the cue.
-- When a scene starts, a track whose pattern changes starts it from step 1. A track that keeps the same pattern carries on where it was, muted or not, so it stays in its phrase. To start it from step 1, give it a different pattern in one of the two scenes. An empty one works.
+- When a scene starts, a track whose pattern changes starts it from step 1. A track that keeps the same pattern carries on where it was, muted or not, so it stays in its phrase. To start it from step 1, set its pattern to "–" in the scene before (see **KNOB 4** below).
 - To make a key wait for the end of T1's pattern instead, set SWITCH SCENES AT in the **SEL** list to "T1 end".
   The tracks can have different lengths and drift apart, so T1's pattern sets the scene's length. On a 64-step T1,
   that's up to four bars.
@@ -1288,7 +1288,7 @@ The knobs on Arrange:
 - **KNOB 2** sets the groove type: swing, lilt, weave, stretch, drunk, jitter, accent, lazy, push pull, sway or
   swell.
 - **KNOB 3** sets the groove amount of the selected track's pattern, from −99 to 99 (the same as GROOVE on Steps).
-- **KNOB 4** sets the selected track's pattern in this scene ("T2 PAT"). Turn **ALGORITHM** to choose the track. While playing, the new pattern comes in at the track's next bar line. Use it to set a scene's patterns track by track without leaving Arrange. With the MOD track chosen, it sets the scene's MOD pattern ("MOD PAT"), or none ("-").
+- **KNOB 4** sets the selected track's pattern in this scene ("T2 PAT"). Turn **ALGORITHM** to choose the track. While playing, the new pattern comes in at the track's next bar line. Turn it below P1 for "–", no pattern: the track stops in this scene, and starts again from step 1 in the next scene that gives it a pattern. Use it to set a scene's patterns track by track without leaving Arrange. With the MOD track chosen, it sets the scene's MOD pattern ("MOD PAT"), or none ("-").
 
 The last row, MD, is the MOD track. It shows the scene's MOD pattern and where it is.
 

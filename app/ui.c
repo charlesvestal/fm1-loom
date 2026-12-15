@@ -2978,8 +2978,25 @@ static void arrange_knob(int k, int32_t e)
         undo_keep();
         tpat(trk)->groove = (int8_t)clampi(tpat(trk)->groove + e, -99, 99);
         mark_dirty();
-    } else if (is_seqt(trk))                     /* the selected track's pattern in this scene (ALGORITHM picks the track) */
-        pattern_pick(trk, cued_pat(trk) + (e > 0 ? 1 : -1));
+    } else if (is_seqt(trk)) {                   /* the selected track's pattern in this scene (ALGORITHM picks the track);
+                                                  * below P1 on tracks 1..8, "-": none, the track stopped from the next bar */
+        uint8_t *sp = &pats.scene[cur_scene()].pat[trk];
+        const int now = *sp == PAT_NONE ? -1 : cued_pat(trk), to = clampi(now + (e > 0 ? 1 : -1), trk < NTRK ? -1 : 0, NPATT - 1);
+        if (to == now)
+            return;
+        undo_arr();
+        if (to < 0) {
+            *sp = PAT_NONE;
+            seq.pcue[trk] = 0xFF;
+            mark_dirty();
+        } else if (now < 0) {
+            *sp = (uint8_t)to;                   /* (out of "-": that pattern from step 1 at the next bar) */
+            if (to != cur_pat(trk))
+                seq_cue_pattern(&seq, trk, to);
+            mark_dirty();
+        } else
+            pattern_pick(trk, to);
+    }
 }
 static void song_knob(int k, int32_t e)
 {
