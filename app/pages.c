@@ -2614,7 +2614,7 @@ static void page_knobs(knob_t *k)
             kn(&k[1], "LENGTH", eu_get(trk, EU_LEN), EU_MAX);
         else
             kv(&k[1], "LENGTH", "pattern", 0, EU_MAX);
-        kn(&k[2], "ROTATE", eu_get(trk, EU_ROT) % (eu_len(trk) > 0 ? eu_len(trk) : 1), eu_len(trk) - 1);
+        kn(&k[2], "OFFSET", eu_get(trk, EU_ROT) % (eu_len(trk) > 0 ? eu_len(trk) : 1), eu_len(trk) - 1);
         kn(&k[3], "VELOCITY", eu_get(trk, EU_VEL) ? eu_get(trk, EU_VEL) : 100, 127);
         break;
     case P_ENGINE:

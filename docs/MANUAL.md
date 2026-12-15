@@ -423,7 +423,7 @@ Turn **SELECT** again for the third page, Euclid. It gives the track hits of its
 
 - **KNOB 1** (PULSES) sets how many hits there are. At 0, Euclid is off.
 - **KNOB 2** (LENGTH) sets how many steps the hits are spread over. At "pattern", they follow the pattern's loop. Turn it up for a length of its own, such as 5 hits over 7 steps against a 16-step kick. A length of its own keeps counting across the pattern's repeats, so the two drift apart and meet again.
-- **KNOB 3** (ROTATE) moves the hits along, so the first one lands later.
+- **KNOB 3** (OFFSET) moves the hits along, so the first one lands later.
 - **KNOB 4** (VELOCITY) sets how hard they play.
 
 On a kit, each sound has its own Euclid. Play a sound's key, or turn **PRESETS**, to choose it. So you can give the hats 5 over 8 and the kick 4 over 16. On a synth track, Euclid plays one note: the last key you played on this page.

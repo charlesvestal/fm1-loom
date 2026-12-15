@@ -28,7 +28,7 @@ bars 1.9
 expect drumhits 37
 tap PLAY
 wait 200
-# rotate 1: the hits a step later (steps 2, 6, ..), so step 1's own hat plays apart from them: 9 in two bars
+# offset 1: the hits a step later (steps 2, 6, ..), so step 1's own hat plays apart from them: 9 in two bars
 euc 1 1 3 4 0 1 100
 tap PLAY
 bars 1.9
