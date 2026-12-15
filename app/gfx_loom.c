@@ -406,23 +406,23 @@ static void app_sys_text(int32_t x, int32_t y, int face, const char *s, uint16_t
  * every FONT_* below at once */
 static const loom_font_t LFONT_L18 = {19, 2, 32, 126, 18, 15, 0, 0, 0, 0}, LFONT_L20 = {20, 2, 32, 126, 20, 16, 0, 0, 0, 0};
 static uint8_t lt_on;
-static const loom_font_t *lt_xs = &LFONT_XS, *lt_s = &LFONT_S, *lt_b = &LFONT_B, *lt_m = &LFONT_M;
+static const loom_font_t *lt_f[4] = {&LFONT_XS, &LFONT_S, &LFONT_B, &LFONT_M};
 static int loom_type(int large)                      /* -> large type on */
 {
     lt_on = (uint8_t)(large != 0);
-    lt_xs = lt_on ? &LFONT_L18 : &LFONT_XS;
-    lt_s = lt_on ? &LFONT_L20 : &LFONT_S;
-    lt_b = lt_on ? &LFONT_L20 : &LFONT_B;
-    lt_m = lt_on ? &LFONT_L : &LFONT_M;
+    lt_f[0] = lt_on ? &LFONT_L18 : &LFONT_XS;
+    lt_f[1] = lt_on ? &LFONT_L20 : &LFONT_S;
+    lt_f[2] = lt_on ? &LFONT_L20 : &LFONT_B;
+    lt_f[3] = lt_on ? &LFONT_L : &LFONT_M;
     return lt_on;
 }
 
 /* from here on, the app draws with these */
 #define felucca_font_t loom_font_t
-#define FONT_XS (*lt_xs)
-#define FONT_S (*lt_s)
-#define FONT_B (*lt_b)
-#define FONT_M (*lt_m)
+#define FONT_XS (*lt_f[0])
+#define FONT_S (*lt_f[1])
+#define FONT_B (*lt_f[2])
+#define FONT_M (*lt_f[3])
 #define FONT_L LFONT_L
 #define FONT_HINT LFONT_XS                           /* (the hints: small in large type too) */
 #define cv_begin loom_begin

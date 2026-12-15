@@ -96,7 +96,7 @@ static __attribute__((noinline)) void say_no_sb(const char *a, uint16_t b) { say
 static void say_not_saved(void)                 /* "flash error 7": the number says why (project.c store_err) */
 {
     char t[24];
-    num_s((uint32_t)project_store_err(), bpe_cat(t, S_FLASH_ERROR));
+    bpe_num(t, S_FLASH_ERROR, (uint32_t)project_store_err());
     say_no_bs(S_NOT_SAVED_2, t);
 }
 void ui_say(const char *a, const char *b) { say(a, b); }
@@ -439,7 +439,7 @@ static const char *preset_name(int i, char *t)
         return PRESETS[i].name;
     {
         int u = i - NPRESETS;
-        char *e = num_s((uint32_t)u + 1u, s_cat(t, "U"));
+        char *e = s_num(t, "U", (uint32_t)u + 1u);
         if (user_name[u][0]) {
             e = s_cat(e, " ");
             for (int k = 0; k < NAME_LEN && user_name[u][k]; k++)
@@ -497,7 +497,7 @@ static void preset_step(int trk, int d)
     preset_apply(trk, i);
     ui.preset_i = (uint16_t)i;
     ui.pick_preset = (uint16_t)(i < NPRESETS ? i : 0);
-    num_s((uint32_t)all, s_cat(num_s((uint32_t)to + 1u, s_cat(s_cat(a, i < NPRESETS ? RL_NAME[PRESETS[i].role % NRL] : "PRESET"), " ")), "/"));
+    s_num(s_num(s_cat(a, i < NPRESETS ? RL_NAME[PRESETS[i].role % NRL] : "PRESET"), " ", (uint32_t)to + 1u), "/", (uint32_t)all);
     say(a, preset_name(i, b));
 }
 static void preset_apply_u(int trk, const user_preset_t *up)   /* a user preset's sound on track trk */
@@ -899,9 +899,9 @@ static void do_undo(int redo)
         if (grp_index(ui.page) < 0)              /* (a kit has a page more under ENV: off it, back to the first) */
             ui.page = (uint8_t)grp_page(page_group(ui.page), 0);
         if (undo.n > 1)
-            s_cat(s_cat(s_cat(t, TRACK_NAME[undo.trk]), " to "), TRACK_NAME[undo.trk + undo.n - 1]);
+            s_cat2(s_cat(t, TRACK_NAME[undo.trk]), " to ", TRACK_NAME[undo.trk + undo.n - 1]);
         else
-            s_cat(s_cat(t, TRACK_NAME[undo.trk]), " sound");
+            s_cat2(t, TRACK_NAME[undo.trk], " sound");
         break;
     case U_MASTER:
         swap_bytes(proj.master, undo.u.master, NMS);
@@ -994,7 +994,7 @@ static void play_press(void)
         }
         k = ui.name_slot < pats.song.len ? ui.name_slot : 0;
         seq_loop_change(&seq, k, loop_lead);
-        num_s((uint32_t)pats.song.slot[k].scene % NSCENE + 1u, bpe_cat(num_s((uint32_t)loop_lead, t), S_BARS_INTO_S));
+        bpe_num(num_s((uint32_t)loop_lead, t), S_BARS_INTO_S, (uint32_t)pats.song.slot[k].scene % NSCENE + 1u);
         say_bs(S_LOOPING, t);
         return;
     }
@@ -1105,7 +1105,7 @@ static void rec_knob(int k, int32_t e)
 static void step_say(int s, int on)
 {
     char t[24];
-    num_s((uint32_t)s + 1u, s_cat(t, "step "));
+    s_num(t, "step ", (uint32_t)s + 1u);
     s_cat(t + s_len(t), on ? " on" : " off");
     if (ann_on()) {
         ann_say(t, 0, ANN_NOW);
@@ -1177,7 +1177,7 @@ static void step_length_to(int j)
     undo_keep();
     st->len = (uint8_t)step_len_code((e - s + 1) * 4);
     ui.held_used = 1;
-    s_cat(num_s((uint32_t)(e - s + 1), t), " steps");
+    s_num_s(t, (uint32_t)(e - s + 1), " steps");
     say_bs(S_LENGTH, t);
     mark_dirty();
 }
@@ -1624,7 +1624,7 @@ static void step_move(int d)                         /* a step held + OCT-/OCT+:
     ui.held_first = (uint8_t)(s % 16);
     ui.len_key = 0;
     ui.touched = -1;
-    num_s((uint32_t)s + 1u, s_cat(t, "step "));
+    s_num(t, "step ", (uint32_t)s + 1u);
     mv_said(r, "MOVED", t);
 }
 /* Euclid's hits turned with the steps (ROTATE, the Bar page's rotate knob): every entry of the pattern's, or a kit's
@@ -1784,7 +1784,7 @@ static void step_rec_move(int d)                  /* the cursor a step on (a res
     ui.cursor = (uint8_t)((ui.cursor + d + len) % len);
     ui.bar = (uint8_t)(ui.cursor / 16);
     if (ann_on()) {
-        num_s((uint32_t)ui.cursor + 1u, s_cat(t, "step "));
+        s_num(t, "step ", (uint32_t)ui.cursor + 1u);
         ann_later(t, 0, 150u, plat_ms());
     }
 }
@@ -1939,7 +1939,7 @@ static void scene_go(int n, int when)
         pats.scene[n].used = 1;
         pats.scene_mod[n] = 0;                   /* (a new scene's MOD: none, "-") */
         mark_dirty();
-        num_s((uint32_t)n + 1u, s_cat(t, "S"));
+        s_num(t, "S", (uint32_t)n + 1u);
         say_bs(S_NEW_SCENE, t);
     }
     engine_scene(n, playing() ? when : SCENE_NOW);
@@ -1971,7 +1971,7 @@ static void scene_key(int k, int w, int when)    /* a white key on Arrange; agai
     if (playing() && seq.cue == w && w != cur_scene())
         when = SCENE_NOW;
     else if (playing() && w != cur_scene()) {
-        num_s((uint32_t)w + 1u, s_cat(t, "S"));
+        s_num(t, "S", (uint32_t)w + 1u);
         { char wb[16]; sp_msg(t, bpe_str(when == SCENE_END ? S_AT_T1_END : S_NEXT_BAR, wb), 0); }
     }
     scene_go(w, when);
@@ -1991,7 +1991,7 @@ static int scene_hold(int w)
         proj.scene = (uint8_t)from;
     }
     pats.scene[w].used = 0;
-    num_s((uint32_t)w + 1u, s_cat(t, "S"));
+    s_num(t, "S", (uint32_t)w + 1u);
     say("EMPTY", t);
     return 1;
 }
@@ -2060,7 +2060,7 @@ static void track_step(int e)
             char t[24], a[8];
             ui.mod_lane = (uint8_t)(at + d);
             mod_tgt_name(lane_mod_tgt(&pats.lane[ix[ui.mod_lane]]), pats.lane[ix[ui.mod_lane]].param, t);
-            num_s((uint32_t)ui.mod_lane + 1u, s_cat(a, "LANE "));
+            s_num(a, "LANE ", (uint32_t)ui.mod_lane + 1u);
             say(a, t);
             return;
         }
@@ -2343,7 +2343,7 @@ static void key_down(int k)
                 mark_dirty();
                 {
                     char t[16];
-                    num_s((uint32_t)sg->slot[at].scene + 1u, s_cat(t, "S"));
+                    s_num(t, "S", (uint32_t)sg->slot[at].scene + 1u);
                     say_bs(S_INSERTED, t);
                 }
                 return;
@@ -2912,7 +2912,7 @@ static void button_up(int b)
                 ui.btn_used |= 1u << B_REC;         /* (REC's release: not a tap, step record stays on) */
                 if (d < 0)
                     step_rec_move(-1);
-                num_s((uint32_t)ui.cursor + 1u, s_cat(t, "step "));
+                s_num(t, "step ", (uint32_t)ui.cursor + 1u);
                 step_rec_clear();
                 if (d > 0)
                     step_rec_move(1);
@@ -2978,7 +2978,7 @@ static void holds(void)
             if (scene_hold(ui.knote[k]))
                 continue;
             ui.ask_arg = ui.knote[k];
-            num_s((uint32_t)ui.ask_arg + 1u, bpe_cat(q, S_CLEAR_SCENE));
+            bpe_num(q, S_CLEAR_SCENE, (uint32_t)ui.ask_arg + 1u);
             s_cat(q + s_len(q), "?");
             {
                 uint32_t i;
@@ -3641,7 +3641,7 @@ static void mod_step_tap(int w)
     L = &pats.lane[l];
     ui.mod_tap = (uint16_t)(st + 1);             /* (KNOB 4 sets its value from here: mod_knob) */
     ui.mod_tap_l = (uint8_t)(l + 1);
-    num_s((uint32_t)st + 1u, s_cat(a, "STEP "));
+    s_num(a, "STEP ", (uint32_t)st + 1u);
     if (mod_val_at(pats.lane, l, st) != LOCK_NONE) {
         pats.lane[mod_lane_pg(pats.lane, l, st)].val[LV(st)] = LOCK_NONE;
         say_sb(a, S_VALUE_CLEARED);
@@ -3655,7 +3655,7 @@ static void mod_step_tap(int w)
         memset(&kv0, 0, sizeof kv0);
         pats.lane[j].val[LV(st)] = (uint8_t)mod_val(lane_mod_tgt(L), L->param);
         mod_knob_v(&kv0, lane_mod_tgt(L), L->param, pats.lane[j].val[LV(st)]);
-        s_cat(s_cat(s_cat(t, kv0.name ? kv0.name : ""), " "), kv0.val);
+        s_cat2(s_cat(t, kv0.name ? kv0.name : ""), " ", kv0.val);
         say(a, t);
     }
     mod_edited();
@@ -5071,7 +5071,7 @@ static void act_keep_weave(void)
     pattern_woven(&pats, &pats.pat[trk][to], tpat(trk), wv_kind(trk), &pats.pat[f - 1][wv_pat(trk)], wv_kind(f - 1),
                   wv_rule(trk));   /* (straight into the empty pattern: neither of the two it weaves) */
     mark_dirty();
-    num_s((uint32_t)to + 1u, s_cat(t, "P"));
+    s_num(t, "P", (uint32_t)to + 1u);
     say_bs(S_KEPT_AS, t);
 }
 /* COPY TO EMPTY: the pattern shown, with its locks, motion and loop, into the track's first empty pattern, which the
@@ -5088,7 +5088,7 @@ static void act_copy_empty(void)
     undo_arr();
     full = pat_copy_lanes(trk, from, trk, to);
     pattern_pick(trk, to);
-    num_s((uint32_t)to + 1u, s_cat(t, "P"));
+    s_num(t, "P", (uint32_t)to + 1u);
     if (full)
         say_no_bb(S_COPIED_LOCKS_FULL, S_SOME_LOCKS_LEFT_OUT);
     else
@@ -5111,7 +5111,7 @@ static void act_clear_bar(void)
             for (int i = b * 16; i < b * 16 + 16; i++)
                 pats.lane[k].val[LV(i)] = LOCK_NONE;
     mark_dirty();
-    num_s((uint32_t)b + 1u, s_cat(t, "bar "));
+    s_num(t, "bar ", (uint32_t)b + 1u);
     say_bs(S_CLEARED, t);
 }
 static void kit_pack(const uint8_t *par, const char *name, uint8_t *img);
@@ -5153,7 +5153,7 @@ static __attribute__((noinline)) void act_paste_sound(void)
         undo.nl = 1;
     }
     engine_cuts_set(trk, &c);
-    num_s((uint32_t)src + 1u, s_cat(t, "T"));
+    s_num(t, "T", (uint32_t)src + 1u);
     say_bs(S_PASTED, t);
 }
 /* PASTE DRUM: a kit key's sound (its model, knobs, envelope, filter, sends) onto the key shown */
@@ -5185,7 +5185,7 @@ static void act_paste_scene(void)
     pats.scene_mod[n] = pats.scene_mod[src];
     engine_scene(n, playing() ? SCENE_BAR : SCENE_NOW);
     mark_dirty();
-    num_s((uint32_t)src + 1u, s_cat(t, "S"));
+    s_num(t, "S", (uint32_t)src + 1u);
     say_bs(S_PASTED, t);
 }
 static void act_dup_bar(void)
@@ -5256,7 +5256,7 @@ static void act_del_bar(void)
     if (ui.bar * 16 >= len - n)
         ui.bar = (uint8_t)((len - n - 1) / 16);
     mark_dirty();
-    num_s((uint32_t)from / 16u + 1u, s_cat(t, "bar "));
+    s_num(t, "bar ", (uint32_t)from / 16u + 1u);
     say_bs(S_DELETED, t);
 }
 static void act_double(void)                     /* the pattern twice as long, played twice (its locks too) */
@@ -5282,7 +5282,7 @@ static void act_double(void)                     /* the pattern twice as long, p
     mark_dirty();
     {
         char t[16];
-        s_cat(num_s((uint32_t)n * 2u, t), " steps");
+        s_num_s(t, (uint32_t)n * 2u, " steps");
         say_bs(S_DOUBLED, t);
     }
 }
@@ -5356,13 +5356,13 @@ static void save_user_preset(int slot)
 #if LOOM_CARD
     lcard_keep(slot, trk);
 #endif
-    num_s((uint32_t)slot + 1u, s_cat(t, "U"));
+    s_num(t, "U", (uint32_t)slot + 1u);
     say_bs(S_PRESET_SAVED, t);
 }
 static __attribute__((noinline)) void ask_num(uint16_t off, int n1, void (*fn)(void))
 {
     char q[32];
-    s_cat(num_s((uint32_t)n1, bpe_cat(q, off)), "?");
+    s_num_s(bpe_cat(q, off), (uint32_t)n1, "?");
     ask(q, fn);
 }
 static void act_save_preset(int slot)
@@ -5467,7 +5467,7 @@ static void do_save_kit(void)
     memcpy(nm, proj.trk[trk].name, NAME_LEN);
     nm[NAME_LEN - 1] = 0;
     if (!nm[0])
-        num_s((uint32_t)slot + 1u, s_cat(nm, "kit "));
+        s_num(nm, "kit ", (uint32_t)slot + 1u);
     kit_pack(proj.trk[trk].par, nm, img);
     if (kit_save(slot, img) != 0) {
         say_not_saved();
@@ -5476,7 +5476,7 @@ static void do_save_kit(void)
 #if LOOM_CARD
     lcard_keep(NUSER_PRESETS + slot, trk);
 #endif
-    num_s((uint32_t)slot + 1u, s_cat(t, "K"));
+    s_num(t, "K", (uint32_t)slot + 1u);
     say_bs(S_KIT_SAVED, t);
 }
 static void act_save_kit(int slot)
@@ -5537,7 +5537,7 @@ static void act_clear_scene(void)
         pats.scene_mod[n] = 0;
     }
     mark_dirty();
-    num_s((uint32_t)n + 1u, s_cat(t, "S"));
+    s_num(t, "S", (uint32_t)n + 1u);
     say("CLEARED", t);
 }
 static void act_clear_scene_ask(void)
@@ -5570,7 +5570,7 @@ static void do_save_slot(void)
 {
     char t[16];
     if (save_project(ui.ask_arg) == 0) {
-        num_s((uint32_t)ui.ask_arg + 1u, s_cat(t, "slot "));
+        s_num(t, "slot ", (uint32_t)ui.ask_arg + 1u);
         say("SAVED", t);
     }
 }
@@ -5621,7 +5621,7 @@ static void do_load_proj(void)
         say_no_bb(proj_slot >= NPROJ ? S_OLD_FORMAT : S_EMPTY_SLOT, S_DEFAULTS_LOADED);
     } else {
         project_device_put();
-        num_s((uint32_t)slot + 1u, s_cat(t, "slot "));
+        s_num(t, "slot ", (uint32_t)slot + 1u);
         say_bs(S_LOADED, t);
         project_touch(slot);                     /* (the slot loaded last opens at power-on) */
     }
@@ -5663,7 +5663,7 @@ static void new_proj(int slot)                   /* slot < 0: the first free one
                 proj_slot = (uint8_t)s;
     if (proj_slot < NPROJ) {
         char t[16];
-        num_s((uint32_t)proj_slot + 1u, s_cat(t, "slot "));
+        s_num(t, "slot ", (uint32_t)proj_slot + 1u);
         say_bs(S_NEW_PROJECT, t);
     } else
         say_bb(S_NEW_PROJECT, S_NO_FREE_SLOT);
@@ -5929,7 +5929,7 @@ static void action_run(int a)
             break;
         ui.mod_lane = (uint8_t)i;
         mod_tgt_name(lane_mod_tgt(&pats.lane[ix[i]]), pats.lane[ix[i]].param, t);
-        num_s((uint32_t)i + 1u, s_cat(w, "LANE "));
+        s_num(w, "LANE ", (uint32_t)i + 1u);
         say(w, t);
         return;                                  /* (the list stays: this lane's actions under its name) */
     }
@@ -6011,7 +6011,7 @@ static void action_run(int a)
         char t[12];
         mv_end();                                /* (a stage of its own) */
         pat_rotate(r, 0xFF);
-        num_s((uint32_t)(r < 0 ? -r : r), s_cat(t, r < 0 ? "left " : "right "));
+        s_num(t, r < 0 ? "left " : "right ", (uint32_t)(r < 0 ? -r : r));
         say_bs(S_ROTATED, t);
         break;
     }
@@ -6019,7 +6019,7 @@ static void action_run(int a)
         int v = pick_amount(ui.pick_shift);
         char t[12];
         if (pattern_shift(sel_trk(), v, 0)) {
-            num_s((uint32_t)(v < 0 ? -v : v), s_cat(t, v < 0 ? "-" : "+"));
+            s_num(t, v < 0 ? "-" : "+", (uint32_t)(v < 0 ? -v : v));
             say_bs(S_SHIFTED, t);
         }
         break;
@@ -6044,7 +6044,7 @@ static void action_run(int a)
     case A_COPY_SCENE: {
         char t[8];
         scene_clip = (uint8_t)(cur_scene() + 1);
-        num_s((uint32_t)scene_clip, s_cat(t, "S"));
+        s_num(t, "S", (uint32_t)scene_clip);
         say_bs(S_COPIED, t);
         break;
     }
@@ -6145,7 +6145,7 @@ static void action_run(int a)
         if (!BTA(known)(ui.pick_bt, nm))
             return;
         ui.ask_arg = ui.pick_bt;
-        s_cat(s_cat(bpe_cat(q, S_FORGET), nm), "?");
+        s_cat2(bpe_cat(q, S_FORGET), nm, "?");
         ask(q, do_bt_forget);
         return;
     }
@@ -7325,7 +7325,7 @@ static void speak_dump(void)
     for (uint32_t i = 0; i < sizeof MSG / sizeof MSG[0]; i++) {
         char *e = s_cat(t, MSG[i][0]);
         if (MSG[i][1])
-            s_cat(s_cat(e, " "), MSG[i][1]);
+            s_cat2(e, " ", MSG[i][1]);
         sp_n = 0;
         sp_text(t);
         sp_print("MSG", sp_buf);
