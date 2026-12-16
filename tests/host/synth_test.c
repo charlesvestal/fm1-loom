@@ -1838,7 +1838,19 @@ static void char_tests(void)
     p[TP_LTYPE] = LT_WAVE;
     p[TP_LDEST] = LD_AMP;
     tp_text_par(TP_LX, 3, p, num, unit);
-    check("the LFO's voice module, knob 4: Insert 1's amount", !strcmp(num, "insert 1"));
+    {
+        char want[24];
+        snprintf(want, sizeof want, "ins1 %s", efx_knob_name(EF_TILT, 0));
+        check("the LFO's voice module, knob 4: Insert 1's first knob, by its name", !strcmp(num, want));
+    }
+    p[TP_ITYPE] = EF_DELAY;
+    tp_text_par(TP_LX, 8, p, num, unit);
+    {
+        char want[24];
+        snprintf(want, sizeof want, "ins2 %s", efx_knob_name(EF_DELAY, 2));
+        check("the LFO's voice module, its ninth: Insert 2's third knob (#61)", !strcmp(num, want));
+    }
+    p[TP_ITYPE] = EF_OFF;
 
     /* every type, the knobs at their ends and the middle, a resonant filter and a stereo engine: finite,
      * bounded, silent after the release */

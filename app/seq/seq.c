@@ -1412,7 +1412,7 @@ static void lock_send(seq_t *s, int t, int param, int v, const seq_sink_t *o)
     if (plp_index(param) >= 0) {      /* a player setting: the sequencer's (a new player: the switch at once, before the
                                        * step's notes go through it) */
         if (t >= 0 && t < NTRK) {
-            s->pl_lock[t][plp_index(param)] = (uint8_t)(v == LOCK_NONE || (param == TP_PLAYER && v >= NPL) ? LOCK_NONE : v);
+            s->pl_lock[t][plp_index(param)] = (uint8_t)(v == LOCK_NONE || (param == TP_PLAYER && v >= NPL) ? LOCK_NONE : (unsigned)v);
             if (param == TP_PLAYER && s_player(s, t) != s->player[t].type_seen)
                 player_switch(s, t, s_player(s, t), o);
         }
@@ -4454,8 +4454,9 @@ void seq_init(seq_t *s, patterns_t *P, uint8_t (*par)[NTP_ALL])
         z[i] = 0;
     s->P = P;
     s->par = par;
-    for (i = 0; i < sizeof s->pl_lock; i++)
-        s->pl_lock[0][i] = LOCK_NONE;
+    for (t = 0; t < NTRK; t++)
+        for (i = 0; i < sizeof s->pl_lock[0]; i++)
+            s->pl_lock[t][i] = LOCK_NONE;
     s->bpm = 120.0f;
     s->ext_bpm = 120.0f;
     s->clock = SEQ_CLK_RECEIVE;
