@@ -1,0 +1,42 @@
+# a kit's FIRST NOTE (EDIT's SEL list, #81): its sounds' MIDI notes, in and out, start there; C2 (36) at first, kept
+# with the project
+wait 300
+master 0
+tap EDIT
+tap SEL
+listgo FIRST_NOTE
+listen
+turn ALGO 24
+wait 60
+said FIRST NOTE C4 (60)
+tap HOME
+wait 60
+# in: note 60 is the first sound now, 36 nothing
+midi 90 24 64
+wait 20
+midi 80 24 00
+wait 60
+expect drumhits 0
+midi 90 3C 64
+wait 20
+midi 80 3C 00
+wait 60
+expect drumhits 1
+midi 90 46 64
+wait 20
+midi 80 46 00
+wait 60
+expect drumhits 2
+# out: a key's hit goes out on 60 (midi_out.txt: 90 3C)
+tapkey b0
+wait 100
+expect drumhits 3
+projsave 1 kitfirstnote
+reboot
+wait 400
+# kept with the project: 60 still the first sound (the count goes on across the restart)
+midi 90 3C 64
+wait 20
+midi 80 3C 00
+wait 60
+expect drumhits 4

@@ -215,9 +215,10 @@ static void kits_check(void)                      /* three kits sound at once (e
 static uint8_t cc_hand;                           /* (midicc.c's: knob() and list_change() running) */
 static void sound_reset(uint8_t *par, int engine)   /* the engine's defaults; MIDI OUT stays (routing, not sound) */
 {
-    int out = par[TP_CHAN];
+    int out = par[TP_CHAN], kn = par[TP_ENGINE] == EG_DRUMLINE && engine == EG_DRUMLINE ? par[TP_KNOTE] : 0;
     sound_default(par, engine);
     par[TP_CHAN] = (uint8_t)out;
+    par[TP_KNOTE] = (uint8_t)kn;                  /* (a kit's FIRST NOTE: routing too, kept on a kit) */
 }
 static void mod_learned(int tg, int p);
 static void mod_step_tap(int w);
@@ -4820,6 +4821,11 @@ static void list_change_do(int32_t e)
     case A_MIDI_OUT:
         set_tp(sel_trk(), TP_CHAN, (proj.trk[sel_trk()].par[TP_CHAN] & ~1) | (d > 0));
         break;
+    case A_KNOTE: {                              /* a kit's first MIDI note (synth.h TP_KNOTE): C1 = 0 stored */
+        int t = sel_trk(), o = clampi((int8_t)proj.trk[t].par[TP_KNOTE] + (int)accel(EN_ALGO, e), KNOTE_LO, KNOTE_HI);
+        set_tp(t, TP_KNOTE, (uint8_t)(int8_t)o);
+        break;
+    }
     case A_MIDI_CH: {                            /* the track's channel, 1..16 (its own: stored as 0) */
         int t = sel_trk(), v = proj.trk[t].par[TP_CHAN], c = clampi(tp_midi_ch(proj.trk[t].par, t) + d, 0, 15);
         set_tp(t, TP_CHAN, (v & 1) | (c == t ? 0 : (c + 1) << 1));

@@ -447,7 +447,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_DU
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
        A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, A_RISE, A_TAIL, A_DEL_BAR, A_CLEAR_STEP,
-       A_AUDITION, A_METER, A_CLEAR_SOUND,
+       A_AUDITION, A_METER, A_CLEAR_SOUND, A_KNOTE,
 #if FM1B_USB_DRIVE
        A_CARD,                                      /* (LOOM-8 SD: CARD, with USB PORT host) */
 #endif
@@ -480,7 +480,7 @@ static int pick_sets(int a)
     PS_BIT(A_KSWTO, w) | PS_BIT(A_METER, w) | PS_BIT(A_LOOP_LEAD, w) | PS_BIT(A_RISE, w) | PS_BIT(A_TAIL, w) | \
     PS_BIT(A_AUDITION, w) | PS_BIT(A_SLOT_X1, w) | PS_BIT(A_SLOT_X2, w) | PS_BIT(A_SLOT_X3, w) | \
     PS_BIT(A_SLOT_X4, w) | PS_BIT(A_ME_TGT1, w) | PS_BIT(A_ME_SUS1, w) | PS_BIT(A_ME_LOOP1, w) | \
-    PS_BIT(A_ME_TGT2, w) | PS_BIT(A_ME_SUS2, w) | PS_BIT(A_ME_LOOP2, w) | PS_CARD(w))
+    PS_BIT(A_ME_TGT2, w) | PS_BIT(A_ME_SUS2, w) | PS_BIT(A_ME_LOOP2, w) | PS_BIT(A_KNOTE, w) | PS_CARD(w))
     static const uint32_t M[5] = {PS_WORD(0), PS_WORD(1), PS_WORD(2), PS_WORD(3), PS_WORD(4)};
 #undef PS_WORD
 #undef PS_CARD
@@ -4341,6 +4341,12 @@ static void list_sound(int trk)
                                                     * kit's COPY SOUND, all eleven; the drum's own is COPY SOUND) */
         list_paste_sound(paste, sc, ACTION_NAME_OFF[A_PASTE_KEY]);   /* (PASTE KIT) */
         list_midi_out(trk);
+        {                                            /* FIRST NOTE: its sounds' MIDI notes from there up (#81): "C2 (36)",
+                                                      * the number too (Yamaha's names are an octave off LOOM-8's) */
+            const int n0 = kit_note0(proj.trk[trk].par);
+            s_cat(num_s((uint32_t)n0, s_cat(note_name(n0, t), " (")), ")");
+        }
+        list_pick(A_KNOTE, t);
     } else if (!is_aux(trk)) {
         list_head("sound");                          /* (the engine first: it decides the presets, and a sample) */
         list_pick(A_ENGINE, EG_NAME[ui.pick_engine % NENGINE]);

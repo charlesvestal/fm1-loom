@@ -226,6 +226,13 @@ enum { TP_K1CUT = TP_RDEPTH, TP_KSWTO = TP_RFB };
 /* slice's PLAY MODE (its SEL list, 2026-12-12; in the same bytes): 0 one-shot, the slice plays its length whatever the
  * key does, as before; 1 gated: the key let go (a step's note ended) releases it, by the amp's release */
 enum { TP_SLGATED = TP_RDEPTH };
+/* a kit's FIRST NOTE (EDIT's SEL list, 2026-12-16, #81): its sounds' MIDI notes, in and out, start there (sound i on
+ * the first + i), stored as a signed offset from C1 (KIT_NOTE0) in rayon's feedback byte: 0, C1, on every track
+ * sound_default made (old projects too). -36..81: notes 0..117, the eleventh at most 127 */
+enum { TP_KNOTE = TP_RFB };
+#define KNOTE_LO (-36)
+#define KNOTE_HI 81
+static inline int kit_note0(const uint8_t *par) { return 36 + (int8_t)par[TP_KNOTE]; }
 /* the mod envelopes (ENV's Mod env 1 and 2; docs/superpowers/specs/2026-11-27-mod-envelopes-design.md): on each voice
  * from its note, each moving one target (ME_TGT: 0 off, else 1 + an index of ME_TARGET[], synth.c) by AMOUNT (64 = 0,
  * +-100 % of its range; pitch +-12 semitones); LOOP: attack and decay again while the key is held */

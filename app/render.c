@@ -145,9 +145,9 @@ static int render_midi(int t, int k)
         for (int i = 0; i < (kit ? NDRUM : SN); i++) {
             const int own = kit ? drum_len_plays(drum_len(pats.lane, t, pat, i), p) : 0, q = own ? (int)(j % (uint32_t)own) : q0;
             const step_t *st = own ? pat_st(&pats, p, q) : st0;   /* (a drum with a length of its own: its step) */
-            int note = kit ? (kit_has(st, i + 1) && !(km >> i & 1u) ? KIT_NOTE0 + i : 0) : st->note[i], v = st->vel ? st->vel : 100;
+            int note = kit ? (kit_has(st, i + 1) && !(km >> i & 1u) ? kit_note0(proj.trk[t].par) + i : 0) : st->note[i], v = st->vel ? st->vel : 100;
             if (kit && !note && !(km >> i & 1u) && (v = rm_eu(t, pat, i, j, q0, f, e - f)) > 0)
-                note = KIT_NOTE0 + i;                /* (Euclid's sound, its velocity) */
+                note = kit_note0(proj.trk[t].par) + i;                /* (Euclid's sound, its velocity) */
             else if (!kit && ev && !i) {
                 const int en = lane_val(pats.lane, NLANE, t, pat, LANE_EUC, EU_NOTE);
                 note = en == LOCK_NONE || !en ? 60 : en;

@@ -477,7 +477,7 @@ static void fire_off(seq_t *s, int t, seq_off_t *e, const seq_sink_t *o)
         if (o->drum_off)
             o->drum_off(o->ctx, t, (int)e->note - 1);
         if (e->note >= 1 && e->note <= NDRUM)   /* its MIDI note ends with it (midi_off: if it went out) */
-            midi_off(s, t, KIT_NOTE0 + e->note - 1, o);
+            midi_off(s, t, kit_note0(s->par[t]) + e->note - 1, o);
         break;
     default:
         if (o->note_off)
@@ -967,9 +967,9 @@ static void emit_drum(seq_t *s, int t, int sound, int vel, int semi, uint32_t ta
     }
     if (o->drum)
         o->drum(o->ctx, t, sound, vel, semi + (fx_on(s, t, PX_OCTAVE) ? 12 : 0), fx_on(s, t, PX_CHOP), fx_on(s, t, PX_RING));
-    midi_on(s, t, KIT_NOTE0 + sound, vel, o);   /* the MIDI note: off with the hit's (fire_off), or with its key */
+    midi_on(s, t, kit_note0(s->par[t]) + sound, vel, o);   /* the MIDI note: off with the hit's (fire_off), or with its key */
     if (!len_q8 && tag != TAG_KEY)
-        midi_off(s, t, KIT_NOTE0 + sound, o);
+        midi_off(s, t, kit_note0(s->par[t]) + sound, o);
     if (len_q8)
         add_off(s, t, tag | (uint32_t)sound, OFF_DRUM, sound + 1, len_q8, o);
 }
@@ -3673,7 +3673,7 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, int raw, const se
             pl->drums_down &= (uint16_t)~(1u << (note - 1));
             if (o->drum_off)
                 o->drum_off(o->ctx, t, note - 1);
-            midi_off(s, t, KIT_NOTE0 + note - 1, o);
+            midi_off(s, t, kit_note0(s->par[t]) + note - 1, o);
         }
         return;
     }
@@ -3774,7 +3774,7 @@ static void keys_all_off(seq_t *s, int t, const seq_sink_t *o)
         if (pl->drums_down >> i & 1u) {
             if (o->drum_off)
                 o->drum_off(o->ctx, t, i);
-            midi_off(s, t, KIT_NOTE0 + i, o);
+            midi_off(s, t, kit_note0(s->par[t]) + i, o);
         }
     pl->drums_down = 0;
     keys_direct_off(s, t, s->par[t][TP_PLAYER], o);
@@ -3797,7 +3797,7 @@ static void keys_let_go(seq_t *s, int t, const seq_sink_t *o)
         if (pl->drums_down >> i & 1u) {
             if (o->drum_off)
                 o->drum_off(o->ctx, t, i);
-            midi_off(s, t, KIT_NOTE0 + i, o);
+            midi_off(s, t, kit_note0(s->par[t]) + i, o);
         }
     pl->drums_down = 0;
     for (int n = 1; n < 128; n++)

@@ -1057,8 +1057,8 @@ static void midi_in(uint32_t pkt, uint32_t src)   /* src: the port it came from 
             for (int t = 0; t < NTRK; t++)
                 if (m >> t & 1) {
                     int n = d1;
-                    if (epar[t][TP_ENGINE] == EG_DRUMLINE) {   /* a kit: sound i on note 36 + i (C1 up), the key i + 1 */
-                        n = d1 - KIT_NOTE0 + 1;
+                    if (epar[t][TP_ENGINE] == EG_DRUMLINE) {   /* a kit: sound i on its first note + i, the key i + 1 */
+                        n = d1 - kit_note0(epar[t]) + 1;
                         if (n < 1 || n > NDRUM)
                             continue;
                     }

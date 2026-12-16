@@ -172,8 +172,8 @@ static void key_midi(int ch, int note, int on, int vel)
     int trk = sel_trk(), t = engine_ch_tracks(ch) >> trk & 1 ? trk : -1;
     int srec = ui.rec_armed && !playing(), cmode = ui.chordmode && ui.page == P_STEPS && !is_drum(trk);
     uint8_t *m = &md[note & 127];
-    if (is_drum(trk))                              /* a kit: sound i on note 36 + i (C1 up), the key i + 1 */
-        note = note - KIT_NOTE0 + 1;
+    if (is_drum(trk))                              /* a kit: sound i on its first note + i, the key i + 1 */
+        note = note - kit_note0(proj.trk[trk].par) + 1;
     if (!on) {                                     /* a release: let go from whatever counted it */
         if ((*m & MD_SREC) && srec)
             step_rec_key_up();
