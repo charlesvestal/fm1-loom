@@ -495,6 +495,8 @@ To keep a weave, press **SEL** on the Weave page and choose KEEP AS PATTERN. It 
 - While you record, any knob you turn on a sound page (Engine, Amp env, Filter, Insert 1, Sends, LFO ...) writes
   its motion onto the steps as locks as they play. To punch it in, hold **REC** while it plays and turn the knob.
   It records while you hold **REC**, and the keys record too.
+- With the arp or strum on, recording writes the keys you hold, and the track's pattern is played back through the
+  player.
 - To record chords on the conductor, turn **ALGORITHM** to COND and record the same way. Each chord lands on the
   nearest step and replaces the chord that was there. On Steps, turn **KNOB 3** to 4 for the conductor, so that a
   step is a beat.
@@ -1244,7 +1246,7 @@ Master FX puts one effect on the whole mix, after the master EQ and before the c
 
 ## Players
 
-Press **ARP** and turn **KNOB 1** to choose the player: off, arp, strum, hold or random.
+Press **ARP** and turn **KNOB 1** to choose the player: off, arp, strum, hold or random. The player belongs to the track, like its sound, so every pattern on the track plays through it.
 
 <img src="img/screen-players.png" width="240" alt="Players: the arp at 1/16, up, one octave, with C4 E4 G4 held" title="The arp">
 
