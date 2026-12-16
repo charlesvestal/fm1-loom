@@ -24,9 +24,9 @@
  * the wall's feedback (0.5x .. x1 at 64 .. as far as it stays stable). */
 typedef struct fxslot fxslot_t;
 #ifdef PLAT_HOST
-#define FXSLOT_BYTES 1832             /* (the host's pointers are wider) */
+#define FXSLOT_BYTES 2056             /* (the host's pointers are wider) */
 #else
-#define FXSLOT_BYTES 1808             /* (fx.c checks it: 1,808 B, 2026-11-25) */
+#define FXSLOT_BYTES 2032             /* (fx.c checks it: 2,032 B, 2026-12-16: the delay's filters, #91) */
 #endif
 void fx_init(fxslot_t *f);
 void fx_set(fxslot_t *f, int ef, const uint8_t k[3], const uint8_t x[4]);   /* the effect (EF_*), its knobs and extras

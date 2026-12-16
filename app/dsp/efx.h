@@ -181,7 +181,11 @@ typedef struct {
     int32_t len;                              /* a line's length: what its memory gives (efx_delay_len), FX_DLY_LEN at
                                                * most */
     int32_t w, quiet, ph;                     /* (the line at half rate: ph, the pair's second frame) */
-    float cur, lpl, lpr, al, ar;              /* (the pair being summed into the slot at w) */
+    float cur, lpl, lpr;
+    float zl[16], zr[16], zs[16];             /* the last 16 frames into each line (the send's own while it is lag),
+                                               * for the half-band filter to 22.05 kHz (#91) */
+    float lpo[2][4];                          /* the low-pass on what each line gives back (#91) */
+    uint8_t zi;
     float wa, wb, ta, tb;                     /* PING WIDTH: a side's echo into its own side, into the other, gliding
                                                * to ta, tb (efx_delay_width) */
     float wph, wdl, wdr, wsl, wsr, hl, hr;    /* wobble: the LFO's phase, the drifts, the offsets as they glide; the loop's
@@ -210,11 +214,14 @@ typedef struct {                              /* lush's */
     int32_t len[EFX_LU_N];                    /* the lines' lengths at the size now, 22.05 kHz samples */
     uint32_t base;
     int32_t clear, quiet;                     /* (as the SPU's) */
-    float lp, hold, lfo, dmp[2], fb[2], prev[2], cur[2], tl, th, tr, thr, scale, pre;   /* (scale, pre: the size and
-                                              * the pre-delay as they glide; 0: fresh) */
+    float lp, lfo, dmp[2], fb[2], cur[2], tl, th, tr, thr, scale, pre;   /* (scale, pre: the size and the pre-delay
+                                              * as they glide; 0: fresh) */
     float sh_d, sh_lp, sh_hp, sh_x1;          /* shimmer: its heads' distance, its low-pass, its high-pass */
-    uint8_t phase;
+    float in[128], up[2][64], out[2][2];      /* to 22.05 kHz and back through the SPU's half-band filter, as an SPU
+                                              * mode's rings (the same room in the union: lush's own stays smaller) */
+    uint8_t phase, ip, up_w;
 } efx_lush_t;
+_Static_assert(sizeof(efx_lush_t) <= sizeof(efx_spu_t), "lush's state in the SPU's room (efx_reverb_t's union)");
 typedef struct {
     int16_t *line;                            /* its line: n long (the plate uses 11.4 k of it; an SPU mode and lush wrap
                                                * their addresses at n) */

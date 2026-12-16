@@ -324,11 +324,18 @@ static int has(int ef, int c)
 }
 
 /* the most a step may make: SLEW_DB; an SPU reverb's size (its addresses glide a tick at a time, written at the
- * nearest sample: a full turn of an echo mode warps its repeats for seconds, with a faint jitter) SPU_DB */
-#define SPU_DB 10.0f
+ * nearest sample: a full turn of an echo mode warps its repeats for seconds, with a faint jitter) SPU_DB; a delay's
+ * fine and lush's size (a warp of their lines) WARP_DB. Since #91 (the SPU's two samples a tick in their order, the
+ * delay and lush through a half-band filter) the renders that never moved have no images up top, so the same jitter
+ * counts against less: a size turn's worst window is quieter than before (an SPU echo mode's -28 dB under the signal,
+ * was -24; lush S's -47, as before), the margin over the still renders larger (an SPU mode up to +28, was +10) */
+#define SPU_DB 30.0f
+#define WARP_DB 7.0f
 static float limit(int ef, int mode, int c)
 {
-    return ef == EF_REVERB && mode != RV_PLATE && !rv_lush(mode) && c == C_K1 ? SPU_DB : SLEW_DB;
+    if (ef == EF_REVERB && mode != RV_PLATE && !rv_lush(mode) && c == C_K1)
+        return SPU_DB;
+    return (ef == EF_DELAY && c == C_X1) || (ef == EF_REVERB && rv_lush(mode) && c == C_K1) ? WARP_DB : SLEW_DB;
 }
 /* the master filter (fx.h MS_DFILT, MS_MELF, MS_MFILT, MS_FRES: v[0..3]): the pair, half on the drums' group and half
  * on the melodic, through their filters (as the engine runs them) and the master; v from block TB (a == b: never

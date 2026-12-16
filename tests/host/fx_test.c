@@ -604,7 +604,8 @@ int main(void)
             impulse(FXT_DELAY, kd, imp_l, imp_r, 2048);
             check("delay: no dry in the return", imp_l[0] == 0.0f && imp_r[0] == 0.0f);
         }
-        {   /* tone: the right's first echo (once through the repeats' low-pass) is brighter at 110 than at 20 */
+        {   /* tone: the right's first echo (once through the repeats' low-pass) is brighter at 110 than at 20 (3x: the
+             * line's return low-passed at 10 kHz since #91 takes the top off both; 3.2x then, 4.2x before) */
             static const uint8_t kt[2][4] = {{83, 64, 100, 20}, {83, 64, 100, 110}};
             float br[2];
             int s2;
@@ -613,7 +614,7 @@ int main(void)
                 br[s2] = bright(imp_r, 22050 - 16, 22050 + 2000);
             }
             snprintf(name, sizeof name, "  tone 20 -> 110: the repeats brighter (%.4f -> %.4f)", (double)br[0], (double)br[1]);
-            check(name, br[1] > br[0] * 4.0f);
+            check(name, br[1] > br[0] * 3.0f);
         }
         {   /* PING WIDTH: 127 as fx_init has it (the bounce hard left and right), 0 the echoes centred (left = right),
              * 64 between; the same power at each */

@@ -742,7 +742,11 @@ static inline float ramp_to(float v, float t, int m)
 static void dl_reset(efx_delay_t *d, float t)  /* a delay's states at rest (t: its time now, samples) */
 {
     d->w = 0; d->quiet = 2 * d->len; d->lpl = d->lpr = 0.0f;
-    d->ph = 0; d->al = d->ar = 0.0f;
+    d->ph = 0; d->zi = 0;
+    for (int k = 0; k < 16; k++)
+        d->zl[k] = d->zr[k] = d->zs[k] = 0.0f;
+    for (int k = 0; k < 4; k++)
+        d->lpo[0][k] = d->lpo[1][k] = 0.0f;
     d->wph = d->wdl = d->wdr = d->wsl = d->wsr = d->hl = d->hr = 0.0f;
     d->sap[0] = d->sap[1] = d->sap[2] = d->sap[3] = d->sap[4] = 0;
     d->cur = t;                               /* a new delay starts on time (the slew is for changes) */
@@ -988,6 +992,29 @@ static inline float tap16(const int16_t *b, float rp, int32_t len)
     c = s16f(b[i1]);
     return a + (c - a) * fr;
 }
+/* what the line gives back, through a two-pole low-pass at 10 kHz (Butterworth): the images of the half-rate line
+ * up top (a 6 kHz tone's at 16 kHz, -19 dB, now -37; #91) */
+#define DL_LP_B0 0.251379994f
+#define DL_LP_A1 -0.171241390f
+#define DL_LP_A2 0.176761366f
+static inline float dl_lp(float x, float *z)     /* z: x1, x2, y1, y2 */
+{
+    const float y = DL_LP_B0 * (x + 2.0f * z[0] + z[1]) - DL_LP_A1 * z[2] - DL_LP_A2 * z[3];
+    z[1] = z[0], z[0] = x, z[3] = z[2], z[2] = y;
+    return y;
+}
+/* to 22.05 kHz and back: a 15-tap half-band (Kaiser 4), flat to ~8 kHz, -24 dB at 14 kHz, -49 at 16; the side taps'
+ * (at 1, 3, 5, 7 from the centre; the centre 0.5). The delay's line and lush's tank at half rate took a pair's mean in
+ * and went back by a line between two: the top octave folded down and their images stayed up top (grit, #91) */
+static const float HB15[4] = {0.30702026f, -0.07621037f, 0.02338980f, -0.00402058f};
+#define DL_HB_LATE 3.25f                         /* (its lateness, 7 frames, less the mean's half, in slots: read sooner) */
+static inline float dl_decim(const float *z, uint32_t zi)   /* the last 15 frames of z (the newest at zi - 1) */
+{
+    const uint32_t c = zi - 8u;
+    return 0.5f * z[c & 15u] + HB15[0] * (z[(c - 1u) & 15u] + z[(c + 1u) & 15u]) +
+           HB15[1] * (z[(c - 3u) & 15u] + z[(c + 3u) & 15u]) + HB15[2] * (z[(c - 5u) & 15u] + z[(c + 5u) & 15u]) +
+           HB15[3] * (z[(c - 7u) & 15u] + z[(c + 7u) & 15u]);
+}
 
 /* smear's allpasses in the chorus line (unused by a delay): a side's two, 8.6 + 2.9 ms (L) and 9.1 + 3.1 ms (R);
  * while smear is on the time is read that much (their mean) sooner and the send waits as long (a line after them),
@@ -1007,8 +1034,9 @@ static __attribute__((noinline)) float sap_run(efx_delay_t *f, int16_t *cho, int
     f->sap[k] = p + 1 < SAP_LEN[k] ? p + 1 : 0;
     return d - g * w;
 }
-/* the delay: its lines at half rate (22.05 kHz: a slot a pair of frames, their mean; the repeats low-passed by the
- * tone, at 4 kHz by default, so the 11 kHz the line keeps is enough), read at the frame's own place between slots.
+/* the delay: its lines at half rate (22.05 kHz: a slot a pair of frames, through HB15; the repeats low-passed by the
+ * tone, at 4 kHz by default, so the 11 kHz the line keeps is enough), read at the frame's own place between slots and
+ * low-passed at 10 kHz (dl_lp: the line's images).
  * The repeats (not the send) through the loop's high-pass (40 Hz: held repeats do not pile up low end), smear's
  * allpasses; wobble moves each side's read (the right a quarter turn on) */
 #define DL_WARP 0.5f                             /* the time's slew, at most a sample in two: a turn warps its repeats
@@ -1028,15 +1056,19 @@ static inline __attribute__((always_inline)) void dl_run(efx_delay_t *f, int16_t
     float wa = f->wa, wb = f->wb;
     const int full = plain || (wa == 1.0f && wb == 0.0f && dwa == 0.0f && dwb == 0.0f);   /* (1 x tl + 0 x tr: tl) */
     const float hk = 0.0057f;                 /* (40 Hz) */
-    float dcur = f->cur, lpl = f->lpl, lpr = f->lpr, al = f->al, ar = f->ar, hl = f->hl, hr = f->hr;
+    float dcur = f->cur, lpl = f->lpl, lpr = f->lpr, hl = f->hl, hr = f->hr;
     float wsl = f->wsl, wsr = f->wsr, wtl = 0.0f, wtr = 0.0f;
     int32_t w = f->w, quiet = f->quiet, ph = f->ph;
+    uint32_t zi = f->zi;
     int i;
     if (!any && quiet >= 2 * L) {    /* silent in, an empty line: time moves on, nothing to read */
         w += (ph + m) >> 1;
         f->ph = (ph + m) & 1;
         f->w = w % L;
-        f->al = f->ar = 0.0f;
+        for (int k = 0; k < 16; k++)         /* (the filters' frames: silence too) */
+            f->zl[k] = f->zr[k] = f->zs[k] = 0.0f;
+        for (int k = 0; k < 4; k++)
+            f->lpo[0][k] = f->lpo[1][k] = 0.0f;
         f->cur += fm_clampf((target - dcur) * (1.0f - ch_exp(-0.0008f * (float)m)), -DL_WARP * (float)m,
                             DL_WARP * (float)m);
         f->wa = ea, f->wb = eb;
@@ -1071,7 +1103,7 @@ static inline __attribute__((always_inline)) void dl_run(efx_delay_t *f, int16_t
         }
         if (!plain)
             dcur += fm_clampf((target - dcur) * 0.0008f, -DL_WARP, DL_WARP);
-        rp = (float)w + 0.5f * (float)ph - 0.5f * dcur;
+        rp = (float)w + 0.5f * (float)ph - 0.5f * dcur + DL_HB_LATE;
         if (rp < 0.0f)
             rp += (float)L;
         rq = rp;
@@ -1085,8 +1117,8 @@ static inline __attribute__((always_inline)) void dl_run(efx_delay_t *f, int16_t
             if (rp >= (float)L) rp -= (float)L;
             if (rq >= (float)L) rq -= (float)L;
         }
-        tl = tap16(f->l, rp, L);
-        tr = tap16(f->r, rq, L);
+        tl = dl_lp(tap16(f->l, rp, L), f->lpo[0]);
+        tr = dl_lp(tap16(f->r, rq, L), f->lpo[1]);
         lpl += tc * (tl - lpl);               /* tone: the repeats darken */
         lpr += tc * (tr - lpr);
         hl += hk * (lpl - hl);                /* the loop's high-pass */
@@ -1109,23 +1141,25 @@ static inline __attribute__((always_inline)) void dl_run(efx_delay_t *f, int16_t
         b = fl * fb;                          /* the left into the right */
         if (a > 1.0f || a < -1.0f) a = plain ? fm_tanhf(a) : dl_tanh(a);
         if (b > 1.0f || b < -1.0f) b = plain ? fm_tanhf(b) : dl_tanh(b);
-        al += a;
-        ar += b;
-        if (lag) {                            /* the send into the line's past (not read yet: the time is longer) */
-            int32_t p = w - ((lag + 1) >> 1);
-            float v;
-            if (p < 0)
-                p += L;
-            v = s16f(f->l[p]) + 0.5f * xi;
-            if (v > 1.0f || v < -1.0f) v = plain ? fm_tanhf(v) : dl_tanh(v);
-            f->l[p] = f16(v);
-        }
-        if (ph) {                             /* the pair's second frame: its mean into the slot */
-            int16_t ka = f16(0.5f * al), kb = f16(0.5f * ar);
+        f->zl[zi] = a;
+        f->zr[zi] = b;
+        if (lag)
+            f->zs[zi] = xi;
+        zi = (zi + 1u) & 15u;
+        if (ph) {                             /* the pair's second frame: the filter's sample into the slot */
+            int16_t ka = f16(dl_decim(f->zl, zi)), kb = f16(dl_decim(f->zr, zi));
             f->l[w] = ka;
             f->r[w] = kb;
             quiet = (ka == 0 && kb == 0 && x[i] == 0.0f) ? quiet + 2 : 0;
-            al = ar = 0.0f;
+            if (lag) {                        /* the send into the line's past (not read yet: the time is longer) */
+                int32_t p = w - ((lag + 1) >> 1);
+                float v;
+                if (p < 0)
+                    p += L;
+                v = s16f(f->l[p]) + dl_decim(f->zs, zi);
+                if (v > 1.0f || v < -1.0f) v = plain ? fm_tanhf(v) : dl_tanh(v);
+                f->l[p] = f16(v);
+            }
             if (++w >= L)
                 w = 0;
         }
@@ -1141,10 +1175,11 @@ static inline __attribute__((always_inline)) void dl_run(efx_delay_t *f, int16_t
     }
     f->w = w;
     f->ph = ph;
-    f->al = al;
-    f->ar = ar;
+    f->zi = (uint8_t)zi;
     f->cur = dcur;
     f->wa = ea, f->wb = eb;
+    for (int k = 0; k < 4; k++)
+        f->lpo[0][k] = fm_flush(f->lpo[0][k]), f->lpo[1][k] = fm_flush(f->lpo[1][k]);
     f->lpl = fm_flush(lpl);
     f->lpr = fm_flush(lpr);
     f->hl = fm_flush(hl);
@@ -1688,11 +1723,12 @@ static void do_spu(efx_reverb_t *f, const float *pc, const float *x, float *ol, 
             up_w = (up_w + 1u) & 31u;
             spu_interp(s->up[0], up_w, &o00, &o01);
             spu_interp(s->up[1], up_w, &o10, &o11);
-            yl = o01 * g;                     /* the output volume: -1 again, and the level */
-            yr = o11 * g;
-        } else {
-            yl = o00 * g;
+            yl = o00 * g;                     /* the output volume: -1 again, and the level; the tick's sample
+                                               * between the last two first, then the last (in time's order) */
             yr = o10 * g;
+        } else {
+            yl = o01 * g;
+            yr = o11 * g;
         }
         phase ^= 1u;
         tl += tlk * (yl - tl);
@@ -1713,14 +1749,29 @@ static void do_spu(efx_reverb_t *f, const float *pc, const float *x, float *ol, 
     s->thr = fm_flush(thr);
 }
 
-/* lush: the send low-passed and decimated to 22.05 kHz (a tick every second sample, on the pair's mean), Dattorro's
- * tank, its seven taps a side, then back to 44.1 kHz linearly (half a tick late) and the plate's tone. A lag is more
+/* lush: the send low-passed and decimated to 22.05 kHz (a tick every second sample, through HB15), Dattorro's
+ * tank, its seven taps a side, then back to 44.1 kHz through HB15 (lu_interp) and the plate's tone. A lag is more
  * pre-delay (as the SPU's). The lengths follow the gliding size a block (whole samples); the two tank allpasses wander
  * +-12 samples (x size) on a 0.7 Hz sine, a quarter turn apart */
 /* Its 38 places on the ring (each line's write, its read at its length, the 14 taps) are the same from tick to tick
  * while the size is still, all a sample further down each: worked out once (lu_places), then w0 moves instead, as far as
  * the first of them reaches the ring's start, where they are worked out again (2026-12-14: before, each access added the
  * line's place and checked the ring's end, each tap multiplied by the size: the same samples) */
+/* lush to 22.05 kHz and back through HB15 (its send already low-passed at ~5.6 kHz): rings as an SPU mode's, doubled */
+static inline float lu_decim(const float *in, uint32_t ip)   /* the last 15 inputs (the newest at ip - 1) */
+{
+    const float *z = in + ip + 64u - 8u;
+    return 0.5f * z[0] + HB15[0] * (z[-1] + z[1]) + HB15[1] * (z[-3] + z[3]) + HB15[2] * (z[-5] + z[5]) +
+           HB15[3] * (z[-7] + z[7]);
+}
+static inline void lu_interp(const float *u, uint32_t w, float *o0, float *o1)   /* the tick's two: between the last
+                                                  * two of the filter's centre, then the centre (4 ticks back) */
+{
+    const float *z = u + w + 31u - 3u;
+    *o0 = 2.0f * (HB15[0] * (z[0] + z[-1]) + HB15[1] * (z[1] + z[-2]) + HB15[2] * (z[2] + z[-3]) +
+                  HB15[3] * (z[3] + z[-4]));
+    *o1 = z[0];
+}
 #define LU_WR(l, v) (wz |= mv ? spu_wr(w, n, b, off[l], (v)) : lu_put(w0 + q[l], (v)))
 /* (spu_rd, spu_wr, but a value in the line's own steps, 1/32768: a tick scales on its way in and out, not at each of its
  * ~40 reads and writes; a power of two, so every sum and product comes out the same, to the bit) */
@@ -1792,12 +1843,13 @@ static inline __attribute__((always_inline)) void lu_run(efx_reverb_t *f, const 
     for (i = 0; i < m; i++) {
         float yl, yr;
         u->lp += lpk * (x[i] - u->lp);
-        if (!u->phase) {
-            u->hold = u->lp;
-        } else {                              /* a tick */
+        u->in[u->ip] = u->in[u->ip + 64u] = u->lp;
+        u->ip = (uint8_t)((u->ip + 1u) & 63u);
+        if (u->phase) {                       /* a tick: the send through the half-band filter (the pair's mean let
+                                               * the top octave fold down: grit, #91) */
             const uint32_t b = u->base;
             int32_t wz = 0;
-            float s = 0.5f * (u->hold + u->lp), a, c, mo, l0, r0;
+            float s = lu_decim(u->in, u->ip), a, c, mo, l0, r0;
             if (!mv && !left) {
                 left = lu_places(q, u, off, n, b, sc);
                 w0 = w;
@@ -1875,10 +1927,14 @@ static inline __attribute__((always_inline)) void lu_run(efx_reverb_t *f, const 
             u->fb[1] = LU_RL(LU_DR2);
             l0 = LU_TAP(0) + LU_TAP(1) - LU_TAP(2) + LU_TAP(3) - LU_TAP(4) - LU_TAP(5) - LU_TAP(6);
             r0 = LU_TAP(7) + LU_TAP(8) - LU_TAP(9) + LU_TAP(10) - LU_TAP(11) - LU_TAP(12) - LU_TAP(13);
-            u->prev[0] = u->cur[0];
-            u->prev[1] = u->cur[1];
             u->cur[0] = l0 * (mv ? 0.45f : 0.45f / 32768.0f);                 /* (0.6 was a little loud beside the dry: Charles) */
             u->cur[1] = r0 * (mv ? 0.45f : 0.45f / 32768.0f);
+            u->up[0][u->up_w] = u->up[0][u->up_w + 32u] = u->cur[0];   /* back to 44.1 kHz through the same filter (it
+                                                  * was a line between ticks: their images up top, #91) */
+            u->up[1][u->up_w] = u->up[1][u->up_w + 32u] = u->cur[1];
+            u->up_w = (uint8_t)((u->up_w + 1u) & 31u);
+            lu_interp(u->up[0], u->up_w, &u->out[0][0], &u->out[0][1]);
+            lu_interp(u->up[1], u->up_w, &u->out[1][0], &u->out[1][1]);
             if (shm > 0.0f)                         /* (shimmer's line: the output, for its heads) */
                 wz |= spu_wr(w, n, b, SH_OFF, (u->cur[0] + u->cur[1]) * 0.5f);
             u->base = b ? b - 1u : n - 1u;
@@ -1886,8 +1942,8 @@ static inline __attribute__((always_inline)) void lu_run(efx_reverb_t *f, const 
             left--;
             u->quiet = (wz == 0 && !any) ? u->quiet + 2 : 0;
         }
-        yl = u->phase ? 0.5f * (u->prev[0] + u->cur[0]) : u->cur[0];
-        yr = u->phase ? 0.5f * (u->prev[1] + u->cur[1]) : u->cur[1];
+        yl = u->out[0][!u->phase];            /* (a tick's: between the last two first, then the last) */
+        yr = u->out[1][!u->phase];
         u->phase ^= 1u;
         tl += tlk * (yl - tl);
         tr += tlk * (yr - tr);

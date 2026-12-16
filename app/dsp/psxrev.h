@@ -185,10 +185,10 @@ static inline int32_t spu_tick(spu_t *s, int16_t *w, uint32_t n, float x, float 
     return any;
 }
 
-/* the decimator: the 39 taps over the last 39 inputs (the newest at ip - 1) */
-static inline float spu_decimate(const spu_t *s)
+/* the decimator: the 39 taps over the last 39 inputs of a doubled ring of 64 (the newest at ip - 1); lush's too */
+static inline float spu_decim_at(const float *in, uint32_t ip)
 {
-    const float *z = s->in + s->ip + 64u - 20u;                      /* the centre: 19 samples back (z[-19..19] lie
+    const float *z = in + ip + 64u - 20u;                            /* the centre: 19 samples back (z[-19..19] lie
                                                                       * in the doubled ring) */
     float y = 0.5f * z[0];
     int k;
@@ -196,6 +196,7 @@ static inline float spu_decimate(const spu_t *s)
         y += SPU_HB[k] * (z[-1 - 2 * k] + z[1 + 2 * k]);
     return y;
 }
+static inline float spu_decimate(const spu_t *s) { return spu_decim_at(s->in, s->ip); }
 /* an interpolator: the zero-stuffed 22.05 kHz side through the same FIR, x2: one output is the side taps'
  * sum (between two inputs), the next the input 10 ticks back (the centre tap, 0.5 x 2) */
 static inline void spu_interp(const float *u, uint32_t w, float *o0, float *o1)
