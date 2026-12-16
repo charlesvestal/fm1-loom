@@ -31,7 +31,7 @@ static uint32_t scene_six(int sc)
         uint32_t len;
         int f, e, notes = 0;
         pat_loop(p, &f, &e);
-        len = (uint32_t)(e - f) * HALVES[p->scale < NTS ? p->scale : TS_1] / 2u;
+        len = (uint32_t)(e - f) * HALVES[TP_SC(p) < NTS ? TP_SC(p) : TS_1] / 2u;
         if (!t)
             first = len;
         for (int k = f; k < e && !notes; k++)
@@ -130,7 +130,7 @@ static int render_midi(int t, int k)
         km = sc->kmute[kn];
     to = at + (sg->slot[k].rep ? sg->slot[k].rep : 1u) * seq_bar_six(&pats) * RM_SIX;
     p = &pats.pat[t][pat];
-    step = RM_SIX / 2u * HALVES[p->scale < NTS ? p->scale : TS_1];
+    step = RM_SIX / 2u * HALVES[TP_SC(p) < NTS ? TP_SC(p) : TS_1];
     pat_loop(p, &f, &e);
     for (uint32_t j = (at - from) / step; from + j * step < to + step; j++) {   /* (a nudge: half a step at most. A step
                                                   * is the slot's it sounds in, as one early before a new pattern) */

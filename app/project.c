@@ -637,8 +637,8 @@ static void patterns_clamp(void)
             tpat_t *tp = &pats.pat[t][p];
             if (tp_len(tp) < 1 || tp_len(tp) > NSTEP)
                 tp_len_set(tp, 16);
-            if (tp->scale >= NTS)
-                tp->scale = TS_1;
+            if (TP_SC(tp) >= NTS || tp->scale >> 6)   /* (the scale, and the direction in bits 4-5: pattern.h) */
+                tp->scale = (uint8_t)(TP_SC(tp) >= NTS ? TS_1 : TP_SC(tp)) | (uint8_t)(TP_DIR(tp) << 4);
             tp->lstart = tp->lend = 0;                    /* (a loop of bars: the Bar page's, gone 2026-12-04; nothing
                                                            * sets or clears one now, so none is kept) */
             if (tp->groove < -99 || tp->groove > 99)      /* the track's groove amount */

@@ -3156,7 +3156,7 @@ static void steps_knob(int k, int32_t e)
         if (ui.bar * 16 >= tp_len(tp))
             ui.bar = (uint8_t)((tp_len(tp) - 1) / 16);
     } else if (k == 2)
-        tp->scale = (uint8_t)clampi(tp->scale + e, 0, NTS - 1);
+        tp->scale = (uint8_t)(clampi((int)TP_SC(tp) + e, 0, NTS - 1) | (int)TP_DIR(tp) << 4);
     else
         tp->groove = (int8_t)clampi(tp->groove + e, -99, 99);
     mark_dirty();
@@ -4690,6 +4690,16 @@ static void list_change_do(int32_t e)
     }
     switch (id) {
     case A_ENGINE: ui.pick_engine = (uint8_t)eg_step(ui.pick_engine, d); break;
+    case A_DIR: {                                /* the pattern's play direction (pattern.h DIR_*, in scale's bits 4-5) */
+        tpat_t *tp = tpat(sel_trk());
+        const int dv = clampi((int)TP_DIR(tp) + d, 0, NDIR - 1);
+        if (dv != (int)TP_DIR(tp)) {
+            undo_keep();
+            tp->scale = (uint8_t)(TP_SC(tp) | (uint32_t)dv << 4);
+            mark_dirty();
+        }
+        break;
+    }
     case A_ROTATE: case A_SHIFT: {               /* how far: never 0 (left / down past 1 goes to -1) */
         int8_t *v = id == A_ROTATE ? &ui.pick_rot : &ui.pick_shift;
         int m = id == A_ROTATE ? 16 : 24, n = pick_amount(*v) + d;

@@ -122,6 +122,7 @@ enum { OFF_NOTE, OFF_PUNCH, OFF_DRUM };
 typedef struct {                      /* one track's runtime (interrupt only) */
     uint8_t pos;                      /* the step playing */
     uint8_t started;
+    uint8_t ping;                     /* ping-pong (DIR_PING): 1 on the way back */
     uint8_t grid_h, grid_len;         /* the scale (half-sixteenths a step) and length - 1 it last stepped with */
     uint32_t origin_h8;               /* when its step 1 began: half-sixteenths since start, Q8 (the phase) */
     uint8_t stall;                    /* pulse / hold: steps it still covers (the playhead goes on, in time) */

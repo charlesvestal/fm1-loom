@@ -447,6 +447,7 @@ Press **SEL** on either page for the actions. The pattern's actions come first, 
   L16 (16 steps to the left) to R16, and press **SEL** to do it. **SHIFT NOTES** moves every note up or down, from
   -24 to +24 semitones. It isn't there on a kit or THROW. Both keep the amount you set, and the list reopens on
   the row you used, so to do it again, press **SEL** twice.
+- **DIRECTION** sets which way the pattern plays: forward, reverse, ping-pong or random. Ping-pong goes up and back down, playing each end once. Random plays the pattern's steps in any order. Each pattern keeps its own direction.
 - **DOUBLE PATTERN** makes the pattern twice as long, and it plays itself twice, locks included. A 16-step pattern
   becomes 32, so you can vary its second half.
 - For the bar shown, there are **COPY BAR**, **PASTE** (the bar, or locks only), **CLEAR BAR**, which clears its

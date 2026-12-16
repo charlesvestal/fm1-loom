@@ -269,6 +269,55 @@ static int loop_before(const tpat_t *p, int pos)   /* the step before pos in the
     pat_loop(p, &f, &e);
     return pos <= f || pos >= e ? e - 1 : pos - 1;
 }
+/* the step after pos as the pattern's direction has it (#76; pattern.h DIR_*): forward as loop_after; reverse down,
+ * from the loop's start to its end; ping-pong up then down, each end once (tr->ping, kept when commit); random any of
+ * the loop's steps, a pass a loop's length of them. *wrapped: a pass done */
+static int dir_after(seq_t *s, int t, int pos, int *wrapped, int commit)
+{
+    const tpat_t *tp = tpat(s, t);
+    seq_trk_t *tr = &s->t[t];
+    const int d = (int)TP_DIR(tp);
+    int f, e, n, back;
+    if (d == DIR_FWD)
+        return loop_after(tp, pos, wrapped);
+    pat_loop(tp, &f, &e);
+    if (pos < f || pos >= e || e - f < 2) {       /* (outside the loop, or a loop of one step: its start) */
+        if (wrapped)
+            *wrapped = 1;
+        if (commit)
+            tr->ping = 0;
+        return d == DIR_REV ? e - 1 : f;
+    }
+    if (d == DIR_REV) {
+        if (pos <= f) {
+            if (wrapped)
+                *wrapped = 1;
+            return e - 1;
+        }
+        return pos - 1;
+    }
+    if (d == DIR_PING) {
+        back = tr->ping;
+        if (!back) {
+            n = pos + 1;
+            if (n >= e)
+                n = e - 2, back = 1;
+        } else {
+            n = pos - 1;
+            if (n < f)
+                n = f + 1, back = 0;
+        }
+        if (back && n == f && wrapped)            /* (down at the start: a pass) */
+            *wrapped = 1;
+        if (commit)
+            tr->ping = (uint8_t)back;
+        return n;
+    }
+    n = f + (int)(commit ? rng_next(&tr->rng) % (uint32_t)(e - f) : 0u);   /* random */
+    if (wrapped && (tr->nstep + 1u) % (uint32_t)(e - f) == 0)
+        *wrapped = 1;
+    return n;
+}
 static int loop_from(const tpat_t *p)
 {
     int f, e;
@@ -300,7 +349,7 @@ static int is_perc(const seq_t *s, int t)
     return is_drum(s, t) || (t < NTRK && (s->t[t].perc == 1 || (s->t[t].perc != 2 && is_slice(s, t))));
 }
 int seq_is_perc(const seq_t *s, int trk) { return is_perc(s, trk); }
-static int ts_halves(const tpat_t *p) { return TS_HALVES[p->scale < NTS ? p->scale : TS_1]; }
+static int ts_halves(const tpat_t *p) { return TS_HALVES[TP_SC(p) < NTS ? TP_SC(p) : TS_1]; }
 static int bar_steps(const seq_t *s, const tpat_t *p)   /* a bar in a sixteenth's steps (another scale: 16, a page's) */
 {
     return ts_halves(p) == 2 ? (int)METER_SIX[meter_of(s->P->song.meter)] : 16;
@@ -322,7 +371,7 @@ static uint32_t six_q8(const seq_t *s)
 
 uint32_t seq_step_q8(const seq_t *s, int trk)
 {
-    int sc = trk >= 0 && trk < NSEQT ? tpat(s, trk)->scale : TS_1;
+    int sc = trk >= 0 && trk < NSEQT ? TP_SC(tpat(s, trk)) : TS_1;
     if (sc >= NTS)
         sc = TS_1;
     return six_q8(s) / 2u * TS_HALVES[sc];
@@ -2158,6 +2207,7 @@ static void track_reset(seq_t *s, int t)
     seq_trk_t *tr = &s->t[t];
     int k;
     tr->started = 0;
+    tr->ping = 0;
     tr->start_at = 0;
     tr->pos = 0;
     tr->nstep = 0;
@@ -2268,7 +2318,7 @@ static int next_pos(seq_t *s, int t, int *wrapped, int commit)
         }
         return n;
     }
-    return loop_after(tpat(s, t), p, wrapped);
+    return dir_after(s, t, p, wrapped, commit);
 }
 
 static void jump_set(seq_t *s, int t, int cv, int p)
@@ -2587,7 +2637,8 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
     } else {
         const int on = loop_after(tpat(s, t), tr->pos, 0);
         p = next_pos(s, t, &wrapped, 1);
-        tr->nstep += p == on ? 1u : (uint32_t)(p - tr->pos);   /* (a jump or a throw's loop: as far as the pattern goes) */
+        tr->nstep += p == on || TP_DIR(tpat(s, t)) != DIR_FWD ? 1u : (uint32_t)(p - tr->pos);   /* (a jump or a throw's
+                                                      * loop: as far as the pattern goes; another direction: a step) */
         if (wrapped) {
             tr->pass++;
             if (tr->loop_on && fx_on(s, t, PX_ECHO))

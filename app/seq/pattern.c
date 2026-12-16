@@ -189,7 +189,7 @@ void meter_fit(patterns_t *P, const lens_t *l, int from, int to, int weave)
 {
     for (int k = 0; k < NPATT; k++) {
         for (int t = 0; t < NSEQT; t++)
-            tp_len_set(&P->pat[t][k], meter_len(l->pat[t][k] ? l->pat[t][k] : PAT_STEPS, P->pat[t][k].scale, from, to, PAT_STEPS));
+            tp_len_set(&P->pat[t][k], meter_len(l->pat[t][k] ? l->pat[t][k] : PAT_STEPS, (int)TP_SC(&P->pat[t][k]), from, to, PAT_STEPS));
         md_len_set(&P->mod[k], meter_len(l->mod[k] ? l->mod[k] : MOD_STEPS, P->mod[k].scale, from, to, MOD_STEPS));
         if (weave)
             P->weave[k].len = (uint8_t)meter_len(l->weave[k], TS_1, from, to, WV_NSTEP);

@@ -107,6 +107,9 @@ int kit_add(step_t *st, int sound);               /* 1: added (0: there already,
 int kit_first(const step_t *st);                  /* the lowest sound on the step, 0 none */
 
 enum { TS_HALF, TS_1, TS_2, TS_3, TS_4, TS_5, TS_6, TS_8, TS_16, NTS };   /* track scale: sixteenths a step */
+enum { DIR_FWD, DIR_REV, DIR_PING, DIR_RAND, NDIR };   /* a pattern's play direction (tpat_t scale's bits 4-5) */
+#define TP_SC(tp) ((tp)->scale & 15u)
+#define TP_DIR(tp) ((tp)->scale >> 4 & 3u)
 /* groove types (the project's): swing, lilt, weave, stretch, drunk, jitter, accent, lazy, push pull, sway, swell
  * (the index is saved with the project: append, never reorder); a track's amount -99..99 scales its timing and
  * velocity tables (negative = early / narrow), the random ones roll per hit */
@@ -126,7 +129,8 @@ typedef struct {
 #define PAT_STEPS (NQUART * PAGE_STEPS)   /* a pattern's most steps: 256 */
 typedef struct {
     uint8_t nst;                      /* its steps 1..255, 0 = 256 (tp_len; a project before format 37: 1..64) */
-    uint8_t scale;                    /* TS_* */
+    uint8_t scale;                    /* TS_* in the low four bits (TP_SC); the play direction in bits 4-5 (TP_DIR, DIR_*:
+                                       * #76; 0 forward, so older projects play as they did) */
     int8_t groove;                    /* this track's groove amount -99..99 (the type is the project's) */
     uint8_t quant;                    /* live record quantise 0..100 */
     uint8_t nlen;                     /* note length 0..100 % of a step (50 = half a step, the default) */

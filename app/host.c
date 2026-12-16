@@ -424,7 +424,7 @@ static void steps_print(int t, int p)
         printf("steps: no track %d pattern %d\n", t, p);
         return;
     }
-    printf("  track %d pattern %d: %d steps, scale %d, nlen %d\n", t, p, tp_len(tp), tp->scale, tp->nlen);
+    printf("  track %d pattern %d: %d steps, scale %d, nlen %d\n", t, p, tp_len(tp), (int)TP_SC(tp), tp->nlen);
     for (s = 0; s < tp_len(tp); s++) {
         const step_t *st = pat_st(&pats, tp, s);
         if (step_empty(st) && !st->comp && !st->comp2 && !st->cond)
@@ -2119,7 +2119,7 @@ static int song_cmd(const char *cmd)
                 ;
             if (k == NTS)
                 host_die("no scale", w[4]);
-            tp->scale = (uint8_t)k;
+            tp->scale = (uint8_t)(k | (int)TP_DIR(tp) << 4);
         }
         if (n > 5)
             tp->nlen = (uint8_t)atoi(w[5]);
