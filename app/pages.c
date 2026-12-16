@@ -4156,7 +4156,13 @@ static void list_mod_target(int tg, int p, int ida)   /* TRACK, PAGE, KNOB of ta
         }
         list_add_b(ACTION_NAME_OFF[ida], tr, LK_PICK, ida);
     }
-    list_add_b(ACTION_NAME_OFF[ida + 1], pg < 0 ? "-" : page_name_of(pg, tg == MODT_MST ? 0 : tg), LK_PICK, ida + 1);
+    {                                                /* the page; an insert's with its effect: "Insert 2 (phaser)" */
+        char pn[32];
+        char *e = s_cat(pn, pg < 0 ? "-" : page_name_of(pg, tg == MODT_MST ? 0 : tg));
+        if (tg < NTRK && (pg == P_CHARACTER || pg == P_INSERT))
+            s_cat(s_cat(s_cat(e, " ("), EFX[proj.trk[tg].par[pg == P_CHARACTER ? TP_S1TYPE : TP_ITYPE] % NEF].name), ")");
+        list_add_b(ACTION_NAME_OFF[ida + 1], pn, LK_PICK, ida + 1);
+    }
     t[0] = 0;
     if (p >= 0)
         mod_tgt_name(tg, p, t);
