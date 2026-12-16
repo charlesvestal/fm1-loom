@@ -2000,6 +2000,9 @@ static int mod_target_ok(int tgt, int p)
         (tp_is_dkey(p) && ((p - TP_DRUM0) % DP_N == DP_MODEL || (p - TP_DRUM0) % DP_N == DP_FTYPE)))
         return 0;
     in = tp_info_par(p, proj.trk[tgt].par);
+    if (tgt < NTRK && ((p >= TP_PLAYER && p <= TP_P4) || (p >= TP_AP1 && p <= TP_AP4) || p == TP_RUP))
+        return in && in->name && in->name[0] && in->name[0] != '-';   /* (the player's: named values too, step by
+                                                      * step as a lock) */
     return in && in->name && in->name[0] && in->name[0] != '-' && in->kind != PK_NAMES && in->kind != PK_SAMPLE &&
            in->kind != PK_INST;
 }
@@ -2109,7 +2112,7 @@ static const uint8_t *mod_shown(int trk, const uint8_t *par, uint8_t *buf, int n
 }
 static int mod_pages(int tgt, uint8_t *out)
 {
-    static const uint8_t BT[4] = {B_EDIT, B_ENV, B_FX, B_LFO}, MP[4] = {P_MASTER, P_MASTER2, P_MFILT, P_MASTER3};
+    static const uint8_t BT[5] = {B_EDIT, B_ENV, B_FX, B_LFO, B_ARP}, MP[4] = {P_MASTER, P_MASTER2, P_MFILT, P_MASTER3};
     uint8_t keep = proj.trk_sel, all[24];
     int n = 0, m = 0;
     if (tgt == MODT_MST)
@@ -2120,7 +2123,7 @@ static int mod_pages(int tgt, uint8_t *out)
         all[n++] = P_PLAY;
     } else {
         proj.trk_sel = (uint8_t)tgt;
-        for (uint32_t b = 0; b < 4; b++)
+        for (uint32_t b = 0; b < 5; b++)
             for (uint32_t g = 0; g < NPAGE_BTN; g++)
                 if (PAGE_BTN[g].btn == BT[b] && PAGE_BTN[g].first != P_MOD)
                     for (int i = 0; i < group_n((int)g) && n < 24; i++) {
@@ -4194,11 +4197,26 @@ static void list_mod_target(int tg, int p, int ida)   /* TRACK, PAGE, KNOB of ta
         }
         list_add_b(ACTION_NAME_OFF[ida], tr, LK_PICK, ida);
     }
-    {                                                /* the page; an insert's with its effect: "Insert 2 (phaser)" */
+    {                                                /* the page, with what it holds: "Insert 2 (phaser)", "Engine
+                                                      * (knit)", "Filter (lp24)", "Players (arp)" */
         char pn[32];
         char *e = s_cat(pn, pg < 0 ? "-" : page_name_of(pg, tg == MODT_MST ? 0 : tg));
-        if (tg < NTRK && (pg == P_CHARACTER || pg == P_INSERT))
-            s_cat(s_cat(s_cat(e, " ("), EFX[proj.trk[tg].par[pg == P_CHARACTER ? TP_S1TYPE : TP_ITYPE] % NEF].name), ")");
+        const char *w = 0;
+        if (tg < NTRK) {
+            const uint8_t *par = proj.trk[tg].par;
+            if (pg == P_CHARACTER || pg == P_INSERT)
+                w = EFX[par[pg == P_CHARACTER ? TP_S1TYPE : TP_ITYPE] % NEF].name;
+            else if (pg == P_ENGINE)
+                w = EG_NAME[par[TP_ENGINE] % NENGINE];
+            else if (pg == P_FILTER) {
+                const tp_info_t *in = tp_info_par(TP_FTYPE, par);
+                if (in->kind == PK_NAMES && in->names)
+                    w = in->names[par[TP_FTYPE] % (in->hi + 1)];
+            } else if (pg >= P_PLAYERS && pg <= P_PLAYERS3)
+                w = tp_info_par(TP_PLAYER, par)->names[par[TP_PLAYER] % NPL];
+        }
+        if (w)
+            s_cat(s_cat(s_cat(e, " ("), w), ")");
         list_add_b(ACTION_NAME_OFF[ida + 1], pn, LK_PICK, ida + 1);
     }
     t[0] = 0;

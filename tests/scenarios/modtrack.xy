@@ -43,7 +43,7 @@ spin ALGO 1
 rowval TRACK = T2 acid - acid line
 row PAGE
 turn ALGO 4
-expect rowval PAGE Filter
+rowval PAGE = Filter (303)
 expect rowval KNOB cutoff
 wait 100
 shot mod_picker.png
@@ -131,7 +131,7 @@ expect modsel 1
 rowval lane 1, T2 cutoff = 
 rowval SHAPE = smooth
 rowval TARGET TRACK = T2 acid - acid line
-rowval TARGET PAGE = Filter
+rowval TARGET PAGE = Filter (303)
 rowval TARGET KNOB = cutoff
 row LANE 2
 spin ALGO -1
