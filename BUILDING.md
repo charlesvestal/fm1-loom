@@ -21,6 +21,15 @@ The build (fm1-base's `tools/build.py`, run by `./build.sh`, driven by `app/fm1.
 ## Prerequisites (macOS)
 
 - Python 3 with Pillow built with libraqm (the fonts need it; Homebrew's: `PYTHON=/opt/homebrew/bin/python3.14`)
+- [UPKR](https://github.com/exoticorn/upkr) 0.2.3 for firmware builds on Linux and macOS. Install the same
+  revision as the release builder with Cargo (Rust 1.85 or newer), or set `UPKR` to the executable's path.
+
+  ```
+  cargo install --locked --git https://github.com/exoticorn/upkr --rev a9e56d9d50d1f64cab7590f2c584a12b173e7715 upkr
+  ```
+
+  The standard and card builds pack `.ram_text` and `.data` with `upkr -9 -p 2`. Startup checks each section's
+  size and CRC16 before using it. Host and web builds do not need UPKR.
 - Docker Desktop, or podman. The JieLi toolchain is Linux x86-64 only; the build runs each tool in a
   `linux/amd64` `debian:bookworm-slim` container (Rosetta on Apple silicon). Keep the source tree in a folder the
   container can share, e.g. under `/Users`. With podman, put a `docker` script that runs `exec podman "$@"` first

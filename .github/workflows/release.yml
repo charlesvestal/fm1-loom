@@ -71,6 +71,9 @@ jobs:
         tar -xJf "$RUNNER_TEMP/$TC_TAR" -C "$HOME/.pi32v2-llvm"
         ln -sfn "pi32v2-llvm-$TC_VER-linux-x64" "$HOME/.pi32v2-llvm/current"
         "$HOME/.pi32v2-llvm/current/bin/clang" --version | head -1
+        # UPKR for the two boot records (app/fm1.toml). Use the same packer revision as m-bootloader.
+        cargo install --locked --git https://github.com/exoticorn/upkr --rev a9e56d9d50d1f64cab7590f2c584a12b173e7715 --root "$RUNNER_TEMP/upkr" upkr
+        export UPKR="$RUNNER_TEMP/upkr/bin/upkr"
         # Emscripten for the .rfm1 (host apps: RemoteFM1), a fixed version from emsdk at a fixed commit
         git clone -q https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
         git -C "$RUNNER_TEMP/emsdk" checkout -q a2b92777574c2feda07994cd4f1079a3dfc151f8   # emsdk 6.0.10
@@ -83,9 +86,11 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           # the card build first (an FM-1 with an m-card: docs/card/STREAMING.md); it leaves firmware.json as it was
           ./build.sh --card --release "$version"
+          sh base/tests/boot_pack_test.sh "$PWD/app/build"
           cp "app/build/loom-card-$version.fwsc" "app/build/loom-card-$version-res.bin" build/release-assets/
           cp app/build/loom-card.bin "build/release-assets/loom-card-$version-app.bin"
           ./build.sh --release "$version"
+          sh base/tests/boot_pack_test.sh "$PWD/app/build"
           cp "app/build/loom-$version.fwsc" build/release-assets/
           cp "app/build/loom-$version-res.bin" build/release-assets/   # (the 909 cymbals: the installer writes them)
           cp app/build/loom.bin "build/release-assets/loom-$version-app.bin"
