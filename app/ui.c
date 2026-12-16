@@ -1676,9 +1676,13 @@ static void lock_knob(int k, int32_t e)
     const tp_info_t *in;
     if (p < 0)
         return;
-    if (ui.lockpg - 1 == P_PLAYERS && p != TP_PLAYER)
-        return;                                  /* (a step's player locks; the player's knobs stay the track's) */
-    in = tp_info_par(p, proj.trk[trk].par);
+    {                                            /* (a held step's Players pages: the step's player's ranges) */
+        static uint8_t pp[NTP];
+        memcpy(pp, proj.trk[trk].par, NTP);
+        if (pl_lock_page())
+            pp[TP_PLAYER] = (uint8_t)pl_type(trk);
+        in = tp_info_par(p, pp);
+    }
     undo_keep();
     ln = lfind(trk, pt, p, step_shown(0));   /* (the steps held: the bar shown's, one page) */
     if (ln < 0)
@@ -6417,9 +6421,20 @@ static void input(void)
     if (ui.ask)
         return;
     if ((e = ev[EN_SELECT]) != 0 && !lst.open && !is_drum(sel_trk()) &&
-        (ui.trickpg || ui.lockpg - 1 == P_PLAYERS)) {   /* held steps' ARP: tricks <-> the steps' player (a lock) */
-        ui.lockpg = (uint8_t)(ui.trickpg ? P_PLAYERS + 1 : 0);
-        ui.trickpg = (uint8_t)!ui.lockpg;
+        (ui.trickpg || pl_lock_page())) {        /* held steps' ARP: tricks, then the steps' Players pages (locks: the
+                                                  * player and its knobs), the ones with knobs for the step's player */
+        static const uint8_t RING[4] = {0, P_PLAYERS + 1, P_PLAYERS2 + 1, P_PLAYERS3 + 1};
+        int i = ui.trickpg ? 0 : ui.lockpg - 1 - P_PLAYERS + 1;
+        for (int n = 0; n < 4; n++) {
+            i = ((i + (e > 0 ? 1 : -1)) % 4 + 4) % 4;
+            if (!i)
+                break;
+            ui.lockpg = RING[i];                 /* (pl_type: the step's player decides which have knobs) */
+            if (tp_page_param(RING[i] - 1, 0, sel_trk()) >= 0)
+                break;
+        }
+        ui.lockpg = RING[i];
+        ui.trickpg = (uint8_t)!i;
         ui.touched = -1;
         e = 0;
     }

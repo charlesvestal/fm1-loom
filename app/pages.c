@@ -1120,7 +1120,20 @@ static int kit_slot(int t)                           /* a kit track's place amon
         k += is_drum(i);
     return k < NKITM ? k : -1;
 }
-static int pl_type(int t) { return is_aux(t) || is_drum(t) ? PL_OFF : proj.trk[t].par[TP_PLAYER] % NPL; }   /* (a kit has no player) */
+static int pl_lock_page(void) { return ui.lockpg >= P_PLAYERS + 1 && ui.lockpg <= P_PLAYERS3 + 1; }   /* (a held step's) */
+/* a track's player (a kit has none); on a held step's Players pages, the step's own when it has a lock (the pages
+ * follow it: an arp's second page on a step locked to arp) */
+static int pl_type(int t)
+{
+    if (is_aux(t) || is_drum(t))
+        return PL_OFF;
+    if (pl_lock_page() && t == sel_trk()) {
+        const int st = step_shown(ui.held_first), ln = lfind(t, cur_pat(t), TP_PLAYER, st);
+        if (ln >= 0 && pats.lane[ln].val[LV(st)] != LOCK_NONE)
+            return pats.lane[ln].val[LV(st)] % NPL;
+    }
+    return proj.trk[t].par[TP_PLAYER] % NPL;
+}
 static int inst_trk(void) { return is_aux(sel_trk()) ? ui.last_inst % NTRK : sel_trk(); }   /* the keys' instrument */
 static int fx_page(int p) { return p == P_FX1 || p == P_FX2; }
 /* the track a page's knobs edit: the FX pages their effect track, Character and Sends the instrument */
@@ -2449,9 +2462,18 @@ static void lock_knobs(knob_t *k)
     int trk = sel_trk(), pg = ui.lockpg - 1, step = step_shown(ui.held_first);   /* (lock pages are the track's own) */
     for (int i = 0; i < 4; i++) {
         int p = tp_page_param(pg, i, trk), ln;
-        if (p < 0 || (pg == P_PLAYERS && p != TP_PLAYER))   /* (Players: only the player locks; its knobs are the
-                                                             * track's) */
+        if (p < 0)
             continue;
+        if (pl_lock_page()) {                       /* (Players: the knobs as the step's player names them) */
+            static uint8_t pp[NTP];
+            memcpy(pp, proj.trk[trk].par, NTP);
+            pp[TP_PLAYER] = (uint8_t)pl_type(trk);
+            ln = lfind(trk, cur_pat(trk), p, step);
+            kpar_val(&k[i], pp, p, ln < 0 || pats.lane[ln].val[LV(step)] == LOCK_NONE ? pp[p] : pats.lane[ln].val[LV(step)]);
+            if (ln < 0 || pats.lane[ln].val[LV(step)] == LOCK_NONE)
+                kv0(&k[i], k[i].name, "-");
+            continue;
+        }
         ktp(&k[i], trk, p);
         if (!k[i].name)
             continue;

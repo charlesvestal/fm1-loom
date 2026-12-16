@@ -280,8 +280,8 @@ typedef struct {
     uint16_t ksub[NTRK];              /* bit i: sound i of track t has ratchets to come (krt[t][i].sub) */
     lane_rt_t lrt[NLANE];
     player_t player[NTRK];
-    uint8_t pl_lock[NTRK];            /* a track's player as a lock or a MOD lane sets it (LOCK_NONE: its knob's; seq.c
-                                       * s_player) */
+    uint8_t pl_lock[NTRK][10];        /* a track's player settings as a lock or a MOD lane sets them (LOCK_NONE: its
+                                       * knob's; seq.c s_pp: TP_PLAYER, TP_P1..P4, TP_AP1..AP4, TP_RUP) */
     uint32_t bar_to_next;             /* Q8 */
     int32_t clk_to_next;              /* Q8; the MIDI clock's goes below 0 when it waits for a stretch to end */
     uint32_t ext_since;               /* samples since the last clock tick */

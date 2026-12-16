@@ -787,11 +787,18 @@ static void emit_note(seq_t *s, int t, int note, int vel, int glide_ms, uint32_t
 }
 
 /* ---------------------------------------------------------------- random --- */
-/* the track's player: a lock's or a MOD lane's when one sets it (pl_lock), else its knob's (TP_PLAYER) */
-static int s_player(const seq_t *s, int t)
+/* a player setting's place in pl_lock (TP_PLAYER, TP_P1..P4, TP_AP1..AP4, TP_RUP), -1 another parameter */
+static int plp_index(int p)
 {
-    return t >= 0 && t < NTRK && s->pl_lock[t] != LOCK_NONE ? s->pl_lock[t] : s->par[t][TP_PLAYER];
+    return p >= TP_PLAYER && p <= TP_P4 ? p - TP_PLAYER : p >= TP_AP1 && p <= TP_AP4 ? 5 + p - TP_AP1 : p == TP_RUP ? 9 : -1;
 }
+/* a player setting of track t: a lock's or a MOD lane's when one sets it (pl_lock), else its knob's */
+static int s_pp(const seq_t *s, int t, int p)
+{
+    const int i = plp_index(p);
+    return t >= 0 && t < NTRK && i >= 0 && s->pl_lock[t][i] != LOCK_NONE ? s->pl_lock[t][i] : s->par[t][p];
+}
+static int s_player(const seq_t *s, int t) { return s_pp(s, t, TP_PLAYER); }
 /* a track whose player is PL_RAND (its steps generate notes; seq.c rand_notes) */
 static int rand_track(const seq_t *s, int t) { return t >= 0 && t < NTRK && !is_drum(s, t) && s_player(s, t) % NPL == PL_RAND; }
 /* streams of a step's draws: independent numbers from the same seed and step */
@@ -835,16 +842,16 @@ static void rand_wrap(seq_t *s, int t)
     seq_trk_t *tr = &s->t[t];
     tr->st_cyc = 0;
     tr->st_cycle++;
-    if (st_hash(tr->st_seed_pit + tr->st_cycle * 0x9E3779B9u) % 100u < (uint32_t)st_pct(s->par[t][TP_P2]))
+    if (st_hash(tr->st_seed_pit + tr->st_cycle * 0x9E3779B9u) % 100u < (uint32_t)st_pct(s_pp(s, t, TP_P2)))
         tr->st_seed_pit = st_hash(tr->st_seed_pit ^ 0xA5A5A5A5u ^ tr->st_cycle);
-    if (st_hash(tr->st_seed_rh + tr->st_cycle * 0x85EBCA6Bu) % 100u < (uint32_t)st_pct(s->par[t][TP_P3]))
+    if (st_hash(tr->st_seed_rh + tr->st_cycle * 0x85EBCA6Bu) % 100u < (uint32_t)st_pct(s_pp(s, t, TP_P3)))
         tr->st_seed_rh = st_hash(tr->st_seed_rh ^ 0x5A5A5A5Au ^ tr->st_cycle);
 }
 /* the generator's step: begin is before the step fires, end after it (rests and mutes move it too) */
 static void rand_begin(seq_t *s, int t)
 {
     seq_trk_t *tr = &s->t[t];
-    int len = s->par[t][TP_AP2];
+    int len = s_pp(s, t, TP_AP2);
     if (len < 1) len = 1;
     if (len > NSTEP) len = NSTEP;
     if (tr->st_cyc >= len)                    /* (the length may have been turned down while it played) */
@@ -854,7 +861,7 @@ static void rand_begin(seq_t *s, int t)
 static void rand_end(seq_t *s, int t)
 {
     seq_trk_t *tr = &s->t[t];
-    int len = s->par[t][TP_AP2];
+    int len = s_pp(s, t, TP_AP2);
     if (len < 1) len = 1;
     if (len > NSTEP) len = NSTEP;
     if (++tr->st_cyc >= len)
@@ -883,7 +890,6 @@ static void rand_notes(seq_t *s, int t, const step_t *st, int p, int ratchet, in
                        int tv, const seq_sink_t *o)
 {
     seq_trk_t *tr = &s->t[t];
-    const uint8_t *par = s->par[t];
     int src = st->note[0] ? st->note[0] : 60, pc = -1, lo, oct, note;
     uint32_t tag;
     if (tr->st_cover) {                       /* a pulse's covered step: the note that fired stays */
@@ -894,7 +900,7 @@ static void rand_notes(seq_t *s, int t, const step_t *st, int p, int ratchet, in
         len_q8 = tr->st_last_len;
     } else {
         uint16_t pool = rand_pool(s, t);
-        if (st_hash(tr->st_seed_rh + (uint32_t)tr->st_step * 0x9E3779B9u) % 100u >= (uint32_t)st_pct(par[TP_P1])) {
+        if (st_hash(tr->st_seed_rh + (uint32_t)tr->st_step * 0x9E3779B9u) % 100u >= (uint32_t)st_pct(s_pp(s, t, TP_P1))) {
             tr->st_last_note = 0;             /* a rest: a pulse over it stays silent */
             return;
         }
@@ -913,19 +919,19 @@ static void rand_notes(seq_t *s, int t, const step_t *st, int p, int ratchet, in
         }
         if (pc < 0)
             pc = src % 12;
-        lo = rand_oct_lo(par[TP_P4]);
-        oct = (int)(st_rand(tr->st_seed_pit, tr->st_step, ST_OCT) % (uint32_t)(lo + rand_oct_hi(par[TP_RUP]) + 1)) - lo;
+        lo = rand_oct_lo(s_pp(s, t, TP_P4));
+        oct = (int)(st_rand(tr->st_seed_pit, tr->st_step, ST_OCT) % (uint32_t)(lo + rand_oct_hi(s_pp(s, t, TP_RUP)) + 1)) - lo;
         note = clamp_note((src / 12 + oct) * 12 + pc);   /* the slot's note sets the register (C4 for an implicit one) */
         note = step_note(s, t, note, tv);     /* the step's options, as a written note's */
         if (vel < 1)
             vel = 100;
         if (!len_q8)
             len_q8 = tr->step_q8 / 2u;
-        if (st_rand(tr->st_seed_rh, tr->st_step, ST_VEL) % 100u < (uint32_t)st_pct(par[TP_AP3])) {
+        if (st_rand(tr->st_seed_rh, tr->st_step, ST_VEL) % 100u < (uint32_t)st_pct(s_pp(s, t, TP_AP3))) {
             vel = vel * (int)(50u + st_rand(tr->st_seed_rh, tr->st_step, ST_VEL2) % 101u) / 100;
             vel = vel < 1 ? 1 : vel > 127 ? 127 : vel;
         }
-        if (st_rand(tr->st_seed_rh, tr->st_step, ST_GATE) % 100u < (uint32_t)st_pct(par[TP_AP4])) {
+        if (st_rand(tr->st_seed_rh, tr->st_step, ST_GATE) % 100u < (uint32_t)st_pct(s_pp(s, t, TP_AP4))) {
             len_q8 = len_q8 / 100u * (10u + st_rand(tr->st_seed_rh, tr->st_step, ST_GATE2) % 191u);
             if (!len_q8)
                 len_q8 = 1;
@@ -1354,10 +1360,11 @@ static int mod_owner(const seq_t *s, int trk, int param)
 static void player_switch(seq_t *s, int t, int ty, const seq_sink_t *o);
 static void lock_send(seq_t *s, int t, int param, int v, const seq_sink_t *o)
 {
-    if (param == TP_PLAYER) {         /* (the switch at once: before the step's notes go through it) */
+    if (plp_index(param) >= 0) {      /* a player setting: the sequencer's (a new player: the switch at once, before the
+                                       * step's notes go through it) */
         if (t >= 0 && t < NTRK) {
-            s->pl_lock[t] = (uint8_t)(v == LOCK_NONE || v >= NPL ? LOCK_NONE : v);
-            if (s_player(s, t) != s->player[t].type_seen)
+            s->pl_lock[t][plp_index(param)] = (uint8_t)(v == LOCK_NONE || (param == TP_PLAYER && v >= NPL) ? LOCK_NONE : v);
+            if (param == TP_PLAYER && s_player(s, t) != s->player[t].type_seen)
                 player_switch(s, t, s_player(s, t), o);
         }
         return;
@@ -2712,7 +2719,7 @@ next:
         tr->jump_to = save_j;
     }
     noff = step_off(s, t, np, L);
-    if (rnd && st_rand(tr->st_seed_rh, tr->st_step, ST_TIME) % 100u < (uint32_t)st_pct(s->par[t][TP_AP1]))
+    if (rnd && st_rand(tr->st_seed_rh, tr->st_step, ST_TIME) % 100u < (uint32_t)st_pct(s_pp(s, t, TP_AP1)))
         noff += (int32_t)(L / 100u) * (int32_t)(st_rand(tr->st_seed_rh, tr->st_step, ST_TIME2) % 51u);
     tr->off_q8 = noff;
     if (s->ext) {
@@ -2992,7 +2999,7 @@ static void held_remove(player_t *pl, int note)
 /* the arp's rate (P1) */
 static int arp_speed(const seq_t *s, int t)
 {
-    const int sp = s->par[t][TP_P1];
+    const int sp = s_pp(s, t, TP_P1);
     return sp > NARPSPD - 1 ? NARPSPD - 1 : sp;
 }
 /* the arp's period in samples Q8 */
@@ -3081,8 +3088,8 @@ static void arp_fire(seq_t *s, int t, int again, const seq_sink_t *o)
     uint32_t P = arp_period(s, t), carry = pl->arp_to_next < SEQ_DUE ? pl->arp_to_next : 0, gate;
     uint8_t list[32], ch[SN * 2];
     const uint32_t to_off = pl->arp_to_off;
-    int n = 0, i, j, oct = s->par[t][TP_P3], range, pat = s->par[t][TP_P2], idx, note, total, cyc, style,
-        len = s->par[t][TP_AP1], glide = s->par[t][TP_AP3], stereo = s->par[t][TP_AP4];
+    int n = 0, i, j, oct = s_pp(s, t, TP_P3), range, pat = s_pp(s, t, TP_P2), idx, note, total, cyc, style,
+        len = s_pp(s, t, TP_AP1), glide = s_pp(s, t, TP_AP3), stereo = s_pp(s, t, TP_AP4);
     for (i = 0; i < pl->nheld + pl->nsq; i++) {   /* the keys through the brain, then the step's notes (through it
                                                    * already); KEYS chords: the strum's chord on each key, and on a
                                                    * step's one note (as a strum track's step). A note once */
@@ -3113,7 +3120,7 @@ static void arp_fire(seq_t *s, int t, int again, const seq_sink_t *o)
             list[j] = v;
         }
     total = n * range;
-    style = s->par[t][TP_AP2] > 5 ? 0 : s->par[t][TP_AP2];
+    style = s_pp(s, t, TP_AP2) > 5 ? 0 : s_pp(s, t, TP_AP2);
     if (pat == 5)                     /* random: the style has nothing to reorder */
         idx = (int)(rng_next(&s->rng) % (uint32_t)total);
     else {
@@ -3151,7 +3158,7 @@ static void arp_fire(seq_t *s, int t, int again, const seq_sink_t *o)
 static void arp_again(seq_t *s, int t, const seq_sink_t *o)
 {
     const player_t *pl = &s->player[t];
-    if (pl->arp_first && pl->arp_first != ARP_ARMED && pl->arp_note && s->par[t][TP_P2] != 5 &&
+    if (pl->arp_first && pl->arp_first != ARP_ARMED && pl->arp_note && s_pp(s, t, TP_P2) != 5 &&
         pl->arp_first - 1u - (pl->arp_to_next >> 16) <= SEQ_FS / 20u / 256u)
         arp_fire(s, t, 1, o);
 }
@@ -3203,8 +3210,8 @@ static int chord_shape(const seq_t *s, int shape, int key, uint8_t *at)
 static void maestro_play(seq_t *s, int t, int key, int vel, const seq_sink_t *o)
 {
     player_t *pl = &s->player[t];
-    const int shape = s->par[t][TP_P3];
-    int n = pl->nchord, i, j, pat = s->par[t][TP_P2], roll = s->par[t][TP_P1], down;
+    const int shape = s_pp(s, t, TP_P3);
+    int n = pl->nchord, i, j, pat = s_pp(s, t, TP_P2), roll = s_pp(s, t, TP_P1), down;
     uint8_t list[SN * 2], at[SN * 2];
     sounding_off(s, t, o);
     if (shape > CH_HELD && shape < NCHORD)      /* (CHORD turned to a shape: it, whatever was held) */
@@ -3267,7 +3274,7 @@ static void roll_fire(seq_t *s, int t, const seq_sink_t *o)
 {
     player_t *pl = &s->player[t];
     uint32_t carry = pl->roll_to_next < SEQ_DUE ? pl->roll_to_next : 0;
-    int roll = s->par[t][TP_P1], note;
+    int roll = s_pp(s, t, TP_P1), note;
     if (roll > 63)
         roll = 63;
     if (pl->roll_i >= pl->nroll) {
@@ -3322,7 +3329,7 @@ static void step_strum(seq_t *s, int t, const uint8_t *nt, int n, int vel, uint3
                        const seq_sink_t *o)
 {
     player_t *pl = &s->player[t];
-    int i, j, m = 0, pat = s->par[t][TP_P2], roll = s->par[t][TP_P1], down;
+    int i, j, m = 0, pat = s_pp(s, t, TP_P2), roll = s_pp(s, t, TP_P1), down;
     uint8_t list[SN * 2];
     if (n == 1 && pl->nchord)                     /* a step's one note: the chord on it (chord_at) */
         m = chord_at(s, pl->chord, pl->nchord, nt[0], list);
@@ -3363,7 +3370,7 @@ static void step_roll_fire(seq_t *s, int t, const seq_sink_t *o)
 {
     player_t *pl = &s->player[t];
     uint32_t carry = pl->sroll_to_next < SEQ_DUE ? pl->sroll_to_next : 0, L = seq_step_q8(s, t), left;
-    int roll = s->par[t][TP_P1] > 63 ? 63 : s->par[t][TP_P1];
+    int roll = s_pp(s, t, TP_P1) > 63 ? 63 : s_pp(s, t, TP_P1);
     if (pl->sroll_i >= pl->nsroll) {
         pl->sroll_to_next = NEVER;
         pl->nsroll = 0;
@@ -3415,7 +3422,7 @@ static void players_follow_par(seq_t *s, const seq_sink_t *o)
     int t;
     for (t = 0; t < NTRK; t++) {
         player_t *pl = &s->player[t];
-        int ty = s_player(s, t), la = s->par[t][TP_P4] != 0;
+        int ty = s_player(s, t), la = s_pp(s, t, TP_P4) != 0;
         const uint8_t sp = (uint8_t)(arp_speed(s, t) + 1);
         if (sp != pl->arp_sp) {           /* the arp's rate changed (or the transport started): on from the new rate's next
                                            * line. A note due in the next 3 ms plays first, and none follows it sooner */
@@ -3725,7 +3732,7 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, int raw, const se
             } else
                 arp_again(s, t, o);
         } else {
-            if (s->par[t][TP_P4])
+            if (s_pp(s, t, TP_P4))
                 pl->latched = 1;
             else {
                 held_remove(pl, note);
@@ -3739,7 +3746,7 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, int raw, const se
             strum_learn(s, t, raw, vel, o);
         else if (on)
             maestro_play(s, t, shifted, vel, o);
-        else if (!s->par[t][TP_P4] && !pl->nphys)
+        else if (!s_pp(s, t, TP_P4) && !pl->nphys)
             sounding_off(s, t, o);
         break;
     case PL_HOLD:
@@ -3775,7 +3782,7 @@ static void pedal_set(seq_t *s, int t, int on, int player, const seq_sink_t *o)
         return;
     if (player == PL_ARP) {
         for (int i = pl->nheld - 1; i >= 0; i--)
-            if (!(pl->phys[pl->held[i] >> 5] >> (pl->held[i] & 31) & 1u) && !s->par[t][TP_P4])
+            if (!(pl->phys[pl->held[i] >> 5] >> (pl->held[i] & 31) & 1u) && !s_pp(s, t, TP_P4))
                 held_remove(pl, pl->held[i]);
         if (!pl->nheld && !pl->nsq)
             arp_stop(s, t, o);
@@ -4396,8 +4403,8 @@ void seq_init(seq_t *s, patterns_t *P, uint8_t (*par)[NTP_ALL])
         z[i] = 0;
     s->P = P;
     s->par = par;
-    for (i = 0; i < NTRK; i++)
-        s->pl_lock[i] = LOCK_NONE;
+    for (i = 0; i < sizeof s->pl_lock; i++)
+        s->pl_lock[0][i] = LOCK_NONE;
     s->bpm = 120.0f;
     s->ext_bpm = 120.0f;
     s->clock = SEQ_CLK_RECEIVE;
