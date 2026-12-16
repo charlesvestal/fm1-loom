@@ -125,7 +125,10 @@ extern const char *const GR_NAME[NGROOVE];   /* "swing", "lilt", .. */
 typedef struct {
     step_t st[PAGE_STEPS];
 } page_t;                             /* 768 bytes */
+#ifndef NPAGE                         /* a build may set fewer (another device's RAM): pat_page_new then reuses the pages
+                                       * past a pattern's length, and a pattern finding none keeps fewer steps */
 #define NPAGE (NSEQT * NPATT)         /* 80: as many as the patterns (a 64-step store each before format 37) */
+#endif
 #define PAT_STEPS (NQUART * PAGE_STEPS)   /* a pattern's most steps: 256 */
 typedef struct {
     uint8_t nst;                      /* its steps 1..255, 0 = 256 (tp_len; a project before format 37: 1..64) */

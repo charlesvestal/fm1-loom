@@ -51,6 +51,7 @@ float efx_lfo_hz(int v, float bpm);          /* an EK_SYNC knob (the LFO's rate)
  * pool over in that order. 78 blocks (61 until 2026-11-25, the SRAM won back since): the
  * default sends (FX I's delay 24, FX II's lush 26) leave 28, a track's delay (24) beside them; FX I's delay and FX II's
  * largest reverb (32) leave 22. A slot that finds none passes dry */
+#ifndef EFX_NB                                   /* a build may set its own (another device's RAM) */
 #if FM1B_SD
 #include "../diag.h"
 #define EFX_NB (69 - LOOM_DIAG)                  /* the card build: 8 KB to the card's own (fm1-base's SD card and FatFs,
@@ -59,6 +60,7 @@ float efx_lfo_hz(int v, float bpm);          /* an EK_SYNC knob (the LFO's rate)
                                                   * diagnostics (LOOM_DIAG), 2026-12-10) */
 #else
 #define EFX_NB 78
+#endif
 #endif
 #define EFX_INS_N 1024                           /* int16 a block (2 KB) */
 extern int16_t efx_pool[EFX_NB][EFX_INS_N];
