@@ -1676,6 +1676,8 @@ static void lock_knob(int k, int32_t e)
     const tp_info_t *in;
     if (p < 0)
         return;
+    if (ui.lockpg - 1 == P_PLAYERS && p != TP_PLAYER)
+        return;                                  /* (a step's player locks; the player's knobs stay the track's) */
     in = tp_info_par(p, proj.trk[trk].par);
     undo_keep();
     ln = lfind(trk, pt, p, step_shown(0));   /* (the steps held: the bar shown's, one page) */
@@ -6414,7 +6416,14 @@ static void input(void)
         ui.act_t = plat_ms();
     if (ui.ask)
         return;
-    if ((e = ev[EN_SELECT]) != 0 && ui.lockpg && !lst.open) {   /* the lock editor: the module's other pages (the
+    if ((e = ev[EN_SELECT]) != 0 && !lst.open && !is_drum(sel_trk()) &&
+        (ui.trickpg || ui.lockpg - 1 == P_PLAYERS)) {   /* held steps' ARP: tricks <-> the steps' player (a lock) */
+        ui.lockpg = (uint8_t)(ui.trickpg ? P_PLAYERS + 1 : 0);
+        ui.trickpg = (uint8_t)!ui.lockpg;
+        ui.touched = -1;
+        e = 0;
+    }
+    if (e && ui.lockpg && !lst.open) {           /* the lock editor: the module's other pages (the
                                                   * track's own); a list open over it keeps SELECT for its rows */
         int g = page_group(ui.lockpg - 1), f = PAGE_BTN[g].first, n = group_n(g), pg = ui.lockpg - 1 - f;
         if (PAGE_BTN[g].btn == B_FX) {           /* the track's own: Character, Insert and Sends */

@@ -337,6 +337,8 @@ next bar.
 
 A trick changes what a step does as it plays. To give a step tricks, hold it and press **ARP**. The knob strip shows the step's two tricks. Turn **KNOB 1** to choose the first trick and **KNOB 2** to set its value, and use **KNOB 3** and **KNOB 4** the same way for the second. Turn a trick back to "-" to remove it. If you hold several steps, each turn changes them all the same way. Let go of the steps when you are done.
 
+On a synth track, turn **SELECT** on the tricks page to lock the step's player. Turn **KNOB 1** to choose arp, strum, hold or random for that step, while the track's own player stays as it is. The step plays through that player, and the next step without a lock plays through the track's again. Lock it on every step of a pattern to give that pattern its own player, or on a few steps for variations. Turn **SELECT** again to go back to the tricks. You can also record it: hold **REC** while it plays and turn **KNOB 1** on Players.
+
 On a drum track, each sound on the step has its own tricks, just as it has its own chance. The knobs show the tricks of the sound on screen. If you flam the snare, the kick on the same step still hits once, and you can ratchet the hat in fours while the snare flams. On an empty drum step, the tricks belong to the step itself, so a jump works there, and a sound you add later plays them. When you take a sound off a step, it loses its own velocity, chance, tricks and pitch there. If you put it back or record it again, it starts plain.
 
 | # | Trick | Values: 1 to 9, then random |
@@ -1246,7 +1248,7 @@ Master FX puts one effect on the whole mix, after the master EQ and before the c
 
 ## Players
 
-Press **ARP** and turn **KNOB 1** to choose the player: off, arp, strum, hold or random. The player belongs to the track, like its sound, so every pattern on the track plays through it.
+Press **ARP** and turn **KNOB 1** to choose the player: off, arp, strum, hold or random. The player belongs to the track, like its sound, so every pattern on the track plays through it. To change it for a pattern or a few steps, lock it on the steps (see [Tricks](#tricks)).
 
 <img src="img/screen-players.png" width="240" alt="Players: the arp at 1/16, up, one octave, with C4 E4 G4 held" title="The arp">
 

@@ -787,8 +787,13 @@ static void emit_note(seq_t *s, int t, int note, int vel, int glide_ms, uint32_t
 }
 
 /* ---------------------------------------------------------------- random --- */
+/* the track's player: a lock's or a MOD lane's when one sets it (pl_lock), else its knob's (TP_PLAYER) */
+static int s_player(const seq_t *s, int t)
+{
+    return t >= 0 && t < NTRK && s->pl_lock[t] != LOCK_NONE ? s->pl_lock[t] : s->par[t][TP_PLAYER];
+}
 /* a track whose player is PL_RAND (its steps generate notes; seq.c rand_notes) */
-static int rand_track(const seq_t *s, int t) { return t >= 0 && t < NTRK && !is_drum(s, t) && s->par[t][TP_PLAYER] % NPL == PL_RAND; }
+static int rand_track(const seq_t *s, int t) { return t >= 0 && t < NTRK && !is_drum(s, t) && s_player(s, t) % NPL == PL_RAND; }
 /* streams of a step's draws: independent numbers from the same seed and step */
 enum { ST_NOTE, ST_PITCH, ST_OCT, ST_TIME, ST_TIME2, ST_VEL, ST_VEL2, ST_GATE, ST_GATE2 };
 static uint32_t st_hash(uint32_t x)              /* a 32-bit avalanche (splitmix's) */
@@ -1186,14 +1191,14 @@ static void fire_notes(seq_t *s, int t, const step_t *st, int p, uint32_t L, int
             continue;
         note = step_note(s, t, note, tv);
         tag = TAG_STEP | (uint32_t)(p * 16 + i + ratchet * 1024);
-        pl = s->par[t][TP_PLAYER];
+        pl = s_player(s, t);
         if (pl != PL_ARP && pl != PL_STRUM)   /* (the arp and the strum play the step's notes: below) */
             emit_note(s, t, note, vel, glide, tag, len_q8, o);
         tr->last_note[n++] = (uint8_t)note;
     }
     if (n && !ratchet && t == brain_src(s))   /* the FOLLOW track: its notes set the chord */
         brain_set_near_notes(s, tr->last_note, n);
-    pl = s->par[t][TP_PLAYER];
+    pl = s_player(s, t);
     if (n && pl == PL_ARP)
         step_arp(s, t, tr->last_note, n, vel, len_q8);
     else if (n && pl == PL_STRUM)
@@ -1344,6 +1349,22 @@ static int mod_owner(const seq_t *s, int trk, int param)
     return -1;
 }
 #define RT_MOD 0x80u                  /* lane_rt_t trk: a MOD lane's runtime (the rest its target's track) */
+/* a lock's value to the engine; the player's kept here too (s_player: the sequencer plays it, the engine never sees
+ * it): a change lets the old player's notes go (players_follow_par, as KNOB 1 turned) */
+static void player_switch(seq_t *s, int t, int ty, const seq_sink_t *o);
+static void lock_send(seq_t *s, int t, int param, int v, const seq_sink_t *o)
+{
+    if (param == TP_PLAYER) {         /* (the switch at once: before the step's notes go through it) */
+        if (t >= 0 && t < NTRK) {
+            s->pl_lock[t] = (uint8_t)(v == LOCK_NONE || v >= NPL ? LOCK_NONE : v);
+            if (s_player(s, t) != s->player[t].type_seen)
+                player_switch(s, t, s_player(s, t), o);
+        }
+        return;
+    }
+    if (o->lock)
+        o->lock(o->ctx, t, param, v);
+}
 static void lock_put(seq_t *s, int t, const lane_t *l, lane_rt_t *r, int v, const seq_sink_t *o)
 {
     if (v == SL_CUSTOM && l->param == TP_E2 && is_slice(s, l->trk & (LANE_MOD - 1u)) &&
@@ -1357,8 +1378,7 @@ static void lock_put(seq_t *s, int t, const lane_t *l, lane_rt_t *r, int v, cons
         t = l->trk - (int)LANE_MOD;
     else if (s->mod_own && mod_owner(s, t, l->param) >= 0)
         return;                       /* (a MOD lane holds it: the value waits in applied till it lets go) */
-    if (o->lock)
-        o->lock(o->ctx, t, l->param, v);
+    lock_send(s, t, l->param, v, o);
 }
 
 /* a lane that is gone (cleared, or its slot reused) still had a value on the engine: send it back to the knob */
@@ -1368,8 +1388,8 @@ static void lane_forget(seq_t *s, lane_rt_t *r, const seq_sink_t *o)
     r->ramp = 0;
     if (r->applied != LOCK_NONE) {
         r->applied = LOCK_NONE;
-        if (o->lock && ((r->trk & RT_MOD) || !s->mod_own || mod_owner(s, t, r->param) < 0))
-            o->lock(o->ctx, t, r->param, LOCK_NONE);
+        if ((r->trk & RT_MOD) || !s->mod_own || mod_owner(s, t, r->param) < 0)
+            lock_send(s, t, r->param, LOCK_NONE, o);
     }
 }
 
@@ -1563,8 +1583,7 @@ static void mod_let_go(seq_t *s, int i, const seq_sink_t *o)
     u = mod_under(s, trk, param);
     if (r->applied != LOCK_NONE || u != LOCK_NONE) {
         r->applied = LOCK_NONE;
-        if (o->lock)
-            o->lock(o->ctx, trk, param, u);
+        lock_send(s, trk, param, u, o);
     }
 }
 /* the value lane i's target has now: the lane's own, the pattern's lock in force, the knob's */
@@ -1769,8 +1788,7 @@ static void mod_hands(seq_t *s, const seq_sink_t *o)
             } else if (r->applied != LOCK_NONE) {
                 r->applied = LOCK_NONE;
                 r->ramp = 0;
-                if (o->lock)
-                    o->lock(o->ctx, trk, r->param, mod_under(s, trk, r->param));
+                lock_send(s, trk, r->param, mod_under(s, trk, r->param), o);
             }
         }
     s->mod_hn = 0;
@@ -3370,13 +3388,34 @@ static void keys_direct_off(seq_t *s, int t, int player, const seq_sink_t *o)
                 player_note_off(s, t, s->heard[n & 31], TAG_KEY | (uint32_t)n, o);
 }
 static void pedal_set(seq_t *s, int t, int on, int player, const seq_sink_t *o);
+/* track t's player is ty now (KNOB 1, or a lock as its step starts: lock_send): the old player's notes go, the new
+ * one starts fresh */
+static void player_switch(seq_t *s, int t, int ty, const seq_sink_t *o)
+{
+    player_t *pl = &s->player[t];
+    if (pl->pedal) {                  /* (the old player's pedal notes go; the pedal stays down) */
+        pedal_set(s, t, 0, pl->type_seen, o);
+        pl->pedal = 1;
+    }
+    keys_direct_off(s, t, pl->type_seen, o);
+    sounding_off(s, t, o);
+    arp_stop(s, t, o);
+    pl->nsroll = 0;
+    pl->sroll_to_next = NEVER;
+    s->t[t].st_seed_pit = st_hash(0x1234567u ^ (uint32_t)(t + 1) * 0x9E3779B9u);
+    s->t[t].st_seed_rh = st_hash(0x89ABCDEFu ^ (uint32_t)(t + 1) * 0x85EBCA6Bu);
+    s->t[t].st_cycle = s->t[t].st_cyc = s->t[t].st_step = 0;
+    s->t[t].st_pool_epoch = 0;
+    s->t[t].st_pool_lane = 0xFF;
+    pl->type_seen = (uint8_t)ty;
+}
 /* a track's player changed (or its latch turned off, no key down) while its notes sound: they go */
 static void players_follow_par(seq_t *s, const seq_sink_t *o)
 {
     int t;
     for (t = 0; t < NTRK; t++) {
         player_t *pl = &s->player[t];
-        int ty = s->par[t][TP_PLAYER], la = s->par[t][TP_P4] != 0;
+        int ty = s_player(s, t), la = s->par[t][TP_P4] != 0;
         const uint8_t sp = (uint8_t)(arp_speed(s, t) + 1);
         if (sp != pl->arp_sp) {           /* the arp's rate changed (or the transport started): on from the new rate's next
                                            * line. A note due in the next 3 ms plays first, and none follows it sooner */
@@ -3388,21 +3427,7 @@ static void players_follow_par(seq_t *s, const seq_sink_t *o)
             }
         }
         if (ty != pl->type_seen) {
-            if (pl->pedal) {              /* (the old player's pedal notes go; the pedal stays down) */
-                pedal_set(s, t, 0, pl->type_seen, o);
-                pl->pedal = 1;
-            }
-            keys_direct_off(s, t, pl->type_seen, o);
-            sounding_off(s, t, o);
-            arp_stop(s, t, o);
-            pl->nsroll = 0;
-            pl->sroll_to_next = NEVER;
-            s->t[t].st_seed_pit = st_hash(0x1234567u ^ (uint32_t)(t + 1) * 0x9E3779B9u);
-            s->t[t].st_seed_rh = st_hash(0x89ABCDEFu ^ (uint32_t)(t + 1) * 0x85EBCA6Bu);
-            s->t[t].st_cycle = s->t[t].st_cyc = s->t[t].st_step = 0;
-            s->t[t].st_pool_epoch = 0;
-            s->t[t].st_pool_lane = 0xFF;
-            pl->type_seen = (uint8_t)ty;
+            player_switch(s, t, ty, o);
             pl->latch_seen = (uint8_t)la;
         } else if (la != pl->latch_seen) {
             pl->latch_seen = (uint8_t)la;
@@ -3642,7 +3667,7 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, int raw, const se
     if (t < 0 || t >= NTRK || note < 1 || note > 127)
         return;
     pl = &s->player[t];
-    player = s->par[t][TP_PLAYER];
+    player = s_player(s, t);
     had_phys = pl->nphys;
     if (!on && pl->pedal && !is_drum(s, t) && (pl->phys[note >> 5] >> (note & 31) & 1u) &&
         (player == PL_ARP || ((player == PL_OFF || player == PL_RAND) && pl->nheld < 16))) {
@@ -3769,7 +3794,7 @@ static void keys_all_off(seq_t *s, int t, const seq_sink_t *o)
 {
     player_t *pl = &s->player[t];
     int i, w;
-    pedal_set(s, t, 0, s->par[t][TP_PLAYER], o);   /* (the pedal's notes too) */
+    pedal_set(s, t, 0, s_player(s, t), o);   /* (the pedal's notes too) */
     for (i = 0; i < NDRUM; i++)       /* a drum track's held sounds let go, their MIDI notes too */
         if (pl->drums_down >> i & 1u) {
             if (o->drum_off)
@@ -3777,7 +3802,7 @@ static void keys_all_off(seq_t *s, int t, const seq_sink_t *o)
             midi_off(s, t, kit_note0(s->par[t]) + i, o);
         }
     pl->drums_down = 0;
-    keys_direct_off(s, t, s->par[t][TP_PLAYER], o);
+    keys_direct_off(s, t, s_player(s, t), o);
     for (w = 0; w < 4; w++)
         pl->phys[w] = 0;
     pl->nphys = 0;
@@ -3881,7 +3906,7 @@ static void keys_play(seq_t *s, const seq_sink_t *o)
         case KQ_PEDAL:                /* (MIDI's: quiet) */
             if (trk < NTRK) {
                 s->quiet = 1;
-                pedal_set(s, trk, on, s->par[trk][TP_PLAYER], o);
+                pedal_set(s, trk, on, s_player(s, trk), o);
                 s->quiet = 0;
             }
             break;
@@ -4371,6 +4396,8 @@ void seq_init(seq_t *s, patterns_t *P, uint8_t (*par)[NTP_ALL])
         z[i] = 0;
     s->P = P;
     s->par = par;
+    for (i = 0; i < NTRK; i++)
+        s->pl_lock[i] = LOCK_NONE;
     s->bpm = 120.0f;
     s->ext_bpm = 120.0f;
     s->clock = SEQ_CLK_RECEIVE;

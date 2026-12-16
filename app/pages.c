@@ -1970,8 +1970,8 @@ static int mod_lane_now(void)                        /* the lane picked: its poo
 static int mod_val(int tgt, int p) { return tgt == MODT_MST ? proj.master[p % NMS] : proj.trk[tgt % NALLTRK].par[p % NTP]; }
 static int mod_lo(int tgt, int p) { return tgt == MODT_MST ? 0 : tp_info_par(p, proj.trk[tgt % NALLTRK].par)->lo; }
 static int mod_hi(int tgt, int p) { return tgt == MODT_MST ? master_max(p) : tp_info_par(p, proj.trk[tgt % NALLTRK].par)->hi; }
-/* a target a lane can take: a knob of a sound, an effect or the master (not what picks an engine, an effect, a
- * player, a type, a model, a channel, a route) */
+/* a target a lane can take: a knob of a sound, an effect or the master, or an instrument track's player (not what picks
+ * an engine, an effect, a type, a model, a channel, a route) */
 static int mod_target_ok(int tgt, int p)
 {
     const tp_info_t *in;
@@ -1979,7 +1979,10 @@ static int mod_target_ok(int tgt, int p)
         return p >= 0 && p < NMS && p != MS_CTYPE && p != MS_PUMP_BY && p != MS_PUMP_ACC;
     if ((tgt < 0 || tgt >= NTRK) && tgt != AUX_FX1 && tgt != AUX_FX2)
         return 0;
-    if (p < 0 || p >= NTP || p == TP_ENGINE || p == TP_PLAYER || p == TP_CHAN || p == TP_BRAIN || p == TP_LTYPE ||
+    if (p == TP_PLAYER && (tgt >= NTRK || proj.trk[tgt].par[TP_ENGINE] == EG_DRUMLINE))
+        return 0;                                    /* (the player: an instrument track's; the sequencer keeps it, seq.c
+                                                      * s_player) */
+    if (p < 0 || p >= NTP || p == TP_ENGINE || p == TP_CHAN || p == TP_BRAIN || p == TP_LTYPE ||
         p == TP_FTYPE || p == TP_SLOT[0][SL_EF] || p == TP_SLOT[1][SL_EF] ||
         (tp_is_dkey(p) && ((p - TP_DRUM0) % DP_N == DP_MODEL || (p - TP_DRUM0) % DP_N == DP_FTYPE)))
         return 0;
@@ -2446,7 +2449,8 @@ static void lock_knobs(knob_t *k)
     int trk = sel_trk(), pg = ui.lockpg - 1, step = step_shown(ui.held_first);   /* (lock pages are the track's own) */
     for (int i = 0; i < 4; i++) {
         int p = tp_page_param(pg, i, trk), ln;
-        if (p < 0)
+        if (p < 0 || (pg == P_PLAYERS && p != TP_PLAYER))   /* (Players: only the player locks; its knobs are the
+                                                             * track's) */
             continue;
         ktp(&k[i], trk, p);
         if (!k[i].name)
