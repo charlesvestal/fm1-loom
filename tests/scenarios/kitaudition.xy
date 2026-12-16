@@ -1,0 +1,43 @@
+# KIT's audition (#78): on the KIT row, a turn loads the kit the knob rests on (150 ms after), heard on the pattern;
+# HOME puts back the kit there was; SEL keeps the one heard, as one undo step
+wait 300
+listen
+expect trk 1
+tap EDIT
+expect page Engine
+expect par1.d1.model 0
+expect par1.d6.model 8
+tap SEL
+row KIT
+turn ALGO 1
+wait 300
+said Nylon
+expect par1.d1.model 11
+expect par1.d6.model 15
+turn ALGO 1
+wait 300
+expect par1.engine 8
+# HOME: Loom again
+tap HOME
+wait 100
+expect par1.d1.model 0
+expect par1.d6.model 8
+# Nylon kept with SEL, after two heard on the way
+tap SEL
+row KIT
+turn ALGO 2
+wait 300
+turn ALGO -1
+wait 300
+expect par1.d1.model 11
+tap SEL
+wait 100
+tap HOME
+wait 100
+expect par1.d1.model 11
+# one undo step: Loom
+press HOME
+tap REC
+release HOME
+wait 100
+expect par1.d1.model 0

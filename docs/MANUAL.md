@@ -773,7 +773,7 @@ Turn **SELECT** for the Sound page, and once more for the Sends page, which has 
 sample model, PLAY MODE, COPY SOUND and PASTE SOUND. COPY SOUND copies that drum, and PASTE SOUND puts it on another
 key, in this kit or another. It copies the model, knobs, envelope, filter and sends, which makes it a quick way to start two snares tuned apart. On **ENV**, the **SEL** list has the sound's filter type (SOUND FILTER) and the kit's bus filter (KIT FILTER, on or off) on all four pages.
 
-You can load and save whole kits. On a kit track, **EDIT**'s **SEL** list has **KIT** and **SAVE KIT**. Use KIT to load a whole kit onto the track. You get its eleven keys with all their settings, plus the kit's filter, LFO and inserts, while the track's level, pan, player and MIDI OUT stay as they are. LOOM-8 comes with eleven kits, named for fibers and cloth:
+You can load and save whole kits. On a kit track, **EDIT**'s **SEL** list has **KIT** and **SAVE KIT**. Use KIT to load a whole kit onto the track. You get its eleven keys with all their settings, plus the kit's filter, LFO and inserts, while the track's level, pan, player and MIDI OUT stay as they are. Turn **ALGORITHM** on the KIT row to hear each kit on the playing pattern: the kit loads when the knob stops. Press **SEL** to keep the one you hear, or **HOME** to go back to the kit you had. With AUDITION off (SETTINGS, PLAYING), a kit loads only when you press **SEL**. LOOM-8 comes with eleven kits, named for fibers and cloth:
 
 - **Loom** is the kit a new project starts with.
 - **Nylon** uses the x models throughout.

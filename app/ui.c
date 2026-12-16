@@ -190,6 +190,8 @@ static void apply_aux(int trk)                   /* (an FX track's values reach 
 }
 static void undo_keep(void);
 static void undo_sound(int trk);
+static struct { uint8_t soon, on, trk, from; uint32_t t; } kaud;   /* (from: the row's kit before the visit) */   /* KIT's audition (kit_tick, #78) */
+static uint8_t kit_quiet;                                    /* (its later loads: no undo step) */
 static void undo_sounds(int first, int n);
 static void undo_master(void);
 static void undo_arr(void);
@@ -4652,6 +4654,12 @@ static void list_change_do(int32_t e)
             {&ui.pick_save,   A_SAVE_TO,     NPROJ,         1},
             {&proj.usb_full,  A_USB_AUDIO,   3,             2},
         };
+        if (id == A_KIT && is_drum(sel_trk()) && audition()) {   /* (#78: heard when the knob rests) */
+            if (!kaud.on && !kaud.soon)
+                kaud.from = ui.pick_kit;
+            kaud.soon = 1;
+            kaud.t = plat_ms();
+        }
         for (uint32_t i = 0; i < sizeof UPICK / sizeof UPICK[0]; i++)
             if (UPICK[i].id == id) {
                 const uint8_t n = UPICK[i].n, fl = UPICK[i].flags;
@@ -5410,10 +5418,14 @@ static void kit_factory(int k, uint8_t *img)
     }
     kit_pack(par, kit_name(k), img);
 }
+/* KIT's audition (#78): a turn on the KIT row loads the kit it rests on, HEAR_MS after (kit_tick), so it's heard on
+ * the running pattern; the first load of a visit is one undo step, the later ones none (kit_quiet). SEL keeps the kit;
+ * leaving the row any other way (HOME, another row, another track) undoes it: the kit there was. AUDITION off: none */
 static void kit_apply(int trk, const uint8_t *img, int dev)
 {
     uint8_t *par = proj.trk[trk].par;
-    undo_sound(trk);
+    if (!kit_quiet)
+        undo_sound(trk);
     memcpy(par, img + NAME_LEN, NTP_SOUND);
     par[TP_ENGINE] = EG_DRUMLINE;
     memcpy(par + TP_DRUM0, img + NAME_LEN + NTP_SOUND, KIT_KEYS);
@@ -5452,6 +5464,30 @@ static __attribute__((noinline)) void act_kit(int k)
 #endif
     kit_label(k, t);
     say("KIT", t);
+}
+static int kaud_here(void)                        /* the KIT row of the list, on the track a kit was heard on */
+{
+    return lst.open && lst.n && lst.row[lst.sel].id == A_KIT && (!kaud.on || sel_trk() == kaud.trk);
+}
+static __attribute__((noinline)) void kit_tick(void)
+{
+    if (!kaud.soon && !kaud.on)
+        return;
+    if (!kaud_here()) {                           /* left without SEL: the kit there was (its undo step, if still ours) */
+        if (kaud.on && undo.valid && !undo.redo && undo.kind == U_SOUND && undo.trk == kaud.trk)
+            do_undo(0);
+        ui.pick_kit = kaud.from;                  /* (the row where it was) */
+        kaud.on = kaud.soon = 0;
+        return;
+    }
+    if (kaud.soon && plat_ms() - kaud.t >= HEAR_MS) {
+        kaud.soon = 0;
+        kit_quiet = kaud.on;
+        kaud.trk = (uint8_t)sel_trk();
+        act_kit(ui.pick_kit % NKITS);
+        kit_quiet = 0;
+        kaud.on = 1;
+    }
 }
 static void do_save_kit(void)
 {
@@ -6086,7 +6122,14 @@ static void action_run(int a)
         break;
     case A_SCRAMBLE: act_scramble(); say_b(S_SCRAMBLED); break;
     case A_SAVE_PRESET: act_save_preset(ui.pick_slot % NUSER_PRESETS); return;
-    case A_KIT: act_kit(ui.pick_kit % NKITS); break;
+    case A_KIT:                                  /* (heard already: kept as it is; else loaded now) */
+        if (!kaud.on || kaud.soon) {
+            kit_quiet = kaud.on;
+            act_kit(ui.pick_kit % NKITS);
+            kit_quiet = 0;
+        }
+        kaud.on = kaud.soon = 0;
+        break;
     case A_SAVE_KIT: act_save_kit(ui.pick_kslot % NUSER_KITS); return;
     case A_INIT:
         undo_sound(sel_trk());
@@ -7418,6 +7461,7 @@ void ui_frame(void)
 #endif
     input();
     hear_tick();
+    kit_tick();
     sl_tick();
     tk_predict();
     bt_poll();
