@@ -6684,10 +6684,11 @@ static void eknob_init(void)
     eknob_ready = 1;
 }
 /* the voice controls (LD_AMP): volume, pitch, pan, then the inserts' knobs by their effects' names ("ins1 time"; #61),
- * at fixed places (insert 1's three, insert 2's three) whatever the effects are */
-static char amp_nm[6][14] SY_SPARE;
-static const char *amp_names[9] SY_SPARE;
-static tp_info_t amp_p SY_SPARE;
+ * at fixed places (insert 1's three, insert 2's three) whatever the effects are (in .bss: the card build's .spare
+ * is full) */
+static char amp_nm[6][14];
+static const char *amp_names[9];
+static tp_info_t amp_p;
 static const tp_info_t *lparam_amp(const uint8_t *par, int e)
 {
     if (e == EG_DRUMLINE || e == EG_MIDI)
