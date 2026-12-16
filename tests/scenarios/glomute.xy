@@ -94,11 +94,15 @@ leds
 key b0 up
 wait 100
 expect mix1 0
-# one held solos its track until it is let go
-key b3 down
-wait 900
+# HOME + a black key solos its track; again: the solo over
+press HOME
+tapkey b3
+release HOME
+wait 100
 expect amute 247
-key b3 up
+press HOME
+tapkey b3
+release HOME
 wait 100
 expect amute 0
 release GLO

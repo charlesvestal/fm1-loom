@@ -73,14 +73,18 @@ tap PLAY
 wait 1500
 shot song_playing.png
 tap PLAY
-# Mix: a black key held solos, a tap mutes (at the mixer: the audio; the scene's note mutes as they were)
+# Mix: HOME + a black key solos, a tap mutes (at the mixer: the audio; the scene's note mutes as they were)
 tap GLO
-key b2 down
-wait 900
+press HOME
+tapkey b2
+release HOME
+wait 40
 expect amute 251
 expect mute 0
 shot mix_solo.png
-key b2 up
+press HOME
+tapkey b2
+release HOME
 wait 40
 expect amute 0
 tapkey b1
@@ -89,14 +93,20 @@ expect amute 2
 expect mix2 1
 expect mute 0
 shot mix_mute.png
-# Mix: two black keys held solo both; one let go, the other stays soloed; both let go, the mutes as they were
-key b1 down
-key b2 down
-wait 900
+# Mix: HOME + two black keys solo both; one taken out, the other stays soloed; both out, the mutes as they were
+press HOME
+tapkey b1
+tapkey b2
+release HOME
+wait 40
 expect amute 249
-key b1 up
+press HOME
+tapkey b1
+release HOME
 wait 40
 expect amute 251
-key b2 up
+press HOME
+tapkey b2
+release HOME
 wait 40
 expect amute 2

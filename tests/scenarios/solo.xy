@@ -1,24 +1,31 @@
-# Mix: a double tap on a track's black key solos it and the solo stays, let go (any page); a tap ends it and the
-# mutes come back. A hold still adds a track while held; a mute changed elsewhere ends the solo first. The Mix page's
-# mutes and solo are the mixer's (the audio: amute, the engine's; the scene's note mutes stay as they are)
+# Mix: HOME + a track's black key solos it, and the solo stays (any page); HOME + another adds it, again takes it
+# out; a tap (no HOME) ends the solo and the mutes come back. Holding a key alone never solos: it mutes on release.
+# With GLO held on another page, GLO + HOME + black key the same. The Mix page's mutes and solo are the mixer's (the
+# audio: amute, the engine's; the scene's note mutes stay as they are)
 wait 300
 tap GLO
 expect amute 0
+press HOME
 tapkey b2
-wait 100
-tapkey b2
+release HOME
 wait 40
+expect page Mix
 expect amute 251
 expect solo 4
 expect mute 0
 wait 1200
 expect amute 251
 shot mix_solo_latched.png
-# a hold adds track 5 while held; let go, track 3 still alone
-key b4 down
-wait 900
+# HOME + track 5: both soloed; again: track 3 alone
+press HOME
+tapkey b4
+release HOME
+wait 40
 expect amute 235
-key b4 up
+expect solo 20
+press HOME
+tapkey b4
+release HOME
 wait 40
 expect amute 251
 # a tap: the solo ends
@@ -26,28 +33,52 @@ tapkey b5
 wait 400
 expect amute 0
 expect solo 0
-# track 2 muted, then track 4 double tapped: the first tap's mute undone, track 2's kept to go back to
+# a key held alone: no solo while held; let go, its track muted
+key b2 down
+wait 900
+expect solo 0
+expect amute 0
+key b2 up
+wait 40
+expect amute 4
+tapkey b2
+wait 40
+expect amute 0
+# track 2 muted, then track 4 soloed: its solo over, track 2 still muted
 tapkey b1
 wait 400
 expect amute 2
 expect mix2 1
+press HOME
 tapkey b3
-wait 100
-tapkey b3
+release HOME
 wait 40
 expect amute 247
-expect mix4 0
 expect mix2 1
-# another track double tapped while soloed: it alone
-tapkey b6
-wait 100
-tapkey b6
+press HOME
+tapkey b3
+release HOME
 wait 40
-expect amute 191
-tapkey b6
-wait 400
 expect amute 2
-expect mute 0
+expect solo 0
+# from Steps, with GLO held: GLO + HOME + black key; the page stays
+tap SEQ
+expect page Steps
+press GLO
+press HOME
+tapkey b6
+release HOME
+release GLO
+wait 40
+expect page Steps
+expect solo 64
+press GLO
+press HOME
+tapkey b6
+release HOME
+release GLO
+wait 40
+expect solo 0
 # a note-muted track (Arrange's black keys: the scene's) still shows its steps on its meter, in grey (an empty muted
 # track none); Mix's crossed speaker on track 2 (muted at the mixer)
 notes 2 1 1 1 100 60

@@ -2095,7 +2095,6 @@ static void solo_end(void)
     ui.solo_lat = 0;
     ui.solo = 0;
 }
-#define SOLO_TWICE_MS 350u                       /* Mix: a track's key pressed again this soon after a tap: a double tap */
 /* the keys as a keyboard for the selected track (the play pages; Steps with SEQ held or while recording): they
  * play it and set what a step press writes; step record writes the cursor step */
 static void weave_key(int k, int on);           /* (below: the weave) */
@@ -2271,6 +2270,17 @@ static int mix_key(int k, int b, int w)
         ui.knote[k] = T[b];
         if (on_mix)
             track_select(T[b]);
+        if (T[b] < NTRK && home_held()) {         /* HOME held: its solo on or off (it stays: SOLO; several: together) */
+            ui.kmode[k] = KM_IDLE;
+            ui.btn_used |= 1u << B_HOME;          /* (HOME's own release: nothing) */
+            ui.solo ^= (uint16_t)(1u << T[b]);
+            ui.solo_lat = ui.solo;
+            if (ui.solo >> T[b] & 1u)
+                say("SOLO", TRACK_NAME[T[b]]);
+            else
+                say_b(S_SOLO_OFF);
+            return 1;
+        }
         if (T[b] < NTRK && (ui.btn >> B_SEL & 1u)) {   /* SEL held: wet only (again: on), at once */
             ui.kmode[k] = KM_IDLE;
             ui.solo_tap_trk = 0xFF;
@@ -2349,8 +2359,12 @@ static void key_down(int k)
         keyboard_down(k);
         return;
     }
-    if (home_held())                             /* (HOME shifts the knobs and buttons, not the keys) */
+    if (home_held()) {                           /* (HOME shifts the knobs and buttons, not the keys; on Mix, HOME +
+                                                  * a black key solos: mix_key) */
+        if (p == P_MIX && b >= 0)
+            mix_key(k, b, w);
         return;
+    }
     if (p == P_GLFO && w >= 0 && w < NDRUM + 1) {   /* the shared LFO on a kit: white keys 1-11 its sound, 12 every one */
         set_tp(AUX_BRAIN, TP_P1, w == NDRUM ? 0 : w + 1);
         say_bs(S_KIT_SOUND, w == NDRUM ? "all" : DL_SOUND_NAME[w]);
@@ -2741,32 +2755,16 @@ static void key_up(int k)
     case KM_SOUND:
         engine_key(trk, ui.knote[k], 0, 0);
         break;
-    case KM_SOLO: {                               /* Mix: a track's black key (the mixer's: audio) */
+    case KM_SOLO: {                               /* Mix: a track's black key (the mixer's: audio): a press mutes it,
+                                                  * or ends a solo (HOME + black key solos: mix_key) */
         int b = ui.knote[k];
-        uint32_t now = plat_ms();
         if (b >= NTRK)                            /* (FX I and II, or a kit's keys were muted while it was held) */
             break;
-        if (now - ui.key_t[k] < STEP_TAP_MS && (!ui.solo || ui.solo_lat)) {   /* a tap (not while others are held) */
-            int twice = ui.solo_tap_trk == b && ui.key_t[k] - ui.solo_tap_t < SOLO_TWICE_MS, was = ui.solo_tap_mut;
-            ui.solo_tap_trk = twice ? 0xFF : (uint8_t)b;
-            ui.solo_tap_t = now;
-            ui.solo_tap_mut = (uint8_t)(!twice && !ui.solo_lat ? proj.mixm[b] + 1u : 0u);   /* (the state this tap
-                                                  * changes: a second tap puts it back) */
-            if (twice) {                         /* a double tap: this track soloed, and it stays (the first tap's
-                                                  * mute undone; a solo it ended is not brought back) */
-                if (was)
-                    mix_put(b, was - 1);
-                solo_end();
-                solo_begin(b);
-                ui.solo_lat = (uint16_t)(1u << b);
-                say("SOLO", TRACK_NAME[b]);
-            } else if (ui.solo_lat) {            /* a tap while a solo stays: the solo ends */
-                solo_end();
-                say_b(S_SOLO_OFF);
-            } else                               /* a tap: muted, or on again (from muted or wet only) */
-                mix_toggle_mute(b);
-        } else                                   /* let go: that track leaves the solo (unless a double tap's) */
-            ui.solo &= (uint16_t)~((1u << b) & ~ui.solo_lat);
+        if (ui.solo) {
+            solo_end();
+            say_b(S_SOLO_OFF);
+        } else
+            mix_toggle_mute(b);
         break;
     }
     default:
@@ -2967,10 +2965,6 @@ static void holds(void)
         }
     if (home_held() && now - ui.btn_t[B_HOME] >= CARD_MS)
         ui.btn_used |= 1u << B_HOME;
-    for (int k = 0; k < NKEYS; k++)               /* Mix: a track's key held: solo while held (at the mixer) */
-        if ((ui.keys >> k & 1u) && ui.kmode[k] == KM_SOLO && ui.knote[k] < NTRK && !(ui.solo >> ui.knote[k] & 1u) &&
-            now - ui.key_t[k] >= STEP_TAP_MS)        /* (more held: more soloed) */
-            solo_begin(ui.knote[k]);
     for (int k = 0; k < NKEYS; k++)
         if ((ui.keys >> k & 1u) && ui.kmode[k] == KM_SCENE && now - ui.key_t[k] >= KEY_LONG_MS) {
             char q[32];
