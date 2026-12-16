@@ -51,8 +51,13 @@ uint8_t proj_slot;
 #define OLD_TPAT 776u
 #define OLD_PATS ((uint32_t)NSEQT * NPATT * OLD_TPAT)
 #define PAT_GROW ((uint32_t)offsetof(patterns_t, weave) - OLD_PATS)
+/* (a build with fewer pages than patterns, NPAGE: pattern.h, cannot hold an old store's patterns a page each, so it
+ * loads no project of before format 37) */
+#define PAGES_FULL (NPAGE == NSEQT * NPATT)
+#if PAGES_FULL
 typedef char pats_then[(offsetof(patterns_t, page) == sizeof pats.pat && sizeof pats.page == NPAGE * 768u &&
                         PAT_GROW == NSEQT * NPATT * NQUART && TPAT_SET == 8u) ? 1 : -1];
+#endif
 typedef char scene_sizes[(sizeof(scene10_t) == 18 && sizeof(scene11_t) == 20 && sizeof(scene_t) == 26) ? 1 : -1];
 typedef char songs_apart[(NSCENE10 * sizeof(scene10_t) + sizeof(song_t) <= NSCENE * sizeof(scene_t) &&
                           NSCENE * sizeof(scene11_t) + sizeof(song_t) <= NSCENE * sizeof(scene_t)) ? 1 : -1];   /* (an
@@ -965,6 +970,7 @@ static void move_bytes(uint8_t *d, const uint8_t *s, uint32_t n)
 /* a store of before format 37 (len bytes in pats, its patterns 776 bytes each) to pages: pattern k's steps onto page k
  * (its first quarter; steps with no notes or tricks anywhere: no page), its settings into its header, the rest of the
  * store PAT_GROW further on. io_buf (its stream read) keeps the settings meanwhile */
+#if PAGES_FULL
 static void pages_from_old(uint32_t len)
 {
     uint8_t *raw = (uint8_t *)&pats;
@@ -988,6 +994,7 @@ static void pages_from_old(uint32_t len)
         tp->pg[0] = (uint8_t)(any ? k + 1 : 0);
     }
 }
+#endif
 
 /* 0 = loaded; -1 = not there or not good (pats then holds garbage). An older format's (load_format) as it was
  * saved, then migrated */
@@ -1007,7 +1014,11 @@ static int load_stream(int n, uint32_t prev)
     if (lz_decompress(&src, raw, len) || crc32_of(raw, len) != crc)
         return -1;
     if (len != RAW_LEN) {                         /* (before format 37: to pages) */
+#if PAGES_FULL
         pages_from_old(len);
+#else
+        return -1;
+#endif
         len = then;
         if (load_format > 36u)
             load_format = 36u;
