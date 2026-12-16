@@ -2792,7 +2792,7 @@ static void page_knobs(knob_t *k)
         if (drum_held())
             knob_drum_len(&k[1]);
         kname(&k[2], "SCALE", TS_NAME, TP_SC(tp), NTS);
-        kname(&k[3], "DIRECTION", DIR_NAME, (int)TP_DIR(tp), NDIR);   /* (GROOVE: Feel's KNOB 1) */
+        kname(&k[3], "PLAY DIR", DIR_NAME, (int)TP_DIR(tp), NDIR);   /* (GROOVE: Feel's KNOB 1) */
         break;
     case P_BAR:
         if (!is_seqt(trk))

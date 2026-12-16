@@ -269,54 +269,48 @@ static int loop_before(const tpat_t *p, int pos)   /* the step before pos in the
     pat_loop(p, &f, &e);
     return pos <= f || pos >= e ? e - 1 : pos - 1;
 }
-/* the step after pos as the pattern's direction has it (#76; pattern.h DIR_*): forward as loop_after; reverse down,
- * from the loop's start to its end; ping-pong up then down, each end once (tr->ping, kept when commit); random any of
- * the loop's steps, a pass a loop's length of them. *wrapped: a pass done */
+/* the step after pos as the pattern's direction has it (#76; pattern.h DIR_*): reverse, ping-pong and random from the
+ * track's count of steps since it started (tr->nstep), so a direction turned on halfway plays where it would be had it
+ * been on all along: reverse from the loop's last step down, ping-pong up and back (each end once), random any step;
+ * forward steps on as ever (jumps, a loop moved), and from the count when it comes back from another. *wrapped: a pass
+ * done. dir_start: the first step */
 static int dir_after(seq_t *s, int t, int pos, int *wrapped, int commit)
 {
     const tpat_t *tp = tpat(s, t);
     seq_trk_t *tr = &s->t[t];
     const int d = (int)TP_DIR(tp);
-    int f, e, n, back;
-    if (d == DIR_FWD)
+    int f, e, n, len;
+    uint32_t k, c;
+    if (d == DIR_FWD && tr->dir_was == DIR_FWD)
         return loop_after(tp, pos, wrapped);
+    if (commit)
+        tr->dir_was = (uint8_t)d;
     pat_loop(tp, &f, &e);
-    if (pos < f || pos >= e || e - f < 2) {       /* (outside the loop, or a loop of one step: its start) */
+    len = e - f;
+    k = tr->nstep + 1u;               /* (this step's count: nstep counts the steps played before it) */
+    if (len < 2) {
         if (wrapped)
             *wrapped = 1;
-        if (commit)
-            tr->ping = 0;
-        return d == DIR_REV ? e - 1 : f;
+        return f;
     }
-    if (d == DIR_REV) {
-        if (pos <= f) {
-            if (wrapped)
-                *wrapped = 1;
-            return e - 1;
-        }
-        return pos - 1;
-    }
+    c = k % (uint32_t)len;
     if (d == DIR_PING) {
-        back = tr->ping;
-        if (!back) {
-            n = pos + 1;
-            if (n >= e)
-                n = e - 2, back = 1;
-        } else {
-            n = pos - 1;
-            if (n < f)
-                n = f + 1, back = 0;
-        }
-        if (back && n == f && wrapped)            /* (down at the start: a pass) */
-            *wrapped = 1;
-        if (commit)
-            tr->ping = (uint8_t)back;
-        return n;
-    }
-    n = f + (int)(commit ? rng_next(&tr->rng) % (uint32_t)(e - f) : 0u);   /* random */
-    if (wrapped && (tr->nstep + 1u) % (uint32_t)(e - f) == 0)
+        const uint32_t per = 2u * (uint32_t)len - 2u;
+        c = k % per;
+        n = c < (uint32_t)len ? f + (int)c : f + (int)(per - c);
+    } else if (d == DIR_RAND)
+        n = f + (int)(commit ? rng_next(&tr->rng) % (uint32_t)len : 0u);
+    else
+        n = d == DIR_REV ? e - 1 - (int)c : f + (int)c;
+    if (wrapped && !c)
         *wrapped = 1;
     return n;
+}
+static int dir_start(const seq_t *s, int t)       /* where a track starts: reverse at its loop's last step */
+{
+    int f, e;
+    pat_loop(tpat(s, t), &f, &e);
+    return TP_DIR(tpat(s, t)) == DIR_REV ? e - 1 : f;
 }
 static int loop_from(const tpat_t *p)
 {
@@ -2207,7 +2201,7 @@ static void track_reset(seq_t *s, int t)
     seq_trk_t *tr = &s->t[t];
     int k;
     tr->started = 0;
-    tr->ping = 0;
+    tr->dir_was = DIR_FWD;
     tr->start_at = 0;
     tr->pos = 0;
     tr->nstep = 0;
@@ -2630,14 +2624,15 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
     int32_t off, noff;
     if (!tr->started) {
         tr->started = 1;
-        p = tr->start_at ? tr->start_at - 1 : loop_from(tpat(s, t));
+        p = tr->start_at ? tr->start_at - 1 : dir_start(s, t);
+        tr->dir_was = (uint8_t)TP_DIR(tpat(s, t));
         tr->nstep = tr->start_at ? (uint32_t)p : 0;
         tr->start_at = 0;
         tr->stall = 0;
     } else {
-        const int on = loop_after(tpat(s, t), tr->pos, 0);
+        const int on = loop_after(tpat(s, t), tr->pos, 0), was = tr->dir_was;
         p = next_pos(s, t, &wrapped, 1);
-        tr->nstep += p == on || TP_DIR(tpat(s, t)) != DIR_FWD ? 1u : (uint32_t)(p - tr->pos);   /* (a jump or a throw's
+        tr->nstep += p == on || TP_DIR(tpat(s, t)) != DIR_FWD || was != DIR_FWD ? 1u : (uint32_t)(p - tr->pos);   /* (a jump or a throw's
                                                       * loop: as far as the pattern goes; another direction: a step) */
         if (wrapped) {
             tr->pass++;

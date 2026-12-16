@@ -801,6 +801,44 @@ static void t_jump(void)
     printf("ok %s\n", cur);
 }
 
+/* a pattern's play direction (#76; pattern.h DIR_*, seq.c dir_after): reverse from the last step down; ping-pong up and
+ * back, each end once; turned on halfway, where it would be by then (the track's count of steps) */
+static void t_direction(void)
+{
+    static const int REV[8] = {65, 64, 62, 60, 65, 64, 62, 60}, PING[8] = {60, 62, 64, 65, 64, 62, 60, 62};
+    static const int NOTE[4] = {60, 62, 64, 65};
+    int i, ok;
+    cur = "direction";
+    reset();
+    tp_len_set(&P.pat[0][0], 4);
+    for (i = 0; i < 4; i++)
+        note(0, i, NOTE[i], 100);
+    P.pat[0][0].scale = (uint8_t)(TS_1 | DIR_REV << 4);
+    start();
+    run(8 * L16);
+    for (i = 0, ok = 1; i < 8; i++)
+        ok &= on_n(i)->a == REV[i];
+    CHECK(ok);
+    stop();
+    nev = 0;
+    P.pat[0][0].scale = (uint8_t)(TS_1 | DIR_PING << 4);
+    start();
+    run(8 * L16);
+    for (i = 0, ok = 1; i < 8; i++)
+        ok &= on_n(i)->a == PING[i];
+    CHECK(ok);
+    stop();
+    nev = 0;
+    P.pat[0][0].scale = TS_1;                 /* forward two steps, then reverse: D (reverse's third), C, F */
+    start();
+    run(2 * L16 - L16 / 2);                   /* (halfway through the second step: the sequencer fires a step a little
+                                               * ahead of its time) */
+    P.pat[0][0].scale = (uint8_t)(TS_1 | DIR_REV << 4);
+    run(3 * L16);
+    CHECK(on_n(0)->a == 60 && on_n(1)->a == 62 && on_n(2)->a == 62 && on_n(3)->a == 60 && on_n(4)->a == 65);
+    stop();
+    printf("ok %s\n", cur);
+}
 /* a step's chance and its pass tricks decide whether the step happens, its jump included; a jump back (or stay)
  * starts a new pass, so the pass tricks keep counting inside a jump loop */
 static void t_jump_chance(void)
@@ -4991,6 +5029,7 @@ int main(void)
     t_portamento();
     t_bend();
     t_jump();
+    t_direction();
     t_loop();
     t_jump_chance();
     t_skip();
