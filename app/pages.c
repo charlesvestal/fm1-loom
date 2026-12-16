@@ -171,6 +171,12 @@ static const theme_t *theme = &THEMES[THEME_BW];
 #define OTHER_CH_OFF 128u                              /* proj.rsv[3]: MIDI on channels no track, FX or master is
                                                         * on is ignored (Setup's OTHER CHANNELS; issue #68) */
 static const char *const AUDITION_TEXT[3] = {"off", "when stopped", "on"};
+/* KIT's audition (ui.c kit_tick, #78): a visit to the KIT row; custom (pick_kit NKITS) the track's own kit, edited since
+ * a kit was loaded (kit_edited: a bit a track, set by undo_sounds, cleared by kit_apply and by opening a project: edits since), first on
+ * the row while the visit lasts, kept in the visit's undo step (no RAM of its own) */
+static struct { uint8_t soon, on, trk, from, cust; uint32_t t; } kaud;   /* (from: the row's kit before the visit) */
+static uint8_t kit_quiet;                                    /* (a visit's later loads: no undo step) */
+static uint8_t kit_edited;
 static __attribute__((noinline)) int audition(void)                              /* SETTINGS > PLAYING: 0 off, 1 when stopped (the default), 2 on */
 {
     return (int)((proj.rsv[9] / AUD_ALWAYS & 3u) + 1u) % 3;   /* (its two bits: 0 when stopped, AUD_ALWAYS, AUD_NEVER) */
@@ -392,7 +398,8 @@ static struct {
     uint32_t solo_tap_t;
     uint16_t preset_i, pick_preset;               /* (more than 255 presets and user slots) */
     uint8_t pick_engine, pick_slot, pick_weave, pick_save;   /* (pick_save: SAVE TO's slot) */
-    uint8_t pick_kit, pick_kslot;                    /* a kit track's KIT (0..3 factory, 4.. user) and SAVE KIT */
+    uint8_t pick_kit, pick_kslot;                    /* a kit track's KIT (0..3 factory, 4.. user; NKITS: custom) and
+                                                      * SAVE KIT */
     uint8_t pick_bt;                                 /* Bluetooth audio's FORGET: the remembered device */
     uint8_t pick_clear, pick_paste;
     int8_t pick_shift, pick_rot;                     /* SHIFT NOTES' semitones (-24..24) and ROTATE's steps (-16 left ..
@@ -4331,7 +4338,12 @@ static void list_sound(int trk)
             list_off();
         }
         list_head("kit");
-        kit_label(ui.pick_kit % NKITS, t);
+        if (!kaud.on && !kaud.soon)                  /* (a visit's start: custom first when edited) */
+            ui.pick_kit = (uint8_t)(kit_edited >> trk & 1u ? NKITS : ui.pick_kit % NKITS);
+        if (ui.pick_kit >= NKITS)
+            s_cat(t, "custom");
+        else
+            kit_label(ui.pick_kit, t);
         list_pick(A_KIT, t);
         list_pick(A_ENGINE, EG_NAME[ui.pick_engine % NENGINE]);
         kit_label(NFKITS + ui.pick_kslot % NUSER_KITS, t);

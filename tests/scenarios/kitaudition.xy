@@ -1,5 +1,6 @@
 # KIT's audition (#78): on the KIT row, a turn loads the kit the knob rests on (150 ms after), heard on the pattern;
-# HOME puts back the kit there was; SEL keeps the one heard, as one undo step
+# HOME puts back the kit there was; SEL keeps the one heard, as one undo step. A kit edited since it was loaded is
+# "custom", first on the row while the visit lasts: turned back to, the edits come back
 wait 300
 listen
 expect trk 1
@@ -7,37 +8,58 @@ tap EDIT
 expect page Engine
 expect par1.d1.model 0
 expect par1.d6.model 8
+# an edit: the kick's first knob
+turn K1 10
+wait 60
+expect par1.d1.k1 92
 tap SEL
 row KIT
-turn ALGO 1
+# custom -> Loom -> Nylon
+turn ALGO 2
 wait 300
 said Nylon
 expect par1.d1.model 11
 expect par1.d6.model 15
-turn ALGO 1
+# back to custom: the edited kick
+turn ALGO -2
 wait 300
-expect par1.engine 8
-# HOME: Loom again
+said KIT custom
+expect par1.d1.model 0
+expect par1.d1.k1 92
+# HOME: custom stays
+turn ALGO 2
+wait 300
+expect par1.d1.model 11
 tap HOME
 wait 100
 expect par1.d1.model 0
-expect par1.d6.model 8
-# Nylon kept with SEL, after two heard on the way
+expect par1.d1.k1 92
+# Nylon kept with SEL: one undo step back to custom
 tap SEL
 row KIT
 turn ALGO 2
 wait 300
-turn ALGO -1
-wait 300
-expect par1.d1.model 11
 tap SEL
 wait 100
-tap HOME
-wait 100
 expect par1.d1.model 11
-# one undo step: Loom
 press HOME
 tap REC
 release HOME
 wait 100
 expect par1.d1.model 0
+expect par1.d1.k1 92
+press HOME
+tap PLAY
+release HOME
+wait 100
+expect par1.d1.model 11
+# not edited since: no custom; the row on Nylon, Loom before it
+tap SEL
+row KIT
+turn ALGO -1
+wait 300
+expect par1.d1.model 0
+expect par1.d6.model 8
+tap HOME
+wait 100
+expect par1.d1.model 11

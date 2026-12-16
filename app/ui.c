@@ -190,8 +190,6 @@ static void apply_aux(int trk)                   /* (an FX track's values reach 
 }
 static void undo_keep(void);
 static void undo_sound(int trk);
-static struct { uint8_t soon, on, trk, from; uint32_t t; } kaud;   /* (from: the row's kit before the visit) */   /* KIT's audition (kit_tick, #78) */
-static uint8_t kit_quiet;                                    /* (its later loads: no undo step) */
 static void undo_sounds(int first, int n);
 static void undo_master(void);
 static void undo_arr(void);
@@ -554,6 +552,7 @@ static int undo_run(int kind, int trk, int n, int pt, uint32_t ms)   /* 1: the s
     for (int q = 0; q < NQUART; q++)
         pat_held[q] = 0;                         /* (the last stage's pages of steps 64..255 free again) */
     undo.kind = (uint8_t)kind;
+    undo.rsv = 0;                                /* (a kit load's step: kit_apply marks it) */
     undo.trk = (uint8_t)trk;
     undo.n = (uint8_t)n;
     undo.pt = (uint8_t)pt;
@@ -617,6 +616,8 @@ static void undo_keep(void)
 }
 static void undo_sounds(int first, int n)         /* tracks first.. (n of them) before a change to their sound */
 {
+    for (int i = first; i < first + n && i < NTRK; i++)
+        kit_edited |= (uint8_t)(1u << i);         /* (a kit's: custom on its KIT row, kaud) */
     if (seq.rec || seq.rec_wait || undo_run(U_SOUND, first, n, 0, UNDO_RUN_MS))
         return;
     undo.nl = 0;
@@ -893,6 +894,12 @@ static __attribute__((noinline)) void do_undo(int redo)
             int tr = undo.trk + i;
             swap_bytes(&proj.trk[tr], &undo.u.s[i], sizeof proj.trk[0]);
             engine_set_all(tr);
+            if (tr < NTRK) {                     /* (custom: a kit load redone is a kit as it comes; else maybe edits) */
+                if (redo && undo.rsv)
+                    kit_edited &= (uint8_t)~(1u << tr);
+                else
+                    kit_edited |= (uint8_t)(1u << tr);
+            }
             if (is_aux(tr))
                 apply_aux(tr);
         }
@@ -4649,16 +4656,24 @@ static void list_change_do(int32_t e)
             {&ui.pick_paste,  A_PASTE,       2,             0},
             {&ui.sl_start,    A_SL_START,    4,             0},
             {&ui.pick_slot,   A_SAVE_PRESET, NUSER_PRESETS, 1},
-            {&ui.pick_kit,    A_KIT,         NKITS,         1},
             {&ui.pick_kslot,  A_SAVE_KIT,    NUSER_KITS,    1},
             {&ui.pick_save,   A_SAVE_TO,     NPROJ,         1},
             {&proj.usb_full,  A_USB_AUDIO,   3,             2},
         };
-        if (id == A_KIT && is_drum(sel_trk()) && audition()) {   /* (#78: heard when the knob rests) */
-            if (!kaud.on && !kaud.soon)
+        if (id == A_KIT) {                        /* KIT: the kits, custom first when edited; heard when the knob
+                                                   * rests (#78) */
+            const int t = sel_trk();
+            if (!kaud.on && !kaud.soon) {
                 kaud.from = ui.pick_kit;
-            kaud.soon = 1;
-            kaud.t = plat_ms();
+                kaud.cust = (uint8_t)(is_drum(t) && (kit_edited >> t & 1u));
+            }
+            const int n = NKITS + kaud.cust, v = ui.pick_kit < n ? ui.pick_kit : 0;
+            ui.pick_kit = (uint8_t)((v + d % n + n) % n);
+            if (is_drum(t) && audition()) {
+                kaud.soon = 1;
+                kaud.t = plat_ms();
+            }
+            return;
         }
         for (uint32_t i = 0; i < sizeof UPICK / sizeof UPICK[0]; i++)
             if (UPICK[i].id == id) {
@@ -5424,8 +5439,12 @@ static void kit_factory(int k, uint8_t *img)
 static void kit_apply(int trk, const uint8_t *img, int dev)
 {
     uint8_t *par = proj.trk[trk].par;
-    if (!kit_quiet)
+    if (!kit_quiet) {
+        undo.t = plat_ms() - UNDO_RUN_MS;         /* (a step of its own, not run on from a knob turned just before:
+                                                   * custom is this step's kit) */
         undo_sound(trk);
+        undo.rsv = 1;                             /* (a kit load: its redo is a kit as it comes) */
+    }
     memcpy(par, img + NAME_LEN, NTP_SOUND);
     par[TP_ENGINE] = EG_DRUMLINE;
     memcpy(par + TP_DRUM0, img + NAME_LEN + NTP_SOUND, KIT_KEYS);
@@ -5438,6 +5457,7 @@ static void kit_apply(int trk, const uint8_t *img, int dev)
     memcpy(proj.trk[trk].name, img, NAME_LEN);
     proj.trk[trk].name[NAME_LEN - 1] = 0;
     engine_set_all(trk);
+    kit_edited &= (uint8_t)~(1u << trk);          /* (a kit as it comes) */
     mark_dirty();
 }
 static __attribute__((noinline)) void act_kit(int k)
@@ -5465,6 +5485,17 @@ static __attribute__((noinline)) void act_kit(int k)
     kit_label(k, t);
     say("KIT", t);
 }
+static void kit_custom(void)                      /* custom back (the visit's undo step: the kit as it was), the step kept */
+{
+    const int t = kaud.trk;
+    if (kaud.on && undo.valid && !undo.redo && undo.kind == U_SOUND && undo.trk == t) {
+        proj.trk[t] = undo.u.s[0];
+        engine_set_all(t);
+        mark_dirty();
+    }
+    kit_edited |= (uint8_t)(1u << t);
+    say("KIT", "custom");
+}
 static int kaud_here(void)                        /* the KIT row of the list, on the track a kit was heard on */
 {
     return lst.open && lst.n && lst.row[lst.sel].id == A_KIT && (!kaud.on || sel_trk() == kaud.trk);
@@ -5476,12 +5507,19 @@ static __attribute__((noinline)) void kit_tick(void)
     if (!kaud_here()) {                           /* left without SEL: the kit there was (its undo step, if still ours) */
         if (kaud.on && undo.valid && !undo.redo && undo.kind == U_SOUND && undo.trk == kaud.trk)
             do_undo(0);
+        if (kaud.on && kaud.cust)
+            kit_edited |= (uint8_t)(1u << kaud.trk);
         ui.pick_kit = kaud.from;                  /* (the row where it was) */
         kaud.on = kaud.soon = 0;
         return;
     }
     if (kaud.soon && plat_ms() - kaud.t >= HEAR_MS) {
         kaud.soon = 0;
+        if (ui.pick_kit >= NKITS) {               /* (custom: before any load, it's what plays) */
+            if (kaud.on)
+                kit_custom();
+            return;
+        }
         kit_quiet = kaud.on;
         kaud.trk = (uint8_t)sel_trk();
         act_kit(ui.pick_kit % NKITS);
@@ -5646,6 +5684,7 @@ static void do_load_proj(void)
     project_device_get();                        /* (Setup's settings and the theme are the FM-1's, not the project's:
                                                   * they stay, and the touch below keeps them in the slot that opens
                                                   * at power-on) */
+    kit_edited = 0;                               /* (custom: edits made since the project opened) */
     if (project_load(slot) != 0) {
         project_device_put();
         say_no_bb(proj_slot >= NPROJ ? S_OLD_FORMAT : S_EMPTY_SLOT, S_DEFAULTS_LOADED);
@@ -6122,8 +6161,11 @@ static void action_run(int a)
         break;
     case A_SCRAMBLE: act_scramble(); say_b(S_SCRAMBLED); break;
     case A_SAVE_PRESET: act_save_preset(ui.pick_slot % NUSER_PRESETS); return;
-    case A_KIT:                                  /* (heard already: kept as it is; else loaded now) */
-        if (!kaud.on || kaud.soon) {
+    case A_KIT:                                  /* (heard already: kept as it is; else loaded now; custom: back) */
+        if (ui.pick_kit >= NKITS) {
+            if (kaud.on && kaud.soon)
+                kit_custom();
+        } else if (!kaud.on || kaud.soon) {
             kit_quiet = kaud.on;
             act_kit(ui.pick_kit % NKITS);
             kit_quiet = 0;
