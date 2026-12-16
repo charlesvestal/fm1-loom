@@ -1,4 +1,4 @@
-# a pattern's play direction (#76; the Steps list's DIRECTION, pattern.h DIR_*): C D E F on four steps, played forward,
+# a pattern's play direction (#76; Steps' KNOB 4, DIRECTION, pattern.h DIR_*): C D E F on four steps, played forward,
 # reverse (down, from the end after the start), ping-pong (each end once); kept with the project
 wait 300
 master 0
@@ -9,13 +9,9 @@ notes 2 1 1 1 100 60
 notes 2 1 2 1 100 62
 notes 2 1 3 1 100 64
 notes 2 1 4 1 100 65
-tap SEL
-row DIRECTION
-turn ALGO -3
-turn ALGO 0
-wait 40
-tap SEL
-wait 40
+turn K4 -3
+turn K4 0
+wait 200
 tap PLAY
 wait 125
 expect sounding 62
@@ -35,14 +31,10 @@ wait 125
 expect sounding 60
 tap PLAY
 wait 300
-tap SEL
-row DIRECTION
-turn ALGO -3
-turn ALGO 1
+turn K4 -3
+turn K4 1
 wait 200
 said DIRECTION reverse
-tap SEL
-wait 40
 tap PLAY
 wait 125
 expect sounding 65
@@ -62,14 +54,10 @@ wait 125
 expect sounding 60
 tap PLAY
 wait 300
-tap SEL
-row DIRECTION
-turn ALGO -3
-turn ALGO 2
+turn K4 -3
+turn K4 2
 wait 200
 said DIRECTION ping-pong
-tap SEL
-wait 40
 tap PLAY
 wait 125
 expect sounding 62

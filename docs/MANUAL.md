@@ -413,7 +413,7 @@ To clear locks, hold **SEL** and turn a knob. This clears that knob's locks on t
 
 ### The Steps knobs
 
-With no step held, turn **KNOB 1** to choose the pattern (P1 to P8) and **KNOB 2** (PAT LEN) to set the pattern's length in steps. It goes a step at a time up to 64, then a bar at a time up to 256. A pattern longer than four bars shows its bars four at a time: press **OCT+** past bar 4 to see bars 5 to 8. Turn **KNOB 3** to set the track scale, which is how many sixteenths a step takes, from 1/2 to 16. Turn **KNOB 4** to set the track's groove amount.
+With no step held, turn **KNOB 1** to choose the pattern (P1 to P8) and **KNOB 2** (PAT LEN) to set the pattern's length in steps. It goes a step at a time up to 64, then a bar at a time up to 256. A pattern longer than four bars shows its bars four at a time: press **OCT+** past bar 4 to see bars 5 to 8. Turn **KNOB 3** to set the track scale, which is how many sixteenths a step takes, from 1/2 to 16. Turn **KNOB 4** (DIRECTION) to set which way the pattern plays: forward, reverse, ping-pong or random. Reverse keeps step 1 on the downbeat and then runs back from the last step. Ping-pong goes up and back down, playing each end once, and random plays the pattern's steps in any order. Each pattern keeps its own direction. The groove amount is on Feel.
 
 <img src="img/screen-list.png" width="240" alt="SEL on Steps: the pattern's actions (copy to empty, copy, paste dimmed with nothing copied, clear, rotate, shift notes, double), then the bar's" title="The Steps list">
 
@@ -447,7 +447,6 @@ Press **SEL** on either page for the actions. The pattern's actions come first, 
   L16 (16 steps to the left) to R16, and press **SEL** to do it. **SHIFT NOTES** moves every note up or down, from
   -24 to +24 semitones. It isn't there on a kit or THROW. Both keep the amount you set, and the list reopens on
   the row you used, so to do it again, press **SEL** twice.
-- **DIRECTION** sets which way the pattern plays: forward, reverse, ping-pong or random. Ping-pong goes up and back down, playing each end once. Random plays the pattern's steps in any order. Each pattern keeps its own direction.
 - **DOUBLE PATTERN** makes the pattern twice as long, and it plays itself twice, locks included. A 16-step pattern
   becomes 32, so you can vary its second half.
 - For the bar shown, there are **COPY BAR**, **PASTE** (the bar, or locks only), **CLEAR BAR**, which clears its
@@ -1312,7 +1311,7 @@ The knobs on Arrange:
 - **KNOB 1** sets the tempo. To set tenths, hold **HOME** and turn it.
 - **KNOB 2** sets the groove type: swing, lilt, weave, stretch, drunk, jitter, accent, lazy, push pull, sway or
   swell.
-- **KNOB 3** sets the groove amount of the selected track's pattern, from −99 to 99 (the same as GROOVE on Steps).
+- **KNOB 3** sets the groove amount of the selected track's pattern, from −99 to 99 (the same as GROOVE on Feel).
 - **KNOB 4** sets the selected track's pattern in this scene ("T2 PAT"). Turn **ALGORITHM** to choose the track. While playing, the new pattern comes in at the track's next bar line. Turn it below P1 for "–", no pattern: the track stops in this scene, and starts again from step 1 in the next scene that gives it a pattern. Use it to set a scene's patterns track by track without leaving Arrange. With the MOD track chosen, it sets the scene's MOD pattern ("MOD PAT"), or none ("-").
 
 The last row, MD, is the MOD track. It shows the scene's MOD pattern and where it is.
@@ -1686,7 +1685,7 @@ Press **Export MIDI** to save the notes as you wrote them, in a MIDI file at the
 | --- | --- | --- | --- | --- | --- | --- |
 | HOME | Arrange | tempo | groove | amount | the track's pattern | white: scenes (OCT: 17 to 32), black: the scene's note mutes (hold a kit's: white 1-11 are its sounds); SEL: switch scenes at, time signature, copy, paste and clear scene, RANDOMIZE T2 TO T8, all notes off |
 | HOME, SELECT | Song | slot | scene | bars | at end | white: add a scene (OCT: 17 to 32) |
-| SEQ | Steps | pattern | length | scale | groove | white: steps, black: sound (drums); SEQ held: a keyboard |
+| SEQ | Steps | pattern | length | scale | direction | white: steps, black: sound (drums); SEQ held: a keyboard |
 | SEQ, a step held | Steps | velocity | length | chance | pitch | white: length or more steps, black: sounds; PRESETS: the step's sound shown (drums: velocity, chance and tricks are its) |
 | SEQ, a step held + ARP | Steps | trick 1 | its value | trick 2 | its value | PRESETS: the step's sound shown (drums) |
 | SEQ, SELECT | Feel | groove | gate | rotate (a kit: the sound chosen) | ramp | (the steps, as on Steps) |

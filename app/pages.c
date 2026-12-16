@@ -235,6 +235,7 @@ static const char *const PAGE_NAME[NPAGES] = {"Arrange", "Song", "Steps", "Feel"
                                               "Voices", "Debug", "Lanes"};
 static char *s_cat(char *b, const char *s);
 static char *num_s(uint32_t v, char *b);
+static const char *const DIR_NAME[NDIR] = {"forward", "reverse", "ping-pong", "random"};   /* (Steps' KNOB 4) */
 static const char *const GLFO_SHAPE[NGS + 1] = {"off", "sine", "triangle", "saw up", "saw down", "square", "random", "pump"};
 static const char *const GLFO_DEST[NGD] = {"cutoff", "reso", "pitch", "pan", "volume", "FX I", "FX II", "insert 1"};
 static void glfo_rate_text(int v, char *t)       /* synth.c glfo_hz: 16 bars .. 1/16 synced, then 0.02 .. 10 Hz */
@@ -454,7 +455,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_DU
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
        A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, A_RISE, A_TAIL, A_DEL_BAR, A_CLEAR_STEP,
-       A_AUDITION, A_METER, A_CLEAR_SOUND, A_KNOTE, A_DIR,
+       A_AUDITION, A_METER, A_CLEAR_SOUND, A_KNOTE,
 #if FM1B_USB_DRIVE
        A_CARD,                                      /* (LOOM-8 SD: CARD, with USB PORT host) */
 #endif
@@ -487,7 +488,7 @@ static int pick_sets(int a)
     PS_BIT(A_KSWTO, w) | PS_BIT(A_METER, w) | PS_BIT(A_LOOP_LEAD, w) | PS_BIT(A_RISE, w) | PS_BIT(A_TAIL, w) | \
     PS_BIT(A_AUDITION, w) | PS_BIT(A_SLOT_X1, w) | PS_BIT(A_SLOT_X2, w) | PS_BIT(A_SLOT_X3, w) | \
     PS_BIT(A_SLOT_X4, w) | PS_BIT(A_ME_TGT1, w) | PS_BIT(A_ME_SUS1, w) | PS_BIT(A_ME_LOOP1, w) | \
-    PS_BIT(A_ME_TGT2, w) | PS_BIT(A_ME_SUS2, w) | PS_BIT(A_ME_LOOP2, w) | PS_BIT(A_KNOTE, w) | PS_BIT(A_DIR, w) | PS_CARD(w))
+    PS_BIT(A_ME_TGT2, w) | PS_BIT(A_ME_SUS2, w) | PS_BIT(A_ME_LOOP2, w) | PS_BIT(A_KNOTE, w) | PS_CARD(w))
     static const uint32_t M[5] = {PS_WORD(0), PS_WORD(1), PS_WORD(2), PS_WORD(3), PS_WORD(4)};
 #undef PS_WORD
 #undef PS_CARD
@@ -2791,7 +2792,7 @@ static void page_knobs(knob_t *k)
         if (drum_held())
             knob_drum_len(&k[1]);
         kname(&k[2], "SCALE", TS_NAME, TP_SC(tp), NTS);
-        kn(&k[3], "GROOVE", tp->groove, 0);
+        kname(&k[3], "DIRECTION", DIR_NAME, (int)TP_DIR(tp), NDIR);   /* (GROOVE: Feel's KNOB 1) */
         break;
     case P_BAR:
         if (!is_seqt(trk))
@@ -4308,10 +4309,6 @@ static void list_steps(int trk)
         list_pick(A_SHIFT, v);
     }
     list_act0(A_DOUBLE);
-    if (is_seqt(trk)) {                              /* the pattern's play direction (#76) */
-        static const char *const DIR_NAME[NDIR] = {"forward", "reverse", "ping-pong", "random"};
-        list_pick(A_DIR, DIR_NAME[TP_DIR(tpat(trk))]);
-    }
     s_num(bar_t, "bar ", (uint32_t)ui.bar + 1u);
     list_head(bar_t);
     list_act0(A_COPY_BAR);
