@@ -1127,7 +1127,7 @@ static int pl_type(int t)
 {
     if (is_aux(t) || is_drum(t))
         return PL_OFF;
-    if (pl_lock_page() && t == sel_trk()) {
+    if ((pl_lock_page() || ui.trickpg) && t == sel_trk()) {   /* (its tricks too: the dots count its pages) */
         const int st = step_shown(ui.held_first), ln = lfind(t, cur_pat(t), TP_PLAYER, st);
         if (ln >= 0 && pats.lane[ln].val[LV(st)] != LOCK_NONE)
             return pats.lane[ln].val[LV(st)] % NPL;
@@ -3177,6 +3177,8 @@ static void page_tag(char *t)
                 e = s_cat2(e, ">", DL_SOUND_NAME[ui.dsound % DL_NSOUND]);   /* the key the locks reach (its
                                                       * sends too: on a step with two sounds, PRESETS picks) */
             s_cat2(e, ">", page_name_of(lp, sel_trk()));
+        } else if (ui.trickpg && !is_drum(sel_trk())) {
+            s_cat2(t + s_len(t), ">", "Tricks");      /* (the first of a held step's ARP pages, the dots after) */
         } else if (step_held() && hit_edits(sel_trk(), step_shown(ui.held_first)))   /* a kit: the sound its knobs
                                                   * reach (the step: the page's title) */
             s_cat2(t + s_len(t), ">", DL_SOUND_NAME[ui.dsound % DL_NSOUND]);
@@ -3224,6 +3226,16 @@ static void pages_now(int *n, int *d)
         *n = 2, *d = ui.held_pg;
     if (ui.trickpg || rec_settings())
         *n = 1, *d = 0;
+    if ((ui.trickpg || pl_lock_page()) && !is_drum(sel_trk()) && !rec_settings()) {   /* a held step's ARP: its tricks,
+                                                  * then its Players pages with knobs for its player (ui.c's ring) */
+        *n = 1, *d = 0;
+        for (int pg = P_PLAYERS; pg <= P_PLAYERS3; pg++)
+            if (tp_page_param(pg, 0, sel_trk()) >= 0) {
+                if (ui.lockpg == pg + 1)
+                    *d = *n;
+                ++*n;
+            }
+    }
 }
 static __attribute__((noinline)) void draw_tag(void)
 {
@@ -3410,7 +3422,7 @@ static int page_footer_str(int trk)
         if (ui.lockpg)
             return (int)S_KNOBS_LOCK_SELECT_PAGE_SEL_HOLD_AND_TURN;
         if (ui.trickpg)
-            return (int)S_KNOB_1_3_TRICK_KNOB_2_4_VALUE;
+            return (int)(is_drum(sel_trk()) ? S_KNOB_1_3_TRICK_KNOB_2_4_VALUE : S_KNOB_1_3_TRICK_KNOB_2_4_VALUE_SELECT_PLAYER);
         if (ui.chordmode && ui.page == P_STEPS)
             return ui.chord_pool ? (int)S_KEYS_CHOOSE_NOTES_SEQ_EXIT : (int)S_KEYS_CHOOSE_CHORD_SEQ_EXIT;
         if (ui.len_key && (ui.held >> (ui.len_key - 1) & 1u))
