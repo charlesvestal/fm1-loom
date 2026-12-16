@@ -125,7 +125,9 @@ void tartan_voices(const uint8_t *par, float *semis, float *lvl, float *pan);   
  * (each a slot of CN_LEN int16 for its lines); voile: vosim, vowel, choir, whisper */
 #define NCANE 6
 #define NVOILE 4
+#ifndef CN_SLOTS                                     /* a build may set fewer (another device's RAM): more notes stolen */
 #define CN_SLOTS 5                                   /* (4 until 2026-11-27: three lace tracks stole a note a step) */
+#endif
 #define CN_LEN 1536
 static inline int eg_synth(int e) { return e >= 0 && e < NENGINE && e != EG_DRUMLINE && e != EG_MIDI; }   /* a voice
                                                                                                          * engine */
