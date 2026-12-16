@@ -605,12 +605,15 @@ static void pump_drum(int trk, int sound, int vel)
 #ifdef PLAT_HOST
 static uint32_t host_drum_hits, host_note_ons;
 #endif
+static float mm_t[NTRK];                                 /* a MIDI track: seconds since its last note (its LFO's fade: midi_mods) */
 static void s_note_on(void *x, int trk, int note, int vel, int glide_ms, uint32_t tag)
 {
     (void)x;
     PROF_T(pn);
     if (trk < 0 || trk >= NTRK || eng_drum[trk])
         return;
+    if (epar[trk][TP_ENGINE] == EG_MIDI)
+        mm_t[trk] = 0.0f;                              /* (its LFO's fade starts again: midi_mods) */
     DSP_FAR(synth_note_on)(SY, trk, note, vel, glide_ms, tag);   /* (in RAM: tools/size_fns.py RAM_SETS) */
 #ifdef PLAT_HOST
     host_note_ons++;                                   /* (the host's load model: a note's set-up) */
@@ -748,11 +751,13 @@ static void eng_midi_out(uint32_t pkt) { plat_midi_send(pkt, TO_USB | TO_BLE); }
 #define ENG_MIDI_OUT eng_midi_out
 #endif
 /* a MIDI track's knob (synth.h EG_MIDI) moved: its CC on the track's channel, if not the value it sent last */
+static uint16_t mm_on[NTRK];                             /* what an LFO moves on a MIDI track (midi_mods): its knobs
+                                                          * (bits 0..7), the bend (MM_BEND), CC 7 (MM_VOL), CC 10 (MM_PAN) */
 static uint8_t midi_cc_sent[NTRK][8];                    /* the value each knob sent last, 0x80 + : none yet */
 static void midi_knob_cc(int trk, int param, int val)
 {
     int k = midi_knob(param);
-    if (k < 0)
+    if (k < 0 || (mm_on[trk] >> k & 1))           /* (an LFO on it: midi_mods sends the knob's value and the LFO's) */
         return;
     if (midi_cc_sent[trk][k] == (uint8_t)(val > 127 ? 127 : val))
         return;
@@ -764,6 +769,108 @@ static void midi_cc_forget(int trk)                      /* (a load, an engine c
 {
     for (int k = 0; k < 8; k++)
         midi_cc_sent[trk][k] = 0xFF;
+}
+/* the LFOs on a MIDI track (#83), sent once every 256 frames at most (~6 ms), only what moved: its own LFO (a wave or
+ * a drift on a knob or the bend; a wobble's vibrato on the bend and its volume on CC 7; the pump on CC 7) and the
+ * shared LFO when it moves the track (cutoff and resonance: knobs 1 and 2; the sends: knobs 7 and 8; pitch: the bend;
+ * pan: CC 10; volume: CC 7). A knob's value is its own or a lock's, plus the offsets; CC 7 is the track's VOLUME
+ * times the gains; CC 10 its pan. The bend assumes the synth's range is the track's BEND. When an LFO lets go, the
+ * plain value goes out once */
+enum { MM_BEND = 1 << 8, MM_VOL = 1 << 9, MM_PAN = 1 << 10 };
+static int16_t mm_bend[NTRK];
+static uint8_t mm_cc7[NTRK], mm_cc10[NTRK];
+static void mm_send(int trk, int st, int d1, int d2)
+{
+    const int ch = tp_midi_ch(epar[trk], trk);
+    ENG_MIDI_OUT((uint32_t)(st >> 4) | (uint32_t)(st | ch) << 8 | (uint32_t)d1 << 16 | (uint32_t)d2 << 24);
+}
+static int mm_cc(float v)
+{
+    int i = (int)(v + 0.5f);
+    return i < 0 ? 0 : i > 127 ? 127 : i;
+}
+static void midi_mods(uint32_t n)
+{
+    static uint32_t frames;
+    const uint8_t *g = epar[AUX_BRAIN];
+    const int gon = g[TP_LTYPE] != 0 && g[TP_LTYPE] <= NGS, route = (g[TP_LX] & 15) | (g[TP_LX2] & 15) << 4;
+    const int gd = glfo_dest(g), gpump = g[TP_LTYPE] == 1 + GS_PUMP;
+    float goff, dt;
+    if ((frames += n) < 256u)
+        return;
+    dt = (float)frames * (1.0f / 44100.0f);
+    frames = 0;
+    goff = engine_glfo_now() * (gpump ? 127.0f : fm_clampf(((float)g[TP_LAMT] - 64.0f) * (127.0f / 63.0f), -127.0f, 127.0f));
+    for (int t = 0; t < NTRK; t++) {
+        synth_mlfo_t m;
+        float koff[8] = {0}, bend = 0.0f, gain = 1.0f, pan = 0.0f, lenv = 1.0f, range;
+        int on = 0;
+        if (eng_drum[t] || epar[t][TP_ENGINE] != EG_MIDI) {
+            mm_on[t] = 0;                                /* (another engine now: nothing of ours to put back) */
+            continue;
+        }
+        mm_t[t] += dt;
+        range = (float)tp_bend_semi(epar[t][TP_BEND]);
+        range = 8192.0f / ((range > 0.0f ? range : 2.0f) * 100.0f);   /* (bend units a cent) */
+        synth_midi_lfo(SY, t, &m);
+        if (m.lf_in > 0.0f)
+            lenv = fm_minf(mm_t[t] / m.lf_in, 1.0f);
+        else if (m.lf_out > 0.0f)
+            lenv = fm_maxf(1.0f - mm_t[t] / m.lf_out, 0.0f);
+        if (m.type == LT_WAVE || m.type == LT_DRIFT) {
+            int k = midi_knob(m.dest);
+            if (k >= 0)
+                koff[k] += m.off * lenv, on |= 1 << k;
+            else if (m.dest == LD_PITCH)
+                bend += m.off * lenv * (8191.0f / 127.0f), on |= MM_BEND;
+        } else if (m.type == LT_WOBBLE) {
+            bend += m.cents * lenv * range;
+            gain = 1.0f - (1.0f - m.gain) * lenv;
+            on |= MM_BEND | MM_VOL;
+        } else if (m.type == LT_PUMP) {
+            gain = m.gain;
+            on |= MM_VOL;
+        }
+        if (gon && (route >> t & 1)) {
+            static const int8_t GK[NGD] = {0, 1, -1, -1, -1, 6, 7, -1};   /* (GD_*: the knob it moves) */
+            if (GK[gd] >= 0)
+                koff[GK[gd]] += goff, on |= 1 << GK[gd];
+            else if (gd == GD_PITCH)
+                bend += goff * (1200.0f / 127.0f) * range, on |= MM_BEND;   /* (+-12 semitones at 100 %, as a kit's) */
+            else if (gd == GD_PAN)
+                pan += goff, on |= MM_PAN;
+            else if (gd == GD_VOL)
+                gain *= fm_clampf(1.0f + goff * (1.0f / 127.0f), 0.0f, 2.0f), on |= MM_VOL;
+        }
+        for (int k = 0; k < 8; k++)
+            if ((on | mm_on[t]) >> k & 1) {
+                const int p = midi_lfo_knob(k), lv = synth_lock_value(SY, t, p);
+                const int v = mm_cc((float)(lv >= 0 ? lv : epar[t][p]) + koff[k]);
+                if (midi_cc_sent[t][k] != v) {
+                    midi_cc_sent[t][k] = (uint8_t)v;
+                    mm_send(t, 0xB0, epar[t][midi_cc_par(k)] % NMIDI_CC, v);
+                }
+            }
+        if ((on | mm_on[t]) & MM_BEND) {
+            int b = (int)(8192.0f + bend + (bend >= 0.0f ? 0.5f : -0.5f));
+            b = b < 0 ? 0 : b > 16383 ? 16383 : b;
+            if (!(mm_on[t] & MM_BEND) || mm_bend[t] != b) {
+                mm_bend[t] = (int16_t)b;
+                mm_send(t, 0xE0, b & 127, b >> 7);
+            }
+        }
+        if ((on | mm_on[t]) & MM_VOL) {
+            const int v = mm_cc((float)epar[t][TP_VOLUME] * gain);
+            if (!(mm_on[t] & MM_VOL) || mm_cc7[t] != v)
+                mm_cc7[t] = (uint8_t)v, mm_send(t, 0xB0, 7, v);
+        }
+        if ((on | mm_on[t]) & MM_PAN) {
+            const int v = mm_cc((float)epar[t][TP_PAN] + pan);
+            if (!(mm_on[t] & MM_PAN) || mm_cc10[t] != v)
+                mm_cc10[t] = (uint8_t)v, mm_send(t, 0xB0, 10, v);
+        }
+        mm_on[t] = (uint16_t)on;
+    }
 }
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 {
@@ -2066,6 +2173,7 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
         synth_glfo_restart(SY);
     was_playing = seq.playing;
     glfo_kits();
+    midi_mods(n);
     if (n > 256u)
         n = 256u;
     PROF_DO(eng_prof_frames += n);

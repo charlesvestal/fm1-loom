@@ -470,6 +470,14 @@ typedef struct synth synth_t;         /* opaque: dsp/synth.c */
 void synth_glfo_restart(synth_t *s);              /* the shared LFO from its start (the transport started) */
 float synth_glfo_now(const synth_t *s);            /* its value now, -1..1 (the page's picture) */
 float synth_duck_now(const synth_t *s, int trk);     /* a track's pump: how far it ducks now, 0..1 (its LFO page) */
+/* a MIDI track's own LFO now (engine.c sends it as CCs, pitch bend and CC 7): its type (LT_*), destination (a knob,
+ * TP_E1..E4 / TP_X1..X4, LD_PITCH for the bend, LD_NONE), offset (knob units, +-127), vibrato (cents), gain (wobble's
+ * or the pump's, 1 = none), and its fade's seconds in and out from a note (0 none) */
+#define LD_PITCH (-2)                         /* the LFO destination "pitch" (no TP_* holds it) */
+#define LD_NONE (-1)
+typedef struct { int16_t type, dest; float off, cents, gain, lf_in, lf_out; } synth_mlfo_t;
+void synth_midi_lfo(const synth_t *s, int trk, synth_mlfo_t *o);
+static inline int midi_lfo_knob(int lx) { return lx < 4 ? TP_E1 + lx : lx < 8 ? TP_X1 + lx - 4 : LD_PITCH; }   /* (TP_LX) */
 #ifdef PLAT_HOST
 #define SYNTH_BYTES 16752             /* (the host's pointers are wider) */
 #else

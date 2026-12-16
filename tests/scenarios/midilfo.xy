@@ -1,0 +1,85 @@
+# a MIDI track's LFOs (#83): its own LFO sends a knob's CC (its value plus the LFO's), or the pitch bend; the pump
+# ducks CC 7 from the track's VOLUME; the shared LFO moves a MIDI track too (cutoff: knob 1's CC). When an LFO lets
+# go, the knob's own value goes out once
+wait 300
+projnew
+knob 3 engine midi
+knob 3 1 64
+wait 5
+# LFO opens the LFO pages on a MIDI track; page 2's control is the knobs by their CCs, then the bend
+turn ALGO 2
+expect trk 3
+tap LFO
+expect page LFO
+turn K1 1
+expect par3.ltype 1
+listen
+turn K4 1
+wait 300
+said run free
+param 3 lamt 127
+param 3 lx2 0
+turn SELECT 1
+turn K1 1
+wait 300
+said control cc 71
+turn K1 -1
+wait 300
+said control cc 74
+shot midilfo.png
+# a square on knob 1 (CC 74 at 64): out at 127 and 0
+out
+wait 3000
+expect_out USB B2 4A 7F
+expect_out USB B2 4A 00
+# off: knob 1's 64 again
+param 3 ltype 0
+out
+wait 100
+expect_out USB B2 4A 40
+# on the bend: the top and the bottom
+param 3 ltype 1
+param 3 lx 8
+out
+wait 3000
+expect_out USB E2 7F 7F
+expect_out USB E2 00 00
+param 3 ltype 0
+out
+wait 100
+expect_out USB E2 00 40
+# the pump: CC 7 at the track's VOLUME (100), ducked to 0 on track 1's kick and back
+out
+param 3 ltype 4
+param 3 lspeed 0
+param 3 lamt 127
+param 3 ldest 54
+param 3 lx 76
+wait 100
+expect_out USB B2 07 64
+hits 1 1 1 x...............
+out
+tap PLAY
+wait 300
+tap PLAY
+expect drumhits >0
+expect_out USB B2 07 00
+wait 1500
+expect_out USB B2 07 64
+param 3 ltype 0
+out
+wait 100
+expect_no_out USB B2 07 64
+# the shared LFO on T3, a square on the cutoff: knob 1's CC
+param 9 ltype 5
+param 9 ldest 0
+param 9 lx 4
+param 9 lamt 127
+out
+wait 3000
+expect_out USB B2 4A 7F
+expect_out USB B2 4A 00
+param 9 ltype 0
+out
+wait 100
+expect_out USB B2 4A 40

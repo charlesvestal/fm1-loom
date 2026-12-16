@@ -451,7 +451,6 @@ STRS_CORE = [
     ('S_NO_LANES_ON_P', 'No lanes on P'),
     ('S_NO_LANES_YET', 'NO LANES YET'),
     ('S_NO_LANE_LEFT', 'NO LANE LEFT'),
-    ('S_NO_LFO', 'NO LFO'),
     ('S_NO_MEMORY_2', 'NO MEMORY'),
     ('S_NO_MOD_PATTERN_HERE', 'No MOD pattern here'),
     ('S_NO_MOD_PATTERN_IN_THIS_SCENE', 'No MOD pattern in this scene'),

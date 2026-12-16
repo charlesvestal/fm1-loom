@@ -1218,7 +1218,6 @@ static __attribute__((noinline)) int grp_pages(int g, const uint8_t **out)
         if (is_acid(trk)) { *out = P_ACID; return 4; }
         *out = P_ENP; return 5;
     case B_LFO:
-        if (is_midi(trk)) { *out = P_ENG1; return 1; }
         if (!is_aux(trk) && proj.trk[trk].par[TP_LTYPE] == LT_OFF) return 1;
         return PAGE_BTN[g].n;
     case B_FX:
@@ -8124,10 +8123,14 @@ static void draw_lfo(void)
     }
     if (lt == LT_WAVE || lt == LT_DRIFT) {
         char t[40], num[16], unit[6], *e = s_cat(t, "to ");
-        tp_text_par(TP_LDEST, p[TP_LDEST], p, num, unit);
-        e = s_cat2(e, num, " ");
+        if (!is_midi(trk)) {                     /* (a MIDI track's: "to cc 74, free") */
+            tp_text_par(TP_LDEST, p[TP_LDEST], p, num, unit);
+            e = s_cat2(e, num, " ");
+        }
         tp_text_par(TP_LX, p[TP_LX], p, num, unit);
-        s_cat(e, num);
+        e = s_cat(e, num);
+        if (is_midi(trk) && p[TP_LDEST])
+            s_cat(e, ", free");
         ui_t(x0, y0 + hh + 3, t, FSPEC(FT_XS, AL_L, CK_DIM));
     } else if (lt)
         ui_t(x0, y0 + hh + 3, tp_info_par(TP_LTYPE, p)->names[lt], FSPEC(FT_XS, AL_L, CK_DIM));

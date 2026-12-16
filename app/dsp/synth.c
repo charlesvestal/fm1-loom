@@ -61,8 +61,6 @@ static inline float glide_to(float from, float to)
     float d = to - from;
     return d < SLEW_SNAP && d > -SLEW_SNAP ? to : from + d * BRIGHT_SLEW;
 }
-#define LD_PITCH (-2)                         /* the LFO destination "pitch" (no TP_* holds it) */
-#define LD_NONE (-1)
 /* the sample loops must be inlined into their callers (the compiler folds their constant arguments
  * away); left to itself it outlines the bigger ones, at a call with thirty spills a sub-block */
 #if defined(__GNUC__) || defined(__clang__)
@@ -104,6 +102,8 @@ static const char *const VSHAPE_N[5] = {"square", "sine", "ramp", "saw", "random
 static const char *const TSHAPE_N[5] = {"sine", "saw", "expo", "square", "blip"};
 static const char *const LDEST_N[NLD] = {"synth", "envelope", "filter", "voice", "synth free", "env free", "filter free",
                                          "voice free"};
+static const char *const MRUN_N[NLD] = {"per note", "free", "free", "free", "free", "free", "free", "free"};   /* a MIDI
+                                                  * track's LFO: TP_LDEST 0 restarts on its notes, any other runs free */
 static const char *const DUCK_N[DUCK_KICK + 1] = {"track 1", "track 2", "track 3", "track 4", "track 5", "track 6", "track 7",
                                        "track 8", "conductor", "throws", "metro", "kicks"};
 static const char *const PLAYER_N[NPL] = {"off", "arp", "strum", "hold", "random"};
@@ -4072,7 +4072,8 @@ static void lfo_retrigger(synth_t *s, int trk)
 {
     trk_t *t = &s->t[trk];
     int type = P(s, trk, TP_LTYPE);
-    if ((type != LT_WAVE && type != LT_DRIFT) || P(s, trk, TP_LDEST) >= LD_FREE)
+    if ((type != LT_WAVE && type != LT_DRIFT) ||
+        (P(s, trk, TP_ENGINE) == EG_MIDI ? P(s, trk, TP_LDEST) != 0 : P(s, trk, TP_LDEST) >= LD_FREE))
         return;
     t->lfo_ph = 0.0f;
     if (type == LT_DRIFT) {
@@ -4095,8 +4096,11 @@ void synth_note_on(synth_t *s, int trk, int note, int vel, int glide_ms, uint32_
     if (tag & MS_REL_TAG)
         goto take;
 #endif
-    if (!eg_synth(P(s, trk, TP_ENGINE)))
+    if (!eg_synth(P(s, trk, TP_ENGINE))) {
+        if (P(s, trk, TP_ENGINE) == EG_MIDI)
+            lfo_retrigger(s, trk);               /* (its LFO: engine.c sends it) */
         return;                                  /* dsp/drumline.c plays a kit's; a MIDI track's go out only */
+    }
     t = &s->t[trk];
     mode = trk_vmode(s, trk);
     lfo_retrigger(s, trk);
@@ -4532,6 +4536,18 @@ float synth_duck_now(const synth_t *s, int trk)
 {
     return s->t[trk].duck * (float)P(s, trk, TP_LAMT) * (1.0f / 127.0f);
 }
+void synth_midi_lfo(const synth_t *s, int trk, synth_mlfo_t *o)
+{
+    const trk_t *t = &s->t[trk];
+    const int k = s->nck - 1;                    /* (the block's last chunk) */
+    o->type = (int16_t)P(s, trk, TP_LTYPE);
+    o->dest = t->ldest;
+    o->off = t->loff[k];
+    o->cents = t->lpitch[k];
+    o->gain = t->lgain[k];
+    o->lf_in = t->lf_in;
+    o->lf_out = t->lf_out;
+}
 /* the shared LFO over the block's chunks (synth.h GS_*, GD_*): its offset per chunk, which voice_chunk adds to the
  * routed tracks' destination */
 static void glfo_prepare(synth_t *s)
@@ -4710,9 +4726,12 @@ void synth_prepare(synth_t *s, uint32_t n)
         t->lscale = 0.0f;
         t->lf_in = t->lf_out = 0.0f;
         if (type == LT_WAVE || type == LT_DRIFT) {
-            int d = lx < 4 ? LD_TP[P(s, i, TP_LDEST) & 3][lx] : lfo_ext(engine, P(s, i, TP_LDEST) & 3, lx - 4);
+            int d = engine == EG_MIDI ? midi_lfo_knob(lx > 8 ? 8 : lx)   /* (a MIDI track's: its knobs, the bend) */
+                    : lx < 4 ? LD_TP[P(s, i, TP_LDEST) & 3][lx] : lfo_ext(engine, P(s, i, TP_LDEST) & 3, lx - 4);
             t->ldest = (int16_t)d;
-            if (d >= 0) {
+            if (engine == EG_MIDI) {
+                t->lscale = 1.0f;                /* (0..127: as a CC) */
+            } else if (d >= 0) {
                 const tp_info_t *in = tp_info(d, engine);
                 lfo_x[i][0] = (uint8_t)(lx >= 4);
                 lfo_x[i][1] = in->lo;
@@ -6711,6 +6730,20 @@ static const tp_info_t *lparam_amp(const uint8_t *par, int e)
     amp_p.hi = 8;
     return &amp_p;
 }
+/* a MIDI track's LFO control (TP_LX): its eight knobs by their CCs ("cc 74"), then the pitch bend */
+static const tp_info_t MIDI_RUN = {"run", 0, 1, 0, PK_NAMES, MRUN_N};
+static const char *mid_names[9];
+static tp_info_t mid_p;
+static const tp_info_t *lparam_midi(const uint8_t *par)
+{
+    for (int k = 0; k < 8; k++)
+        mid_names[k] = midi_cc_name(par[midi_cc_par(k)] % NMIDI_CC);
+    mid_names[8] = "bend";
+    mid_p = LFO_PARAM_AMP;
+    mid_p.names = mid_names;
+    mid_p.hi = 8;
+    return &mid_p;
+}
 static const tp_info_t *lparam_of(int e)
 {
     int n = 0, p;
@@ -6939,9 +6972,13 @@ const tp_info_t *tp_info_par(int p, const uint8_t *par)
     case TP_LSPEED: return lt == LT_OFF ? &NONE_P : lt == LT_PUMP ? &LFO_SPEED_DUCK : &FIXED[p];
     case TP_LAMT: return &LFO_AMT[lt];
     case TP_LDEST:
+        if (engine == EG_MIDI && (lt == LT_WAVE || lt == LT_DRIFT))
+            return &MIDI_RUN;
         return lt == LT_WAVE || lt == LT_DRIFT ? &FIXED[p] : lt == LT_WOBBLE ? &LFO_DEST_TREM
                : lt == LT_PUMP ? &LFO_DEST_DUCK : &NONE_P;
     case TP_LX:
+        if (engine == EG_MIDI && (lt == LT_WAVE || lt == LT_DRIFT))
+            return lparam_midi(par);
         if (lt == LT_WAVE || lt == LT_DRIFT) {
             switch (par[TP_LDEST] & 3) {
             case LD_SYNTH: return lparam_of(engine < NENGINE ? engine : EG_KNIT);

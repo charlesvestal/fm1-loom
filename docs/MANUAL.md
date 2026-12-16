@@ -1129,7 +1129,17 @@ channel, set by MIDI CHANNEL on its **SEL** list. They go out whether or not the
 
 It has eight knobs, four on the Engine page and four more on Engine 2. To reach Engine 2, press **EDIT** and turn **SELECT**. Each knob sends a CC on the track's channel whenever it moves, whether you turn it, a step's lock moves it, or recorded motion plays it back. The picture shows all eight as bars, with the current page's four bright and each one's CC number under it. To change which CC a knob sends, press **SEL** and set KNOB 1 CC to KNOB 8 CC (0 to 119). They start as 74, 71, 73 and 72, which are cutoff, resonance, attack and release on most synths. The next four are 1, 75, 91 and 93: mod wheel, decay, reverb and chorus.
 
-A MIDI track has no envelope, filter, LFO, inserts or sends, so **ENV** and **LFO** take you to its knobs. **FX** shows only Throws. The Notes page keeps its glide, voice mode and octave. RANDOMIZE SOUND sets the eight knobs at random and leaves their CC numbers alone. The Mix page's mutes turn off sound, so they leave a MIDI track's notes alone, and to mute a MIDI track, you use Arrange. CC 9 on the track's channel still mutes it, but other CCs coming in on its channel do nothing. That way, a synth that echoes CCs back can't change the CC numbers.
+A MIDI track has no envelope, filter, inserts or sends, so **ENV** takes you to its knobs. **FX** shows only Throws. The Notes page keeps its glide, voice mode and octave. RANDOMIZE SOUND sets the eight knobs at random and leaves their CC numbers alone. The Mix page's mutes turn off sound, so they leave a MIDI track's notes alone, and to mute a MIDI track, you use Arrange. CC 9 on the track's channel still mutes it, but other CCs coming in on its channel do nothing. That way, a synth that echoes CCs back can't change the CC numbers.
+
+A MIDI track has an LFO, and **LFO** opens it as on any track. Use it to sweep the outside synth's filter or add vibrato from LOOM-8:
+
+- A wave or a drift moves one knob's CC or the pitch bend. Choose which with **control** on LFO page 2, such as "cc 74" or "bend". The knob's own value, or a step's lock, is where the LFO moves from. **run** on page 1 sets whether the LFO starts again on each note or runs free.
+- A wobble sends vibrato as pitch bend and tremolo as CC 7.
+- A pump ducks CC 7, starting from the track's VOLUME on the Notes page.
+
+The shared LFO moves a MIDI track too. Cutoff and resonance move knobs 1 and 2, and the FX I and FX II sends move knobs 7 and 8, so they reach CCs 74, 71, 91 and 93 until you change those knobs' CCs. Pitch sends pitch bend, pan sends CC 10 and volume and pump send CC 7. "insert 1" does nothing on a MIDI track.
+
+Pitch bend assumes the outside synth's bend range is the track's BEND on the Notes page, so set them the same. The CCs go out only while they change, at most every 6 ms. When you turn an LFO off, each control it moved goes back to its own value.
 
 ### The synth pages
 
