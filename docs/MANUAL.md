@@ -1156,7 +1156,7 @@ Turn the rate knob left for synced rates, from 2/1 to 1/64, or right to run it f
 - synth: the engine's four knobs, then the engine's other knobs that a mod envelope can move. On knit, that's osc 2's interval, level and fine tune, the sub, the noise, and sync's sweep and cross. On rayon, it includes the FM depth and feedback.
 - envelope: attack, decay, sustain, release
 - filter: cutoff, resonance, envelope, key tracking, low cut
-- voice: volume, pitch, pan, insert 1 (Insert 1's first knob)
+- voice: volume, pitch, pan, then the inserts' knobs: Insert 1's three and Insert 2's three, named by their effect, such as "ins2 time" for a delay on Insert 2
 
 A target marked "free", such as "filter free", keeps running instead of restarting on each note.
 
@@ -1232,7 +1232,7 @@ Each track has two inserts, one after the other, after its filter and before its
 
 The page shows the effect's name, what it does and where it sits, with a picture of what it does to the sound: the curve a sample goes through (the faint line is the sound without it), the delay's repeats, the reverb's rings or the phaser's notches. Use **KNOB 1** to **3** for the effect's settings and **KNOB 4** for the mix, and at mix 0 the insert is off. Turn **PRESETS** to step to the next effect. The **SEL** list has every effect in its groups, then the effect's extras, and you press **SEL** on an effect to use it. The hint at the bottom says what the extras are, such as "SEL type, damp" on a reverb.
 
-You can lock the knobs on a step like any knob: hold the step and press **FX**. To move Insert 1's first knob with the track's LFO, set its **control** knob on LFO page 2 to "insert 1". To move it with the shared LFO, set the shared LFO's destination to "insert 1". Each factory preset carries its inserts, so a preset is a whole sound, and COPY SOUND carries them too.
+You can lock the knobs on a step like any knob: hold the step and press **FX**. To move an insert's knob with the track's LFO, set the LFO to voice and its **control** knob on LFO page 2 to that knob, such as "ins1 depth". To move it with the shared LFO, set the shared LFO's destination to "insert 1". Each factory preset carries its inserts, so a preset is a whole sound, and COPY SOUND carries them too.
 
 ### FX I and FX II
 

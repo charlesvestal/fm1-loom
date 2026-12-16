@@ -6683,6 +6683,33 @@ static void eknob_init(void)
     }
     eknob_ready = 1;
 }
+/* the voice controls (LD_AMP): volume, pitch, pan, then the inserts' knobs by their effects' names ("ins1 time"; #61),
+ * at fixed places (insert 1's three, insert 2's three) whatever the effects are */
+static char amp_nm[6][14] SY_SPARE;
+static const char *amp_names[9] SY_SPARE;
+static tp_info_t amp_p SY_SPARE;
+static const tp_info_t *lparam_amp(const uint8_t *par, int e)
+{
+    if (e == EG_DRUMLINE || e == EG_MIDI)
+        return &LFO_PARAM_AMP;
+    for (int i = 0; i < 3; i++)
+        amp_names[i] = AMPP_N[i];
+    for (int j = 0; j < 6; j++) {
+        const int ef = par[j < 3 ? TP_S1TYPE : TP_ITYPE] % NEF;
+        const char *kn = ef ? efx_knob_name(ef, j % 3) : "-";
+        char *o = amp_nm[j];
+        int n = 0;
+        o[n++] = 'i', o[n++] = 'n', o[n++] = 's', o[n++] = (char)('1' + j / 3), o[n++] = ' ';
+        for (int c = 0; kn && kn[c] && n < 13; c++)
+            o[n++] = kn[c];
+        o[n] = 0;
+        amp_names[3 + j] = o;
+    }
+    amp_p = LFO_PARAM_AMP;
+    amp_p.names = amp_names;
+    amp_p.hi = 8;
+    return &amp_p;
+}
 static const tp_info_t *lparam_of(int e)
 {
     int n = 0, p;
@@ -6818,6 +6845,10 @@ _Static_assert(sizeof ME_TARGET / sizeof ME_TARGET[0] == NME_TARGET, "ME_P's tar
  * that order; the filter's, the low cut (the 303's fourth already). The n-th: its TP_*, LD_NONE past the last */
 static int lfo_ext(int engine, int mod, int n)
 {
+    static const int16_t AX[5] = {TP_CTONE, TP_S1K3, TP_I1, TP_I2, TP_I3};   /* (voice: insert 1's knobs 2 and 3, insert
+                                                  * 2's three, after insert 1's first: #61) */
+    if (mod == LD_AMP)
+        return engine != EG_DRUMLINE && engine != EG_MIDI && n >= 0 && n < 5 ? AX[n] : LD_NONE;
     if (mod == LD_FILTER)
         return n || engine == EG_ACID ? LD_NONE : TP_HPF;
     if (mod == LD_SYNTH)
@@ -6915,7 +6946,7 @@ const tp_info_t *tp_info_par(int p, const uint8_t *par)
             case LD_SYNTH: return lparam_of(engine < NENGINE ? engine : EG_KNIT);
             case LD_ENV: return engine == EG_ACID ? &LFO_PARAM_ACIDE : &LFO_PARAM_ENV;
             case LD_FILTER: return engine == EG_ACID ? &LFO_PARAM_ACID : &LFO_PARAM_FLT;
-            default: return &LFO_PARAM_AMP;
+            default: return lparam_amp(par, engine);
             }
         }
         return lt == LT_WOBBLE ? &LFO_X_TREM : lt == LT_PUMP ? &LFO_X_DUCK : &NONE_P;
