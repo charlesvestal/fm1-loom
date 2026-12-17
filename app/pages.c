@@ -2454,9 +2454,15 @@ static void comp_knobs(knob_t *k)
     char t[16];
     hit_view(sel_trk(), step_shown(ui.held_first), &h);
     for (int i = 0; i < 2; i++) {
-        const uint8_t c = i ? h.comp2 : h.comp, v = i ? h.cval2 : h.cval;
+        const uint8_t c = (uint8_t)SC_OF(i ? h.comp2 : h.comp), v = i ? h.cval2 : h.cval, tc = (uint8_t)TC_OF(i ? h.comp2 : h.comp);
         kv0(&k[i * 2], i ? "TRICK 2" : "TRICK 1", c ? bpe_str(COMP_NAME_OFF[c % NSC], t) : "-");
-        kv0(&k[i * 2 + 1], "VALUE", c ? comp_val_text(c, v, t) : "-");
+        if (ui.trickpg == 2) {                       /* its chance (#75): as a step's */
+            static char ct[2][16];
+            ct[i][0] = 0;
+            cond_text(tc ? pats.tcond[tc - 1] : 0, ct[i]);
+            kv0(&k[i * 2 + 1], "CHANCE", c ? ct[i] : "-");
+        } else
+            kv0(&k[i * 2 + 1], "VALUE", c ? comp_val_text(c, v, t) : "-");
     }
 }
 /* the lock editor: a step held + EDIT / ENV / FX / LFO: that page's four, with the lock's value ("-": none) */
@@ -3180,8 +3186,9 @@ static void page_tag(char *t)
                 e = s_cat2(e, ">", DL_SOUND_NAME[ui.dsound % DL_NSOUND]);   /* the key the locks reach (its
                                                       * sends too: on a step with two sounds, PRESETS picks) */
             s_cat2(e, ">", page_name_of(lp, sel_trk()));
-        } else if (ui.trickpg && !is_drum(sel_trk())) {
-            s_cat2(t + s_len(t), ">", "Tricks");      /* (the first of a held step's ARP pages, the dots after) */
+        } else if (ui.trickpg && (!is_drum(sel_trk()) || ui.trickpg == 2)) {
+            s_cat2(t + s_len(t), ">", ui.trickpg == 2 ? "Chances" : "Tricks");   /* (the first of a held step's ARP pages,
+                                                      * the dots after) */
         } else if (step_held() && hit_edits(sel_trk(), step_shown(ui.held_first)))   /* a kit: the sound its knobs
                                                   * reach (the step: the page's title) */
             s_cat2(t + s_len(t), ">", DL_SOUND_NAME[ui.dsound % DL_NSOUND]);
@@ -3228,10 +3235,11 @@ static void pages_now(int *n, int *d)
     else if (step_held())
         *n = 2, *d = ui.held_pg;
     if (ui.trickpg || rec_settings())
-        *n = 1, *d = 0;
+        *n = ui.trickpg && !rec_settings() ? 2 : 1, *d = ui.trickpg == 2;   /* (tricks, their chances) */
     if ((ui.trickpg || pl_lock_page()) && !is_drum(sel_trk()) && !rec_settings()) {   /* a held step's ARP: its tricks,
-                                                  * then its Players pages with knobs for its player (ui.c's ring) */
-        *n = 1, *d = 0;
+                                                  * their chances, then its Players pages with knobs for its player
+                                                  * (ui.c's ring) */
+        *n = 2, *d = ui.trickpg == 2;
         for (int pg = P_PLAYERS; pg <= P_PLAYERS3; pg++)
             if (tp_page_param(pg, 0, sel_trk()) >= 0) {
                 if (ui.lockpg == pg + 1)
@@ -3424,8 +3432,10 @@ static int page_footer_str(int trk)
             return (int)S_ALGO_CHOOSE_ANOTHER_TRACK;
         if (ui.lockpg)
             return (int)S_KNOBS_LOCK_SELECT_PAGE_SEL_HOLD_AND_TURN;
+        if (ui.trickpg == 2)
+            return (int)S_KNOB_2_4_EACH_TRICK_S_CHANCE_SELECT_PAGE;
         if (ui.trickpg)
-            return (int)(is_drum(sel_trk()) ? S_KNOB_1_3_TRICK_KNOB_2_4_VALUE : S_KNOB_1_3_TRICK_KNOB_2_4_VALUE_SELECT_PLAYER);
+            return (int)(is_drum(sel_trk()) ? S_KNOB_1_3_TRICK_KNOB_2_4_VALUE_SELECT_CHANCE : S_KNOB_1_3_TRICK_KNOB_2_4_VALUE_SELECT_PLAYER);
         if (ui.chordmode && ui.page == P_STEPS)
             return ui.chord_pool ? (int)S_KEYS_CHOOSE_NOTES_SEQ_EXIT : (int)S_KEYS_CHOOSE_CHORD_SEQ_EXIT;
         if (ui.len_key && (ui.held >> (ui.len_key - 1) & 1u))
@@ -5694,9 +5704,9 @@ static __attribute__((noinline)) void draw_steps_as(void)
             char g[4] = {0};
             char *e = g;
             if (hm.comp)
-                e = s_cat(e, COMP_GLYPH[hm.comp % NSC]);
+                e = s_cat(e, COMP_GLYPH[SC_OF(hm.comp) % NSC]);
             if (hm.comp2)
-                s_cat(e, COMP_GLYPH[hm.comp2 % NSC]);
+                s_cat(e, COMP_GLYPH[SC_OF(hm.comp2) % NSC]);
             ui_t(x + ST_CW - 6, y + ST_MK, g, FSPEC(FT_XS, AL_R, fg));
         }
         if (hm.cond) {                              /* a small percent sign (5 x 7): the font's is too wide beside two

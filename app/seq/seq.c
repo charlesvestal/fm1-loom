@@ -1345,10 +1345,14 @@ static int skip_plays(seq_t *s, int t, int v)
  * applied here (SC_SKIP_COMP gates the other component), their own verdicts come back as flags */
 static void resolve_set(seq_t *s, int t, int c0, int v0, int c1, int v1, uint8_t *act, int *trig_ok, int *lock_ok)
 {
-    int k, c[2] = {c0, c1}, v[2] = {v0, v1}, other_ok[2] = {1, 1};
+    int k, c[2] = {(int)SC_OF(c0), (int)SC_OF(c1)}, v[2] = {v0, v1}, other_ok[2] = {1, 1};
+    const int tc[2] = {(int)TC_OF(c0), (int)TC_OF(c1)};
     *trig_ok = *lock_ok = 1;
     for (k = 0; k < NSC; k++)
         act[k] = 0;
+    for (k = 0; k < 2; k++)                      /* (a trick's own chance, #75: not this pass, as if it were none) */
+        if (tc[k] && c[k] && !cond_plays(s, t, s->P->tcond[tc[k] - 1]))
+            c[k] = SC_NONE;
     for (k = 0; k < 2; k++) {
         if (c[k] == SC_SKIP)
             *trig_ok &= skip_plays(s, t, v[k]);

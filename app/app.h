@@ -265,7 +265,9 @@ void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, i
 #define DEBUG_BUILD (APP_VERSION[0] == 'D' && APP_VERSION[1] == 'E' && APP_VERSION[2] == 'V' && \
                      (!APP_VERSION[3] || APP_VERSION[3] == 'T'))   /* DEV, or the load test's DEVTEST */
 #define PROJ_MAGIC 0x384D4F4Cu          /* "LOM8" (was "XXY1": XY-1's projects start fresh) */
-#define PROJ_FORMAT 39u                 /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
+#define PROJ_FORMAT 40u                 /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
+                                         * 40: the tricks' chances (patterns_t tcond, comp's top bits: pattern.h TC_OF;
+                                         *     older: every trick always);
                                          * 39: each drum's filter envelope (synth.h TP_DFE0: 22 values a track; older: as
                                          *     its amp envelope);
                                          * 38: the arp's gate (TP_AP1 6..127, 5..100 % of its period; older: short /

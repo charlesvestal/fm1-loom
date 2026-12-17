@@ -16,7 +16,7 @@ key w8 down
 wait 30
 tap ARP
 wait 30
-turn SELECT 1
+turn SELECT 2
 wait 60
 shot arp_lock_page.png
 turn K1 1

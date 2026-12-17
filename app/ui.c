@@ -1197,6 +1197,49 @@ static int jump_turn(int v, int d, int len)
  * SC_*), KNOB 2 / 4 its value (0..8 = 1..9, 9 = random; the skips: their cycle 1..9 or random, in each of their
  * three modes). The interrupt reads comp then cval as two bytes: the kind goes off before its value changes and on
  * after, so it never pairs a kind with another's value */
+/* a chance turned by e: always, 1..99 %, the A:B cycles, FILL, LAST, NOT FILL (a held step's KNOB 3, a trick's chance) */
+static int cond_step(int c, int e)
+{
+    c = c < COND_AB ? c + e : COND_AB + clampi(c - COND_AB + e, -1, COND_END - COND_AB);
+    if (c < 0)
+        c = 0;
+    if (c >= 100 && c < COND_AB)
+        c = COND_AB;
+    if (c == COND_AB - 1 && e < 0)
+        c = 99;
+    return c >= COND_END ? COND_END - 1 : c;
+}
+/* a trick's chance c as an entry of the project's (pats.tcond, #75): 0 always, 1..NTCOND the entry holding c (a free
+ * one taken, the ones no trick points at freed first when none is free), -1 none left */
+static int tc_index(int c)
+{
+    if (!c)
+        return 0;
+    for (int i = 0; i < NTCOND; i++)
+        if (pats.tcond[i] == c)
+            return i + 1;
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 0; i < NTCOND; i++)
+            if (!pats.tcond[i]) {
+                pats.tcond[i] = (uint8_t)c;
+                return i + 1;
+            }
+        uint32_t used = 0;
+        hits_gc();                               /* (the kits' settings no lane points at: theirs go first) */
+        if (undo.valid && undo.kind == U_PAT)    /* (undoing brings these back) */
+            for (int k = 0; k < PAGE_STEPS; k++)
+                used |= 1u << TC_OF(undo.u.p.st[k].comp) | 1u << TC_OF(undo.u.p.st[k].comp2);
+        for (int p = 0; p < NPAGE; p++)
+            for (int s = 0; s < PAGE_STEPS; s++)
+                used |= 1u << TC_OF(pats.page[p].st[s].comp) | 1u << TC_OF(pats.page[p].st[s].comp2);
+        for (int h = 0; h < NHIT; h++)
+            used |= 1u << TC_OF(pats.hit[h].comp) | 1u << TC_OF(pats.hit[h].comp2);
+        for (int i = 0; i < NTCOND; i++)
+            if (!(used >> (i + 1) & 1u))
+                pats.tcond[i] = 0;
+    }
+    return -1;
+}
 static void hit_said(int r)                      /* hit_put's refusal, said */
 {
     if (r == HIT_NO_LANE)
@@ -1222,30 +1265,43 @@ static void trick_knob(int k, int32_t e)
                 hit_get(trk, cur_pat(trk), sh, ui.dsound % NDRUM, &h);
             kind = mine ? (k < 2 ? &h.comp : &h.comp2) : k < 2 ? &st->comp : &st->comp2;
             val = mine ? (k < 2 ? &h.cval : &h.cval2) : k < 2 ? &st->cval : &st->cval2;
-            c = *kind;
-            if (!(k & 1)) {
+            c = (int)SC_OF(*kind);
+            const uint8_t tc = (uint8_t)(*kind & ~31u);   /* (its chance stays with it: none, none) */
+            if (ui.trickpg == 2) {               /* the chance page: KNOB 2 / 4 the trick's chance, as a step's */
+                if (!(k & 1) || !c)
+                    continue;
+                const int now = TC_OF(*kind) ? pats.tcond[TC_OF(*kind) - 1] : 0, nc = cond_step(now, d);
+                if (nc == now)
+                    continue;
+                const int ix = tc_index(nc);
+                if (ix < 0) {
+                    say_no_bb(S_NO_ROOM, S_7_TRICK_CHANCES_IN_USE);
+                    continue;
+                }
+                *kind = (uint8_t)(c | ix << 5);
+            } else if (!(k & 1)) {
                 int n = clampi(c + d, SC_NONE, NSC - 1);
                 if (n == c)
                     continue;
                 *kind = SC_NONE;
                 *val = n ? SC_DEFAULT[n] : 0;
-                *kind = (uint8_t)n;
+                *kind = (uint8_t)(n ? n | tc : SC_NONE);
             } else if (sc_is_skip(c)) {         /* the cycle and its mode as one turn: 1..9, random, in each mode */
                 int pos = clampi((int)SK_MODE(*val) * 10 + (int)SK_N(*val) + d, 0, 29);
                 uint8_t v = SK_VAL((uint32_t)(pos % 10), (uint32_t)(pos / 10));
                 *kind = SC_NONE;
                 *val = v;
-                *kind = (uint8_t)c;
+                *kind = (uint8_t)(c | tc);
             } else if (c == SC_JUMP) {           /* the beats the pattern has (to 1, 5 ..), then the moves */
                 int v = jump_turn(*val, d, tp_len(tpat(trk)));
                 *kind = SC_NONE;
                 *val = (uint8_t)v;
-                *kind = (uint8_t)c;
+                *kind = (uint8_t)(c | tc);
             } else if (c) {
                 uint8_t v = (uint8_t)clampi(*val + d, 0, 9);
                 *kind = SC_NONE;
                 *val = v;
-                *kind = (uint8_t)c;
+                *kind = (uint8_t)(c | tc);
             } else
                 continue;
             if (mine && r == HIT_OK)
@@ -1350,16 +1406,7 @@ static void step_knob(int k, int32_t e)          /* k 4: its nudge (its second p
                     continue;
                 if (mine)
                     hit_get(trk, cur_pat(trk), sh, ui.dsound % NDRUM, &h);
-                c = mine ? h.cond : st->cond;
-                c = c < COND_AB ? c + (int)e : COND_AB + clampi(c - COND_AB + (int)e, -1, COND_END - COND_AB);
-                if (c < 0)
-                    c = 0;
-                if (c >= 100 && c < COND_AB)
-                    c = COND_AB;
-                if (c == COND_AB - 1 && e < 0)
-                    c = 99;
-                if (c >= COND_END)
-                    c = COND_END - 1;
+                c = cond_step(mine ? h.cond : st->cond, (int)e);
                 if (!mine)
                     st->cond = (uint8_t)c;
                 else if (r == HIT_OK) {
@@ -6420,21 +6467,22 @@ static void input(void)
         ui.act_t = plat_ms();
     if (ui.ask)
         return;
-    if ((e = ev[EN_SELECT]) != 0 && !lst.open && !is_drum(sel_trk()) &&
-        (ui.trickpg || pl_lock_page())) {        /* held steps' ARP: tricks, then the steps' Players pages (locks: the
-                                                  * player and its knobs), the ones with knobs for the step's player */
-        static const uint8_t RING[4] = {0, P_PLAYERS + 1, P_PLAYERS2 + 1, P_PLAYERS3 + 1};
-        int i = ui.trickpg ? 0 : ui.lockpg - 1 - P_PLAYERS + 1;
-        for (int n = 0; n < 4; n++) {
-            i = ((i + (e > 0 ? 1 : -1)) % 4 + 4) % 4;
-            if (!i)
+    if ((e = ev[EN_SELECT]) != 0 && !lst.open && (ui.trickpg || (pl_lock_page() && !is_drum(sel_trk())))) {
+        /* held steps' ARP: tricks, their chances, then the steps' Players pages (locks: the player and its knobs), the
+         * ones with knobs for the step's player; a kit's: tricks and chances */
+        static const uint8_t RING[5] = {0, 0, P_PLAYERS + 1, P_PLAYERS2 + 1, P_PLAYERS3 + 1};
+        const int nr = is_drum(sel_trk()) ? 2 : 5;
+        int i = ui.trickpg ? ui.trickpg - 1 : ui.lockpg - 1 - P_PLAYERS + 2;
+        for (int n = 0; n < nr; n++) {
+            i = ((i + (e > 0 ? 1 : -1)) % nr + nr) % nr;
+            if (i < 2)
                 break;
             ui.lockpg = RING[i];                 /* (pl_type: the step's player decides which have knobs) */
             if (tp_page_param(RING[i] - 1, 0, sel_trk()) >= 0)
                 break;
         }
         ui.lockpg = RING[i];
-        ui.trickpg = (uint8_t)!i;
+        ui.trickpg = (uint8_t)(i < 2 ? i + 1 : 0);
         ui.touched = -1;
         e = 0;
     }

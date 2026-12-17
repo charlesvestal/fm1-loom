@@ -37,6 +37,11 @@ enum { SC_NONE, SC_PULSE, SC_HOLD, SC_MULTIPLY, SC_VELOCITY, SC_RAMP_UP, SC_RAMP
        SC_PORTAMENTO, SC_BEND, SC_TONALITY, SC_JUMP, SC_SKIP_LOCK, SC_SKIP_COMP, SC_SKIP, SC_FLAM, NSC };
 static inline int sc_is_skip(int c) { return c >= SC_SKIP_LOCK && c <= SC_SKIP; }   /* (the flam is after them) */
 #define SC_RANDOM_VAL 9
+/* a trick's chance (#75): comp's and comp2's top three bits, 1..NTCOND one of the project's trick conditions (patterns_t
+ * tcond: a step's COND_* each, any number of tricks sharing one), 0 always; the trick itself is SC_OF */
+#define SC_OF(c) ((unsigned)(c) & 31u)
+#define TC_OF(c) ((unsigned)(c) >> 5)
+#define NTCOND 7
 #define JUMP_LAST 69                       /* SC_JUMP's values run 0..69 (see below) */
 extern const uint8_t SC_DEFAULT[NSC];      /* pulse 3 (= 4), hold 3, multiply 1, velocity 4, ramps 3, random 3,
                                             * portamento 3, bend 0, tonality 3, jump 3, skips 1, flam 3 (0-based
@@ -351,6 +356,8 @@ typedef struct {
     hit_t hit[NHIT];                  /* the kits' hit settings (format 18 on; an older store: none) */
     modpat_t mod[NPATT];              /* the MOD track's patterns (format 32 on; an older store: empty, 16 steps) */
     uint8_t scene_mod[NSCENE];        /* each scene's MOD pattern + 1, 0 none ("-": a new scene's) */
+    uint8_t tcond[NTCOND + 1];        /* the tricks' conditions (TC_OF: entry i + 1), 0 free (format 40 on; an older store:
+                                       * none, every trick always); the last unused */
 } patterns_t;
 /* a track pattern's steps, only ever through these. pat_st reads step i of tp (one of P's patterns): a quarter with
  * no page reads as empty steps (STEP_NONE). pat_stw is for writing it: a quarter with no page takes a free one

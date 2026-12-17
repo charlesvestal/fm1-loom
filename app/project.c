@@ -38,6 +38,8 @@ uint8_t proj_slot;
 #define STREAM_HDR 16u                  /* in the first object: format, raw length, raw CRC, packed length */
 #define STREAM_CAP ((uint32_t)NSTREAM * (PLAT_STORE_MAX - 4u) - (STREAM_HDR - 4u))
 #define RAW_LEN sizeof(patterns_t)
+/* formats 32..39: the store without the tricks' conditions (pats.tcond, last: none then) */
+#define RAW_LEN39 ((uint32_t)offsetof(patterns_t, tcond))
 /* formats 18..31: the store without the MOD track (pats.mod, pats.scene_mod, last: an empty MOD track then) */
 #define RAW_LEN31 ((uint32_t)offsetof(patterns_t, mod))
 /* formats 12..17: without the kits' hit settings too (pats.hit, before them: none then) */
@@ -63,7 +65,8 @@ static uint8_t migrated = 0xFF;                   /* the slot loaded from an old
                                                    * beside the old format's patterns */
 #define FORMAT_OK(f) ((f) >= 10u && (f) <= PROJ_FORMAT)   /* the formats a slot loads (migrate_old, before 13 glfo_defaults) */
 typedef char raw_fits[(RAW_LEN < 0x100000u) ? 1 : -1];
-typedef char mod_last[(RAW_LEN31 + sizeof pats.mod + sizeof pats.scene_mod == RAW_LEN &&
+typedef char mod_last[(RAW_LEN31 + sizeof pats.mod + sizeof pats.scene_mod == RAW_LEN39 &&
+                       RAW_LEN39 + sizeof pats.tcond == RAW_LEN &&
                        offsetof(patterns_t, hit) + sizeof pats.hit == RAW_LEN31) ? 1 : -1];   /* (the MOD track after the
                                                    * hits, nothing between: an older store is its prefix) */   /* (lz.c packs up to 16 MB; the header's length is a u32) */
 /* the settings object (format 15 on): the settings before the tracks as they are (SET_HDR), the packed tracks' length,
@@ -653,9 +656,9 @@ static void patterns_clamp(void)
                 step_t *s = pat_stw(&pats, tp, k);
                 if (t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_DRUMLINE)
                     kit_set(s, kit_mask(s));              /* a kit step: its sounds' bits only */
-                if (s->comp >= NSC)
+                if (SC_OF(s->comp) >= NSC || !SC_OF(s->comp))
                     s->comp = SC_NONE;
-                if (s->comp2 >= NSC)
+                if (SC_OF(s->comp2) >= NSC || !SC_OF(s->comp2))
                     s->comp2 = SC_NONE;
                 if (s->cond >= COND_END)
                     s->cond = 0;
@@ -701,13 +704,16 @@ static void patterns_clamp(void)
     }
     for (k = 0; k < NHIT; k++) {
         hit_t *h = &pats.hit[k];
-        if (h->comp >= NSC)
+        if (SC_OF(h->comp) >= NSC || !SC_OF(h->comp))
             h->comp = SC_NONE;
-        if (h->comp2 >= NSC)
+        if (SC_OF(h->comp2) >= NSC || !SC_OF(h->comp2))
             h->comp2 = SC_NONE;
         if (h->cond >= COND_END)
             h->cond = 0;
     }
+    for (k = 0; k < NTCOND + 1; k++)              /* (the tricks' conditions: as a step's) */
+        if (pats.tcond[k] >= COND_END || k == NTCOND)
+            pats.tcond[k] = 0;
     for (k = 0; k < NSCENE; k++) {
         scene_t *sc = &pats.scene[k];
         for (t = 0; t < NSEQT; t++)
@@ -998,19 +1004,26 @@ static int load_stream(int n, uint32_t prev)
     st_in_t s = {0, n, STREAM_HDR, plen, prev};
     lz_src_t src = {st_get, &s};
     uint32_t then = len + PAT_GROW;                /* (a store of before format 37: its length now) */
-    if (n < (int)STREAM_HDR || (len != RAW_LEN && then != RAW_LEN && then != RAW_LEN31 && then != RAW_LEN17 &&
+    if (n < (int)STREAM_HDR || (len != RAW_LEN && len != RAW_LEN39 && then != RAW_LEN39 && then != RAW_LEN31 && then != RAW_LEN17 &&
                                 then != RAW_LEN10 && then != RAW_LEN11) || plen > STREAM_CAP)
         return -1;                                /* (its own length says its format: settings saved alone, as
                                                    * this format's, before a power cut beside format 10's patterns) */
     stored_known[stream_obj[0]] = !(prev & 1u);
     stored_hash[stream_obj[0]] = hash_of(io_buf, (uint32_t)n);
+    if (len != RAW_LEN)                           /* (an older store: no tricks' conditions, every trick always) */
+        memset(pats.tcond, 0, sizeof pats.tcond);
     if (lz_decompress(&src, raw, len) || crc32_of(raw, len) != crc)
         return -1;
-    if (len != RAW_LEN) {                         /* (before format 37: to pages) */
+    if (len != RAW_LEN && len != RAW_LEN39) {     /* (before format 37: to pages) */
         pages_from_old(len);
         len = then;
         if (load_format > 36u)
             load_format = 36u;
+    }
+    if (len == RAW_LEN39) {                       /* (formats 32..39: all but the tricks' conditions) */
+        len = RAW_LEN;
+        if (load_format > 39u)
+            load_format = 39u;
     }
     if (len != RAW_LEN)                           /* (an older store: no MOD track) */
         modpats_init(&pats);
