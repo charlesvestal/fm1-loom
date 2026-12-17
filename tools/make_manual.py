@@ -5,11 +5,15 @@
   tools/make_manual.py docs/MANUAL.md OUT.html [--fragment]
 
 A small Markdown subset is enough for the manual: headings, paragraphs, bullet and numbered lists, tables,
-bold, code, links. --fragment leaves out the document skeleton (an artifact viewer adds its own)."""
+bold, code, links, and the drawings of tools/manual_art.py. --fragment leaves out the document skeleton (an artifact
+viewer adds its own)."""
 import html
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import manual_art  # noqa: E402
 
 STYLE = """
 <style>
@@ -44,6 +48,19 @@ ul { padding-left: 20px; }
 .toc li { max-width: none; }
 .toc a { color: var(--dim); text-decoration: none; font-size: 14px; }
 .toc a:hover { color: var(--red); }
+/* the contents beside the text on a wide screen: every chapter, and the sections of the one being read */
+.side { display: none; }
+@media (min-width: 1120px) {
+  .page { display: grid; grid-template-columns: 220px minmax(0, 720px); gap: 48px; justify-content: center; }
+  .page main { margin: 0; } .page .toc { display: none; }
+  .side { display: block; position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow-y: auto;
+          font-size: 14px; line-height: 1.35; padding-top: 8px; }
+  .side ol { list-style: none; margin: 0; padding: 0; } .side li { max-width: none; }
+  .side a { display: block; padding: 3px 0 3px 10px; color: var(--dim); text-decoration: none; border-left: 2px solid transparent; }
+  .side a:hover { color: var(--ink); } .side ol ol { display: none; padding-left: 12px; }
+  .side .now > a { color: var(--ink); font-weight: 600; border-left-color: var(--red); } .side .now > ol { display: block; }
+}
+h2, h3 { scroll-margin-top: 12px; }
 .lede { color: var(--dim); font-size: 17px; }
 .rec { color: var(--red); }
 .shots { display: flex; flex-wrap: wrap; gap: 14px 12px; margin: 14px 0 22px; }
@@ -53,8 +70,10 @@ figure img { display: block; width: 100%; height: auto; border-radius: 6px; back
 figcaption { margin-top: 6px; font-size: 13px; line-height: 1.3; color: var(--dim); }
 .video { aspect-ratio: 16 / 9; margin: 12px 0 20px; border-radius: 8px; overflow: hidden; background: #000; }
 .video iframe { width: 100%; height: 100%; border: 0; display: block; }
-.hint { display: block; width: 110px; height: auto; margin-top: 8px; }
-.hints td { padding-block: 12px 14px; } .hints td + td { vertical-align: middle; }
+.nb { white-space: nowrap; }
+.hint { display: block; flex: none; width: 110px; height: auto; }
+.hints td { vertical-align: middle; } .hints .how { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; }
+@media (max-width: 640px) { .hints .how { display: block; } .hint { margin-top: 8px; } }
 .rolls td:last-child { min-width: 150px; }
 .roll { display: block; width: 132px; max-width: 100%; height: auto; margin: 8px 0; }
 .roll .kw { fill: #a3a3a7; } .roll .kb { fill: #232427; } .roll .on { fill: var(--red); }
@@ -65,17 +84,19 @@ figcaption { margin-top: 6px; font-size: 13px; line-height: 1.3; color: var(--di
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--dim); font-size: 13px; }
 .legend svg { width: 20px; height: 15px; margin-left: 8px; } .legend svg:first-child { margin-left: 0; }
 .legend .press { stroke-width: 2; } .legend .arc { stroke-width: 2; }
+__ART__
 @media (max-width: 340px) { figure { max-width: 100%; } }
 @media (max-width: 480px) { h1 { font-size: 32px; } h2 { font-size: 22px; } }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap">
-"""
+""".replace("__ART__", manual_art.CSS)
 
 
 def inline(s):
     s = html.escape(s, quote=False)
     s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
     s = re.sub(r"\*\*([A-Z0-9−+–\- ]{2,12})\*\*", r"<kbd>\1</kbd>", s)        # a button or knob name
+    s = re.sub(r"(<kbd>[^<]+</kbd>[.,;:)]+)", r'<span class="nb">\1</span>', s)  # (its full stop stays on its line)
     s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
     s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', s)
     return s
@@ -180,11 +201,11 @@ HINT_LEGEND = ('<p class="legend"><svg viewBox="0 0 22 16"><rect x="2" y="2" wid
                'class="on"/></svg> keys</p>')
 HINT_SECTIONS = ("How do I…", "The buttons")
 
-# A row of "Following the conductor" can show the notes a mode plays as a small keyboard, the notes as semitones
-# from C: <!-- roll: 2,6,9 -->
-ROLL_SECTIONS = ("Following the conductor",)
+# A table's row can show notes as a small keyboard under its last cell, the notes as semitones from C:
+# <!-- roll: 2,6,9 -->; or a MOD lane's shape: <!-- curve: smooth -->
 ROLL_NOTE = re.compile(r"<!--\s*roll:(.*?)-->")
-ANY_NOTE = re.compile(r"<!--\s*(?:hint|roll):.*?-->")
+CURVE_NOTE = re.compile(r"<!--\s*curve:\s*(.*?)\s*-->")
+ANY_NOTE = re.compile(r"<!--\s*(?:hint|roll|curve):.*?-->")
 ROLL_NAMES = ("C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B")
 
 
@@ -264,13 +285,22 @@ def render(md):
             continue
         if ln.startswith("```"):                               # a fenced block: the lines as they are
             flush()
+            kind = ln[3:].strip()
             i += 1
             code = []
             while i < len(lines) and not lines[i].startswith("```"):
                 code.append(lines[i])
                 i += 1
             i += 1
+            if kind in manual_art.KINDS:                       # a drawing
+                out.append(manual_art.render(kind, code))
+                continue
             out.append("<pre><code>" + html.escape("\n".join(code), quote=False) + "</code></pre>")
+            continue
+        if ln.strip() == "<!-- panel -->":
+            flush()
+            out.append(manual_art.panel())
+            i += 1
             continue
         if ln.startswith("|"):
             flush()
@@ -280,7 +310,7 @@ def render(md):
                 i += 1
             rows = [r for r in rows if not all(re.fullmatch(r"-*", c) for c in r)]
             hints = section in HINT_SECTIONS
-            rolls = section in ROLL_SECTIONS
+            rolls = any(ROLL_NOTE.search(c) for r in rows for c in r)
             t = [HINT_PANEL + HINT_LEGEND if section == HINT_SECTIONS[0] else ""]
             tables[section] = tables.get(section, 0) + 1     # each table its own name (landmarks are told apart)
             label = re.sub(r"[*`]", "", section) + (f", table {tables[section]}" if tables[section] > 1 else "") if section else "table"
@@ -289,11 +319,15 @@ def render(md):
             for k, r in enumerate(rows):
                 tag = "th" if k == 0 else "td"
                 cells = [inline(ANY_NOTE.sub("", c).strip()) for c in r]
-                if hints and k:                                # the hint under the row's first cell
+                if hints and k:                                # the hint beside the row's first cell (under it on a phone)
                     label = re.sub(r"\*\*", "", r[0]) + ": the controls it uses"
-                    cells[0] += hint_svg(r[0] if section == HINT_SECTIONS[1] else r[1], label)
+                    if hint := hint_svg(r[0] if section == HINT_SECTIONS[1] else r[1], label):
+                        cells[0] = f'<div class="how"><span>{cells[0]}</span>{hint}</div>'
                 if rolls and k:                                # the keyboards under the row's last cell
                     cells[-1] += roll_svg(r[-1], re.sub(r"\*\*", "", r[0]))
+                for j, c in enumerate(r):
+                    if m := CURVE_NOTE.search(c):
+                        cells[j] += manual_art.curve(m.group(1))
                 t.append("<tr>" + "".join(f"<{tag}>{c}</{tag}>" for c in cells) + "</tr>")
             t.append("</table></div>")
             out.append("".join(t))
@@ -354,12 +388,57 @@ def render(md):
     return "\n".join(out)
 
 
+# the contents' mark follows the reading: the last heading above a third of the window
+SIDE_JS = """<script>
+(() => {
+  const links = [...document.querySelectorAll(".side a")], heads = links.map(a => document.getElementById(a.hash.slice(1)));
+  let last = -1;
+  const mark = () => {
+    let k = 0;
+    heads.forEach((h, i) => { if (h && h.getBoundingClientRect().top < innerHeight / 3) k = i; });
+    if (k === last) return;
+    last = k;
+    document.querySelectorAll(".side .now").forEach(li => li.classList.remove("now"));
+    for (let li = links[k].parentElement; li; li = li.parentElement.closest(".side li")) li.classList.add("now");
+    const side = document.querySelector(".side"), a = links[k];
+    if (side.scrollHeight > side.clientHeight) side.scrollTop = a.offsetTop - side.clientHeight / 2;
+  };
+  addEventListener("scroll", mark, { passive: true });
+  addEventListener("resize", mark);
+  mark();
+})();
+</script>"""
+
+
+def contents(body):
+    """the chapters and their sections, from the headings"""
+    out = []
+    for n, sid, t in re.findall(r'<h([23]) id="([^"]+)">(.*?)</h[23]>', body):
+        t = re.sub(r"<[^>]+>", "", t)
+        if n == "2":
+            out.append((sid, t, []))
+        elif out:
+            out[-1][2].append((sid, t))
+    li = "".join(f'<li><a href="#{s}">{t}</a>' + ("<ol>" + "".join(f'<li><a href="#{a}">{b}</a></li>' for a, b in sub) + "</ol>" if sub else "")
+                 + "</li>" for s, t, sub in out)
+    return f'<nav class="side" aria-label="Contents"><ol>{li}</ol></nav>'
+
+
+def check_links(body):
+    """every link into the manual goes to a heading of its own"""
+    ids = re.findall(r'<h\d id="([^"]+)"', body)
+    bad = sorted({a for a in re.findall(r'<a href="#([^"]+)"', body) if a not in ids}) + sorted({i for i in ids if ids.count(i) > 1})
+    if bad:
+        raise SystemExit(f"make_manual: no heading, or two, for: {', '.join(bad)}")
+
+
 def main():
     src, dst = Path(sys.argv[1]), Path(sys.argv[2])
     body = render(src.read_text())
-    page = f"<title>LOOM-8 manual</title>{STYLE}<main>{body}</main>"
+    check_links(body)
+    page = f'<title>LOOM-8 manual</title>{STYLE}<div class="page">{contents(body)}<main>{body}</main></div>{SIDE_JS}'
     if "--fragment" not in sys.argv:
-        page = f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">{page}</html>'.replace("<main>", "</head><body><main>").replace("</main>", "</main></body>")
+        page = f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">{page}</html>'.replace('<div class="page">', '</head><body><div class="page">', 1).replace("</html>", "</body></html>")
     dst.write_text(page)
     print(f"manual: {dst} ({len(page)} B)")
 

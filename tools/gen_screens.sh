@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 PY="${PYTHON:-/opt/homebrew/bin/python3.14}"
 PYTHON="$PY" sh build.sh --host >/dev/null
 rm -rf build/manual && mkdir -p build/manual docs/img build/gen
-# the bank for custom_slices.png: the classic break with slice points of its own (seven uneven slices)
+# the bank for slices.png: the classic break with slice points of its own (seven uneven slices)
 "$PY" tools/loom_samples.py build --no-factory build/gen/breaks.bin breaks >/dev/null
 "$PY" - <<'PY'
 import sys
@@ -17,7 +17,8 @@ import sampleio as s
 classic = s.stored_of(open("build/gen/breaks.bin", "rb").read())[0]
 open("build/gen/manual_cuts.bin", "wb").write(s.user_bank([classic[:7] + ([0, 12288, 16384, 28672, 32768, 45056, 49152],)]))
 PY
-app/build/host/loom_host tools/manual_screens.xy build/manual >/dev/null
+app/build/host/loom_host tools/manual_screens.xy build/manual > build/manual/log.txt || { grep FAIL build/manual/log.txt; exit 1; }
+rm -f docs/img/screen-*.png
 "$PY" - build/manual docs/img <<'PY'
 import sys
 from pathlib import Path

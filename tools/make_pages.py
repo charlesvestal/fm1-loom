@@ -156,9 +156,9 @@ two patterns together to get a third.</p>
 <div class="video"><iframe src="https://www.youtube-nocookie.com/embed/d84QXnfulRE" title="LOOM-8 video" loading="lazy"
   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
 <div class="shots">
-  <img src="img/screen-beat-playing.png" width="240" height="240" alt="The Steps page on T1, the kit, playing: kick and snare in pink, the playhead lit">
+  <img src="img/screen-beat-playing.png" width="240" height="240" alt="The Steps page on T1, the kit, playing: the hats in pink, the playhead lit">
   <img src="img/screen-arrange.png" width="240" height="240" alt="Arrange: every track's pattern in its own color, the scene number large at the right">
-  <img src="img/screen-weave.png" width="240" height="240" alt="The Steps list with WEAVE WITH COPIED picked, its way set to rhythm">
+  <img src="img/screen-weave.png" width="240" height="240" alt="The Weave page: the patterns of T2 and T3 above the result, each step in the color of the track it comes from">
 </div>
 <div class="status"><strong>Version __VERSION__.</strong> You install and remove it like any other fm1-base
 firmware, and the installer can always put M-VAVE's own firmware back. Install at your own risk.</div>

@@ -10,7 +10,7 @@ and a compressor on the master, scenes and a song. MIDI over USB, Bluetooth and 
 from [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita (Hügelton Instruments), with X0X's sequencer
 discipline and Polly's menu paradigm.
 
-- **Read the manual**: [docs/MANUAL.md](docs/MANUAL.md), with a ten-minute quick start, every page and gesture, and screenshots
+- **Read the manual**: [docs/MANUAL.md](docs/MANUAL.md), with a ten-minute quick start, worked examples, and a cheat sheet of every page and setting
 - **Try it in your browser** (no FM-1 needed): <https://charlesvestal.github.io/fm1-loom/emu/>
 - **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://charlesvestal.github.io/fm1-loom/install/>
 - **LOOM-8 SD**, for samples from a card: <https://charlesvestal.github.io/fm1-loom/install/card/>. It needs a FAT32 card of 32 GB or less, in the m-card mod or as a USB drive.

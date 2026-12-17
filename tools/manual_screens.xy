@@ -1,7 +1,9 @@
-# The manual's screenshots (tools/gen_screens.sh): a small project built the way the quick start says,
-# each page shot at a moment that shows what it is for. Shots are named for docs/img/screen-NAME.png.
+# The manual's screenshots (tools/gen_screens.sh), taken from the manual's own examples: the quick start's project, then
+# Euclid, the weave, the MOD lane and the slices. A shot NAME.png becomes docs/img/screen-NAME.png. The landing page shows
+# beat-playing, arrange and weave (tools/make_pages.py), the hub card (fmhub.json).
 wait 300
-# ---- the beat on T1
+# ---- quick start 1: the beat
+tapkey b0
 tapkey w0
 tapkey w4
 tapkey w8
@@ -10,330 +12,165 @@ tapkey b1
 tapkey w4
 tapkey w12
 tapkey b2
+tapkey w0
 tapkey w2
+tapkey w4
 tapkey w6
+tapkey w8
 tapkey w10
+tapkey w12
 tapkey w14
-tapkey b0
 wait 1600
-shot beat.png
 tap PLAY
 wait 1600
 shot beat_playing.png
 tap PLAY
-# a trick: multiply on step 7 (hats), the step held + ARP
-key w6 down
-wait 60
-tap ARP
-turn K1 3
-turn K2 1
-wait 1600
-shot component.png
-key w6 up
-# a held step
-key w12 down
-wait 1600
-shot step_held.png
-key w12 up
-# ---- T2: a bass line with SEQ held
-turn ALGO 1
-wait 60
-press SEQ
-key 2 down
-wait 1600
-shot seq_held.png
-key 2 up
-release SEQ
-tapkey w0
-tapkey w3
-tapkey w6
-press SEQ
-tapkey 5
-release SEQ
-tapkey w10
-press SEQ
-tapkey 0
-release SEQ
-tapkey w13
-# step record: REC, three notes from the cursor
-tap REC
-wait 1600
-shot step_record.png
-tapkey 7
-tapkey 9
-wait 1600
-shot step_record2.png
-tap REC
-# a lock on step 1: hold it and press FX? (the filter is on ENV): hold step + ENV, page 2 filter
-key w0 down
-wait 60
-tap ENV
-wait 60
-turn SELECT 1
-wait 60
-turn K1 -8
-wait 1600
-shot lock.png
-key w0 up
-wait 200
-# a trick on step 7: multiply, three hits (taken off again after)
-key w6 down
-wait 60
-tap ARP
-turn K1 3
-turn K2 1
-wait 1600
-shot trick.png
-turn K1 -3
-key w6 up
-wait 200
-# ---- T3: chords
-turn ALGO 1
-tap EDIT
-turn PRESET 2
-wait 1500
-tap SEQ
-press SEQ
-key 7 down
-key 11 down
-key 14 down
-wait 60
-key 7 up
-key 11 up
-key 14 up
-release SEQ
-tapkey w0
-key w0 down
-wait 60
-tapkey w7
-key w0 up
-press SEQ
-key 9 down
-key 12 down
-key 16 down
-wait 60
-key 9 up
-key 12 up
-key 16 up
-release SEQ
-tapkey w8
-key w8 down
-wait 60
-tapkey w15
-key w8 up
-wait 1600
-shot chords.png
-# ---- sound pages, on T2
-turn ALGO -1
-tap EDIT
-wait 1600
-shot engine.png
-# Play: the last of knit's EDIT pages
-turn SELECT -1
-wait 1600
-shot play.png
-tap ENV
-wait 1600
-shot envelope.png
-turn SELECT 1
-wait 1600
-shot filter.png
-tap LFO
-turn K1 1
-turn K3 8
-wait 1600
-shot lfo.png
-tap FX
-turn PRESET 1
-spin K1 50
-wait 1600
-shot character.png
-turn SELECT 2
-wait 1600
-shot sends.png
-tap GLO
-turn SELECT 1
-wait 1600
-shot fx1.png
-turn SELECT 1
-tap SEL
-turn SELECT 1
-turn ALGO -1
-turn ALGO -1
-turn ALGO -1
-turn ALGO -1
-turn ALGO -1
-tap SEL
-wait 1600
-shot fx2_hall.png
-tap SEL
-turn SELECT 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-tap SEL
-tap ARP
-turn K1 1
-wait 1600
-key 7 down
-key 11 down
-key 14 down
-wait 300
-shot players.png
-key 7 up
-key 11 up
-key 14 up
-turn K1 -1
-# ---- the drum track's pages
-turn ALGO -1
-tap EDIT
-tapkey b1
-wait 1600
-shot drum_engine.png
-turn SELECT 1
-wait 1600
-shot drum_key.png
-tap ENV
-spin K3 -40
-spin K2 20
-spin K1 15
-wait 1600
-shot drum_key_envelope.png
-turn SELECT 1
-turn PRESET 1
-spin K1 -60
-spin K2 90
-spin K3 40
-spin K4 30
-wait 1600
-shot drum_key_filter.png
-turn SELECT 1
-wait 1600
-shot drum_envelope.png
-# ---- the conductor
-turn ALGO 8
-tap EDIT
-wait 1600
-shot conductor.png
-turn SELECT 2
-tapkey b2
-wait 1600
-shot conductor_follow.png
-tapkey b2
-turn SELECT -2
-wait 3500
-# ---- throws
-turn ALGO 1
-tap EDIT
-tap PLAY
-wait 400
-key 1 down
-wait 1600
-shot throws.png
-key 1 up
-tap PLAY
-# ---- arrange, song, mix, master
-tap HOME
-wait 60
-tapkey w1
-wait 60
-tap PLAY
-wait 1600
-shot arrange.png
-tap PLAY
-turn SELECT 1
-tapkey w0
-tapkey w0
-tapkey w1
-wait 1600
-shot song.png
-tap GLO
-tap GLO
-expect page Mix
-tap PLAY
-wait 1600
-shot mix.png
-tap PLAY
-turn SELECT 3
-wait 1600
-shot master.png
-turn SELECT 2
-spin K1 -16
-spin K2 16
-spin K3 16
-spin K4 90
-tap PLAY
-wait 1600
-shot master_filter.png
-tap PLAY
-spin K1 16
-spin K2 -16
-spin K3 -16
-spin K4 -90
-turn SELECT 1
-wait 1600
-spin K4 21
-tap PLAY
-wait 1600
-shot master_out.png
-tap PLAY
-spin K4 -21
-turn SELECT 2
-wait 1600
-shot setup.png
-# ---- a help card and a list
-turn ALGO -9
-tap SEQ
-wait 1600
+# ---- a help card: SEQ held for a second
 press SEQ
 wait 1100
 shot card.png
 release SEQ
-wait 60
-tap SEL
 wait 1600
-shot list.png
+# ---- quick start 2: the bass line
+track 2
+press SEQ
+tapkey w4
+release SEQ
+tapkey w0
+tapkey w3
+tapkey w6
+tapkey w10
+press SEQ
+tapkey w2
+release SEQ
+tapkey w13
+# ---- quick start 4: one chord for the bar
+track 3
+press SEQ
+key w4 down
+key w6 down
+key w8 down
+wait 50
+key w4 up
+key w6 up
+key w8 up
+release SEQ
+tapkey w0
+key w0 down
+wait 60
+tapkey w15
+key w0 up
+# ---- quick start 5: the conductor's chords, C Am F G
+track 9
+tap SEQ
+press SEQ
+key w4 down
+key w6 down
+key w8 down
+wait 50
+key w4 up
+key w6 up
+key w8 up
+release SEQ
+tapkey w0
+press SEQ
+key w2 down
+key w4 down
+key w6 down
+wait 50
+key w2 up
+key w4 up
+key w6 up
+release SEQ
+tapkey w4
+press SEQ
+key w0 down
+key w2 down
+key w4 down
+wait 50
+key w0 up
+key w2 up
+key w4 up
+release SEQ
+tapkey w8
+press SEQ
+key w1 down
+key w3 down
+key w5 down
+wait 50
+key w1 up
+key w3 up
+key w5 up
+release SEQ
+tapkey w12
+# ---- quick start 7: scene 2, playing
 tap HOME
-# ---- weave: T2 woven with T1's beat by rhythm (ARP's Weave), then played on the WEAVE track
-turn ALGO 1
-expect trk 2
-tap ARP
+wait 60
+tapkey w1
+wait 60
+track 3
+tap PLAY
+wait 1600
+shot arrange.png
+# ---- the mixer, playing
+tap GLO
+tap GLO
+expect page Mix
+wait 1600
+shot mix.png
+tap PLAY
+# ---- the song: S1, S2, S1
+tap HOME
+tap HOME
+tapkey w0
+tapkey w1
+tapkey w0
+wait 1600
+shot song.png
+# ---- Euclid: the hat, 5 over 8
+pat 1 2 16
+hits 1 2 1 x...x...x...x...
+track 1
+tap SEQ
+turn K1 1
+tapkey b2
 turn SELECT 2
-tapkey b0
-turn K3 2
+turn K1 5
+turn K2 8
+wait 1600
+shot euclid.png
+turn SELECT -2
+turn K1 -1
+# ---- the weave: T2's steps and T3's in turn
+pat 3 2 16
+notes 2 2 1 1 100 C3
+notes 2 2 4 1 100 C3
+notes 2 2 7 1 100 G3
+notes 2 2 9 1 100 C3
+notes 2 2 12 1 100 C3
+notes 2 2 15 1 100 Bb3
+notes 3 2 2 1 100 E4
+notes 3 2 4 1 100 G4
+notes 3 2 6 1 100 B4
+notes 3 2 8 1 100 G4
+notes 3 2 10 1 100 E4
+notes 3 2 12 1 100 G4
+notes 3 2 14 1 100 B4
+notes 3 2 16 1 100 G4
+track 2
+tap SEQ
+turn K1 1
+tap ARP
+turn SELECT 1
+expect page Weave
+tapkey b2
+tapkey w1
+turn K3 1
 wait 1600
 shot weave.png
-spin ALGO 9
-expect trk 13
+# ---- three engines, a note held
+track 3
 tap EDIT
-tap PLAY
-wait 400
-key w1 down
-wait 1600
-shot woven.png
-key w1 up
-tap PLAY
-spin ALGO -9
-expect trk 2
-# ---- the sample engine (on track 3)
-spin ALGO 1
-expect trk 3
-tap EDIT
-param 3 0 6
-turn PRESET 1
-wait 1600
-shot sample_engine.png
-# ---- the slice engine: the break, a slice playing (A3: slice 5 of 8)
-param 3 0 7
-turn PRESET 1
-wait 1600
-key w2 down
-wait 120
-shot slice_engine.png
-key w2 up
-# ---- each synth engine's Engine page (on track 3), with one of its presets, a note held
 preset 3 ribbon
 wait 800
 key w4 down
@@ -348,65 +185,35 @@ wait 250
 shot engine_rayon.png
 key w4 up
 wait 800
-preset 3 spiral_pad
+preset 3 church_bell lace
 wait 800
 key w4 down
 wait 250
-shot engine_jacquard.png
+shot engine_lace.png
 key w4 up
 wait 800
-preset 3 gospel
-wait 800
-key w4 down
-wait 250
-shot engine_bellows.png
-key w4 up
-wait 800
-preset 3 koto
-wait 800
-key w4 down
-wait 250
-shot engine_cane.png
-key w4 up
-wait 800
-preset 3 ooh_choir
-wait 800
-key w4 down
-wait 250
-shot engine_voile.png
-key w4 up
-wait 800
-# ---- the MOD track: a lane on T2's cutoff, a glide from step 1 to step 9 a beat a step, playing
-preset 2 acid_line acid
-pat 2 1 16 1 60 0
-notes 2 1 1 0.5 100 A1
-knob 2 cut 40
-modpat 1 16 4
-modlane 1 2 cut glide
-modval 1 2 cut 1 20 9 100
+# ---- the MOD track: T2's filter opens over 32 bars
+modpat 1 32 16
+modlane 1 2 cut smooth
+modval 1 2 cut 1 20 32 100
 scenemod 1 1
 scenemod 2 1
 track 14
 tap SEQ
-tap PLAY
-bars 1
-wait 50
+wait 1600
 shot mod.png
-tap PLAY
-# ---- custom slices: the classic break with seven slices of its own (gen_screens.sh builds the bank), the slice engine's
-# slices on custom, a key held (A3 is slice 5 of 7)
+# ---- the Slices page: the classic break with seven slices of its own (gen_screens.sh builds the bank), slice 5 held
 samples build/gen/manual_cuts.bin
 track 3
 tap EDIT
 param 3 0 7
+knob 3 brain no
 turn PRESET 1
 param 3 2 4
 wait 2500
 key w2 down
 wait 150
-shot custom_slices.png
 key w2 up
-# and the Slices page after it, the same key held (slice 5 is selected and plays)
 wait 1500
 turn SELECT 1
 expect page Slices
