@@ -1,0 +1,1902 @@
+# issue #92: an arp's key let go just as the look-ahead has queued its next note-on (engine.c, a block ahead) must not
+# leave that note hanging: press, let go, press again at 210 timings, nothing held after each
+wait 300
+bpm 120
+turn ALGO 1
+expect trk 2
+param 2 player 1
+param 2 p4 0
+tap EDIT
+tap PLAY
+wait 200
+key w0 down
+wait 40
+key w0 up
+wait 1
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 41
+key w0 up
+wait 2
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 42
+key w0 up
+wait 3
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 43
+key w0 up
+wait 4
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 44
+key w0 up
+wait 5
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 45
+key w0 up
+wait 6
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 46
+key w0 up
+wait 7
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 47
+key w0 up
+wait 1
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 48
+key w0 up
+wait 2
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 49
+key w0 up
+wait 3
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 50
+key w0 up
+wait 4
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 51
+key w0 up
+wait 5
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 52
+key w0 up
+wait 6
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 53
+key w0 up
+wait 7
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 54
+key w0 up
+wait 1
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 55
+key w0 up
+wait 2
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 56
+key w0 up
+wait 3
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 57
+key w0 up
+wait 4
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 58
+key w0 up
+wait 5
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 59
+key w0 up
+wait 6
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 60
+key w0 up
+wait 7
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 61
+key w0 up
+wait 1
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 62
+key w0 up
+wait 2
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 63
+key w0 up
+wait 3
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 64
+key w0 up
+wait 4
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 65
+key w0 up
+wait 5
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 66
+key w0 up
+wait 6
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 67
+key w0 up
+wait 7
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 68
+key w0 up
+wait 1
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 69
+key w0 up
+wait 2
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 70
+key w0 up
+wait 3
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 71
+key w0 up
+wait 4
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 72
+key w0 up
+wait 5
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 73
+key w0 up
+wait 6
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 74
+key w0 up
+wait 7
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 75
+key w0 up
+wait 1
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 76
+key w0 up
+wait 2
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 77
+key w0 up
+wait 3
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 78
+key w0 up
+wait 4
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 79
+key w0 up
+wait 5
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 80
+key w0 up
+wait 6
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 81
+key w0 up
+wait 7
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 82
+key w0 up
+wait 1
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 83
+key w0 up
+wait 2
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 84
+key w0 up
+wait 3
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 85
+key w0 up
+wait 4
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 86
+key w0 up
+wait 5
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 87
+key w0 up
+wait 6
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 88
+key w0 up
+wait 7
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 89
+key w0 up
+wait 1
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 90
+key w0 up
+wait 2
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 91
+key w0 up
+wait 3
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 92
+key w0 up
+wait 4
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 93
+key w0 up
+wait 5
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 94
+key w0 up
+wait 6
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 95
+key w0 up
+wait 7
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 96
+key w0 up
+wait 1
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 97
+key w0 up
+wait 2
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 98
+key w0 up
+wait 3
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 99
+key w0 up
+wait 4
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 100
+key w0 up
+wait 5
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 101
+key w0 up
+wait 6
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 102
+key w0 up
+wait 7
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 103
+key w0 up
+wait 1
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 104
+key w0 up
+wait 2
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 105
+key w0 up
+wait 3
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 106
+key w0 up
+wait 4
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 107
+key w0 up
+wait 5
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 108
+key w0 up
+wait 6
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 109
+key w0 up
+wait 7
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 40
+key w0 up
+wait 1
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 41
+key w0 up
+wait 2
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 42
+key w0 up
+wait 3
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 43
+key w0 up
+wait 4
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 44
+key w0 up
+wait 5
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 45
+key w0 up
+wait 6
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 46
+key w0 up
+wait 7
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 47
+key w0 up
+wait 1
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 48
+key w0 up
+wait 2
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 49
+key w0 up
+wait 3
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 50
+key w0 up
+wait 4
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 51
+key w0 up
+wait 5
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 52
+key w0 up
+wait 6
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 53
+key w0 up
+wait 7
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 54
+key w0 up
+wait 1
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 55
+key w0 up
+wait 2
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 56
+key w0 up
+wait 3
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 57
+key w0 up
+wait 4
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 58
+key w0 up
+wait 5
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 59
+key w0 up
+wait 6
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 60
+key w0 up
+wait 7
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 61
+key w0 up
+wait 1
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 62
+key w0 up
+wait 2
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 63
+key w0 up
+wait 3
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 64
+key w0 up
+wait 4
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 65
+key w0 up
+wait 5
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 66
+key w0 up
+wait 6
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 67
+key w0 up
+wait 7
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 68
+key w0 up
+wait 1
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 69
+key w0 up
+wait 2
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 70
+key w0 up
+wait 3
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 71
+key w0 up
+wait 4
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 72
+key w0 up
+wait 5
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 73
+key w0 up
+wait 6
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 74
+key w0 up
+wait 7
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 75
+key w0 up
+wait 1
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 76
+key w0 up
+wait 2
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 77
+key w0 up
+wait 3
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 78
+key w0 up
+wait 4
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 79
+key w0 up
+wait 5
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 80
+key w0 up
+wait 6
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 81
+key w0 up
+wait 7
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 82
+key w0 up
+wait 1
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 83
+key w0 up
+wait 2
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 84
+key w0 up
+wait 3
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 85
+key w0 up
+wait 4
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 86
+key w0 up
+wait 5
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 87
+key w0 up
+wait 6
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 88
+key w0 up
+wait 7
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 89
+key w0 up
+wait 1
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 90
+key w0 up
+wait 2
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 91
+key w0 up
+wait 3
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 92
+key w0 up
+wait 4
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 93
+key w0 up
+wait 5
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 94
+key w0 up
+wait 6
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 95
+key w0 up
+wait 7
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 96
+key w0 up
+wait 1
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 97
+key w0 up
+wait 2
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 98
+key w0 up
+wait 3
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 99
+key w0 up
+wait 4
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 100
+key w0 up
+wait 5
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 101
+key w0 up
+wait 6
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 102
+key w0 up
+wait 7
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 103
+key w0 up
+wait 1
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 104
+key w0 up
+wait 2
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 105
+key w0 up
+wait 3
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 106
+key w0 up
+wait 4
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 107
+key w0 up
+wait 5
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 108
+key w0 up
+wait 6
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 109
+key w0 up
+wait 7
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 40
+key w0 up
+wait 1
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 41
+key w0 up
+wait 2
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 42
+key w0 up
+wait 3
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 43
+key w0 up
+wait 4
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 44
+key w0 up
+wait 5
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 45
+key w0 up
+wait 6
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 46
+key w0 up
+wait 7
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 47
+key w0 up
+wait 1
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 48
+key w0 up
+wait 2
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 49
+key w0 up
+wait 3
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 50
+key w0 up
+wait 4
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 51
+key w0 up
+wait 5
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 52
+key w0 up
+wait 6
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 53
+key w0 up
+wait 7
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 54
+key w0 up
+wait 1
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 55
+key w0 up
+wait 2
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 56
+key w0 up
+wait 3
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 57
+key w0 up
+wait 4
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 58
+key w0 up
+wait 5
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 59
+key w0 up
+wait 6
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 60
+key w0 up
+wait 7
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 61
+key w0 up
+wait 1
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 62
+key w0 up
+wait 2
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 63
+key w0 up
+wait 3
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 64
+key w0 up
+wait 4
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 65
+key w0 up
+wait 5
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 66
+key w0 up
+wait 6
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 67
+key w0 up
+wait 7
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 68
+key w0 up
+wait 1
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 69
+key w0 up
+wait 2
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 70
+key w0 up
+wait 3
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 71
+key w0 up
+wait 4
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 72
+key w0 up
+wait 5
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 73
+key w0 up
+wait 6
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 74
+key w0 up
+wait 7
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 75
+key w0 up
+wait 1
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 76
+key w0 up
+wait 2
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 77
+key w0 up
+wait 3
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 78
+key w0 up
+wait 4
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 79
+key w0 up
+wait 5
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 80
+key w0 up
+wait 6
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 81
+key w0 up
+wait 7
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 82
+key w0 up
+wait 1
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 83
+key w0 up
+wait 2
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 84
+key w0 up
+wait 3
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 85
+key w0 up
+wait 4
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 86
+key w0 up
+wait 5
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 87
+key w0 up
+wait 6
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 88
+key w0 up
+wait 7
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 89
+key w0 up
+wait 1
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 90
+key w0 up
+wait 2
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 91
+key w0 up
+wait 3
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 92
+key w0 up
+wait 4
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 93
+key w0 up
+wait 5
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 94
+key w0 up
+wait 6
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 95
+key w0 up
+wait 7
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 96
+key w0 up
+wait 1
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 97
+key w0 up
+wait 2
+key w0 down
+wait 12
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 98
+key w0 up
+wait 3
+key w0 down
+wait 13
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 99
+key w0 up
+wait 4
+key w0 down
+wait 14
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 100
+key w0 up
+wait 5
+key w0 down
+wait 15
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 101
+key w0 up
+wait 6
+key w0 down
+wait 16
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 102
+key w0 up
+wait 7
+key w0 down
+wait 17
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 103
+key w0 up
+wait 1
+key w0 down
+wait 18
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 104
+key w0 up
+wait 2
+key w0 down
+wait 19
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 105
+key w0 up
+wait 3
+key w0 down
+wait 20
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 106
+key w0 up
+wait 4
+key w0 down
+wait 21
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 107
+key w0 up
+wait 5
+key w0 down
+wait 22
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 108
+key w0 up
+wait 6
+key w0 down
+wait 10
+key w0 up
+wait 60
+expect keysheld 0
+key w0 down
+wait 109
+key w0 up
+wait 7
+key w0 down
+wait 11
+key w0 up
+wait 60
+expect keysheld 0
+tap PLAY

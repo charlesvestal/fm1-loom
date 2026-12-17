@@ -1063,6 +1063,33 @@ static const seq_sink_t SINK = {
     .midi = s_midi, .step = s_step, .scene = s_scene, .metro = s_metro, .pan = s_pan, .drum_off = s_drum_off,
     .ghost = s_ghost, .ctx = 0};
 
+/* The keys while the queue plays (seq_keys_live): a key let go ends its notes now, but the sequencer, a block ahead,
+ * may already have queued the next note-on of the same note (an arp's next note, issue #92). Played after the off,
+ * it would hang: a note-off from the keys drops the queue's note-ons of that note not yet played, and a MIDI note-off
+ * the queue's note-ons of that note and channel. */
+static uint32_t la_from;                                  /* the queue's first event not yet played */
+static void l_note_off(void *x, int trk, uint32_t tag)
+{
+    for (uint32_t i = la_from; i < la_n; i++)
+        if (la_q[i].kind == LA_NOTE_ON && la_q[i].trk == trk && la_q[i].c == tag)
+            la_q[i].kind = LA_CUT;
+    SINK.note_off(x, trk, tag);
+}
+static void l_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
+{
+    if ((st & 0xF0u) == 0x80u || ((st & 0xF0u) == 0x90u && !d2))
+        for (uint32_t i = la_from; i < la_n; i++) {
+            la_ev_t *e = &la_q[i];
+            if (e->kind == LA_MIDI && (e->a & 0xFF) == (0x90 | (st & 0x0F)) && ((e->a >> 8) & 0xFF) == d1 && e->b)
+                e->kind = LA_CUT;
+        }
+    SINK.midi(x, st, d1, d2);
+}
+static const seq_sink_t LIVE = {
+    .note_on = s_note_on, .note_off = l_note_off, .drum = s_drum, .lock = s_lock, .bend = s_bend, .punch = s_punch,
+    .midi = l_midi, .step = s_step, .scene = s_scene, .metro = s_metro, .pan = s_pan, .drum_off = s_drum_off,
+    .ghost = s_ghost, .ctx = 0};
+
 /* the performance state of every instrument track from the punch masks and the bends: once a stretch */
 #define PUNCH_VIB_DRUM 30.0f                               /* cents, the wobble under the drums' filter */
 #define PUNCH_VIB_MEL 20.0f                                /* the melodic tracks' short vibrato */
@@ -2215,8 +2242,10 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
             la_ok = 0;
             seq.ahead = 0;
         }
-        if (la_ok)
-            seq_keys_live(&seq, n << 8, &SINK);           /* the keys now, at the sound's time */
+        if (la_ok) {
+            la_from = 0;
+            seq_keys_live(&seq, n << 8, &LIVE);           /* the keys now, at the sound's time */
+        }
         else
             seq_advance(&seq, 0, &SINK);
         PROF_ADD(PR_SEQ, pt);
@@ -2274,7 +2303,8 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
             if (done + k < n && midi_due(done + k)) {     /* MIDI in, at its frame */
                 if (la_ok) {
                     seq.ahead = (n - done - k) << 8;
-                    seq_keys_live(&seq, seq.ahead, &SINK);
+                    la_from = la_i;
+                    seq_keys_live(&seq, seq.ahead, &LIVE);
                 } else
                     seq_advance(&seq, 0, &SINK);
             }
