@@ -499,7 +499,7 @@ void project_defaults(void)
     proj.tempo_x10 = 1200;
     proj.swing = 0;                                       /* unused (a reserved byte) */
     proj.groove = GR_SWING;                               /* the project's groove type; each track's amount is 0 */
-    proj.metronome = 1;                                   /* while recording */
+    proj.metronome = SEQ_METRO_REC;                       /* while recording */
     proj.lights = 1;
     proj.clock = SEQ_CLK_RECEIVE;                         /* follows a MIDI clock in (0.7: sent clock, followed one) */
     proj.send_notes = 1;                                  /* MIDI notes out (each track on its channel: below) */
@@ -1886,8 +1886,8 @@ void project_apply(void)
     seq.clock = proj.clock < SEQ_NCLK ? proj.clock : SEQ_CLK_RECEIVE;
     seq.send_notes = proj.send_notes;
     seq.loop_free = (uint8_t)((proj.rsv[2] & 8u) != 0);   /* (pages.c LOOP_FREE: a loop throw let go drifts) */
-    seq.metronome = proj.metronome;
+    seq.metronome = proj.metronome < SEQ_NMETRO ? proj.metronome : SEQ_METRO_REC;
     engine_scene(proj.scene < NSCENE ? proj.scene : 0, 0);
-    engine_metronome(proj.metronome);
+    engine_metronome(seq.metronome);
     engine_pool_fresh();                                  /* (what fitted when it was saved fits again) */
 }

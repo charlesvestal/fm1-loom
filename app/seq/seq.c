@@ -4270,7 +4270,6 @@ static void weave_tick(seq_t *s)
 
 static void six_tick(seq_t *s, const seq_sink_t *o)
 {
-    int click = s->metronome == 2 || (s->metronome == 1 && (s->rec || s->count_in));
     uint32_t carry = s->six_to_next < SEQ_DUE ? s->six_to_next : 0;
     int line, beat = meter_beat(meter_of(s->P->song.meter));
     if (s->count_in) {
@@ -4279,7 +4278,7 @@ static void six_tick(seq_t *s, const seq_sink_t *o)
             s->count_in--;
         }
         if (s->count_in) {
-            if (click && s->countin_six % beat == 0 && o->metro)
+            if (s->metronome && s->countin_six % beat == 0 && o->metro)
                 o->metro(o->ctx, s->countin_six == 0);
             s->countin_six++;
             s->bar16 = (uint8_t)(s->countin_six % bar_now(s));
@@ -4361,7 +4360,8 @@ static void six_tick(seq_t *s, const seq_sink_t *o)
     mod_tick(s, line, o);
     s->bar_fresh = 0;
     s->bar16 = s->in_bar;
-    if (click && s->bar16 % beat == 0 && o->metro)
+    if ((s->metronome == SEQ_METRO_ON || (s->metronome == SEQ_METRO_REC && s->rec)) &&
+        s->bar16 % beat == 0 && o->metro)
         o->metro(o->ctx, s->bar16 == 0);
     fire_fills(s, o);
     weave_tick(s);
