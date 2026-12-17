@@ -167,7 +167,7 @@ STRS_CORE = [
     ('S_ON_ANY_KEY', ', on any key'),
     ('S_SPREAD_ACROSS_YOUR_PATTERN', ', spread across your pattern'),
     ('S_SPREADS_PULSES_ACROSS_YOUR_PATTERN', 'Spreads pulses across your pattern.'),
-    ('S_THE_LAST_FEW_SECONDS_OF_DUCKING', 'the last few seconds of ducking'),
+    ('S_PUMPS_THIS_TRACKS_VOLUME', "pumps this track's volume"),
     ('S_TURN_PULSES_TO_ADD_HITS', 'Turn PULSES to add hits.'),
     ('S_ALGO_CHANGE_ENGINE', 'ALGO change engine'),
     ('S_ALGO_CHANGE_SEL_BACK', 'ALGO change|SEL back'),

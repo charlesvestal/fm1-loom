@@ -63,3 +63,31 @@ expect par1.d6.model 8
 tap HOME
 wait 100
 expect par1.d1.model 11
+# a kit edited in an earlier session is custom too (by its sounds: none of the stored kits)
+tap EDIT
+turn K1 10
+wait 60
+projsave 1
+projload 1
+wait 300
+expect par1.d1.model 11
+tap SEL
+row KIT
+turn ALGO 1
+wait 300
+said Loom
+# SEL keeps Loom; saved and opened again, the row starts on Loom (a stored kit: no custom), K8 before it
+tap SEL
+wait 100
+expect par1.d1.model 0
+projsave 1
+projload 1
+wait 300
+tap SEL
+row KIT
+turn ALGO -1
+wait 300
+said K8
+tap HOME
+wait 100
+expect par1.d1.model 0
