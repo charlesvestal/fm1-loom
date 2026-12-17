@@ -143,11 +143,11 @@ row LANE 2
 tap SEL
 wait 100
 expect modsel 2
-# this lane's SHAPE: ALGORITHM left a shape at a time (smooth, ease out, ease in, linear, step), stopping at step
+# this lane's SHAPE: ALGORITHM left a shape at a time (smooth, slow end, slow start, ramp, step), stopping at step
 row SHAPE
 spin ALGO -1
 expect modshape 1 2 3
-said EASE OUT master mix
+said SLOW END master mix
 spin ALGO -1
 spin ALGO -1
 spin ALGO -1
@@ -209,10 +209,10 @@ spin K3 1
 wait 100
 expect page Lanes
 said TARGET master mix
-# PRESETS on the page: the lane picked's next shape, round (step, linear, ease in, ease out, smooth, step)
+# PRESETS on the page: the lane picked's next shape, round (step, ramp, slow start, slow end, smooth, step)
 turn PRESET 1
 expect modshape 1 2 1
-said LINEAR master mix
+said RAMP master mix
 turn PRESET 1
 turn PRESET 1
 turn PRESET 1

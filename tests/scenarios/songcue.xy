@@ -1,0 +1,34 @@
+# a scene's key on Arrange while the song plays: the scene comes at the bar line, as "next S3" says, and the song stops
+# following its slots (it was dropped at the bar: the song played on)
+wait 300
+master 0
+bpm 120
+wait 50
+scenedef 1 1 1 1 1 1 1 1 1 1
+scenedef 2 2 1 1 1 1 1 1 1 1
+scenedef 3 3 1 1 1 1 1 1 1 1
+song 1:2 2:2
+songloop 1
+tap HOME
+tap SEL
+row PLAY SONG
+tap SEL
+expect playing 1
+expect scene 1
+tap HOME
+expect page Arrange
+bars 1
+wait 500
+listen
+tapkey w2
+wait 40
+said S3 next bar
+expect scene 1
+wait 1700
+expect scene 3
+bars 3
+expect scene 3
+expect playing 1
+tap PLAY
+wait 200
+expect playing 0

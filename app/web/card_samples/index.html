@@ -101,7 +101,7 @@
         <input type="file" id="pickdir" webkitdirectory hidden>
         <button id="mkdir">New folder…</button>
       </div>
-      <p class="small">You can add WAVs (8, 16, 24 or 32-bit, or float, mono or stereo, at any sample rate) and any other
+      <p class="small">You can add WAVs (8, 16, 24 or 32-bit, or float, mono or stereo, at 4 to 65 kHz) and any other
         sound your browser can read, such as MP3, AIFF, FLAC or M4A. Long sounds are packed, and short ones are saved as
         WAVs. A folder keeps the folders inside it, and LOOM-8 lists sounds up to seven folders deep. Before copying, the
         page tells you what it will copy, pack and replace.</p>
@@ -537,7 +537,7 @@ function chooseFrom(kind, title, items, audio) {
     li.append(lab, s); list.append(li);
   });
   $("inchoose").hidden = false;
-  say(items.length > 16 ? `${title} has ${items.length} instruments. Choose the ones you want: LOOM-8 lists 128 in all.` :
+  say(items.length > 16 ? `${title} has ${items.length} instruments. Choose the ones you want.` :
       `Choose the instruments to copy from ${title}.`);
 }
 async function sfzFolder(list) {

@@ -3402,7 +3402,7 @@ static __attribute__((noinline)) void slot_effect(int pg, int ef, int d)
  * delay's time (a division of the tempo, 13 d + 6: fx.h) a step a click; the reverb's type at its defaults */
 /* a delay's time turned up past what it can play: said (the user's wording: capped, and what to do). Memory: no run
  * for its time even with its own blocks counted free (engine_fits: else it grows at the next block); the tempo: too
- * slow for the longest line */
+ * slow for the longest line (a faster tempo shortens it) */
 static void dl_cap_say(int trk, int q, int time, int fine)
 {
     const int send = trk < 0 ? 2 : trk >= NTRK ? 1 : 0;
@@ -3414,7 +3414,8 @@ static void dl_cap_say(int trk, int q, int time, int fine)
     if (!h)
         return;
     dl_name(bpe_cat(t, S_CAPPED_AT), fx_delay_div(time), h);
-    say_no_sb(t, h > ht ? S_REMOVE_AN_EFFECT : S_LOWER_THE_TEMPO);
+    say_no_sb(t, h > ht ? S_REMOVE_AN_FX : S_RAISE_TEMPO);   /* (short: 'CAPPED AT 1/64T' leaves
+                                                                  * little room) */
 }
 static void slot_turn(int pg, int j, int32_t e)
 {
@@ -3518,7 +3519,7 @@ static void mod_edited(void)                     /* a lane's values or kind, the
 }
 static void mod_set_shape(int l, int sh)         /* lane l (a pool index): its shape (LS_*) */
 {
-    static const char *const SAY[NLS] = {"STEP", "LINEAR", "EASE IN", "EASE OUT", "SMOOTH"};
+    static const char *const SAY[NLS] = {"STEP", "RAMP", "SLOW START", "SLOW END", "SMOOTH"};   /* (pages.c LANE_SHAPE_NAME) */
     char t[24];
     if (sh < 0 || sh >= NLS || lane_shape(&pats.lane[l]) == sh)
         return;
@@ -4416,10 +4417,9 @@ static void knob(int k, int32_t e)               /* a knob turned by hand: what 
 static void presets(int32_t e)
 {
     int trk = sel_trk(), d = e > 0 ? 1 : -1;
-    if (lst.open) {
-        list_sel();
+    if (lst.open)                                /* a list: SEL runs a row, never a turn (one click of PRESETS ran
+                                                  * COPY TO EMPTY) */
         return;
-    }
     if (sl_page()) {
         sl_step(d);
         return;
@@ -5357,7 +5357,8 @@ static void act_double(void)                     /* the pattern twice as long, p
         say_bs(S_DOUBLED, t);
     }
 }
-static __attribute__((noinline)) void act_scramble(void)                   /* a random sound: the engine stays (a drum key keeps its model) */
+static __attribute__((noinline)) void act_scramble(void)   /* a random sound: the engine stays; a kit (RANDOMIZE KIT): its
+                                                           * eleven sounds, each keeping its model */
 {
     int trk = sel_trk();
     uint8_t *par = proj.trk[trk].par;
@@ -5366,7 +5367,7 @@ static __attribute__((noinline)) void act_scramble(void)                   /* a 
     int n = (int)sizeof P;
     undo_sound(trk);
     if (is_drum(trk)) {
-        int key = ui.dsound % DL_NSOUND;
+        for (int key = 0; key < DL_NSOUND; key++)
         for (int k = 0; k < dm_knobs(par[TP_DRUM(key, DP_MODEL)] % NDM); k++) {   /* (a model with eight: all of them) */
             int q = k < 4 ? TP_DRUM(key, DP_K1 + k) : TP_DRUMX(key, k - 4);
             const tp_info_t *in = tp_info_par(q, par);
@@ -6347,7 +6348,7 @@ static void save_key(int k)
         return;
     }
     if (w >= NPROJ) {
-        say_no_bb(S_THREE_PROJECTS, S_USE_WHITE_KEYS_1_TO_3);   /* (the card build: 16, a key each) */
+        say_no_bb(S_THREE_PROJECTS, S_USE_KEYS_1_TO_3);   /* (the card build: 16, a key each) */
         return;
     }
     act_save_slot(w);
@@ -6510,7 +6511,8 @@ static void input(void)
             n = 3;
             pg = ui.lockpg - 1 - f;
         }
-        if (PAGE_BTN[g].btn == B_EDIT) {         /* EDIT's in the track's own order (knit: Osc 2 second) */
+        if (PAGE_BTN[g].btn == B_EDIT || PAGE_BTN[g].btn == B_ENV) {   /* EDIT's and ENV's in the track's own
+                                                  * order and set (knit: Osc 2 second; acid: no Env 2)*/
             pg = grp_index(ui.lockpg - 1);
             pg = ((pg < 0 ? 0 : pg + (e > 0 ? 1 : -1)) % n + n) % n;
             ui.lockpg = (uint8_t)(grp_page(g, pg) + 1);
@@ -7413,7 +7415,7 @@ static void speak_dump(void)
         {"SCRAMBLED", 0}, {"PRESET SAVED", "U2"}, {"RESET", "knit"}, {"SONG FULL", "64 slots at most"}, {"NO SLOT HERE", 0},
         {"NO SONG", "press a white key"}, {"LOADED", "slot 2"}, {"EMPTY SLOT", "defaults loaded"}, {"OLD FORMAT", "defaults loaded"},
         {"NEW PROJECT", "unsaved"}, {"RANDOMIZED", "T2 to T8"}, {"SCENE IN USE", "choose another first"}, {"ALL NOTES OFF", 0},
-        {"STOP FIRST", "to switch projects"}, {"THREE PROJECTS", "use white keys 1 to 3"}, {"ENGINE", "jacquard"}, {"LIST", "nothing here"},
+        {"STOP FIRST", "to switch projects"}, {"THREE PROJECTS", "use keys 1 to 3"}, {"ENGINE", "jacquard"}, {"LIST", "nothing here"},
         {"DELETED", "slot"}, {"REMOVED", 0}, {"NO EFFECT YET", "choose one on EDIT first"}, {"NO SEGMENT YET", "choose one on EDIT first"},
         {"snare", "added to step"}, {"snare", "removed from step"}, {"T2", "follows conductor"}, {"T2", "not following"},
         {"BT AUDIO", "refused"}, {"BT AUDIO", "connection lost"}, {"BT AUDIO", "no answer"}, {"CONNECTING", "Speaker"},

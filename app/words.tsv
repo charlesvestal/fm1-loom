@@ -15,6 +15,7 @@ L#	left #
 R#	right #
 CO	conductor
 COND	conductor
+cond	conductor
 TH	throws
 THROW	throws
 F1	effects 1

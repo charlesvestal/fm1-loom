@@ -1,0 +1,45 @@
+# a held step's ENV pages (the lock editor) are the track's own, in its order, as ENV's alone: a synth's five (no
+# Kit filter), acid's four (no Env 2)
+wait 300
+projnew
+wait 200
+spin ALGO 2
+expect trk 3
+knob 3 engine knit
+tap SEQ
+wait 100
+key w0 down
+wait 60
+tap ENV
+wait 100
+expect lockpage Amp_env
+turn SELECT 1
+expect lockpage Filter
+turn SELECT 1
+expect lockpage Filter_env
+turn SELECT 1
+expect lockpage Mod_env_1
+turn SELECT 1
+expect lockpage Mod_env_2
+turn SELECT 1
+expect lockpage Amp_env
+turn SELECT -1
+expect lockpage Mod_env_2
+key w0 up
+wait 100
+knob 3 engine acid
+wait 100
+key w0 down
+wait 60
+tap ENV
+wait 100
+expect lockpage Envelope
+turn SELECT 1
+expect lockpage Filter
+turn SELECT 1
+expect lockpage Mod_env_1
+turn SELECT 1
+expect lockpage Mod_env_2
+turn SELECT 1
+expect lockpage Envelope
+key w0 up

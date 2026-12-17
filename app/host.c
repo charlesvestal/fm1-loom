@@ -1159,6 +1159,13 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             bad = p[i] != (a[i] == '_' ? ' ' : a[i]);
         printf("%s page \"%s\"%s%s\n", bad ? "FAIL" : "  ok", p, bad ? ", expected " : "", bad ? a : "");
         host_fails += bad;
+    } else if (!strcmp(what, "lockpage")) {         /* expect lockpage NAME: the lock editor's page (a step held) */
+        const char *p = ui.lockpg ? page_name_of(ui.lockpg - 1, sel_trk()) : "-";
+        int bad = 0, i;
+        for (i = 0; !bad && (p[i] || a[i]); i++)
+            bad = p[i] != (a[i] == '_' ? ' ' : a[i]);
+        printf("%s lockpage \"%s\"%s%s\n", bad ? "FAIL" : "  ok", p, bad ? ", expected " : "", bad ? a : "");
+        host_fails += bad;
     } else if (!strcmp(what, "comp")) {             /* expect comp T S VALUE: step S's component on the playing pattern */
         tpat_t *tp = pat_of(atoi(a), 0);
         int s = atoi(b) - 1;
@@ -3025,6 +3032,13 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             exit(2);
         }
         printf("projsave: slot %d \"%.*s\", %d %% of the slot\n", slot + 1, NAME_LEN, proj.name, project_mem_pct());
+    }
+    else if (!strcmp(cmd, "say")) {                /* say FIRST [SECOND]: a message in the header, as the UI says one
+                                                     * ('_' for a space): its fit checked (FAIL message too wide) */
+        static char m0[40], m1[48];
+        for (int i = 0; i < 39 && (m0[i] = a[i] == '_' ? ' ' : a[i]) != 0; i++) {}
+        for (int i = 0; i < 47 && (m1[i] = b[i] == '_' ? ' ' : b[i]) != 0; i++) {}
+        say(m0, *b ? m1 : 0);
     }
     else if (!strcmp(cmd, "cores"))
         plat_cpu2_set(atoi(a));

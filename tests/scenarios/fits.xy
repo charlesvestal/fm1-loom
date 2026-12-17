@@ -1,0 +1,46 @@
+# words that were cut to fit (the layout audit fails on a cut): tartan's chord "cond", the shared LFO's pump source
+# "cond", THREE PROJECTS' hint
+wait 300
+spin ALGO 2
+knob 3 engine tartan
+tap EDIT
+wait 50
+expect page Engine
+knob 3 e1 17
+wait 100
+spin ALGO -2
+param 9 ltype 7
+param 9 lspeed 8
+tap GLO
+turn SELECT 7
+wait 100
+expect page LFO
+tap HOME
+press SAVE
+tapkey w3
+release SAVE
+wait 30
+# acid's mod envelope TARGET: the Output page's low cut named apart from the 303's own ("out low cut"); knit's osc 2
+# shape keeps its name while osc 2's wave is "same" (it was "-")
+tap HOME
+spin ALGO 2
+expect trk 3
+knob 3 engine acid
+param 3 m1tgt 23
+tap ENV
+turn SELECT 2
+expect page Mod_env_1
+tap SEL
+wait 50
+expect rowval TARGET out_low_cut
+tap SEL
+knob 3 engine knit
+param 3 o2wave 0
+param 3 m1tgt 11
+tap ENV
+turn SELECT 3
+expect page Mod_env_1
+tap SEL
+wait 50
+expect rowval TARGET shape
+tap SEL

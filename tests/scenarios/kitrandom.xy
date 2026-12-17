@@ -1,0 +1,24 @@
+# RANDOMIZE KIT (a kit's SEL list on EDIT): every sound's knobs, each keeping its model, whichever sound is shown
+wait 300
+listen
+expect trk 1
+tap SEQ
+tapkey b1
+wait 60
+tap EDIT
+param 1 d1.k1 0
+param 1 d1.k2 0
+param 1 d5.k1 0
+param 1 d5.k2 0
+param 1 d2.k1 0
+param 1 d2.k2 0
+expect par1.d1.model 0
+tap SEL
+row RANDOMIZE KIT
+tap SEL
+wait 60
+said SCRAMBLED
+expect par1.d1.k1 >0
+expect par1.d5.k1 >0
+expect par1.d2.k1 >0
+expect par1.d1.model 0

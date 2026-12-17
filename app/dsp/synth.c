@@ -105,7 +105,8 @@ static const char *const LDEST_N[NLD] = {"synth", "envelope", "filter", "voice",
 static const char *const MRUN_N[NLD] = {"per note", "free", "free", "free", "free", "free", "free", "free"};   /* a MIDI
                                                   * track's LFO: TP_LDEST 0 restarts on its notes, any other runs free */
 static const char *const DUCK_N[DUCK_KICK + 1] = {"track 1", "track 2", "track 3", "track 4", "track 5", "track 6", "track 7",
-                                       "track 8", "conductor", "throws", "metro", "kicks"};
+                                       "track 8", "cond", "throws", "metro", "kicks"};   /* ("cond": as ALGORITHM's COND;
+                                       * "conductor" did not fit the knob) */
 static const char *const PLAYER_N[NPL] = {"off", "arp", "strum", "hold", "random"};
 static const char *const ARPSPD_N[NARPSPD] = {"1/4D", "1/4", "1/8D", "1/4T", "1/8", "1/16D", "1/8T", "1/16", "1/16T", "1/32",
                                                "1/32T", "1/64"};
@@ -137,7 +138,7 @@ static const char *const LACE_N[NLACE] = {"bar", "marimba", "church", "glass", "
 static const char *const LACEX_N[NLX] = {"mallet", "noise", "bow"};
 static const char *const TT_CHORD_N[TT_NCHORD] = {"octaves", "fifth", "minor", "min7", "min9", "min11", "major", "maj7",
                                                   "maj9", "sus4", "6/9", "min6", "10th", "dom7", "7b9", "half-dim",
-                                                  "in key", "conductor"};
+                                                  "in key", "cond"};   /* ("cond": the conductor's chord) */
 static const char *const TT_WAVES_N[TT_NWAVES] = {"saws", "sines", "pulses", "squares", "glass", "harmonic", "saw sine",
                                                   "pls sine", "sine pls", "pls saw", "saw duo", "mixed"};
 static const char *const ACIDW_N[2] = {"saw", "square"};
@@ -7266,10 +7267,15 @@ void tp_text_par(int p, int v, const uint8_t *par, char *num, char *unit)
     }
     if (p >= TP_ME0 && p < TP_DFE0 && (p - TP_ME0) % ME_N == ME_TGT) {   /* a mod envelope's target: its name ("-": not this
                                                   * engine's) */
-        const int t = menv_target_par(v - 1);
+        const int t = menv_target_par(v - 1), e = par[TP_ENGINE];
+        const char *nm = !v ? "off" : !menv_target_ok(e, v - 1) ? "-" : t == LD_PITCH ? "pitch" : tp_info_par(t, par)->name;
+        if (v && nm[0] == '-' && menv_target_ok(e, v - 1))   /* a knob idle for now (knit's osc 2 shape on "same"):
+                                                  * still its name */
+            nm = tp_info(t, e)->name;
+        if (e == EG_ACID && t == TP_HPF)         /* (acid's Filter has its own "low cut", the 303's) */
+            nm = "out low cut";
         unit[0] = 0;
-        put_s(num, !v ? "off" : !menv_target_ok(par[TP_ENGINE], v - 1) ? "-" : t == LD_PITCH ? "pitch"
-                                                                         : tp_info_par(t, par)->name);
+        put_s(num, nm);
         return;
     }
     tp_text_i(tp_info_par(p, par), p, v, par[TP_ENGINE], num, unit);

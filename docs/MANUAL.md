@@ -530,7 +530,7 @@ Tartan plays a four-note chord from every key, so one finger gives you stabs and
 | Voices | WAVES sets the waves of the four voices, and SHAPE changes them. WIDTH spreads them left and right, and FM adds bells and metal |
 | Morph | MORPH and AMOUNT set how loud each voice is. PAN places them, and SWAY keeps them moving |
 
-The last two chords in the list follow the conductor. With "in key", each key plays the chord that belongs there in the scale. With "conductor", every key plays the conductor's chord of the moment, starting from the note you press.
+The last two chords in the list follow the conductor. With "in key", each key plays the chord that belongs there in the scale. With "cond", every key plays the conductor's chord of the moment, starting from the note you press.
 
 A tartan track plays two chords at a time.
 
@@ -640,7 +640,7 @@ Press **EDIT**, press **SEL** and turn **ALGORITHM** on the KIT row. If a patter
 | Velvet | Deep and round |
 | Twill | The 909 |
 
-SAVE KIT keeps your own kit in one of eight places, K1 to K8, and any project can load it. RANDOMIZE KIT changes only the knobs of the drum you've chosen.
+SAVE KIT keeps your own kit in one of eight places, K1 to K8, and any project can load it. RANDOMIZE KIT gives all eleven drums new knob settings, and each drum keeps its model.
 
 ### Drum models
 
@@ -1044,7 +1044,7 @@ black   warble | pan | octave | chop | ring
 | repeat | A slower loop |
 | echo | A loop that fades |
 | build | A fill that builds up |
-| floor | Four on the floor. The screen calls it "fm hold" |
+| floor | Four on the floor |
 | jumble | Shuffles the pattern |
 | warble | Thins the drums, or adds vibrato to notes |
 | pan | Moves the sound left and right |

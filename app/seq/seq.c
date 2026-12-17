@@ -97,7 +97,7 @@ static const int8_t SIN32[32] = {0, 25, 49, 71, 90, 106, 117, 125, 127, 125, 117
 static const uint8_t ARP_NUM[NARPSPD] = {6, 4, 3, 8, 2, 3, 4, 1, 2, 1, 1, 1},
                      ARP_DEN[NARPSPD] = {1, 1, 1, 3, 1, 2, 3, 1, 3, 2, 3, 4};
 
-const char *const PUNCH_NAME[NPUNCH] = {"mute", "stutter", "repeat", "echo", "build", "fm hold", "jumble",
+const char *const PUNCH_NAME[NPUNCH] = {"mute", "stutter", "repeat", "echo", "build", "floor", "jumble",
                                         "warble", "pan", "octave", "chop", "ring"};
 /* an octave's keys in chromatic order (F F# G G# A A# B C C# D D# E) to their effect */
 static const uint8_t KEY2PX[12] = {PX_MUTE, PX_WARBLE, PX_STUTTER, PX_PAN, PX_REPEAT, PX_OCTAVE, PX_ECHO,
@@ -1943,6 +1943,8 @@ static int song_plays(const seq_t *s) { return s->song_on && s->P->song.len > 0;
 static uint32_t to_change(const seq_t *s)
 {
     uint32_t in_bar = bar_now(s) - s->in_bar;
+    if (song_plays(s) && s->cue < NSCENE && s->cue != s->scene)   /* a scene cued over the song: its bar line */
+        return in_bar;
     if (song_plays(s)) {
         const song_t *sg = &s->P->song;
         int k = s->song_pos < sg->len ? s->song_pos : 0, n, sc = sg->slot[k].scene;
@@ -2055,7 +2057,12 @@ static uint32_t bar_end(seq_t *s, int start, const seq_sink_t *o, int *end)
     int t, scene_now = -1;
     for (t = 0; t < NSEQT; t++)
         next[t] = s->ppat[t];
-    if (song_plays(s)) {
+    if (!start && s->cue < NSCENE && s->cue != s->scene && song_plays(s)) {   /* a scene's key while the song plays:
+                                                  * the scene, as cued, and the song stops following its slots */
+        scene_now = s->cue;
+        s->cue = 0xFF;
+        s->song_on = 0;
+    } else if (song_plays(s)) {
         const song_t *sg = &s->P->song;
         int k = s->song_pos < sg->len ? s->song_pos : 0;   /* (a start: the slot song_pos names, the UI's pick) */
         if (start) {
@@ -4834,7 +4841,7 @@ void seq_cue_scene(seq_t *s, int scene, int at_end)
     if (scene < 0 || scene >= NSCENE)
         return;
     if (s->playing) {
-        s->cue_end = (uint8_t)(at_end != 0);
+        s->cue_end = (uint8_t)(at_end != 0 && !song_plays(s));   /* (the song counts bars: a cue over it, the bar) */
         s->cue = scene == s->scene ? 0xFF : (uint8_t)scene;   /* the scene playing: no cue */
     } else
         s->req_scene = (uint8_t)scene;
@@ -4842,7 +4849,7 @@ void seq_cue_scene(seq_t *s, int scene, int at_end)
 
 int seq_cue_left(const seq_t *s)
 {
-    if (!s->playing || s->cue >= NSCENE || s->cue == s->scene || song_plays(s))
+    if (!s->playing || s->cue >= NSCENE || s->cue == s->scene)
         return -1;
     if (!s->cue_end)                                  /* the sixteenths fired before the next bar line's */
         return (int)((bar_now(s) - s->in_bar) % bar_now(s));
