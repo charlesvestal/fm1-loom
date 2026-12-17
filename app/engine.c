@@ -1495,6 +1495,9 @@ static int8_t snd_at[2] = {-1, -1};
 static uint8_t snd_nb[2];
 static int8_t mpl_at = -1;                                 /* the master's memory: its first block, how many */
 static uint8_t mpl_nb;
+#ifdef PLAT_HOST
+int engine_send_nb(int k) { return k == 2 ? mpl_nb : snd_nb[k & 1]; }   /* (host: expect sendnb1, sendnb2) */
+#endif
 /* where send k's need blocks go, the others (m: the tracks', the master's) and the other send (where it is, at no)
  * kept: the first free run; else -2 when the two fit at the pool's start, FX I then FX II, clear of the others (the
  * other's lines start over there: the sends' runs never split the pool); else -1 (the pages: engine_fits) */
@@ -1521,6 +1524,9 @@ static void pool_sends(void)
     if (fresh) {                                           /* (the tracks' given back this block: efx_send_wait 2) */
         pool_fresh--;
         snd_at[0] = snd_at[1] = mpl_at = -1;
+        for (k = 0; k < 2; k++)                            /* (and the sends' and the master's: a delay asks for what */
+            fx_memory(FXS(k), 0, 0);                       /* its time needs, never fewer than it holds, so the last */
+        master_memory(MST, 0, 0);                          /* project's longer delay kept the reverb out) */
     } else
         synth_slots_mark(SY, &t, -1);
     m = t;

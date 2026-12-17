@@ -698,7 +698,10 @@ int app_expect(const char *what, int *got)
         *got = ui_dirty();
     else if (!strcmp(what, "ask"))
         *got = ui_asking();
-    else if (!strcmp(what, "mem"))                  /* the last save's share of a project slot, % */
+    else if (!strncmp(what, "sendnb", 6) && (what[6] == '1' || what[6] == '2')) {   /* sendnbK: FX K's blocks of the pool */
+        extern int engine_send_nb(int k);
+        *got = engine_send_nb(what[6] - '1');
+    } else if (!strcmp(what, "mem"))                  /* the last save's share of a project slot, % */
         *got = project_mem_pct();
     else if (!strcmp(what, "tempo"))
         *got = (int)(seq_tempo(&seq) + 0.5f);

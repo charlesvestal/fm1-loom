@@ -1,0 +1,38 @@
+# a project opened after another gets the sends' memory as it would at a fresh start: FX I's delay asks for what its
+# time needs, never fewer than it holds, so the last project's longer delay kept FX II's reverb out (the user's two
+# projects: 2026-12-17)
+sd build/gen/card.img
+cardin
+wait 300
+# project 1: FX I a short delay at 95 BPM, FX II lush S (26 blocks)
+projnew
+bpm 95
+param 11 ctype 16
+param 11 camt 83
+param 12 ctype 18
+param 12 s1x1 10
+wait 400
+expect sendnb1 16
+expect sendnb2 26
+projsave 1
+# project 2: FX I a long delay at 127 BPM, FX II a smaller reverb (14)
+projnew
+bpm 127
+param 11 ctype 16
+param 11 camt 124
+param 12 ctype 18
+param 12 s1x1 4
+wait 400
+expect sendnb1 33
+expect sendnb2 14
+projsave 2
+# back to 1: the reverb has its memory again
+projload 1
+wait 400
+expect sendnb1 16
+expect sendnb2 26
+projload 2
+wait 400
+projload 1
+wait 400
+expect sendnb2 26
