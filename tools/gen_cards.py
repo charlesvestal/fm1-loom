@@ -559,7 +559,7 @@ STRS_CORE = [
     ('S_PRESET_3', 'PRESET'),
     ('S_PRESET_EFFECT', 'PRESET effect'),
     ('S_PRESET_FILTER_TYPE_KEYS_PLAY', 'PRESET filter type|KEYS play'),
-    ('S_PRESET_NEXT_SOUND_SEL_ENGINE', 'PRESET next sound|SEL engine'),
+    ('S_PRESET_NEXT_SOUND_EDIT_ALGO_ENGINE', 'PRESET next sound|EDIT+ALGO engine'),
     ('S_PRESET_SAVED', 'PRESET SAVED'),
     ('S_PRESET_TURN_ON_OR_OFF_KEYS_PLAY', 'PRESET turn on or off|KEYS play'),
     ('S_PRESET_TYPE_BLACK_CHOOSE_SOUND', 'PRESET type|BLACK choose sound'),

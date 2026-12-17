@@ -3496,7 +3496,7 @@ static int page_footer_str(int trk)
             return !kit_edit_steps() ? (int)S_BLACK_CHOOSE_SOUND_KEYS_PLAY
                    : ui.held ? (int)S_KNOBS_SET_LOCKS_SEL_HOLD_AND_TURN_TO_CLE : (int)S_BLACK_CHOOSE_SOUND_WHITE_SET_ITS_STEPS;
         if (ui.page == P_ENGINE)
-            return (int)S_PRESET_NEXT_SOUND_SEL_ENGINE;
+            return (int)S_PRESET_NEXT_SOUND_EDIT_ALGO_ENGINE;
         if (ui.page == P_FILTER && !is_acid(trk))
             return (int)S_PRESET_FILTER_TYPE_KEYS_PLAY;
         return (int)S_KEYS_PLAY_REC_HOLD_TO_RECORD;
