@@ -6,6 +6,7 @@ wait 100
 spin ALGO 2
 wait 100
 expect trk 3
+tap EDIT
 tap SEQ
 wait 200
 listen

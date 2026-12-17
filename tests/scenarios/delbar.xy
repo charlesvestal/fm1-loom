@@ -11,6 +11,7 @@ step 2 1 33 64 100
 step 2 1 49 65 100
 step 2 1 65 67 100
 lock 2 1 35 cut 40
+tap EDIT
 tap SEQ
 wait 50
 expect plen2 80

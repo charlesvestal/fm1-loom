@@ -3,6 +3,7 @@
 wait 300
 turn ALGO 1
 expect trk 2
+tap EDIT
 tap SEQ
 step 2 1 1 60 100
 key w0 down

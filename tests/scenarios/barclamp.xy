@@ -3,6 +3,7 @@
 # T2, 2026-12-04), a step tapped there is step 1, and T3 shows bar 2 again; back through T2 to T1, bar 2 still. A bar
 # moved on the shorter track is the one chosen from then on
 wait 300
+tap EDIT
 tap SEQ
 wait 50
 expect trk 1

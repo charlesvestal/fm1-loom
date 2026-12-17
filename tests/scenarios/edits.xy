@@ -79,6 +79,7 @@ step 2 1 1 60 100
 lock 2 1 1 e1 30
 turn ALGO 1
 expect trk 2
+tap EDIT
 tap SEQ
 tap SEL
 row CLEAR
@@ -154,6 +155,7 @@ step 2 1 3 64 100
 lock 2 1 3 e1 30
 turn ALGO 1
 expect trk 2
+tap EDIT
 tap SEQ
 tap SEL
 row COPY BAR
@@ -222,6 +224,7 @@ projnew
 step 2 1 1 60 100
 lock 2 1 1 e1 30
 turn ALGO 1
+tap EDIT
 tap SEQ
 tap SEL
 row DOUBLE PATTERN
@@ -244,6 +247,7 @@ wait 40
 expect scene 1
 # Arrange's KNOB 4: the selected track's pattern in this scene
 projnew
+tap EDIT
 tap SEQ
 tap HOME
 turn ALGO 1
@@ -252,6 +256,7 @@ turn K4 2
 wait 40
 shot arrange_pat.png
 expect pat2 3
+tap EDIT
 tap SEQ
 expect page Steps
 tap HOME
@@ -260,6 +265,7 @@ tap HOME
 projnew
 hits 1 1 1 x...............
 hits 1 1 2 x...............
+tap EDIT
 tap SEQ
 expect trk 1
 tapkey b1
@@ -295,6 +301,7 @@ expect ktune1.1.1.1 0
 projnew
 turn ALGO 1
 expect trk 2
+tap EDIT
 tap SEQ
 press SEQ
 tapkey w0
@@ -326,6 +333,7 @@ tap HOME
 projnew
 param 2 0 8
 wait 40
+tap EDIT
 tap SEQ
 tap HOME
 expect page Arrange
@@ -351,6 +359,7 @@ lock 2 1 1 cut 30
 lock 2 1 2 cut 40
 lock 2 1 1 res 50
 turn ALGO 1
+tap EDIT
 tap SEQ
 key w0 down
 tap ENV
@@ -370,6 +379,7 @@ release SEL
 wait 40
 expect lane 2 1 cut 0
 expect lane 2 1 res 1
+tap EDIT
 tap SEQ
 key w0 down
 tap SEL
@@ -401,6 +411,7 @@ wait 40
 expect epar1.99 76
 # HOME's list: LOAD PROJECT and SAVE TO start on the slot open, marked "(open)"
 projsave 3 three
+tap EDIT
 tap SEQ
 tap HOME
 tap SEL

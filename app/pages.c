@@ -371,6 +371,8 @@ static struct {
     uint8_t chordmode;                               /* a step held, SEQ tapped: the keys write its chord, and stay
                                                       * doing so even if the step is let go (chord_held is who they
                                                       * write to). SEQ tapped again turns it off */
+    uint8_t freeplay;                                /* Steps, SEQ tapped: the keys play the track (REC records them),
+                                                      * the steps still shown; SEQ tapped again, or leaving Steps, ends it */
     uint16_t chord_held;                             /* chord mode: the steps it writes to (ui.held's snapshot when
                                                       * it turned on), in chord_bar of pattern chord_pat: a scene
                                                       * change while it is on moves neither */
@@ -3399,6 +3401,8 @@ static int page_footer_str(int trk)
     }
     if (ui.undo_tip && (int32_t)(ui.undo_tip - plat_ms()) > 0 && !ui.btn && !ui.held && !lst.open)
         return (int)S_HOME_REC_UNDO;
+    if (ui.freeplay && ui.page == P_STEPS && !ui.btn)
+        return (int)S_KEYS_PLAY_SEQ_EDIT_STEPS;
     if (!ui.any_btn && ui.page == P_STEPS && !ui.held && !ui.chordmode)
         return (int)S_WHITE_STEPS_PLAY_PLAY_HOLD_A_BUTTON_FOR;
     if (home_held())

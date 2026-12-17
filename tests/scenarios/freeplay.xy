@@ -1,0 +1,72 @@
+# free play (a stream, 2026-12-17: to play along while the steps show, SEQ had to be held): on Steps a tap of SEQ
+# latches the keys to play the track; a white key plays, not writes; REC records them; a tap again, or leaving
+# Steps, ends it
+wait 300
+turn ALGO 1
+expect trk 2
+tap EDIT
+tap SEQ
+expect page Steps
+expect note 2 1 1 0
+listen
+tap SEQ
+said FREE PLAY on
+wait 40
+shot freeplay.png
+key w0 down 100
+wait 60
+expect voices 1
+key w0 up
+wait 400
+expect note 2 1 1 0
+# OCT moves the keyboard, not the bar
+tap OCT+
+said OCTAVE +1
+tap OCT-
+# held SEQ and a key: as before, and the release doesn't end free play
+press SEQ
+key w2 down 100
+key w2 up
+release SEQ
+key w0 down 100
+wait 60
+expect voices 1
+key w0 up
+wait 400
+expect note 2 1 1 0
+# REC while playing writes what the keys play
+tap PLAY
+wait 100
+tap REC
+wait 200
+key w4 down 100
+wait 150
+key w4 up
+wait 600
+tap REC
+tap PLAY
+wait 100
+expect note 2 1 5 60
+# leaving Steps ends it; back on Steps a white key writes a step again
+tap EDIT
+tap SEQ
+listen
+key w8 down 100
+key w8 up
+wait 100
+expect note 2 1 9 60
+# a kit track: the keys play its sounds, no step written
+turn ALGO -1
+expect trk 1
+expect note 1 1 1 0
+listen
+tap SEQ
+said FREE PLAY on
+key w0 down 100
+wait 60
+key w0 up
+key b1 down 100
+wait 60
+key b1 up
+wait 100
+expect note 1 1 1 0

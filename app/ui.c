@@ -2148,6 +2148,11 @@ static int page_btn_held(int b)
     return (ui.btn >> b & 1u) && PAGE_BTN[page_group(ui.page)].btn == b;
 }
 static int tk_take(int k, int trk, int note);   /* (below: the keys on time) */
+static int free_keys(void)   /* free play on Steps, SEQ not held and not recording: the keys a keyboard */
+{
+    return ui.freeplay && ui.page == P_STEPS && !is_aux(sel_trk()) && !(ui.btn >> B_SEQ & 1u) && !ui.rec_armed &&
+           !seq.rec && !seq.rec_wait;
+}
 static void keyboard_down(int k)
 {
     int trk = sel_trk(), b = ordinal(BLACK_K, 11, k), srec = ui.rec_armed && !playing();
@@ -2506,6 +2511,10 @@ static void key_down(int k)
     if (steps_page(p)) {                         /* Steps and Bar */
         if (!is_seqt(trk))
             return;
+        if (free_keys()) {                       /* free play: a keyboard (SEQ held: as without it, below) */
+            keyboard_down(k);
+            return;
+        }
         if (pat_none(trk) && (w >= 0 || (ui.btn >> B_SEQ & 1u) || ui.rec_armed || seq.rec)) {   /* "-": no steps to write */
             ui.kmode[k] = KM_IDLE;
             say_no_bb(S_NO_PATTERN, S_TURN_KNOB_1);
@@ -2668,7 +2677,9 @@ static int key_plays(int k, int *tr, int *nt)
             return 0;
         if (steps_page(p) && trk == AUX_WEAVE)
             return 0;
-        if (steps_page(p)) {
+        if (steps_page(p) && is_seqt(trk) && free_keys()) {
+            /* (free play: keyboard_down's) */
+        } else if (steps_page(p)) {
             if (!is_seqt(trk) || (p == P_STEPS && ui.chordmode && !is_drum(trk)) || !recording)
                 return 0;
             if (b >= 0 && is_drum(trk) && (ui.btn >> B_SEQ & 1u) && !ui.held && !ui.rec_armed && !seq.rec &&
@@ -2840,6 +2851,11 @@ static void page_button(int b)
         ui.held = 0;
         return;
     }
+    if (b == B_SEQ && ui.page == P_STEPS && !ui.held && is_seqt(sel_trk()) && !is_aux(sel_trk())) {
+        ui.freeplay = (uint8_t)!ui.freeplay;     /* free play: the keys play, the steps stay shown (SEQ blinks) */
+        say_bb(S_FREE_PLAY, ui.freeplay ? S_ON_2 : S_OFF);
+        return;
+    }
     if (mod_sel() && (b == B_ENV || b == B_FX || b == B_LFO || b == B_ARP))
         track_select(ui.last_inst);              /* (as the conductor's: the track played last) */
     if (b != B_GLO && is_fx(sel_trk()) && !mod_sel())   /* (FX I and FX II are Mix's strips: elsewhere the instrument
@@ -2975,7 +2991,7 @@ static void button_up(int b)
                 say_bb(S_SCENES_2, ui.scene_pg ? S_N_17_TO_32 : S_N_1_TO_16);
                 break;
             }
-            if ((steps_page(ui.page) && !(ui.btn >> B_SEQ & 1u)) || (ui.page == P_WEAVE && wv_from(sel_trk())) ||
+            if ((steps_page(ui.page) && !(ui.btn >> B_SEQ & 1u) && !ui.freeplay) || (ui.page == P_WEAVE && wv_from(sel_trk())) ||
                 ui.page == P_MOD) {
                 ui.bar_cut = 0xFF;
                 ui.bar = (uint8_t)clampi(ui.bar + d, 0, ui.page == P_MOD ? (md_len(&pats.mod[mod_pat_now()]) - 1) / 16 :
@@ -6567,6 +6583,8 @@ static void leds(void)
     if (ui.dirty)
         b |= 1u << B_SAVE;
     b |= 1u << PAGE_BTN[page_group(ui.page)].btn;
+    if (ui.freeplay && (plat_ms() / 250u & 1u))
+        b &= ~(1u << B_SEQ);                     /* free play: SEQ blinks */
     if (proj.lights) {
         if ((steps_page(ui.page) || kit_edit_steps()) && is_seqt(trk)) {   /* (a kit's EDIT pages: its steps too) */
             const tpat_t *tp = tpat(trk);
@@ -7573,6 +7591,8 @@ void ui_frame(void)
     sl_tick();
     tk_predict();
     bt_poll();
+    if (ui.freeplay && (ui.page != P_STEPS || !is_seqt(sel_trk()) || is_aux(sel_trk())))
+        ui.freeplay = 0;                         /* (free play lives on Steps: any way off it ends it) */
     if (ui.chordmode && (ui.page != P_STEPS || !is_seqt(sel_trk()) || is_drum(sel_trk()) ||
                          (pl_type(sel_trk()) == PL_RAND) != ui.chord_pool)) {
         ui.chordmode = 0;                        /* (chord mode lives on a melodic track's Steps page only: any way off

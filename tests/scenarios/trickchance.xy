@@ -7,6 +7,7 @@ notes 2 1 1 0.5 100 C4
 trick 2 1 1 multiply 3
 spin ALGO 1
 expect trk 2
+tap EDIT
 tap SEQ
 listen
 key w0 down
@@ -43,6 +44,7 @@ hits 1 1 1 x...............
 trick 1 1 1 multiply 3 1
 track 1
 expect trk 1
+tap EDIT
 tap SEQ
 key w0 down
 wait 100

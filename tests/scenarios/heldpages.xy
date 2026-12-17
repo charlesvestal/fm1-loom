@@ -4,6 +4,7 @@ projnew
 wait 100
 turn ALGO 2
 wait 200
+tap EDIT
 tap SEQ
 tapkey w2
 wait 200

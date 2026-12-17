@@ -336,6 +336,8 @@ STRS_CORE = [
     ('S_KEPT_AS', 'KEPT AS'),
     ('S_KEYS', 'KEYS'),
     ('S_KEYS_CHOOSE_CHORD_SEQ_EXIT', 'KEYS choose chord|SEQ exit'),
+    ('S_KEYS_PLAY_SEQ_EDIT_STEPS', 'KEYS play|SEQ edit steps'),
+    ('S_FREE_PLAY', 'FREE PLAY'),
     ('S_KEYS_CHOOSE_NOTES_OCT_SHIFT_OCTAVE', 'KEYS choose notes|OCT shift octave'),
     ('S_KEYS_CHOOSE_NOTES_SEQ_EXIT', 'KEYS choose notes|SEQ exit'),
     ('S_KEYS_CHOOSE_SOUND', 'KEYS choose sound'),

@@ -2,6 +2,7 @@
 # past bar 4 (the bars shown four at a time: 9-12 on bar 10); a step on bar 10 (its page taken then), its undo and redo
 # (steps 129-192: the undo keeps them on a page of the pool), and the pattern saved and loaded
 wait 300
+tap EDIT
 tap SEQ
 wait 50
 turn ALGO 1

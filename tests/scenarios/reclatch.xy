@@ -4,6 +4,7 @@
 wait 300
 turn ALGO 1
 expect trk 2
+tap EDIT
 tap SEQ
 tap PLAY
 wait 300
