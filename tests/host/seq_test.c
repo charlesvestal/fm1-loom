@@ -2416,6 +2416,65 @@ static void t_loop_release(void)
     printf("ok %s\n", cur);
 }
 
+/* the same on an external clock (120 BPM, a block of 256 at a time): the track steps on its ticks, and comes back in
+ * step after the loop all the same, on a drum track too */
+static double xat;
+static void xrun(uint32_t n)
+{
+    while (n) {
+        uint32_t b = n < 256u ? n : 256u, end = now + b;
+        for (; xat <= end; xat += 44100.0 * 60.0 / (120.0 * 24.0)) {
+            if ((uint32_t)xat > now)
+                run((uint32_t)xat - now);
+            seq_ext_clock(&S);
+        }
+        run(end - now);
+        n -= b;
+    }
+}
+static void t_loop_release_ext(void)
+{
+    static const int fxs[3] = {PX_STUTTER, PX_REPEAT, PX_ECHO};
+    static const struct { int len, scale; } cfg[4] = {{16, TS_1}, {12, TS_1}, {16, TS_2}, {20, TS_HALF}};
+    int c, k, f, h, r, i;
+    cur = "loop release ext";
+    for (c = 0; c < 4; c++)
+        for (k = 0; k < 2; k++)       /* (melodic, kit) */
+            for (f = 0; f < 3; f++)
+                for (h = 0; h < 5; h++) {
+                    int fx = (k ? 0 : PX_MEL) + fxs[f];
+                    reset();
+                    S.clock = SEQ_CLK_RECEIVE;
+                    xat = 0;
+                    for (i = 0; i < 2; i++) {
+                        tp_len_set(&P.pat[i][0], cfg[c].len);
+                        P.pat[i][0].scale = (uint8_t)cfg[c].scale;
+                        if (k)
+                            par[i][TP_ENGINE] = EG_DRUMLINE;
+                    }
+                    for (i = 0; k && i < 16; i++) {
+                        note(0, i, 1 + i % 11, 100);
+                        note(1, i, 1 + i % 11, 100);
+                    }
+                    xrun(2000);
+                    seq_start(&S, 1);
+                    xrun((uint32_t)(3 * c + 5) * L16 + 10u);
+                    seq_punch_key(&S, fx, 1, 0);
+                    xrun((uint32_t)(5 + 2 * h) * L16 / 2u + 40u * (uint32_t)h);
+                    seq_punch_key(&S, fx, 0, 0);
+                    xrun(2u * L16 + 100u);
+                    for (r = 0; r < 12; r++) {
+                        xrun(L16 / 3u + 7u);
+                        if (last_step(0) != last_step(1) || S.t[0].pass != S.t[1].pass) {
+                            printf("cfg %d kit %d fx %d hold %d at %d: steps %d / %d, pass %d / %d\n", c, k, f, h, r,
+                                   last_step(0), last_step(1), S.t[0].pass, S.t[1].pass);
+                            fail("a released loop is out of step on an external clock");
+                        }
+                    }
+                }
+    printf("ok %s\n", cur);
+}
+
 static void t_echo(void)
 {
     cur = "echo";
@@ -5077,6 +5136,7 @@ int main(void)
     t_rec_early();
     t_drum_len();
     t_ext_clock();
+    t_loop_release_ext();
     t_ext_tempo();
     t_ext_two();
     t_transport_batch();

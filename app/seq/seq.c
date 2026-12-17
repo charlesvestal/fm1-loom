@@ -3985,7 +3985,8 @@ static uint32_t grid_index(const seq_t *s, int t, int next)
         return (e + d / 2u) / d;
     if (!s->ext && tr->to_next != NEVER && six)      /* (the next step's time, its offset in: the nearest grid step) */
         return (e + tr->to_next / six + d / 2u) / d;
-    return e / d + 1u;                               /* (an external clock steps on its ticks: the grid's next) */
+    e += (uint32_t)s->ext_six * 512u / 6u;           /* (an external clock steps on its ticks: from the sixteenth */
+    return (e < 512u ? 0u : (e - 512u) / d) + 1u;  /*  that played and its ticks since, the grid's next) */
 }
 /* a punch loop let go: the track goes on at the step it would be at had it never looped (its timer ran on), and
  * its passes count on from the grid's (the loop counted its own) */
@@ -3995,7 +3996,7 @@ static void loop_release(seq_t *s, int t)
         return;
     seq_trk_t *tr = &s->t[t];
     uint32_t len = (uint32_t)loop_len(tpat(s, t)), kn, pass, at;
-    if (!tr->started || tr->to_next == NEVER)
+    if (!tr->started || (!s->ext && tr->to_next == NEVER))   /* (an external clock steps it on its ticks: no timer) */
         return;
     kn = grid_index(s, t, 1);
     at = (uint32_t)loop_from(tpat(s, t)) + kn % len;
