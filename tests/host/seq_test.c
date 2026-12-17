@@ -3828,7 +3828,47 @@ static void t_count_in(void)
     CHECK(count(E_DRUM, 0) == 2);
     /* the metronome off while playing without rec */
     reset();
-    S.metronome = 1;
+    S.metronome = SEQ_METRO_REC;
+    start();
+    run(16 * L16);
+    CHECK(count(E_METRO, -1) == 0);
+    /* count only (SEQ_METRO_COUNT): clicks on every count-in beat, then silent on the downbeat and while recording */
+    reset();
+    S.rec = 1;
+    S.metronome = SEQ_METRO_COUNT;
+    S.count_in = 1;
+    start();
+    run(33 * L16);
+    CHECK(count(E_METRO, -1) == 4 && nth(E_METRO, -1, 0)->t == 0 && nth(E_METRO, -1, 0)->a == 1 &&
+          near(nth(E_METRO, -1, 1)->t, 4 * L16 + 2, 2) && nth(E_METRO, -1, 1)->a == 0 &&
+          near(nth(E_METRO, -1, 3)->t, 12 * L16 + 6, 2) && nth(E_METRO, -1, 3)->a == 0 &&
+          S.count_in == 0 && S.rec == 1);
+    /* 2-bar count-in: 8 clicks, then silent */
+    reset();
+    S.rec = 1;
+    S.metronome = SEQ_METRO_COUNT;
+    S.count_in = 2;
+    start();
+    run(49 * L16);
+    CHECK(count(E_METRO, -1) == 8 && nth(E_METRO, -1, 4)->a == 1 && S.count_in == 0);
+    /* 3/4 meter: 3 clicks in a 1-bar count-in, then silent */
+    reset();
+    P.song.meter = MET_34;
+    S.rec = 1;
+    S.metronome = SEQ_METRO_COUNT;
+    S.count_in = 1;
+    start();
+    run(25 * L16);
+    CHECK(count(E_METRO, -1) == 3 && S.count_in == 0);
+    /* count only with no count-in: silent whether recording or playing */
+    reset();
+    S.rec = 1;
+    S.metronome = SEQ_METRO_COUNT;
+    start();
+    run(16 * L16);
+    CHECK(count(E_METRO, -1) == 0);
+    reset();
+    S.metronome = SEQ_METRO_COUNT;
     start();
     run(16 * L16);
     CHECK(count(E_METRO, -1) == 0);

@@ -1,0 +1,77 @@
+# REC > CLICK "count only" (SEQ_METRO_COUNT): clicks during the count-in, silent once recording begins;
+# picking it while COUNT is off raises COUNT to 1 bar, and passing through it to off restores COUNT to off
+wait 300
+bpm 120
+master 4096
+listen
+
+# Default is CLICK rec only, COUNT off. One click left -> count only, auto-raising COUNT to 1 bar
+press REC
+turn K1 -1
+wait 80
+where
+said CLICK count only, COUNT 1 bar
+shot clickcount.png
+
+# Turning on past count only to off during the same hold restores COUNT to off (no stray side effect)
+turn K1 -1
+wait 80
+where
+said CLICK off, COUNT off
+
+# Back onto count only raises COUNT to 1 bar again
+turn K1 1
+wait 80
+where
+said CLICK count only, COUNT 1 bar
+release REC
+
+# At 120 BPM (1 beat = 500 ms, 40 ms click): count-in beats at 0, 500, 1000, 1500 ms;
+# recording starts at 2000 ms (beats 2000, 2500, 3000, 3500 ms must all be silent)
+peakreset
+press REC
+tap PLAY
+release REC
+expect playing 1
+wait 1700
+expect peak_db_min -30
+peakreset
+wait 2100
+expect peak_db_max -90
+tap PLAY
+expect playing 0
+wait 80
+
+# Explicit COUNT = 2 bars is kept when leaving and returning to count only
+press REC
+turn K2 1
+turn K1 1
+turn K1 -1
+wait 80
+where
+said CLICK count only, COUNT 2 bars
+release REC
+
+# Saved with the project and kept over a restart
+projsave 1 clickcount
+reboot
+wait 400
+listen
+press REC
+wait 80
+where
+said CLICK count only, COUNT 2 bars
+release REC
+
+# Large Type layout check (GFX_AUDIT verifies no clipping on "count only")
+tap GLO
+tap SEL
+listgo LARGE_TYPE
+turn ALGO 1
+wait 60
+tap SEQ
+wait 60
+press REC
+wait 80
+shot clickcount_large.png
+release REC
