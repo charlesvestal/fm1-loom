@@ -604,8 +604,9 @@ int main(void)
             impulse(FXT_DELAY, kd, imp_l, imp_r, 2048);
             check("delay: no dry in the return", imp_l[0] == 0.0f && imp_r[0] == 0.0f);
         }
-        {   /* tone: the right's first echo (once through the repeats' low-pass) is brighter at 110 than at 20 (3x: the
-             * line's return low-passed at 10 kHz since #91 takes the top off both; 3.2x then, 4.2x before) */
+        {   /* tone: the right's first echo (once through the repeats' low-pass) is brighter at 110 than at 20 (at least
+             * 3x: 4.2x before #91, 3.2x with its 10 kHz low-pass on the return, 6.5x since the line is read on its
+             * slots, issue 96) */
             static const uint8_t kt[2][4] = {{83, 64, 100, 20}, {83, 64, 100, 110}};
             float br[2];
             int s2;

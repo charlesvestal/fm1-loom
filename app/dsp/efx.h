@@ -182,10 +182,12 @@ typedef struct {
                                                * most */
     int32_t w, quiet, ph;                     /* (the line at half rate: ph, the pair's second frame) */
     float cur, lpl, lpr;
-    float zl[16], zr[16], zs[16];             /* the last 16 frames into each line (the send's own while it is lag),
-                                               * for the half-band filter to 22.05 kHz (#91) */
-    float lpo[2][4];                          /* the low-pass on what each line gives back (#91) */
-    uint8_t zi;
+    float zs[16];                             /* the send's last 16 frames, for the half-band filter to 22.05 kHz (#91) */
+    float ul[8], ur[8];                       /* each line's last 8 slots read, for the half-band filter back to 44.1 kHz */
+    float nl, nr;                             /* a slot's second frame, given at the next */
+    float tq, kb, ka, txl, txr;               /* the tone at half rate: its step as last asked (tq), the bilinear one-pole's
+                                               * two numbers for it, each side's last input */
+    uint8_t zi, ui;
     float wa, wb, ta, tb;                     /* PING WIDTH: a side's echo into its own side, into the other, gliding
                                                * to ta, tb (efx_delay_width) */
     float wph, wdl, wdr, wsl, wsr, hl, hr;    /* wobble: the LFO's phase, the drifts, the offsets as they glide; the loop's
