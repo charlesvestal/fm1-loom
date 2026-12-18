@@ -165,6 +165,35 @@ void app_panic(void)
 #define CARD_CACHE_NB 2                             /* pool blocks lent to the card's sector cache while it starts (4 KB:
                                                      * 7 sectors and their tags; its start's reads 3,008 -> ~700 with
                                                      * 8, 2026-12-11) */
+/* a computer reading the card's files (the export page: a project's samples; base files.c): the card's sector cache
+ * lent pool blocks while it does (its folders and the FAT read once, not for every file: ~30 ms a file before), taken
+ * back two seconds after its last request (card_files_unlend, the main loop) */
+#define CF_CACHE_NB 5                               /* (16 sectors and their tags: fm1-base sd_fs.c SDC_MAX) */
+static int8_t cf_lent = -1;
+static uint32_t cf_lent_t;
+void app_card_files_lend(void)
+{
+    uint32_t f;
+    cf_lent_t = plat_ms();
+    if (cf_lent >= 0 || seq.playing)
+        return;
+    f = plat_lock();
+    cf_lent = (int8_t)synth_cs_lend(SY, CF_CACHE_NB);
+    plat_unlock(f);
+    if (cf_lent >= 0)
+        plat_sd_cache(efx_pool[cf_lent], CF_CACHE_NB * sizeof efx_pool[0]);
+}
+static void card_files_unlend(void)
+{
+    uint32_t f;
+    if (cf_lent < 0 || (plat_ms() - cf_lent_t < 2000u && !seq.playing))
+        return;
+    plat_sd_cache(0, 0);
+    f = plat_lock();
+    synth_cs_unlend(cf_lent, CF_CACHE_NB);
+    plat_unlock(f);
+    cf_lent = -1;
+}
 static void card_up(void)                           /* the card (or the USB drive) started: its files read, as at boot */
 {
     uint32_t f = plat_lock();
@@ -634,6 +663,7 @@ void app_loop(void)
 #endif
     t0 = plat_cycles();
     card_loop_part[1] = t0 - t1;
+    card_files_unlend();                            /* (the card's sector cache, lent while a computer read files) */
     lcard_fixed_tick();                             /* (the factory rows the project uses: their files) */
     t1 = plat_cycles();
     card_loop_part[2] = t1 - t0;

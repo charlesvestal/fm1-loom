@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The export page's Worker (a module worker): render.js away from the page, so the page stays responsive. Messages in:
-// {type: "setup", wasm, file} -> {type: "slots", slots} | {type: "error", message};
+// {type: "setup", wasm, file, card} -> {type: "slots", slots} | {type: "error", message} (card: LOOM-8 SD's files,
+// [{path, data}], the wasm LOOM-8 SD's: render.js boot);
 // {type: "open", slot} -> {type: "opened", song, scenes}; {type: "render", pick} -> {type: "progress", p} ...,
 // then {type: "wav", bytes} (transferred: a WAV, or with pick.stems a zip of the master, the tracks' WAVs and their
 // notes' MIDI file); {type: "midi", pick} -> {type: "mid", bytes} (transferred: a MIDI file; null without a note).
@@ -15,7 +16,7 @@ self.onmessage = async (e) => {
   const m = e.data;
   try {
     if (m.type === "setup") {
-      postMessage({ type: "slots", slots: await exportSetup(m.wasm, new Uint8Array(m.file)) });
+      postMessage({ type: "slots", slots: await exportSetup(m.wasm, new Uint8Array(m.file), m.card || null) });
     } else if (m.type === "open") {
       postMessage({ type: "opened", ...exportOpen(m.slot) });
     } else if (m.type === "render") {

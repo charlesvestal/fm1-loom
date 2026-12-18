@@ -132,3 +132,30 @@ WEB_EXPORT int32_t loom_x_chord_peak(uint32_t fmt)
     }
     return (int32_t)(pk * 1000000.0f);
 }
+
+WEB_EXPORT int loom_x_nslot(void) { return NPROJ; }      /* project slots: 3, or the card build's 16 */
+#if LOOM_CARD
+/* the card's samples the project uses still loading (the export waits for them before it plays): a load under way, a
+ * region of an instrument the project plays still to come (as ms_tick goes on to it), or a number the project uses
+ * whose file is on the card with no start in flash yet (its table's sample, a factory row, the 909 cymbals) */
+WEB_EXPORT int loom_x_card_busy(void)
+{
+    uint32_t used[(CS_NSLOT + 31) / 32];
+    clib_rec_t r;
+    FILINFO fi;
+    if (plat_sd_state() != 1)
+        return 0;
+    if (cse_loading(-1) || ms_pend >= 0)
+        return 1;
+    for (int k = 0; k < MS_NREG; k++)
+        if (synth_ms[k].inst && (ms_used_insts() >> synth_ms[k].inst & 1u) && !(ms_ok >> k & 1u) && ms_fail[k] < 3u)
+            return 1;
+    memset(used, 0, sizeof used);
+    app_card_used(used);
+    for (int j = 0; j < MS_J0; j++)
+        if ((used[j >> 5] >> (j & 31) & 1u) && !cse_ent(j) &&
+            (j < CS_NTAB ? !clib_tab_get(j, &r) && f_stat(r.path, &fi) == FR_OK : lcard_fact_have(j - CS_NTAB)))
+            return 1;
+    return 0;
+}
+#endif

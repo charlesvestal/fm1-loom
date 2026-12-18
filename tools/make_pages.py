@@ -237,7 +237,9 @@ def export_lib(backup_page=None):
     """the export page's /*LIB*/ (its "Read from the FM-1"): one function, USB, holding fm1-base's web/fm1ports.js and
     app/web/samples/loom_samples.js (seekLink, notFound: LOOM-8 found as the samples page finds it), the backup page's
     protocol (PB) and its Link, as the filled-in backup page has them (between its "backup protocol" markers: what
-    fm1-base tests), its EXTRAS (both_extras(): LOOM-8 SD's leave the samples out), then app/web/export/usb.js; -> { readFM1, PB }"""
+    fm1-base tests), its EXTRAS (both_extras(): LOOM-8 SD's leave the samples out), fm1-base's web/fm1files.js (CardFiles),
+    LOOM-8 SD's card (SD: app/web/card_samples/sfz.js and app/web/export/sdcard.js), then app/web/export/usb.js;
+    -> { readFM1, projectCard, PB }"""
     page = backup_page or backup_tools()["backup/index.html"]
     m = re.search(r"// --- backup protocol: begin[^\n]*\n(.*?)// --- backup protocol: end", page, re.S)
     k = re.findall(r"^// one MIDI in/out pair with a SysEx queue.*?^\}\n", page, re.S | re.M)
@@ -245,9 +247,12 @@ def export_lib(backup_page=None):
         raise SystemExit("export_lib: base/web/backup/index.html: no backup protocol markers or no one Link class")
     samples = strip_module((SRC / "app" / "web" / "samples" / "loom_samples.js").read_text(encoding="utf-8"))
     return ("const USB = (() => {\n\"use strict\";\n" + base_site.ports_js() + "\n" + samples + "\n" + m.group(1) +
-            both_extras() + "\nconst QLink = (() => {\n" + k[0] + "return Link;\n})();\n" +
+            both_extras() + "\nconst QLink = (() => {\n" + k[0] + "return Link;\n})();\n" + files_js() +
+            "const SD = (() => {\n" + strip_module((SRC / "app" / "web" / "card_samples" / "sfz.js").read_text(encoding="utf-8")) +
+            "\n" + strip_module((SRC / "app" / "web" / "export" / "sdcard.js").read_text(encoding="utf-8")) +
+            "\nreturn { cardFolder, projectNeeds, projectCard };\n})();\n" +
             (SRC / "app" / "web" / "export" / "usb.js").read_text(encoding="utf-8") +
-            "return { readFM1, PB };\n})();")
+            "return { readFM1, projectCard, PB };\n})();")
 
 
 def web_tables():
@@ -497,6 +502,11 @@ def main(pkg, version, out, card=None):
         raise SystemExit("app/web/export/index.html must contain /*LIB*/ once")
     (out / "export" / "index.html").write_text(epage.replace("/*LIB*/", export_lib(tools["backup/index.html"])),
                                                encoding="utf-8")
+    if card:                                      # LOOM-8 SD's export: its own wasm, the card in memory (render.js boot)
+        cw = SRC / "build" / "card-emu" / "app.wasm"
+        if not cw.exists():
+            raise SystemExit(f"no {cw}: tools/publish_pages.sh builds it (LOOM_CARD=1 base/tools/build.py app --web)")
+        shutil.copy(cw, out / "export" / "card.wasm")
     (out / "export" / "extras.js").write_text(
         "// SPDX-License-Identifier: MPL-2.0\n// written by tools/make_pages.py: app/web/samples/loom_samples.js and "
         "app/web/backup/extras.js, as the backup page has them\nexport default () => {\n" +

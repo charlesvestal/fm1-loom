@@ -44,7 +44,9 @@ function split(file) {
   return { image, sections };
 }
 
-async function boot(wasm) {
+// card: LOOM-8 SD's files [{path, data}] (the export page reads them from the FM-1's card), put on the wasm's card in
+// memory before the app starts (base/web/emu/emu_web.c web_card_new, web_card_put)
+async function boot(wasm, card = null) {
   const wasi = new Proxy({
     clock_time_get: (id, p, out) => { new DataView(mem.buffer).setBigUint64(out, 0n, true); return 0; },   // time stands still
     fd_write: (fd, iov, n, out) => { new DataView(mem.buffer).setUint32(out, 0, true); return 0; },
@@ -52,6 +54,21 @@ async function boot(wasm) {
   const { instance } = await WebAssembly.instantiate(wasm, { wasi_snapshot_preview1: wasi, env: new Proxy({}, { get: () => () => 0 }) });
   ex = instance.exports; mem = ex.memory;
   if (ex._initialize) ex._initialize();
+  if (card) {
+    if (!ex.web_card_new) throw new Error("This page can't play LOOM-8 SD's samples. Reload the page to try again.");
+    const bytes = card.reduce((n, f) => n + f.data.length + 4096, 0);
+    const rc = ex.web_card_new(Math.max(32768, Math.ceil(bytes * 1.2 / 512) + 8192));   // (16 MB at least: FAT's room)
+    if (rc) throw new Error("There isn't enough memory for the card's samples. Close other tabs and try again.");
+    const enc = new TextEncoder();
+    for (const f of card) {
+      const name = enc.encode(f.path + "\0"), p = ex.web_alloc(name.length), d = ex.web_alloc(f.data.length);
+      new Uint8Array(mem.buffer, p, name.length).set(name);
+      new Uint8Array(mem.buffer, d, f.data.length).set(f.data);
+      const r = ex.web_card_put(p, d, f.data.length);
+      ex.web_free(p); ex.web_free(d);
+      if (r) throw new Error(`The card's file ${f.path} didn't fit in the page's memory.`);
+    }
+  }
   ex.web_master(4096);
   ex.web_boot();
   ex.web_render(BLOCK);
@@ -91,9 +108,9 @@ function wasmLink() {
 }
 
 /** the backup in file (bytes) set up in a fresh app.wasm: the three slots, {slot, tempo (x10), scenes} or null */
-export async function exportSetup(wasm, file) {
+export async function exportSetup(wasm, file, card = null) {
   const { image, sections } = split(file);
-  await boot(wasm);
+  await boot(wasm, card);
   if (image.length > ex.loom_x_buf_max()) throw new Error("This backup is damaged.");
   new Uint8Array(mem.buffer, ex.loom_x_buf(), image.length).set(image);
   const rc = ex.loom_x_restore(image.length);
@@ -105,7 +122,8 @@ export async function exportSetup(wasm, file) {
     if (!lib) throw new Error("This page can't read the samples in this backup.");
     await lib.restore(wasmLink(), smp.data);
   }
-  return [0, 1, 2].map((slot) => {
+  const n = ex.loom_x_nslot ? ex.loom_x_nslot() : 3;
+  return Array.from({ length: n }, (_, slot) => slot).map((slot) => {
     const v = ex.loom_x_slot(slot) >>> 0;
     return v ? { slot, tempo: v & 0xFFFF, scenes: v >>> 16 & 0xFF } : null;
   });
@@ -120,7 +138,13 @@ export async function exportSamples() {
 }
 
 /** after exportSetup: a slot's song slots (-1: empty) and scenes (bit s: scene s + 1) */
-export function exportOpen(slot) { const song = ex.loom_x_open(slot); return { song, scenes: ex.loom_x_scenes() >>> 0 }; }
+export function exportOpen(slot) {
+  const song = ex.loom_x_open(slot);
+  // LOOM-8 SD: its card's samples loaded (in the background, as on the FM-1) before anything plays: up to a minute of
+  // its time
+  for (let k = 0; ex.loom_x_card_busy && ex.loom_x_card_busy() && k < (60 * RATE) / BLOCK; k++) ex.web_render(BLOCK);
+  return { song, scenes: ex.loom_x_scenes() >>> 0 };
+}
 
 // track t's name as its file has it ("knit-round-sub") and as it reads ("knit round sub")
 const trkName = (t) => new TextDecoder().decode(new Uint8Array(mem.buffer, ex.loom_x_trk_name(t), 32)).split("\0")[0];

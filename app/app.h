@@ -96,6 +96,8 @@ int app_backup_put(uint32_t obj, const void *src, uint32_t len);
 /* (USB-MIDI devices on the host since 0.31: USB PORT host with CARD on the m-card; hubs: a drive or a MIDI device
  * behind a powered hub, one at a time) */
 #define APP_USB_STATS 1                          /* (card_stat: USB audio's counters, base plat_usb_audio_stats) */
+#define APP_CARD_FILES_LEND 1                    /* (the card's sector cache while a computer reads files: app.c) */
+void app_card_files_lend(void);
 #endif
 #if LOOM_CARD
 #define APP_BLIT_GAP                             /* app_blit_gap: the card streams refilled between a frame's strips */

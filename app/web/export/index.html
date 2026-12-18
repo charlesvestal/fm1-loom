@@ -123,7 +123,11 @@
 </script>
 <script type="module">
 const $ = (id) => document.getElementById(id);
-let worker = null, wasm = null, slots = [], busy = false, ready = false;
+let worker = null, wasm = null, wasmSD = null, slots = [], busy = false, ready = false;
+// LOOM-8 SD read from the FM-1 (usb.js readFM1's sd: its card's folder, the MIDI ports): the worker runs the SD build
+// with the card in memory; a project's samples read from the card before it plays (sdSlot: the project whose samples
+// the worker has), the backup's bytes kept to set the worker up again with them
+let sd = null, sdFile = null, sdSlot = -1;
 
 function say(t) { $("alert").textContent = ""; $("status").textContent = t; }
 function fail(t) { $("status").textContent = ""; $("alert").textContent = t; }
@@ -172,8 +176,24 @@ function ask(msg, transfer = [], onProgress = null) {
   });
 }
 
+// the worker set up with a backup (an ArrayBuffer) and, for LOOM-8 SD, its card's files -> its slots
+async function setup(file, card) {
+  if (card && !wasmSD) {
+    const r = await fetch("card.wasm");
+    if (!r.ok) throw new Error("This page couldn't load LOOM-8 SD. Reload the page to try again.");
+    wasmSD = await r.arrayBuffer();
+  }
+  if (!card && !wasm) {
+    const r = await fetch("../emu/app.wasm");
+    if (!r.ok) throw new Error("This page couldn't load LOOM-8. Reload the page to try again.");
+    wasm = await r.arrayBuffer();
+  }
+  if (!worker) worker = new Worker("worker.js", { type: "module" });
+  const w = (card ? wasmSD : wasm).slice(0), f = file.slice(0);
+  return (await ask({ type: "setup", wasm: w, file: f, card }, [w, f])).slots;
+}
 // a backup set up for export: read() -> { file: its bytes (an ArrayBuffer), where: "in NAME" or "on the FM-1",
-// note: more to say after it }
+// note: more to say after it, sd: LOOM-8 SD's card (read from the FM-1) }
 async function openBackup(read) {
   lock(true);
   let got;
@@ -182,16 +202,11 @@ async function openBackup(read) {
   try {
     const { file, where, note = "" } = got;
     say("Reading the backup…");
-    const sd = fromSD(file);
-    if (!wasm) {
-      const r = await fetch("../emu/app.wasm");
-      if (!r.ok) throw new Error("This page couldn't load LOOM-8. Reload the page to try again.");
-      wasm = await r.arrayBuffer();
-    }
-    if (!worker) worker = new Worker("worker.js", { type: "module" });
-    const w = wasm.slice(0);
-    const m = await ask({ type: "setup", wasm: w, file }, [w, file]);
-    slots = m.slots;
+    const fileSD = !got.sd && fromSD(file);         // (a backup file from LOOM-8 SD: no card to read its samples from)
+    sd = got.sd || null;
+    sdFile = sd ? file : null;
+    sdSlot = -1;
+    slots = await setup(file, sd ? sd.folder : null);
     const first = slots.findIndex((s) => s);
     if (first < 0) { clear("No projects in this backup", "Pick a project first"); fail(`There are no projects ${where}.`); return; }
     $("proj").innerHTML = slots.map((s, i) => `<option value="${i}"${s ? "" : " disabled"}${i === first ? " selected" : ""}>${slotText(s, i)}</option>`).join("");
@@ -199,7 +214,8 @@ async function openBackup(read) {
     await openProject(first);
     const n = slots.filter((s) => s).length;
     say(`${n} project${n === 1 ? "" : "s"} ${where}. Pick what to play, then press Export.${note}` +
-        (sd ? " These projects come from LOOM-8 SD, whose samples are on the card, so tracks that play samples are silent in a WAV. Export MIDI has all their notes." : ""));
+        (sd ? " The samples a project plays are read from the card when you export it." : "") +
+        (fileSD ? " This backup comes from LOOM-8 SD, whose samples are on the card, so tracks that play samples are silent in a WAV. To include them, connect the FM-1 and press Read from the FM-1. Export MIDI has all their notes." : ""));
   } catch (e) {
     clear("Open a backup first", "Pick a project first");
     fail(e.message);
@@ -232,7 +248,7 @@ function readFM1() {
     }
     shown = { at: 0, pct: -100 };
     let what = "";
-    const { file, flags } = await USB.readFM1(midi, {
+    const { file, flags, sd: card } = await USB.readFM1(midi, {
       status: (t) => { what = t.replace(/[.…].*$/, ""); shown = { at: 0, pct: -100 }; say(t); },
       progress: (f) => {
         bar.hidden = false;
@@ -243,7 +259,7 @@ function readFM1() {
     });
     bar.hidden = true;
     $("fileInfo").textContent = "From the FM-1";
-    return { file: file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), where: "on the FM-1",
+    return { file: file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), where: "on the FM-1", sd: card,
       note: flags & 1 ? " LOOM-8 was playing, so changes it hadn't saved yet aren't in it. To include them, stop LOOM-8 and read it again." : "" };
   });
 }
@@ -267,8 +283,20 @@ async function exportIt(stems = false, mid = false) {
   const bar = $("bar");
   bar.value = 0; bar.hidden = mid;                  // (a MIDI file is there at once)
   shown = { at: 0, pct: -100 };
-  say("Exporting…");
   try {
+    if (sd && !mid && sdSlot !== slot) {            // LOOM-8 SD: this project's samples from the card, then the
+      let what = "";                                // worker set up again with them
+      const card = await USB.projectCard(sd, slot, {
+        status: (t) => { what = t.replace(/[.…].*$/, ""); shown = { at: 0, pct: -100 }; say(t); },
+        progress: (f) => { if (f != null) { bar.value = f; if (f > 0) sayPct(f, what); } },
+      });
+      say("Setting up the project with its samples…");
+      bar.removeAttribute("value");
+      await setup(sdFile, card);
+      sdSlot = slot;
+      bar.value = 0;
+    }
+    say("Exporting…");
     const m = await ask({ type: mid ? "midi" : "render", pick }, [], (p) => { bar.value = p; sayPct(p); });
     if (!m.bytes) { fail("There are no notes to export there. Muted tracks are left out."); return; }
     const url = URL.createObjectURL(new Blob([m.bytes], { type: mid ? "audio/midi" : stems ? "application/zip" : "audio/wav" }));

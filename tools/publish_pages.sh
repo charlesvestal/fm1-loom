@@ -13,6 +13,10 @@ PKG="app/build/loom-$V.fwsc"
 [ -f "$PKG" ] || { echo "no $PKG: run ./build.sh --release $V first"; exit 1; }
 CARD="app/build/loom-card-$V.fwsc"                 # the card build's (install/card/): every release has one
 [ -f "$CARD" ] || { echo "no $CARD: run ./build.sh --card --release $V first"; exit 1; }
+# LOOM-8 SD's browser build first (the export page's card.wasm: an SD project played with its card's samples), kept
+# apart: the standard build's goes to the same app/build/emu
+LOOM_CARD=1 PYTHON="$PY" "$PY" base/tools/build.py app --web --release "$V"
+mkdir -p build/card-emu && cp app/build/emu/app.wasm build/card-emu/app.wasm
 PYTHON="$PY" sh build.sh --web --release "$V"
 node tests/host/emu_test.mjs app/build/emu/app.wasm
 node tests/host/emu_page_test.mjs app/build/emu
