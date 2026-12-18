@@ -241,8 +241,9 @@ const L = new Function(strip(fs.readFileSync("app/web/samples/loom_samples.js", 
   "\nreturn { BANK_HDR, BANK_SIZE, parseHeader, pack7, unpack7, crc32 };")();
 // a simulated FM-1 on Web MIDI: the screen reader's HELLO answered with fw, LOOM-8's PING (25), the backup (BU_REQ:
 // image in frames of 512 bytes, then BU_END with flags; no answer when backup is false), the bank's commands
-// (tests/host/fake_fm1.mjs, as the backup page's test has them; INFO's version info)
-function fm1(fw, { image = file, flags = 0, backup = true, info = 2 } = {}) {
+// (tests/host/fake_fm1.mjs, as the backup page's test has them; INFO's version info), the update loader's identity
+// query (id: the standard build's FM-1_10..., LOOM-8 SD's FM-1_16...)
+function fm1(fw, { image = file, flags = 0, backup = true, info = 2, id = "FM-1_10003800" } = {}) {
   const dev = new FakeFM1(L, bank), sent = [];
   const ears = new Set();
   const input = { name: "LOOM-8 FM-1", state: "connected", onmidimessage: null, open: async () => {},
@@ -269,6 +270,11 @@ function fm1(fw, { image = file, flags = 0, backup = true, info = 2 } = {}) {
       if (r) reply([0xF0, 0x7D, 0x46, 0x4C, d[4], ...r, 0xF7]);
       return;
     }
+    if (d.length === USB.PB.HS_QUERY.length && d.every((v, i) => v === USB.PB.HS_QUERY[i])) {   // the identity
+      sent.push("hs");
+      const t = [...[...id].map((c) => c.charCodeAt(0)), ...new Array(27 - id.length).fill(0)];
+      return reply([0xF0, ...USB.PB.pack7([0, 0x59, 0x11, 27, 0, 0, ...t, ~t.reduce((a, v) => a + v, 0) & 255]), 0xF7]);
+    }
     const f = USB.PB.parseFrame(d);
     sent.push(f ? `frame ${f.cmd}` : "other");
     if (!f || f.cmd !== USB.PB.BU_REQ || !backup || !/^LOOM-8/.test(fw)) return;
@@ -285,8 +291,8 @@ function fm1(fw, { image = file, flags = 0, backup = true, info = 2 } = {}) {
         got.file.every((v, i) => v === joined[i]) && got.flags === 0, `${got.file.length} B`);
   check("   ... the samples' progress reached 1", part === 1, part);
   check("   ... its status says the samples take a while", said.some((t) => /samples.*up to a minute/.test(t)), said.join(" | "));
-  const reads = new Set(["hello", 25, `frame ${USB.PB.BU_REQ}`, 15, 17]);
-  check("   ... nothing written: only HELLO, PING, the backup's request, INFO and READ sent", sent.every((c) => reads.has(c)),
+  const reads = new Set(["hello", 25, "hs", `frame ${USB.PB.BU_REQ}`, 15, 17]);
+  check("   ... nothing written: only HELLO, PING, the identity, the backup's request, INFO and READ sent", sent.every((c) => reads.has(c)),
         [...new Set(sent)].join(" "));
   slots = await exportSetup(wasm, got.file);
   check("   ... set up: the fixture's slots", slots[0] && slots[0].tempo === 1200 && slots[0].scenes === 2, JSON.stringify(slots));
@@ -296,6 +302,17 @@ function fm1(fw, { image = file, flags = 0, backup = true, info = 2 } = {}) {
   check("   ... and renders a scene", String.fromCharCode(...w2.subarray(0, 4)) === "RIFF" && w2.length > 44 + 4 * 44100, `${w2.length} B`);
   const p = await USB.readFM1(fm1("LOOM-8 0.18", { flags: 1 }).midi);
   check("   taken while playing: its flag (the page says to stop LOOM-8 for unsaved changes)", p.flags === 1, p.flags);
+}
+{
+  // LOOM-8 SD (FM-1_16...): its samples are files on the card, so none read; its mark (LSD1) in the file instead
+  const { midi, sent } = fm1("LOOM-8 0.38", { id: "FM-1_16003800" });
+  const got = await USB.readFM1(midi);
+  const sp = USB.PB.split(got.file);
+  check("read from LOOM-8 SD: the backup and its mark, no samples asked for",
+        sp.image.length === file.length && sp.sections.map((s) => s.tag).join() === "LSD1" &&
+        !sent.includes(15) && !sent.includes(17), `${sp.sections.map((s) => s.tag).join()} | ${[...new Set(sent)].join(" ")}`);
+  slots = await exportSetup(wasm, got.file);
+  check("   ... set up: the fixture's slots", slots[0] && slots[0].tempo === 1200, JSON.stringify(slots));
 }
 for (const [what, fw, opts, re] of [
   ["another firmware", "X0X 1.2", {}, /^The FM-1 is running X0X 1\.2, not LOOM-8\. Install LOOM-8 on the install page/],

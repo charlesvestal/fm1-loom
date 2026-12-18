@@ -195,32 +195,49 @@ owners; LOOM-8 is not affiliated with any of them.</p>
 """
 
 
-def backup_tools(conf=None, card=False):
-    """fm1-base's tool pages filled in for LOOM-8 (base_site.tool_pages): the backup page with its sample section
-    (app/web/backup/extras.js on the samples page's code)"""
+CARD_ID = "FM-1_16"                             # the card build's identity (tools/card_conf.py id_prefix)
+
+
+def both_extras():
+    """the backup page's EXTRAS for both builds: the standard build's (app/web/backup/extras.js: the sample bank) and
+    LOOM-8 SD's (app/web/backup/card_extras.js: a backup's samples to the card), each in a function of its own;
+    EXTRAS.pick(identity) gives the FM-1 found its own, EXTRAS itself is the standard build's (a file opened before an
+    FM-1 is found)"""
+    std = (strip_module((SRC / "app" / "web" / "samples" / "loom_samples.js").read_text(encoding="utf-8")) + "\n" +
+           (SRC / "app" / "web" / "backup" / "extras.js").read_text(encoding="utf-8"))
+    return ("const EXTRAS = (() => {\nconst STD = (() => {\n" + std + "})();\nconst SD = (() => {\n" +
+            card_js("backup/card_extras.js") + "})();\n" +
+            f"return Object.assign(STD.slice(), {{ left: STD.left, pick: (id) => (String(id).startsWith(\"{CARD_ID}\") ? SD : STD) }});\n" +
+            "})();")
+
+
+def backup_tools(conf=None):
+    """fm1-base's tool pages filled in for LOOM-8 (base_site.tool_pages): one backup page for both builds (its
+    identities FM-1_10 and FM-1_16, both_extras())"""
     conf = conf or base_site.read_conf(SRC / "app" / "fm1.toml")
-    extras = ("const EXTRAS = (() => {\n" +
-              strip_module((SRC / "app" / "web" / "samples" / "loom_samples.js").read_text(encoding="utf-8")) + "\n" +
-              (SRC / "app" / "web" / "backup" / "extras.js").read_text(encoding="utf-8") + "})();")
     note = ("\n  <li>The samples go in the file too. A restore sends them after LOOM-8 has said yes on its screen, which "
             "takes about 20 seconds more. An older backup has no samples, so a restore from it leaves the samples as they "
-            "are.</li>\n  <li>To make a WAV of a song or a scene from a backup, use <a href=\"../export/\">the export page</a>.</li>")
-    if card:
-        note += ("\n  <li>For LOOM-8 SD, use <a href=\"card/\">its backup page</a>. To move to LOOM-8 SD, back up "
-                 "here, install LOOM-8 SD, then restore this backup there.</li>")
+            "are.</li>\n  <li>On LOOM-8 SD, your samples are files on the card, so they aren't in the file. A backup "
+            "holds your three projects, your presets and your kits. To keep your samples too, copy the card's "
+            "<code>FM1</code> and <code>samples</code> folders to your computer, with a card reader or the m-card's "
+            "drive mode. If your card is a USB drive, plug it into your computer and copy the same folders.</li>\n  "
+            "<li>To move to LOOM-8 SD, back up here, install LOOM-8 SD, then restore the backup. The restore copies its "
+            "samples to the card's <code>/samples/LOOM-8 bank</code> folder. Turn the FM-1 off and on after the "
+            "restore to load them.</li>\n  <li>To make a WAV of a song or a scene from a backup, use "
+            "<a href=\"../export/\">the export page</a>.</li>")
     terminal = ("You can also do it from a terminal, in LOOM-8's repository: <code>python3 base/tools/fm1_backup.py</code> "
                 "for the projects and presets (the same files: it leaves their samples alone), and "
                 "<code>python3 tools/loom_samples.py backup</code> / <code>restore</code> for the samples (its restore "
                 "takes this page's files too).")
-    return base_site.tool_pages(SRC / "app", conf, {"NAME": "LOOM-8", "EXTRAS_JS": extras, "EXTRA": note,
-                                                    "TERMINAL": terminal})
+    return base_site.tool_pages(SRC / "app", dict(conf, id_prefix=conf["id_prefix"] + "|" + CARD_ID),
+                                {"NAME": "LOOM-8", "EXTRAS_JS": both_extras(), "EXTRA": note, "TERMINAL": terminal})
 
 
 def export_lib(backup_page=None):
     """the export page's /*LIB*/ (its "Read from the FM-1"): one function, USB, holding fm1-base's web/fm1ports.js and
     app/web/samples/loom_samples.js (seekLink, notFound: LOOM-8 found as the samples page finds it), the backup page's
     protocol (PB) and its Link, as the filled-in backup page has them (between its "backup protocol" markers: what
-    fm1-base tests), its EXTRAS (app/web/backup/extras.js), then app/web/export/usb.js; -> { readFM1, PB }"""
+    fm1-base tests), its EXTRAS (both_extras(): LOOM-8 SD's leave the samples out), then app/web/export/usb.js; -> { readFM1, PB }"""
     page = backup_page or backup_tools()["backup/index.html"]
     m = re.search(r"// --- backup protocol: begin[^\n]*\n(.*?)// --- backup protocol: end", page, re.S)
     k = re.findall(r"^// one MIDI in/out pair with a SysEx queue.*?^\}\n", page, re.S | re.M)
@@ -228,8 +245,7 @@ def export_lib(backup_page=None):
         raise SystemExit("export_lib: base/web/backup/index.html: no backup protocol markers or no one Link class")
     samples = strip_module((SRC / "app" / "web" / "samples" / "loom_samples.js").read_text(encoding="utf-8"))
     return ("const USB = (() => {\n\"use strict\";\n" + base_site.ports_js() + "\n" + samples + "\n" + m.group(1) +
-            "const EXTRAS = (() => {\n" + (SRC / "app" / "web" / "backup" / "extras.js").read_text(encoding="utf-8") +
-            "})();\nconst QLink = (() => {\n" + k[0] + "return Link;\n})();\n" +
+            both_extras() + "\nconst QLink = (() => {\n" + k[0] + "return Link;\n})();\n" +
             (SRC / "app" / "web" / "export" / "usb.js").read_text(encoding="utf-8") +
             "return { readFM1, PB };\n})();")
 
@@ -292,25 +308,13 @@ def factory_files(out):
     (d / "index.json").write_text(json.dumps(index), encoding="utf-8")
 
 
-def card_backup(conf, out):
-    """the card build's backup page (backup/card/): its identity, and a backup's samples restored to the card"""
-    extras = "const EXTRAS = (() => {\n" + card_js("backup/card_extras.js") + "})();"
-    note = ("\n  <li>This page is for LOOM-8 SD. A restore copies the samples in a backup from the standard build to "
-            "the card's <code>/samples/LOOM-8 bank</code> folder, set up so your projects find them. Turn the FM-1 off "
-            "and on after the restore to load them.</li>\n  <li>With the card in the FM-1, a backup holds your three "
-            "projects, your presets and your kits. To keep your samples too, copy the card's <code>FM1</code> and "
-            "<code>samples</code> folders to your computer, with a card reader or the m-card's drive mode.</li>\n  <li>"
-            "Without the card, a backup holds the open project, your presets and your kits, and the page tells you the "
-            "other projects were left out. Restoring it leaves them as they are.</li>\n  <li>If your card is a USB drive, "
-            "the FM-1 can't use it while it's plugged into your computer. Plug the drive into your computer and copy its "
-            "<code>FM1</code> and <code>samples</code> folders.</li>\n  <li>For the standard build, use <a href=\"STD_BACKUP\">the "
-            "backup page</a>.</li>")
-    terminal = "You can also do it from a terminal, in LOOM-8's repository: <code>python3 base/tools/fm1_backup.py</code>."
-    page = base_site.tool_pages(SRC / "app", dict(conf, id_prefix="FM-1_16"),
-                                {"NAME": "LOOM-8", "EXTRAS_JS": extras, "EXTRA": note, "TERMINAL": terminal})["backup/index.html"]
+def card_backup(out):
+    """backup/card/, LOOM-8 SD's own backup page until 0.39: a redirect to the one backup page (old links)"""
     (out / "backup" / "card").mkdir(parents=True)
-    (out / "backup" / "card" / "index.html").write_text(page.replace('href="../', 'href="../../').replace(
-        'STD_BACKUP', '../'), encoding="utf-8")
+    (out / "backup" / "card" / "index.html").write_text(
+        '<!doctype html>\n<meta charset="utf-8">\n<title>Backup · LOOM-8</title>\n'
+        '<meta http-equiv="refresh" content="0; url=../">\n<link rel="canonical" href="../">\n'
+        '<p>The backup page works for LOOM-8 SD too: <a href="../">open it</a>.</p>\n', encoding="utf-8")
 
 
 def card_install(card, version, out, page, lib, boot, boot_name):
@@ -427,9 +431,8 @@ def main(pkg, version, out, card=None):
                      'from a card or drive, and room for bigger projects. Otherwise, stay with this build.</p>'
                      '\n  ' + warn, 1), encoding="utf-8")
     # the backup page's own section: the sample bank (app/web/backup/extras.js on the samples page's code)
-    tools = backup_tools(conf, card=bool(card))
-    if card:
-        card_backup(conf, out)
+    tools = backup_tools(conf)
+    card_backup(out)
     (out / "backup" / "index.html").write_text(tools["backup/index.html"], encoding="utf-8")
     # the samples page, its bank code (app/web/samples/loom_samples.js) inlined after fm1-base's web/fm1ports.js (it
     # finds the FM-1 as the installer and the backup page do)
@@ -505,8 +508,7 @@ def main(pkg, version, out, card=None):
              ("backup/index.html", "backup/"), ("samples/index.html", "samples/"),
              ("export/index.html", "export/"), ("emu/index.html", "emu/")]
     if card:
-        pages += [("install/card/index.html", "install/card/"), ("backup/card/index.html", "backup/card/"),
-                  ("samples/card/index.html", "samples/card/")]
+        pages += [("install/card/index.html", "install/card/"), ("samples/card/index.html", "samples/card/")]
     for path, here in pages:
         f = out / path
         f.write_text(dress(f.read_text(encoding="utf-8"), here), encoding="utf-8")

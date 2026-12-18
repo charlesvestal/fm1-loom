@@ -182,6 +182,7 @@ async function openBackup(read) {
   try {
     const { file, where, note = "" } = got;
     say("Reading the backup…");
+    const sd = fromSD(file);
     if (!wasm) {
       const r = await fetch("../emu/app.wasm");
       if (!r.ok) throw new Error("This page couldn't load LOOM-8. Reload the page to try again.");
@@ -197,7 +198,8 @@ async function openBackup(read) {
     ready = true;
     await openProject(first);
     const n = slots.filter((s) => s).length;
-    say(`${n} project${n === 1 ? "" : "s"} ${where}. Pick what to play, then press Export.${note}`);
+    say(`${n} project${n === 1 ? "" : "s"} ${where}. Pick what to play, then press Export.${note}` +
+        (sd ? " These projects come from LOOM-8 SD, whose samples are on the card, so tracks that play samples are silent in a WAV. Export MIDI has all their notes." : ""));
   } catch (e) {
     clear("Open a backup first", "Pick a project first");
     fail(e.message);
@@ -205,6 +207,11 @@ async function openBackup(read) {
     $("readbar").hidden = true;
     lock(false);
   }
+}
+// a backup from LOOM-8 SD (its mark, LSD1: app/web/backup/card_extras.js), whose samples are files on the card
+function fromSD(file) {
+  try { return typeof USB !== "undefined" && USB.PB.split(new Uint8Array(file)).sections.some((s) => s.tag === "LSD1"); }
+  catch (_) { return false; }                       // (a damaged file: the setup says so)
 }
 function openFile(f) {
   $("fileInfo").textContent = f.name;

@@ -8,6 +8,7 @@
 //   4. a damaged section: refused before anything is sent; a bank larger than this one holds (before 0.19): left
 //      out with a note, never sent; an FM-1 that refuses (rc): said
 //   5. the .loom8 file the page writes (fm1-base's join) is one fm1_backup.py splits and loom_samples.py restores from
+//   6. LOOM-8 SD's mark; 7. one page for both builds: each FM-1 its build's sections (tools/make_pages.py both_extras)
 //   node tests/host/backup_web.mjs [PYTHON]
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -121,6 +122,18 @@ console.log("backup page: the samples section");
                           readFileSync("app/web/backup/card_extras.js", "utf8"))();
   const m = sd.find((x) => x.tag === "LSD1");
   check("   LOOM-8 SD's page writes it (one byte, unnamed)", !!m && !m.what && (await m.backup()).length === 1);
+}
+// 7. one backup page for both builds (tools/make_pages.py both_extras): the FM-1 found gets its build's sections
+{
+  const js = execFileSync(PY, ["-c", "import sys; sys.path.insert(0, 'tools'); import make_pages; sys.stdout.write(make_pages.both_extras())"],
+    { encoding: "utf8", maxBuffer: 1 << 26 });
+  const E = new Function(`${js}\nreturn EXTRAS;`)();
+  const std = E.pick("FM-1_10003800"), sd = E.pick("FM-1_16003800");
+  const smp = (l) => l.find((x) => x.tag === "LSMP"), mark = (l) => l.find((x) => x.tag === "LSD1");
+  check("7. one page: the standard build reads and writes its bank, LOOM-8 SD writes a backup's samples to the card",
+        !!smp(std).backup && !smp(sd).backup && !!smp(sd).restore && !mark(std).backup && !!mark(sd).backup);
+  check("   a file opened before an FM-1 is found: the standard build's, with the same words on what is left out",
+        E.length === std.length && E.every((x, i) => x === std[i]) && E.left === std.left && /card/.test(E.left.made));
 }
 console.log(bad ? `backup web test FAILED (${bad})` : "backup web test passed");
 process.exit(bad ? 1 : 0);

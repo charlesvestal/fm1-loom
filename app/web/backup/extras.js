@@ -114,15 +114,17 @@ const LOOM_SAMPLES = {
     if (info[5] !== b.count) throw new Error(`LOOM-8 shows ${info[5]} samples, not ${b.count}.`);
   },
 };
-// a backup made by LOOM-8 SD (its mark, app/web/backup/card_extras.js): restored here, its projects and presets come
-// back, its samples (files on the card) and its multi tracks' instruments don't
+// a backup made by LOOM-8 SD (its mark, app/web/backup/card_extras.js): restored to the standard build, its projects and
+// presets come back, its samples (files on the card) and its multi tracks' instruments don't (LOOM-8 SD's own
+// EXTRAS, tools/make_pages.py both_extras(), take it on that build)
 const SD_MARK = {
   tag: "LSD1",
   what: "",
   check() {
     return { said: "made by LOOM-8 SD",
-      note: "It comes from LOOM-8 SD, so its samples aren't in it: they are files on the card. Its sample tracks play " +
-            "what this FM-1 has in its sample bank, and its multi tracks stay silent until you choose another engine." };
+      note: "It comes from LOOM-8 SD, so its samples aren't in it: they are files on the card. Restored to LOOM-8 SD, " +
+            "its tracks play the card's samples as before. Restored to the standard LOOM-8, its sample tracks play what " +
+            "the FM-1 has in its sample bank, and its multi tracks stay silent until you choose another engine." };
   },
 };
 // a backup made with no card in the FM-1 (fm1-base's page: the parts left out of it)
