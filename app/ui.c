@@ -2215,9 +2215,11 @@ static void keyboard_down(int k)
         }
     }
 }
-/* LENGTH turned by e: a step at a time to 64, then a bar (the time signature's) at a time to 256 */
-static int len_turn(int n, int e)
+/* PAT LEN: HOME uses raw detents throughout; the ordinary (accelerated) turn keeps bar snapping above 64. */
+static int len_turn(int n, int e, int clicks)
 {
+    if (home_held())
+        return clampi(n + clicks, 1, NSTEP);
     const int b = (int)seq_bar_six(&pats);
     for (; e > 0; e--)
         n += n >= 64 ? b - n % b : 1;
@@ -3175,7 +3177,7 @@ static void pattern_octave(int t, int d)
     trk_pat(a, t, cur_pat(t));
     say_bs(d > 0 ? S_OCTAVE_UP : S_OCTAVE_DOWN, a);
 }
-static void steps_knob(int k, int32_t e)
+static void steps_knob(int k, int32_t e, int32_t clicks)
 {
     int trk = sel_trk();
     tpat_t *tp = tpat(trk);
@@ -3206,7 +3208,7 @@ static void steps_knob(int k, int32_t e)
         return;
     undo_keep();
     if (k == 1) {
-        tp_len_set(tp, len_turn(tp_len(tp), e));
+        tp_len_set(tp, len_turn(tp_len(tp), e, clicks));
         if (ui.bar * 16 >= tp_len(tp))
             ui.bar = (uint8_t)((tp_len(tp) - 1) / 16);
     } else if (k == 2)
@@ -3606,7 +3608,7 @@ static int mod_step_nudge(int l, int st, int32_t e)
 }
 /* a lane's target set by hand (KNOB 4 on its page): the knob's own value (its CC, its undo), the MOD lane letting go
  * until its next value (the engine's seq_mod_hand); REC held while playing: written on the step playing */
-static void mod_knob(int k, int32_t e)
+static void mod_knob(int k, int32_t e, int32_t clicks)
 {
     const int l = mod_lane_now(), pt = mod_pat_now();
     modpat_t *mp = &pats.mod[pt];
@@ -3635,7 +3637,7 @@ static void mod_knob(int k, int32_t e)
         break;
     }
     case 1:
-        md_len_set(mp, len_turn(md_len(mp), e));
+        md_len_set(mp, len_turn(md_len(mp), e, clicks));
         if (ui.bar * 16 >= md_len(mp))
             ui.bar = (uint8_t)((md_len(mp) - 1) / 16);
         seq.mod_edit = 1;
@@ -4317,7 +4319,7 @@ static void knob_do(int k, int32_t e)
         return;
     }
     if (ui.page == P_MOD) {
-        mod_knob(k, e);
+        mod_knob(k, e, one);
         return;
     }
     if (sl_page()) {
@@ -4335,7 +4337,7 @@ static void knob_do(int k, int32_t e)
     switch (ui.page) {
     case P_ARRANGE: arrange_knob(k, e); return;
     case P_SONG:    song_knob(k, e); return;
-    case P_STEPS:   steps_knob(k, e); return;
+    case P_STEPS:   steps_knob(k, e, one); return;
     case P_BAR:     bar_knob(k, e); return;
     case P_EUC:     eu_knob(k, e); return;
     case P_MASTER: case P_MFILT: case P_MASTER3: master_knob(k, e); return;

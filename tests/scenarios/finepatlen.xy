@@ -1,0 +1,63 @@
+# Reproduce 168 -> 156: in 3/4 an ordinary click snaps to the previous 12-step bar.
+wait 300
+projnew
+tap HOME
+tap SEL
+turn SELECT 1
+turn ALGO 1
+wait 100
+tap HOME
+tap SEQ
+expect page Steps
+expect plen1 12
+pat 1 1 168
+turn K2 -1
+expect plen1 156
+turn K2 1
+expect plen1 168
+press HOME
+turn K2 -1
+expect plen1 167
+# Fast clicks must not multiply in fine mode.
+turn K2 -4 20
+wait 40
+expect plen1 163
+turn K2 1
+expect plen1 164
+turn K2 -1
+release HOME
+expect page Steps
+expect plen1 163
+projsave 1 exact
+reboot
+wait 400
+expect plen1 163
+tap SEQ
+turn K2 1
+expect plen1 168
+# Both ends and the 64-step transition, including a batched turn.
+pat 1 1 64
+press HOME
+spin K2 1
+expect plen1 65
+spin K2 -2
+expect plen1 63
+spin K2 -100
+expect plen1 1
+spin K2 300
+expect plen1 256
+spin K2 -1
+expect plen1 255
+release HOME
+# The MOD pattern's PAT LEN uses the same gesture; the instrument's length stays put.
+spin ALGO 11
+expect page Lanes
+spin K1 1
+modpat 1 168
+press HOME
+turn K2 -5 20
+wait 40
+release HOME
+expect page Lanes
+expect knobnum2 163
+expect plen1 255
