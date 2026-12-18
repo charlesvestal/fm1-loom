@@ -1173,9 +1173,10 @@ static void midi_in(uint32_t pkt, uint32_t src)   /* src: the port it came from 
                                                     * slot it stopped in was where it went on, 0.36) */
         if (seq.song_on)
             seq.song_pos = 0, seq.song_rep = 0;
+        seq_ext_start(&seq);
         seq_start(&seq, 1);
         return;
-    case 0xFB: seq_continue(&seq); return;
+    case 0xFB: seq_ext_start(&seq); seq_continue(&seq); return;
     case 0xFC: seq_stop(&seq); return;
     default: break;
     }

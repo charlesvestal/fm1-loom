@@ -48,10 +48,16 @@ midi F2 15 00
 midi FB
 wait 10
 expect playing 1
+# (the clock's first tick plays the place: a Continue with no clock running waits for it, half a second at most)
+midi F8
+wait 10
 expect step 1 5
 midi FC
 wait 50
 # a Continue with no place: on from where it stopped, as before
 midi FB
 wait 10
+expect playing 1
+# no clock comes: on its own time after half a second (seq_test ext-cold-start)
+wait 600
 expect playing 1

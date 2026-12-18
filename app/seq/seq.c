@@ -4839,12 +4839,26 @@ void seq_continue(seq_t *s)
 }
 int seq_ext_from(seq_t *s, int src, int tick)
 {
-    if (!s->ext && !s->ext_pending) {              /* (no clock followed, or gone for half a second) */
-        if (tick)
-            s->ext_src = (uint8_t)src;
+    if (!s->ext && !s->ext_pending) {              /* (no clock followed, or gone for half a second: this port's,
+                                                    * a Start's too, whose clock seq_ext_start waits for) */
+        (void)tick;
+        s->ext_src = (uint8_t)src;
         return 1;
     }
     return s->ext_src == (uint8_t)src;
+}
+
+/* a Start or Continue in with no clock running (the clock starts with the transport): the steps wait for its first
+ * tick, as with the clock running, not the FM-1's own timer (a tick early, 2026-12-18); the tempo counted afresh, its
+ * own until then. No tick in half a second: its own time (seq_advance) */
+void seq_ext_start(seq_t *s)
+{
+    if (s->clock != SEQ_CLK_RECEIVE || s->ext || s->ext_pending)
+        return;
+    s->ext = 1;
+    s->ext_since = 0;
+    s->ext_lock = 0;
+    s->ext_bpm = s->bpm;
 }
 
 void seq_ext_clock(seq_t *s)

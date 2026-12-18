@@ -3253,6 +3253,68 @@ static void t_ext_clock(void)
     printf("ok %s\n", cur);
 }
 
+/* a Start in with no clock running before it (the clock starts with the transport, a tick after Start, as some DAWs
+ * and the clk test on the FM-1 send it): step 1 on the first tick, step 2 on the seventh, as with the clock running.
+ * They played on the FM-1's own timer, a tick early (23 ms at 120, measured 2026-12-18). No tick at all: it starts
+ * on its own after half a second */
+static void t_ext_cold_start(void)
+{
+    const double tick = 44100.0 * 60.0 / (120.0 * 24.0);
+    double at = tick;
+    cur = "ext-cold-start";
+    reset();
+    S.clock = SEQ_CLK_RECEIVE;
+    note(0, 0, 60, 100);
+    note(0, 1, 62, 100);
+    note(0, 2, 64, 100);
+    now = 0;
+    seq_ext_start(&S);                /* (engine.c: a Start in) */
+    seq_start(&S, 1);
+    seq_advance(&S, 0, &sink);
+    while (now < 20u * (uint32_t)tick) {
+        uint32_t to = (uint32_t)at;
+        run(to - now);
+        seq_ext_clock(&S);
+        seq_advance(&S, 0, &sink);
+        at += tick;
+    }
+    CHECK(count(E_ON, 0) >= 3);
+    CHECK(on_n(0) && near(on_n(0)->t, (uint32_t)tick, 2));
+    CHECK(on_n(1) && on_n(1)->a == 62 && near(on_n(1)->t, (uint32_t)(7 * tick), 2));
+    CHECK(on_n(2) && on_n(2)->a == 64 && near(on_n(2)->t, (uint32_t)(13 * tick), 2));
+    {                                 /* a Start on another port than the clock followed before: its ticks heard */
+        reset();
+        S.clock = SEQ_CLK_RECEIVE;
+        note(0, 0, 60, 100);
+        CHECK(seq_ext_from(&S, 1, 1));
+        seq_ext_clock(&S);
+        seq_advance(&S, 64, &sink);
+        for (int b = 0; b < (int)SEQ_FS / 256; b++)   /* (that clock stops) */
+            run(256);
+        CHECK(S.ext == 0 && seq_ext_from(&S, 0, 0));   /* Start on port 0 */
+        seq_ext_start(&S);
+        seq_start(&S, 1);
+        seq_advance(&S, 0, &sink);
+        CHECK(seq_ext_from(&S, 0, 1));
+    }
+    reset();                          /* a Start alone: its own time after half a second */
+    S.clock = SEQ_CLK_RECEIVE;
+    note(0, 0, 60, 100);
+    now = 0;
+    seq_ext_start(&S);
+    seq_start(&S, 1);
+    seq_advance(&S, 0, &sink);
+    for (int b = 0; b < (int)SEQ_FS / 256; b++)   /* (in blocks, as the FM-1) */
+        run(256);
+    CHECK(S.ext == 0 && count(E_ON, 0) >= 1 && on_n(0)->t > SEQ_FS / 2u - 300u && on_n(0)->t < SEQ_FS / 2u + 300u);
+    reset();                          /* PLAY on the FM-1 (no Start in): at once */
+    S.clock = SEQ_CLK_RECEIVE;
+    note(0, 0, 60, 100);
+    start();
+    CHECK(count(E_ON, 0) == 1 && on_n(0)->t == 0);
+    printf("ok %s\n", cur);
+}
+
 /* the clock in's tempo, ticks seen at the start of 256-sample blocks (as the FM-1 sees them): steady at 89 BPM (it
  * swung 88-90, and the delay bent with it), then 120 followed */
 static void t_ext_tempo(void)
@@ -5138,6 +5200,7 @@ int main(void)
     t_ext_clock();
     t_loop_release_ext();
     t_ext_tempo();
+    t_ext_cold_start();
     t_ext_two();
     t_transport_batch();
     t_midi_out();

@@ -393,6 +393,7 @@ void seq_song_position(seq_t *s, int six);
 void seq_loop_change(seq_t *s, int k, int lead);
 void seq_continue(seq_t *s);
 void seq_ext_clock(seq_t *s);                  /* one 24-ppqn tick */
+void seq_ext_start(seq_t *s);                  /* a Start or Continue in: wait for the clock's first tick */
 int seq_ext_from(seq_t *s, int src, int tick); /* a clock tick (or Start, Continue, Stop: tick 0) came in on port src
                                                 * (any number to 254): 1 = follow it, 0 = another port's clock is followed */
 void seq_cue_scene(seq_t *s, int scene, int at_end);   /* at the next bar line, or at the end of track 1's
