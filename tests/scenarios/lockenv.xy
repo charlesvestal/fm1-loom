@@ -6,7 +6,7 @@ wait 200
 spin ALGO 2
 expect trk 3
 knob 3 engine knit
-tap SEQ
+expect page Steps
 wait 100
 key w0 down
 wait 60
