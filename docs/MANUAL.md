@@ -897,7 +897,7 @@ Strum plays a chord from one key. In C major, the white keys give you the chords
 1 key    C4 E4 G4  | D4 F4 A4  | E4 G4 B4  | F3 A3 C4  | G3 B3 D4  | A3 C4 E4  | B3 D4 F4
 ```
 
-ROLL spreads the notes out, and PATTERN sets which way they go. To choose the chord, turn **KNOB 4**. The first shapes (triad, 7th, 9th, sus2 and sus4) stay in the key. The rest, such as maj, m7 and dim, are the same on every key. At "held", it uses the last chord you held on the keys, up to eight notes.
+ROLL spreads the notes out, and PATTERN sets which way they go. To choose the chord, turn **KNOB 4**. The first shapes (triad, 7th, 9th, sus2 and sus4) stay in the key. The rest, such as maj, m7 and dim, are the same on every key. At "held", it uses the last chord you held on the keys, up to eight notes. At "cond", the last one, every key plays the conductor's chord of the moment, starting from the key you press. A step with one note plays the chord too.
 
 ### Hold
 
@@ -969,7 +969,7 @@ The leading track plays what you wrote. While it leads, the conductor's own step
 
 ### Play chords on a tartan or strum track
 
-[Tartan](#tartan) and the [strum](#strum) player build chords in the conductor's key, so one finger always plays a chord that fits.
+[Tartan](#tartan) and the [strum](#strum) player build chords in the conductor's key, so one finger always plays a chord that fits. Set strum's **KNOB 4** to "cond" and it plays the conductor's own chords, sevenths and all.
 
 ## Weave
 

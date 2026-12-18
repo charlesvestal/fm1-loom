@@ -3245,10 +3245,24 @@ static int chord_at(const seq_t *s, const uint8_t *ch, int n, int key, uint8_t *
     return n;
 }
 /* strum's CHORD shape (chords.h) on key: a scale shape a step of the conductor's scale at a time from the key (a key off
- * the scale: from its nearest step, moved back onto the key), a fixed one by semitones. Its notes into at */
+ * the scale: from its nearest step, moved back onto the key), a fixed one by semitones; conductor, the conductor's
+ * chord, each note at its first place at or above the key (the key picks the voicing, as tartan's conductor chord;
+ * no chord yet: the triad). Its notes into at */
 static int chord_shape(const seq_t *s, int shape, int key, uint8_t *at)
 {
-    if (shape >= CH_FIXED && shape < NCHORD) {
+    if (shape == CH_COND) {
+        const uint32_t w = s->brain_chord;        /* (one read: a chord never changes halfway through) */
+        int n = 0;
+        for (int i = 0; i < SN; i++) {
+            const int c = (int)(w >> (8 * i) & 0xFFu);
+            if (c)
+                at[n++] = (uint8_t)clamp_note(key + mod12(c - key));
+        }
+        if (n)
+            return n;
+        shape = CH_TRIAD;
+    }
+    if (shape >= CH_FIXED && shape < CH_COND) {
         const uint8_t *c = CH_SEMI[shape - CH_FIXED];
         for (int i = 0; i < c[0]; i++)
             at[i] = (uint8_t)clamp_note(key + c[1 + i]);
@@ -3388,7 +3402,10 @@ static void step_strum(seq_t *s, int t, const uint8_t *nt, int n, int vel, uint3
     player_t *pl = &s->player[t];
     int i, j, m = 0, pat = s_pp(s, t, TP_P2), roll = s_pp(s, t, TP_P1), down;
     uint8_t list[SN * 2];
-    if (n == 1 && pl->nchord)                     /* a step's one note: the chord on it (chord_at) */
+    const int shape = s_pp(s, t, TP_P3);
+    if (n == 1 && shape > CH_HELD && shape < NCHORD)   /* a step's one note: KNOB 4's shape on it, as a key plays it */
+        m = chord_shape(s, shape, nt[0], list);
+    else if (n == 1 && pl->nchord)                /* (held: the chord held, on it: chord_at) */
         m = chord_at(s, pl->chord, pl->nchord, nt[0], list);
     else
         for (i = 0; i < n && m < SN * 2; i++)

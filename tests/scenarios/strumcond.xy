@@ -1,0 +1,74 @@
+# strum's "conductor" chord (KNOB 4, last): every key and every one-note step strums the conductor's chord of the
+# moment, each note at its first place at or above the key (the key picks the voicing); no chord yet: the triad.
+# A step's one note also takes a dialled scale or fixed shape. Roll 0: the chord at once
+wait 300
+master 0
+turn ALGO 1
+expect trk 2
+knob 2 brain no
+tap ARP
+expect page Players
+turn K1 2
+expect par2.player 2
+turn K2 -30
+wait 100
+turn K4 19
+wait 100
+expect par2.p3 19
+# the conductor's chord: A C E G (Am7), its keys held together
+brainkey 57 on
+brainkey 60 on
+brainkey 64 on
+brainkey 67 on
+wait 50
+brainkey 57 off
+brainkey 60 off
+brainkey 64 off
+brainkey 67 off
+wait 100
+# A: A C E G; D: E G A C above D (the key only voices it); C: C E G A
+key w2 down
+wait 100
+expect chordon 57 60 64 67
+key w2 up
+wait 100
+key w5 down
+wait 100
+expect chordon 64 67 69 72
+shot strumcond.png
+key w5 up
+wait 100
+key w4 down
+wait 100
+expect chordon 60 64 67 69
+key w4 up
+wait 100
+# a new chord on the conductor: D F A (Dm), then C voices it F A D
+brainkey 62 on
+brainkey 65 on
+brainkey 69 on
+wait 50
+brainkey 62 off
+brainkey 65 off
+brainkey 69 off
+wait 100
+key w4 down
+wait 100
+expect chordon 62 65 69
+key w4 up
+wait 100
+# a one-note step: the conductor's chord too, from the step's note (D: Dm on D)
+notes 2 1 1 3 100 62
+tap PLAY
+wait 60
+expect chordon 62 65 69
+tap PLAY
+wait 200
+# a dialled shape on a one-note step: 7th, on D in C major, Dm7
+turn K4 -17
+expect par2.p3 2
+tap PLAY
+wait 60
+expect chordon 62 65 69 72
+tap PLAY
+wait 200

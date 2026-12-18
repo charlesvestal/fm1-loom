@@ -165,6 +165,7 @@ STRS_CORE = [
     ('S_KEYS_SET_THE_NOTE', 'KEYS set the note'),
     ('S_OFF_TURN_PULSES_TO_ADD_HITS', 'off. Turn PULSES to add hits.'),
     ('S_ON_ANY_KEY', ', on any key'),
+    ('S_THE_CONDUCTORS_CHORD', ", the conductor's chord"),
     ('S_SPREAD_ACROSS_YOUR_PATTERN', ', spread across your pattern'),
     ('S_SPREADS_PULSES_ACROSS_YOUR_PATTERN', 'Spreads pulses across your pattern.'),
     ('S_PUMPS_THIS_TRACKS_VOLUME', "pumps this track's volume"),
