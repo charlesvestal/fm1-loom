@@ -1430,7 +1430,7 @@ Turn **SELECT** to go from one page to the next, in this order.
 | **EDIT**, kit | Engine | the sound's own, on one or two pages |
 | | Sound | model, random, pan, volume |
 | | Sends | to FX I, to FX II |
-| **EDIT**, COND | Engine | key, scale, keys to, snap |
+| **EDIT**, COND | Engine | key, scale, hear, snap |
 | | Routing | black keys choose which tracks follow |
 | | Follow | the track the chords come from |
 | **ENV** | Amp env | attack, decay, sustain, release |
@@ -1460,7 +1460,7 @@ Turn **SELECT** to go from one page to the next, in this order.
 | | LFO | shape, rate, amount, target |
 | | Voices (LOOM-8 SD) | none |
 
-"Keys to", on the conductor, makes another track play the chords you play on the conductor's keys.
+"Hear", on the conductor, makes another track play the chords you play on the conductor's keys, so you hear them.
 
 ### Trick values
 

@@ -319,7 +319,7 @@ static const char *const LINK_NAME[9] = {"off", "T1", "T2", "T3", "T4", "T5", "T
 static const char *const FOLLOW_NAME[NBM] = {"no", "diatonic", "transpose", "harmony", "degree"};
 static const char *const CORE2_NAME[4] = {"one core", "two cores", "lost", "barred"};
 static const char *const USBA_NAME[3] = {"follows volume", "full level", "stereo"};
-static const char *const BRAIN_KNOB[4] = {"key", "scale", "keys to", "snap"};
+static const char *const BRAIN_KNOB[4] = {"key", "scale", "hear", "snap"};
 
 /* the keys: 0 = F3; the white and the black ones in order */
 static const uint8_t WHITE_K[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
@@ -7067,13 +7067,33 @@ static void draw_brain(void)
                                           (uint32_t)(deg + 64) << 8 | (uint32_t)src << 16 | (uint32_t)ui.page << 20 |
                                           (uint32_t)p[TP_E4] << 26), chord);
     char t[48], *e;
+    int named = 0;                                   /* (the headline names the chord) */
     for (int i = 0; i < NTRK; i++)
         h = hash_u(h, proj.trk[i].par[TP_BRAIN] | (uint32_t)is_drum(i) << 4);
     if (!begin_main(h))
         return;
-    e = s_cat2(t, NOTE_NAME[key], " ");
-    s_cat(e, BS_NAME[sc]);
-    ui_t(12, LY(4, 0), t, LARGE ? FCAP(FT_B, AL_L, CK_TEXT, 26) : FSPEC(FT_L, AL_L, CK_TEXT));
+    {                                                /* the headline: the chord when it has a name ("Am7", then
+                                                      * "in C major" smaller), else, or on the key's own triad, the
+                                                      * key and scale */
+        uint8_t nt[SN];
+        int n = 0, root = 0, sh;
+        for (int i = 0; i < SN; i++)
+            if (chord >> (8 * i) & 0xFFu)
+                nt[n++] = (uint8_t)(chord >> (8 * i));
+        sh = chord_shape(nt, n, &root);
+        if (sh <= 2 && root == key)                  /* (the key's own triad: the key alone, "C major") */
+            sh = 0;
+        named = sh;
+        e = sh ? s_cat(s_cat(t, NOTE_NAME[root]), CHORD_SHAPE[sh - 1].suf) : t;
+        if (sh) {
+            const int32_t x = ui_t(12, LY(4, 0), t, LARGE ? FCAP(FT_B, AL_L, CK_TEXT, 26) : FSPEC(FT_L, AL_L, CK_TEXT));
+            s_cat(s_cat2(s_cat(t, "in "), NOTE_NAME[key], " "), BS_NAME[sc]);
+            ui_t(x + 8, LY(14, 8), t, LARGE ? FSPEC(FT_LS, AL_L, CK_DIM) : FSPEC(FT_LXS, AL_L, CK_DIM));
+        } else {
+            s_cat(s_cat2(e, NOTE_NAME[key], " "), BS_NAME[sc]);
+            ui_t(12, LY(4, 0), t, LARGE ? FCAP(FT_B, AL_L, CK_TEXT, 26) : FSPEC(FT_L, AL_L, CK_TEXT));
+        }
+    }
     if (!LARGE && src) {
         s_cat(bpe_cat(t, S_CHORDS_FROM), TRACK_NAME[src - 1]);
         ui_t(230, 6, t, FSPEC(FT_LXS, AL_R, CK_DIM));
@@ -7104,14 +7124,15 @@ static void draw_brain(void)
             const char *ln = LINK_NAME[p[TP_E4] % 9];
             ui_t(r, ky, ln, FSPEC(FT_XS, AL_R, CK_DIM));
             r -= ui_tw(FT_XS, ln) + 4;
-            ui_tb(r, ky, S_KEYS_TO, FSPEC(FT_XS, AL_R, CK_FAINT));
-            r -= ui_tw(FT_XS, "keys to") + 8;
+            ui_tb(r, ky, S_HEARD_ON, FSPEC(FT_XS, AL_R, CK_FAINT));
+            r -= ui_tw(FT_XS, "heard on") + 8;
         }
-        if (chord)                                   /* the active chord: the tones harmony plays */
+        if (chord && !(LARGE && named))              /* the active chord: the tones harmony plays (large type: the
+                                                      * headline's name alone, no room for both) */
             brain_tones(LARGE ? r : 230, LY(44, 30), chord);
     }
     if (!LARGE || ui.page != P_SUB) {
-        const uint16_t cap = src && (!LARGE || ui.page != P_PLAY) ? S_TRACKS_THAT_FOLLOW_THE_SOURCE_IN_COLOR
+        const uint16_t cap = src && !LARGE ? S_TRACKS_THAT_FOLLOW_THE_SOURCE_IN_COLOR
                                                                    : S_TRACKS_THAT_FOLLOW;
         ui_tb(12, !LARGE ? 70 : ui.page == P_PLAY ? 42 : 36, cap, FSPEC(FT_LXS, AL_L, CK_DIM));
     }

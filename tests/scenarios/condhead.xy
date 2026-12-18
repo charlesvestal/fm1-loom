@@ -1,0 +1,27 @@
+# the conductor's headline: the chord when it has a name (Am7, then "in C major" smaller), the key alone on its own
+# triad; "hear" (KNOB 3, the link track) shown as "heard on T3"; large type: the name, no tones beside the link
+wait 300
+master 0
+spin ALGO 8
+expect trk 9
+tap EDIT
+wait 40
+shot c0.png
+brainkey 57 on
+brainkey 60 on
+brainkey 64 on
+brainkey 67 on
+wait 60
+knob 9 e4 3
+wait 60
+shot c1.png
+brainkey 57 off
+brainkey 60 off
+brainkey 64 off
+brainkey 67 off
+knob 9 e1 2
+wait 60
+shot c2.png
+large 1
+wait 60
+shot c3.png

@@ -353,7 +353,7 @@ STRS_CORE = [
     ('S_KEYS_PLAY_REC_HOLD_TO_RECORD', 'KEYS play|REC hold to record'),
     ('S_KEYS_PLAY_THROWS_REC_RECORD', 'KEYS play throws|REC record'),
     ('S_KEYS_RECORD_REC_STOP', 'KEYS record|REC stop'),
-    ('S_KEYS_TO', 'keys to'),
+    ('S_HEARD_ON', 'heard on'),
     ('S_KEYS_WRITE_OCT_MOVE_REC_OCT_CLEAR_REC_DO', 'KEYS write|OCT move|REC+OCT clear|REC done'),
     ('S_KEY_STRUM_THE_CHORD_KEYS_TOGETHER_SET_CH', 'KEY strum the chord|KEYS together set chord'),
     ('S_KEY_TRACKING_ON', 'key tracking on'),
