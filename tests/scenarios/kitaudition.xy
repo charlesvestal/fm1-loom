@@ -91,3 +91,33 @@ said K8
 tap HOME
 wait 100
 expect par1.d1.model 0
+# a kit with a sample on the drum shown (Linen) puts a row above KIT: the row stays picked, the turns go on from it
+tap SEL
+row KIT
+turn ALGO 1
+wait 40
+turn ALGO 1
+wait 40
+turn ALGO 1
+wait 40
+turn ALGO 1
+wait 40
+turn ALGO 1
+wait 40
+turn ALGO 1
+wait 40
+turn ALGO 1
+wait 40
+turn ALGO 1
+wait 40
+wait 1000
+said Denim
+turn ALGO 1
+wait 1000
+said Linen
+turn ALGO 1
+wait 1000
+said Velvet
+tap HOME
+wait 100
+expect par1.d1.model 0

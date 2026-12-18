@@ -5073,7 +5073,16 @@ static __attribute__((noinline)) void draw_fb(void)
 static __attribute__((noinline)) void draw_list(void)
 {
     uint32_t h = hash_u(hash_tag(0x4Cu), lst.sel | (uint32_t)lst.top << 8), i;
+    const int was = lst.sel < lst.n && !lst.bt, kind = lst.row[lst.sel].kind, id = lst.row[lst.sel].id;
     list_build();
+    if (was && lst.sel < lst.n && (lst.row[lst.sel].kind != kind || lst.row[lst.sel].id != id))
+        for (i = 0; i < lst.n; i++)                  /* a row came or went above it (KIT's audition loaded a kit
+                                                      * with a sample on the drum shown): the same row again
+                                                      * (not Bluetooth's: a device found takes the place) */
+            if (lst.row[i].kind == kind && lst.row[i].id == id) {
+                lst.sel = (uint8_t)i;
+                break;
+            }
     h = hash_u(h, lst.n);
     for (i = 0; i < lst.n; i++) {
         h = hash_u(h, lst.row[i].kind | (uint32_t)lst.row[i].id << 4);
