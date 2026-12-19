@@ -4673,6 +4673,38 @@ static int list_follow_trk(void)
         return nm[1] - '1';
     return sel_trk();
 }
+/* HOME + ALGORITHM on a SEL list row that holds a sound's or the master's value: its default, as a knob's (#99).
+ * 0: not such a row (a choice, a setting: it turns as without HOME) */
+static int list_reset(int id)
+{
+    int t = sel_trk(), q;
+    switch (id) {
+    case A_K1LEVEL: q = TP_K1CUT; break;
+    case A_KSWTO: q = TP_KSWTO; break;
+    case A_PLAYMODE: q = is_drum(t) ? TP_DRUM(ui.dsound % DL_NSOUND, DP_MODE) : TP_SLGATED; break;
+    case A_FTYPE: q = is_drum(t) ? TP_DRUM(ui.dsound % DL_NSOUND, DP_FTYPE) : ftype_param(t, ui.page); break;
+    case A_ME_TGT1: case A_ME_SUS1: case A_ME_LOOP1: case A_ME_TGT2: case A_ME_SUS2: case A_ME_LOOP2:
+        q = TP_ME((id - A_ME_TGT1) / 3, ME_ROW[(id - A_ME_TGT1) % 3]);
+        break;
+    case A_FX_HP: case A_FX_LP: case A_FX_SEND: {
+        static const uint8_t FXQ[3] = {TP_FENV, TP_CUT, TP_SEND2};
+        t = list_slot_pg() == P_FX2 ? AUX_FX2 : AUX_FX1;
+        q = FXQ[id - A_FX_HP];
+        break;
+    }
+    case A_KNOTE: q = TP_KNOTE; break;
+    case A_MIDI_CC: q = midi_cc_par((lst.row[lst.sel].u.name[5] - '1') & 7); break;
+    case A_FOLLOW: t = list_follow_trk(); q = TP_BRAIN; break;
+    case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: {
+        static const uint8_t MID[4] = {MS_PUMP_BY, MS_PUMP_REL, MS_PUMP_ACC, MS_LEVEL};
+        master_to(MID[id - A_PUMP_BY], project_master_def(MID[id - A_PUMP_BY]));
+        return 1;
+    }
+    default: return 0;
+    }
+    set_tp(t, q, tp_info_par(q, proj.trk[t].par)->def);
+    return 1;
+}
 static void list_change_do(int32_t e)
 {
     int d = e > 0 ? 1 : -1, id;
@@ -4683,6 +4715,14 @@ static void list_change_do(int32_t e)
     if (lst.row[lst.sel].kind == LK_KNOB) {
         uint8_t keep = ui.page;
         ui.page = (uint8_t)(id >> 2);
+        if (home_held()) {                        /* HOME held: its default, as on the page's own knobs (#99) */
+            ui.btn_used |= 1u << B_HOME;
+            if (knob_reset(id & 3)) {
+                ui.page = keep;
+                ui.touched = -1;
+                return;
+            }
+        }
         knob(id & 3, e);
         ui.page = keep;
         ui.touched = -1;
@@ -4690,6 +4730,11 @@ static void list_change_do(int32_t e)
     }
     if (lst.row[lst.sel].kind != LK_PICK)
         return;
+    if (home_held()) {                            /* HOME held: a value's default (#99) */
+        ui.btn_used |= 1u << B_HOME;
+        if (list_reset(id))
+            return;
+    }
     for (uint32_t i = 0; i < sizeof BIT_SET / sizeof BIT_SET[0]; i++)
         if (BIT_SET[i].id == id) {
             const bit_set_t *b = &BIT_SET[i];

@@ -1,6 +1,7 @@
 # knit's extras on its SEL list (the Prophet's: a synced patch's master quiet, the sweep on osc 1's pulse width), in
 # rayon's Ops page's bytes (synth.h TP_K1CUT, TP_KSWTO): OSC 1 LEVEL 100% at first, ALGORITHM down to 92%; SWEEP TO
-# osc 2's pitch, then osc 1's width (an engine change sets them back: ui.c sound_reset)
+# osc 2's pitch, then osc 1's width (an engine change sets them back: ui.c sound_reset). HOME + ALGORITHM sets a
+# row back to its default (#99), and the list stays open
 wait 300
 param 2 engine knit
 spin ALGO 1
@@ -14,6 +15,12 @@ row OSC 1 LEVEL
 turn ALGO -10
 expect par2.k1cut 10
 rowval OSC 1 LEVEL = 92%
+press HOME
+turn ALGO 3
+release HOME
+rowval OSC 1 LEVEL = 100%
+expect par2.k1cut 0
+expect listopen 1
 row SWEEP TO
 turn ALGO 1
 expect par2.kswto 1

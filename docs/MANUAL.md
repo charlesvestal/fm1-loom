@@ -148,7 +148,7 @@ Each button opens a group of pages, and you turn **SELECT** to go through them. 
 
 **KNOB 1** to **KNOB 4** change the four values along the bottom of the screen. **PRESETS** steps through whatever the page is about, such as sounds, effects or patterns. **OCT−** and **OCT+** move the keys an octave, except on Steps, where they show the next bar.
 
-Hold **HOME** and turn a knob to put it back to its default. This works for sounds, effects and the mix.
+Hold **HOME** and turn a knob to put it back to its default. This works for sounds, effects and the mix. On a **SEL** list, hold **HOME** and turn **ALGORITHM** to do the same for the row you're on.
 
 ### The screen
 
