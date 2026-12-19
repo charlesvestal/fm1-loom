@@ -118,7 +118,9 @@ int engine_cc_take(uint32_t *pkt);                       /* the main loop: the n
 extern volatile uint16_t eng_peak[NALLTRK];              /* meters after the faders, Q14 (to +6 dB): the loudest
                                                           * since the UI took it (and set it to 0) */
 extern volatile uint8_t eng_kit_silent;                  /* bit t: track t is a kit with no drum unit (three at once) */
-extern volatile uint8_t eng_drum_hit[NDRUM];             /* the selected drum track's last hits (255 = full) */
+extern volatile uint8_t eng_drum_hit[NDRUM];             /* eng_hit_trk's last hits (255 = full) */
+extern volatile int8_t eng_hit_trk;                      /* the kit whose hits flash: the selected track, or the kit
+                                                          * whose black key is held on Arrange or Mix (ui.c leds) */
 extern volatile uint8_t eng_midi_hit[NTRK];              /* a note on gone out on track t's channel (255, eased out) */
 extern volatile uint8_t eng_ghost[NTRK];                 /* a muted track's step that would have played: its velocity
                                                           * (the loudest since the UI took it, and set it to 0) */

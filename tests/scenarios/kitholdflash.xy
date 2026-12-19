@@ -1,0 +1,89 @@
+# Arrange, a kit's black key held while it plays: its sounds glow on white keys 1 to 11, a flash as each plays (#88);
+# on T1 the kick on steps 1 and 9, the snare on 5 and 13; the selected track is T2, not the kit
+wait 300
+projnew
+wait 100
+tap SEQ
+tapkey b1
+hits 1 1 1 x.......x.......
+hits 1 1 2 ....x.......x...
+turn ALGO 1
+expect trk 2
+tap HOME
+expect page Arrange
+press PLAY
+release PLAY
+wait 5
+key b0 down
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+key b0 up
+tap PLAY

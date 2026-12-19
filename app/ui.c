@@ -6681,6 +6681,7 @@ static void leds(void)
     int trk = sel_trk(), rec = recording(), mixk = ui.page == P_MIX;
     const int kh = ui.page == P_ARRANGE ? kit_mute_hold() : -1;
     const int mkh = mixk ? mix_kit_hold() : -1;
+    eng_hit_trk = (int8_t)(kh >= 0 ? ui.knote[kh] & 0x7F : mkh >= 0 ? ui.knote[mkh] & 0x7F : proj.trk_sel);
     drum_fade();
     if (playing())
         b |= 1u << B_PLAY;
@@ -6736,11 +6737,14 @@ static void leds(void)
                 else
                     dim |= 1u << WHITE_K[i];
             k |= ui.keys;
-        } else if (kh >= 0) {                    /* a kit's black key held on Arrange: its sounds playing */
+        } else if (kh >= 0) {                    /* a kit's black key held on Arrange: its sounds playing glow, a
+                                                  * flash as each plays (#88), dark when muted */
             int ks = kit_slot(ui.knote[kh] & 0x7F);
             for (i = 0; i < NDRUM; i++)
-                if (ks < 0 || !(seq.kmute[ks] >> i & 1u))
+                if (playing() && pad_hit((int)i))
                     k |= 1u << WHITE_K[i];
+                else if (ks < 0 || !(seq.kmute[ks] >> i & 1u))
+                    dim |= 1u << WHITE_K[i];
             k |= 1u << kh;
         } else if (ui.page == P_ARRANGE) {       /* the page of scenes on the white keys (scene_pg) */
             int f = ui.scene_pg * 16;
@@ -6765,8 +6769,10 @@ static void leds(void)
         } else if (mkh >= 0) {                   /* a kit's black key held on Mix: its keys heard */
             const int t = ui.knote[mkh] & 0x7F;
             for (i = 0; i < NDRUM; i++)
-                if (!(mix_keys(t) >> i & 1))
+                if (playing() && pad_hit((int)i))
                     k |= 1u << WHITE_K[i];
+                else if (!(mix_keys(t) >> i & 1))
+                    dim |= 1u << WHITE_K[i];
             k |= 1u << mkh;
         } else {
             k |= ui.keys;
