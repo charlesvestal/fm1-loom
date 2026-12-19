@@ -222,7 +222,7 @@ With no step held, the knobs change the whole pattern.
 | Knob | What it sets |
 | --- | --- |
 | **KNOB 1** PATTERN | Which of the track's eight patterns plays. While you're playing, the change waits for the next bar. Below 1 is "-", and the track is silent in this scene |
-| **KNOB 2** PAT LEN | The length, up to 256 steps |
+| **KNOB 2** PAT LEN | The length, up to 256 steps. Hold **HOME** to change it one step per click, even above 64. This also works on MOD's Lanes page. |
 | **KNOB 3** SCALE | How long a step lasts, in sixteenths. At 4, a step is a beat, and at 1/2 it's a 32nd |
 | **KNOB 4** PLAY DIR | Forward, reverse, ping-pong or random |
 

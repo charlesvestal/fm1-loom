@@ -2668,6 +2668,12 @@ static int drum_held(void)                           /* a kit's black key held o
             return 1;
     return 0;
 }
+/* Does HOME + KNOB 2 currently fine-adjust PAT LEN? Used for the panel hints. */
+static int pat_len_hint(void)
+{
+    return !ui.held && !rec_settings() && !ui.lockpg && !ui.trickpg &&
+           (ui.page == P_MOD ? !mod_none() : ui.page == P_STEPS && is_seqt(sel_trk()) && !pat_none(sel_trk()) && !drum_held());
+}
 static void knob_drum_len(knob_t *k)                 /* a number, or past the highest PAT: the pattern's, whatever it is */
 {
     const int n = drum_len(pats.lane, sel_trk(), cur_pat(sel_trk()), ui.dsound % NDRUM), top = tp_len(tpat(sel_trk())) + 1;
@@ -3407,7 +3413,8 @@ static int page_footer_str(int trk)
     if (!ui.any_btn && ui.page == P_STEPS && !ui.held && !ui.chordmode)
         return (int)S_WHITE_STEPS_PLAY_PLAY_HOLD_A_BUTTON_FOR;
     if (home_held())
-        return ui.page == P_ARRANGE ? (int)S_REC_UNDO_PLAY_REDO_KNOB_1_FINE_TEMPO : (int)S_REC_UNDO_PLAY_REDO_KNOBS_RESET;
+        return pat_len_hint() ? (int)S_REC_UNDO_PLAY_REDO_KNOB_2_FINE_LEN
+               : ui.page == P_ARRANGE ? (int)S_REC_UNDO_PLAY_REDO_KNOB_1_FINE_TEMPO : (int)S_REC_UNDO_PLAY_REDO_KNOBS_RESET;
     if ((ui.btn >> B_EDIT & 1u) && PAGE_BTN[page_group(ui.page)].btn == B_EDIT && !is_aux(trk))
         return (int)S_KEYS_PLAY;
     {
@@ -3547,7 +3554,8 @@ static void enc_line(char *t)
     if (ui.ask || (lst.open && lst.n) || ui.card || ui.trickpg)   /* (a step's tricks: their knobs alone, page_footer) */
         return;
     if (home_held()) {
-        bpe_cat(t, ui.page == P_ARRANGE ? S_SELECT_TEMPO_PRESET_SCENE_KNOB_1_FINE_TE : S_SELECT_TEMPO_PRESET_SCENE_KNOBS_RESET);
+        bpe_cat(t, pat_len_hint() ? S_SELECT_TEMPO_PRESET_SCENE_KNOB_2_FINE_LEN
+                   : ui.page == P_ARRANGE ? S_SELECT_TEMPO_PRESET_SCENE_KNOB_1_FINE_TE : S_SELECT_TEMPO_PRESET_SCENE_KNOBS_RESET);
         return;
     }
     if ((ui.btn >> B_EDIT & 1u) && PAGE_BTN[g].btn == B_EDIT && !is_aux(trk)) {   /* EDIT held: ALGORITHM turns the
