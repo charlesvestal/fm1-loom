@@ -6675,13 +6675,23 @@ static int part_dark(int t, int off)
     return is_drum(t) && (off & all) && (off & all) != all && plat_ms() % 600u >= 400u;
 }
 #define BLACK_MASK 0x0252A52Au                   /* bits of BLACK_K[0..10] */
+/* a kit's black key held on Arrange, Mix or with GLO: its sounds on white keys 1-11, lit unless off (muted), dark for
+ * a moment as each plays (#88: on the white keys a glow and a flash look alike) */
+static uint32_t kit_held_keys(uint32_t off)
+{
+    uint32_t m = 0;
+    for (int i = 0; i < NDRUM; i++)
+        if (!(off >> i & 1u) && !(playing() && pad_hit(i)))
+            m |= 1u << WHITE_K[i];
+    return m;
+}
 static void leds(void)
 {
     uint32_t b = 0, k = 0, dim = 0, mid = 0, i;
     int trk = sel_trk(), rec = recording(), mixk = ui.page == P_MIX;
     const int kh = ui.page == P_ARRANGE ? kit_mute_hold() : -1;
-    const int mkh = mixk ? mix_kit_hold() : -1;
-    eng_hit_trk = (int8_t)(kh >= 0 ? ui.knote[kh] & 0x7F : mkh >= 0 ? ui.knote[mkh] & 0x7F : proj.trk_sel);
+    const int mkh = mixk ? mix_kit_hold() : -1, gkh = mix_kit_hold();   /* (gkh: Mix's, or GLO held elsewhere) */
+    eng_hit_trk = (int8_t)(kh >= 0 ? ui.knote[kh] & 0x7F : gkh >= 0 ? ui.knote[gkh] & 0x7F : proj.trk_sel);
     drum_fade();
     if (playing())
         b |= 1u << B_PLAY;
@@ -6737,14 +6747,9 @@ static void leds(void)
                 else
                     dim |= 1u << WHITE_K[i];
             k |= ui.keys;
-        } else if (kh >= 0) {                    /* a kit's black key held on Arrange: its sounds playing glow, a
-                                                  * flash as each plays (#88), dark when muted */
-            int ks = kit_slot(ui.knote[kh] & 0x7F);
-            for (i = 0; i < NDRUM; i++)
-                if (playing() && pad_hit((int)i))
-                    k |= 1u << WHITE_K[i];
-                else if (ks < 0 || !(seq.kmute[ks] >> i & 1u))
-                    dim |= 1u << WHITE_K[i];
+        } else if (kh >= 0) {                    /* a kit's black key held on Arrange: its sounds in the scene */
+            const int ks = kit_slot(ui.knote[kh] & 0x7F);
+            k |= kit_held_keys(ks < 0 ? 0u : seq.kmute[ks]);
             k |= 1u << kh;
         } else if (ui.page == P_ARRANGE) {       /* the page of scenes on the white keys (scene_pg) */
             int f = ui.scene_pg * 16;
@@ -6767,13 +6772,7 @@ static void leds(void)
                         mid |= 1u << BLACK_K[i];
                 }
         } else if (mkh >= 0) {                   /* a kit's black key held on Mix: its keys heard */
-            const int t = ui.knote[mkh] & 0x7F;
-            for (i = 0; i < NDRUM; i++)
-                if (playing() && pad_hit((int)i))
-                    k |= 1u << WHITE_K[i];
-                else if (!(mix_keys(t) >> i & 1))
-                    dim |= 1u << WHITE_K[i];
-            k |= 1u << mkh;
+            k |= kit_held_keys(mix_keys(ui.knote[mkh] & 0x7F)) | 1u << mkh;
         } else {
             k |= ui.keys;
             if (!mixk && trk == AUX_BRAIN) {     /* the conductor: degree root full, other octaves mid */
@@ -6826,12 +6825,10 @@ static void leds(void)
             mid &= ~BLACK_MASK;
             dim &= ~BLACK_MASK;
             mixk = 1;
-            if (mix_kit_hold() >= 0) {           /* a kit's held: its keys heard */
+            if (gkh >= 0) {                      /* a kit's held: its keys heard */
                 for (i = 0; i < 16; i++)
                     k &= ~(1u << WHITE_K[i]), mid &= ~(1u << WHITE_K[i]), dim &= ~(1u << WHITE_K[i]);
-                for (i = 0; i < NDRUM; i++)
-                    if (!(mix_keys(ui.knote[mix_kit_hold()] & 0x7F) >> i & 1))
-                        k |= 1u << WHITE_K[i];
+                k |= kit_held_keys(mix_keys(ui.knote[gkh] & 0x7F));
             }
         }
         if (mixk && mkh < 0) {                   /* Mix's black keys: T1-T8 (and FX I/II on Mix) */

@@ -1,4 +1,4 @@
-# Arrange, a kit's black key held while it plays: its sounds glow on white keys 1 to 11, a flash as each plays (#88);
+# Arrange, a kit's black key held while it plays: its sounds lit on white keys 1 to 11, dark for a moment as each plays (#88);
 # on T1 the kick on steps 1 and 9, the snare on 5 and 13; the selected track is T2, not the kit
 wait 300
 projnew
@@ -86,4 +86,234 @@ leds
 wait 20
 leds
 key b0 up
+# (let go with no white key pressed: the kit muted in the scene; again: back)
+tapkey b0
+expect mute 0
+# the same with GLO held on Steps (Mix's keys from any page)
+tap SEQ
+press GLO
+wait 300
+key b0 down
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+wait 20
+leds
+key b0 up
+release GLO
 tap PLAY
