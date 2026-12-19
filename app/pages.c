@@ -6771,7 +6771,7 @@ static void pic_drumline(int32_t x0, int32_t y0, int32_t w, int32_t h, const uin
         static const char *const PAD[] = {"kick", "snare", "hat", "clap", "shakr", "tamb", "strng", "cong", "tom", "fm",
                                              "smpl", "xkick", "xsnr", "xhat", "xclap", "xtom", "xrim", "xfm",
                                              "xnois", "clang", "sophi", "9kick", "9snr", "9tom", "9rim", "9clap",
-                                             "9hat", "9open", "9ride", "9crsh"};
+                                             "9hat", "9opn", "9ride", "9crsh"};
         static const char *const PAD4[] = {"kick", "snr", "hat", "clap", "shk", "tmb", "strg", "cga", "tom", "fm",
                                               "smp", "xkck", "xsnr", "xhat", "xclp", "xtom", "xrim", "xfm",
                                               "xnoi", "clng", "soph", "9kck", "9snr", "9tom", "9rim", "9clp",

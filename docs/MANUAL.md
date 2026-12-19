@@ -608,7 +608,7 @@ The sounds are in the same places in every factory kit, so a pattern still makes
 
 ### Shape a sound
 
-Press **EDIT**, then press the sound's black key. The knobs change that sound. The white keys are its steps, so you can shape a sound and write its part on the same page. To play the kit with the white keys instead, hold **EDIT**.
+Press **EDIT**, then press the sound's black key. The knobs change that sound. The white keys are its steps, so you can shape a sound and write its part on the same page. To play the kit with the white keys instead, hold **EDIT**. To pick a sound without playing it, hold **SEQ** and press its black key.
 
 | Button | Page | What it's for |
 | --- | --- | --- |
@@ -624,7 +624,9 @@ On **EDIT**'s **SEL** list, PLAY MODE decides what happens when you let go or pl
 
 ### Change a kit
 
-Press **EDIT**, press **SEL** and turn **ALGORITHM** on the KIT row. If a pattern is playing, you hear each kit as you go. Press **SEL** to keep one, or **HOME** to go back to yours.
+Press **EDIT** and turn **PRESETS** to go through the kits, the factory ones first and then your own. The message tells you which one it is, such as "KIT 2/11 Nylon".
+
+You can also press **SEL** and turn **ALGORITHM** on the KIT row. If a pattern is playing, you hear each kit as you go. Press **SEL** to keep one, or **HOME** to go back to yours.
 
 | Kit | What it's like |
 | --- | --- |

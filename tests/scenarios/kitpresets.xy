@@ -1,0 +1,34 @@
+# PRESETS on a kit's sound pages steps the kits, as it steps the presets on the other engines (#102): Loom -> Nylon
+# -> back, round past the first; a run of turns is one undo step (undo: the kit before the run)
+wait 300
+listen
+expect trk 1
+tap EDIT
+expect page Engine
+expect par1.d1.model 0
+turn PRESET 1
+wait 300
+said KIT 2/11 Nylon
+
+expect par1.d1.model 11
+expect par1.d6.model 15
+turn PRESET -1
+wait 300
+said Loom
+expect par1.d1.model 0
+# round: back from the first is the last, on from it the first
+turn PRESET -1
+wait 300
+turn PRESET 1
+wait 300
+said Loom
+expect par1.d1.model 0
+# a new run: two kits on, one undo back to Loom
+wait 1500
+turn PRESET 1
+wait 100
+turn PRESET 1
+wait 300
+undo
+wait 100
+expect par1.d1.model 0

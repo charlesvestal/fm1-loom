@@ -1,5 +1,5 @@
 # a kit's sends are its keys' own (no track sends): FX's Sends page on T1 turns the selected key's (the snare, then
-# the clap picked by its black key), PRESET steps the key, the kick stays dry; GLO's Mix has no sends for a kit
+# the clap picked by its black key, then the open hat), the kick stays dry; GLO's Mix has no sends for a kit
 wait 300
 expect trk 1
 tapkey b1
@@ -19,7 +19,7 @@ tapkey b4
 spin K2 10
 expect par1.d5.send2 34
 expect par1.d2.send2 20
-turn PRESET -1
+tapkey b3
 spin K1 5
 expect par1.d4.send1 5
 wait 60
