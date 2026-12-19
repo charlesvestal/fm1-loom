@@ -297,6 +297,20 @@ typedef struct {
                                        * the next Continue's place; 0 none */
     volatile uint8_t req_at_trk;      /* and the track whose step it is (its scale: the others' steps at that time) */
     uint8_t ext_src;                  /* the port followed while ext is on (seq_ext_from) */
+    /* the clock in's loop (seq.c pll_*): a tick clock of its own, which the ticks that come in correct (phi: its last
+     * tick, P: its period, the mean of the last PLL_N intervals); while it holds (pll), the steps run on their
+     * timers at its tempo and the sequencer is moved onto it (slew), not stepped by each tick */
+    uint32_t pll_now;                 /* the sequencer's time, samples Q8 (wraps) */
+    uint32_t pll_phi, pll_last, pll_p;    /* the loop's last tick, the last arrival (pll_now's time), the period (Q8) */
+    int32_t pll_slew;                 /* samples Q8 the sequencer is still to move by: > 0 it waits, < 0 it skips */
+    volatile int32_t sync_q8;         /* SYNC: the steps that much before the clock (Q8; the engine sets it) */
+    volatile uint32_t in_lead;        /* how far the sequencer is past the MIDI being handled (Q8; the engine sets it) */
+    uint32_t pll_six, pll_r;          /* sixteenths since the start; the place of the loop's last tick, in ticks */
+    uint32_t pll_sum;
+    uint16_t pll_d[24];               /* the last intervals, samples */
+    uint8_t pll, pll_n, pll_i, pll_on, pll_go, pll_tk;   /* steps on the loop; intervals held; the ring's next; an
+                                       * arrival held; a start: the next tick is its downbeat; ticks in since a start
+                                       * was asked */
     uint32_t rng;
     uint32_t step_tick;               /* sixteenths since start (the metronome, the arp grid) */
     uint8_t metro_beat;

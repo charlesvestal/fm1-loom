@@ -457,7 +457,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_DU
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
        A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, A_RISE, A_TAIL, A_DEL_BAR, A_CLEAR_STEP,
-       A_AUDITION, A_METER, A_CLEAR_SOUND, A_KNOTE,
+       A_AUDITION, A_METER, A_CLEAR_SOUND, A_KNOTE, A_SYNC,
 #if FM1B_USB_DRIVE
        A_CARD,                                      /* (LOOM-8 SD: CARD, with USB PORT host) */
 #endif
@@ -490,7 +490,8 @@ static int pick_sets(int a)
     PS_BIT(A_KSWTO, w) | PS_BIT(A_METER, w) | PS_BIT(A_LOOP_LEAD, w) | PS_BIT(A_RISE, w) | PS_BIT(A_TAIL, w) | \
     PS_BIT(A_AUDITION, w) | PS_BIT(A_SLOT_X1, w) | PS_BIT(A_SLOT_X2, w) | PS_BIT(A_SLOT_X3, w) | \
     PS_BIT(A_SLOT_X4, w) | PS_BIT(A_ME_TGT1, w) | PS_BIT(A_ME_SUS1, w) | PS_BIT(A_ME_LOOP1, w) | \
-    PS_BIT(A_ME_TGT2, w) | PS_BIT(A_ME_SUS2, w) | PS_BIT(A_ME_LOOP2, w) | PS_BIT(A_KNOTE, w) | PS_CARD(w))
+    PS_BIT(A_ME_TGT2, w) | PS_BIT(A_ME_SUS2, w) | PS_BIT(A_ME_LOOP2, w) | PS_BIT(A_KNOTE, w) | PS_BIT(A_SYNC, w) | \
+    PS_CARD(w))
     static const uint32_t M[5] = {PS_WORD(0), PS_WORD(1), PS_WORD(2), PS_WORD(3), PS_WORD(4)};
 #undef PS_WORD
 #undef PS_CARD
@@ -4576,6 +4577,15 @@ static void list_settings(int sm)
         break;
     case SM_MIDI:
         list_page_knobs(P_SETUP, 6u);                /* CLOCK, NOTES OUT */
+        {   /* SYNC: the steps before (+) or after a clock followed, ms (auto: 75 before a Bluetooth clock) */
+            static char sy[8];
+            const int i = proj.rsv[9] / SYNC_AT, ms = SYNC_MS[i];
+            if (!i)
+                s_cat(sy, "auto");
+            else
+                s_cat(num_i(ms, ms > 0 ? s_cat(sy, "+") : sy), " ms");
+            list_pick(A_SYNC, sy);
+        }
         list_bit_sets(0, 4);
         break;
     case SM_SCREEN:

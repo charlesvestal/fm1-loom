@@ -4822,6 +4822,10 @@ static void list_change_do(int32_t e)
         proj.rsv[0] = (uint8_t)((proj.rsv[0] & 0xF0u) | (uint32_t)clampi(count_in() + d, 0, NCIN - 1));
         mark_dirty();
         break;
+    case A_SYNC:                                 /* (rsv[9]'s high four bits: SYNC_MS's index, 0 auto) */
+        proj.rsv[9] = (uint8_t)((proj.rsv[9] & (SYNC_AT - 1u)) | (uint32_t)clampi((int)(proj.rsv[9] / SYNC_AT) + d, 0, 15) * SYNC_AT);
+        mark_dirty();
+        break;
     case A_AUDITION:
         proj.rsv[9] = (uint8_t)((proj.rsv[9] & ~(AUD_ALWAYS | AUD_NEVER)) |
                                 (uint32_t)((clampi(audition() + d, 0, 2) + 2) % 3) * AUD_ALWAYS);

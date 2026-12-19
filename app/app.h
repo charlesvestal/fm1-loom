@@ -6,6 +6,9 @@
 #define GET_SOUNDS "install sounds: bit.ly/fm1-loom8"   /* (our site: its installer adds LOOM-8's own sounds and what
                                                   * the resource region lacks; the hub's writes the package alone. From its
                                                   * ninth letter on, "sounds: ...": jacquard's picture in large type) */
+#define SYNC_AT 16u                              /* proj.rsv[9] / SYNC_AT (its high four bits): Setup's SYNC, SYNC_MS's
+                                                  * index; 0 auto: 75 ms before a Bluetooth clock (it comes that late), else 0 */
+extern const int16_t SYNC_MS[16];
 #define AUD_ALWAYS 4u                            /* proj.rsv[9]: AUDITION on, 8: off; neither: when stopped (pages.c audition) */
 #define AUD_NEVER 8u
 #include "plat.h"

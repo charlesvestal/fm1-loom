@@ -1268,6 +1268,14 @@ static void drain(void)
  * Bluetooth's play now (no time of their own: the radio bunches them), and the CCs (the main loop's, whenever it looks), but
  * for the pedal */
 static miditime_t mt;
+/* Setup's SYNC: the steps that many ms before the clock followed (0 auto) */
+const int16_t SYNC_MS[16] = {0, -20, -10, -5, 0, 5, 10, 15, 20, 30, 40, 50, 75, 100, 125, 150};
+static int32_t eng_sync_q8(void)
+{
+    const uint32_t i = proj.rsv[9] / SYNC_AT;
+    const int32_t ms = i ? SYNC_MS[i] : (seq.ext_src & TO_BLE) ? 75 : 0;
+    return ms * 11290;                                    /* (44.1 samples a ms, Q8) */
+}
 static void midi_block(uint32_t n)
 {
     uint32_t pkt;
@@ -1943,7 +1951,7 @@ static void song_place(uint32_t n)
     song_inc = seq_tempo(&seq) * (1.0f / (15.0f * 44100.0f));
     if (six >= 0.0f)
         six -= la_ok ? (float)n * song_inc : 0.0f;
-    else if (seq.playing && seq.ext && seq.step_tick != tick)
+    else if (seq.playing && seq.ext && !seq.pll && seq.step_tick != tick)
         six = (float)((seq.step_tick - 1u) % EFX_SONG);
     else
         six = next;
@@ -2223,6 +2231,8 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
         PROF_T(pt);
         float bpm;
         drain();
+        seq.in_lead = la_ok ? seq.ahead : 0u;             /* (a clock tick's time: the sequencer is that far past it) */
+        seq.sync_q8 = eng_sync_q8();
         midi_block(n);
         midi_due(0);
         pool_sends();
@@ -2307,6 +2317,7 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
                 la_play(done + k, &la_i);
             else
                 seq_advance(&seq, k, &SINK);
+            seq.in_lead = la_ok ? (n - done - k) << 8 : 0u;
             if (done + k < n && midi_due(done + k)) {     /* MIDI in, at its frame */
                 if (la_ok) {
                     seq.ahead = (n - done - k) << 8;
@@ -2324,7 +2335,7 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
         la_pct = 0;
         la_n = 0;
         la_ok = 0;
-        if (la_enable && seq.playing && !seq.ext && !seq.ext_pending) {
+        if (la_enable && seq.playing && (!seq.ext || seq.pll) && !seq.ext_pending) {
             uint32_t t = 0;
             la_at = 0;
             la_frames = (uint16_t)n;

@@ -1279,7 +1279,11 @@ By default, LOOM-8 follows a clock when one comes in, with its start and stop, a
 - On send, LOOM-8 is the clock for everything else.
 - On internal, it keeps its own tempo and sends no clock.
 
-If your DAW starts in the middle of its song, LOOM-8 starts there too. On the Song page, it goes to the right slot and bar. A clock over Bluetooth arrives about 75 ms late, so set your DAW to send it that much early.
+If your DAW starts in the middle of its song, LOOM-8 starts there too. On the Song page, it goes to the right slot and bar.
+
+LOOM-8 keeps its own steady beat in time with the incoming clock, so steps don't wobble when the clock arrives unevenly. After a sudden tempo change, it takes about half a second to catch up.
+
+Use SYNC, under MIDI in [the settings](#settings), to play ahead of the clock or behind it. A plus value plays earlier. On auto, LOOM-8 plays 75 ms early when the clock comes over Bluetooth, which arrives about that late, and on time otherwise.
 
 ### A MIDI controller's knobs
 
@@ -1492,6 +1496,7 @@ Press **GLO**, press **SEL** and choose SETTINGS. These belong to the FM-1, so t
 | USB AUDIO | **follows volume**, full level, stereo | The level when you record over USB |
 | CLOCK | internal, send, **receive** | Who keeps time |
 | NOTES OUT | **on**, off | Sends the tracks' notes |
+| SYNC | **auto**, -20 to +150 ms | How far ahead of the incoming clock LOOM-8 plays |
 | CC OUT | **on**, off | Sends a CC when you turn a knob |
 | PROGRAM CHANGE OUT | on, **off** | Sends a program change with each scene |
 | CC IN | **absolute**, relative | What your controller's knobs send |
