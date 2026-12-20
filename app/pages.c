@@ -5466,7 +5466,7 @@ static int step_bar_q(const step_t *st, int drum, int held)
     q = step_len_q(st->len);
     return q > 4 || (!drum && q < 4) || (held && q == 4) ? q : 0;
 }
-/* draw either the non-held (held_pass=0, behind cell text/marks) or held (held_pass=1, white-outlined on top)
+/* draw either the non-held (held_pass=0, behind cell text/marks) or held (held_pass=1, solid white on top)
  * stacked fractional step length bars for the bar currently shown on Steps */
 static void draw_step_bars(const tpat_t *tp, int drum, const uint8_t *lane, int plen, int b0, int held_pass)
 {
@@ -5497,15 +5497,7 @@ static void draw_step_bars(const tpat_t *tp, int drum, const uint8_t *lane, int 
                 x1 = c == 1 ? x + 3 + ((ST_CW - 8) * rem + 2) / 4 : x + (ST_CW - 5) * rem / 4;
             else
                 x1 = end_row ? x + ST_CW - 5 : x + ST_CW;
-            if (h0) {
-                ui_r(x0, y - 1, x1 - x0, HRC(1, 0, CK_SEL));
-                ui_r(x0, y + 2, x1 - x0, HRC(1, 0, CK_SEL));
-                if (start_row && !from_prev)
-                    ui_r(x0 - 1, y - 1, 1, HRC(4, 0, CK_SEL));
-                if (end_row && !to_next)
-                    ui_r(x1, y - 1, 1, HRC(4, 0, CK_SEL));
-            }
-            ui_r(x0, y, x1 - x0, HRC(2, 0, CK_DIM));
+            ui_r(x0, y, x1 - x0, HRC(2, 0, h0 ? CK_SEL : CK_DIM));
             if (to_next)                             /* it goes on: past the bar, or round to the start */
                 for (int a = 0; a < 3; a++)
                     ui_r(x + ST_CW - 5 + a, y - 2 + a, 1, HRC(6 - 2 * a, 0, h0 ? CK_SEL : CK_TEXT));
@@ -5839,7 +5831,7 @@ static __attribute__((noinline)) void draw_steps_as(void)
             ui_r(x + ST_CW - 9, y + 3, 4, HRC(4, 2, CK_REC));
     }
     if (ui.held)
-        draw_step_bars(tp, drum, lane, plen, b0, 1); /* held step's white-outlined bar on top */
+        draw_step_bars(tp, drum, lane, plen, b0, 1); /* held step's white bar on top */
     main_blit();
     }
 }
