@@ -1895,8 +1895,8 @@ static const char *pump_by_text(int v, char *t)
 }
 static __attribute__((noinline)) void kname_raw(knob_t *k, const char *name, const char *const *names, uint32_t vn)
 {
-    const int v = (int16_t)(vn & 0xFFFFu), n = (int)(vn >> 16);
-    kv_bar(k, name, names[clampi(v, 0, n - 1)], (uint32_t)(uint16_t)(int16_t)v);
+    const int v = (int16_t)(vn & 0xFFFFu), n = (int)(vn >> 16), c = clampi(v, 0, n - 1);
+    kv_bar(k, name, names[c], (uint32_t)(uint16_t)c | ((uint32_t)(uint16_t)(n > 1 ? n - 1 : 0) << 16));
 }
 static inline void kname(knob_t *k, const char *name, const char *const *names, int v, int n)
 {
@@ -1937,8 +1937,7 @@ static void kpar_val(knob_t *k, const uint8_t *par, int p, int v)
             e = s_cat(e, " ");
         s_cat(e, unit);
     }
-    kv(k, short_name(in->name), val, v - in->lo,
-       in->kind == PK_NAMES || in->kind == PK_SWITCH || in->kind == PK_SAMPLE || in->kind == PK_INST ? 0 : in->hi - in->lo);
+    kv(k, short_name(in->name), val, v - in->lo, in->hi - in->lo);
     k->file = in->kind == PK_SAMPLE || in->kind == PK_INST;
 }
 static void ktp(knob_t *k, int trk, int p)
@@ -2426,8 +2425,8 @@ static void step_knobs(knob_t *k)
         hit_t h;
         hit_view(sel_trk(), step_shown(ui.held_first), &h);   /* (a kit: the sound shown's) */
         cond_text(h.cond, t);
+        kv(&k[2], "CHANCE", t, h.cond, COND_END - 1);
     }
-    kv0(&k[2], "CHANCE", t);
     if (is_drum(sel_trk())) {                         /* the sound shown's pitch (its own, or the step's): semitones */
         int sh = step_shown(ui.held_first), own = kit_has(st, ui.dsound % NDRUM + 1) ?
             step_tune_own(pats.lane, sel_trk(), cur_pat(sel_trk()), sh, ui.dsound % NDRUM) : LOCK_NONE;
@@ -2458,14 +2457,22 @@ static void comp_knobs(knob_t *k)
     hit_view(sel_trk(), step_shown(ui.held_first), &h);
     for (int i = 0; i < 2; i++) {
         const uint8_t c = (uint8_t)SC_OF(i ? h.comp2 : h.comp), v = i ? h.cval2 : h.cval, tc = (uint8_t)TC_OF(i ? h.comp2 : h.comp);
-        kv0(&k[i * 2], i ? "TRICK 2" : "TRICK 1", c ? bpe_str(COMP_NAME_OFF[c % NSC], t) : "-");
+        kv(&k[i * 2], i ? "TRICK 2" : "TRICK 1", c ? bpe_str(COMP_NAME_OFF[c % NSC], t) : "-", c, NSC - 1);
         if (ui.trickpg == 2) {                       /* its chance (#75): as a step's */
             static char ct[2][16];
+            const int cv = tc ? pats.tcond[tc - 1] : 0;
             ct[i][0] = 0;
-            cond_text(tc ? pats.tcond[tc - 1] : 0, ct[i]);
-            kv0(&k[i * 2 + 1], "CHANCE", c ? ct[i] : "-");
+            cond_text(cv, ct[i]);
+            if (c)
+                kv(&k[i * 2 + 1], "CHANCE", ct[i], cv, COND_END - 1);
+            else
+                kv0(&k[i * 2 + 1], "CHANCE", "-");
+        } else if (c) {
+            const int vn = sc_is_skip(c) ? (int)SK_MODE(v) * 10 + (int)SK_N(v) : v;
+            const int vm = sc_is_skip(c) ? 29 : c == SC_JUMP ? JUMP_LAST : 9;
+            kv(&k[i * 2 + 1], "VALUE", comp_val_text(c, v, t), vn, vm);
         } else
-            kv0(&k[i * 2 + 1], "VALUE", c ? comp_val_text(c, v, t) : "-");
+            kv0(&k[i * 2 + 1], "VALUE", "-");
     }
 }
 /* the lock editor: a step held + EDIT / ENV / FX / LFO: that page's four, with the lock's value ("-": none) */
@@ -2544,7 +2551,7 @@ static void slot_knobs(knob_t *k, int pg)
         char *e = dl_name(t, d, h);                  /* (what it plays: the line too short, its time halved, "max") */
         if (h)
             bpe_cat(e, S_CAPPED);
-        kv(&k[0], k[0].name, t, d, 0);              /* (a list's knob, as the arp's speed) */
+        kv(&k[0], k[0].name, t, d, FX_DL_N - 1);
         if (par[sl[SL_K2]] >= 127)                   /* repeats at the top: held (fx_delay_fb 1) */
             kv(&k[1], k[1].name, "hold", 127, 127);
     }
@@ -2642,7 +2649,7 @@ static void sl_knobs(knob_t *k)
             *e++ = (char)('0' + ms / q % 10u);
         s_cat(e, " s");
         kv(&k[1], NM[1], t, (int32_t)(f >> 8), 255);
-        kn(&k[2], NM[2], (int32_t)f, 0);
+        kn(&k[2], NM[2], (int32_t)f, 65535);
     } else {
         kv0(&k[1], NM[1], "fixed");
         kv0(&k[2], NM[2], "fixed");
@@ -2760,7 +2767,9 @@ static void page_knobs(knob_t *k)
         } else if (is_seqt(trk)) {
             static char pn[12];                      /* the track's pattern in this scene ("T2 PAT"; cued: "1>2";
                                                       * THROW's name too long for a knob: "PATTERN") */
-            kn(&k[2], "AMOUNT", tp->groove, 0);
+            kn(&k[2], "AMOUNT", tp->groove, 198);
+            k[2].num = tp->groove + 99;
+            k[2].ctr = 1;
             pn[0] = 0;
             if (s_len(TRACK_NAME[trk]) > 3)      /* (COND PAT did not fit: the chip names the track) */
                 bpe_cat(pn, S_PATTERN);
@@ -2780,7 +2789,7 @@ static void page_knobs(knob_t *k)
             kv0(&k[1], "SCENE", "-");
             kv0(&k[2], "BARS", "-");
         }
-        kv0(&k[3], "AT END", sg->loop ? "loop" : "stop");
+        kv(&k[3], "AT END", sg->loop ? "loop" : "stop", sg->loop != 0, 1);
         break;
     }
     case P_STEPS:
@@ -2805,7 +2814,9 @@ static void page_knobs(knob_t *k)
     case P_BAR:
         if (!is_seqt(trk))
             break;
-        kn(&k[0], "GROOVE", tp->groove, 0);
+        kn(&k[0], "GROOVE", tp->groove, 198);
+        k[0].num = tp->groove + 99;
+        k[0].ctr = 1;
         e = num_s(tp->nlen, t);
         s_cat(e, "%");
         kv(&k[1], "GATE", t, tp->nlen, 100);   /* (the note length of steps with none of their own) */
@@ -2913,7 +2924,9 @@ static void page_knobs(knob_t *k)
             break;
         }
         kv(&k[1], "RATE", rt, g[TP_LSPEED], 127);
-        kn(&k[2], "AMOUNT", (int)g[TP_LAMT] - 64, 0);
+        kn(&k[2], "AMOUNT", (int)g[TP_LAMT] - 64, 127);
+        k[2].num = g[TP_LAMT];
+        k[2].ctr = 1;
         kname(&k[3], "TARGET", GLFO_DEST, g[TP_LDEST] % NGD, NGD);
         break;
     }
@@ -2921,12 +2934,12 @@ static void page_knobs(knob_t *k)
         kname(&k[0], "LIGHTS", LIGHTS_NAME, proj.lights, 3);
         kname(&k[1], "CLOCK", CLOCK_NAME, CLOCK_POS[proj.clock % SEQ_NCLK], SEQ_NCLK);
         kname(&k[2], "NOTES OUT", ONOFF, proj.send_notes != 0, 2);
-        kv0(&k[3], "THEME", THEME_OF_PROJ()->name);
+        kv(&k[3], "THEME", THEME_OF_PROJ()->name, theme_ix(), (int)NTHEMES - 1);
         break;
     case P_VOICES:
         break;
     case P_STATUS:
-        kv0(&k[0], "CORES", proj.one_core ? "one" : "two");
+        kv(&k[0], "CORES", proj.one_core ? "one" : "two", proj.one_core != 0, 1);
         break;
     default:                                         /* the sound pages: every knob through tp_info_par */
         if (!is_aux(trk))
@@ -2974,7 +2987,7 @@ static __attribute__((noinline)) void knob_bar(const knob_t *k, int32_t cx, int3
 {
     if (k->max <= 0)
         return;
-    const int32_t x = cx - hw, w = 2 * hw, bw = w * k->num / k->max;
+    const int32_t x = cx - hw, w = 2 * hw, bw = w * clampi(k->num, 0, k->max) / k->max;
     const uint32_t c = hot ? CK_SEL : CK_NOW;
     ui_r(x, y, w, HRC(6, 3, CK_LINE));
     if (k->ctr) {                                    /* (the centre: half the knob's travel) */
