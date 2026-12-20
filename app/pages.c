@@ -3209,6 +3209,14 @@ static void track_crumb(char *t)
     }
     s_num(e, ">S", (uint32_t)cur_scene() + 1u);
 }
+/* a track's name and, an instrument's, its engine ("T4 lace"): the start of a page's tag */
+static char *trk_eng(char *t, int trk)
+{
+    char *e = s_cat(t, TRACK_NAME[trk]);
+    if (trk >= 0 && trk < NTRK)
+        e = s_cat2(e, " ", EG_NAME[proj.trk[trk].par[TP_ENGINE] % NENGINE]);
+    return e;
+}
 static void page_tag(char *t)
 {
     char *e;
@@ -3271,8 +3279,8 @@ static void page_tag(char *t)
             s_cat2(t + s_len(t), ">", ui.page == P_KITF ? "all sounds"
                                              : DL_SOUND_NAME[ui.dsound % DL_NSOUND]);
         break;
-    case P_SENDS:
-        e = s_cat2(t, TRACK_NAME[inst_trk()], ">sends");
+    case P_SENDS:                                    /* T4 lace>sends: the track and its engine, as elsewhere (#108) */
+        e = s_cat2(trk_eng(t, inst_trk()), ">", "sends");
         if (is_drum(inst_trk()))                     /* a kit's sends are its keys': the one shown */
             s_cat2(e, ">", DL_SOUND_NAME[ui.dsound % DL_NSOUND]);
         break;
@@ -3281,7 +3289,7 @@ static void page_tag(char *t)
         int st, q;
         const uint8_t *par = slot_vals(ui.page, mp, &st, &q);
         const int ef = par[TP_SLOT[q][SL_EF]] % NEF;
-        e = s_cat2(s_cat(t, st < 0 ? "master" : TRACK_NAME[st]), ">", EFX[ef].name);
+        e = s_cat2(st < 0 ? s_cat(t, "master") : trk_eng(t, st), ">", EFX[ef].name);   /* (T4 lace>drive, #108) */
         if (ef == EF_REVERB)
             s_cat2(e, ">", RV_NAME[par[TP_SLOT[q][SL_X1]] % NRV]);
         break;
