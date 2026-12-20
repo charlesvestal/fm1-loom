@@ -599,7 +599,7 @@ extern const uint8_t *synth_cuts[NTRK + 1];           /* each track's own slice 
  * the voice's envelope, 0..255), at most max; how many */
 int synth_tulle_grains(const synth_t *s, int trk, int32_t *pos, uint8_t *lvl, int max);
 void synth_limit(synth_t *s, int max_voices);                  /* the overload guard: fewer voices */
-void synth_acid_lite(synth_t *s, int on);                      /* and before it: the 303s without oversampling */
+void synth_acid_lite(synth_t *s, int on);                      /* and before it: the 303s without oversampling, tulle's grains fewer */
 int synth_lock_value(const synth_t *s, int trk, int param);   /* a lock's value now, -1 none (the UI's dot) */
 /* MOD VIEW (pages.c): the modulation inside one track's newest sounding voice, for the screen. The UI names the
  * track (trk; 0xFF none: nothing is written), synth_prepare writes the rest once a block, of the track it was

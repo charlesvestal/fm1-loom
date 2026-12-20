@@ -1441,6 +1441,10 @@ static int tl_reading(int i)
  * grains: only it touches them; notes start and end before the cores' pass (a grain whose note is not sounding is
  * not rendered meanwhile). A taken grain's owner written before its on, read after it (tl_spawn, tl_run) */
 #define TL_HALF (TL_POOL / 2)
+#define TL_LITE_HALF 12                          /* (lite: a core's grains at most, about 60 % of tulle's most) */
+static volatile uint8_t tl_lite;                 /* the engine's load check (synth_acid_lite): a block over 95 %, and
+                                                  * each core sounds TL_LITE_HALF grains at most until a calm second; its
+                                                  * grains play out, new ones wait: the cloud thins, its level kept */
 static unsigned tl_ranges(const voice_t *v)
 {
     return v->core ? TL_HALF : 0u;               /* (its half's first grain) */
@@ -1506,9 +1510,19 @@ static __attribute__((noinline)) tl_grain_t *tl_spawn(voice_t *v, unsigned range
 #endif
     if (mine >= TL_VOICE_MAX)                    /* (a note's grains at most: its core's budget) */
         return 0;
-    for (unsigned k = ranges; k < ranges + TL_HALF && !g; k++)   /* (ranges: its core's half's first) */
-        if (tl_free(&tl_mem[k]))
-            g = &tl_mem[k];
+    if (tl_lite) {                               /* (lite: its core's grains counted; at TL_LITE_HALF, none more) */
+        unsigned busy = 0;
+        for (unsigned k = ranges; k < ranges + TL_HALF; k++)
+            if (!tl_free(&tl_mem[k]))
+                busy++;
+            else if (!g)
+                g = &tl_mem[k];
+        if (busy >= TL_LITE_HALF)
+            return 0;
+    } else
+        for (unsigned k = ranges; k < ranges + TL_HALF && !g; k++)   /* (ranges: its core's half's first) */
+            if (tl_free(&tl_mem[k]))
+                g = &tl_mem[k];
     if (!g)
         return 0;
     g->inc = c->ex[0] * (c->ex[8] > 0.0f ? fm_exp2f(frand(&v->rng) * c->ex[8] * (1.0f / 12.0f)) : 1.0f);
@@ -4401,6 +4415,7 @@ void synth_acid_lite(synth_t *s, int on)
 {
     (void)s;
     acid_lite = (uint8_t)(on != 0);
+    tl_lite = (uint8_t)(on != 0);                /* (and tulle's grains, fewer: TL_LITE_HALF a core) */
 }
 void synth_limit(synth_t *s, int max_voices)
 {
