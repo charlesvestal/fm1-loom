@@ -3188,8 +3188,14 @@ static void page_tag(char *t)
         return;
     }
     switch (ui.page) {
-    case P_ARRANGE:
-        e = s_num(t, "S", (uint32_t)cur_scene() + 1u);
+    case P_ARRANGE:                                  /* the track ALGORITHM picked, as Mix's (#108: which engine it is,
+                                                  * the lanes left as they are); the MOD track picked: the scene */
+        if (mod_sel())
+            e = s_num(t, "S", (uint32_t)cur_scene() + 1u);
+        else {
+            track_crumb(t);
+            e = t + s_len(t);
+        }
         if (seq.cue != 0xFFu && seq.cue != seq.scene)
             bpe_num(e, S_NEXT_S, (uint32_t)seq.cue + 1u);
         break;
