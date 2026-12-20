@@ -275,6 +275,7 @@ static void ima_span(const smp_t *s, uint32_t i, uint32_t n, int32_t *ppred, int
 void smp_fill(smp_cache_t *c, const smp_t *s, int32_t w) { smp_fill_h(c, s, w, 0); }
 void smp_fill_h(smp_cache_t *c, const smp_t *s, int32_t w, int16_t *h)
 {
+    (void)h;                                         /* (a card sample's: the standard build has none) */
     uint32_t n = s->n > (uint32_t)w ? s->n - (uint32_t)w : 0u, k;
     int32_t pred = 0, idx = 0;
     if (n > SMP_WIN + 1u)

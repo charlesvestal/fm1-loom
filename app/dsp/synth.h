@@ -93,8 +93,9 @@ const char *ms_inst_name(int v);                     /* instrument v's name (app
  * ms), density (grains a second, 2 .. 60), pitch (each grain detuned at random, up to an octave), width (the grains
  * across the stereo field). At most CN_SLOTS of its voices (cane's slots: a cap), their grains from one pool of
  * TL_POOL, each with its own decode window */
-#define TL_POOL (8 * CN_SLOTS)                      /* eight a note: its slot's own (TL_POOL / CN_SLOTS) */
-#define TL_VOICE_MAX 8                               /* a note's grains at most (its voice on one core: the FM-1's budget) */
+#define TL_POOL (8 * CN_SLOTS)                      /* each core takes grains from its own half (synth.c tl_spawn) */
+#define TL_VOICE_MAX 16                              /* a note's grains at most (its voice on one core: the FM-1's budget;
+                                                    * 8 until 2026-12-20, each note's own eighth of the pool) */
 /* EG_LACE (2026-11-23): a modal resonator: LC_MODES tuned two-pole resonators, struck, blown or bowed. Its Engine page
  * E1 the material (the modes' ratios and how long each rings: NLACE of them), E2 bright (the higher modes' share), E3
  * damp (how fast they die; the higher sooner), E4 position (where it is struck: a comb on the modes); its Exciter page

@@ -205,6 +205,7 @@ typedef struct {
     float cost_m;                     /* its render's measured time, clock ticks a frame (a running mean; 0 none yet) */
     uint8_t tws, tws_pend;            /* cane, tulle, lace: the slot it plays from, and its pending note's (CN_NONE) */
     uint8_t tws_eng;                  /* the engine of its pending note's slot (cane's slots or tulle's) */
+    uint8_t core;                     /* the core rendering it this pass (voice_render: tulle's half of its pool) */
     uint8_t as, as_pend;              /* acid: its 303's slot (acid_mem), and its pending note's (ACID_NONE) */
     float amp_cur, amp_step;          /* the amp level, ramped inside the sub-block */
     float steal_gain, sg_step;
@@ -1433,12 +1434,16 @@ static int tl_reading(int i)
     return 0;
 }
 #endif
-/* the grains a voice may take: its slot's range of the pool, only. The two cores render voices at once, so no voice
- * reaches into another's range (a note borrowing an empty slot's range raced a note starting in it on the other core:
- * both took one grain, its decode window written by both: the FM-1 crashed in the decoder, 2026-11-23) */
+/* the grains a voice may take: the half of the pool of the core rendering it, any note's free ones there. The two
+ * cores render voices at once, and each takes only from its own half, so no grain is ever taken by both (a note
+ * borrowing an empty slot's range raced a note starting in it on the other core: both took one grain, its decode
+ * window written by both: the FM-1 crashed in the decoder, 2026-11-23). A note moved to the other core keeps its
+ * grains: only it touches them; notes start and end before the cores' pass (a grain whose note is not sounding is
+ * not rendered meanwhile). A taken grain's owner written before its on, read after it (tl_spawn, tl_run) */
+#define TL_HALF (TL_POOL / 2)
 static unsigned tl_ranges(const voice_t *v)
 {
-    return 1u << v->tws;
+    return v->core ? TL_HALF : 0u;               /* (its half's first grain) */
 }
 #if FM1B_SD
 /* (scat) the tulle streams of file fs (every note's on it: their places shared) */
@@ -1501,8 +1506,8 @@ static __attribute__((noinline)) tl_grain_t *tl_spawn(voice_t *v, unsigned range
 #endif
     if (mine >= TL_VOICE_MAX)                    /* (a note's grains at most: its core's budget) */
         return 0;
-    for (int k = 0; k < TL_POOL && !g; k++)
-        if (ranges >> (k / (TL_POOL / CN_SLOTS)) & 1u && tl_free(&tl_mem[k]))
+    for (unsigned k = ranges; k < ranges + TL_HALF && !g; k++)   /* (ranges: its core's half's first) */
+        if (tl_free(&tl_mem[k]))
             g = &tl_mem[k];
     if (!g)
         return 0;
@@ -1586,6 +1591,7 @@ static __attribute__((noinline)) tl_grain_t *tl_spawn(voice_t *v, unsigned range
 #if FM1B_SD
     g->rl = g->rn = 0;
 #endif
+    __asm__ volatile("" ::: "memory");          /* (its owner and fields before its on: the other core reads on first) */
     g->on = 1;
     return g;
 }
@@ -1654,18 +1660,22 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
     (void)cwin;
 #endif
     ranges = tl_ranges(v);
-    avail = TL_POOL / CN_SLOTS < TL_VOICE_MAX ? TL_POOL / CN_SLOTS : TL_VOICE_MAX;   /* the grains it may have */
+    avail = TL_HALF < TL_VOICE_MAX ? TL_HALF : TL_VOICE_MAX;   /* the grains it may have (its core's half: shared) */
     /* the interval: density's, or, when density and size ask for more grains at once than it may have, a grain's
      * length over them: the grains spread evenly (asked more, they bunched: each new one waited for an old one to end, so
      * they began together, a pulse at a few Hz) */
     ivl = fm_maxf(c->ex[4], c->ex[3] / (float)avail);
-    for (k = 0; k < TL_POOL; k++)
-        if (tl_mem[k].own == me && tl_mem[k].on) {
-            if (v->o[2] != 0.0f)                 /* a new note: its old grains let go */
-                tl_mem[k].on = 0;
-            else
-                mine++;
-        }
+    for (k = 0; k < TL_POOL; k++) {
+        if (!tl_mem[k].on)
+            continue;
+        __asm__ volatile("" ::: "memory");      /* (on, then its owner: as tl_spawn wrote them) */
+        if (tl_mem[k].own != me)
+            continue;
+        if (v->o[2] != 0.0f)                     /* a new note: its old grains let go */
+            tl_mem[k].on = 0;
+        else
+            mine++;
+    }
     if (v->o[2] != 0.0f) {                       /* (and its grain clock from a point of its own, running a little
                                                   * faster or slower: a chord's notes never start their grains together,
                                                   * which pulsed at the grain rate) */
@@ -1691,7 +1701,10 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
                                                   * then its window (sin^2 as (4p(1-p))^2) and its pan */
         tl_grain_t *g = &tl_mem[k];
         int s, n;
-        if (!g->on || g->own != me)
+        if (!g->on)
+            continue;
+        __asm__ volatile("" ::: "memory");      /* (on, then its owner: as tl_spawn wrote them) */
+        if (g->own != me)
             continue;
         s = g->dl < m ? g->dl : m;
         g->dl = 0;
@@ -5747,6 +5760,7 @@ static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float
     voice_t *v = &s->v[vi];
     uint32_t i = 0, t0 = 0, tc = 0, tk = 0;
     const int timed = clk && (v_sounding(v) || v->pos == 0);
+    v->core = (uint8_t)(core != 0);          /* (tulle: its core's half of the grains) */
     if (timed) {
         t0 = clk();
         synth_vinfo[vi] = (uint8_t)((synth_vinfo[vi] & 32u) | (v->engine & 31u) | (v->fresh & 2 ? 32u : 0u) |

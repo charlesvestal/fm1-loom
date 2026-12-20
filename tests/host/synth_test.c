@@ -2366,8 +2366,8 @@ static void tulle_tests(void)
             most = n > most ? n : most;
         }
         printf("    tulle: one dense note, at most %d grains at once\n", most);
-        check("tulle: one dense note makes a cloud from its own range of the pool (more than four, at most eight), finite",
-              finite && most > 4 && most <= TL_VOICE_MAX);
+        check("tulle: one dense note makes a cloud from its core's half of the pool (more than eight, at most TL_VOICE_MAX), finite",
+              finite && most > 8 && most <= TL_VOICE_MAX);
     }
     {   /* the Grain page: reverse and shape change the sound; finite */
         static float l3[40 * N], r3[40 * N], l4[40 * N], r4[40 * N];
