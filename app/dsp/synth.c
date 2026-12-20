@@ -1362,6 +1362,7 @@ typedef struct {
     float att;                        /* its window's peak (0.5: the sine-squared; shape moves it toward the start) */
 #if FM1B_SD
     uint16_t rl, rn;                  /* (scat) its release: samples left of rn, begun where its frames ran short */
+    int16_t h[6];                     /* its decoder's history, both channels (smp_play_h: valid when c.pred) */
 #endif
 } tl_grain_t;
 #if FM1B_SD
@@ -1564,6 +1565,7 @@ static __attribute__((noinline)) tl_grain_t *tl_spawn(voice_t *v, unsigned range
     }
 #endif
     smp_cache_reset(&g->c);
+    g->c.pred = 0;                               /* (no history yet) */
 #if FM1B_SD
     if (cw)
         g->c.st = (uint8_t)((sfrom >= 0 ? sfrom : v->vi % NVOICE) + 1);   /* (its windows from the voice's stream,
@@ -1720,7 +1722,11 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
                 w *= ((float)TL_RL(g) - 0.5f * (float)nb) / (float)TL_RN(g);
             pw += w * w * (float)nb / (float)m;
         }
+#if FM1B_SD
+        n = smp_play_h(&g->c, g->h, sm, &g->pos, &g->fr, g->inc, g->dir, 0, end, tmp + s, nb);
+#else
         n = smp_play(&g->c, sm, &g->pos, &g->fr, g->inc, g->dir, 0, end, tmp + s, nb);
+#endif
         {
             const float rinv = TL_RN(g) ? 1.0f / (float)TL_RN(g) : 0.0f;
             float rg = TL_RN(g) ? (float)TL_RL(g) * rinv : 1.0f;

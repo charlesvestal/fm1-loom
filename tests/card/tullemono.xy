@@ -1,0 +1,30 @@
+# tulle on a mono card sample (slot 2: tone24.wav, 2 s at 48 kHz, its DD4 copy): each grain's windows carried on
+# from the one before (cstream.c cs_win_on), the same samples as decoding each window's unit again; no dry frames
+sd build/gen/card.img
+cardcheck
+wait 300
+cardload 1 /samples/pad.wav
+cardload 2 /samples/tone24.wav
+wait 1300
+expect cardpacked 2 1
+spin ALGO 2
+expect trk 3
+tap EDIT
+param 3 0 11
+param 3 1 18
+param 3 2 64
+param 3 3 30
+param 3 4 30
+param 3 x1 60
+param 3 x2 100
+param 3 10 127
+param 3 11 127
+param 3 17 127
+wait 60
+wav card_tulle_mono.wav
+key w0 down
+wait 2000
+key w0 up
+wait 100
+wavstop
+expect carddry 0

@@ -272,7 +272,8 @@ static void ima_span(const smp_t *s, uint32_t i, uint32_t n, int32_t *ppred, int
     ima_run(s->adp2, 0, n - k, ppred, pidx, out ? out + k : 0);
 }
 
-void smp_fill(smp_cache_t *c, const smp_t *s, int32_t w)
+void smp_fill(smp_cache_t *c, const smp_t *s, int32_t w) { smp_fill_h(c, s, w, 0); }
+void smp_fill_h(smp_cache_t *c, const smp_t *s, int32_t w, int16_t *h)
 {
     uint32_t n = s->n > (uint32_t)w ? s->n - (uint32_t)w : 0u, k;
     int32_t pred = 0, idx = 0;
@@ -284,7 +285,12 @@ void smp_fill(smp_cache_t *c, const smp_t *s, int32_t w)
         const cs_ent_t *e = (const cs_ent_t *)(const void *)s->adp2;
         cs_stream_t *st = c->st ? &smp_cs[c->st - 1] : 0;
         if (st && st->src == &e->src && st->le == CS_NO_LOOP) {
-            cs_win(st, (uint32_t)w, c->b);
+            const int on = c->s == s && c->w >= 0 && c->w + (int32_t)SMP_WIN == w;
+            if (!on || c->idx)
+                c->pred = 0;                         /* (h, a grain's: its history not this window's before) */
+            cs_win_on(st, (uint32_t)w, c->b, on ? c->b : 0, on ? h : 0, &c->pred);   /* (the window before, when this
+                                                  * one follows it: carried on from; c->pred h's valid flag, a card
+                                                  * window's pred otherwise unused) */
             c->idx = 0;                              /* (its frames not the head's: may be held or faded) */
         } else
         {                                            /* (the window before, from the head too: carried on from) */
@@ -325,6 +331,11 @@ void smp_fill(smp_cache_t *c, const smp_t *s, int32_t w)
 int smp_play(smp_cache_t *c, const smp_t *s, int32_t *ppos, float *pfr, float inc, int dir, int32_t lo, int32_t hi,
              float *out, int m)
 {
+    return smp_play_h(c, 0, s, ppos, pfr, inc, dir, lo, hi, out, m);
+}
+int smp_play_h(smp_cache_t *c, int16_t *h, const smp_t *s, int32_t *ppos, float *pfr, float inc, int dir, int32_t lo,
+               int32_t hi, float *out, int m)
+{
     int32_t pos = *ppos, base = c->s == s && c->w >= 0 ? c->w : -0x40000000;
     const int16_t *b = c->b;
     float fr = *pfr;
@@ -341,7 +352,7 @@ int smp_play(smp_cache_t *c, const smp_t *s, int32_t *ppos, float *pfr, float in
             k = (uint32_t)(pos - base);
             if (k >= SMP_WIN) {                      /* the next window (b[SMP_WIN] is its first: the interpolation's) */
                 base = pos & ~(SMP_WIN - 1);
-                smp_fill(c, s, base);
+                smp_fill_h(c, s, base, h);
                 k = (uint32_t)(pos - base);
             }
             out[i] = ((float)b[k] + (float)(b[k + 1] - b[k]) * fr) * (1.0f / 32768.0f);
@@ -360,7 +371,7 @@ int smp_play(smp_cache_t *c, const smp_t *s, int32_t *ppos, float *pfr, float in
             k = (uint32_t)(pos - base);
             if (k >= SMP_WIN) {
                 base = pos & ~(SMP_WIN - 1);
-                smp_fill(c, s, base);
+                smp_fill_h(c, s, base, h);
                 k = (uint32_t)(pos - base);
             }
             out[i] = ((float)b[k] + (float)(b[k + 1] - b[k]) * fr) * (1.0f / 32768.0f);
