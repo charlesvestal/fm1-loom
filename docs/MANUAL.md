@@ -874,9 +874,11 @@ up       C E G C E G C E G C E G
 down     G E C G E C G E C G E C
 bounce   C E G E C E G E C E G E
 bounce+  C E G G E C C E G G E C
+converge C G E C G E C G E C G E
+diverge  E G C E G C E G C E G C
 ```
 
-There are two more. "played" keeps the order you pressed the keys, and "random" has none. RATE sets the speed, and RANGE repeats the notes over up to four octaves.
+Converge works from the outside in and diverge from the middle out, which shows best with four or more notes. There are two more. "played" keeps the order you pressed the keys, and "random" has none. RATE sets the speed, and RANGE repeats the notes over up to four octaves.
 
 On the third page, GATE sets how short the notes are, and STYLE changes the order within the pattern:
 
@@ -886,6 +888,7 @@ off     C E G C E G C E G C E G
 pedal   C E C G C E C G C E C G
 double  C C E E G G C C E E G G
 thirds  C G E C G E C G E C G E
+top ped G C G E G C G E G C G E
 ```
 
 On the fourth page, hold keeps the arp going when you let go. Set KEYS to "chords" there, and one key arpeggiates a whole chord.

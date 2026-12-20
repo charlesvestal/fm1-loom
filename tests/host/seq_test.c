@@ -1612,6 +1612,33 @@ static void t_arp(void)
     seq_key(&S, 0, 71, 1, 100);
     run(4 * L16 + 10);
     CHECK(on_n(0)->a == 64 && on_n(1)->a == 60 && on_n(2)->a == 71 && on_n(3)->a == 67);
+    /* F (top ped): the top note between the others, 71 60 71 64 71 67 (#104) */
+    nev = 0;
+    par[0][TP_AP2] = 6;
+    seq_key_all_off(&S, 0);
+    seq_key(&S, 0, 60, 1, 100);
+    seq_key(&S, 0, 64, 1, 100);
+    seq_key(&S, 0, 67, 1, 100);
+    seq_key(&S, 0, 71, 1, 100);
+    run(6 * L16 + 10);
+    CHECK(on_n(0)->a == 71 && on_n(1)->a == 60 && on_n(2)->a == 71 && on_n(3)->a == 64 && on_n(4)->a == 71 &&
+          on_n(5)->a == 67);
+    /* converge 60 71 64 67, diverge 67 64 71 60 (#104) */
+    par[0][TP_AP2] = 0;
+    for (int pt = 6; pt <= 7; pt++) {
+        static const uint8_t WANT[2][4] = {{60, 71, 64, 67}, {67, 64, 71, 60}};
+        nev = 0;
+        par[0][TP_P2] = (uint8_t)pt;
+        seq_key_all_off(&S, 0);
+        seq_key(&S, 0, 64, 1, 100);
+        seq_key(&S, 0, 71, 1, 100);
+        seq_key(&S, 0, 60, 1, 100);
+        seq_key(&S, 0, 67, 1, 100);
+        run(4 * L16 + 10);
+        CHECK(on_n(0)->a == WANT[pt - 6][0] && on_n(1)->a == WANT[pt - 6][1] && on_n(2)->a == WANT[pt - 6][2] &&
+              on_n(3)->a == WANT[pt - 6][3]);
+    }
+    par[0][TP_P2] = 0;
     /* page 2: gate 114 = 90 % of the period, glide high = 120 ms, stereo wide = +-60 alternating */
     nev = 0;
     par[0][TP_AP2] = 0;

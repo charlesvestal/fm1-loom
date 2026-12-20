@@ -3206,13 +3206,16 @@ static uint32_t arp_align(const seq_t *s, int t)
 }
 
 /* the arp's base cycle: position k of the pattern's order over `total` notes (up, down, the two up-downs, as
- * played) */
+ * played, converge: lowest, highest, second lowest, ..; diverge: that backwards, from the middle out) */
 static int arp_base(int pat, int k, int total)
 {
     switch (pat) {
     case 1: return total - 1 - k;                                  /* down */
     case 2: return k < total ? k : 2 * total - 2 - k;              /* up-down 1: the ends once */
     case 3: return k < total ? k : 2 * total - 1 - k;              /* up-down 2: the ends repeated */
+    case 6: return k & 1 ? total - 1 - k / 2 : k / 2;              /* converge */
+    case 7: k = total - 1 - k;                                     /* diverge */
+            return k & 1 ? total - 1 - k / 2 : k / 2;
     default: return k;                                             /* up, as played */
     }
 }
@@ -3231,7 +3234,8 @@ static int arp_cycle(int pat, int total)
  *   B: 1 3 2 4 3 5 ..  (pairs a third apart, climbing)
  *   C: 1 1 2 2 3 3 ..  (each note twice)
  *   D: 1 3 5 .. 2 4 6  (every other, then the ones skipped)
- *   E: 2 1 4 3 6 5 ..  (pairs reversed) */
+ *   E: 2 1 4 3 6 5 ..  (pairs reversed)
+ *   F: 4 1 4 2 4 3 ..  (the last note between every other: a pedal on top with up) */
 static int arp_style_pos(int style, uint32_t j, int cyc)
 {
     int k = (int)(j % (uint32_t)cyc), h;
@@ -3245,6 +3249,7 @@ static int arp_style_pos(int style, uint32_t j, int cyc)
         h = (cyc + 1) / 2;
         return k < h ? 2 * k : 2 * (k - h) + 1;
     case 5: return (k ^ 1) < cyc ? k ^ 1 : k;
+    case 6: return (j & 1u) ? (int)((j >> 1) % (uint32_t)(cyc - 1)) : cyc - 1;
     default: return k;
     }
 }
@@ -3290,7 +3295,7 @@ static void arp_fire(seq_t *s, int t, int again, const seq_sink_t *o)
             list[j] = v;
         }
     total = n * range;
-    style = s_pp(s, t, TP_AP2) > 5 ? 0 : s_pp(s, t, TP_AP2);
+    style = s_pp(s, t, TP_AP2) > 6 ? 0 : s_pp(s, t, TP_AP2);
     if (pat == 5)                     /* random: the style has nothing to reorder */
         idx = (int)(rng_next(&s->rng) % (uint32_t)total);
     else {
