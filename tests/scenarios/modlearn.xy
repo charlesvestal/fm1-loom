@@ -1,0 +1,45 @@
+# LEARN armed on the MOD track stays armed when ALGORITHM picks another track, so a knob on that track's page becomes
+# the lane (#105: picking the track ended it); back on the MOD track with no knob turned, it ends
+wait 300
+preset 2 acid_line acid
+tap SEQ
+spin ALGO 11
+wait 600
+expect trk 14
+expect page Lanes
+spin K1 1
+expect smod1 1
+tap SEL
+wait 100
+row LEARN
+tap SEL
+wait 100
+turn ALGO 2
+wait 100
+expect trk 2
+tap EDIT
+wait 100
+spin K3 -3
+wait 100
+expect trk 14
+expect page Lanes
+expect modlanes 1 1
+# armed, then back on the MOD track: no longer armed, so a knob on T2 adds nothing
+tap SEL
+wait 100
+row LEARN
+tap SEL
+wait 100
+turn ALGO 2
+wait 100
+expect trk 2
+turn ALGO -2
+wait 100
+expect trk 14
+turn ALGO 2
+wait 100
+tap EDIT
+spin K3 -3
+wait 100
+expect trk 2
+expect modlanes 1 1

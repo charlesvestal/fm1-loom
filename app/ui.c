@@ -2064,7 +2064,9 @@ static void track_select(int t)
     proj.trk_sel = (uint8_t)t;
     if (!is_aux(t))
         ui.last_inst = (uint8_t)t;
-    ui.mod_learn = 0;
+    if (t == AUX_MOD)                            /* LEARN stays armed off the MOD track (a knob on another track's page,
+                                                  * #105); back on it with none turned, it ends */
+        ui.mod_learn = 0;
     if (t == AUX_MOD) {                          /* the MOD track: its page (Arrange, Song and GLO's stay) */
         int b = PAGE_BTN[page_group(ui.page)].btn;
         if (b != B_HOME && b != B_GLO && ui.page != P_MOD) {
