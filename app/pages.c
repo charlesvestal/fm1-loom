@@ -1791,7 +1791,7 @@ typedef struct {
     uint8_t file;                                    /* its value a file's name (a sample, an instrument): never split at a
                                                       * hyphen ("Zero-" / "G_Deep" ran into "sample"), at a space as before */
     uint8_t lst;                                     /* its value a choice from a list, not an amount: where it is in the list
-                                                      * (knob_bar: a pill an option, or a thumb) */
+                                                      * (knob_bar: a pill sliding inside an outlined track) */
 } knob_t;
 /* 4-arg knob setter (fits r0..r3, zero stack spill on pi32v2); kv0 for bar-less knobs. */
 static __attribute__((noinline)) void kv_bar(knob_t *k, const char *name, const char *val, uint32_t nm)
@@ -3004,25 +3004,20 @@ static int knobs_shown(void)
 #define KL_LW 55                                     /* large type: a knob's label (with 2 px to spare), its value */
 #define KL_VW 50                                     /* (no separators: the knobs 58 px apart, the gaps between them) */
 /* a knob's bar (centred at cx, half-width hw, at y), plus live lock/motion dot and MOD VIEW tick */
-#define KNOB_PILLS 5                                 /* a list of this many options or fewer: a pill each; 6 and more: a thumb */
-#define KNOB_THUMB 10                                /* the thumb's width */
+#define KNOB_LIST_N 5                                /* <= 5 options: proportional pill (shared radius overlap); > 5: 2:1 pill */
+#define KNOB_PILL_W 12                               /* minimum pill width (2:1 on the 6 px bar) */
 static __attribute__((noinline)) void knob_bar(const knob_t *k, int32_t cx, int32_t hw, int32_t y, int hot)
 {
     if (k->max <= 0)
         return;
     const int32_t x = cx - hw, w = 2 * hw, bw = w * clampi(k->num, 0, k->max) / k->max;
     const uint32_t c = hot ? CK_SEL : CK_NOW;
-    if (k->lst) {                                    /* a list's knob: where it is in its options (#106) */
+    if (k->lst) {                                    /* a list's knob: switch-style pill on an outlined same-sized track */
         const int n = k->max + 1, at = clampi(k->num, 0, k->max);
-        if (n <= KNOB_PILLS)                         /* a pill for each option, this one lit (as the page dots) */
-            for (int i = 0; i < n; i++) {
-                const int32_t x0 = x + i * (w + 2) / n, x1 = x + (i + 1) * (w + 2) / n - 2;
-                ui_r(x0, y, x1 - x0, HRC(6, 3, i == at ? c : CK_LINE));
-            }
-        else {                                       /* more: a thumb along a thin track, as a scroll bar's */
-            ui_r(x, y + 2, w, HRC(2, 0, CK_LINE));
-            ui_r(x + (w - KNOB_THUMB) * at / k->max, y, KNOB_THUMB, HRC(6, 3, c));
-        }
+        const int32_t pw = n > KNOB_LIST_N ? KNOB_PILL_W : (w - 6) / n + 6;
+        const int32_t px = x + (w - pw) * at / k->max;
+        ui_fr(x, y, w, HFR(6, 3, CK_LINE, CK_PANEL));
+        ui_r(px, y, pw, HRC(6, 3, c));
     } else {                                         /* an amount: the bar, filled to it */
         ui_r(x, y, w, HRC(6, 3, CK_LINE));
         if (k->ctr) {                                /* (the centre: half the knob's travel) */
