@@ -5480,8 +5480,65 @@ static void cell_note(int n, char *b)               /* a note's name in a cell; 
     if (ui_tw(FT_XS, b) > ST_TW)
         b[b[1] == '#' || b[1] == 'b' ? 2 : 1] = 0;
 }
-/* how many steps a step's note covers (its length, rounded up; the pattern's note length is under a step) */
-static int step_cover(const step_t *st) { return st->len ? (step_len_q(st->len) + 3) / 4 : 1; }
+/* quarter steps drawn as a length bar on Steps (0: none). Stretched notes (> 1 step) and sub-step fractional
+ * synth notes (< 1 step) always show; a held 1-step explicit note also shows so turning LENGTH stays continuous */
+static int step_bar_q(const step_t *st, int drum, int held)
+{
+    int q;
+    if (step_empty(st) || !st->len)
+        return 0;
+    q = step_len_q(st->len);
+    return q > 4 || (!drum && q < 4) || (held && q == 4) ? q : 0;
+}
+/* draw either the non-held (held_pass=0, behind cell text/marks) or held (held_pass=1, white-outlined on top)
+ * stacked fractional step length bars for the bar currently shown on Steps */
+static void draw_step_bars(const tpat_t *tp, int drum, const uint8_t *lane, int plen, int b0, int held_pass)
+{
+    for (int s0 = 0; s0 < plen; s0++) {
+        const int h0 = s0 >= b0 && s0 < b0 + 16 && (ui.held >> (s0 - b0) & 1u);
+        int q, c, rem, ln;
+        if (lane[s0] == 0xFFu || h0 != held_pass)
+            continue;
+        q = step_bar_q(pst(tp, s0), drum, h0);
+        if (q > plen * 4)
+            q = plen * 4;
+        c = (q + 3) / 4;
+        rem = ((q - 1) & 3) + 1;
+        ln = lane[s0];
+        for (int k = 0; k < c; k++) {
+            const int sj = (s0 + k) % plen, j = sj - b0, last = k == c - 1;
+            const int to_next = !last && (j == 15 || sj == plen - 1);
+            const int from_prev = k > 0 && (j == 0 || sj == 0);
+            const int start_row = k == 0 || j % 8 == 0 || sj == 0;
+            const int end_row = last || j % 8 == 7 || sj == plen - 1;
+            int32_t x, y, x0, x1;
+            if (j < 0 || j > 15)
+                continue;
+            x = ST_X + (j % 8) * ST_CW;
+            y = ST_Y + (j / 8) * (ST_CH + 4) + ST_CH - 4 - ln * 4;
+            x0 = k == 0 ? x + 3 : start_row ? x + 1 : x - 2;
+            if (last)
+                x1 = c == 1 ? x + 3 + ((ST_CW - 8) * rem + 2) / 4 : x + (ST_CW - 5) * rem / 4;
+            else
+                x1 = end_row ? x + ST_CW - 5 : x + ST_CW;
+            if (h0) {
+                ui_r(x0, y - 1, x1 - x0, HRC(1, 0, CK_SEL));
+                ui_r(x0, y + 2, x1 - x0, HRC(1, 0, CK_SEL));
+                if (start_row && !from_prev)
+                    ui_r(x0 - 1, y - 1, 1, HRC(4, 0, CK_SEL));
+                if (end_row && !to_next)
+                    ui_r(x1, y - 1, 1, HRC(4, 0, CK_SEL));
+            }
+            ui_r(x0, y, x1 - x0, HRC(2, 0, CK_DIM));
+            if (to_next)                             /* it goes on: past the bar, or round to the start */
+                for (int a = 0; a < 3; a++)
+                    ui_r(x + ST_CW - 5 + a, y - 2 + a, 1, HRC(6 - 2 * a, 0, h0 ? CK_SEL : CK_TEXT));
+            if (from_prev)                           /* it came from another bar (or round from the end) */
+                for (int a = 0; a < 3; a++)
+                    ui_r(x + a, y - 2 + a, 1, HRC(6 - 2 * a, 0, h0 ? CK_SEL : CK_TEXT));
+        }
+    }
+}
 /* WEAVE's Steps: the bar of its pattern, each step the tracks it weaves (names; more: "+n") and how long (the bar) */
 static void draw_weave_steps(void)
 {
@@ -5640,18 +5697,41 @@ static __attribute__((noinline)) void draw_steps_as(void)
             ui_t(x + 6, 0, t, FCAP(FT_XS, AL_C, b == ui.bar || (b == pb && playing()) ? CK_BG : CK_TEXT, 15));
         }
     }
+    enum { ST_MAX_LANE = 6 };
+    int plen = tp_len(tp) < 1 ? 1 : tp_len(tp) > NSTEP ? NSTEP : tp_len(tp), b0 = ui.bar * 16;
+    uint8_t occ[NSTEP], lane[NSTEP], cell_bg[16], cell_fl[16];
+    memset(occ, 0, (size_t)plen);
+    for (int s0 = 0; s0 < plen; s0++) {
+        const int h0 = s0 >= b0 && s0 < b0 + 16 && (ui.held >> (s0 - b0) & 1u);
+        int q = step_bar_q(pst(tp, s0), drum, h0), c, ln = 0;
+        uint8_t used = 0;
+        if (!q) {
+            lane[s0] = 0xFFu;
+            continue;
+        }
+        if (q > plen * 4)
+            q = plen * 4;
+        c = (q + 3) / 4;
+        for (int k = 0; k < c; k++)
+            used |= occ[(s0 + k) % plen];
+        while (ln < ST_MAX_LANE - 1 && (used >> ln & 1u))
+            ln++;
+        lane[s0] = (uint8_t)ln;
+        for (int k = 0; k < c; k++)
+            occ[(s0 + k) % plen] |= (uint8_t)(1u << ln);
+    }
     for (int i = 0; i < 16; i++) {
-        int s = ui.bar * 16 + i, in = s < slen, held = ui.held >> i & 1u, on, implicit;
+        int s = b0 + i, in = s < slen, held = ui.held >> i & 1u, on, implicit;
         const step_t *st = pst(tp, s);
         int32_t x = ST_X + (i % 8) * ST_CW, y = ST_Y + (i / 8) * (ST_CH + 4);
-        uint32_t bg, fg;
-        hit_t hm;
+        uint32_t bg;
         on = in && (pl_type(trk) == PL_RAND ? step_slot_on(&pats, tp, s) : step_on(st, trk));
         implicit = on && pl_type(trk) == PL_RAND && !step_slot_set(&pats, tp, s);   /* none set: all on, shown plain */
         bg = !in ? CK_BG : on && !implicit ? CK_TINT : CK_PANEL;
         if (playing() && s == ph && in)
             bg = on ? CK_NOW : CK_NOW_T;
-        fg = bg == CK_NOW ? CK_BG : CK_TEXT;
+        cell_bg[i] = (uint8_t)bg;
+        cell_fl[i] = (uint8_t)((on ? 1u : 0u) | (implicit ? 2u : 0u));
         ui_r(x, y, ST_CW - 2, HRC(ST_CH, 4, bg));
         if (!in)
             ui_fr(x, y, ST_CW - 2, HFR(ST_CH, 4, CK_LINE, CK_BG));
@@ -5662,6 +5742,14 @@ static __attribute__((noinline)) void draw_steps_as(void)
             ui_fr(x, y, ST_CW - 2, HFR(ST_CH, 4, CK_SEL, bg)), ui_fr(x + 1, y + 1, ST_CW - 4, HFR(ST_CH - 2, 3, CK_SEL, bg));
         if ((ui.rec_armed && s == ui.cursor) || (seq.rec_wait && s == 0 && (ui.frame / 8 & 1u)))
             ui_fr(x, y, ST_CW - 2, HFR(ST_CH, 4, CK_REC, bg));
+    }
+    draw_step_bars(tp, drum, lane, plen, b0, 0);     /* non-held stacked bars behind cell text & marks */
+    for (int i = 0; i < 16; i++) {
+        int s = b0 + i, on = cell_fl[i] & 1, implicit = cell_fl[i] >> 1 & 1;
+        const step_t *st = pst(tp, s);
+        int32_t x = ST_X + (i % 8) * ST_CW, y = ST_Y + (i / 8) * (ST_CH + 4);
+        uint32_t bg = cell_bg[i], fg = bg == CK_NOW ? CK_BG : CK_TEXT;
+        hit_t hm;
         num_s((uint32_t)s + 1u, t);
         ui_t(x + 4, y + ST_NUM, t, FSPEC(FT_XS, AL_L, bg == CK_NOW ? CK_BG : CK_DIM));
         /* the cell, top down, every row in the small font (ink rows from the cell's top): the number and the lock's
@@ -5774,35 +5862,8 @@ static __attribute__((noinline)) void draw_steps_as(void)
         if (step_has_lock(pats.lane, trk, pt, s))
             ui_r(x + ST_CW - 9, y + 3, 4, HRC(4, 2, CK_REC));
     }
-    {   /* lengths: a bar from a step across the steps its note covers, past the bar and round from the pattern's end
-         * to its start; an arrow where it goes on onto another bar (or round), one in where it came from one */
-        int plen = tp_len(tp) < 1 ? 1 : tp_len(tp) > NSTEP ? NSTEP : tp_len(tp), b0 = ui.bar * 16;
-        for (int s0 = 0; s0 < plen; s0++) {
-            const step_t *st = pst(tp, s0);
-            int c = step_cover(st);
-            if (step_empty(st) || c < 2)
-                continue;
-            if (c > plen)
-                c = plen;
-            for (int k = 0; k < c; k++) {
-                int sj = (s0 + k) % plen, j = sj - b0, last = k == c - 1;
-                int32_t x, y, x0, x1;
-                if (j < 0 || j > 15)
-                    continue;
-                x = ST_X + (j % 8) * ST_CW;
-                y = ST_Y + (j / 8) * (ST_CH + 4) + ST_CH - 4;
-                x0 = k == 0 ? x + 3 : x - 2;
-                x1 = last || j == 15 || j % 8 == 7 || sj == plen - 1 ? x + ST_CW - 5 : x + ST_CW;
-                ui_r(x0, y, x1 - x0, HRC(2, 0, CK_DIM));   /* rows 42-43, under the marks */
-                if (!last && (j == 15 || sj == plen - 1))   /* it goes on: past the bar, or round to the start */
-                    for (int q = 0; q < 3; q++)
-                        ui_r(x + ST_CW - 5 + q, y - 2 + q, 1, HRC(6 - 2 * q, 0, CK_TEXT));
-                if (k && (j == 0 || sj == 0))     /* it came from another bar (or round from the end) */
-                    for (int q = 0; q < 3; q++)
-                        ui_r(x + q, y - 2 + q, 1, HRC(6 - 2 * q, 0, CK_TEXT));
-            }
-        }
-    }
+    if (ui.held)
+        draw_step_bars(tp, drum, lane, plen, b0, 1); /* held step's white-outlined bar on top */
     main_blit();
     }
 }

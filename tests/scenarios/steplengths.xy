@@ -1,0 +1,45 @@
+# Stacked overlapping step length bars, fractional quarter-step widths, wrap-around, and held-step white border
+wait 300
+spin ALGO 1
+expect trk 2
+expect page Steps
+# Pattern 1: cascading overlapping notes + fractional ends + pattern wrap-around + chance/trick marks
+notes 2 1 1 4 100 C4
+notes 2 1 2 3 100 E4
+notes 2 1 3 2 100 G4
+notes 2 1 5 3.5 100 B4
+notes 2 1 6 3.5 100 D5
+notes 2 1 10 4 100 A3
+notes 2 1 11 2.5 100 C4
+notes 2 1 13 3 100 E4
+notes 2 1 15 3 100 G4
+trick 2 1 3 pulse 2
+wait 60
+shot stacked_overlap.png
+# Hold step 2 (stacked lane 1) past STEP_TAP_MS (700 ms) so release doesn't toggle it off
+key w1 down
+wait 750
+shot held_border.png
+key w1 up
+wait 60
+# Large Type with held fractional wrapping step 6 (length 3.5, row 1 -> row 2)
+large 1
+expect large 1
+key w5 down
+wait 750
+shot stacked_large.png
+key w5 up
+large 0
+wait 60
+# Pattern 2: fractional quarter-step lengths (1/4, 1/2, 3/4, 1 1/4, 1 1/2, 1 3/4, 2, 2 1/2)
+turn K1 1
+notes 2 2 1 0.25 100 C4
+notes 2 2 2 0.5 100 D4
+notes 2 2 3 0.75 100 E4
+notes 2 2 5 1.25 100 F4
+notes 2 2 7 1.5 100 G4
+notes 2 2 9 1.75 100 A4
+notes 2 2 12 2 100 B4
+notes 2 2 14 2.5 100 C5
+wait 60
+shot fractional_lengths.png
