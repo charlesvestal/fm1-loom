@@ -1081,16 +1081,26 @@ static void rec_up(void)
     ui.rec_held = 0;
 }
 /* REC held: the knobs are the record settings (turning one means the release does nothing else) */
+static uint8_t rec_cin_auto;                     /* CLICK onto count only raised COUNT from off to 1 bar during this hold */
 static void rec_knob(int k, int32_t e)
 {
     int trk = sel_trk();
     ui.btn_used |= 1u << B_REC;
     if (k == 0) {
-        proj.metronome = (uint8_t)clampi(proj.metronome + e, 0, 2);
+        int m = proj.metronome < SEQ_NMETRO ? proj.metronome : SEQ_METRO_REC;
+        proj.metronome = METRO_AT[clampi((int)METRO_POS[m] + e, 0, SEQ_NMETRO - 1)];
         engine_metronome(proj.metronome);
-    } else if (k == 1)
+        if (proj.metronome == SEQ_METRO_COUNT && !count_in()) {
+            proj.rsv[0] = (uint8_t)((proj.rsv[0] & 0xF0u) | 1u);
+            rec_cin_auto = 1;
+        } else if (proj.metronome != SEQ_METRO_COUNT && rec_cin_auto) {
+            proj.rsv[0] &= 0xF0u;
+            rec_cin_auto = 0;
+        }
+    } else if (k == 1) {
+        rec_cin_auto = 0;
         proj.rsv[0] = (uint8_t)((proj.rsv[0] & 0xF0u) | (uint32_t)clampi(count_in() + e, 0, NCIN - 1));
-    else if (k == 2) {
+    } else if (k == 2) {
         if (!is_seqt(trk))
             return;
         tpat(trk)->quant = (uint8_t)clampi(tpat(trk)->quant + e, 0, 100);
@@ -6543,6 +6553,8 @@ static void input(void)
                 ui.btn_used |= m;
                 continue;
             }
+            if (i == B_REC)
+                rec_cin_auto = 0;
             if (i == B_REC && playing() && !ui.ask) {
                 rec_down();
                 continue;
@@ -6552,6 +6564,8 @@ static void input(void)
         } else {
             if (ui.card == i + 1u)
                 ui.card = 0;
+            if (i == B_REC)
+                rec_cin_auto = 0;
             if (i == B_REC && ui.rec_held) {
                 rec_up();
                 continue;

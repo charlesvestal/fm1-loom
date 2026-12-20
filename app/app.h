@@ -351,7 +351,7 @@ typedef struct {
     uint16_t tempo_x10;                 /* 400..3000 */
     uint8_t swing;                      /* unused since the grooves (a reserved byte; the UI may still write it) */
     uint8_t groove;                     /* the project's groove type (pattern.h GR_*); each track has its amount */
-    uint8_t metronome;                  /* 0 off, 1 while recording, 2 on */
+    uint8_t metronome;                  /* SEQ_METRO_*: 0 off, 1 while recording, 2 on, 3 count-in only */
     uint8_t lights;                     /* 0 off, 1 keys and glow, 2 keys only */
     uint8_t clock, send_notes, one_core, usb_full;
     uint8_t scene;                      /* the scene to start on */

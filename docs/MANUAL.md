@@ -413,7 +413,7 @@ Hold **REC** with the song stopped, and the knobs change how recording works. Do
 
 | Knob | What it sets |
 | --- | --- |
-| CLICK | The metronome: off, only while recording, or on |
+| CLICK | The metronome: off, count only, only while recording, or on. Count only clicks through the count-in and stops when recording starts. If COUNT is off, choosing it sets COUNT to 1 bar |
 | COUNT | One or two bars to count you in, or "first note", which waits for you to play |
 | QUANT | How far your notes are pulled onto the steps |
 | MODE | Auto, overdub, replace or extend |
