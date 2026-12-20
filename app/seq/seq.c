@@ -4351,6 +4351,11 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
     s->mod_pat = 0xFF;
     locks_release(s, o);
     s->six_to_next = NEVER;
+    if (s->scene < NSCENE) {          /* the chord back to the scene's, where PLAY starts it: stopped, a following
+                                       * track's keys play as written, not in the last chord heard (#103) */
+        s->brain_deg = s->P->scene[s->scene].brain_deg;
+        brain_chord_from_deg(s);
+    }
     if (!s->ext && s->clock == SEQ_CLK_SEND)
         midi(o, 0xFC, 0, 0);
 }

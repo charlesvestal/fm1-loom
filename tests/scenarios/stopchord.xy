@@ -1,0 +1,21 @@
+# a stop takes the conductor's chord back to the scene's, where PLAY starts it: stopped, a following track's keys
+# play as written, not in the last chord heard (#103). COND plays Am on step 1; track 2 follows it
+projnew
+wait 60
+master 0
+bpm 120
+turn ALGO 1
+expect trk 2
+knob 2 player 0
+knob 2 brain 1
+pat 9 1 16
+notes 9 1 1 1 90 69 72 76
+scenedef 1 1 1 1 1 1 1 1 1 1
+wait 60
+expect degree 0
+tap PLAY
+wait 300
+expect degree 5
+tap PLAY
+expect playing 0
+expect degree 0
