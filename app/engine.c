@@ -211,7 +211,7 @@ static uint32_t guard_avg_q8, guard_calm, guard_frames;
 /* before it, the acid engine's 303s (dsp/bass303.c, X0X's guard): a block over ACID_LITE_ON % and they render without
  * their oversampling from the next block (about half their cost; some aliasing on bright, resonant notes), until a
  * second has passed with every block under ACID_LITE_OFF %. A single block's spike is enough: the switch costs nothing
- * and is not heard in a mix, where the voice cap would be. Tulle the same: each core 12 grains at most, not 20 (synth.c
+ * and is not heard in a mix, where the voice cap would be. Tulle the same: each core 8 grains at most, not 20 (synth.c
  * TL_LITE_HALF: its clouds thinner, at their level; the voice cap leaves a tulle chord's few voices be) */
 #define ACID_LITE_ON 95u
 #define ACID_LITE_OFF 85u

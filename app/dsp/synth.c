@@ -1441,7 +1441,7 @@ static int tl_reading(int i)
  * grains: only it touches them; notes start and end before the cores' pass (a grain whose note is not sounding is
  * not rendered meanwhile). A taken grain's owner written before its on, read after it (tl_spawn, tl_run) */
 #define TL_HALF (TL_POOL / 2)
-#define TL_LITE_HALF 12                          /* (lite: a core's grains at most, about 60 % of tulle's most) */
+#define TL_LITE_HALF 8                           /* (lite: a core's grains at most, 40 % of tulle's most: a streamed stereo grain costs ~2.5 % of the budget) */
 static volatile uint8_t tl_lite;                 /* the engine's load check (synth_acid_lite): a block over 95 %, and
                                                   * each core sounds TL_LITE_HALF grains at most until a calm second; its
                                                   * grains play out, new ones wait: the cloud thins, its level kept */
@@ -1791,8 +1791,16 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
 #if FM1B_SD
     if (cw && !cw->scat)
         tl_card_rd(v, cw->back);
-    if (cw && cw->scat)                          /* (the tiles its grains will still read, and the place asked for) */
-        tl_scat_mark(v);
+    if (cw && cw->scat) {                        /* (the tiles its grains will still read, and the place asked for:
+                                                  * once a block, every fourth chunk, not every one. The pump, in the
+                                                  * main loop, reads far less often; a tile is replaced only when the
+                                                  * last pass left it unmarked, and one read since is kept, so fewer
+                                                  * passes free fewer tiles, never one a grain still reads. Each pass
+                                                  * looks at every grain on the stream: cold, 30-39 % of the budget) */
+        static uint8_t mk_n[NVOICE];
+        if (!(mk_n[v->vi % NVOICE]++ & 3u))
+            tl_scat_mark(v);
+    }
 #endif
     v->o[1] += c->ex[7] * (float)m;              /* the scan */
     v->o[1] -= fm_floorf(v->o[1]);

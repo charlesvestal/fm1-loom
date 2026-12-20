@@ -2379,7 +2379,7 @@ static void tulle_tests(void)
         }
         synth_acid_lite(S, 0);
         printf("    tulle: the same note, the load check on: at most %d grains\n", lite);
-        check("tulle: with the load check on, a core's grains at most 12, still a cloud", finite && lite <= 12 && lite > 4);
+        check("tulle: with the load check on, a core's grains at most 8, still a cloud", finite && lite <= 8 && lite > 4);
     }
     {   /* the Grain page: reverse and shape change the sound; finite */
         static float l3[40 * N], r3[40 * N], l4[40 * N], r4[40 * N];
