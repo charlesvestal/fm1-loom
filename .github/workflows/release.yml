@@ -66,7 +66,7 @@ jobs:
         TC_TAR=pi32v2-llvm-$TC_VER-linux-x64.tar.xz
         curl -fsSL --retry 3 -o "$RUNNER_TEMP/$TC_TAR" \
           "https://github.com/jvitkauskas/pi32v2-llvm/releases/download/pi32v2-$TC_VER/$TC_TAR"
-        echo "8d013f7bd8491f7328cb08789554fac22fdd7e6a43b58513aa7281c6c7c9e198  $RUNNER_TEMP/$TC_TAR" | sha256sum -c -
+        echo "8d56aeb31eb3ea3ac9e75e103253961330e5fa3993469f5dc0b27ad9631902ef  $RUNNER_TEMP/$TC_TAR" | sha256sum -c -
         mkdir -p "$HOME/.pi32v2-llvm"
         tar -xJf "$RUNNER_TEMP/$TC_TAR" -C "$HOME/.pi32v2-llvm"
         ln -sfn "pi32v2-llvm-$TC_VER-linux-x64" "$HOME/.pi32v2-llvm/current"
