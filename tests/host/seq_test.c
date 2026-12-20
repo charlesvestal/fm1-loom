@@ -1612,7 +1612,7 @@ static void t_arp(void)
     seq_key(&S, 0, 71, 1, 100);
     run(4 * L16 + 10);
     CHECK(on_n(0)->a == 64 && on_n(1)->a == 60 && on_n(2)->a == 71 && on_n(3)->a == 67);
-    /* F (top ped): the top note between the others, 71 60 71 64 71 67 (#104) */
+    /* F (hi pedal): the top note between the others, 71 60 71 64 71 67 (#104) */
     nev = 0;
     par[0][TP_AP2] = 6;
     seq_key_all_off(&S, 0);

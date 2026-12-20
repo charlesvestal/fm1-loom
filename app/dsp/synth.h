@@ -367,7 +367,7 @@ enum { PL_OFF, PL_ARP, PL_STRUM, PL_HOLD, PL_RAND, NPL };
  * ends once), bounce+ (the ends repeated), as played, random, converge (the outer notes inward), diverge (the middle
  * outward)), P3 range 1..4 octaves, P4 hold; its page 2 is
  * TP_AP1..AP4 = gate (ARP_GATE_LO..127: the note's share of the period, ~1..100 %; before project format 38
- * short / medium / long, 0..2: project.c arp_gate), style (off, pedal, thirds, double, skip, swap, top ped (pedal on the
+ * short / medium / long, 0..2: project.c arp_gate), style (off, pedal, thirds, double, skip, swap, hi pedal (pedal on the
  * last note): seq.c arp_style_pos), glide (off low high), stereo (mono narrow wide). strum: P1 roll 0..63 (63 = a note per sequencer step of the
  * track), P2 pattern (up down up-down random), P3 -, P4 hold. random: P1 note %, P2 pitch %, P3 rhythm %,
  * P4 octave span; page 2 is TP_AP1..AP4 = time %, length, vel %, gate % (seq.c rand_notes) */

@@ -883,12 +883,12 @@ Converge works from the outside in and diverge from the middle out, which shows 
 On the third page, GATE sets how short the notes are, and STYLE changes the order within the pattern:
 
 ```steps
-#       1 2 3 4 5 6 7 8 9 10 11 12
-off     C E G C E G C E G C E G
-pedal   C E C G C E C G C E C G
-double  C C E E G G C C E E G G
-thirds  C G E C G E C G E C G E
-top ped G C G E G C G E G C G E
+#         1 2 3 4 5 6 7 8 9 10 11 12
+off       C E G C E G C E G C E G
+pedal     C E C G C E C G C E C G
+double    C C E E G G C C E E G G
+thirds    C G E C G E C G E C G E
+hi pedal  G C G E G C G E G C G E
 ```
 
 On the fourth page, hold keeps the arp going when you let go. Set KEYS to "chords" there, and one key arpeggiates a whole chord.
