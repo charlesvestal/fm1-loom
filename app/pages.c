@@ -1945,6 +1945,8 @@ static void kpar_val(knob_t *k, const uint8_t *par, int p, int v)
     }
     kv(k, short_name(in->name), val, v - in->lo, in->hi - in->lo);
     k->file = in->kind == PK_SAMPLE || in->kind == PK_INST;
+    k->ctr = in->kind == PK_BIP || in->kind == PK_BIPST || in->kind == PK_CENT;   /* (a value either side of a centre,
+                                                  * an amount, semitones or cents: filled from it, #110) */
     k->lst = in->kind == PK_NAMES || in->kind == PK_SWITCH || in->kind == PK_SAMPLE || in->kind == PK_INST ||
              p == TP_CHAN || s_eq(in->name, "target") || s_eq(in->name, "control") ||
              (in->hi == NMIDI_CC - 1 && in->kind == PK_NUM);   /* (numbers that pick: a channel, a target, a way to
@@ -2425,6 +2427,7 @@ static void step_knobs(knob_t *k)
     if (ui.held_pg) {                                 /* its second page */
         num_i(st->nudge, st->nudge > 0 ? s_cat(t, "+") : t);
         kv(&k[0], "NUDGE", t, st->nudge + 12, 24);
+    k[0].ctr = 1;
         return;
     }
     t[0] = 0;
@@ -2447,6 +2450,7 @@ static void step_knobs(knob_t *k)
             e = s_cat(e, "+");
         s_cat(num_i(semi, e), " st");
         kv(&k[3], "PITCH", t, semi + TUNE_MAX, 2 * TUNE_MAX);
+        k[3].ctr = 1;
     } else {                                          /* the step's (first) note */
         int n = 0;
         for (int i = 0; i < SN && !n; i++)
