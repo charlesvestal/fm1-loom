@@ -1945,7 +1945,10 @@ static void kpar_val(knob_t *k, const uint8_t *par, int p, int v)
     }
     kv(k, short_name(in->name), val, v - in->lo, in->hi - in->lo);
     k->file = in->kind == PK_SAMPLE || in->kind == PK_INST;
-    k->lst = in->kind == PK_NAMES || in->kind == PK_SWITCH || in->kind == PK_SAMPLE || in->kind == PK_INST;
+    k->lst = in->kind == PK_NAMES || in->kind == PK_SWITCH || in->kind == PK_SAMPLE || in->kind == PK_INST ||
+             p == TP_CHAN || s_eq(in->name, "target") || s_eq(in->name, "control") ||
+             (in->hi == NMIDI_CC - 1 && in->kind == PK_NUM);   /* (numbers that pick: a channel, a target, a way to
+                                                  * play, the MIDI engine's CCs) */
 }
 static void ktp(knob_t *k, int trk, int p)
 {
@@ -2604,6 +2607,7 @@ static void mod_knobs(knob_t *k)
         pn[0] = 0;
         s_num(pn, "P", (uint32_t)pt + 1u);
         kv(&k[0], "PATTERN", sm ? pn : "-", sm, NPATT);
+        k[0].lst = 1;
     }
     if (!sm)                                         /* (none: KNOB 1 alone) */
         return;
@@ -2732,6 +2736,7 @@ static __attribute__((noinline)) void kpat_cued(knob_t *k, const char *nm, const
         kv(k, nm, "-", 0, NPATT);
     else
         kn(k, nm, cur_pat(trk) + 1, NPATT);
+    k->lst = 1;                                      /* (a pattern picked, not an amount) */
 }
 static void page_knobs(knob_t *k)
 {
@@ -2782,6 +2787,7 @@ static void page_knobs(knob_t *k)
             mpn[0] = 0;
             s_num(mpn, "P", (uint32_t)m);
             kv(&k[3], "MOD PAT", m ? mpn : "-", m, NPATT);
+            k[3].lst = 1;
         } else if (is_seqt(trk)) {
             static char pn[12];                      /* the track's pattern in this scene ("T2 PAT"; cued: "1>2";
                                                       * THROW's name too long for a knob: "PATTERN") */
@@ -2800,8 +2806,10 @@ static void page_knobs(knob_t *k)
         const song_t *sg = &pats.song;
         int cur = ui.name_slot < sg->len ? ui.name_slot : sg->len;
         kn(&k[0], "SLOT", cur + 1, NSONG);
+        k[0].lst = 1;
         if (cur < sg->len) {
             kn(&k[1], "SCENE", sg->slot[cur].scene + 1, NSCENE);
+            k[1].lst = 1;
             kn(&k[2], "BARS", sg->slot[cur].rep, SONG_BARS);
         } else {
             kv0(&k[1], "SCENE", "-");
@@ -2815,6 +2823,7 @@ static void page_knobs(knob_t *k)
         if (trk == AUX_WEAVE) {                      /* its pattern (the scene's) and length; a step held: the step's */
             const wvpat_t *wp = &pats.weave[pats.scene[cur_scene()].weave % NPATT];
             kn(&k[0], "PATTERN", pats.scene[cur_scene()].weave % NPATT + 1, NPATT);
+            k[0].lst = 1;
             if (ui.wv_step < WV_NSTEP)
                 kn(&k[1], "STEP LEN", wp->st[ui.wv_step].len ? wp->st[ui.wv_step].len : 1, WV_NSTEP);
             else
@@ -2894,8 +2903,10 @@ static void page_knobs(knob_t *k)
         int f = wv_from(trk);
         static char wt[8];
         kv(&k[0], "FROM", f ? TRACK_NAME[f - 1] : "off", f, NSEQT);
+        k[0].lst = 1;
         s_num(wt, "P", (uint32_t)wv_pat(trk) + 1u);
         kv(&k[1], "PATTERN", f ? wt : "-", wv_pat(trk), NPATT - 1);
+        k[1].lst = 1;
         kname(&k[2], "KEEP", WEAVE_NAME, wv_rule(trk), NWV);
         if (f) {
             static const char *const PLAYS[2] = {"always", "on WEAVE"};
@@ -2967,8 +2978,10 @@ static void page_knobs(knob_t *k)
             ktp_page(k, trk, p);
         if (p == P_PLAY2 && grp_knob(trk))           /* KNOB 1: the track's group (trk_drums) */
             kv(&k[0], "GROUP", trk_drums(trk) ? "drums" : "melodic", trk_drums(trk), 1);
+        k[0].lst = 1;
         if (p == P_PLAYERS3 && pl_type(trk) == PL_ARP)   /* KNOB 2: the arp's keys (arp_chords) */
             kv(&k[1], "KEYS", arp_chords(trk) ? "chords" : "notes", arp_chords(trk), 1);
+        k[1].lst = 1;
         if (p == P_PLAYERS && pl_type(trk) == PL_STRUM && proj.trk[trk].par[TP_P3] == CH_HELD) {   /* KNOB 4, chord, on held:
                                                       * the held chord's name ("m9"), or how many notes it has */
             const player_t *pl = &seq.player[trk];
@@ -3104,7 +3117,7 @@ static void knob_large(int32_t cx, const knob_t *k, int hot, uint32_t vc)
         ui_tf(cx, 26, v, FWCAP_C(FT_LS, KL_VW, vc, 34));
         loom_track = 0;
     }
-    knob_bar(k, cx, 24, 62, hot);
+    knob_bar(k, cx, 24, 61, hot);        /* (1 px up from the hints: 62 sat on them; 60 met a two-line value's second line, 2026-12-20) */
 }
 static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw_knobs), one strip of it */
 {
@@ -3151,7 +3164,7 @@ static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw
 #else
             ui_tf(cx - 24, 12, k[i].val, FWCAP(FT_XS, 48, vc, 28));
 #endif
-        knob_bar(&k[i], cx, 22, 41, hot);
+        knob_bar(&k[i], cx, 22, 39, hot);   /* (2 px up from the hints: 41 sat on them, 2026-12-20) */
     }
 }
 static __attribute__((noinline)) void draw_knobs(void)
