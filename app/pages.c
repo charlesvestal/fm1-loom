@@ -1790,6 +1790,8 @@ typedef struct {
                                                       * to the right, off a mark at the centre) */
     uint8_t file;                                    /* its value a file's name (a sample, an instrument): never split at a
                                                       * hyphen ("Zero-" / "G_Deep" ran into "sample"), at a space as before */
+    uint8_t lst;                                     /* its value a choice from a list, not an amount: where it is in the list
+                                                      * (knob_bar: a pill an option, or a thumb) */
 } knob_t;
 /* 4-arg knob setter (fits r0..r3, zero stack spill on pi32v2); kv0 for bar-less knobs. */
 static __attribute__((noinline)) void kv_bar(knob_t *k, const char *name, const char *val, uint32_t nm)
@@ -1900,6 +1902,7 @@ static __attribute__((noinline)) void kname_raw(knob_t *k, const char *name, con
 {
     const int v = (int16_t)(vn & 0xFFFFu), n = (int)(vn >> 16), c = clampi(v, 0, n - 1);
     kv_bar(k, name, names[c], (uint32_t)(uint16_t)c | ((uint32_t)(uint16_t)(n > 1 ? n - 1 : 0) << 16));
+    k->lst = 1;
 }
 static inline void kname(knob_t *k, const char *name, const char *const *names, int v, int n)
 {
@@ -1942,6 +1945,7 @@ static void kpar_val(knob_t *k, const uint8_t *par, int p, int v)
     }
     kv(k, short_name(in->name), val, v - in->lo, in->hi - in->lo);
     k->file = in->kind == PK_SAMPLE || in->kind == PK_INST;
+    k->lst = in->kind == PK_NAMES || in->kind == PK_SWITCH || in->kind == PK_SAMPLE || in->kind == PK_INST;
 }
 static void ktp(knob_t *k, int trk, int p)
 {
@@ -2429,6 +2433,7 @@ static void step_knobs(knob_t *k)
         hit_view(sel_trk(), step_shown(ui.held_first), &h);   /* (a kit: the sound shown's) */
         cond_text(h.cond, t);
         kv(&k[2], "CHANCE", t, h.cond, COND_END - 1);
+        k[2].lst = 1;
     }
     if (is_drum(sel_trk())) {                         /* the sound shown's pitch (its own, or the step's): semitones */
         int sh = step_shown(ui.held_first), own = kit_has(st, ui.dsound % NDRUM + 1) ?
@@ -2461,19 +2466,22 @@ static void comp_knobs(knob_t *k)
     for (int i = 0; i < 2; i++) {
         const uint8_t c = (uint8_t)SC_OF(i ? h.comp2 : h.comp), v = i ? h.cval2 : h.cval, tc = (uint8_t)TC_OF(i ? h.comp2 : h.comp);
         kv(&k[i * 2], i ? "TRICK 2" : "TRICK 1", c ? bpe_str(COMP_NAME_OFF[c % NSC], t) : "-", c, NSC - 1);
+        k[i * 2].lst = 1;
         if (ui.trickpg == 2) {                       /* its chance (#75): as a step's */
             static char ct[2][16];
             const int cv = tc ? pats.tcond[tc - 1] : 0;
             ct[i][0] = 0;
             cond_text(cv, ct[i]);
-            if (c)
+            if (c) {
                 kv(&k[i * 2 + 1], "CHANCE", ct[i], cv, COND_END - 1);
-            else
+                k[i * 2 + 1].lst = 1;
+            } else
                 kv0(&k[i * 2 + 1], "CHANCE", "-");
         } else if (c) {
             const int vn = sc_is_skip(c) ? (int)SK_MODE(v) * 10 + (int)SK_N(v) : v;
             const int vm = sc_is_skip(c) ? 29 : c == SC_JUMP ? JUMP_LAST : 9;
             kv(&k[i * 2 + 1], "VALUE", comp_val_text(c, v, t), vn, vm);
+            k[i * 2 + 1].lst = 1;                    /* (a named value of the trick's: a choice) */
         } else
             kv0(&k[i * 2 + 1], "VALUE", "-");
     }
@@ -2555,6 +2563,7 @@ static void slot_knobs(knob_t *k, int pg)
         if (h)
             bpe_cat(e, S_CAPPED);
         kv(&k[0], k[0].name, t, d, FX_DL_N - 1);
+        k[0].lst = 1;                                /* (the delay's divisions) */
         if (par[sl[SL_K2]] >= 127)                   /* repeats at the top: held (fx_delay_fb 1) */
             kv(&k[1], k[1].name, "hold", 127, 127);
     }
@@ -2799,6 +2808,7 @@ static void page_knobs(knob_t *k)
             kv0(&k[2], "BARS", "-");
         }
         kv(&k[3], "AT END", sg->loop ? "loop" : "stop", sg->loop != 0, 1);
+        k[3].lst = 1;
         break;
     }
     case P_STEPS:
@@ -2944,11 +2954,13 @@ static void page_knobs(knob_t *k)
         kname(&k[1], "CLOCK", CLOCK_NAME, CLOCK_POS[proj.clock % SEQ_NCLK], SEQ_NCLK);
         kname(&k[2], "NOTES OUT", ONOFF, proj.send_notes != 0, 2);
         kv(&k[3], "THEME", THEME_OF_PROJ()->name, theme_ix(), (int)NTHEMES - 1);
+        k[3].lst = 1;
         break;
     case P_VOICES:
         break;
     case P_STATUS:
         kv(&k[0], "CORES", proj.one_core ? "one" : "two", proj.one_core != 0, 1);
+        k[0].lst = 1;
         break;
     default:                                         /* the sound pages: every knob through tp_info_par */
         if (!is_aux(trk))
@@ -2992,23 +3004,38 @@ static int knobs_shown(void)
 #define KL_LW 55                                     /* large type: a knob's label (with 2 px to spare), its value */
 #define KL_VW 50                                     /* (no separators: the knobs 58 px apart, the gaps between them) */
 /* a knob's bar (centred at cx, half-width hw, at y), plus live lock/motion dot and MOD VIEW tick */
+#define KNOB_PILLS 8                                 /* a list of this many options or fewer: a pill each; more: a thumb */
+#define KNOB_THUMB 10                                /* the thumb's width */
 static __attribute__((noinline)) void knob_bar(const knob_t *k, int32_t cx, int32_t hw, int32_t y, int hot)
 {
     if (k->max <= 0)
         return;
     const int32_t x = cx - hw, w = 2 * hw, bw = w * clampi(k->num, 0, k->max) / k->max;
     const uint32_t c = hot ? CK_SEL : CK_NOW;
-    ui_r(x, y, w, HRC(6, 3, CK_LINE));
-    if (k->ctr) {                                    /* (the centre: half the knob's travel) */
-        const int32_t at = x + bw;
-        if (at < cx - 3)
-            ui_r(at, y, cx - at, HRC(6, 3, c));
-        else if (at > cx + 3)
-            ui_r(cx, y, at - cx, HRC(6, 3, c));
-        else
-            ui_r(cx - 3, y, 6, HRC(6, 3, c));
-    } else if (bw > 0)
-        ui_r(x, y, bw < 6 ? 6 : bw, HRC(6, 3, c));
+    if (k->lst) {                                    /* a list's knob: where it is in its options (#106) */
+        const int n = k->max + 1, at = clampi(k->num, 0, k->max);
+        if (n <= KNOB_PILLS)                         /* a pill for each option, this one lit (as the page dots) */
+            for (int i = 0; i < n; i++) {
+                const int32_t x0 = x + i * (w + 2) / n, x1 = x + (i + 1) * (w + 2) / n - 2;
+                ui_r(x0, y, x1 - x0, HRC(6, 3, i == at ? c : CK_LINE));
+            }
+        else {                                       /* more: a thumb along a thin track, as a scroll bar's */
+            ui_r(x, y + 2, w, HRC(2, 0, CK_LINE));
+            ui_r(x + (w - KNOB_THUMB) * at / k->max, y, KNOB_THUMB, HRC(6, 3, c));
+        }
+    } else {                                         /* an amount: the bar, filled to it */
+        ui_r(x, y, w, HRC(6, 3, CK_LINE));
+        if (k->ctr) {                                /* (the centre: half the knob's travel) */
+            const int32_t at = x + bw;
+            if (at < cx - 3)
+                ui_r(at, y, cx - at, HRC(6, 3, c));
+            else if (at > cx + 3)
+                ui_r(cx, y, at - cx, HRC(6, 3, c));
+            else
+                ui_r(cx - 3, y, 6, HRC(6, 3, c));
+        } else if (bw > 0)
+            ui_r(x, y, bw < 6 ? 6 : bw, HRC(6, 3, c));
+    }
     if (k->live >= 0) {                              /* a lock or a motion holds it now: where, a dot on the bar */
         int32_t lx = x + (w - 6) * k->live / k->max;
         ui_r(lx - 1, y - 2, 8, HRC(10, 4, CK_BG));
