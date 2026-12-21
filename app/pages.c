@@ -8072,7 +8072,13 @@ static void draw_slot(int pg)
                                                       * does or this note; where it is, small above it) */
         ui_tb(12, 62, S_MEMORY_FULL_SO_IT_S_SILENT, FSPEC(FT_XS, AL_L, CK_TEXT));
     else if (ef != EF_REVERB)
-        ui_tb(12, LY(40, 62), ABOUT_OFF[ef], FSPEC(FT_XS, AL_L, CK_DIM));
+    {
+        bpe_cat(t, ABOUT_OFF[ef]);
+        if (LARGE)
+            ui_t(12, 62, t, FSPEC(FT_XS, AL_L, CK_DIM));
+        else
+            wrap(12, 38, x0 - 16, &FONT_XS, t, K_DIM);   /* (clear of the picture: two lines, #113) */
+    }
     else {                                           /* "Reverb · hall": its type under its name */
         ui_r(12, 36 + FONT_B.h / 2, 4, HRC(4, 2, CK_DIM));
         ui_t(20, 36, RV_NAME[p[TP_SLOT[q][SL_X1]] % NRV], FSPEC(FT_B, AL_L, CK_TEXT));
@@ -8083,7 +8089,8 @@ static void draw_slot(int pg)
         s_cat(bpe_cat(t, trk == AUX_FX1 ? S_SEND_I_KEYS_PLAY : S_SEND_II_KEYS_PLAY), TRACK_NAME[inst_trk()]);
     else
         bpe_cat(s_cat(bpe_cat(t, drum && !q ? S_ON_ALL_OF : S_AFTER), TRACK_NAME[trk]), q ? S_S_INSERT_1 : drum ? S_S_KEYS : S_S_FILTER);
-    ui_t(12, LY(56, ef == EF_REVERB && !nomem ? 64 : 42), t, FSPEC(FT_LXS, AL_L, CK_DIM));
+    if (LARGE || !nomem)                             /* where it is: always at the foot (no memory: that note's place) */
+        ui_t(12, LY(88, ef == EF_REVERB && !nomem ? 64 : 42), t, FSPEC(FT_LXS, AL_L, CK_DIM));
     if (efx_is_char(ef) || ef == EF_OFF) {           /* the curve, the dry one faint behind */
         const int pt = ef == EF_TILT || ef == EF_CRUSH || ef == EF_RING || ef == EF_SAMPLER;
         float ys[101];

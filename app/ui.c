@@ -3438,7 +3438,20 @@ static __attribute__((noinline)) void slot_effect(int pg, int ef, int d)
     if (!par[TP_SLOT[q][SL_MIX]] && ef && (trk < 0 || !is_fx(trk)))
         slot_put(pg, SL_MIX, 127);
     cc_hand = was;
-    say_bs(S_EFFECT, EFX[ef].name);
+    {                                                /* "3/19 fold": where it is in the list (#113), as a kit's */
+        char t[24], *e = t;
+        int at = 0;
+        while (at < NEF - 1 && EFX_ORDER[at] != ef)
+            at++;
+        if (ef != EF_OFF) {
+            e = num_s((uint32_t)at, e);
+            *e++ = '/';
+            e = num_s(NEF - 1u, e);
+            *e++ = ' ';
+        }
+        s_cat(e, EFX[ef].name);
+        say_bs(S_EFFECT, t);
+    }
 }
 /* a slot page's value j turned by e: in its range; a list's (juno's mode, the reverb's type), a synced rate's and the
  * delay's time (a division of the tempo, 13 d + 6: fx.h) a step a click; the reverb's type at its defaults */

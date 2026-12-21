@@ -138,11 +138,11 @@ ACTION_USB_DRIVE = 'CARD'
 ABOUT = [
     'no effect', 'a soft saturation', 'a distortion pedal',
     'a sine wavefolder', 'fewer bits, lower sample rate', 'a ring modulator',
-    'a tilt EQ', "worn tape's warmth and wow", "an old sampler's grain",
-    "a lofi sampler's grit", 'the level rising and falling', 'sweeping notches',
+    'a tilt EQ', "a worn tape's warmth and wow", "an old sampler's grain",
+    "a lofi sampler's grit", 'volume rises and falls', 'sweeping notches',
     'a throbbing vintage phase', 'two voices swaying apart', "the Juno's chorus",
-    'a filter your playing opens', 'echoes in time with the tempo', 'a low, dark tail that ducks',
-    '', 'steps cut out in time',
+    'a filter opened as you play', 'rhythmic echoes', 'a dark, ducking tail',
+    '', 'rhythmic chopping',
 ]
 
 # Tier 0 (always compiled): STD + shared cold UI & screen-reader strings
@@ -696,7 +696,7 @@ STRS_CORE = [
     ('S_AMP_ENV_OWN_LEN', ': amp env, its own length'),
     ('S_S_FILTER', "'s filter"),
     ('S_S_INSERT_1', "'s insert 1"),
-    ('S_S_KEYS', "'s keys"),
+    ('S_S_KEYS', "'s sounds"),
     ('S_S_NOTES_SET_THE_CHORD', "'s notes set the chord."),
     ('S_S_PITCH', "'s pitch"),
     ('S_S_RHYTHM', "'s rhythm, "),
