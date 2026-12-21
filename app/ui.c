@@ -3382,7 +3382,7 @@ static int tp_centred(int trk, int p)
 static void master_knob(int k, int32_t e)
 {
     int m = mst_m(ui.page, k), v = clampi(proj.master[m] + e, 0, master_max(m));
-    if (ui.page == P_MFILT && mfilt_k(m) >= 0)   /* (the three filters: off in the middle) */
+    if (mfilt_k(m) >= 0)                         /* (the three filters: off in the middle) */
         v = centre_catch(k, proj.master[m], v, MS_FILT_OFF);
     master_to(m, v);
 }
@@ -3436,7 +3436,7 @@ static __attribute__((noinline)) void slot_effect(int pg, int ef, int d)
     if (trk < 0)
         par = slot_vals(pg, mp, &trk, &q);
     if (!par[TP_SLOT[q][SL_MIX]] && ef && (trk < 0 || !is_fx(trk)))
-        slot_put(pg, SL_MIX, q ? 127 : 100);
+        slot_put(pg, SL_MIX, 127);
     cc_hand = was;
     say_bs(S_EFFECT, EFX[ef].name);
 }
@@ -4304,9 +4304,10 @@ static __attribute__((noinline)) int knob_reset(int k)
         if (j != SL_MIX && tp_info_par(TP_SLOT[q][j], par)->name[0] == '-')
             return 1;                            /* (no such knob) */
         v = j != SL_MIX ? EFX[ef].def[k] : st < 0 ? project_master_def(MS_CMIX)
-                                         : is_fx(st) ? tp_info_par(TP_LEVEL, par)->def : q ? 127 : 100;
+                                         : is_fx(st) ? tp_info_par(TP_LEVEL, par)->def : 127;   /* (100 %, as a
+                                                                  * new track's: insert 1 went to 79 %, #112) */
         slot_put(sp, j, v);
-    } else if (pg == P_MASTER || pg == P_MFILT || pg == P_MASTER3) {
+    } else if (pg == P_MASTER || pg == P_MFILT || pg == P_MASTER3 || (pg == P_THROWS && k == 3)) {
         const int m = mst_m(pg, k);
         master_to(m, project_master_def(m));
     } else if (pg == P_SENDS || (pg >= P_ENGINE && pg <= P_MIX && pg != P_THROWS && pg != P_WEAVE &&
@@ -4389,6 +4390,8 @@ static void knob_do(int k, int32_t e)
     case P_THROWS:
         if (k == 0)
             set_tp(AUX_PUNCH, TP_E1, clampi(proj.trk[AUX_PUNCH].par[TP_E1] + (e > 0 ? 1 : -1), 0, 1));
+        else if (k == 3)
+            master_knob(k, e);
         return;
     case P_WEAVE:
         weave_set(trk, k == 0 ? clampi(wv_from(trk) + (e > 0 ? 1 : -1), 0, NSEQT) : -1,

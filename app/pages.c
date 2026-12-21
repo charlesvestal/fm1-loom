@@ -261,7 +261,10 @@ static uint32_t glfo_route(void)                 /* the tracks it moves: bit t *
     return (uint32_t)(g[TP_LX] & 15u) | (uint32_t)(g[TP_LX2] & 15u) << 4;
 }
 /* a master page's knob k: its value (fx.h MS_*); Master FX's are its slot's (slot_knobs) */
-static int mst_m(int p, int k) { return p == P_MASTER ? MS_EQ_LO + k : p == P_MFILT ? MS_DFILT + k : MS_PERC + k; }
+static int mst_m(int p, int k)                       /* (Throws: KNOB 4 alone, the mix's filter, #115) */
+{
+    return p == P_THROWS ? MS_MFILT : p == P_MASTER ? MS_EQ_LO + k : p == P_MFILT ? MS_DFILT + k : MS_PERC + k;
+}
 /* Master FX's slot as a track's slot 1 (synth.h TP_SLOT[0]): its knobs' names, ranges and texts as a track's are */
 static const uint8_t MS_SLOT[SL_N] = {MS_CTYPE, MS_CAMT, MS_CTONE, MS_CK3, MS_CMIX, MS_CX1, MS_CX2, MS_CX3, MS_CX4};
 static void mst_par(uint8_t *par)
@@ -1794,6 +1797,7 @@ typedef struct {
                                                       * hyphen ("Zero-" / "G_Deep" ran into "sample"), at a space as before */
     uint8_t lst;                                     /* its value a choice from a list, not an amount: where it is in the list
                                                       * (knob_bar: a pill an option, or a thumb) */
+    uint8_t glb;                                     /* the project's, on a page in the track's color: its bar in the text's */
 } knob_t;
 /* 4-arg knob setter (fits r0..r3, zero stack spill on pi32v2); kv0 for bar-less knobs. */
 static __attribute__((noinline)) void kv_bar(knob_t *k, const char *name, const char *val, uint32_t nm)
@@ -2079,7 +2083,7 @@ static int knob_target(int k, int *tgt)
     int pg = ui.page, trk = sel_trk();
     if (lst.open || ui.lockpg || ui.held || ui.trickpg || rec_settings() || k < 0 || k > 3)
         return -1;
-    if (pg == P_MASTER || pg == P_MASTER2 || pg == P_MFILT || pg == P_MASTER3) {
+    if (pg == P_MASTER || pg == P_MASTER2 || pg == P_MFILT || pg == P_MASTER3 || (pg == P_THROWS && k == 3)) {
         *tgt = MODT_MST;
         return mod_page_param(MODT_MST, pg, k);
     }
@@ -2787,6 +2791,7 @@ static void page_knobs(knob_t *k)
         tempo_text(t);
         kv(&k[0], "TEMPO", t, (int)proj.tempo_x10 / 10 - 40, 180);
         kname(&k[1], "GROOVE", GR_NAME, proj.groove, NGROOVE);
+        k[0].glb = k[1].glb = 1;
         if (mod_sel()) {                             /* the MOD track: its pattern in this scene ("-" none) */
             static char mpn[6];
             const int m = pats.scene_mod[cur_scene()];
@@ -2922,6 +2927,9 @@ static void page_knobs(knob_t *k)
     }
     case P_THROWS:
         kname(&k[0], "LATCH", ONOFF, proj.trk[AUX_PUNCH].par[TP_E1] & 1u, 2);
+        mfilt_knob(&k[3], MS_MFILT, proj.master[MS_MFILT]);
+        k[3].name = master_filter_hz(proj.master[MS_MFILT]) > 0.0f ? "filter LP" : k[3].num == MS_FILT_OFF ? "filter" : "filter HP";
+        k[3].glb = 1;
         break;
     case P_MIX:
         if (is_fx(trk))
@@ -3030,7 +3038,7 @@ static __attribute__((noinline)) void knob_bar(const knob_t *k, int32_t cx, int3
     if (k->max <= 0)
         return;
     const int32_t x = cx - hw, w = 2 * hw, bw = w * clampi(k->num, 0, k->max) / k->max;
-    const uint32_t c = hot ? CK_SEL : CK_NOW;
+    const uint32_t c = hot ? CK_SEL : k->glb ? CK_TEXT : CK_NOW;
     if (k->lst) {                                    /* a list's knob: where it is in its options (#106) */
         const int n = k->max + 1, at = clampi(k->num, 0, k->max);
         if (n <= KNOB_PILLS)                         /* a pill for each option, this one lit (as the page dots) */
@@ -5322,13 +5330,16 @@ static void draw_arrange(void)
         int32_t y = 2 + tr * 10 + (tr >= NTRK ? 4 : 0);
         const int none = pat_none(tr);
         int muted = (seq.mute >> tr & 1u) || none, pt = seq.ppat[tr] % NPATT, len = tp_len(tpat(tr)), pos = eng_step[tr];
-        uint16_t ink = muted ? K_FAINT : K_DIM;
         char nm[8];
         if (tr < NTRK)
-            num_s((uint32_t)tr + 1u, nm);
+            s_num(nm, "T", (uint32_t)tr + 1u);
         else
             s_cat(nm, tr == AUX_BRAIN ? "CO" : tr == AUX_PUNCH ? "TH" : "TP");
-        text_r(22, y - 3, &FONT_XS, nm, tr == sel_trk() && !mod_sel() ? K_TEXT : ink);
+        const int sel = tr == sel_trk() && !mod_sel();   /* the track picked: its name and pattern on its color (#114) */
+        const uint16_t tk = muted ? K_FAINT : trk_ink(tr), tc = sel ? K_BG : tk;
+        if (sel)
+            cv_round(9, y - 1, 39, 11, 3, tk);
+        text_c(17, y - 3, &FONT_XS, nm, tc);
         if (tr < NTRK && mh[tr] > 0)                 /* (its meter, at the left of its number) */
             cv_rect(4, y + 5 - mh[tr], 3, mh[tr], muted ? K_FAINT : trk_ink(tr));
         else if (tr >= NTRK && amh[tr - NTRK] > 0)
@@ -5337,7 +5348,7 @@ static void draw_arrange(void)
             s_cat(t, "-");
         else
             s_num(t, "P", (uint32_t)pt + 1u);
-        text_c(37, y - 3, &FONT_XS, t, muted ? K_FAINT : trk_ink(tr));
+        text_c(37, y - 3, &FONT_XS, t, tc);
         ui_r(52, y + 3, 84, HRC(2, 0, CK_PANEL2));         /* (84 px: "mute" fits before the rule at 168) */
         int lf, le, bw = 84 * len / NSTEP;
         pat_loop(tpat(tr), &lf, &le);
@@ -5367,10 +5378,13 @@ static void draw_arrange(void)
         const int32_t y = 2 + NSEQT * 10 + 4;
         const int muted = seq.mute >> MOD_BIT & 1u, m = pats.scene_mod[sc] % (NPATT + 1);
         const int ml = m ? md_len(&pats.mod[m - 1]) : 0;
-        ui_t(22, y - 3, "MD", FSPEC(FT_XS, AL_R, mod_sel() ? CK_TEXT : muted ? CK_FAINT : CK_DIM));
+        const uint16_t tk = muted ? K_FAINT : theme->aux, tc = mod_sel() ? K_BG : tk;
+        if (mod_sel())
+            cv_round(9, y - 1, 39, 11, 3, tk);
+        text_c(17, y - 3, &FONT_XS, "MD", tc);
         if (m) {                                     /* (the whole pattern across the row, as a track's) */
             s_num(t, "P", (uint32_t)m);
-            text_c(37, y - 3, &FONT_XS, t, muted ? K_FAINT : theme->aux);
+            text_c(37, y - 3, &FONT_XS, t, tc);
             ui_r(52, y + 3, 84, HRC(2, 0, muted ? CK_LINE : CK_DIM));
             if (playing() && !muted && seq.mod_pat == m - 1 && ml > 0)
                 cv_round(52 + 82 * (seq.mod_pos % ml) / (ml > 1 ? ml - 1 : 1), y + 1, 3, 6, 1, theme->aux);
@@ -7298,53 +7312,51 @@ static void draw_brain(void)
     }
     main_blit();
 }
+/* Throws: the octave once, as both octaves throw the same: each key named, its two lights the drums' (the lower
+ * octave's keys) and the melodic tracks' (the upper's) (#86) */
+static void punch_lights(int32_t cx, int32_t y, int32_t w, int d, int m, uint32_t off)
+{
+    ui_r(cx - w - 1, y, w, HRC(6, 2, d ? CK_NOW : off));
+    ui_r(cx + 1, y, w, HRC(6, 2, m ? CK_NOW : off));
+}
 static void draw_punch(void)
 {
-    uint32_t dm = eng_punch_drum, mm = eng_punch_mel;
-    uint32_t h = hash_u(hash_tag(0xD0u), dm ^ (mm << 12) ^ (ui.keys << 3) ^ (ui.punch_latched << 7));
-    char t[64], *e;
-    int n = 0;
-    if (!begin_main(h))
+    enum { WP = 34 };                                /* the white keys' pitch */
+    const int32_t ky = LY(38, 31), wh = LY(50, 34), bh = LY(30, 21);   /* the keys' top, their heights (large type: a
+                                                      * band of 82 px, the names small) */
+    const uint32_t dm = eng_punch_drum, mm = eng_punch_mel;
+    const uint16_t ivory = col_mix(K_TEXT, K_BG, 3);
+    if (!begin_main(hash_u(hash_tag(0xD0u), dm ^ (mm << 12))))
         return;
-    e = t;
-    *t = 0;
-    for (int fx = 0; fx < NPUNCH_FX; fx++) {
-        int on = fx < PX_MEL ? (dm >> fx & 1u) : (mm >> (fx - PX_MEL) & 1u);
-        if (!on || !PX_VALID(fx))
-            continue;
-        if (n++)
-            e = s_cat(e, ", ");
-        if (s_len(t) < 40)
-            e = s_cat(e, PUNCH_NAME[fx & 15]);
-    }
-    if (!n)
-        bpe_cat(t, S_HOLD_A_KEY_TO_THROW_AN_EFFECT);
-    {   /* (the effects held: smaller as more are held, cut only past the smallest) */
-        const felucca_font_t *f = !n ? &FONT_S : ui_tw(FT_B, t) <= 220 ? &FONT_B : ui_tw(FT_S, t) <= 220 ? &FONT_S : &FONT_XS;
-        text_fit(10, f == &FONT_XS ? 6 : 4, f, t, 220, n ? K_NOW : K_DIM);
-    }
-    ui_t(10, 24, "drums", FSPEC(FT_XS, AL_L, CK_DIM));
-    ui_tb(230, 24, S_MELODIC_2, FSPEC(FT_XS, AL_R, CK_DIM));
-    for (int k = 0; k < 16; k++) {                   /* the keys: two octaves, the ones in effect lit */
-        int32_t x = 8 + k * 14;
-        int fx = punch_of_key(WHITE_K[k]);
-        int on = fx >= 0 && (fx < PX_MEL ? (dm >> fx & 1u) : (mm >> (fx - PX_MEL) & 1u));
-        ui_r(x, 40, 13, HRC(60, 2, on ? CK_NOW : fx < 0 ? CK_PANEL : CK_PANEL2));
-        if (fx >= 0 && k < 7) {                      /* the drum octave's initials: m s r e b f j */
-            char ini[2] = {PUNCH_NAME[fx & 15][0], 0};
-            ui_t(x + 6, 102, ini, FSPEC(FT_XS, AL_C, CK_DIM));
+    punch_lights(18, LY(6, 3), 8, 1, 0, CK_LINE);           /* which light is whose */
+    ui_t(32, LY(1, 0), "drums", FSPEC(FT_LXS, AL_L, CK_DIM));
+    punch_lights(222, LY(6, 3), 8, 0, 1, CK_LINE);
+    ui_tb(208, LY(1, 0), S_MELODIC_2, FSPEC(FT_LXS, AL_R, CK_DIM));
+    for (int b = 0; b < 2; b++)                      /* the white keys, then the black over them */
+        for (int k = 0; k < 12; k++) {
+            int w = 0;
+            while (WHITE_K[w] < k)
+                w++;
+            if ((WHITE_K[w] != k) != b)
+                continue;
+            const int fx = punch_of_key(k) & 15, d = dm >> fx & 1u, m = mm >> fx & 1u;
+            const char *n = PUNCH_NAME[fx];
+            const uint32_t c = d || m ? CK_TEXT : CK_DIM;
+            if (b) {
+                const int32_t cx = 1 + w * WP;
+                cv_round(cx - 11, ky - 1, 22, bh + 1, 3, K_BG);
+                ui_fr(cx - 10, ky - 1, 20, HFR(bh, 3, CK_LINE, CK_BG));
+                punch_lights(cx, ky + bh - LY(11, 9), 6, d, m, CK_LINE);
+                ui_t(cx, ky - LY(16, 17), n, FSPEC(FT_LXS, AL_C, c));
+            } else {
+                const int32_t cx = 1 + w * WP + WP / 2;
+                cv_round(cx - 16, ky, 32, wh, 3, ivory);
+                punch_lights(cx, ky + wh - LY(11, 9), 11, d, m, CK_DIM);
+                ui_t(cx + (w == 1 ? -2 : w == 2 ? 2 : w == 6 ? -3 : 0), ky + wh, n, FSPEC(FT_LXS, AL_C, c));   /* ("stutter"
+                                                      * and "repeat", as wide as their keys: a gap between;
+                                                      * "jumble": off the screen's edge) */
+            }
         }
-    }
-    for (int k = 0; k < 11; k++) {
-        int key = BLACK_K[k], fx = punch_of_key(key);
-        int on = fx >= 0 && (fx < PX_MEL ? (dm >> fx & 1u) : (mm >> (fx - PX_MEL) & 1u));
-        int32_t wi = 0;
-        while (WHITE_K[wi] < key)
-            wi++;
-        ui_fr(8 + wi * 14 - 5, 40, 10, HFR(34, 2, fx < 0 ? CK_LINE : CK_DIM, on ? CK_NOW : CK_BG));
-    }
-    ui_r(8 + 7 * 14 - 1, 36, 2, HRC(70, 0, CK_DIM));
-    ui_tb(120, 104, proj.trk[AUX_PUNCH].par[TP_E1] ? S_LATCH_ON : S_WHILE_HELD, FSPEC(FT_XS, AL_L, CK_DIM));
     main_blit();
 }
 static void draw_play(void)
@@ -8931,13 +8943,19 @@ static void draw_rec_strip(void)
     }
     cv_blit(0, MAIN_Y + MAIN_H - RS_H);
 }
+/* the page's ink: its track's; the text's color on a page of the whole project (Song, GLO's but Mix, whose knobs are
+ * the track's), which does not change with the track (#114) */
+static uint16_t page_ink(int trk)
+{
+    return ui.page == P_SONG || (page_group(ui.page) == G_GLO && ui.page != P_MIX) ? K_TEXT : trk_ink(trk);
+}
 static void ink_follow(void)                         /* another track: its ink, every band drawn again */
 {
     int trk = sel_trk();
     const bands_t *b = &BANDS[!loom_type(large_type()) ? 0     /* (gfx_loom.c) */
                               : steps_page(ui.page) && is_seqt(trk) && trk != AUX_WEAVE ? 2 : 1];
     theme = THEME_OF_PROJ();
-    if (k_th == theme && k_now == trk_ink(trk) && band == b)
+    if (k_th == theme && k_now == page_ink(trk) && band == b)
         return;
     if (k_th != theme || band != b)                  /* another theme or type: the whole screen, the gaps between the
                                                       * bands too */
@@ -8945,8 +8963,8 @@ static void ink_follow(void)                         /* another track: its ink, 
     band = b;
     large_on = band != &BANDS[0];
     k_th = theme;
-    k_now = trk_ink(trk);
-    k_tint = trk_tint(trk);
+    k_now = page_ink(trk);
+    k_tint = ink_mix(k_now, theme->tint);
     k_mid = ink_mix(k_now, theme->mid);
     for (uint32_t i = 0; i < sizeof ui.sig / sizeof ui.sig[0]; i++)
         ui.sig[i] ^= 0x5A5A5A5Au;

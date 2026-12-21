@@ -130,3 +130,28 @@ spin K3 -1
 expect par2.pan 64
 spin K3 -1
 expect par2.pan 63
+# an insert's mix: 100 % on Insert 1 as on Insert 2 (it went to 79 %, #112), and an effect picked with the mix at 0
+tap FX
+expect page Insert_1
+spin K4 -20
+expect par2.cmix 107
+press HOME
+spin K4 1
+release HOME
+expect par2.cmix 127
+turn PRESET -1
+spin K4 -200
+expect par2.cmix 0
+turn PRESET 1
+expect par2.cmix 127
+# Throws' KNOB 4: the mix's filter (#115), and back to off
+turn SELECT 3
+expect page Throws
+mst mfilt 64
+wait 600
+spin K4 -30
+expect mst.mfilt 34
+press HOME
+spin K4 1
+release HOME
+expect mst.mfilt 64
