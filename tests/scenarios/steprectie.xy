@@ -1,0 +1,32 @@
+# A held melodic chord extends its onset, never stamps the continuation.
+wait 300
+turn ALGO 1
+expect trk 2
+tap REC
+key w0 down
+tap OCT+
+expect slen 2 1 8
+midi 91 43 50
+tap OCT+
+expect slen 2 1 12
+expect noteat 2 1 1 2 67
+expect note 2 1 2 0
+expect note 2 1 3 0
+shot step_record_tie.png
+key w0 up
+midi 81 43 00
+wait 40
+midi 91 40 50
+midi 81 40 00
+wait 40
+expect note 2 1 4 64
+# Plain skip keeps both the held chord and the skipped step unchanged.
+tap OCT+
+midi 91 41 50
+tap OCT+
+midi 81 41 00
+wait 40
+expect note 2 1 5 0
+expect note 2 1 6 65
+expect slen 2 6 8
+expect note 2 1 7 0

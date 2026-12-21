@@ -1789,6 +1789,7 @@ static void step_rec_start(void)
     const tpat_t *tp;
     ui.cursor = 0;
     ui.srec_down = 0;
+    ui.srec_span = 0;
     if (!is_seqt(trk))
         return;
     tp = tpat(trk);
@@ -1810,7 +1811,13 @@ static void step_rec_key(int v)
         return;
     if (ui.cursor >= tp_len(tpat(trk)))
         ui.cursor = 0;
-    st = pstw(tpat(trk), ui.cursor);
+    if (!ui.srec_down) {
+        ui.srec_span = !is_aux(trk) && !is_drum(trk);
+        ui.srec_origin = ui.cursor;
+        ui.srec_trk = (uint8_t)trk;
+        ui.srec_pat = (uint8_t)cur_pat(trk);
+    }
+    st = pstw(tpat(trk), ui.srec_span && ui.srec_trk == trk && ui.srec_pat == cur_pat(trk) ? ui.srec_origin : ui.cursor);
     undo_keep();
     if (!ui.srec_down && !is_drum(trk)) {
         memset(st, 0, sizeof *st);                    /* (the step's components and locks go with it: a new note) */
@@ -1843,12 +1850,31 @@ static void step_rec_move(int d)                  /* the cursor a step on (a res
     if (!is_seqt(trk))
         return;
     len = tp_len(tpat(trk)) ? tp_len(tpat(trk)) : 1;
+    ui.srec_span = 0;
     ui.cursor = (uint8_t)((ui.cursor + d + len) % len);
     ui.bar = (uint8_t)(ui.cursor / 16);
     if (ann_on()) {
         s_num(t, "step ", (uint32_t)ui.cursor + 1u);
         ann_later(t, 0, 150u, plat_ms());
     }
+}
+static int step_rec_tie(int trk)
+{
+    unsigned span = ui.srec_span, len = tp_len(tpat(trk));
+    char t[16];
+    if (!ui.srec_down || !span || !len || ui.srec_trk != trk || ui.srec_pat != cur_pat(trk) ||
+        ui.cursor != (ui.srec_origin + span - 1) % len)
+        return 0;
+    if (span < len) {
+        undo_keep();
+        pstw(tpat(trk), ui.srec_origin)->len = (uint8_t)step_len_code((int)++span * 4);
+        step_rec_move(1);
+        ui.srec_span = (uint16_t)span;
+        mark_dirty();
+    }
+    s_num_s(t, span, " steps");
+    say("TIE", t);
+    return 1;
 }
 static void step_rec_clear(void)                  /* REC held + OCT: the cursor's step emptied (a kit's: its sounds' own settings too) */
 {
@@ -2991,6 +3017,8 @@ static void button_up(int b)
                     say_bs(S_CLEARED, t);
                     break;
                 }
+                if (d > 0 && step_rec_tie(sel_trk()))
+                    break;
                 step_rec_move(d);
                 num_s((uint32_t)ui.cursor + 1u, t);
                 say(d > 0 ? "SKIP" : "BACK", t);

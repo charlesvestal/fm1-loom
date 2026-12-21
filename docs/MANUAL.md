@@ -403,9 +403,9 @@ While you record, the knobs you turn on a sound page are recorded too, as locks 
 
 ### Step by step
 
-With the song stopped, tap **REC** on Steps. A red cursor shows where the next note goes. Play a note or a chord to write it, and the cursor moves on.
+With the song stopped, tap **REC** on Steps. A red cursor shows where the next note goes. Play a note or chord to write it. On a melodic track, keep it held and tap **OCT+** to tie it through the next step without writing another attack. Tap again for each extra step. Release the last key to move to the next entry.
 
-Press **OCT+** to skip a step and **OCT−** to go back. Hold **REC** while you press them to clear a step as well. Tap **REC** to finish.
+With no key held, press **OCT+** to skip a step or **OCT−** to go back. Hold **REC** while you press them to clear a step as well. Tap **REC** to finish.
 
 ### The record settings
 
