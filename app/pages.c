@@ -5326,24 +5326,19 @@ static void draw_arrange(void)
         main_blit();
         return;
     }
-    for (int tr = 0; tr < NSEQT; tr++) {
-        int32_t y = 2 + tr * 10 + (tr >= NTRK ? 4 : 0);
+    for (int tr = 0; tr < NTRK; tr++) {
+        int32_t y = 2 + tr * 12;
         const int none = pat_none(tr);
         int muted = (seq.mute >> tr & 1u) || none, pt = seq.ppat[tr] % NPATT, len = tp_len(tpat(tr)), pos = eng_step[tr];
         char nm[8];
-        if (tr < NTRK)
-            s_num(nm, "T", (uint32_t)tr + 1u);
-        else
-            s_cat(nm, tr == AUX_BRAIN ? "CO" : tr == AUX_PUNCH ? "TH" : "TP");
+        s_num(nm, "T", (uint32_t)tr + 1u);
         const int sel = tr == sel_trk() && !mod_sel();   /* the track picked: its name and pattern on its color (#114) */
         const uint16_t tk = muted ? K_FAINT : trk_ink(tr), tc = sel ? K_BG : tk;
         if (sel)
-            cv_round(9, y - 1, 39, 11, 3, tk);
+            cv_round(9, y - 1, 39, 11, 3, muted ? K_DIM : tk);
         text_c(17, y - 3, &FONT_XS, nm, tc);
-        if (tr < NTRK && mh[tr] > 0)                 /* (its meter, at the left of its number) */
+        if (mh[tr] > 0)                              /* (its meter, at the left of its number) */
             cv_rect(4, y + 5 - mh[tr], 3, mh[tr], muted ? K_FAINT : trk_ink(tr));
-        else if (tr >= NTRK && amh[tr - NTRK] > 0)
-            cv_rect(4, y + 5 - AR_MH, 3, AR_MH, muted ? K_FAINT : trk_ink(tr));
         if (none)
             s_cat(t, "-");
         else
@@ -5368,30 +5363,40 @@ static void draw_arrange(void)
         }
         if (muted && !none)                          /* ("-": not a mute, the track stopped) */
             ui_t(140, y - 5, "mute", FSPEC(FT_XS, AL_L, CK_DIM));   /* (centred on its row's line) */
-        else if (tr < NTRK && kit_slot(tr) >= 0 && seq.kmute[kit_slot(tr)]) {   /* its sounds the scene mutes: how many */
+        else if (kit_slot(tr) >= 0 && seq.kmute[kit_slot(tr)]) {   /* its sounds the scene mutes: how many */
             char ko[12];
             s_num_s(ko, (uint32_t)__builtin_popcount(seq.kmute[kit_slot(tr)]), " off");
             ui_t(140, y - 5, ko, FSPEC(FT_XS, AL_L, CK_DIM));
         }
     }
-    {                                                /* the MOD track: the scene's MOD pattern ("-" none), its step */
-        const int32_t y = 2 + NSEQT * 10 + 4;
-        const int muted = seq.mute >> MOD_BIT & 1u, m = pats.scene_mod[sc] % (NPATT + 1);
-        const int ml = m ? md_len(&pats.mod[m - 1]) : 0;
-        const uint16_t tk = muted ? K_FAINT : theme->aux, tc = mod_sel() ? K_BG : tk;
-        if (mod_sel())
-            cv_round(9, y - 1, 39, 11, 3, tk);
-        text_c(17, y - 3, &FONT_XS, "MD", tc);
-        if (m) {                                     /* (the whole pattern across the row, as a track's) */
-            s_num(t, "P", (uint32_t)m);
-            text_c(37, y - 3, &FONT_XS, t, tc);
-            ui_r(52, y + 3, 84, HRC(2, 0, muted ? CK_LINE : CK_DIM));
-            if (playing() && !muted && seq.mod_pat == m - 1 && ml > 0)
-                cv_round(52 + 82 * (seq.mod_pos % ml) / (ml > 1 ? ml - 1 : 1), y + 1, 3, 6, 1, theme->aux);
-        } else
-            ui_t(37, y - 3, "-", FSPEC(FT_XS, AL_C, CK_FAINT));
-        if (muted)
-            ui_t(140, y - 5, "mute", FSPEC(FT_XS, AL_L, CK_DIM));   /* (centred on its row's line) */
+    for (int i = 0; i < 3; i++) {                    /* COND, THROW and the MOD track, side by side under them */
+        const int mod = i == 2, tr = NTRK + i, m = pats.scene_mod[sc] % (NPATT + 1);
+        const int none = mod ? !m : pat_none(tr), muted = seq.mute >> (mod ? MOD_BIT : tr) & 1u;
+        const int len = none ? 0 : mod ? md_len(&pats.mod[m - 1]) : tp_len(tpat(tr));
+        const int sel = mod ? mod_sel() : tr == sel_trk() && !mod_sel();
+        const int32_t x = 9 + i * 53, y = 103;
+        const uint16_t tk = muted || none ? K_FAINT : theme->aux, tc = sel ? K_BG : tk;
+        if (sel)
+            cv_round(x, y - 1, 39, 11, 3, muted || none ? K_DIM : tk);
+        text_c(x + 8, y - 3, &FONT_XS, mod ? "MD" : i ? "TH" : "CO", tc);
+        if (none)
+            s_cat(t, "-");
+        else
+            s_num(t, "P", (uint32_t)(mod ? m : seq.ppat[tr] % NPATT + 1));
+        text_c(x + 28, y - 3, &FONT_XS, t, tc);
+        if (!mod && amh[i] > 0)
+            cv_rect(x - 5, y + 5 - AR_MH, 3, AR_MH, tk);
+        if (muted && !none)                          /* (no room for "mute": struck through) */
+            cv_rect(x + 2, y + 4, 35, 1, sel ? K_BG : K_DIM);
+        ui_r(x, y + 13, 39, HRC(2, 0, CK_PANEL2));
+        if (len > 0) {                               /* the pattern across the cell, its loop bright, its step */
+            int lf = 0, le = len, pos = mod ? seq.mod_pos : eng_step[tr];
+            if (!mod)
+                pat_loop(tpat(tr), &lf, &le);
+            cv_rect(x + 39 * lf / len, y + 13, 39 * le / len - 39 * lf / len, 2, muted ? K_LINE : ink_mix(tk, theme->tint));
+            if (playing() && !muted && (!mod || seq.mod_pat == m - 1))
+                cv_round(x + 36 * (pos % len) / (len > 1 ? len - 1 : 1), y + 12, 3, 4, 1, tk);
+        }
     }
     ui_r(168, 4, 1, HRC(112, 0, CK_LINE));
     ui_tb(204, 8, cue == 0xFF || cue == sc ? S_SCENE_2 : seq.cue_end ? S_AT_T1_END : S_NEXT_BAR, FSPEC(FT_XS, AL_C, CK_DIM));
