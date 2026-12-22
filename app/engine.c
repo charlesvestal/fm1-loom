@@ -1067,24 +1067,44 @@ static const seq_sink_t SINK = {
 
 /* The keys while the queue plays (seq_keys_live): a key let go ends its notes now, but the sequencer, a block ahead,
  * may already have queued the next note-on of the same note (an arp's next note, issue #92). Played after the off,
- * it would hang: a note-off from the keys drops the queue's note-ons of that note not yet played, and a MIDI note-off
- * the queue's note-ons of that note and channel. */
+ * it would hang: a note-off from the keys drops the queue's note-ons of that note not yet played, each with its MIDI
+ * note-on (seq.c player_note_on queues it right after, at the same frame). */
 static uint32_t la_from;                                  /* the queue's first event not yet played */
+static int la_midi_on(uint32_t i, uint8_t note)           /* the queue's event i: a MIDI note-on of note, any channel */
+{
+    const la_ev_t *e = &la_q[i];
+    return e->kind == LA_MIDI && (e->a & 0xF0) == 0x90 && ((e->a >> 8) & 0xFF) == note && e->b;
+}
 static void l_note_off(void *x, int trk, uint32_t tag)
 {
     for (uint32_t i = la_from; i < la_n; i++)
-        if (la_q[i].kind == LA_NOTE_ON && la_q[i].trk == trk && la_q[i].c == tag)
+        if (la_q[i].kind == LA_NOTE_ON && la_q[i].trk == trk && la_q[i].c == tag) {
             la_q[i].kind = LA_CUT;
+            for (uint32_t j = i + 1; j < la_n && la_q[j].at == la_q[i].at && la_q[j].kind == LA_MIDI; j++)
+                if (la_midi_on(j, (uint8_t)la_q[i].a)) {
+                    la_q[j].kind = LA_CUT;
+                    break;
+                }
+        }
     SINK.note_off(x, trk, tag);
 }
+/* a MIDI note-off from the keys with a note-on of that note still queued (a step's: l_note_off took a player's): it
+ * plays after the off, as it should, but the sequencer has just cleared the note as sent, and the step's end would
+ * send no off: marked as sent again (unless another track on the channel holds the mark: the note-on is its) */
 static void l_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 {
     if ((st & 0xF0u) == 0x80u || ((st & 0xF0u) == 0x90u && !d2))
-        for (uint32_t i = la_from; i < la_n; i++) {
-            la_ev_t *e = &la_q[i];
-            if (e->kind == LA_MIDI && (e->a & 0xFF) == (0x90 | (st & 0x0F)) && ((e->a >> 8) & 0xFF) == d1 && e->b)
-                e->kind = LA_CUT;
-        }
+        for (uint32_t i = la_from; i < la_n; i++)
+            if (la_midi_on(i, d1) && (la_q[i].a & 0x0F) == (st & 0x0F)) {
+                const uint32_t w = d1 >> 5 & 3u, b = 1u << (d1 & 31u);
+                int t, held = 0;
+                for (t = 0; t < NTRK; t++)
+                    held |= seq.player[t].sent_ch == (st & 0x0F) && (seq.player[t].sent[w] & b);
+                for (t = 0; t < NTRK && !held; t++)
+                    if (seq.player[t].sent_ch == (st & 0x0F))
+                        seq.player[t].sent[w] |= b;
+                break;
+            }
     SINK.midi(x, st, d1, d2);
 }
 static const seq_sink_t LIVE = {

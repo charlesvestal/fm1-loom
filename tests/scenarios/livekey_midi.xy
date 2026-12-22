@@ -1,0 +1,37 @@
+# MIDI out around a live key's off: a key let go on T2 while the look-ahead has a step's note-on of the same pitch
+# queued. The step's note must still go out (17 note-ons: 16 steps and the key) and end (nothing left on at the wire).
+# An arp's stale note is arpstuck.xy's
+wait 300
+projnew
+wait 300
+turn ALGO 1
+expect trk 2
+bpm 120
+step 2 1 1 53 100
+step 2 1 2 53 100
+step 2 1 3 53 100
+step 2 1 4 53 100
+step 2 1 5 53 100
+step 2 1 6 53 100
+step 2 1 7 53 100
+step 2 1 8 53 100
+step 2 1 9 53 100
+step 2 1 10 53 100
+step 2 1 11 53 100
+step 2 1 12 53 100
+step 2 1 13 53 100
+step 2 1 14 53 100
+step 2 1 15 53 100
+step 2 1 16 53 100
+tap EDIT
+tap PLAY
+wait 500
+key w0 down
+wait 668
+key w0 up
+wait 700
+tap PLAY
+wait 400
+expect playing 0
+expect wireons 17
+expect wireon 0

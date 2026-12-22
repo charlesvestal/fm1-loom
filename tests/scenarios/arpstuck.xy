@@ -1900,3 +1900,6 @@ key w0 up
 wait 60
 expect keysheld 0
 tap PLAY
+tap PLAY
+wait 400
+expect wireon 0
