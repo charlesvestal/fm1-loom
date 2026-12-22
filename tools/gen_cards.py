@@ -715,6 +715,8 @@ STRS_CORE = [
     ('S_ITS_ENV_OPENS_IT', ', its envelope opens it'),
     ('S_THE_MOST_PER_PATTERN', 'the most per pattern'),
     ('S_THE_PATTERNS_ARE_FULL', 'the patterns are full'),
+    ('S_TAKES_NO_EFFECTS', ' takes no effects'),
+    ('S_SET_EFFECTS_ON_T1_TO_T8', 'Set effects on T1 to T8'),
     ('S_THE_SHARED_LFO_IS_OFF', 'the shared LFO is off'),
     ('S_THIS_SCENE', 'this scene'),
     ('S_THIS_SOUND_S_LEVEL_BEFORE_MIX', "this sound's level, before Mix"),

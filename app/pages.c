@@ -226,13 +226,14 @@ static uint16_t col_mix(uint16_t a, uint16_t b, uint32_t s)   /* a moved s/16 of
  * Engine and Play; the conductor Engine, Play (routing), Sub (Follow) */
 enum { P_ARRANGE, P_SONG, P_STEPS, P_BAR, P_EUC, P_ENGINE, P_PLAY, P_PLAY2, P_SUB, P_OSC2, P_KMOD, P_ENV, P_FILTER, P_ENV2, P_KITF, P_MENV1, P_MENV2, P_CHARACTER, P_INSERT, P_SENDS,
        P_FX1, P_FX2, P_THROWS, P_LFO, P_LFO2, P_PLAYERS, P_PLAYERS2, P_PLAYERS3, P_WEAVE, P_MIX, P_MASTER, P_MASTER2, P_MFILT, P_MASTER3, P_GLFO, P_SETUP,
-       P_VOICES, P_STATUS, P_MOD, NPAGES };   /* (P_MOD: the MOD track's one page, SEQ's when it is picked) */
+       P_VOICES, P_STATUS, P_MOD, P_NOFX, NPAGES };   /* (P_MOD: the MOD track's one page, SEQ's when it is picked; P_NOFX: FX on
+                                                 * COND and WEAVE, which take no effects) */
 static const char *const PAGE_NAME[NPAGES] = {"Arrange", "Song", "Steps", "Feel", "Euclid", "Engine", "Notes", "Output", "Sub", "Osc 2", "Mod",
                                               "Amp env",
                                               "Filter", "Filter env", "Kit filter", "Mod env 1", "Mod env 2", "Insert 1", "Insert 2", "Sends", "FX I",
                                               "FX II", "Throws", "LFO", "LFO 2", "Players", "Players 2", "Hold", "Weave", "Mix",
                                               "Master EQ", "Master FX", "Master filter", "Master out", "LFO", "Setup",
-                                              "Voices", "Debug", "Lanes"};
+                                              "Voices", "Debug", "Lanes", "Effects"};
 static char *s_cat(char *b, const char *s);
 static char *num_s(uint32_t v, char *b);
 static const char *const DIR_NAME[NDIR] = {"forward", "reverse", "ping-pong", "random"};   /* (Steps' KNOB 4) */
@@ -282,10 +283,13 @@ static const struct { uint8_t btn, first, n; } PAGE_BTN[] = {
 #define NPAGE_BTN (sizeof PAGE_BTN / sizeof PAGE_BTN[0])
 #define G_GLO 7                                      /* (PAGE_BTN's GLO, EDIT) */
 #define G_EDIT 2
+#define G_FX 4
 static int page_group(int p)
 {
     if (p == P_FX1 || p == P_FX2)                    /* (FX I and FX II: GLO's, after Mix) */
         return G_GLO;
+    if (p == P_NOFX)
+        return G_FX;
     if (p == P_THROWS && proj.trk_sel == AUX_PUNCH)  /* (the THROW track's own page: its EDIT) */
         return G_EDIT;
     for (uint32_t i = 0; i < NPAGE_BTN; i++)
@@ -432,8 +436,8 @@ static struct {
     uint32_t sig[5];
     uint8_t mod_pat;                                 /* the MOD page: the pattern it edits when the scene has none */
     uint8_t mod_lane;                                /* the lane picked (ALGORITHM), of the pattern's */
-    uint8_t thr_from;                                /* the page ALGORITHM turned from onto a track with Throws alone there
-                                                      * (THROW, a MIDI track), to go back to on the next (0: none) */
+    uint8_t alg_from;                                /* the FX or EDIT page ALGORITHM turned from onto a track without it (THROW, a
+                                                      * MIDI track: Throws; COND, WEAVE: P_NOFX), for the next (0: none) */
     uint8_t mod_from;                                /* the page the MOD track was reached from (ALGORITHM past it goes
                                                       * back there; P_ARRANGE: none, Steps) (#54) */
     uint16_t mod_tap;                                /* the step last tapped + 1 (KNOB 4 sets its value with no step
@@ -1219,7 +1223,7 @@ static __attribute__((noinline)) int grp_pages(int g, const uint8_t **out)
     static const uint8_t P_ARPO[] = {P_PLAYERS, P_WEAVE, P_PLAYERS2};
     static const uint8_t P_ARPK[] = {P_PLAYERS, P_WEAVE};
     static const uint8_t P_WVO[] = {P_WEAVE};
-    static const uint8_t P_THR[] = {P_THROWS};
+    static const uint8_t P_THR[] = {P_THROWS}, P_NFX[] = {P_NOFX, P_THROWS};
 #if FM1B_SD
     static const uint8_t P_GLP[] = {P_MIX, P_FX1, P_FX2, P_MASTER, P_MASTER2, P_MFILT, P_MASTER3, P_GLFO, P_VOICES, P_STATUS};
 #else
@@ -1249,6 +1253,7 @@ static __attribute__((noinline)) int grp_pages(int g, const uint8_t **out)
         return PAGE_BTN[g].n;
     case B_FX:
         if (is_midi(trk) || trk == AUX_PUNCH) { *out = P_THR; return 1; }
+        if (trk == AUX_BRAIN || trk == AUX_WEAVE) { *out = P_NFX; return 2; }   /* (no sound of their own to put through one) */
         *out = P_FXP; return 4;
     case B_GLO:
         *out = P_GLP;
@@ -1673,7 +1678,7 @@ static __attribute__((noinline)) void draw_header(void)
             pn = cfb.dir[0] ? fb_dir_name() : cfb.sfz ? "instruments" : "samples";   /* (the folder open) */
 #endif
         int32_t w = ui_tw(FT_XS, bn) + 6;
-        if (((ui.page >= P_STEPS && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE || ui.page == P_MOD) &&
+        if (((ui.page >= P_STEPS && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE || ui.page == P_MOD || ui.page == P_NOFX) &&
             (ui.page != P_THROWS || sel_trk() == AUX_PUNCH) && !fx_page(ui.page)) {   /* a track's page (the MOD track's:
                                                       * its own pill; FX I and II: GLO's, named by their title) */
             int pt = ui.page == P_MOD ? AUX_BRAIN : page_trk(ui.page);
@@ -3529,12 +3534,6 @@ static int page_proj(void)                          /* a page of the whole proje
     return ui.page == P_SONG || ui.page == P_THROWS || (page_group(ui.page) == G_GLO && ui.page != P_MIX);
 }
 static int fx_trk(int t) { return t == AUX_FX1 || t == AUX_FX2; }
-static int keys_named(void)                         /* the KEYS hint names the track they play: a page of no track, or of
-                                                     * another (T8's Insert with COND picked) */
-{
-    const int trk = sel_trk();
-    return page_proj() || (is_aux(trk) && !fx_trk(trk) && page_trk(ui.page) != trk);
-}
 static void slot_hint(char *t, int pg)
 {
     uint8_t mp[NTP];
@@ -3544,7 +3543,7 @@ static void slot_hint(char *t, int pg)
     char *e = bpe_cat(t, S_PRESET_EFFECT);
     for (int x = 3; x < 7; x++) {
         const char *w = efx_knob_word(ef, par[TP_SLOT[q][SL_X1]], x);
-        if (w && !(n == 2 && keys_named()))           /* (two there: room for the track the keys play) */
+        if (w && !(n == 2 && page_proj()))           /* (two there: room for the track the keys play) */
             e = s_cat2(e, n++ ? ", " : "|SEL ", w);
     }
     if (!n && st >= 0 && is_fx(st))
@@ -3559,7 +3558,7 @@ static void foot_trk(char *t)
 {
     const uint32_t n = s_len(t);
     const int trk = sel_trk();                       /* (COND, THROW and WEAVE: their own keys; an FX track's play the last) */
-    if (keys_named() && !lst.open && n >= 9 && keys_play(t + n - 9, 9))
+    if (page_proj() && !lst.open && n >= 9 && keys_play(t + n - 9, 9))
         s_cat2(t + n, " ", TRACK_NAME[fx_trk(trk) ? inst_trk() : trk]);
 }
 static int page_footer_str(int trk)
@@ -3614,7 +3613,7 @@ static int page_footer_str(int trk)
             {P_WEAVE, (int16_t)S_BLACK_CHOOSE_TRACK_TO_WEAVE_IN_WHITE_CHO},
             {P_MASTER3, (int16_t)S_SEL_SET_PUMP_AND_LEVEL_KEYS_PLAY},
             {P_GLFO, (int16_t)S_BLACK_CHOOSE_TRACKS_WHITE_KIT_SOUND_12_F},
-            {P_MASTER, (int16_t)S_KEYS_PLAY}, {P_MFILT, (int16_t)S_KEYS_PLAY},
+            {P_NOFX, (int16_t)S_KEYS_PLAY}, {P_MASTER, (int16_t)S_KEYS_PLAY}, {P_MFILT, (int16_t)S_KEYS_PLAY},
             {P_VOICES, (int16_t)S_KEYS_PLAY}, {P_STATUS, (int16_t)S_KEYS_PLAY}, {P_SENDS, (int16_t)S_KEYS_PLAY},
             {P_ARRANGE, -1}, {P_CHARACTER, -1}, {P_INSERT, -1}, {P_FX1, -1}, {P_FX2, -1}, {P_MASTER2, -1},
         };
@@ -3756,8 +3755,8 @@ static void enc_line(char *t)
     if (p == P_ARRANGE)                              /* (ALGO track: with its own hints, page_footer) */
         return;
     if (n > 1 && !rec_settings())     /* SELECT names what it turns to where that is the point of the page */
-        e = bpe_cat(t, p == P_CHARACTER ? S_SELECT_INSERT_2 : p == P_INSERT ? S_SELECT_SENDS : p == P_SENDS ? S_SELECT_THROWS : p == P_ENV ? S_SELECT_FILTER : p == P_LFO ? S_SELECT_MORE_KNOBS : S_SELECT_PAGE);
-    if (p != P_SONG && (p != P_THROWS || trk == AUX_PUNCH) && p < P_MASTER && !sl_page())   /* (Slices: no room; Arrange: its chip) */
+        e = bpe_cat(t, p == P_CHARACTER ? S_SELECT_INSERT_2 : p == P_INSERT ? S_SELECT_SENDS : p == P_SENDS || p == P_NOFX ? S_SELECT_THROWS : p == P_ENV ? S_SELECT_FILTER : p == P_LFO ? S_SELECT_MORE_KNOBS : S_SELECT_PAGE);
+    if (p != P_SONG && (p != P_THROWS || trk == AUX_PUNCH) && (p < P_MASTER || p == P_NOFX) && !sl_page())   /* (Slices: no room; Arrange: its chip) */
         e = bpe_cat(e, *t ? S_ALGO_TRACK : S_ALGO_TRACK_2);
     if (p == P_THROWS && !rec_settings())
         e = s_cat(e, *t ? "|TOP KEY both" : "TOP KEY both");
@@ -8955,6 +8954,16 @@ static __attribute__((noinline)) void setup_row_b(int32_t y, uint16_t off, const
     setup_row(y, bpe_str(off, b), val);
 }
 /* the shared LFO: its shape across a cycle, a dot where it is now; the tracks it moves, lit */
+static void draw_nofx(void)                         /* FX on the conductor or WEAVE: they play the other tracks */
+{
+    char t[40];
+    if (!begin_main(hash_u(hash_tag(0x7F1u), (uint32_t)sel_trk())))
+        return;
+    const int32_t up = LY(0, 27);
+    ui_t(120, 30 - up / 2, (bpe_cat(s_cat(t, TRACK_NAME[sel_trk()]), S_TAKES_NO_EFFECTS), t), FSPEC(FT_B, AL_C, CK_TEXT));
+    ui_tb(120, 56 - up / 2, S_SET_EFFECTS_ON_T1_TO_T8, FSPEC(FT_S_CAP, AL_C, CK_DIM));
+    main_blit();
+}
 static void draw_glfo(void)
 {
     const uint8_t *g = proj.trk[AUX_BRAIN].par;
@@ -9526,6 +9535,7 @@ static void draw_main(int trk)
     case P_MIX: draw_mix(); break;
     case P_THROWS: draw_punch(); break;
     case P_WEAVE: draw_weave(); break;
+    case P_NOFX: draw_nofx(); break;
     case P_MOD: draw_mod(); break;
     case P_MASTER: case P_MASTER3: draw_master(); break;
     case P_MFILT: draw_mfilt(); break;

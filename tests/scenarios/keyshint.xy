@@ -331,7 +331,8 @@ expect foot play_T1
 turn ALGO -1
 wait 100
 expect foot play_WEAVE
-# a track's own FX pages name it in the header, and the hint nothing; COND picked there: T8's page, COND's keys
+# a track's own FX pages: the header has it, the hint names nothing. COND and WEAVE have a page saying they take no effects,
+# where no knob and no list reaches the last track's, then Throws; ALGORITHM is back on the page it was turned from
 turn ALGO -2
 wait 100
 turn ALGO -1
@@ -340,11 +341,56 @@ expect trk 8
 tap FX
 wait 100
 expect foot KEYS_play
+expect page Insert_1
+expect par8.30 0
+expect par8.33 127
+turn SELECT 1
+wait 100
+expect page Insert_2
 turn ALGO 1
 wait 100
-expect page Insert_1
-expect foot play_COND
-shot cond_insert.png
-turn ALGO 2
+expect page Effects
+shot nofx_cond.png
+turn PRESET 4
+turn K1 9
+turn K2 9
+turn K3 9
+turn K4 -9
+wait 200
+tap SEL
+wait 200
+expect page Effects
+turn SELECT 1
 wait 100
-expect foot play_WEAVE
+expect page Throws
+turn SELECT 1
+wait 100
+expect page Effects
+turn ALGO -1
+wait 100
+expect trk 8
+expect page Insert_1
+expect par8.30 0
+expect par8.33 127
+expect par8.31 64
+turn SELECT 1
+wait 100
+turn ALGO 3
+wait 100
+expect page Effects
+shot nofx_weave.png
+shot nofx_large.png
+large 0
+wait 200
+shot nofx_small.png
+turn ALGO 1
+wait 100
+turn ALGO 1
+wait 100
+expect trk 1
+expect page Insert_2
+turn ALGO 8
+wait 100
+tap FX
+wait 100
+expect page Effects
