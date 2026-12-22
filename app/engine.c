@@ -1481,18 +1481,20 @@ static void heal(void)
 }
 /* the effects' job, when it runs on the second core, from the block's start: beside the first core's sequencer.
  * fx_done waits for it (or runs it here, if the second core failed) and sets the knobs locked meanwhile */
-static void fx_done(void)
+static int fx_done(void)
 {
-    int k;
+    int k, failed;
     if (!fx_c2)
-        return;
-    if (c2_wait())
+        return 0;
+    failed = c2_wait();
+    if (failed)
         fx_job_timed(0);
     fx_c2 = 0;
     for (k = 0; k < 2; k++)
         if (fx_dirty >> k & 1u)
             fx_apply(k);
     fx_dirty = 0;
+    return failed;
 }
 /* the sends' memory from the one pool, each block before their job (their effects as set: drain's). Whoever holds
  * memory keeps it (a track's slot, the master's, a send: none takes another's). FX I first, then FX II, each where it
@@ -1965,7 +1967,7 @@ static void song_place(uint32_t n)
 static void render_sub(uint32_t n, uint32_t at)
 {
     uint32_t arg = n & 0xFFu, pt, ps;
-    int on2 = 0, t, k, vi, i, late, late_at0;
+    int on2 = 0, t, k, vi, i, late, late_at0, failed;
     const int melf = master_group_on(MST, MF_MEL);       /* the melodic filter: the kits' sends kept apart till it ran */
     PROF_T(pp);
     PROF_DO(eng_prof[PR_SUBS]++);
@@ -2037,8 +2039,16 @@ static void render_sub(uint32_t n, uint32_t at)
     }
     PROF_ADD(PR_SYNTH0, ps);
     pt = PROF_NOW();
-    fx_done();                                            /* (the voices all done here first: the effects' job) */
-    if (on2 && c2_wait()) {                               /* the second failed: what it took, here (it may not have) */
+    /* One wait for the effects and any voices they picked up, even if
+     * they took the last voice between c2_late and ws_take0. */
+    if (fx_c2) {
+        failed = fx_done();
+        plat_cpu2_sync();
+        on2 = c2_chained;
+    } else
+        failed = on2 && c2_wait();
+    c2_chain = 0;
+    if (on2 && failed) {                               /* the second failed: what it took, here (it may not have) */
         synth_bus_reset(SY, 1);
         zerof(c2_l, n);
         zerof(c2_r, n);
@@ -2249,6 +2259,7 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
         fx_lag_on[1] = (uint8_t)fx_lags(FXS(1));
         if (fx_lag_on[0] || fx_lag_on[1] || plat_bta_job_pending()) {   /* the effects' job (the last block's sends) now, on the
                                                            * second core beside the sequencer; else here */
+            c2_chain = 0;
             if (c2_run && c2_run(fx_job_timed, 0x100u))
                 fx_c2 = 1;
             else

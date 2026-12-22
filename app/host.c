@@ -110,9 +110,21 @@ static uint64_t host_instr(void)                          /* instructions so far
     return host_instr_raw() - work_ov * ++work_calls - work_skip;
 }
 static int work_enabled(void);
+static uint8_t wire_on[16][128];                         /* the notes on at MIDI out's wire (expect wireon) */
+static uint32_t wire_ons;                                /* note-ons sent so far (expect wireons) */
+static void wire_note(uint32_t pkt)
+{
+    const uint8_t st = (uint8_t)(pkt >> 8), d1 = (uint8_t)(pkt >> 16) & 127, d2 = (uint8_t)(pkt >> 24);
+    if ((st & 0xF0) == 0x90 && d2) {
+        wire_ons++;
+        wire_on[st & 15][d1] = 1;
+    } else if ((st & 0xF0) == 0x80 || (st & 0xF0) == 0x90)
+        wire_on[st & 15][d1] = 0;                        /* (one off ends the note, however often it was struck) */
+}
 static void host_midi_out(uint32_t pkt)                   /* MIDI out from the render: the FM-1 queues it, the simulator
                                                            * also writes it to its log, which is not the FM-1's work */
 {
+    wire_note(pkt);
     if (work_enabled()) {
         uint64_t a = host_instr_raw();
         plat_midi_out(pkt);
@@ -375,6 +387,9 @@ int plat_store_load_prev(uint32_t obj, void *dst, uint32_t max)
 }
 
 /* the second core, simulated: a job runs at once, in order (the split path, the same sums) */
+#ifndef PLAT_WEB
+#include "../tests/host/c2_probe.h"
+#endif
 static int cpu2_on = 1;
 int plat_cpu2_set(int on) { cpu2_on = on; return 0; }
 int plat_cpu2_on(void) { return cpu2_on; }
@@ -383,15 +398,29 @@ int plat_cpu2_run(void (*fn)(uint32_t), uint32_t arg)
     uint64_t a;
     if (!cpu2_on)
         return 0;
+#ifndef PLAT_WEB
+    if (hc_mode && hc_run(fn))
+        return 1;
+#endif
     a = work_enabled() ? host_instr() : 0;
     fn(arg);
     if (work_on > 0)
         work_c2 += host_instr() - a;
     return 1;
 }
+#ifndef PLAT_WEB                         /* (c2probe: the job taken late, missed or failed; tests/host/c2_probe.h) */
+int plat_cpu2_wait(void) { return hc_mode ? hc_wait() : 0; }
+void plat_cpu2_sync(void)
+{
+    if (hc_mode == HC_EARLY && hc_pending && c2_chain)
+        hc_pickup();
+}
+int plat_cpu2_busy(void) { return hc_mode ? hc_busy() : 0; }
+#else
 int plat_cpu2_wait(void) { return 0; }
 void plat_cpu2_sync(void) {}
 int plat_cpu2_busy(void) { return 0; }   /* (a job ran at once) */
+#endif
 int plat_cpu2_gave_up(void) { return 0; }
 uint32_t plat_cpu2_bad(void) { return 0; }
 int plat_cpu2_barred(void) { return 0; }
@@ -490,6 +519,17 @@ static int keys_held(void)
 int app_expect(const char *what, int *got)
 {
     sl_t slv;
+    if (!strcmp(what, "wireon")) {                   /* notes left on at MIDI out's wire, all channels */
+        *got = 0;
+        for (int c = 0; c < 16; c++)
+            for (int n = 0; n < 128; n++)
+                *got += wire_on[c][n];
+        return 1;
+    }
+    if (!strcmp(what, "wireons")) {                  /* note-ons sent at MIDI out so far */
+        *got = (int)wire_ons;
+        return 1;
+    }
     if (!strcmp(what, "keysheld")) {
         *got = keys_held();
         return 1;
@@ -3062,6 +3102,10 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         for (int i = 0; i < 47 && (m1[i] = b[i] == '_' ? ' ' : b[i]) != 0; i++) {}
         say(m0, *b ? m1 : 0);
     }
+#ifndef PLAT_WEB
+    else if (!strcmp(cmd, "c2probe"))
+        hc_set(atoi(a));
+#endif
     else if (!strcmp(cmd, "cores"))
         plat_cpu2_set(atoi(a));
     else
