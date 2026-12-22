@@ -155,3 +155,15 @@ press HOME
 spin K4 1
 release HOME
 expect mst.mfilt 64
+# its KNOB 2 and 3: the drums' and the melodic tracks' filters; the mix's as it was
+mst dfilt 64
+mst melf 64
+spin K2 -20
+expect mst.dfilt 44
+expect mst.melf 64
+spin K3 20
+expect mst.melf 84
+expect mst.dfilt 44
+expect mst.mfilt 64
+mst dfilt 64
+mst melf 64

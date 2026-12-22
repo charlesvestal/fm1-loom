@@ -261,9 +261,9 @@ static uint32_t glfo_route(void)                 /* the tracks it moves: bit t *
     return (uint32_t)(g[TP_LX] & 15u) | (uint32_t)(g[TP_LX2] & 15u) << 4;
 }
 /* a master page's knob k: its value (fx.h MS_*); Master FX's are its slot's (slot_knobs) */
-static int mst_m(int p, int k)                       /* (Throws: KNOB 4 alone, the mix's filter, #115) */
+static int mst_m(int p, int k)                       /* (Throws: KNOB 2 to 4, the three filters, #115) */
 {
-    return p == P_THROWS ? MS_MFILT : p == P_MASTER ? MS_EQ_LO + k : p == P_MFILT ? MS_DFILT + k : MS_PERC + k;
+    return p == P_THROWS ? MS_DFILT + k - 1 : p == P_MASTER ? MS_EQ_LO + k : p == P_MFILT ? MS_DFILT + k : MS_PERC + k;
 }
 /* Master FX's slot as a track's slot 1 (synth.h TP_SLOT[0]): its knobs' names, ranges and texts as a track's are */
 static const uint8_t MS_SLOT[SL_N] = {MS_CTYPE, MS_CAMT, MS_CTONE, MS_CK3, MS_CMIX, MS_CX1, MS_CX2, MS_CX3, MS_CX4};
@@ -1884,10 +1884,10 @@ static void mfilt_text(int v, char *t)
         s_cat(num_i(d % 10, e), " kHz");
     }
 }
-/* its knob: "drums LP" "5.8 kHz", "melodic" "off", "mix HP" "120 Hz" */
+/* its knob: "drum LP" "5.8 kHz", "melodic" "off", "mix HP" "120 Hz" */
 static void mfilt_knob(knob_t *k, int m, int v)
 {
-    static const char *const NM[3][3] = {{"drums", "drums LP", "drums HP"}, {"melodic", "mel LP", "mel HP"},
+    static const char *const NM[3][3] = {{"drums", "drum LP", "drum HP"}, {"melodic", "mel LP", "mel HP"},
                                          {"mix", "mix LP", "mix HP"}};
     const float hz = master_filter_hz(v);
     const int f = mfilt_k(m);
@@ -2060,7 +2060,7 @@ static void mod_knob_v(knob_t *k, int tgt, int p, int v)
     } else
         kn(k, MS_NAME[p % NMS], v, master_max(p));
 }
-/* its name: "T2 cutoff", "T1 hat decay", "FX I time", "master mix" (the knob's name: drums LP / HP, mix LP / HP
+/* its name: "T2 cutoff", "T1 hat decay", "FX I time", "master mix" (the knob's name: drum LP / HP, mix LP / HP
  * name the filter's side now; the lane's is the knob's: "master melodic") */
 static void mod_tgt_name(int tgt, int p, char *t)
 {
@@ -2093,7 +2093,7 @@ static int knob_target(int k, int *tgt)
     int pg = ui.page, trk = sel_trk();
     if (lst.open || ui.lockpg || ui.held || ui.trickpg || rec_settings() || k < 0 || k > 3)
         return -1;
-    if (pg == P_MASTER || pg == P_MASTER2 || pg == P_MFILT || pg == P_MASTER3 || (pg == P_THROWS && k == 3)) {
+    if (pg == P_MASTER || pg == P_MASTER2 || pg == P_MFILT || pg == P_MASTER3 || (pg == P_THROWS && k > 0)) {
         *tgt = MODT_MST;
         return mod_page_param(MODT_MST, pg, k);
     }
@@ -2937,8 +2937,14 @@ static void page_knobs(knob_t *k)
     }
     case P_THROWS:
         kname(&k[0], "LATCH", ONOFF, proj.trk[AUX_PUNCH].par[TP_E1] & 1u, 2);
-        mfilt_knob(&k[3], MS_MFILT, proj.master[MS_MFILT]);
-        k[3].name = master_filter_hz(proj.master[MS_MFILT]) > 0.0f ? "filter LP" : k[3].num == MS_FILT_OFF ? "filter" : "filter HP";
+        for (int i = 1; i < 4; i++) {                /* the drums', the melodic tracks', the mix's filter ("drums" "off"
+                                                      * here would read as muted) */
+            static const char *const NM[3] = {"drum filt", "mel filt", "mix filt"};
+            const int m = mst_m(p, i);
+            mfilt_knob(&k[i], m, proj.master[m]);
+            if (master_filter_hz(proj.master[m]) == 0.0f)
+                k[i].name = NM[i - 1];
+        }
         break;
     case P_MIX:
         if (is_fx(trk))
@@ -2953,7 +2959,7 @@ static void page_knobs(knob_t *k)
     case P_MASTER: case P_MFILT: case P_MASTER3:
         for (int i = 0; i < 4; i++) {
             int m = mst_m(p, i);
-            if (mfilt_k(m) >= 0)                     /* drums LP 5.8 kHz, melodic off, mix HP 120 Hz */
+            if (mfilt_k(m) >= 0)                     /* drum LP 5.8 kHz, melodic off, mix HP 120 Hz */
                 mfilt_knob(&k[i], m, proj.master[m]);
             else if (m == MS_PUMP) {
                 char pt[12];
@@ -7369,7 +7375,8 @@ static void draw_punch(void)
     const int32_t ky = LY(38, 31), wh = LY(50, 34), bh = LY(30, 21);   /* the keys' top, their heights (large type: a
                                                       * band of 82 px, the names small) */
     const uint32_t dm = eng_punch_drum, mm = eng_punch_mel;
-    const uint16_t ivory = col_mix(K_TEXT, K_BG, 3);
+    const uint16_t ivory = col_mix(K_TEXT, K_BG, 3), down = col_mix(K_TEXT, K_BG, 9);   /* (a key that throws: darker, its
+                                                      * lights clear on it) */
     if (!begin_main(hash_u(hash_tag(0xD0u), dm ^ (mm << 12))))
         return;
     punch_lights(18, LY(6, 3), 8, 1, 0, CK_LINE);           /* which light is whose */
@@ -7389,13 +7396,13 @@ static void draw_punch(void)
             if (b) {
                 const int32_t cx = 1 + w * WP;
                 cv_round(cx - 11, ky - 1, 22, bh + 1, 3, K_BG);
-                ui_fr(cx - 10, ky - 1, 20, HFR(bh, 3, CK_LINE, CK_BG));
-                punch_lights(cx, ky + bh - LY(11, 9), 6, d, m, CK_LINE);
+                ui_fr(cx - 10, ky - 1, 20, HFR(bh, 3, d || m ? CK_TEXT : CK_LINE, d || m ? CK_LINE : CK_BG));
+                punch_lights(cx, ky + bh - LY(11, 9), 6, d, m, d || m ? CK_BG : CK_LINE);
                 ui_t(cx, ky - LY(16, 17), n, FSPEC(FT_LXS, AL_C, c));
             } else {
                 const int32_t cx = 1 + w * WP + WP / 2;
-                cv_round(cx - 16, ky, 32, wh, 3, ivory);
-                punch_lights(cx, ky + wh - LY(11, 9), 11, d, m, CK_DIM);
+                cv_round(cx - 16, ky, 32, wh, 3, d || m ? down : ivory);
+                punch_lights(cx, ky + wh - LY(11, 9), 11, d, m, d || m ? CK_BG : CK_DIM);
                 ui_t(cx + (w == 1 ? -2 : w == 2 ? 2 : w == 6 ? -3 : 0), ky + wh, n, FSPEC(FT_LXS, AL_C, c));   /* ("stutter"
                                                       * and "repeat", as wide as their keys: a gap between;
                                                       * "jumble": off the screen's edge) */

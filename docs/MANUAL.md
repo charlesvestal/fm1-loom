@@ -1059,7 +1059,7 @@ black   warble | pan | octave | chop | ring
 | chop | Short notes |
 | ring | Long notes |
 
-Turn **KNOB 1** (LATCH) on, and one press starts a throw and the next stops it. **KNOB 4** is the [master filter](#the-master) on the whole mix, so you can sweep it while you throw.
+Turn **KNOB 1** (LATCH) on, and one press starts a throw and the next stops it. The other three knobs are the [master filters](#the-master), so you can sweep them while you throw: **KNOB 2** for the drums, **KNOB 3** for the melodic tracks and **KNOB 4** for the whole mix.
 
 To make throws part of the song, hold **REC** while you play them. They're written on the THROW track, which has patterns and steps like any other. On that track, **EDIT** opens this same page.
 
@@ -1456,7 +1456,7 @@ Turn **SELECT** to go from one page to the next, in this order.
 | **EDIT**, COND | Engine | key, scale, hear, snap |
 | | Routing | black keys choose which tracks follow |
 | | Follow | the track the chords come from |
-| **EDIT**, THROW | Throws | latch, master filter |
+| **EDIT**, THROW | Throws | latch, drum filter, melodic filter, mix filter |
 | **ENV** | Amp env | attack, decay, sustain, release |
 | | Filter | cutoff, resonance, envelope, key tracking |
 | | Filter env | attack, decay, sustain, release |
@@ -1471,7 +1471,7 @@ Turn **SELECT** to go from one page to the next, in this order.
 | **LFO** | LFO, LFO 2 | type, then the type's own |
 | **FX** | Insert 1, Insert 2 | the effect's three, mix |
 | | Sends | to FX I, to FX II, pan, level |
-| | Throws | latch, master filter |
+| | Throws | latch, drum filter, melodic filter, mix filter |
 | **ARP** | Players | player, then its own |
 | | Weave | from, pattern, keep, plays |
 | | Players 2 and up | the rest of the player's knobs |

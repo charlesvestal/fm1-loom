@@ -4330,7 +4330,7 @@ static __attribute__((noinline)) int knob_reset(int k)
                                          : is_fx(st) ? tp_info_par(TP_LEVEL, par)->def : 127;   /* (100 %, as a
                                                                   * new track's: insert 1 went to 79 %, #112) */
         slot_put(sp, j, v);
-    } else if (pg == P_MASTER || pg == P_MFILT || pg == P_MASTER3 || (pg == P_THROWS && k == 3)) {
+    } else if (pg == P_MASTER || pg == P_MFILT || pg == P_MASTER3 || (pg == P_THROWS && k > 0)) {
         const int m = mst_m(pg, k);
         master_to(m, project_master_def(m));
     } else if (pg == P_SENDS || (pg >= P_ENGINE && pg <= P_MIX && pg != P_THROWS && pg != P_WEAVE &&
@@ -4413,7 +4413,7 @@ static void knob_do(int k, int32_t e)
     case P_THROWS:
         if (k == 0)
             set_tp(AUX_PUNCH, TP_E1, clampi(proj.trk[AUX_PUNCH].par[TP_E1] + (e > 0 ? 1 : -1), 0, 1));
-        else if (k == 3)
+        else
             master_knob(k, e);
         return;
     case P_WEAVE:

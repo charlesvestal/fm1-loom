@@ -21,7 +21,7 @@ shot master_filter_off.png
 spin K1 -16
 expect mst.dfilt 48
 wait 400
-said drums LP 5.8 kHz
+said drum LP 5.8 kHz
 # KNOB 2: the melodic group's a quarter right, a high-pass (80: 73 Hz)
 spin K2 16
 expect mst.melf 80
