@@ -62,11 +62,11 @@ jobs:
         test "$(git -C "$AC79_SDK" rev-parse HEAD)" = d179b4484759423312073f5fbb232501aa491047
         # the open pi32v2 LLVM (app/fm1.toml toolchain = "open": the builder brings JieLi's only), a fixed release,
         # its archive checked against the sum its release publishes
-        TC_VER=23.1.8-2
+        TC_VER=23.1.8-4
         TC_TAR=pi32v2-llvm-$TC_VER-linux-x64.tar.xz
         curl -fsSL --retry 3 -o "$RUNNER_TEMP/$TC_TAR" \
           "https://github.com/jvitkauskas/pi32v2-llvm/releases/download/pi32v2-$TC_VER/$TC_TAR"
-        echo "8d56aeb31eb3ea3ac9e75e103253961330e5fa3993469f5dc0b27ad9631902ef  $RUNNER_TEMP/$TC_TAR" | sha256sum -c -
+        echo "9139a1a850f2af8a25539ebe57a7aa9e8c43c4de681c036d83037bd9eac4d9f4  $RUNNER_TEMP/$TC_TAR" | sha256sum -c -
         mkdir -p "$HOME/.pi32v2-llvm"
         tar -xJf "$RUNNER_TEMP/$TC_TAR" -C "$HOME/.pi32v2-llvm"
         ln -sfn "pi32v2-llvm-$TC_VER-linux-x64" "$HOME/.pi32v2-llvm/current"
