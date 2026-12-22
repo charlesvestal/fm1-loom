@@ -124,17 +124,17 @@ typedef struct {
 /* the themes (Setup: THEME; the project keeps it in rsv[1]: theme_ix); b/w is the default */
 static const theme_t THEMES[] = {
     {"tape deck", RGB(24, 18, 14), RGB(44, 34, 26), RGB(70, 56, 42), RGB(74, 60, 46), RGB(120, 100, 80),
-     RGB(190, 170, 140), RGB(244, 230, 200), RGB(150, 130, 104), RGB(230, 70, 40), RGB(240, 220, 180),
+     RGB(190, 170, 140), RGB(244, 230, 200), RGB(150, 130, 104), RGB(230, 70, 40), RGB(210, 255, 40),
      {RGB(230, 180, 50), RGB(214, 96, 48), RGB(160, 170, 70), RGB(70, 170, 160), RGB(110, 150, 200), RGB(180, 110, 150),
       RGB(210, 170, 120), RGB(150, 190, 150)}, 6, 9},
     {"blueprint", RGB(16, 48, 104), RGB(24, 62, 128), RGB(40, 84, 156), RGB(60, 100, 170), RGB(110, 140, 200),
-     RGB(170, 195, 235), RGB(240, 246, 255), RGB(130, 160, 215), RGB(255, 110, 90), RGB(255, 255, 255),
+     RGB(170, 195, 235), RGB(240, 246, 255), RGB(130, 160, 215), RGB(255, 110, 90), RGB(240, 110, 255),
      {RGB(255, 150, 190), RGB(120, 240, 230), RGB(255, 200, 80), RGB(180, 240, 120), RGB(255, 170, 110),
       RGB(210, 180, 255), RGB(240, 120, 120), RGB(200, 230, 200)}, 7, 11},
     {"b/w", RGB(0, 0, 0), RGB(30, 30, 34), RGB(58, 58, 64), RGB(60, 60, 66), RGB(96, 96, 102),
-     RGB(150, 150, 156), RGB(235, 235, 238), RGB(130, 130, 138), RGB(232, 44, 38), RGB(215, 215, 220),
+     RGB(150, 150, 156), RGB(235, 235, 238), RGB(130, 130, 138), RGB(232, 44, 38), RGB(210, 255, 40),
      {RGB(255, 92, 170), RGB(40, 204, 192), RGB(244, 200, 60), RGB(104, 152, 255), RGB(255, 136, 64),
-      RGB(110, 216, 110), RGB(178, 136, 255), RGB(214, 176, 136)}, 6, 9},
+      RGB(40, 175, 80), RGB(178, 136, 255), RGB(214, 176, 136)}, 6, 9},
 };
 #define NTHEMES (sizeof THEMES / sizeof THEMES[0])
 #define THEME_BW 2
@@ -817,7 +817,7 @@ static int32_t wrap(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, co
 /* Compact 4-arg drawing primitives (fits pi32v2 r0..r3 with zero stack spill and zero per-call &theme/&FONT_* loads). */
 enum {
     CK_BG, CK_PANEL, CK_PANEL2, CK_LINE, CK_FAINT, CK_DIM, CK_TEXT, CK_NOW_M, CK_REC,
-    CK_NOW, CK_TINT, CK_NOW_T
+    CK_NOW, CK_TINT, CK_NOW_T, CK_AUX
 };
 #define CK_SEL CK_TEXT
 _Static_assert(__builtin_offsetof(theme_t, rec) == __builtin_offsetof(theme_t, bg) + 8 * sizeof(uint16_t),
@@ -827,7 +827,7 @@ static uint16_t ui_col(uint32_t c)
     c &= 15u;
     if (c < 9u)
         return (&theme->bg)[c];
-    return c == CK_NOW ? k_now : c == CK_TINT ? k_tint : k_mid;
+    return c == CK_NOW ? k_now : c == CK_TINT ? k_tint : c == CK_AUX ? theme->aux : k_mid;
 }
 enum { FT_XS, FT_S, FT_B, FT_M, FT_L, FT_LXS, FT_LS, FT_LB, FT_LM, FT_S_CAP, FT_B_LS };
 static const felucca_font_t *ui_font(uint32_t f)
@@ -1800,7 +1800,7 @@ typedef struct {
                                                       * hyphen ("Zero-" / "G_Deep" ran into "sample"), at a space as before */
     uint8_t lst;                                     /* its value a choice from a list, not an amount: where it is in the list
                                                       * (knob_bar: a pill an option, or a thumb) */
-    uint8_t glb;                                     /* the project's, on a page in the track's color: its bar in the text's */
+    uint8_t glb;                                     /* the project's, on a page in the track's color: its bar in the project's */
 } knob_t;
 /* 4-arg knob setter (fits r0..r3, zero stack spill on pi32v2); kv0 for bar-less knobs. */
 static __attribute__((noinline)) void kv_bar(knob_t *k, const char *name, const char *val, uint32_t nm)
@@ -2932,7 +2932,6 @@ static void page_knobs(knob_t *k)
         kname(&k[0], "LATCH", ONOFF, proj.trk[AUX_PUNCH].par[TP_E1] & 1u, 2);
         mfilt_knob(&k[3], MS_MFILT, proj.master[MS_MFILT]);
         k[3].name = master_filter_hz(proj.master[MS_MFILT]) > 0.0f ? "filter LP" : k[3].num == MS_FILT_OFF ? "filter" : "filter HP";
-        k[3].glb = 1;
         break;
     case P_MIX:
         if (is_fx(trk))
@@ -3041,7 +3040,7 @@ static __attribute__((noinline)) void knob_bar(const knob_t *k, int32_t cx, int3
     if (k->max <= 0)
         return;
     const int32_t x = cx - hw, w = 2 * hw, bw = w * clampi(k->num, 0, k->max) / k->max;
-    const uint32_t c = hot ? CK_SEL : k->glb ? CK_TEXT : CK_NOW;
+    const uint32_t c = hot ? CK_SEL : k->glb ? CK_AUX : CK_NOW;
     if (k->lst) {                                    /* a list's knob: where it is in its options (#106) */
         const int n = k->max + 1, at = clampi(k->num, 0, k->max);
         if (n <= KNOB_PILLS)                         /* a pill for each option, this one lit (as the page dots) */
@@ -5823,17 +5822,20 @@ static __attribute__((noinline)) void draw_steps_as(void)
     }
     draw_step_bars(tp, drum, lane, plen, b0, 0);     /* non-held stacked bars behind cell text & marks */
     for (int i = 0; i < 16; i++) {
-        int s = b0 + i, on = cell_fl[i] & 1, implicit = cell_fl[i] >> 1 & 1;
+        int s = b0 + i, on = cell_fl[i] & 1, implicit = cell_fl[i] >> 1 & 1, beat = s < slen && !(s & 3);
         const step_t *st = pst(tp, s);
         int32_t x = ST_X + (i % 8) * ST_CW, y = ST_Y + (i / 8) * (ST_CH + 4);
         uint32_t bg = cell_bg[i], fg = bg == CK_NOW ? CK_BG : CK_TEXT;
         hit_t hm;
         num_s((uint32_t)s + 1u, t);
-        ui_t(x + 4, y + ST_NUM, t, FSPEC(FT_XS, AL_L, bg == CK_NOW ? CK_BG : CK_DIM));
+        ui_t(x + 4, y + ST_NUM, t, FSPEC(FT_XS, AL_L, bg == CK_NOW ? CK_BG : beat ? CK_TEXT : CK_DIM));
+        if (beat)                                    /* 1, 5, 9, 13 white and bold: the beats (#119) */
+            ui_t(x + 5, y + ST_NUM, t, FSPEC(FT_XS, AL_L, bg == CK_NOW ? CK_BG : CK_TEXT));
         /* the cell, top down, every row in the small font (ink rows from the cell's top): the number and the lock's
          * dot (3-11), line 1 (13-21), line 2 (23-31) or a kit's ticks (26-29), the marks (33-41: the chance's sign
          * at the left, the tricks' letters at the right), the length's bar (42-43). A line is at most ST_TW wide. */
-        if (drum && !step_empty(st)) {               /* every sound on the step: a tick each, by key, the shown one bright */
+        if (drum && !step_empty(st)) {               /* every sound on the step: a tick each, by key, the shown one bright (the line
+                                                      * above the cells names it) */
             uint32_t have = kit_mask(st);
             int nt = __builtin_popcount(have), row1 = nt > 5 ? (nt + 1) / 2 : nt;
             for (int b = 0, j = 0; b < DL_NSOUND; b++)
@@ -5841,7 +5843,7 @@ static __attribute__((noinline)) void draw_steps_as(void)
                     uint32_t tc = b == ui.dsound ? (bg == CK_NOW ? CK_BG : CK_TEXT) : (bg == CK_NOW ? CK_PANEL2 : CK_NOW_M);
                     if (nt <= 5) {
                         int32_t tx = x + (ST_CW - 2) / 2 - (nt * 5 - 1) / 2 + j * 5;
-                        ui_r(tx, y + ST_TICK, 4, HRC(4, 1, tc));   /* their own row, between the name and the marks */
+                        ui_r(tx, y + ST_TICK, 4, HRC(4, 1, tc));   /* their own row, over the marks */
                     } else {
                         int r = j >= row1, n = r ? nt - row1 : row1, c = r ? j - row1 : j;
                         int32_t tx = x + (ST_CW - 2) / 2 - (n * 4 - 1) / 2 + c * 4;
@@ -5849,11 +5851,6 @@ static __attribute__((noinline)) void draw_steps_as(void)
                     }
                     j++;
                 }
-            if (on) {
-                s_cat(t, DL_SOUND_NAME[ui.dsound % DL_NSOUND]);
-                t[3] = 0;
-                ui_t(x + ST_MID, y + ST_L1, t, FSPEC(st_ft(t), AL_C, fg));
-            }
         } else if (on) {
             uint32_t dim = bg == CK_NOW ? CK_BG : CK_DIM;
             if (pl_type(trk) == PL_RAND) {
@@ -8962,11 +8959,12 @@ static void draw_rec_strip(void)
     }
     cv_blit(0, MAIN_Y + MAIN_H - RS_H);
 }
-/* the page's ink: its track's; the text's color on a page of the whole project (Song, GLO's but Mix, whose knobs are
- * the track's), which does not change with the track (#114) */
-static uint16_t page_ink(int trk)
+/* the page's ink: that of the track its header names; the project's own color (theme->aux, as COND, THROW and MOD) on a
+ * page of the whole project (Song, Throws, GLO's but Mix, whose knobs are the track's): the same on every track (#114) */
+static uint16_t page_ink(void)
 {
-    return ui.page == P_SONG || (page_group(ui.page) == G_GLO && ui.page != P_MIX) ? K_TEXT : trk_ink(trk);
+    return ui.page == P_SONG || ui.page == P_THROWS || (page_group(ui.page) == G_GLO && ui.page != P_MIX)
+               ? theme->aux : trk_ink(page_trk(ui.page));
 }
 static void ink_follow(void)                         /* another track: its ink, every band drawn again */
 {
@@ -8974,7 +8972,7 @@ static void ink_follow(void)                         /* another track: its ink, 
     const bands_t *b = &BANDS[!loom_type(large_type()) ? 0     /* (gfx_loom.c) */
                               : steps_page(ui.page) && is_seqt(trk) && trk != AUX_WEAVE ? 2 : 1];
     theme = THEME_OF_PROJ();
-    if (k_th == theme && k_now == page_ink(trk) && band == b)
+    if (k_th == theme && k_now == page_ink() && band == b)
         return;
     if (k_th != theme || band != b)                  /* another theme or type: the whole screen, the gaps between the
                                                       * bands too */
@@ -8982,7 +8980,7 @@ static void ink_follow(void)                         /* another track: its ink, 
     band = b;
     large_on = band != &BANDS[0];
     k_th = theme;
-    k_now = page_ink(trk);
+    k_now = page_ink();
     k_tint = ink_mix(k_now, theme->tint);
     k_mid = ink_mix(k_now, theme->mid);
     for (uint32_t i = 0; i < sizeof ui.sig / sizeof ui.sig[0]; i++)
@@ -9206,7 +9204,7 @@ static __attribute__((noinline)) void draw_mod(void)
         main_blit();
         return;
     }
-    const uint16_t ink = tg < NTRK ? trk_ink(tg) : K_TEXT;   /* (a track's colour; the master, FX I and II white) */
+    const uint16_t ink = tg < NTRK ? trk_ink(tg) : theme->aux;   /* (a track's color; the master's, FX I's and II's: the project's) */
     {                                                /* its name, which lane of how many; glide or step, the length */
         char *e;
         mod_tgt_name(tg, L->param, t);

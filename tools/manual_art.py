@@ -21,7 +21,7 @@ A row's color is its track's, as on the FM-1's screen in b/w: from a label start
 import html
 import re
 
-TRACK = ["#ff5caa", "#28ccc0", "#f4c83c", "#6898ff", "#ff8840", "#6ed86e", "#b288ff", "#d6b088"]
+TRACK = ["#ff5caa", "#28ccc0", "#f4c83c", "#6898ff", "#ff8840", "#28af50", "#b288ff", "#d6b088"]
 W, WS = 690, 500                                             # a drawing's width: wide (two bars, the whole keyboard), small
 CSS = """
 .art { margin: 14px 0 20px; overflow-x: auto; }

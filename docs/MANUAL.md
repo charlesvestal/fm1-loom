@@ -156,7 +156,7 @@ Hold **HOME** and turn a knob to put it back to its default. This works for soun
 
 The top line names the track and the page, then the scene and the tempo. It says "unsaved" when you have changes to save. The line above the knobs tells you where you are, such as "T3 knit › P2 › S1". The two lines at the bottom always say what the controls do on this page.
 
-Every track has its own color. What's playing right now is bright, and white outlines show what you're touching. Red means recording, or a value that's locked to a step.
+Every track has its own color, and pages for the whole project share one more. What's playing right now is bright, and white outlines show what you're touching. Red means recording, or a value that's locked to a step.
 
 Messages cover the top line for a moment. If a message ends in a question, press **SEL** for yes or **HOME** for no.
 

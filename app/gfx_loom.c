@@ -69,7 +69,10 @@ static void ga_text(const char *s, int32_t x0, int32_t y0, int32_t x1, int32_t y
     for (i = 0; i < ga_ntxt; i++) {
         ga_box_t *o = &ga_txt[i];
         if (x0 <= o->x1 && o->x0 <= x1 && y0 <= o->y1 && o->y0 <= y1)
-            ga_report("OVERLAP", s, o->s, x0, y0);
+        {
+            if (!(x0 == o->x0 + 1 && y0 == o->y0 && x1 == o->x1 + 1 && !strncmp(s, o->s, sizeof o->s - 1u)))   /* (bold: twice, a pixel apart) */
+                ga_report("OVERLAP", s, o->s, x0, y0);
+        }
         else if (ga_margin && x0 <= o->x1 + ga_margin && o->x0 <= x1 + ga_margin && y0 <= o->y1 + ga_margin &&
                  o->y0 <= y1 + ga_margin)
             ga_report("TOO CLOSE", s, o->s, x0, y0);   /* (LOOM_MARGIN=N: closer than N px to another label) */
