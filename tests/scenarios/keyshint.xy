@@ -1,0 +1,302 @@
+# GLO's pages name the track the keys play in the hint (#114, #127): every effect on FX I and the master in both text
+# sizes, with room for it (the simulator fails a hint too wide)
+wait 300
+tap GLO
+wait 100
+turn SELECT 1
+wait 100
+expect page FX_I
+expect foot play_T1
+turn ALGO 1
+wait 100
+expect foot play_T2
+large 0
+wait 100
+turn PRESET -30
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn SELECT 3
+wait 100
+expect page Master_FX
+turn PRESET -30
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn SELECT -3
+wait 100
+large 1
+wait 100
+turn PRESET -30
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn SELECT 3
+wait 100
+expect page Master_FX
+turn PRESET -30
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn PRESET 1
+wait 80
+expect foot play_T2
+turn SELECT -3
+wait 100

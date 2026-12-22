@@ -1163,6 +1163,16 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             bad = p[i] != (a[i] == '_' ? ' ' : a[i]);
         printf("%s page \"%s\"%s%s\n", bad ? "FAIL" : "  ok", p, bad ? ", expected " : "", bad ? a : "");
         host_fails += bad;
+    } else if (!strcmp(what, "foot")) {             /* expect foot TEXT: the hints at the foot hold it ('_' for a space) */
+        char t[80], w[48];
+        unsigned i;
+        for (i = 0; a[i] && i < sizeof w - 1; i++)
+            w[i] = a[i] == '_' ? ' ' : a[i];
+        w[i] = 0;
+        page_footer(t);
+        int bad = !strstr(t, w);
+        printf("%s foot \"%s\"%s%s\n", bad ? "FAIL" : "  ok", t, bad ? ", expected " : "", bad ? w : "");
+        host_fails += bad;
     } else if (!strcmp(what, "lockpage")) {         /* expect lockpage NAME: the lock editor's page (a step held) */
         const char *p = ui.lockpg ? page_name_of(ui.lockpg - 1, sel_trk()) : "-";
         int bad = 0, i;

@@ -3522,6 +3522,10 @@ static __attribute__((noinline)) void draw_tag(void)
 
 /* the footer: what the keys do here; a list, a question, a card: what does what */
 /* a slot page's hint: what SEL has past the catalog, its effect's extras (a send's: its filter) */
+static int page_proj(void)                          /* a page of the whole project, not of a track (page_ink) */
+{
+    return ui.page == P_SONG || ui.page == P_THROWS || (page_group(ui.page) == G_GLO && ui.page != P_MIX);
+}
 static void slot_hint(char *t, int pg)
 {
     uint8_t mp[NTP];
@@ -3531,13 +3535,22 @@ static void slot_hint(char *t, int pg)
     char *e = bpe_cat(t, S_PRESET_EFFECT);
     for (int x = 3; x < 7; x++) {
         const char *w = efx_knob_word(ef, par[TP_SLOT[q][SL_X1]], x);
-        if (w)
+        if (w && !(n == 2 && page_proj()))           /* (two there: room for the track the keys play) */
             e = s_cat2(e, n++ ? ", " : "|SEL ", w);
     }
     if (!n && st >= 0 && is_fx(st))
         e = bpe_cat(e, S_SEL_FILTER);
     if (n < 3)                                       /* (the delay's four: no room) */
         bpe_cat(e, S_KEYS_PLAY_2);
+}
+/* "KEYS play" with no track named on the page: the one they play after it, "KEYS play T3" (bot_part draws it as the
+ * header's pill, #114) */
+static int keys_play(const char *s, uint32_t n) { return n >= 9 && !memcmp(s, "KEYS play", 9); }
+static void foot_trk(char *t)
+{
+    const uint32_t n = s_len(t);
+    if (page_proj() && !lst.open && n >= 9 && keys_play(t + n - 9, 9))
+        s_cat2(t + n, " ", TRACK_NAME[inst_trk()]);
 }
 static int page_footer_str(int trk)
 {
@@ -3695,6 +3708,7 @@ static void page_footer(char *t)
     sid = page_footer_str(trk);
     if (sid >= 0) {
         bpe_cat(t, (uint16_t)sid);
+        foot_trk(t);
         return;
     }
     if (ui.page == P_ARRANGE) {
@@ -3707,6 +3721,7 @@ static void page_footer(char *t)
               ui.scene_pg ? "1-16" : "17-32");
     } else if (ui.page == P_CHARACTER || ui.page == P_INSERT || ui.page == P_FX1 || ui.page == P_FX2 || ui.page == P_MASTER2) {
         slot_hint(t, ui.page);
+        foot_trk(t);
     } else if (is_aux(trk)) {
         s_cat(bpe_cat(t, S_KEYS_PLAY_3), TRACK_NAME[ui.last_inst % NTRK]);
     }
@@ -3831,12 +3846,25 @@ static int32_t bot_part(int32_t x, int32_t y, const char *s, uint32_t n, const f
             return x - x0;
         x += BOT_JOB;
     }
+    const char *pill = c && n == 12 && keys_play(s, n) ? s + 10 : 0;   /* "KEYS play T3": the track in its pill */
+    if (pill)
+        n = 10;
     for (i = 0; c + i < n && i < sizeof b - 1u; i++)
         b[i] = s[c + i];
     b[i] = 0;
     if (draw)
         cv_text(x, cap_y(y, BOT_PH, job), job, b, c ? K_TEXT : K_DIM);
-    return x + text_w(job, b) - x0;
+    x += text_w(job, b);
+    if (pill) {
+        const char tn[3] = {pill[0], pill[1], 0};
+        const int32_t w = ui_tw(FT_XS, tn) + 8;
+        if (draw) {
+            cv_round(x, y, w, BOT_PH, BOT_PH / 2, trk_ink(tn[1] - '1'));
+            ui_t(x + 4, cap_y(y, BOT_PH, &FONT_XS), tn, FSPEC(FT_XS, AL_L, CK_BG));
+        }
+        x += w;
+    }
+    return x - x0;
 }
 static int ne0(const char *e)
 {
@@ -8209,7 +8237,7 @@ static void draw_slot(int pg)
     if (mst)
         bpe_cat(t, S_ON_THE_WHOLE_MIX);
     else if (send)
-        s_cat(bpe_cat(t, trk == AUX_FX1 ? S_SEND_I_KEYS_PLAY : S_SEND_II_KEYS_PLAY), TRACK_NAME[inst_trk()]);
+        bpe_cat(t, trk == AUX_FX1 ? S_SEND_I : S_SEND_II);
     else
         bpe_cat(s_cat(bpe_cat(t, drum && !q ? S_ON_ALL_OF : S_AFTER), TRACK_NAME[trk]), q ? S_S_INSERT_1 : drum ? S_S_KEYS : S_S_FILTER);
     if (LARGE || !nomem)                             /* where it is: always at the foot (no memory: that note's place) */
@@ -9053,11 +9081,7 @@ static void draw_status(void)
 
 /* the page's ink: that of the track its header names; the project's own color (theme->aux, as COND, THROW and MOD) on a
  * page of the whole project (Song, Throws, GLO's but Mix, whose knobs are the track's): the same on every track (#114) */
-static uint16_t page_ink(void)
-{
-    return ui.page == P_SONG || ui.page == P_THROWS || (page_group(ui.page) == G_GLO && ui.page != P_MIX)
-               ? theme->aux : trk_ink(page_trk(ui.page));
-}
+static uint16_t page_ink(void) { return page_proj() ? theme->aux : trk_ink(page_trk(ui.page)); }
 static void ink_follow(void)                         /* another track: its ink, every band drawn again */
 {
     int trk = sel_trk();
