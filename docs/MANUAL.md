@@ -1342,6 +1342,18 @@ To choose a sample, press **SEL**, choose the sample row and press **SEL** again
 
 Loops from the card play at their own speed. They don't follow the tempo.
 
+### Record a sample
+
+The Sampler records what a computer or a phone plays over USB, and LOOM-8 loads the recording into the sound you came from. It's an [m-app](https://github.com/jvitkauskas/m-apps), so its folder, `SAMPLER`, goes in `MBOOT/APPS` on the m-card. It doesn't run from a USB drive.
+
+1. Choose a track with the sample or slice engine, or a kit sound that plays a sample. Press **SEL** and choose RECORD SAMPLE. LOOM-8 saves the project, and the FM-1 restarts into the Sampler.
+2. Connect the computer or phone by USB and choose FM-1 Sampler as its sound output.
+3. Press **REC** to start and again to stop.
+4. Set the start and end with the knobs. Press **SEL** to normalize a quiet recording.
+5. Press **SAVE**, type a name on the piano keys or keep the one it suggests, and press **SAVE** again.
+
+The FM-1 restarts into LOOM-8 with the new sample loaded. To leave without a sample, press **HOME** in the Sampler.
+
 ### Play a multisampled instrument
 
 The multi engine plays instruments sampled note by note, such as a grand piano. On the card samples page, press Add an SFZ folder or Add an SF2 file and choose the instruments you want.

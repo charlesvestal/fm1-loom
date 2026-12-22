@@ -1,0 +1,45 @@
+# RECORD SAMPLE (ui.c sampler_open, sampler_back): a slice track's SEL list opens the sampler m-app, which the simulator
+# answers for (FM1B_HOST_MAPP): the FM-1 restarts and the new sample is on that track's knob, on the page it was left from.
+wait 300
+projnew
+wait 300
+cardload 1 /samples/pad.wav
+wait 300
+spin ALGO 2
+expect trk 3
+param 3 0 7
+param 3 1 17
+tap EDIT
+wait 300
+# no sampler on the card: it says so, and nothing restarts
+tap SEL
+wait 300
+listgo record_sample
+wait 200
+tap SEL
+wait 500
+expect restarts 0
+tap HOME
+wait 300
+fmkdir /MBOOT/APPS/SAMPLER
+fput tests/card/sampler.xy /MBOOT/APPS/SAMPLER/BOOT.APP
+wait 1600
+tap SEL
+wait 300
+listgo record_sample
+shot sampler_row.png
+wait 200
+tap SEL
+wait 100
+shot sampler_go.png
+wait 2900
+expect restarts 1
+expect trk 3
+expect cardval 3 1 hit
+shot sampler_back.png
+wait 5000
+# the note and the answer are gone: another start is as any
+reboot
+wait 3000
+expect cardval 3 1 hit
+shot sampler_after.png

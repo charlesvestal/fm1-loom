@@ -469,6 +469,9 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_DU
 #if FM1B_USB_DRIVE
        A_CARD,                                      /* (LOOM-8 SD: CARD, with USB PORT host) */
 #endif
+#if FM1B_MAPPS
+       A_REC_SAMPLE,                                /* (LOOM-8 SD: the sampler m-app, and back: ui.c sampler_open) */
+#endif
        NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
                                                      * set as A_SLOT_X* are) */   /* (A_SLOT_X*: a slot page's
                                                      * extras; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
@@ -4261,6 +4264,10 @@ static void list_sample_row(int trk)              /* the sound's sample (or inst
     const int p = tp_page_param(P_ENGINE, 0, trk), kd = p >= 0 ? tp_info_par(p, proj.trk[trk].par)->kind : -1;
     if (kd == PK_SAMPLE || kd == PK_INST)
         list_page_knobs(P_ENGINE, 1u);
+#if FM1B_MAPPS
+    if (kd == PK_SAMPLE)
+        list_act0(A_REC_SAMPLE);                  /* (into this knob) */
+#endif
 }
 static void list_page_section(int p)              /* a page's knobs under its name (none new: no name) */
 {

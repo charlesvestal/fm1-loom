@@ -101,6 +101,18 @@ make_image.wav('build/card/longname.wav', 22050, 1, 16, 4000, (200.0,))"
 app/build/host/loom-card_host tests/card/browse.xy build/card > build/card/browse.txt 2>&1 || { cat build/card/browse.txt; exit 1; }
 if grep -q FAIL build/card/browse.txt; then grep FAIL build/card/browse.txt; exit 1; fi
 grep -c "  ok" build/card/browse.txt | sed "s/^/browse.xy: /; s/$/ checks ok/"
+# RECORD SAMPLE: the sampler m-app and back, the simulator answering for it (tests/card/sampler.xy, sampler_kit.xy)
+"$PY" tests/card/make_image.py build/gen/card.img
+FM1B_SD_IMAGE=build/gen/card.img FM1B_HOST_MAPP="saved /samples/hit.wav" app/build/host/loom-card_host tests/card/sampler.xy build/card \
+    > build/card/sampler.txt 2>&1 || { cat build/card/sampler.txt; exit 1; }
+for end in "hit:saved /samples/hit.wav" "pad:nothing" "pad:"; do
+    "$PY" tests/card/make_image.py build/gen/card.img
+    { cat tests/card/sampler_kit.xy; echo "expect cardval 1 d11.k1 ${end%%:*}"; } > build/card/sampler_kit.xy
+    FM1B_SD_IMAGE=build/gen/card.img FM1B_HOST_MAPP="${end#*:}" app/build/host/loom-card_host build/card/sampler_kit.xy build/card \
+        >> build/card/sampler.txt 2>&1 || { cat build/card/sampler.txt; exit 1; }
+done
+if grep -q FAIL build/card/sampler.txt; then grep FAIL build/card/sampler.txt; exit 1; fi
+grep -c "  ok" build/card/sampler.txt | sed "s/^/sampler.xy: /; s/$/ checks ok/"
 # AUDITION: the file a turn stops on heard from the card (tests/card/audition.xy)
 "$PY" tests/card/make_image.py build/gen/card.img
 app/build/host/loom-card_host tests/card/audition.xy build/card > build/card/audition.txt 2>&1 || { cat build/card/audition.txt; exit 1; }

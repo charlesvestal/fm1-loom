@@ -5928,6 +5928,122 @@ static void do_load_proj(void)
 #endif
     ui.dirty = 0;
 }
+#if FM1B_MAPPS
+/* RECORD SAMPLE: the sampler m-app (m-apps' apps/sampler, /MBOOT/APPS/SAMPLER on the m-card) opened for a sample knob,
+ * and what it saved put there (fm1-base lib/mapp.h). The project is saved, the FM-1 restarts into the sampler and back;
+ * where the sample goes is in the URL it gives back: loom8://sample?track=7&sound=0&knob=65&engine=10 (sound: a kit's
+ * drum; knob: the parameter, by its number in this build; engine: the track's then, checked). The file is in the list by
+ * then, and taken as the browser takes one (fb_enter), once nothing else loads */
+static struct { uint8_t on, trk; uint16_t p, pos; } sback;
+static const char SAMPLER_URL[] = "loom8://sample?track=";
+static uint32_t url_num(const char *s, const char *name)   /* "name=N" in s: N (0: none) */
+{
+    for (; *s; s++) {
+        uint32_t k = 0, v = 0;
+        while (name[k] && s[k] == name[k])
+            k++;
+        if (!name[k]) {
+            for (s += k; *s >= '0' && *s <= '9' && v < 100000u; s++)
+                v = v * 10u + (uint32_t)(*s - '0');
+            return v;
+        }
+    }
+    return 0;
+}
+static void sampler_open(void)
+{
+    char url[MAPP_BACK], what[32], *e;
+    const int trk = sel_trk(), p = tp_page_param(P_ENGINE, 0, trk);
+    int slot = proj_slot;
+    if (p < 0 || is_aux(trk))
+        return;
+    engine_transport(0);
+    engine_panic();
+    if (slot >= NPROJ)                             /* (a project not in a slot: the first free one, as a new one) */
+        for (slot = 0; slot < NPROJ && (project_exists(slot) || project_away(slot)); slot++)
+            ;
+    if (slot >= NPROJ) {
+        say_not_saved();
+        return;
+    }
+    if ((ui.dirty || proj_slot >= NPROJ) && save_project(slot) != 0)
+        return;
+    project_touch(slot);                           /* (the one that opens after the restart) */
+    e = s_cat(num_s((uint32_t)trk + 1u, s_cat(url, SAMPLER_URL)), "&sound=");
+    e = s_cat(num_s(is_drum(trk) ? ui.dsound % DL_NSOUND : 0u, e), "&knob=");
+    e = s_cat(num_s((uint32_t)p, e), "&engine=");
+    num_s(proj.trk[trk].par[TP_ENGINE], e);
+    e = s_cat(num_s((uint32_t)trk + 1u, s_cat(what, "Track ")), ", ");
+    s_cat(e, is_drum(trk) ? DL_SOUND_NAME[ui.dsound % DL_NSOUND] : EG_NAME[proj.trk[trk].par[TP_ENGINE] % NENGINE]);
+    if (mapp_call("SAMPLER", APP_NAME, what, url) < 0)
+        say_no_bb(S_NO_SAMPLER, S_PUT_THE_SAMPLER_ON_THE_CARD);
+}
+static void act_rec_sample(void)
+{
+    if (plat_sd_state() != 1 || !mapp_there("SAMPLER"))
+        say_no_bb(plat_sd_state() != 1 ? S_NO_CARD : S_NO_SAMPLER,
+                  plat_sd_state() != 1 ? S_PUT_THE_M_CARD_IN : S_PUT_THE_SAMPLER_ON_THE_CARD);
+#if FM1B_USB_DRIVE
+    else if (plat_drive() == PLAT_DRIVE_USB)       /* (the sampler needs the USB port and the m-card) */
+        say_no_bb(S_NO_SAMPLER, S_SET_CARD_TO_M_CARD);
+#endif
+    else if (cse_loading(-1))
+        say_no_bb(S_WAIT, S_A_SAMPLE_IS_LOADING);
+    else if (ui.dirty && (proj.rsv[2] & AUTOSAVE_OFF))
+        ask_b(S_SAVE_AND_OPEN_THE_SAMPLER, sampler_open);
+    else {
+        lst.open = 0;
+        sampler_open();
+    }
+}
+static void sampler_back(void)                     /* at the start, the card read: the sampler's answer, if there is one */
+{
+    mapp_reply_t r;
+    const int got = plat_sd_state() == 1 ? mapp_reply(&r) : MAPP_NONE;
+    if (got == MAPP_NONE)
+        return;
+    const uint32_t trk = url_num(r.back, "track=") - 1u, p = url_num(r.back, "knob="), k = url_num(r.back, "sound=");
+    if (memcmp(r.back, SAMPLER_URL, sizeof SAMPLER_URL - 1u) || trk >= NTRK || p >= NTP)
+        return;                                    /* (another firmware's) */
+    track_select((int)trk);
+    ui.dsound = (uint8_t)(k % DL_NSOUND);
+    ui.page = P_ENGINE;
+    if (got == MAPP_SILENT)
+        say_no_bb(S_SAMPLER, S_IT_DIDN_T_START);
+    if (!s_eq(r.result, "saved") || memcmp(r.file, CS_SAMPLES "/", sizeof CS_SAMPLES))
+        return;
+    const char *const file = r.file + sizeof CS_SAMPLES;
+    const int at = clib_find(file);
+    if (at < 0) {
+        say_no_bs(S_CAN_T_READ, file);
+        return;
+    }
+    if (url_num(r.back, "engine=") != proj.trk[trk].par[TP_ENGINE] || tp_info_par((int)p, proj.trk[trk].par)->kind != PK_SAMPLE) {
+        say(file, "in /samples");                  /* (the track is another sound's now: the file is there to pick) */
+        return;
+    }
+    sback.on = 1;
+    sback.trk = (uint8_t)trk;
+    sback.p = (uint16_t)p;
+    sback.pos = (uint16_t)at;
+}
+static void sampler_take(void)                     /* (ui_frame) */
+{
+    char nm[CLIB_PATH];
+    if (!sback.on || cse_loading(-1))
+        return;
+    sback.on = 0;
+    if (clib_name(sback.pos, nm))
+        nm[0] = 0;
+    const int v = lcard_take(sback.pos);
+    if (v < 0) {
+        say_no_bs(v == -12 ? S_NO_SLOT_LEFT : v == -8 ? S_FLASH_FULL : S_CAN_T_READ, nm);
+        return;
+    }
+    set_tp(sback.trk, sback.p, v);
+    say("SAMPLE", nm);
+}
+#endif
 static uint32_t proj_seed = 1;
 static void do_random_sounds(void)               /* HOME's RANDOMIZE PRESETS: T2-T8 a new band, the patterns kept */
 {
@@ -6293,6 +6409,9 @@ static void action_run(int a)
         break;
     case A_PASTE_PAT: act_paste_pat(); break;
     case A_SL_ADD: case A_SL_REMOVE: sl_edit(a == A_SL_ADD ? CE_ADD : CE_REMOVE, 0); break;
+#if FM1B_MAPPS
+    case A_REC_SAMPLE: act_rec_sample(); return;
+#endif
     case A_SL_START: case A_SL_SAMPLE: sl_edit(a == A_SL_START ? CE_START : CE_CLEAR, 4 << ui.sl_start); break;
     case A_CLEAR_STEP_LOCKS: step_clear_locks_held(); break;
     case A_CLEAR_STEP: step_clear_held(); break;
@@ -7720,6 +7839,9 @@ void ui_init(void)
     apply_brain();
     engine_tempo(proj.tempo_x10);
     engine_groove(proj.groove);
+#if FM1B_MAPPS
+    sampler_back();
+#endif
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
     if (getenv("LOOM_THEME"))                        /* the host's screenshots in another theme */
         proj.rsv[1] = (uint8_t)(THEME_SET | (uint32_t)atoi(getenv("LOOM_THEME")) % NTHEMES);
@@ -7757,6 +7879,9 @@ void ui_frame(void)
 #endif
 #endif
     input();
+#if FM1B_MAPPS
+    sampler_take();
+#endif
     hear_tick();
     kit_tick();
     sl_tick();

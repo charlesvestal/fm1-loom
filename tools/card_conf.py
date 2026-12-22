@@ -47,6 +47,7 @@ if os.environ.get("LOOM_CARD") == "1":
     print("card_lean = 48")
     # the card's files over USB (fm1-base device/files.c): the installer writes the factory files with it
     print("card_files = true")
+    print("mapps = true")                       # RECORD SAMPLE: the sampler m-app and back (fm1-base lib/mapp.h)
     # a USB stick or card reader as the card (Setup's CARD; fm1-base usb_drive, felucca-bsp's mass-storage host): the
     # port a host while it is chosen. LOOM_USB_DRIVE=0: a build without it
     if os.environ.get("LOOM_USB_DRIVE", "1") != "0":
