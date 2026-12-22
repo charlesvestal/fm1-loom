@@ -46,6 +46,37 @@ static const char *PIANO =
 
 int main(void)
 {
+    /* Keep signed tune and transpose independent across inherited scopes.
+     * After a long line, a short filter must not pick up a stale pole count. */
+    run("/samples/scoped.sfz",
+        "<global> tune=-30\n"
+        "<master> transpose=1\n"
+        "<group> tune=-10\n"
+        "<region> transpose=2 sample=a.wav\n"
+        "<region> sample=b.wav\n"
+        "<group> tune=-30\n"
+        "<region> transpose=1 sample=c.wav\n"
+        "<region> transpose=-1 tune=20 sample=d.wav\n"
+        "<region> pitch=20 transpose=-1 sample=e.wav\n"
+        "<region> transpose=2 tune=-15 transpose=1 sample=f.wav\n"
+        "<group> sample=k.wav fil_type=hpf_2p\n"
+        "<region>\n"
+        "// 44444444444444444444\n"
+        "fil_type=lpf\n"
+        "<region> fil_type=lpf_1p\n"
+        "<region> fil_type=lpf_2p\n"
+        "<region> fil_type=lpf_4p\n"
+        "<region> fil_type=lpf_6p\n"
+        "<region> fil_type=hpf_4p\n"
+        "<region> fil_type=bpf_2p\n"
+        "<region> fil_type=\n", 3);
+    CHECK(ng == 14);
+    CHECK(got[0].cents == 190 && got[1].cents == 90 && got[2].cents == 70);
+    CHECK(got[3].cents == -80 && got[4].cents == -80 && got[5].cents == 85);
+    CHECK(got[6].fil == SFZ_FIL_LP12 && got[7].fil == SFZ_FIL_LP12 && got[8].fil == SFZ_FIL_LP12);
+    CHECK(got[9].fil == SFZ_FIL_LP24 && got[10].fil == SFZ_FIL_LP24);
+    CHECK(got[11].fil == SFZ_FIL_HP && got[12].fil == SFZ_FIL_BP && got[13].fil == SFZ_FIL_HP);
+
     CHECK(sfz_note("c4") == 60);
     CHECK(sfz_note("C#4") == 61);
     CHECK(sfz_note("db4") == 61);

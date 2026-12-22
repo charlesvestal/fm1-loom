@@ -45,7 +45,7 @@ const szI8 = (x) => (x << 24) >> 24;
 
 function szDefaults() {
   return { lokey: 0, hikey: 127, lovel: 1, hivel: 127, root: 60, loop: 0, trigger: 0, seq_len: 1, seq_pos: 1, sw: -1,
-           cents: 0, volume: 0, offset: 0, ls: SFZ_NO_LOOP, le: SFZ_NO_LOOP, amp_a: -1, amp_d: -1, amp_s: -1,
+           cents: 0, transpose: 0, volume: 0, offset: 0, ls: SFZ_NO_LOOP, le: SFZ_NO_LOOP, amp_a: -1, amp_d: -1, amp_s: -1,
            amp_r: -1, veltrack: 100, amp: 100, cc1_amp: 0, cc1_pitch: 0, cc1_cut: 0, fil: 0, cutoff: -1, res: 0,
            fil_keytrack: 0, fil_a: -1, fil_d: -1, fil_s: -1, fil_r: -1, fil_depth: 0, plfo_hz: 0, plfo_depth: 0,
            plfo_delay: 0, alfo_hz: 0, alfo_depth: 0, flfo_hz: 0, flfo_depth: 0, pan: 0 };
@@ -74,7 +74,9 @@ export function readSfz(text, path) {
       }
       i++;
     }
-    p.regions.push({ ...p.sc[3], path: out });
+    const { transpose, ...region } = p.sc[3];
+    region.cents = szI16(region.cents + 100 * transpose);
+    p.regions.push({ ...region, path: out });
   };
   const header = (h) => {
     if (p.level === 3) emit();
@@ -140,8 +142,8 @@ export function readSfz(text, path) {
       case "pitch_keycenter": r.root = szKey(v, r.root); break;
       case "lovel": r.lovel = szVel(v); break;
       case "hivel": r.hivel = szVel(v); break;
-      case "tune": case "pitch": r.cents = szI16(r.cents - (r.cents % 100) + Math.trunc(szNum(v))); break;
-      case "transpose": r.cents = szI16((r.cents % 100) + Math.trunc(szNum(v)) * 100); break;
+      case "tune": case "pitch": r.cents = szI16(Math.trunc(szNum(v))); break;
+      case "transpose": r.transpose = szI16(Math.trunc(szNum(v))); break;
       case "volume": r.volume = szNum(v); break;
       case "offset": r.offset = szU32(v); break;
       case "loop_start": case "loopstart": r.ls = szU32(v); break;

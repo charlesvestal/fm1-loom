@@ -130,6 +130,8 @@ static void sz_emit(sfz_t *p)
         }
         i++;
     }
+    /* Each child scope can replace either signed component independently. */
+    p->sc[3].cents = (int16_t)(p->sc[3].cents + 100 * p->sc[3].transpose);
     p->regions++;
     if (p->cb)
         p->cb(p->u, &p->sc[3], p->out);
@@ -263,9 +265,9 @@ static void sz_opcode(sfz_t *p, const char *k, uint32_t kn, const char *v)
     else if (sz_eq(k, kn, "hivel"))
         r->hivel = sz_vel(v);
     else if (sz_eq(k, kn, "tune") || sz_eq(k, kn, "pitch"))
-        r->cents = (int16_t)(r->cents - (r->cents % 100) + (int)sz_num(v));   /* (transpose's hundreds kept) */
+        r->cents = (int16_t)(int)sz_num(v);
     else if (sz_eq(k, kn, "transpose"))
-        r->cents = (int16_t)((r->cents % 100) + (int)sz_num(v) * 100);
+        r->transpose = (int16_t)(int)sz_num(v);
     else if (sz_eq(k, kn, "volume"))
         r->volume = sz_num(v);
     else if (sz_eq(k, kn, "offset"))
@@ -301,7 +303,7 @@ static void sz_opcode(sfz_t *p, const char *k, uint32_t kn, const char *v)
         r->amp_r = sz_num(v);
     else if (sz_eq(k, kn, "fil_type") || sz_eq(k, kn, "filtype")) {
         const char c0 = v[0] | 32;
-        const int poles = (v[4] >= '1' && v[4] <= '6') ? v[4] - '0' : 2;
+        const int poles = (sz_len(v) > 4 && v[4] >= '1' && v[4] <= '6') ? v[4] - '0' : 2;
         r->fil = c0 == 'l' ? (poles >= 4 ? SFZ_FIL_LP24 : SFZ_FIL_LP12) : c0 == 'h' ? SFZ_FIL_HP
                : c0 == 'b' ? SFZ_FIL_BP : r->fil;
     } else if (sz_eq(k, kn, "cutoff"))

@@ -256,6 +256,7 @@ static void ms_on_region(void *u, const sfz_region_t *g, const char *path)
     rec.r.loop = g->loop;
     rec.r.vol = (int8_t)(g->volume < -60.0f ? -60 : g->volume > 12.0f ? 12 : (int)g->volume);
     rec.r.cents = g->cents;
+    /* The card index stores a 16-bit offset. Larger offsets start at frame zero. */
     rec.r.offs = (uint16_t)(g->offset > 65535u ? 0u : g->offset);
     rec.r.seq_len = (uint8_t)(g->seq_len ? g->seq_len : 1u);
     rec.r.seq_pos = (uint8_t)(g->seq_pos ? g->seq_pos : 1u);
@@ -696,10 +697,9 @@ int ms_take(uint32_t i, int trk)
 /* the knob's place for value v: 0 none, then the list from 1 (an instrument not in the list: none) */
 uint32_t ms_pos(int v)
 {
-    char path[MS_PATH], at[MS_PATH];
+    char path[MS_PATH];
     if (ms_inst_path(v, path))
         return 0;
-    (void)at;
     if (memcmp(path, CS_SAMPLES "/", sizeof CS_SAMPLES))
         return 0;
     const int i = cls_find(path + sizeof CS_SAMPLES);   /* (a search of the sorted list, not a walk through it) */

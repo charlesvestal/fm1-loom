@@ -28,7 +28,7 @@ typedef struct {
     uint8_t trigger;                       /* SFZ_TRIG_* */
     uint8_t seq_len, seq_pos;              /* round robin: 1, 1 when not said */
     int8_t sw_last;                        /* its keyswitch, -1 none */
-    int16_t cents;                         /* tune + transpose * 100 */
+    int16_t cents;                         /* tune while parsing, tune + transpose * 100 at callback */
     float volume;                          /* dB */
     uint32_t offset;                       /* frames into the sample it starts */
     uint32_t ls, le;                       /* loop_start, loop_end (inclusive, as SFZ says), SFZ_NO_LOOP: the file's */
@@ -37,6 +37,7 @@ typedef struct {
     float amp;                             /* amplitude, % (100 by default) */
     float cc1_amp, cc1_pitch, cc1_cut;     /* amplitude_oncc1 (%), pitch_oncc1 (cents), cutoff_oncc1 (cents) */
     uint8_t fil;                           /* fil_type (SFZ_FIL_*) */
+    int16_t transpose;                     /* semitones, in the padding before cutoff */
     float cutoff, res, fil_keytrack;       /* Hz (-1: none said), dB, cents a key */
     float fil_a, fil_d, fil_s, fil_r, fil_depth;   /* fileg_attack, _decay (s), _sustain (%), _release (s), _depth
                                            * (cents); -1: not said (depth 0) */

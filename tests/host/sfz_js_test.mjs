@@ -10,6 +10,28 @@ import { readSfz } from "../../app/web/card_samples/sfz.js";
 
 const dump = process.argv[2];
 const CASES = {
+  "signed-and-short.sfz": `<global> tune=-30
+<master> transpose=1
+<group> tune=-10
+<region> transpose=2 sample=a.wav
+<region> sample=b.wav
+<group> tune=-30
+<region> transpose=1 sample=c.wav
+<region> transpose=-1 tune=20 sample=d.wav
+<region> pitch=20 transpose=-1 sample=e.wav
+<region> transpose=2 tune=-15 transpose=1 sample=f.wav
+<group> sample=k.wav fil_type=hpf_2p
+<region>
+// 44444444444444444444
+fil_type=lpf
+<region> fil_type=lpf_1p
+<region> fil_type=lpf_2p
+<region> fil_type=lpf_4p
+<region> fil_type=lpf_6p
+<region> fil_type=hpf_4p
+<region> fil_type=bpf_2p
+<region> fil_type=
+`,
   "scopes.sfz": `// a test\r\n<control> default_path=s\\\n<global> ampeg_release=0.3 volume=-3\n<master> transpose=1\n` +
     `<group> lovel=1 hivel=64 tune=-7\n<region> sample=lo.wav lokey=c3 hikey=68 pitch_keycenter=a3\n` +
     `<region> sample=../x/./hi.wav lokey=69 hikey=127 key=f#5 tune=12\n<group> lovel=65 hivel=127 /* a block\n comment */\n` +
