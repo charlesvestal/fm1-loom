@@ -3,27 +3,14 @@
 // standard LOOM-8 is running, its sample bank is read and, if it holds samples, the user is asked whether to copy them
 // to the card. After: once the card build answers, LOOM-8's own sounds (the site's firmware/factory/, made by
 // tools/factory_files.py) go to the card's /FM1/FM-1_16/FACTORY when missing or different, then the user's samples
-// (app/web/card_migrate.js); with no m-card in the FM-1, to a USB drive on this computer instead (fm1files.js
+// (app/web/card_migrate.js), and the Sampler (sampler_app.js); with no m-card in the FM-1, to a USB drive on this computer instead (fm1files.js
 // DriveFiles). tools/make_pages.py inlines app/web/samples/loom_samples.js, base/web/fm1files.js (in a
 // function of its own), app/web/card_migrate.js and this into one expression: ({ before, after }).
 
 const FACTORY_URL = "../../firmware/factory/";
+const SAMPLER_URL = "../../firmware/sampler/";
 const FACTORY_CARD = "/FM1/FM-1_16/FACTORY";
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function fetchFactoryFiles() {
-  const r = await fetch(FACTORY_URL + "index.json");
-  if (!r.ok) throw new Error(`Couldn't fetch LOOM-8's sounds (HTTP ${r.status}).`);
-  const out = [];
-  for (const f of await r.json()) {
-    const w = await fetch(FACTORY_URL + encodeURIComponent(f.name));
-    if (!w.ok) throw new Error(`Couldn't fetch ${f.name} (HTTP ${w.status}).`);
-    const data = new Uint8Array(await w.arrayBuffer());
-    if (data.length !== f.size || crc32(data) !== f.crc) throw new Error(`${f.name} arrived damaged. Try again.`);
-    out.push({ name: f.name, data });
-  }
-  return out;
-}
 
 async function before(midi, ui) {
   const already = await findCard(midi, () => true, 500);   // (the card build running: nothing to copy from it)
@@ -61,11 +48,20 @@ async function before(midi, ui) {
 }
 
 // LOOM-8's sounds, then the user's samples (state.img), to a card: the m-card through the FM-1 (CardFiles) or a drive on
-// this computer (DriveFiles) -> how many of the user's samples were copied
+// this computer (DriveFiles); to the m-card the Sampler too, which starts from there alone -> how many of the user's samples were copied
 async function fill(card, state, ui) {
-  const files = await fetchFactoryFiles();
+  const files = await fetchFiles(FACTORY_URL, "LOOM-8's sounds");
   ui.say("Copying LOOM-8's sounds to the card…");
   await card.sync(files, FACTORY_CARD, (name, i, n) => ui.progress((i / n) * 100));
+  if (card instanceof CardFiles) {
+    ui.say("Copying the Sampler to the card…");
+    try {
+      await addSampler(card, SAMPLER_URL, (name, i, n) => ui.progress((i / n) * 100));
+    } catch (e) {                                  // (LOOM-8 plays without it: the card samples page adds it)
+      if (e instanceof CardError && e.status === 1) throw e;
+      ui.log(`The Sampler wasn't copied: ${e.message || e}`);
+    }
+  }
   let copied = 0;
   if (state && state.img) {
     ui.say("Copying your samples to the card…");

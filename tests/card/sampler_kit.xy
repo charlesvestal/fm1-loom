@@ -6,10 +6,7 @@ wait 300
 fmkdir /MBOOT/APPS/SAMPLER
 fput tests/card/sampler.xy /MBOOT/APPS/SAMPLER/BOOT.APP
 wait 1600
-cardload 1 /samples/pad.wav
-wait 300
 param 1 d11.model 10
-param 1 d11.k1 17
 expect trk 1
 tap EDIT
 wait 200
@@ -17,7 +14,11 @@ key b10 down
 wait 100
 key b10 up
 wait 300
-expect cardval 1 d11.k1 pad
+# (picked on its knob: the project's table has it, which brings it back after the restart)
+spin K1 1
+wait 2500
+expect cardval 1 d11.k1 Kick_000
+expect cardtab 0 /samples/Drums/Kick_000.WAV
 shot kit_before.png
 tap SEL
 wait 300

@@ -273,8 +273,8 @@ def web_tables():
 def files_js():
     """fm1-base's web/fm1files.js in a function of its own (its names kept from the pages' others) -> its exports"""
     body = strip_module((SRC / "base" / "web" / "fm1files.js").read_text(encoding="utf-8"))
-    return ("const { CardFiles, CardError, PortLink, findCard, DriveFiles, chooseDrive } = (() => {\n" + body +
-            "\nreturn { CardFiles, CardError, PortLink, findCard, DriveFiles, chooseDrive };\n})();\n")
+    return ("const { CardFiles, CardError, PortLink, findCard, DriveFiles, chooseDrive, cfCrc32 } = (() => {\n" + body +
+            "\nreturn { CardFiles, CardError, PortLink, findCard, DriveFiles, chooseDrive, cfCrc32 };\n})();\n")
 
 
 def card_page_lib():
@@ -283,6 +283,7 @@ def card_page_lib():
     return (base_site.ports_js() + "\n" + files_js() + "\n" +
             "".join(strip_module((SRC / "app" / "web" / "card_samples" / f).read_text(encoding="utf-8")) + "\n"
                     for f in ("csp.js", "sfz.js", "sf2.js", "instrument.js")) +
+            (SRC / "app" / "web" / "sampler_app.js").read_text(encoding="utf-8") +
             "\nconst DD4_LUT = null;\n")                 # (the old format's table: the packer needs none now)
 
 
@@ -290,7 +291,7 @@ def card_js(*parts):
     """the card build's page code: app/web/samples/loom_samples.js, fm1files.js, app/web/card_migrate.js, then parts"""
     return (strip_module((SRC / "app" / "web" / "samples" / "loom_samples.js").read_text(encoding="utf-8")) + "\n" +
             files_js() + strip_module((SRC / "app" / "web" / "card_migrate.js").read_text(encoding="utf-8")) + "\n" +
-            "\n".join((SRC / "app" / "web" / q).read_text(encoding="utf-8") for q in parts))
+            "\n".join((SRC / "app" / "web" / q).read_text(encoding="utf-8") for q in ("sampler_app.js", *parts)))
 
 
 def factory_files(out):
@@ -310,6 +311,19 @@ def factory_files(out):
     for name, b in ff.cymbals():                 # (the 909 cymbals, packed: app/lcard.c LC_909)
         (d / name).write_bytes(b)
         index.append({"name": name, "size": len(b), "crc": zlib.crc32(b)})
+    (d / "index.json").write_text(json.dumps(index), encoding="utf-8")
+
+
+def sampler_files(out):
+    """The Sampler (app/sampler) in firmware/sampler/ with index.json, as factory_files"""
+    import zlib
+    d = out / "firmware" / "sampler"
+    d.mkdir(parents=True)
+    index = []
+    for f in sorted((SRC / "app" / "sampler").iterdir()):
+        b = f.read_bytes()
+        (d / f.name).write_bytes(b)
+        index.append({"name": f.name, "size": len(b), "crc": zlib.crc32(b)})
     (d / "index.json").write_text(json.dumps(index), encoding="utf-8")
 
 
@@ -363,6 +377,7 @@ def card_install(card, version, out, page, lib, boot, boot_name):
     (out / "install" / "card" / "index.html").write_text(
         page.replace("/*LIB*/", lib).replace("/*META*/", meta).replace("/*APP*/", app_js), encoding="utf-8")
     factory_files(out)
+    sampler_files(out)
     return name
 
 

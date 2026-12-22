@@ -6052,12 +6052,14 @@ static void do_load_proj(void)
     ui.dirty = 0;
 }
 #if FM1B_MAPPS
-/* RECORD SAMPLE: the sampler m-app (m-apps' apps/sampler, /MBOOT/APPS/SAMPLER on the m-card) opened for a sample knob,
- * and what it saved put there (fm1-base lib/mapp.h). The project is saved, the FM-1 restarts into the sampler and back;
+/* RECORD SAMPLE: the Sampler (app/sampler: m-apps' apps/sampler, a pre-release that m-apps' own takes the place of) opened for
+ * a sample knob in this project's colors, and what it saved put there (fm1-base lib/mapp.h). The project is kept on the
+ * card (project_leave), the FM-1 restarts into the Sampler and back;
  * where the sample goes is in the URL it gives back: loom8://sample?track=7&sound=0&knob=65&engine=10 (sound: a kit's
  * drum; knob: the parameter, by its number in this build; engine: the track's then, checked). The file is in the list by
  * then, and taken as the browser takes one (fb_enter), once nothing else loads */
 static struct { uint8_t on, trk; uint16_t p, pos; } sback;
+static const char SAMPLER_APP[] = "SAMPLER";
 static const char SAMPLER_URL[] = "loom8://sample?track=";
 static uint32_t url_num(const char *s, const char *name)   /* "name=N" in s: N (0: none) */
 {
@@ -6073,37 +6075,45 @@ static uint32_t url_num(const char *s, const char *name)   /* "name=N" in s: N (
     }
     return 0;
 }
+static char *hex4_s(uint32_t v, char *e)
+{
+    for (int k = 12; k >= 0; k -= 4)
+        *e++ = "0123456789abcdef"[v >> k & 15u];
+    *e++ = ' ';
+    return e;
+}
 static void sampler_open(void)
 {
-    char url[MAPP_BACK], what[32], *e;
+    char url[MAPP_BACK], tag[8], look[9 * 5], *e;
     const int trk = sel_trk(), p = tp_page_param(P_ENGINE, 0, trk);
-    int slot = proj_slot;
     if (p < 0 || is_aux(trk))
         return;
     engine_transport(0);
     engine_panic();
-    if (slot >= NPROJ)                             /* (a project not in a slot: the first free one, as a new one) */
-        for (slot = 0; slot < NPROJ && (project_exists(slot) || project_away(slot)); slot++)
-            ;
-    if (slot >= NPROJ) {
+    if (project_leave(ui.dirty)) {                 /* (the project as it is, back after the restart: project.c) */
         say_not_saved();
         return;
     }
-    if ((ui.dirty || proj_slot >= NPROJ) && save_project(slot) != 0)
-        return;
-    project_touch(slot);                           /* (the one that opens after the restart) */
     e = s_cat(num_s((uint32_t)trk + 1u, s_cat(url, SAMPLER_URL)), "&sound=");
     e = s_cat(num_s(is_drum(trk) ? ui.dsound % DL_NSOUND : 0u, e), "&knob=");
     e = s_cat(num_s((uint32_t)p, e), "&engine=");
     num_s(proj.trk[trk].par[TP_ENGINE], e);
-    e = s_cat(num_s((uint32_t)trk + 1u, s_cat(what, "Track ")), ", ");
-    s_cat(e, is_drum(trk) ? DL_SOUND_NAME[ui.dsound % DL_NSOUND] : EG_NAME[proj.trk[trk].par[TP_ENGINE] % NENGINE]);
-    if (mapp_call("SAMPLER", APP_NAME, what, url) < 0)
+    num_s((uint32_t)trk + 1u, s_cat(tag, "T"));
+    const uint16_t colours[9] = {K_BG, K_PANEL, K_PANEL2, K_LINE, K_FAINT, K_DIM, K_TEXT, K_REC, trk_ink(trk)};
+    e = look;                                      /* (the sampler in this project's theme: base/docs/MAPPS.md) */
+    for (int k = 0; k < 9; k++)
+        e = hex4_s(colours[k], e);
+    e[-1] = 0;
+    const mapp_call_t call = {.from = APP_NAME, .tag = tag, .page = "EDIT", .look = look, .back = url,
+        .what = is_drum(trk) ? DL_SOUND_NAME[ui.dsound % DL_NSOUND] : EG_NAME[proj.trk[trk].par[TP_ENGINE] % NENGINE]};
+    if (mapp_call(SAMPLER_APP, &call) < 0) {
+        project_away_drop();
         say_no_bb(S_NO_SAMPLER, S_PUT_THE_SAMPLER_ON_THE_CARD);
+    }
 }
 static void act_rec_sample(void)
 {
-    if (plat_sd_state() != 1 || !mapp_there("SAMPLER"))
+    if (plat_sd_state() != 1 || !mapp_there(SAMPLER_APP))
         say_no_bb(plat_sd_state() != 1 ? S_NO_CARD : S_NO_SAMPLER,
                   plat_sd_state() != 1 ? S_PUT_THE_M_CARD_IN : S_PUT_THE_SAMPLER_ON_THE_CARD);
 #if FM1B_USB_DRIVE
@@ -6112,8 +6122,8 @@ static void act_rec_sample(void)
 #endif
     else if (cse_loading(-1))
         say_no_bb(S_WAIT, S_A_SAMPLE_IS_LOADING);
-    else if (ui.dirty && (proj.rsv[2] & AUTOSAVE_OFF))
-        ask_b(S_SAVE_AND_OPEN_THE_SAMPLER, sampler_open);
+    else if (seq.rec || seq.rec_wait)
+        say_no_bb(S_STOP_RECORDING, S_TO_SAVE);
     else {
         lst.open = 0;
         sampler_open();
@@ -6122,7 +6132,7 @@ static void act_rec_sample(void)
 static void sampler_back(void)                     /* at the start, the card read: the sampler's answer, if there is one */
 {
     mapp_reply_t r;
-    const int got = plat_sd_state() == 1 ? mapp_reply(&r) : MAPP_NONE;
+    const int got = plat_sd_state() == 1 ? mapp_reply(SAMPLER_APP, &r) : MAPP_NONE;
     if (got == MAPP_NONE)
         return;
     const uint32_t trk = url_num(r.back, "track=") - 1u, p = url_num(r.back, "knob="), k = url_num(r.back, "sound=");

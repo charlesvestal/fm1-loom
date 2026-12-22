@@ -45,6 +45,7 @@ import make_pages as m
 page = Path("app/web/card_samples/index.html").read_text(encoding="utf-8")
 lib = m.card_page_lib()
 Path("build/card_samples_page/samples/card/index.html").write_text(m.dress(page.replace("/*LIB*/", lib), "samples/card/"), encoding="utf-8")
+m.sampler_files(Path("build/card_samples_page"))
 `], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
 const IMG = join(OUT, "card.img");
 writeFileSync(IMG, Buffer.alloc(0));
@@ -278,6 +279,21 @@ await page.waitForFunction(() => /^Connected\. \/samples holds/.test(document.qu
 pump = false;
 await run(1500);
 check("the multi engine lists it", /mslist: 1 files/.test(await expect("mslist 1")), said);
+
+// Add the Sampler: its folder on the card, and again: there already
+pump = true;
+(async () => { while (pump) await run(5); })();
+await page.locator("#addsampler").click();
+await page.waitForFunction(() => /The Sampler is on the card/.test(document.querySelector("#status").textContent), null, { timeout: 60000 });
+await page.locator("#addsampler").click();
+await page.waitForFunction(() => /The Sampler is already on the card/.test(document.querySelector("#status").textContent), null, { timeout: 60000 });
+pump = false;
+await run(50);
+{
+  const smp = join(OUT, "sampler.app");
+  execFileSync("mcopy", ["-n", "-i", IMG, "::/MBOOT/APPS/SAMPLER/BOOT.APP", smp]);
+  check("Add the Sampler: on the card as it is on the site", readFileSync(smp).equals(readFileSync(join(OUT, "firmware/sampler/BOOT.APP"))));
+}
 
 // the card's drive (the browser's own storage standing in for the m-card in drive mode): a folder copied there, the
 // long file packed, the short one a WAV, in samples/

@@ -824,7 +824,6 @@ STRS_CARD = [
     ('S_PUT_THE_SAMPLER_ON_THE_CARD', 'add it to the card'),
     ('S_IT_DIDN_T_START', "it didn't start"),
     ('S_SAMPLER', 'SAMPLER'),
-    ('S_SAVE_AND_OPEN_THE_SAMPLER', 'SAVE AND OPEN THE SAMPLER?'),
     ('S_WAIT', 'WAIT'),
     ('S_A_SAMPLE_IS_LOADING', 'a sample is loading'),
     ('S_SET_CARD_TO_M_CARD', 'set CARD to m-card'),

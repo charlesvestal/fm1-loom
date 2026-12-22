@@ -1351,6 +1351,14 @@ int project_load(int slot)
 static void count_next(void);                         /* (below: the save count) */
 /* 0 = saved and verified; -1 = the settings failed; -7 = the patterns do not fit (nothing written) */
 static int project_write(int slot);
+static void project_live(void)                    /* the sequencer's live values into proj */
+{
+    proj.tempo_x10 = (uint16_t)(seq_tempo(&seq) * 10.0f + 0.5f);
+    proj.clock = seq.clock;
+    proj.send_notes = seq.send_notes;
+    proj.metronome = seq.metronome;
+    proj.scene = seq.scene;
+}
 int project_save(int slot)
 {
     uint32_t i;
@@ -1366,11 +1374,7 @@ int project_save(int slot)
     }
     proj_slot = (uint8_t)slot;
     slot_objects(slot);
-    proj.tempo_x10 = (uint16_t)(seq_tempo(&seq) * 10.0f + 0.5f);
-    proj.clock = seq.clock;
-    proj.send_notes = seq.send_notes;
-    proj.metronome = seq.metronome;
-    proj.scene = seq.scene;
+    project_live();
 #if LOOM_CARD
     const int rc = project_write(slot);
     if (rc == 0) {
@@ -1488,6 +1492,81 @@ int project_touch(int slot)                       /* (only the settings change: 
 #endif
     return 0;
 }
+
+#if FM1B_MAPPS
+/* the open project kept on the card while an m-app runs in the firmware's place (ui.c sampler_open), and back at the
+ * next start as it was, unsaved changes and all: proj and pats as they are in RAM, and which files its samples are (the
+ * tables of a slot past the last). No slot is written. The save count says whether it is stale: something saved since
+ * (a start with the card out) is newer */
+#define AWAY_FILE LP_DIR "/AWAY"
+typedef struct { uint32_t magic, set, pat, count, crc_set, crc_pat; uint8_t slot, dirty, format, z; } away_t;
+#define AWAY_MAGIC 0x59415741u                    /* "AWAY" */
+static int away_same(FIL *f, const uint8_t *p, uint32_t n)   /* the file's next n bytes are p's */
+{
+    UINT got;
+    while (n) {
+        const uint32_t m = n < PLAT_STORE_MAX ? n : PLAT_STORE_MAX;
+        if (f_read(f, io_buf, m, &got) != FR_OK || got != m || memcmp(io_buf, p, m))
+            return 0;
+        p += m, n -= m;
+    }
+    return 1;
+}
+void project_away_drop(void) { f_unlink(AWAY_FILE); }
+int project_leave(int dirty)                      /* 0 = kept, and read back */
+{
+    away_t h = {AWAY_MAGIC, sizeof proj, sizeof pats, count_max, 0, 0, proj_slot, (uint8_t)dirty, PROJ_FORMAT, 0};
+    FIL f;
+    UINT a = 0, b = 0, c = 0;
+    int ok;
+    project_live();
+    h.crc_set = crc32_of((const uint8_t *)&proj, sizeof proj);
+    h.crc_pat = crc32_of((const uint8_t *)&pats, sizeof pats);
+    if (!lp_card || f_open(&f, AWAY_FILE, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK)
+        return -1;
+    ok = f_write(&f, &h, sizeof h, &a) == FR_OK && f_write(&f, &proj, sizeof proj, &b) == FR_OK &&
+         f_write(&f, &pats, sizeof pats, &c) == FR_OK && a == sizeof h && b == sizeof proj && c == sizeof pats;
+    ok &= f_close(&f) == FR_OK;
+    if (ok && f_open(&f, AWAY_FILE, FA_READ) == FR_OK) {
+        ok = away_same(&f, (const uint8_t *)&h, sizeof h) && away_same(&f, (const uint8_t *)&proj, sizeof proj) &&
+             away_same(&f, (const uint8_t *)&pats, sizeof pats);
+        f_close(&f);
+    } else
+        ok = 0;
+    if (!ok) {
+        project_away_drop();
+        return -1;
+    }
+    lcard_saved(NPROJ);
+    return 0;
+}
+int project_return(void)                          /* at the start, the card read: -1 nothing kept; else dirty as it was */
+{
+    away_t h;
+    FIL f;
+    UINT n = 0;
+    int ok = -1;
+    if (!lp_card || f_open(&f, AWAY_FILE, FA_READ) != FR_OK)
+        return -1;
+    if (f_read(&f, &h, sizeof h, &n) == FR_OK && n == sizeof h && h.magic == AWAY_MAGIC && h.set == sizeof proj &&
+        h.pat == sizeof pats && h.format == PROJ_FORMAT && count_max <= h.count) {
+        ok = f_read(&f, &proj, sizeof proj, &n) == FR_OK && n == sizeof proj &&
+             crc32_of((const uint8_t *)&proj, sizeof proj) == h.crc_set &&
+             f_read(&f, &pats, sizeof pats, &n) == FR_OK && n == sizeof pats &&
+             crc32_of((const uint8_t *)&pats, sizeof pats) == h.crc_pat && settings_valid(&proj);
+        if (ok) {
+            proj_slot = h.slot;
+            count_max = h.count;
+            lcard_project(NPROJ);
+        } else
+            project_load(proj_slot);              /* (a bad file: as it was saved) */
+        project_apply();
+    }
+    f_close(&f);
+    project_away_drop();
+    return ok > 0 ? h.dirty : -1;
+}
+#endif
 
 #ifdef PLAT_HOST
 static uint32_t slot_reads;                           /* (the simulator's count: expect slot_reads) */

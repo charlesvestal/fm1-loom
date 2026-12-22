@@ -403,7 +403,14 @@ void app_ui_init(void)                              /* boot; again after an upda
 #elif LOOM_CARD
     card_up();
 #endif
+#if FM1B_MAPPS
+    const int was = project_return();               /* (back from an m-app: the project as it was left) */
     ui_init();
+    if (was >= 0)
+        ui.dirty = (uint8_t)was;
+#else
+    ui_init();
+#endif
 }
 #if LOOM_CARD
 /* every pass of the main loop: the voices' streams filled from the card, the most urgent first (card.c), a few reads

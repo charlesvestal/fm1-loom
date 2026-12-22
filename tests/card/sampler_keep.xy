@@ -1,0 +1,54 @@
+# RECORD SAMPLE with unsaved changes and AUTOSAVE off: the project comes back as it was left, still unsaved, and what
+# was saved is not written over (project.c project_leave, project_return). run.sh: the sampler left with nothing
+wait 300
+projnew
+wait 300
+fmkdir /MBOOT/APPS/SAMPLER
+fput tests/card/sampler.xy /MBOOT/APPS/SAMPLER/BOOT.APP
+wait 1600
+cardload 1 /samples/pad.wav
+wait 300
+spin ALGO 2
+param 3 0 7
+param 3 1 17
+tap GLO
+tap SEL
+wait 200
+row AUTOSAVE
+wait 100
+turn ALGO -1
+wait 200
+tap HOME
+wait 200
+param 3 3 40
+tap SAVE
+wait 4500
+expect dirty 0
+param 3 3 55
+# (a step by hand, so that it counts as a change; AUTOSAVE is off, so it stays one)
+tap SEQ
+tapkey w2
+wait 4000
+expect dirty 1
+expect par3.3 55
+tap EDIT
+wait 200
+tap SEL
+wait 300
+listgo record_sample
+wait 200
+tap SEL
+wait 3000
+expect restarts 1
+expect trk 3
+expect dirty 1
+expect par3.3 55
+expect cardval 3 1 pad
+wait 4500
+expect dirty 1
+shot sampler_keep.png
+# a restart without the sampler: the project as it was saved, the copy kept for the sampler gone
+reboot
+wait 3000
+expect dirty 0
+expect par3.3 40

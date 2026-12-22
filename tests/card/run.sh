@@ -105,12 +105,15 @@ grep -c "  ok" build/card/browse.txt | sed "s/^/browse.xy: /; s/$/ checks ok/"
 "$PY" tests/card/make_image.py build/gen/card.img
 FM1B_SD_IMAGE=build/gen/card.img FM1B_HOST_MAPP="saved /samples/hit.wav" app/build/host/loom-card_host tests/card/sampler.xy build/card \
     > build/card/sampler.txt 2>&1 || { cat build/card/sampler.txt; exit 1; }
-for end in "hit:saved /samples/hit.wav" "pad:nothing" "pad:"; do
+for end in "hit:saved /samples/hit.wav" "Kick_000:nothing" "Kick_000:"; do
     "$PY" tests/card/make_image.py build/gen/card.img
     { cat tests/card/sampler_kit.xy; echo "expect cardval 1 d11.k1 ${end%%:*}"; } > build/card/sampler_kit.xy
     FM1B_SD_IMAGE=build/gen/card.img FM1B_HOST_MAPP="${end#*:}" app/build/host/loom-card_host build/card/sampler_kit.xy build/card \
         >> build/card/sampler.txt 2>&1 || { cat build/card/sampler.txt; exit 1; }
 done
+"$PY" tests/card/make_image.py build/gen/card.img
+FM1B_SD_IMAGE=build/gen/card.img FM1B_HOST_MAPP="nothing" app/build/host/loom-card_host tests/card/sampler_keep.xy build/card \
+    >> build/card/sampler.txt 2>&1 || { cat build/card/sampler.txt; exit 1; }
 if grep -q FAIL build/card/sampler.txt; then grep FAIL build/card/sampler.txt; exit 1; fi
 grep -c "  ok" build/card/sampler.txt | sed "s/^/sampler.xy: /; s/$/ checks ok/"
 # AUDITION: the file a turn stops on heard from the card (tests/card/audition.xy)

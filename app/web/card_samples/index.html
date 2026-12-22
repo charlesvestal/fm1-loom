@@ -133,6 +133,11 @@
       <div class="bar" style="margin-top:12px"><button class="main" id="incopy">Copy the selected instruments</button>
         <button id="incancel">Cancel</button></div>
     </fieldset>
+    <h2 id="h-sampler">Sampler</h2>
+    <p class="small">RECORD SAMPLE in LOOM-8 SD records what a computer or a phone plays over USB. It needs the Sampler on
+      the m-card, and the installer puts it there. Add it here if LOOM-8 says NO SAMPLER. It doesn't start from a USB
+      drive.</p>
+    <div class="bar"><button id="addsampler">Add the Sampler</button></div>
     <div id="going">
       <progress id="progress" max="100" value="0" hidden aria-label="Copy progress"></progress>
       <p id="copying"></p>
@@ -261,6 +266,16 @@ async function show(path, quiet = false) {      // (quiet: a copy going, its pro
   const n = shown.filter((f) => !f.folder).length;
   if (!quiet) say(`Connected. ${path} holds ${n} sample${n === 1 ? "" : "s"}` + (rate ? `. The last copy ran at ${kb(rate)} a second.` : "."));
 }
+
+$("addsampler").onclick = () => run(async () => {
+  $("progress").hidden = false;
+  try {
+    say("Copying the Sampler to the card…");
+    const how = await addSampler(card, "../../firmware/sampler/", (name, i, n) => { $("progress").value = (i / n) * 100; });
+    say((how === "copied" ? "The Sampler is on the card." : how === "there" ? "The Sampler is already on the card."
+      : "The card has a newer Sampler, so it stays.") + (onDrive ? " Eject the card's drive when you're done." : ""));
+  } finally { $("progress").hidden = true; }
+});
 
 // everything inside the card's folder at: [{ path, folder }], a folder after what it holds (so each is empty when deleted)
 async function tree(at) {

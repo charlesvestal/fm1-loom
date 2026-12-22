@@ -1,0 +1,3 @@
+name=Sampler
+about=Record a phone or computer over USB
+version=0.2

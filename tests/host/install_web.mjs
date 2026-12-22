@@ -16,6 +16,7 @@
 //      216 KB over its three windows, the same one seen by 0.19), and a damaged one is an error
 //  10. LOOM-8 SD's installer (app/web/install_card.js, assembled by tools/make_pages.py card_js) from a standard LOOM-8:
 //      its probe for a card build is not answered, and its first step still ends in seconds (it waited a stat's 300 s)
+//  13. the Sampler onto the m-card, never over a newer one
 //  11. LOOM-8 SD installed on an FM-1 with no m-card: after offers a USB drive; "Choose the drive": LOOM-8's sounds
 //      go to the drive picked on the computer (base/tests/fake_drive.mjs), and it says to set USB PORT to host;
 //      "Not now": an error that names both ways
@@ -418,6 +419,31 @@ import make_pages; sys.stdout.write(make_pages.card_js("install_card.js"))`], { 
     !err && u3.asked.length === 1 && u3.asked[0].choices.join() === "mcard,drive" && /m-card/.test(u3.asked[0].body) &&
     tree2 === "FM1/FM-1_16/FACTORY/9hh.csp 700,FM1/FM-1_16/FACTORY/kick.wav 3000" && /CARD to USB drive/.test(u3.said.at(-1)));
   delete globalThis.showDirectoryPicker;
+  // 13. the Sampler onto the card (app/web/sampler_app.js): its folder made and filled; there already: nothing written;
+  // a newer one stays; one damaged on the way, or not on the site: nothing on the card
+  const { addSampler, SAMPLER_CARD, DriveFiles } = new Function(PORTS + "\n" + src + "\nreturn { addSampler, SAMPLER_CARD, DriveFiles };")();
+  const app = { "BOOT.APP": Uint8Array.from({ length: 5000 }, (_, i) => (i * 7) & 0xFF), "META.TXT": new TextEncoder().encode("name=Sampler\nversion=0.9\n") };
+  const site = (damaged) => async (url) => {
+    const n = url.split("/").pop();
+    if (n === "index.json") return { ok: true, json: async () => Object.entries(app).map(([name, d]) => ({ name, size: d.length, crc: L.crc32(d) })) };
+    const d = app[n].slice(); if (damaged) d[0] ^= 1;
+    return { ok: true, arrayBuffer: async () => d.buffer };
+  };
+  globalThis.fetch = site(false);
+  const root = new FakeDir("CARD"), smp = new DriveFiles(root), at = "MBOOT/APPS/SAMPLER/";
+  const first = await addSampler(smp, "x/"), again = await addSampler(smp, "x/"), t13 = root.tree().join();
+  check(`13. the Sampler copied, then there (${first}, ${again}: ${t13})`,
+    first === "copied" && again === "there" && t13 === `${at}BOOT.APP 5000,${at}META.TXT ${app["META.TXT"].length}`);
+  await smp.write(SAMPLER_CARD + "/META.TXT", new TextEncoder().encode("name=Sampler\nversion=0.10\n"));
+  await smp.write(SAMPLER_CARD + "/BOOT.APP", new Uint8Array(9));
+  check("13. a newer Sampler on the card (0.10 over 0.9) stays", await addSampler(smp, "x/") === "newer" && /BOOT.APP 9,/.test(root.tree().join()));
+  await smp.write(SAMPLER_CARD + "/META.TXT", new TextEncoder().encode("name=Sampler\nversion=0.8\n"));
+  check("13. an older one replaced", await addSampler(smp, "x/") === "copied" && root.tree().join() === t13);
+  globalThis.fetch = site(true);
+  const blank = new FakeDir("CARD");
+  err = null;
+  try { await addSampler(new DriveFiles(blank), "x/"); } catch (e) { err = e; }
+  check(`13. damaged on the way: an error, nothing on the card (${err && err.message})`, !!err && /damaged/.test(err.message) && !blank.tree().length);
   globalThis.fetch = was;
 }
 console.log(bad ? "INSTALL WEB FAILED" : "install web: the factory set added as the installer adds it");
