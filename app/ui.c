@@ -7074,10 +7074,13 @@ static void leds(void)
                 else if (fx >= 0 && !steps_page(ui.page))   /* (a key that throws: the glow) */
                     dim |= 1u << i;
             }
-            if (ui.px_mode)                      /* (white 16: both groups) */
-                k |= 1u << PXB_KEY;
-            else if (!steps_page(ui.page))
-                dim |= 1u << PXB_KEY;
+            if (!steps_page(ui.page)) {          /* (the top key: both groups; lit while held, blinking while tapped on;
+                                                  * on Steps it is step 16) */
+                if (ui.px_mode & PXB_HELD || (ui.px_mode && (plat_ms() / 250u & 1u)))
+                    k |= 1u << PXB_KEY;
+                else
+                    dim |= 1u << PXB_KEY;
+            }
         }
     }
     loom_lights(b, k, proj.lights == 1, (dim | mid) & ~k, rec);
