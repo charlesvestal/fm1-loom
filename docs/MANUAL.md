@@ -236,8 +236,9 @@ ping-pong  1 2 3 4 3 2 1 2 3 4 3 2
 random     3 1 4 4 2 1 3 2 4 1 1 3
 ```
 
-Press **SEL** for what you can do to the pattern.
+Press **SEL** for step entry and pattern actions.
 
+- **VELOCITY** sets how new steps get their velocity. **Played** uses MIDI strike velocity (the first note of a chord), or 100 for the FM-1's keys. **Fixed** uses **FIXED VEL** (1–127) regardless of the strike. These choices are saved with the project and do not affect live recording.
 - COPY TO EMPTY is the quickest way to make a variation. It copies the pattern to the track's first empty one and switches to it.
 - COPY PATTERN and PASTE take it to another pattern or track. A kit's steps only paste onto a kit.
 - DOUBLE PATTERN repeats the pattern, so you can change the second half.

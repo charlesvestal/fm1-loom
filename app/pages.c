@@ -362,7 +362,7 @@ static struct {
                                                       * (bar_cut: that bar as shown, 0xFF none): ui.c track_select */
     uint8_t dsound;                                  /* a drum track: the key shown 0..10 */
     int8_t oct;                                      /* the keys' octave -4..4 */
-    uint8_t rem[SN], nrem;                           /* the remembered notes (the last keys held together) */
+    uint8_t rem[SN], nrem, rem_vel;                           /* the remembered notes (the last keys held together) */
     uint8_t rem_fx;                                  /* PUNCH: the remembered effect + 1 */
     uint8_t chord[8], nchord;                        /* the keys held together now (notes) */
     uint16_t held;                                   /* Steps: the white keys down as steps (bit = cell) */
@@ -465,7 +465,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_DU
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
        A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, A_RISE, A_TAIL, A_DEL_BAR, A_CLEAR_STEP,
-       A_AUDITION, A_METER, A_CLEAR_SOUND, A_KNOTE, A_SYNC,
+       A_AUDITION, A_METER, A_CLEAR_SOUND, A_KNOTE, A_SYNC, A_ENTRY_VEL, A_FIXED_VEL,
 #if FM1B_USB_DRIVE
        A_CARD,                                      /* (LOOM-8 SD: CARD, with USB PORT host) */
 #endif
@@ -499,7 +499,7 @@ static int pick_sets(int a)
     PS_BIT(A_AUDITION, w) | PS_BIT(A_SLOT_X1, w) | PS_BIT(A_SLOT_X2, w) | PS_BIT(A_SLOT_X3, w) | \
     PS_BIT(A_SLOT_X4, w) | PS_BIT(A_ME_TGT1, w) | PS_BIT(A_ME_SUS1, w) | PS_BIT(A_ME_LOOP1, w) | \
     PS_BIT(A_ME_TGT2, w) | PS_BIT(A_ME_SUS2, w) | PS_BIT(A_ME_LOOP2, w) | PS_BIT(A_KNOTE, w) | PS_BIT(A_SYNC, w) | \
-    PS_CARD(w))
+    PS_BIT(A_ENTRY_VEL, w) | PS_BIT(A_FIXED_VEL, w) | PS_CARD(w))
     static const uint32_t M[5] = {PS_WORD(0), PS_WORD(1), PS_WORD(2), PS_WORD(3), PS_WORD(4)};
 #undef PS_WORD
 #undef PS_CARD
@@ -4379,13 +4379,19 @@ static void list_paste(int ok, const char *what)   /* PASTE: whole or its locks 
     if (!ok)
         list_off();
 }
-/* Steps and Bar: the pattern's actions, then the bar's */
+/* Steps and Bar: step entry settings, then pattern and bar actions */
 static void list_steps(int trk)
 {
     static const uint8_t BA[3] = {A_CLEAR_BAR, A_DUP_BAR, A_DEL_BAR};
     static char bar_t[8];
     char v[16];
     int to = pat_first_empty(trk), paste = clip_ok && clip_kind != CK_STEP;   /* (a step pastes onto steps held) */
+    if (!is_aux(trk)) {
+        list_head("step entry");
+        list_pick(A_ENTRY_VEL, proj.entry_mode == ENTRY_FIXED ? "Fixed" : "Played");
+        s_num(v, "", proj.fixed_vel);
+        list_pick(A_FIXED_VEL, v);
+    }
     list_head("pattern");
     if (to >= 0)
         s_num(v, "P", (uint32_t)to + 1u);

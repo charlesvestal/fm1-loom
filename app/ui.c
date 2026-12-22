@@ -1130,6 +1130,30 @@ static void step_fresh_if_empty(step_t *st)      /* a step with no notes left fo
 }
 static void drum_len_put(int n);
 static void eu_put(int trk, int f, int v);
+static int step_val_put(int trk, int pt, unsigned param, int s, int v);
+static int entry_velocity(int trk, int played)
+{
+    return !is_aux(trk) && proj.entry_mode == ENTRY_FIXED ? proj.fixed_vel : played ? played : ENTRY_DEFAULT_VEL;
+}
+/* A lone hit sets the step's velocity. In a stack only the sound entered changes. */
+static void kit_entry_velocity(int trk, int s, int snd, int played)
+{
+    step_t *st = pstw(tpat(trk), s);
+    int vel = entry_velocity(trk, played);
+    if (__builtin_popcount(kit_mask(st)) == 1)
+        st->vel = (uint8_t)vel;
+    if (!step_val_put(trk, cur_pat(trk), LANE_VEL0 + (unsigned)snd, s, vel == st->vel ? LOCK_NONE : vel))
+        say_no_bb(S_NO_LANE_LEFT, S_CLEAR_LOCKS_FIRST);
+}
+static void kit_entry_toggle(int trk, int s, int snd)
+{
+    step_t *st = pstw(tpat(trk), s);
+    kit_toggle(st, snd + 1);
+    if (kit_has(st, snd + 1))
+        kit_entry_velocity(trk, s, snd, 0);
+    else
+        hit_sound_off(trk, cur_pat(trk), s, snd);
+}
 static void step_toggle(int i)
 {
     int trk = sel_trk(), s = step_shown(i);
@@ -1140,9 +1164,7 @@ static void step_toggle(int i)
     if (is_drum(trk)) {
         if (step_empty(st))                      /* (a step added back starts fresh: no length or comps of the one removed) */
             memset(st, 0, sizeof *st);
-        kit_toggle(st, ui.dsound + 1);
-        if (!kit_has(st, ui.dsound + 1))
-            hit_sound_off(trk, cur_pat(trk), s, ui.dsound % NDRUM);
+        kit_entry_toggle(trk, s, ui.dsound % NDRUM);
         step_fresh_if_empty(st);
         step_say(s, kit_has(st, ui.dsound + 1));
     } else if (step_empty(st)) {
@@ -1155,10 +1177,8 @@ static void step_toggle(int i)
             one = ui.rem_fx;
         } else if (pl_type(trk) == PL_RAND)
             one = ui.nrem ? ui.rem[0] : 60;      /* (a random slot's note only sets its register: the pitch is drawn) */
-        if (one)
-            step_set_notes(st, &one, 1, 100);
-        else
-            step_set_notes(st, ui.rem, ui.nrem ? ui.nrem : 1, 100);
+        step_set_notes(st, one ? &one : ui.rem, one || !ui.nrem ? 1 : ui.nrem,
+                       entry_velocity(trk, !is_aux(trk) ? ui.rem_vel : 0));
         step_say(s, 1);
     } else {
         memset(st, 0, sizeof *st);
@@ -1803,11 +1823,11 @@ static void step_rec_start(void)
 /* a key while step record is armed: the first of a chord replaces the cursor step (a drum track adds its sound),
  * the others held with it join the same step; v is what the step holds (a note, a sound, an effect + 1, a
  * segment + 1) */
-static void step_rec_key(int v)
+static void step_rec_key(int v, int played)
 {
     int trk = sel_trk();
     step_t *st;
-    if (!is_seqt(trk) || v <= 0 || v > 255)
+    if (!is_seqt(trk) || v <= 0 || v > (is_drum(trk) ? NDRUM : 255))
         return;
     if (ui.cursor >= tp_len(tpat(trk)))
         ui.cursor = 0;
@@ -1821,13 +1841,12 @@ static void step_rec_key(int v)
     undo_keep();
     if (!ui.srec_down && !is_drum(trk)) {
         memset(st, 0, sizeof *st);                    /* (the step's components and locks go with it: a new note) */
-        st->vel = 100;
+        st->vel = (uint8_t)entry_velocity(trk, played);
     }
     if (is_drum(trk)) {
         if (kit_add(st, v))                           /* (a sound new on the step: none of an old one's settings) */
             hit_sound_off(trk, cur_pat(trk), ui.cursor, v - 1);
-        if (!st->vel)
-            st->vel = 100;
+        kit_entry_velocity(trk, ui.cursor, v - 1, played);
     } else {
         int has = 0, k;
         for (k = 0; k < SN; k++)
@@ -1899,7 +1918,7 @@ static void step_rec_key_up(void)
  * is melodic tracks only) - on, even past the step's own release, until SEQ turns it off. A fresh group of keys
  * (none of this chord's still down) replaces the notes the steps held (not their length, tricks, nudge or
  * locks: this edits an existing step, unlike step record's brand-new one); held together, they all land on it */
-static void step_chord_key(int v)
+static void step_chord_key(int v, int played)
 {
     int trk = sel_trk();
     if (!is_seqt(trk) || is_drum(trk) || v <= 0 || v > 127)
@@ -1909,10 +1928,11 @@ static void step_chord_key(int v)
         if (ui.chord_held >> i & 1u) {
             step_t *st = chord_step(trk, i);
             int has = 0, k;
-            if (!ui.chord_down)
+            if (!ui.chord_down) {
+                if (played || (!is_aux(trk) && proj.entry_mode == ENTRY_FIXED) || step_empty(st) || !st->vel)
+                    st->vel = (uint8_t)entry_velocity(trk, played);
                 memset(st->note, 0, sizeof st->note);
-            if (!st->vel)
-                st->vel = 100;
+            }
             for (k = 0; k < SN; k++)
                 has |= st->note[k] == v;
             for (k = 0; !has && k < SN; k++)
@@ -1954,8 +1974,10 @@ static void chord_add(int note)
     if (ui.nchord < 8)
         ui.chord[ui.nchord++] = (uint8_t)note;
 }
-static void chord_remember(int note)   /* the key's note into the chord down, and the chord is what a step writes next */
+static void chord_remember(int note, int played)   /* remember the first strike for the next grid tap */
 {
+    if (!ui.nchord)
+        ui.rem_vel = (uint8_t)played;
     chord_add(note);
     for (int i = 0; i < SN && i < ui.nchord; i++)
         ui.rem[i] = ui.chord[i];
@@ -2198,9 +2220,9 @@ static void keyboard_down(int k)
         ui.kmode[k] = KM_BRAIN;
         ui.knote[k] = (uint8_t)key_note(k);
         engine_brain_key(key_note(k), 1);
-        chord_remember(key_note(k));
+        chord_remember(key_note(k), 0);
         if (srec)
-            step_rec_key(key_note(k));
+            step_rec_key(key_note(k), 0);
         return;
     }
     if (trk == AUX_WEAVE) {                      /* the WEAVE track: white keys 1-10 weave T1-T8, COND, THROW */
@@ -2212,7 +2234,7 @@ static void keyboard_down(int k)
         ui.kmode[k] = KM_PUNCH;
         punch_key(k, 1);
         if (srec && punch_of_key(k) >= 0)
-            step_rec_key(punch_of_key(k) + 1);
+            step_rec_key(punch_of_key(k) + 1, 0);
         return;
     }
     if (is_aux(trk))
@@ -2241,12 +2263,12 @@ static void keyboard_down(int k)
                     say("KEY", DL_SOUND_NAME[ui.dsound]);
             }
         } else if (!is_aux(sel_trk())) {
-            chord_remember(note);
+            chord_remember(note, 0);
             if (ui.page == P_EUC && eu_get(trk, EU_PULSES))   /* (Euclid's note: the key played on its page) */
                 eu_put(trk, EU_NOTE, note);
         }
         if (srec && !is_aux(sel_trk()))
-            step_rec_key(note);
+            step_rec_key(note, 0);
         else if (sl_page() && !lst.open && !(ui.btn >> B_SEQ & 1u)) {   /* Slices: its slice is selected (sl_tick) */
             ui.sl_keys |= 1u << k;
             ui.sl_new = (uint8_t)(k + 1);
@@ -2568,7 +2590,7 @@ static void key_down(int k)
             if (ui.chord_pool)
                 pool_toggle(trk, ui.chord_pat % NPATT, note % 12);
             else
-                step_chord_key(note);
+                step_chord_key(note, 0);
             return;
         }
         if (b >= 0 && is_drum(trk) && !ui.held && (ui.btn >> B_SEQ & 1u) && !ui.rec_armed && !seq.rec && !seq.rec_wait) {
@@ -2615,11 +2637,8 @@ static void key_down(int k)
             for (int i = 0; i < 16; i++)
                 if (ui.held >> i & 1u) {
                     step_t *st = pstw(tpat(trk), step_shown(i));
-                    if (kit_has(st, b + 1) != on) {
-                        kit_toggle(st, b + 1);
-                        if (!on)
-                            hit_sound_off(trk, cur_pat(trk), step_shown(i), b);
-                    }
+                    if (kit_has(st, b + 1) != on)
+                        kit_entry_toggle(trk, step_shown(i), b);
                 }
             ui.kmode[k] = KM_STEPSOUND;
             ui.held_used = 1;
@@ -4923,6 +4942,14 @@ static void list_change_do(int32_t e)
 #endif
     case A_COUNT_IN:
         proj.rsv[0] = (uint8_t)((proj.rsv[0] & 0xF0u) | (uint32_t)clampi(count_in() + d, 0, NCIN - 1));
+        mark_dirty();
+        break;
+    case A_ENTRY_VEL:
+        proj.entry_mode = d > 0 ? ENTRY_FIXED : ENTRY_PLAYED;
+        mark_dirty();
+        break;
+    case A_FIXED_VEL:
+        proj.fixed_vel = (uint8_t)clampi(proj.fixed_vel + e, 1, 127);
         mark_dirty();
         break;
     case A_SYNC:                                 /* (rsv[9]'s high four bits: SYNC_MS's index, 0 auto) */

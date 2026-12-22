@@ -156,8 +156,8 @@ static void cc_scene(int n)                   /* as a white key on Arrange: made
  * FM-1's keyboard does beside playing it (engine.c midi_in has played it, and queues it while eng_midi_trk is its
  * track):
  *  - step record (REC tapped while stopped, ui.c rec_tap): it writes the cursor step through step_rec_key /
- *    step_rec_key_up as the keys do: held together, a chord; the last release moves on; the first note's velocity the
- *    step's (the keys write 100); a kit's sounds on notes 36-46 (C1 up);
+ *    step_rec_key_up as the keys do: held together, a chord; the last release moves on. In Played, a chord uses
+ *    the first strike and a kit keeps each sound's strike (Fixed uses the project's value);
  *  - chord mode (a step held, SEQ tapped: ui.chordmode on Steps): it writes the chord onto the held steps
  *    (step_chord_key; with the pool picker, the pitch class);
  *  - else the notes a step writes: the notes down are what the next step tap writes (chord_add, ui.rem: what the
@@ -193,18 +193,16 @@ static void key_midi(int ch, int note, int on, int vel)
         if (ui.chord_pool)
             pool_toggle(trk, ui.chord_pat % NPATT, note % 12);
         else
-            step_chord_key(note);
+            step_chord_key(note, vel);
         return;
     }
     if (!is_drum(trk) && !(*m & MD_MEM)) {
         *m |= MD_MEM;
-        chord_remember(note);
+        chord_remember(note, vel);
     }
     if (srec && !(*m & MD_SREC)) {
         *m |= MD_SREC;
-        step_rec_key(note);
-        if (ui.srec_down == 1 && vel)              /* (the chord's first note: its velocity is the step's) */
-            pat_stw(&pats, tpat(trk), ui.cursor)->vel = (uint8_t)vel;
+        step_rec_key(note, vel);
     }
 }
 

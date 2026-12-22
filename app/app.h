@@ -342,12 +342,15 @@ typedef struct {
     uint8_t rsv[4];
 } trk_t;
 
+/* Non-printing mode values distinguish these bytes from a legacy project name. */
+enum { ENTRY_PLAYED = 1, ENTRY_FIXED, ENTRY_DEFAULT_VEL = 100 };
+
 /* the settings object: small, stored raw. The patterns (seq/pattern.h patterns_t, in the pool) are
  * an LZ stream across the slot's other objects */
 typedef struct {
     uint32_t magic, format;
-    char name[NAME_LEN];                /* (unused since projects lost their names: a project is its slot, "Proj 2";
-                                         * kept, so format 10's projects load) */
+    char name[NAME_LEN - 2];            /* legacy name; keep the stored header size and offsets */
+    uint8_t entry_mode, fixed_vel;      /* Steps > SEL: ENTRY_PLAYED or ENTRY_FIXED, 1..127 */
     uint16_t tempo_x10;                 /* 400..3000 */
     uint8_t swing;                      /* unused since the grooves (a reserved byte; the UI may still write it) */
     uint8_t groove;                     /* the project's groove type (pattern.h GR_*); each track has its amount */

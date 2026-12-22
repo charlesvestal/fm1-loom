@@ -3024,7 +3024,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         }
         if (*b) {
             memset(proj.name, 0, sizeof proj.name);
-            for (int i = 0; b[i] && i < NAME_LEN; i++)
+            for (int i = 0; b[i] && i < (int)sizeof proj.name - 1; i++)
                 proj.name[i] = b[i] == '_' ? ' ' : b[i];
         }
         if (save_project(slot) != 0) {

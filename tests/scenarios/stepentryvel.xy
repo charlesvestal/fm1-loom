@@ -1,0 +1,54 @@
+# Played uses the first MIDI note of a chord, and the grid remembers that strike.
+wait 300
+projnew
+tap EDIT
+tap SEQ
+turn ALGO 1
+wait 120
+expect trk 2
+midi 91 3C 2D
+midi 91 40 62
+midi 81 3C 00
+midi 81 40 00
+wait 100
+tapkey w0
+expect stepvel 2 1 1 45
+# Fixed is edited from Steps > SEL and saved per project.
+listen
+tap SEL
+wait 300
+said VELOCITY Played
+turn ALGO 1
+wait 300
+said VELOCITY Fixed
+turn SELECT 1
+wait 300
+said FIXED VEL 100
+turn ALGO -1
+wait 350
+said FIXED VEL 99
+shot fixed_entry_velocity.png
+tap SEL
+wait 100
+tapkey w1
+expect stepvel 2 1 2 99
+tap REC
+wait 60
+midi 91 43 28
+midi 91 47 51
+midi 81 43 00
+midi 81 47 00
+wait 100
+expect note 2 1 3 67
+expect stepvel 2 1 3 99
+tap REC
+projsave 1
+projnew
+projload 1
+wait 150
+tap EDIT
+tap SEQ
+wait 150
+expect trk 2
+tapkey w3
+expect stepvel 2 1 4 99

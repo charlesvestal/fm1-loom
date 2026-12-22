@@ -497,6 +497,8 @@ void project_defaults(void)
     proj.name[1] = 'E';
     proj.name[2] = 'W';
     proj.name[3] = 0;
+    proj.entry_mode = ENTRY_PLAYED;
+    proj.fixed_vel = ENTRY_DEFAULT_VEL;
     proj.tempo_x10 = 1200;
     proj.swing = 0;                                       /* unused (a reserved byte) */
     proj.groove = GR_SWING;                               /* the project's groove type; each track's amount is 0 */
@@ -580,7 +582,11 @@ static int settings_valid(settings_t *s)
         s->trk_sel = 0;
     if (s->groove >= NGROOVE)
         s->groove = GR_SWING;
-    s->name[NAME_LEN - 1] = 0;
+    s->name[sizeof s->name - 1] = 0;
+    if ((s->entry_mode != ENTRY_PLAYED && s->entry_mode != ENTRY_FIXED) || !s->fixed_vel || s->fixed_vel > 127) {
+        s->entry_mode = ENTRY_PLAYED;
+        s->fixed_vel = ENTRY_DEFAULT_VEL;
+    }
     for (t = 0; t < NALLTRK; t++) {
         uint8_t *p = s->trk[t].par;
         s->trk[t].name[NAME_LEN - 1] = 0;
