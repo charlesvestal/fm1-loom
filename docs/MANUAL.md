@@ -1059,6 +1059,8 @@ black   warble | pan | octave | chop | ring
 | chop | Short notes |
 | ring | Long notes |
 
+The top key, white key 16, makes every throw work on the drums and the melodic tracks together. Hold it while you throw, or tap it to keep it on until you tap it again. BOTH lights up on the screen while it's on.
+
 Turn **KNOB 1** (LATCH) on, and one press starts a throw and the next stops it. The other three knobs are the [master filters](#the-master), so you can sweep them while you throw: **KNOB 2** for the drums, **KNOB 3** for the melodic tracks and **KNOB 4** for the whole mix.
 
 To make throws part of the song, hold **REC** while you play them. They're written on the THROW track, which has patterns and steps like any other. On that track, **EDIT** opens this same page.

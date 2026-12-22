@@ -1146,7 +1146,7 @@ static void step_toggle(int i)
         step_fresh_if_empty(st);
         step_say(s, kit_has(st, ui.dsound + 1));
     } else if (step_empty(st)) {
-        uint8_t one = 0;
+        uint8_t one = 0, two[2];
         if (trk == AUX_PUNCH) {
             if (!ui.rem_fx) {
                 say_no_bb(S_NO_EFFECT_YET, S_CHOOSE_ONE_ON_EDIT_FIRST);
@@ -1155,8 +1155,10 @@ static void step_toggle(int i)
             one = ui.rem_fx;
         } else if (pl_type(trk) == PL_RAND)
             one = ui.nrem ? ui.rem[0] : 60;      /* (a random slot's note only sets its register: the pitch is drawn) */
+        two[0] = one;
+        two[1] = (uint8_t)(((one - 1) ^ PX_MEL) + 1);   /* (the throw at both groups: white 16 on Throws) */
         if (one)
-            step_set_notes(st, &one, 1, 100);
+            step_set_notes(st, two, trk == AUX_PUNCH && ui.px_mode & PXB_ON ? 2 : 1, 100);
         else
             step_set_notes(st, ui.rem, ui.nrem ? ui.nrem : 1, 100);
         step_say(s, 1);
@@ -1971,35 +1973,55 @@ static void chord_del(int note)
             return;
         }
 }
-/* a punch-in key: on the PUNCH track's page the octave's group; from an instrument track (HOME + key) the lower
- * octave aims at the selected track, the upper at its group */
+/* the throws on the keys (Throws, the THROW track): the lower octave the drums', the upper the melodic tracks'. White
+ * 16 throws at both: held, for the throws under the hand (one held already gets the other group too); tapped, until it
+ * is tapped again. ui.px_held: the keys down, as their throws' bits */
+static uint32_t px_both(uint32_t m) { return ui.px_mode & (PXB_ON | PXB_HELD) ? m | (m & 0xFFFu) << 16 | m >> 16 : m; }
+static void punch_sync(uint32_t was)             /* the keys' throws from WAS to what is held now (a latched one stays) */
+{
+    const uint32_t now = px_both(ui.px_held), d = (was ^ now) & ~ui.punch_latched;
+    for (int fx = 0; fx < 32; fx++)
+        if (d >> fx & 1u)
+            engine_punch(fx, now >> fx & 1u, -1);
+}
 static void punch_key(int k, int on)
 {
-    int fx = punch_of_key(k), trk = sel_trk(), target = -1, glob = trk == AUX_PUNCH || ui.page == P_THROWS;
-    int latch = proj.trk[AUX_PUNCH].par[TP_E1] && glob;
+    const int fx = punch_of_key(k);
+    const uint32_t was = px_both(ui.px_held);
+    if (k == PXB_KEY) {
+        if (on) {
+            ui.px_mode = (uint8_t)((ui.px_mode & PXB_ON) | PXB_HELD | (ui.px_held ? PXB_USED : 0));
+            ui.px_ms = plat_ms();
+        } else {
+            if (!(ui.px_mode & PXB_USED) && plat_ms() - ui.px_ms < 400u) {
+                ui.px_mode ^= PXB_ON;
+                say("BOTH GROUPS", ui.px_mode & PXB_ON ? "on" : "off");
+            }
+            ui.px_mode &= PXB_ON;
+        }
+        punch_sync(was);
+        return;
+    }
     if (fx < 0)
         return;
-    if (!glob) {
-        if (k < 12)
-            target = trk;
-        else
-            fx = (fx & 15) + (punch_group_of(&seq, trk) ? PX_MEL : 0);
-    }
-    if (on && glob)
-        ui.rem_fx = (uint8_t)(fx + 1);
-    if (latch) {
-        if (!on)
-            return;
-        if (ui.punch_latched >> fx & 1u) {
-            ui.punch_latched &= ~(1u << fx);
-            engine_punch(fx, 0, -1);
-        } else {
-            ui.punch_latched |= 1u << fx;
-            engine_punch(fx, 1, -1);
-        }
+    if (!on) {
+        ui.px_held &= ~(1u << fx);
+        punch_sync(was);
         return;
     }
-    engine_punch(fx, on, target);
+    ui.rem_fx = (uint8_t)(fx + 1);
+    ui.px_mode |= ui.px_mode & PXB_HELD ? PXB_USED : 0;
+    if (proj.trk[AUX_PUNCH].par[TP_E1]) {            /* latch: a press starts it, the next ends it (both groups': one of
+                                                      * them off yet, both on) */
+        const uint32_t m = px_both(1u << fx), off = (ui.punch_latched & m) == m;
+        for (int i = 0; i < 32; i++)
+            if (m >> i & 1u && (ui.punch_latched >> i & 1u) == off)
+                engine_punch(i, !off, -1);
+        ui.punch_latched = off ? ui.punch_latched & ~m : ui.punch_latched | m;
+        return;
+    }
+    ui.px_held |= 1u << fx;
+    punch_sync(was);
 }
 /* a song slot inserted at (added) or deleted from AT while the song plays: the slot playing keeps playing (a deleted
  * one: the slot now in its place comes at the bar line, for all its bars; bar_end stays put while song_rep > 1) */
@@ -2215,8 +2237,16 @@ static void keyboard_down(int k)
     if (trk == AUX_PUNCH) {
         ui.kmode[k] = KM_PUNCH;
         punch_key(k, 1);
-        if (srec && punch_of_key(k) >= 0)
-            step_rec_key(punch_of_key(k) + 1);
+        if (srec) {                              /* (both groups': the other's too, on the step the keys write; white 16
+                                                  * pressed after them, theirs) */
+            const uint32_t m = px_both(k == PXB_KEY ? ui.px_held : punch_of_key(k) >= 0 ? 1u << punch_of_key(k) : 0);
+            int down = ui.srec_down + (k != PXB_KEY);
+            for (int i = 0; i < 32; i++)
+                if (m >> i & 1u)
+                    step_rec_key(i + 1);
+            if (m)
+                ui.srec_down = (uint8_t)down;    /* (the keys down, not the throws) */
+        }
         return;
     }
     if (is_aux(trk))
@@ -2843,7 +2873,7 @@ static void key_up(int k)
         break;
     case KM_PUNCH:
         punch_key(k, 0);
-        if (ui.rec_armed && !playing() && trk == AUX_PUNCH && !home_held())
+        if (ui.rec_armed && !playing() && trk == AUX_PUNCH && !home_held() && k != PXB_KEY)
             step_rec_key_up();
         break;
     case KM_BRAIN:
@@ -7044,6 +7074,10 @@ static void leds(void)
                 else if (fx >= 0 && !steps_page(ui.page))   /* (a key that throws: the glow) */
                     dim |= 1u << i;
             }
+            if (ui.px_mode)                      /* (white 16: both groups) */
+                k |= 1u << PXB_KEY;
+            else if (!steps_page(ui.page))
+                dim |= 1u << PXB_KEY;
         }
     }
     loom_lights(b, k, proj.lights == 1, (dim | mid) & ~k, rec);

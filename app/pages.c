@@ -334,6 +334,8 @@ static const char *const BRAIN_KNOB[4] = {"key", "scale", "hear", "snap"};
 static const uint8_t WHITE_K[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
 static const uint8_t BLACK_K[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
 #define KEY_BASE 53                                  /* F3 at octave 0 */
+#define PXB_KEY 26                                   /* white 16 on Throws: a throw at both groups (ui.px_mode) */
+enum { PXB_ON = 1, PXB_HELD = 2, PXB_USED = 4 };      /* tapped on; held; a throw pressed meanwhile (no tap) */
 enum { KM_NONE, KM_PLAY, KM_STEP, KM_SCENE, KM_MUTE, KM_PUNCH, KM_BRAIN, KM_SOUND,
        KM_TRACK, KM_SAVE, KM_SOLO, KM_SCALE, KM_ROUTE, KM_STEPSOUND, KM_IDLE, KM_WEAVE, KM_BARK,
        KM_STEPCHORD };   /* KM_IDLE: does nothing */   /* what a held key does */
@@ -404,6 +406,8 @@ static struct {
     uint32_t key_t[NKEYS];
     uint32_t play_t;
     uint32_t punch_latched;
+    uint32_t px_held, px_ms;                         /* the throws the keys hold (ui.c punch_key), when white 16 went down */
+    uint8_t px_mode;                                 /* a throw at both groups: PXB_* */
     uint8_t last_inst;                               /* the instrument track selected last (the FX pages audition it) */
     uint16_t solo;                                   /* the black keys held on Mix: the tracks soloed at the mixer (bit t) */
     uint16_t solo_lat;                               /* the tracks a double tap soloed: they stay soloed, let go */
@@ -3697,6 +3701,8 @@ static void enc_line(char *t)
         e = bpe_cat(t, p == P_CHARACTER ? S_SELECT_INSERT_2 : p == P_INSERT ? S_SELECT_SENDS : p == P_SENDS ? S_SELECT_THROWS : p == P_ENV ? S_SELECT_FILTER : p == P_LFO ? S_SELECT_MORE_KNOBS : S_SELECT_PAGE);
     if (p != P_SONG && (p != P_THROWS || trk == AUX_PUNCH) && p < P_MASTER && !sl_page())   /* (Slices: no room; Arrange: its chip) */
         e = bpe_cat(e, *t ? S_ALGO_TRACK : S_ALGO_TRACK_2);
+    if (p == P_THROWS && !rec_settings())
+        e = s_cat(e, *t ? "|TOP KEY both" : "TOP KEY both");
     if (p == P_MOD)
         e = bpe_cat(e, *t ? S_ALGO_LANE_TRACK : S_ALGO_NEXT_LANE_OR_TRACK);
     {
@@ -3738,6 +3744,8 @@ static uint32_t ctl_len(const char *s)
     uint32_t n = 0, a = 0;
     if (s[0] == 'O' && s[1] == 'C' && s[2] == 'T' && (s[3] == '+' || s[3] == '-') && (s[4] == ' ' || !s[4]))
         return 4;                                    /* "OCT+ rest": one control, its sign part of the name */
+    if (s[0] == 'T' && s[1] == 'O' && s[2] == 'P' && s[3] == ' ' && s[4] == 'K')
+        return 7;                                    /* "TOP KEY both" (Throws) */
     for (;; n++)
         if (s[n] == '+' || s[n] == ' ' || !s[n]) {
             if (n == a || !ctl_is(s + a, n - a))
@@ -5724,7 +5732,13 @@ static void steps_head(int trk, char *nm, char *t)
     } else if (trk == AUX_PUNCH) {
         e = s_cat(t, "fx: ");
         if (ui.rem_fx && PX_VALID(ui.rem_fx - 1))
-            bpe_cat(s_cat(e, PUNCH_NAME[(ui.rem_fx - 1) & 15]), ui.rem_fx - 1 >= PX_MEL ? S_MELODIC : S_DRUMS);
+        {
+            e = s_cat(e, PUNCH_NAME[(ui.rem_fx - 1) & 15]);
+            if (ui.px_mode & PXB_ON)
+                s_cat(e, " (both)");
+            else
+                bpe_cat(e, ui.rem_fx - 1 >= PX_MEL ? S_MELODIC : S_DRUMS);
+        }
         else
             bpe_cat(e, S_PLAY_A_KEY_ON_EDIT_FIRST);
         return;
@@ -5772,7 +5786,7 @@ static __attribute__((noinline)) void draw_steps_as(void)
     char t[40];
     h = hash_u(h, (uint32_t)ph | (uint32_t)playing() << 8 | (uint32_t)ui.rec_armed << 9 | (uint32_t)ui.cursor << 16 |
                       (uint32_t)ui.lockpg << 24 | (uint32_t)(seq.rec_wait != 0) << 30);
-    h = hash_u(h, ui.trickpg | (uint32_t)ui.rem_fx << 16 | (uint32_t)(ui.frame / 8 & 1u) << 31);
+    h = hash_u(h, ui.trickpg | (uint32_t)(ui.px_mode & PXB_ON) << 8 | (uint32_t)ui.rem_fx << 16 | (uint32_t)(ui.frame / 8 & 1u) << 31);
     h = hash_pat(h, tp);
     h = hash_s(hash_u(h, proj.trk[trk].par[TP_ENGINE]), proj.trk[trk].name);   /* the sound's name, shown */
     for (int i = 0; i < 4; i++)
@@ -5907,6 +5921,8 @@ static __attribute__((noinline)) void draw_steps_as(void)
                 static const char *const PX_CELL[NPUNCH] = {"MUT", "STU", "REP", "ECH", "BLD", "FLR", "JMB", "WBL",
                                                             "PAN", "OCT", "CHP", "RNG"};
                 const char *a = PX_VALID(fx) ? PX_CELL[(fx & 15) % NPUNCH] : "?", *b = PX_VALID(fx) && fx >= PX_MEL ? "mel" : "drm";
+                if (st->note[1] && ((st->note[1] - 1) ^ fx) == PX_MEL)   /* (the same throw at both groups) */
+                    b = "both";
                 ui_t(x + ST_MID, y + ST_L1, a, FSPEC(st_ft(a), AL_C, fg));
                 ui_t(x + ST_MID, y + ST_L2, b, FSPEC(st_ft(b), AL_C, dim));
             } else {                                 /* notes: two lines, each one name (they never fit two a line) */
@@ -7375,14 +7391,23 @@ static void draw_punch(void)
     const int32_t ky = LY(38, 31), wh = LY(50, 34), bh = LY(30, 21);   /* the keys' top, their heights (large type: a
                                                       * band of 82 px, the names small) */
     const uint32_t dm = eng_punch_drum, mm = eng_punch_mel;
+    const int both = (ui.px_mode & (PXB_ON | PXB_HELD)) != 0;
     const uint16_t ivory = col_mix(K_TEXT, K_BG, 3), down = col_mix(K_TEXT, K_BG, 9);   /* (a key that throws: darker, its
                                                       * lights clear on it) */
-    if (!begin_main(hash_u(hash_tag(0xD0u), dm ^ (mm << 12))))
+    if (!begin_main(hash_u(hash_tag(0xD0u), dm ^ (mm << 12) ^ (uint32_t)both << 31)))
         return;
-    punch_lights(18, LY(6, 3), 8, 1, 0, CK_LINE);           /* which light is whose */
+    punch_lights(18, LY(6, 3), 8, 1, both, CK_LINE);        /* which light is whose (white 16: a key throws at both) */
     ui_t(32, LY(1, 0), "drums", FSPEC(FT_LXS, AL_L, CK_DIM));
-    punch_lights(222, LY(6, 3), 8, 0, 1, CK_LINE);
+    punch_lights(222, LY(6, 3), 8, both, 1, CK_LINE);
     ui_tb(208, LY(1, 0), S_MELODIC_2, FSPEC(FT_LXS, AL_R, CK_DIM));
+    {                                                /* the top key's: a throw at both groups, on or off */
+        const int32_t w = LY(44, 54), h = LY(16, 14), x = 121 - w / 2;
+        if (both)
+            ui_r(x, 0, w, HRC(h, 4, CK_NOW));
+        else
+            ui_fr(x, 0, w, HFR(h, 4, CK_LINE, CK_BG));
+        ui_t(x + w / 2, cap_y(0, h, &FONT_XS), "BOTH", FSPEC(FT_LXS, AL_C, both ? CK_BG : CK_DIM));
+    }
     for (int b = 0; b < 2; b++)                      /* the white keys, then the black over them */
         for (int k = 0; k < 12; k++) {
             int w = 0;

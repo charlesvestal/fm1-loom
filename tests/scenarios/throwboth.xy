@@ -1,0 +1,82 @@
+# white 16 on Throws: a throw at both groups, held (the throws under the hand) or tapped (until tapped again); a throw
+# let go on another page ends; latched, on steps and in step record: both
+wait 300
+turn ALGO 9
+tap EDIT
+tap PLAY
+wait 200
+key 26 down
+wait 100
+key 2 down
+wait 300
+expect punch_drum 2
+expect punch_mel 2
+key 26 up
+wait 200
+expect punch_drum 2
+expect punch_mel 0
+key 26 down
+wait 200
+expect punch_mel 2
+key 2 up
+wait 100
+expect punch_drum 0
+expect punch_mel 0
+key 26 up
+wait 100
+key 14 down
+wait 100
+expect punch_drum 0
+expect punch_mel 2
+key 14 up
+key 26 down
+wait 50
+key 26 up
+wait 1500
+key 14 down
+wait 100
+expect punch_drum 2
+expect punch_mel 2
+tap SEQ
+key 14 up
+wait 100
+expect punch_drum 0
+expect punch_mel 0
+# both on: a step tapped gets both
+tapkey w0
+wait 100
+expect note 10 1 1 18
+shot both_steps.png
+tap PLAY
+wait 200
+# step record: a key writes both, one step on
+tap EDIT
+tap REC
+wait 200
+tapkey 6
+wait 100
+tapkey 7
+wait 100
+tap REC
+tap SEQ
+wait 1500
+shot both_rec.png
+# latched: both on, both off
+tap EDIT
+turn K1 1
+tapkey 6
+wait 100
+expect punch_drum >0
+expect punch_mel >0
+tapkey 18
+wait 100
+expect punch_drum 0
+expect punch_mel 0
+tapkey 26
+tapkey 18
+wait 100
+expect punch_drum 0
+expect punch_mel >0
+tapkey 18
+wait 100
+expect punch_mel 0
