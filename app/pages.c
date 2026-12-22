@@ -432,6 +432,8 @@ static struct {
     uint32_t sig[5];
     uint8_t mod_pat;                                 /* the MOD page: the pattern it edits when the scene has none */
     uint8_t mod_lane;                                /* the lane picked (ALGORITHM), of the pattern's */
+    uint8_t thr_from;                                /* the page ALGORITHM turned from onto a track with Throws alone there
+                                                      * (THROW, a MIDI track), to go back to on the next (0: none) */
     uint8_t mod_from;                                /* the page the MOD track was reached from (ALGORITHM past it goes
                                                       * back there; P_ARRANGE: none, Steps) (#54) */
     uint16_t mod_tap;                                /* the step last tapped + 1 (KNOB 4 sets its value with no step

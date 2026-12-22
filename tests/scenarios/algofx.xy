@@ -1,0 +1,72 @@
+# ALGORITHM through every track from an FX or EDIT page and round to where it began: the THROW track and a MIDI track have
+# Throws alone there, and the next track is back on the page it was turned from (#129). Throws opened by hand stays.
+wait 300
+tap FX
+wait 100
+turn SELECT 1
+wait 100
+expect page Insert_2
+turn ALGO 9
+wait 100
+expect page Throws
+turn ALGO 1
+wait 100
+turn ALGO 1
+wait 100
+turn ALGO 1
+wait 100
+expect trk 1
+expect page Insert_2
+# the other way round
+turn ALGO -3
+wait 100
+expect page Throws
+turn ALGO -1
+wait 100
+turn ALGO -8
+wait 100
+expect trk 1
+expect page Insert_2
+# past a MIDI track, and on to THROW from it
+param 4 0 9
+wait 100
+turn ALGO 3
+wait 100
+expect trk 4
+expect page Throws
+turn ALGO 1
+wait 100
+expect trk 5
+expect page Insert_2
+# EDIT's pages: the page turned from, too
+turn ALGO -4
+wait 100
+expect trk 1
+tap EDIT
+wait 100
+turn SELECT 1
+wait 100
+expect page Sound
+turn ALGO 9
+wait 100
+expect page Throws
+turn ALGO -9
+wait 100
+expect trk 1
+expect page Sound
+# Throws opened by hand: ALGORITHM keeps it, there and back
+tap FX
+wait 100
+turn SELECT 2
+wait 100
+expect page Throws
+turn ALGO 1
+wait 100
+expect page Throws
+turn ALGO 8
+wait 100
+expect page Throws
+turn ALGO 3
+wait 100
+expect trk 1
+expect page Throws

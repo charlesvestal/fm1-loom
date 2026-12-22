@@ -2184,13 +2184,20 @@ static void track_select(int t)
         if (was_mod && ui.page == P_MOD)         /* off the MOD track: the page it was reached from (#54: LFO, past
                                                   * MOD with ALGORITHM, came out on Steps) */
             ui.page = ui.mod_from > P_SONG && ui.mod_from != P_MOD ? ui.mod_from : P_STEPS;
-        if (was_thr && ui.page == P_THROWS && ui.thr_edit)   /* off the THROW track: EDIT's pages again */
+        if (ui.page == P_THROWS && ui.thr_from)  /* Throws was all the last track had there: the page turned from (#129) */
+            ui.page = ui.thr_from;
+        else if (was_thr && ui.page == P_THROWS && ui.thr_edit)   /* off the THROW track: EDIT's pages again */
             ui.page = P_ENGINE;
+        ui.thr_from = 0;
         if (t == AUX_PUNCH)
             ui.thr_edit = (uint8_t)on_edit;
         g = page_group(ui.page);
-        if (grp_index(ui.page) < 0)
-            ui.page = (uint8_t)grp_page(g, 0);
+        if (grp_index(ui.page) < 0) {
+            const uint8_t pg = (uint8_t)grp_page(g, 0);
+            if (pg == P_THROWS)
+                ui.thr_from = ui.page;
+            ui.page = pg;
+        }
     }
     ui.touched = -1;
     if (ui.bar != ui.bar_cut)                    /* the bar shown inside the new track's pattern: past its end, a tap
@@ -2992,6 +2999,7 @@ static void page_button(int b)
     for (uint32_t i = 0; i < NPAGE_BTN; i++)
         if (PAGE_BTN[i].btn == b) {
             const int on = page_group(ui.page) == (int)i, last = ui.pg_last[i & 7u];
+            ui.thr_from = 0;                         /* (Throws, if it comes, by hand: ALGORITHM stays on it) */
             if (sel_trk() == AUX_PUNCH)
                 ui.thr_edit = b == B_EDIT;
             if (b != B_HOME && !on && last && page_group(last) == (int)i && grp_index(last) >= 0) {
@@ -3021,6 +3029,7 @@ static void page_turn(int d)
         return;
     }
     int g = page_group(ui.page), n = group_n(g), i = grp_index(ui.page);
+    ui.thr_from = 0;
     ui.page = (uint8_t)grp_page(g, ((i < 0 ? 0 : i + d) % n + n) % n);
     if (g < 8)
         ui.pg_last[g] = ui.page;
