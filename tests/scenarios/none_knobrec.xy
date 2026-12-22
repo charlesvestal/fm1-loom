@@ -1,0 +1,47 @@
+# "-" (no pattern) on T3, recording knob moves (MIDI CC 74 on channel 3) must not write a lane into
+# the hidden P1 behind it; back on P1 the same moves record one lane
+wait 350
+projnew
+bpm 120
+turn ALGO 2
+expect trk 3
+turn K1 -1
+wait 200
+expect spat1.3 256
+tap PLAY
+wait 230
+tap REC
+expect rec 1
+midi B2 4A 0A
+wait 150
+midi B2 4A 1E
+wait 150
+midi B2 4A 32
+wait 150
+midi B2 4A 46
+wait 150
+midi B2 4A 5A
+wait 150
+midi B2 4A 6E
+wait 150
+tap PLAY
+wait 100
+expect lanes 0
+turn K1 1
+wait 150
+expect spat1.3 1
+tap PLAY
+wait 230
+tap REC
+expect rec 1
+midi B2 4A 0A
+wait 150
+midi B2 4A 28
+wait 150
+midi B2 4A 46
+wait 150
+midi B2 4A 64
+wait 150
+tap PLAY
+wait 100
+expect lanes 1

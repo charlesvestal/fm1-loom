@@ -345,7 +345,7 @@ typedef struct {
     uint8_t ext_six;                  /* external clock: ticks into the sixteenth */
     uint8_t brain_seen[4];            /* the BRAIN track's E1..E4 last read */
     uint32_t punch_sent_d, punch_sent_m;
-    uint8_t rec_note[8], rec_trk[8], rec_step[8];   /* live record: keys down and the steps they took */
+    uint8_t rec_note[8], rec_dest[8], rec_step[8];   /* live record: key, track * NPATT + pattern, step at note-on */
     volatile uint8_t rec_replace;     /* live record replaces: the steps the playhead passes on rec_target are
                                        * cleared, unless written in this pass (the UI's MODE) */
     volatile uint8_t rec_target;      /* the track the keys record into (the UI's) */
