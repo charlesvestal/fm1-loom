@@ -18,6 +18,7 @@ shot song.png
 tap PLAY
 wait 40
 expect playing 0
+forget
 tap EDIT
 expect page Engine
 wait 40
@@ -30,11 +31,13 @@ tap SEL
 wait 40
 shot drum_key_list.png
 tap HOME
+forget
 tap EDIT
 turn SELECT 2
 expect page Sends
 wait 40
 shot drum_sends.png
+forget
 tap ENV
 wait 40
 shot drum_envelope.png
@@ -44,12 +47,14 @@ wait 40
 shot drum_filter.png
 spin ALGO 2
 expect trk 3
+forget
 tap EDIT
 wait 40
 shot engine.png
 turn SELECT 1
 wait 40
 shot play.png
+forget
 tap ENV
 wait 40
 shot envelope.png
@@ -60,6 +65,7 @@ shot filter.png
 turn SELECT 1
 wait 40
 shot envelope2.png
+forget
 tap FX
 expect page Insert_1
 wait 40
@@ -105,6 +111,7 @@ tap SEL
 wait 40
 shot fx_list.png
 tap HOME
+forget
 tap LFO
 spin K1 1
 wait 40
@@ -113,6 +120,7 @@ turn SELECT 1
 wait 40
 shot lfo2.png
 spin K1 -1
+forget
 tap ARP
 spin K1 1
 wait 40
@@ -188,6 +196,7 @@ expect page Debug
 wait 40
 shot status.png
 # the help cards
+forget
 tap SEQ
 press SEQ
 wait 1000
@@ -205,6 +214,7 @@ shot list_steps.png
 tap HOME
 expect page Steps
 # the aux tracks' pages
+forget
 tap EDIT
 spin ALGO 6
 expect trk 9

@@ -1470,6 +1470,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *   play T NOTE on|off [VEL]     a key on track T (through its player and the conductor), at any octave
  *   throw NAME on|off perc|mel [T]   a throw (mute stutter repeat echo build floor jumble warble pan octave chop
  *                                ring) held or let go, on the percussive or melodic group, or on track T only
+ *   forget                       every button but GLO opens its first page again (ui.pg_last)
  *   bars N                       run N bars at the tempo (in sixteenths: 0.25 a beat), counted from the start on the
  *                                sequencer's own sixteenths while it plays (the waits never drift)
  *   stats [reset]                the peaks since the last reset: synth and drum voices, guard trips, and the load
@@ -2493,6 +2494,8 @@ static int song_cmd(const char *cmd)
         fx = k + (!strcmp(w[3], "mel") ? PX_MEL : 0);
         engine_punch(fx, !strcmp(w[2], "on"), n > 4 ? atoi(w[4]) - 1 : -1);
         run_ms(1);
+    } else if (!strcmp(cmd, "forget")) {            /* the page each button but GLO remembers */
+        memset(ui.pg_last, 0, G_GLO);
     } else if (!strcmp(cmd, "bars")) {              /* on the sequencer's sixteenths while it plays: no drift */
         static uint32_t mark, base, last;           /* (base: the sixteenths before a loop's jumps back, which start
                                                      * step_tick again: the count goes on across them) */

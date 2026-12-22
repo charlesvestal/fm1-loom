@@ -13,6 +13,7 @@ param 3 2 3
 param 3 3 64
 param 3 4 127
 param 3 brain 0
+forget
 tap EDIT
 # a lock of custom, and an LFO on everything the engine has: no page
 expect pages 3
@@ -47,13 +48,16 @@ key 2 up
 wait 900
 param 3 lamt 64
 # a lock editor's pages leave it out; MOD's too
+forget
 tap SEQ
 press HOME
 release HOME
+forget
 tap SEQ
 expect page Steps
 key w0 down
 wait 50
+forget
 tap EDIT
 wait 1500
 listen
@@ -70,6 +74,7 @@ said S1, Engine
 unsaid Slices
 key w0 up
 wait 800
+forget
 tap EDIT
 wait 1500
 listen
@@ -122,6 +127,7 @@ param 3 1 17
 param 3 2 4
 param 3 brain 0
 wait 20
+forget
 tap EDIT
 turn SELECT 1
 expect page Slices
@@ -133,6 +139,7 @@ wait 20
 expect page Engine
 turn SELECT 1
 expect page Sub
+forget
 tap EDIT
 turn ALGO 1
 expect trk 3
@@ -143,6 +150,7 @@ wait 20
 expect page Engine
 turn ALGO -6
 expect trk 3
+forget
 tap EDIT
 turn SELECT 1
 expect page Slices
@@ -157,6 +165,7 @@ param 3 1 17
 param 3 2 4
 param 3 brain 0
 # ---- zoom: one detent of START each time, of 16384 samples (1/128 of the picture): 128, 64, 32, 16, 8
+forget
 tap EDIT
 turn SELECT 1
 turn K1 2
@@ -185,7 +194,9 @@ expect zoom 16
 # the zoom stays for another slice and page, and is not saved
 turn K1 1
 expect zoom 16
+forget
 tap SEQ
+forget
 tap EDIT
 turn SELECT 1
 expect zoom 16
@@ -326,6 +337,7 @@ expect sel 2
 wait 600
 said start 6.042 s
 # ---- OCT elsewhere is as it was: Play (the keys' octave, a key held or not), Steps' bars
+forget
 tap EDIT
 turn SELECT 2
 expect page Notes
@@ -337,6 +349,7 @@ said OCTAVE +1
 key 2 up
 tap OCT-
 expect cuts 3 11
+forget
 tap SEQ
 tap OCT+
 wait 60

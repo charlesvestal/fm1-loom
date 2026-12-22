@@ -1,0 +1,65 @@
+# each button opens the page last turned to under it, pressed again its first; HOME always Arrange. The THROW track's
+# EDIT and FX are the one Throws page; ALGORITHM past it from EDIT's pages comes out on EDIT's, from FX's Throws on Throws
+wait 300
+tap FX
+expect page Insert_1
+turn SELECT 3
+expect page Throws
+tap SEQ
+expect page Steps
+tap FX
+expect page Throws
+tap FX
+expect page Insert_1
+turn SELECT 2
+expect page Sends
+tap EDIT
+expect page Engine
+turn SELECT 2
+tap ENV
+turn SELECT 1
+expect page Filter
+tap EDIT
+tap ENV
+expect page Filter
+tap SEQ
+turn SELECT 1
+expect page Feel
+tap HOME
+expect page Arrange
+tap SEQ
+expect page Feel
+tap SEQ
+expect page Steps
+tap HOME
+tap HOME
+expect page Song
+tap SEQ
+tap HOME
+expect page Arrange
+# ALGORITHM through THROW from EDIT, and back
+tap EDIT
+tap EDIT
+expect page Engine
+turn ALGO 9
+expect page Throws
+turn ALGO 1
+expect page Weave
+turn ALGO -1
+expect page Throws
+turn ALGO -2
+expect page Engine
+# from FX's Throws: stays
+tap FX
+tap FX
+turn SELECT 3
+expect page Throws
+turn ALGO 2
+expect page Throws
+turn ALGO -2
+expect page Throws
+turn ALGO 2
+tap EDIT
+expect page Throws
+tap FX
+expect page Throws

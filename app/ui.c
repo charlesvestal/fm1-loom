@@ -2085,7 +2085,7 @@ static int scene_hold(int w)
 }
 static void track_select(int t)
 {
-    const int was_mod = mod_sel();
+    const int was_mod = mod_sel(), was_thr = proj.trk_sel == AUX_PUNCH, on_edit = page_group(ui.page) == G_EDIT;
     if (t != AUX_MOD)
         t = (t % NALLTRK + NALLTRK) % NALLTRK;
     if (t == proj.trk_sel)
@@ -2114,6 +2114,10 @@ static void track_select(int t)
         if (was_mod && ui.page == P_MOD)         /* off the MOD track: the page it was reached from (#54: LFO, past
                                                   * MOD with ALGORITHM, came out on Steps) */
             ui.page = ui.mod_from > P_SONG && ui.mod_from != P_MOD ? ui.mod_from : P_STEPS;
+        if (was_thr && ui.page == P_THROWS && ui.thr_edit)   /* off the THROW track: EDIT's pages again */
+            ui.page = P_ENGINE;
+        if (t == AUX_PUNCH)
+            ui.thr_edit = (uint8_t)on_edit;
         g = page_group(ui.page);
         if (grp_index(ui.page) < 0)
             ui.page = (uint8_t)grp_page(g, 0);
@@ -2662,7 +2666,8 @@ static void key_down(int k)
             say_bs(S_WEAVE_OFF, TRACK_NAME[trk]);
         return;
     }
-    if (p == P_THROWS) {                         /* the throws' page: the keys fire them (punch_key) */
+    if (p == P_THROWS && trk != AUX_PUNCH) {     /* the throws' page: the keys fire them (punch_key; the THROW track's
+                                                  * keys, below, write steps too) */
         ui.kmode[k] = KM_PUNCH;
         punch_key(k, 1);
         return;
@@ -2908,12 +2913,17 @@ static void page_button(int b)
         say_no_bb(S_NO_ENVELOPE, S_ON_A_MIDI_TRACK);
     for (uint32_t i = 0; i < NPAGE_BTN; i++)
         if (PAGE_BTN[i].btn == b) {
-            const int on_glo = page_group(ui.page) == G_GLO;
-            ui.page = (uint8_t)(b == B_HOME && ui.page == P_ARRANGE ? P_SONG : grp_page((int)i, 0));
-            if (b == B_GLO && !on_glo && page_group(ui.glo_pg) == G_GLO && grp_index(ui.glo_pg) >= 0)
-                ui.page = ui.glo_pg;                 /* GLO: the page last visited (on a GLO page: Mix) */
-            if (b == B_GLO)
-                ui.glo_pg = ui.page;
+            const int on = page_group(ui.page) == (int)i, last = ui.pg_last[i & 7u];
+            if (sel_trk() == AUX_PUNCH)
+                ui.thr_edit = b == B_EDIT;
+            if (b != B_HOME && !on && last && page_group(last) == (int)i && grp_index(last) >= 0) {
+                ui.page = (uint8_t)last;             /* the button's page last turned to, if the track has it; on one of
+                                                      * its pages, its first. HOME: always Arrange, then Song */
+            } else {
+                ui.page = (uint8_t)(b == B_HOME && ui.page == P_ARRANGE ? P_SONG : grp_page((int)i, 0));
+                if (on)
+                    ui.pg_last[i & 7u] = ui.page;
+            }
             ui.touched = -1;
             ui.held = 0;
             ui.trickpg = 0;
@@ -2934,8 +2944,8 @@ static void page_turn(int d)
     }
     int g = page_group(ui.page), n = group_n(g), i = grp_index(ui.page);
     ui.page = (uint8_t)grp_page(g, ((i < 0 ? 0 : i + d) % n + n) % n);
-    if (g == G_GLO)
-        ui.glo_pg = ui.page;
+    if (g < 8)
+        ui.pg_last[g] = ui.page;
     ui.touched = -1;
 }
 static void button_down(int b)
@@ -6354,7 +6364,7 @@ static void action_run(int a)
     }
     case A_GO_FX1: case A_GO_FX2:                /* Sends: FX I's or FX II's page, GLO's */
         lst.open = 0;
-        ui.page = ui.glo_pg = (uint8_t)(a == A_GO_FX1 ? P_FX1 : P_FX2);
+        ui.page = ui.pg_last[G_GLO] = (uint8_t)(a == A_GO_FX1 ? P_FX1 : P_FX2);
         ui.touched = -1;
         break;
     case A_MOD_LEARN: case A_MOD_TLEARN:          /* the next knob turned by hand: a new lane's target, or the
@@ -7951,7 +7961,6 @@ void ui_frame(void)
     mod_take();                                  /* (MOD VIEW: the engine's values for this frame's pictures) */
     draw_header();
     draw_page();
-    draw_rec_strip();
     if (!(lst.open && !ui.card) && !(ui.card && LARGE)) {   /* (large type: a card over them too) */
         draw_tag();
         draw_knobs();

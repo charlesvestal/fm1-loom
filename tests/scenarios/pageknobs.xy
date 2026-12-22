@@ -4,6 +4,7 @@ wait 300
 projnew
 spin ALGO 1
 expect trk 2
+forget
 tap EDIT
 expect page Engine
 # channel 16 (BF) and another track's channel (4: B3) both reach T2's page: KNOB 1 is its first engine knob
@@ -15,6 +16,7 @@ wait 20
 expect par2.1 >100
 expect ccouts 0
 # another page: on ENV's Filter, KNOB 1 is the cutoff
+forget
 tap ENV
 turn SELECT 1
 expect page Filter
@@ -31,6 +33,7 @@ tap GLO
 spin ALGO -1
 spin ALGO 1
 expect trk 2
+forget
 tap ENV
 turn SELECT 1
 expect page Filter

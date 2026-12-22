@@ -2,6 +2,7 @@
 # effect, each effect's picture), then the sends; a drum key; a kit track's Insert 1
 wait 300
 turn ALGO 1
+forget
 tap EDIT
 turn PRESET 1
 expect par2.0 0
@@ -9,6 +10,7 @@ wait 60
 shot d02_next_preset.png
 turn PRESET 10
 expect par2.0 0
+forget
 tap ENV
 turn SELECT 1
 expect page Filter
@@ -17,6 +19,7 @@ shot d05_filter.png
 turn PRESET 1
 wait 60
 shot d06_filter_type.png
+forget
 tap LFO
 spin K1 2
 spin K4 -30
@@ -27,6 +30,7 @@ wait 60
 shot d09_lfo_random.png
 # (the preset has a character of its own: from off, each type in turn)
 param 2 30 0
+forget
 tap FX
 expect page Insert_1
 wait 60
@@ -87,6 +91,7 @@ wait 60
 shot d11_fx1.png
 # a drum key: its black key on the Engine page picks it, the knobs follow
 turn ALGO -1
+forget
 tap EDIT
 tapkey b1
 wait 60
@@ -101,8 +106,10 @@ tap SEL
 wait 60
 shot d14_key_list.png
 tap HOME
+forget
 tap FX
 expect page Insert_1
 wait 60
 shot d15_kit_character.png
+forget
 tap EDIT

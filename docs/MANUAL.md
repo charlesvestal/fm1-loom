@@ -146,6 +146,8 @@ Each button opens a group of pages, and you turn **SELECT** to go through them. 
 | **HOME** | Arrange, where your scenes are. Press it again for Song |
 | **GLO** | The mixer, the send effects and the master |
 
+Each button opens the page you last used under it. Press it again for its first page. **HOME** always opens Arrange.
+
 **KNOB 1** to **KNOB 4** change the four values along the bottom of the screen. **PRESETS** steps through whatever the page is about, such as sounds, effects or patterns. **OCT−** and **OCT+** move the keys an octave, except on Steps, where they show the next bar.
 
 Hold **HOME** and turn a knob to put it back to its default. This works for sounds, effects and the mix. On a **SEL** list, hold **HOME** and turn **ALGORITHM** to do the same for the row you're on.
@@ -1035,7 +1037,7 @@ If some of a track's steps don't play, look at the line above the knobs. It says
 
 A throw is an effect you hold for a moment, such as a stutter or a drum build. When you let go, the beat comes back where it would have been.
 
-Press **FX** on any track and turn **SELECT** to Throws. The lower octave works on the drums and the upper one on the melodic tracks. These are the keys of each octave:
+Press **FX** on any track and turn **SELECT** to Throws. The next time you press **FX**, it opens Throws again. The lower octave works on the drums and the upper one on the melodic tracks. These are the keys of each octave:
 
 ```keys
 white   mute | stutter | repeat | echo | build | floor | jumble
@@ -1059,7 +1061,7 @@ black   warble | pan | octave | chop | ring
 
 Turn **KNOB 1** (LATCH) on, and one press starts a throw and the next stops it. **KNOB 4** is the [master filter](#the-master) on the whole mix, so you can sweep it while you throw.
 
-To make throws part of the song, hold **REC** while you play them. They're written on the THROW track, which has patterns and steps like any other.
+To make throws part of the song, hold **REC** while you play them. They're written on the THROW track, which has patterns and steps like any other. On that track, **EDIT** opens this same page.
 
 You can move a track between the two groups with GROUP on its Output page. Slice tracks start with the drums.
 
@@ -1454,6 +1456,7 @@ Turn **SELECT** to go from one page to the next, in this order.
 | **EDIT**, COND | Engine | key, scale, hear, snap |
 | | Routing | black keys choose which tracks follow |
 | | Follow | the track the chords come from |
+| **EDIT**, THROW | Throws | latch, master filter |
 | **ENV** | Amp env | attack, decay, sustain, release |
 | | Filter | cutoff, resonance, envelope, key tracking |
 | | Filter env | attack, decay, sustain, release |

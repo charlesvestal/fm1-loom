@@ -31,6 +31,7 @@ shot modknob_mfilt.png
 # T2's Filter page: the cutoff playing (~70), its own (40) a tick
 track 2
 expect trk 2
+forget
 tap ENV
 turn SELECT 1
 expect page Filter
@@ -46,6 +47,7 @@ turn ALGO -1
 wait 50
 tap GLO
 wait 50
+forget
 tap ENV
 turn SELECT 1
 expect page Filter
@@ -67,6 +69,7 @@ expect mst.dfilt <36
 expect mst.dfilt >20
 expect mlive.dfilt -1
 # T2's cutoff on its Filter page: the same
+forget
 tap ENV
 turn SELECT 1
 expect page Filter

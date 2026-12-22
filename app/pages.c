@@ -124,7 +124,7 @@ typedef struct {
 /* the themes (Setup: THEME; the project keeps it in rsv[1]: theme_ix); b/w is the default */
 static const theme_t THEMES[] = {
     {"tape deck", RGB(24, 18, 14), RGB(44, 34, 26), RGB(70, 56, 42), RGB(74, 60, 46), RGB(120, 100, 80),
-     RGB(190, 170, 140), RGB(244, 230, 200), RGB(150, 130, 104), RGB(230, 70, 40), RGB(210, 255, 40),
+     RGB(190, 170, 140), RGB(244, 230, 200), RGB(150, 130, 104), RGB(230, 70, 40), RGB(150, 250, 40),
      {RGB(230, 180, 50), RGB(214, 96, 48), RGB(160, 170, 70), RGB(70, 170, 160), RGB(110, 150, 200), RGB(180, 110, 150),
       RGB(210, 170, 120), RGB(150, 190, 150)}, 6, 9},
     {"blueprint", RGB(16, 48, 104), RGB(24, 62, 128), RGB(40, 84, 156), RGB(60, 100, 170), RGB(110, 140, 200),
@@ -132,7 +132,7 @@ static const theme_t THEMES[] = {
      {RGB(255, 150, 190), RGB(120, 240, 230), RGB(255, 200, 80), RGB(180, 240, 120), RGB(255, 170, 110),
       RGB(210, 180, 255), RGB(240, 120, 120), RGB(200, 230, 200)}, 7, 11},
     {"b/w", RGB(0, 0, 0), RGB(30, 30, 34), RGB(58, 58, 64), RGB(60, 60, 66), RGB(96, 96, 102),
-     RGB(150, 150, 156), RGB(235, 235, 238), RGB(130, 130, 138), RGB(232, 44, 38), RGB(210, 255, 40),
+     RGB(150, 150, 156), RGB(235, 235, 238), RGB(130, 130, 138), RGB(232, 44, 38), RGB(150, 250, 40),
      {RGB(255, 92, 170), RGB(40, 204, 192), RGB(244, 200, 60), RGB(104, 152, 255), RGB(255, 136, 64),
       RGB(40, 175, 80), RGB(178, 136, 255), RGB(214, 176, 136)}, 6, 9},
 };
@@ -280,11 +280,14 @@ static const struct { uint8_t btn, first, n; } PAGE_BTN[] = {
                                                      * are GLO's: page_group) */   /* (the last: the MOD track's,
                                                      * page_button) */
 #define NPAGE_BTN (sizeof PAGE_BTN / sizeof PAGE_BTN[0])
-#define G_GLO 7                                      /* (PAGE_BTN's GLO) */
+#define G_GLO 7                                      /* (PAGE_BTN's GLO, EDIT) */
+#define G_EDIT 2
 static int page_group(int p)
 {
     if (p == P_FX1 || p == P_FX2)                    /* (FX I and FX II: GLO's, after Mix) */
         return G_GLO;
+    if (p == P_THROWS && proj.trk_sel == AUX_PUNCH)  /* (the THROW track's own page: its EDIT) */
+        return G_EDIT;
     for (uint32_t i = 0; i < NPAGE_BTN; i++)
         if (p >= PAGE_BTN[i].first && p < PAGE_BTN[i].first + PAGE_BTN[i].n)
             return (int)i;
@@ -422,7 +425,7 @@ static struct {
     uint8_t scene_pg;                                /* Arrange, Song: the white keys are scenes 1-16 (0) or 17-32 (1) */
     uint8_t scene_from, scene_made;                  /* a scene key's press: the scene playing before it (0xFF none),
                                                       * and whether the press made the scene (a copy) */
-    uint32_t sig[6];
+    uint32_t sig[5];
     uint8_t mod_pat;                                 /* the MOD page: the pattern it edits when the scene has none */
     uint8_t mod_lane;                                /* the lane picked (ALGORITHM), of the pattern's */
     uint8_t mod_from;                                /* the page the MOD track was reached from (ALGORITHM past it goes
@@ -434,7 +437,10 @@ static struct {
                                                       * target (1), the lane picked's new one (2) */
     uint8_t mpick_t, mpick_p, mpick_k;               /* its SEL list's ADD LANE: the track (T1-T8, FX I, FX II, the
                                                       * master), its page (of mod_pages), its knob */
-    uint8_t glo_pg;                                  /* the GLO page last visited (GLO opens it again; 0: Mix) */
+    uint8_t pg_last[8];                              /* the page last turned to under each button (by PAGE_BTN's groups;
+                                                      * 0: its first): the button opens it again (ui.c page_button) */
+    uint8_t thr_edit;                                /* the THROW track's Throws page reached from EDIT's pages: past the
+                                                      * track with ALGORITHM, EDIT's again (track_select) */
     uint32_t sl_keys;                                /* Slices: the keys held that select (bit k) */
     uint8_t sl_k, sl_zoom, sl_start;                 /* its slice selected (from 0: one for every track, as dsound; past
                                                       * the last it is the last, sl_now), its picture x1 << sl_zoom,
@@ -1219,7 +1225,8 @@ static __attribute__((noinline)) int grp_pages(int g, const uint8_t **out)
     case B_SEQ:
         return trk == AUX_WEAVE ? 1 : PAGE_BTN[g].n;
     case B_EDIT:
-        if (trk == AUX_PUNCH || trk == AUX_WEAVE) return 1;
+        if (trk == AUX_PUNCH) { *out = P_THR; return 1; }
+        if (trk == AUX_WEAVE) return 1;
         if (trk == AUX_BRAIN) { *out = P_BRN; return 3; }
         if (is_aux(trk)) return 2;
         if (is_knit(trk)) { *out = P_KNP; return 6; }
@@ -1235,7 +1242,7 @@ static __attribute__((noinline)) int grp_pages(int g, const uint8_t **out)
         if (!is_aux(trk) && proj.trk[trk].par[TP_LTYPE] == LT_OFF) return 1;
         return PAGE_BTN[g].n;
     case B_FX:
-        if (is_midi(trk)) { *out = P_THR; return 1; }
+        if (is_midi(trk) || trk == AUX_PUNCH) { *out = P_THR; return 1; }
         *out = P_FXP; return 4;
     case B_GLO:
         *out = P_GLP;
@@ -1568,7 +1575,7 @@ static __attribute__((noinline)) void draw_header(void)
     if (ask)
         h = hash_s(h, ui.ask_q);
     meters_take();
-    if (((ui.page >= P_STEPS && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE) && ui.page != P_THROWS)
+    if (((ui.page >= P_STEPS && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE) && (ui.page != P_THROWS || sel_trk() == AUX_PUNCH))
         mh = hdr_meter(page_trk(ui.page));
     h = hash_u(h, (uint32_t)mh);
 #if LOOM_CARD
@@ -1655,7 +1662,7 @@ static __attribute__((noinline)) void draw_header(void)
 #endif
         int32_t w = ui_tw(FT_XS, bn) + 6;
         if (((ui.page >= P_STEPS && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE || ui.page == P_MOD) &&
-            ui.page != P_THROWS) {                   /* a track's page (the MOD track's: its own pill) */
+            (ui.page != P_THROWS || sel_trk() == AUX_PUNCH)) {   /* a track's page (the MOD track's: its own pill) */
             int pt = ui.page == P_MOD ? AUX_BRAIN : page_trk(ui.page);
             const char *tn = ui.page == P_MOD ? "MOD" : TRACK_NAME[pt];
             int32_t tw = ui_tw(FT_XS, tn) + 10;
@@ -2594,7 +2601,7 @@ static void aux_engine_knobs(knob_t *k, int trk)
     if (trk == AUX_BRAIN) {
         for (int i = 0; i < 4; i++)
             kname(&k[i], BRAIN_KNOB[i], BK[i].tab, par[BK[i].p] & BK[i].mask, BK[i].n);
-    } else if (trk == AUX_PUNCH || trk == AUX_WEAVE) {
+    } else if (trk == AUX_WEAVE) {
         kname(&k[0], "latch", ONOFF, par[TP_E1], 2);
     } else
         slot_knobs(k, fx_pg(trk));
@@ -3343,12 +3350,43 @@ static void pages_now(int *n, int *d)
             }
     }
 }
+/* step record on a play page: the cursor's bar as 16 cells in the tag's place (over the picture it covered the
+ * conductor's tracks and more, and stayed there after REC), so the keys' writes are not blind. 1: it is shown */
+static int rec_strip(void)
+{
+    const int trk = sel_trk(), b = ui.cursor / 16;
+    const tpat_t *tp;
+    uint32_t h;
+    if (!ui.rec_armed || playing() || !is_seqt(trk) || ui.page < P_ENGINE || ui.page > P_PLAYERS3)
+        return 0;
+    tp = tpat(trk);
+    h = hash_u(hash_tag(0x55u), (uint32_t)ui.cursor | (uint32_t)trk << 8 | (uint32_t)LARGE << 16);
+    h = hash_u(h, (uint32_t)tp_len(tp));
+    for (int i = 0; i < 16; i++)
+        h = hash_u(h, !step_empty(pst(tp, b * 16 + i)));
+    if (h == ui.sig[3])
+        return 1;
+    ui.sig[3] = h;
+    cv_begin(240, (uint32_t)TAG_H, K_BG);
+    for (int i = 0; i < 16; i++) {
+        const int st = b * 16 + i;
+        const int32_t x = 8 + i * 14, y = (TAG_H - 10) / 2;
+        const uint32_t ck = st >= tp_len(tp) ? CK_BG : !step_empty(pst(tp, st)) ? CK_TINT : CK_PANEL;   /* (as Steps) */
+        ui_r(x, y, 12, HRC(10, 2, ck));
+        if (st == ui.cursor)
+            ui_fr(x - 1, y - 1, 14, HFR(12, 3, CK_REC, ck));
+    }
+    cv_blit(0, (uint32_t)TAG_Y);
+    return 1;
+}
 static __attribute__((noinline)) void draw_tag(void)
 {
     char t[80], *v = t;
     int g = page_group(ui.page), n = group_n(g), d = grp_index(ui.page);
     int32_t r = 232, x, w;
     uint32_t h;
+    if (rec_strip())
+        return;
     pages_now(&n, &d);
     int big = LARGE, st = big && steps_page(ui.page) && is_seqt(sel_trk()) && sel_trk() != AUX_WEAVE;
     char nm[NAME_LEN + 2], hd[48];
@@ -3515,7 +3553,7 @@ static int page_footer_str(int trk)
             {P_ARRANGE, -1}, {P_CHARACTER, -1}, {P_INSERT, -1}, {P_FX1, -1}, {P_FX2, -1}, {P_MASTER2, -1},
         };
         for (uint32_t i = 0; i < sizeof PF_DIRECT / sizeof PF_DIRECT[0]; i++)
-            if (PF_DIRECT[i].pg == ui.page)
+            if (PF_DIRECT[i].pg == ui.page && !(ui.page == P_THROWS && trk == AUX_PUNCH && ui.rec_armed))   /* (step record: below) */
                 return PF_DIRECT[i].sid;
     }
     switch (ui.page) {
@@ -3574,8 +3612,6 @@ static int page_footer_str(int trk)
             return (int)S_HOLD_A_KEY_OCT_SPLITS_OCT_MERGES;
         if (trk == AUX_BRAIN)
             return ui.page == P_PLAY ? (int)S_BLACK_ROUTE_TRACK : ui.page == P_SUB ? (int)S_BLACK_CHOOSE_SOURCE : (int)S_KEYS_CHORD;
-        if (trk == AUX_PUNCH)
-            return (int)S_KEYS_PLAY_THROWS_REC_RECORD;
         if (trk == AUX_WEAVE)
             return (int)S_WHITE_1_10_WEAVE_A_TRACK_REC_RECORD;
         if (is_aux(trk))
@@ -3653,7 +3689,7 @@ static void enc_line(char *t)
         return;
     if (n > 1 && !rec_settings())     /* SELECT names what it turns to where that is the point of the page */
         e = bpe_cat(t, p == P_CHARACTER ? S_SELECT_INSERT_2 : p == P_INSERT ? S_SELECT_SENDS : p == P_SENDS ? S_SELECT_THROWS : p == P_ENV ? S_SELECT_FILTER : p == P_LFO ? S_SELECT_MORE_KNOBS : S_SELECT_PAGE);
-    if (p != P_SONG && p != P_THROWS && p < P_MASTER && !sl_page())   /* (Slices: no room; Arrange: its chip) */
+    if (p != P_SONG && (p != P_THROWS || trk == AUX_PUNCH) && p < P_MASTER && !sl_page())   /* (Slices: no room; Arrange: its chip) */
         e = bpe_cat(e, *t ? S_ALGO_TRACK : S_ALGO_TRACK_2);
     if (p == P_MOD)
         e = bpe_cat(e, *t ? S_ALGO_LANE_TRACK : S_ALGO_NEXT_LANE_OR_TRACK);
@@ -5166,7 +5202,7 @@ static __attribute__((noinline)) void draw_fb(void)
     h = hash_s(hash_u(h, (uint32_t)cfb.n), cfb.dir);
     h = hash_u(h, (uint32_t)proj.trk[cfb.trk].par[cfb.p] | (uint32_t)(cfb.usev < 0) << 8);   /* (a pick: drawn
                                                      * again, the row in use found again) */
-    ui.sig[2] = ui.sig[3] = ui.sig[5] = 0;
+    ui.sig[2] = ui.sig[3] = 0;
     if (h == ui.sig[1])
         return;
     ui.sig[1] = h;
@@ -5197,7 +5233,7 @@ static __attribute__((noinline)) void draw_list(void)
         { char nb[BPE_STR_MAX + 1]; h = hash_s(h, row_name(i, nb)); }
         h = hash_s(h, lst.row[i].val);
     }
-    ui.sig[2] = ui.sig[3] = ui.sig[5] = 0;
+    ui.sig[2] = ui.sig[3] = 0;
     if (h == ui.sig[1])
         return;
     ui.sig[1] = h;
@@ -5228,7 +5264,6 @@ static int begin_main(uint32_t h)
         if (h == ui.sig[1])
             return 0;
         ui.sig[1] = h;
-        ui.sig[5] = 0;                               /* (the step record strip over it: drawn again) */
         main_drawn = 1;
     }
     strip_begin(MAIN_H, main_r0, K_BG);
@@ -8931,34 +8966,6 @@ static void draw_status(void)
     main_blit();
 }
 
-/* step record on a play page: the cursor's bar as a strip of 16 cells along the main band's foot, so the
- * keys' writes are not blind */
-#define RS_H 16
-static void draw_rec_strip(void)
-{
-    int trk = sel_trk(), b = ui.cursor / 16;
-    const tpat_t *tp;
-    uint32_t h;
-    if (!ui.rec_armed || playing() || !is_seqt(trk) || ui.card || lst.open || ui.page < P_ENGINE || ui.page > P_PLAYERS3)
-        return;
-    tp = tpat(trk);
-    h = hash_u(hash_tag(0x55u), (uint32_t)ui.cursor | (uint32_t)trk << 8);
-    for (int i = 0; i < 16; i++)
-        h = hash_u(h, !step_empty(pst(tp, b * 16 + i)));
-    if (h == ui.sig[5])
-        return;
-    ui.sig[5] = h;
-    cv_begin(240, RS_H, K_BG);
-    for (int i = 0; i < 16; i++) {
-        int st = b * 16 + i;
-        int32_t x = 8 + i * 14;
-        uint32_t ck = st >= tp_len(tp) ? CK_BG : !step_empty(pst(tp, st)) ? CK_TINT : CK_PANEL;   /* (as Steps draws them) */
-        ui_r(x, 3, 12, HRC(11, 2, ck));
-        if (st == ui.cursor)
-            ui_fr(x - 1, 2, 14, HFR(13, 3, CK_REC, ck));
-    }
-    cv_blit(0, MAIN_Y + MAIN_H - RS_H);
-}
 /* the page's ink: that of the track its header names; the project's own color (theme->aux, as COND, THROW and MOD) on a
  * page of the whole project (Song, Throws, GLO's but Mix, whose knobs are the track's): the same on every track (#114) */
 static uint16_t page_ink(void)
@@ -9356,8 +9363,6 @@ static void draw_main(int trk)
     case P_FILTER: case P_LFO: case P_LFO2: case P_PLAYERS: case P_PLAYERS2: case P_PLAYERS3:
         if (trk == AUX_BRAIN)
             draw_brain();
-        else if (trk == AUX_PUNCH)
-            draw_punch();
         else if (trk == AUX_WEAVE)
             draw_weave_play();
         else if (is_aux(trk))

@@ -5,6 +5,7 @@ wait 300
 notes 2 1 1 4 100 C4
 track 2
 wait 100
+forget
 tap SEQ
 wait 400
 listen
@@ -12,6 +13,7 @@ where
 wait 600
 said P1
 unsaid woven
+forget
 tap ARP
 wait 100
 turn SELECT 1
@@ -20,6 +22,7 @@ expect page Weave
 # a white key with no weave set: T2 with its own pattern
 tapkey w4
 wait 2500
+forget
 tap SEQ
 wait 600
 where
@@ -32,6 +35,7 @@ shot woven_held.png
 key w0 up
 wait 400
 # PLAYS on WEAVE: not named
+forget
 tap ARP
 wait 100
 turn SELECT 1
@@ -40,6 +44,7 @@ expect page Weave
 turn K4 1
 wait 2500
 said PLAYS on WEAVE
+forget
 tap SEQ
 wait 600
 said Steps
@@ -47,6 +52,7 @@ where
 wait 600
 unsaid woven T2
 # PLAYS always again, then no weave
+forget
 tap ARP
 wait 100
 turn SELECT 1
@@ -54,11 +60,13 @@ wait 100
 expect page Weave
 turn K4 -1
 wait 2500
+forget
 tap SEQ
 wait 600
 where
 wait 600
 said woven T2 P5
+forget
 tap ARP
 wait 100
 turn SELECT 1
@@ -67,6 +75,7 @@ expect page Weave
 tapkey b1
 wait 2500
 said WEAVE OFF
+forget
 tap SEQ
 wait 600
 said Steps
