@@ -1084,7 +1084,16 @@ Press black keys 1 to 8 to mute tracks in this scene. Keys 9, 10 and 11 mute the
 
 **KNOB 4** sets the pattern of the track you've chosen. Below 1 it shows "-", and the track doesn't play in this scene.
 
-Scenes change at the next bar. To wait until T1's pattern ends, press **SEL** and set SWITCH SCENES AT to "T1 end". It listens only to T1, so put your longest pattern there.
+Scenes change at the next bar. To make them wait longer, press **SEL** and set SWITCH SCENES AT:
+
+| Setting | The scene changes |
+|---|---|
+| **next bar** | At the next bar |
+| 2 bars | At the start of every second bar, counted from when you pressed PLAY |
+| 4 bars | At the start of every fourth bar. Press a scene's key in bar 3, and it starts at bar 5 |
+| T1 end | When T1's pattern ends. It listens only to T1, so put your longest pattern there |
+
+While a song plays, a scene you press always starts at the next bar.
 
 ### Tempo and groove
 

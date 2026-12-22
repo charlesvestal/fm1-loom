@@ -161,6 +161,9 @@ static const theme_t *theme = &THEMES[THEME_BW];
 #define AUTOSAVE_OFF 4u                              /* proj.rsv[2]: LOOM-8 saves only when SAVE is pressed */
 #define LOOP_FREE 8u                                  /* proj.rsv[2]: a loop throw let go drifts (seq.loop_free) */
 #define SCENES_AT_END 2u                              /* proj.rsv[2]: a scene's key waits for T1's pattern's end (bit 0: REC's mode) */
+#define SCENES_AT_2 8u                               /* proj.rsv[3]: it waits for every 2 bars, or 4 (before 0.43 a load
+                                                      * cleared both: the next bar there) */
+#define SCENES_AT_4 16u
 #define CC_OUT_OFF 16u                                /* proj.rsv[2]: no MIDI CCs out (midicc.c; on by default) */
 #define SCENES_OUT 32u                                 /* proj.rsv[2]: a scene change's Program Change out (midicc.c;
                                                         * off by default, old and new projects alike) */
@@ -3443,7 +3446,8 @@ static __attribute__((noinline)) void draw_tag(void)
     h = hash_s(hash_tag(ui.page | (uint32_t)n << 8 | (uint32_t)big << 7 | (uint32_t)(d + 1) << 16), t);
     if (big && ui.page == P_ARRANGE) {               /* (the scenes there: which, cued, their use) */
         h = hash_u(h, (uint32_t)cur_scene() | (uint32_t)seq.cue << 8 | (uint32_t)(seq_cue_left(&seq) + 1) << 16 |
-                          (uint32_t)seq.cue_end << 31 | (uint32_t)(ui.scene_pg & 1) << 30);
+                          (uint32_t)(ui.scene_pg & 1) << 30);
+        h = hash_u(h, seq.cue_end);
         for (int i = 0; i < NSCENE; i++)
             h = hash_u(h, pats.scene[i].used);
     }
@@ -4177,8 +4181,17 @@ static const bit_set_t BIT_SET[] = {
     {A_MOD_VIEW,   3, MOD_VIEW_OFF,  1, S_OFF,           S_ON_2},
     {A_AUTOSAVE,   2, AUTOSAVE_OFF,  1, S_OFF,           S_ON_2},
     {A_LOOP_FREE,  2, LOOP_FREE,     0, S_BACK_IN_TIME,  S_WHERE_IT_LEFT},
-    {A_SCENE_AT,   2, SCENES_AT_END, 0, S_NEXT_BAR,      S_T1_END},
 };
+/* SWITCH SCENES AT: when a scene's key lands (engine.h SCENE_*), in the list's order */
+static const uint8_t SCENE_AT[4] = {SCENE_BAR, SCENE_BARS2, SCENE_BARS4, SCENE_END};
+static int scene_at(void)
+{
+    return proj.rsv[2] & SCENES_AT_END ? 3 : proj.rsv[3] & SCENES_AT_4 ? 2 : proj.rsv[3] & SCENES_AT_2 ? 1 : 0;
+}
+static uint16_t scene_at_name(int when)              /* on Arrange and as a key is pressed */
+{
+    return when == SCENE_END ? S_AT_T1_END : when == SCENE_BARS4 ? S_N_4_BARS : when == SCENE_BARS2 ? S_N_2_BARS : S_NEXT_BAR;
+}
 static __attribute__((noinline)) void list_bit_sets(int from, int n)
 {
     for (int i = from; i < from + n; i++) {
@@ -4576,7 +4589,7 @@ static void list_home(int keep)
             list_acts(SA, 4);
         } else {
             list_head("scenes");
-            list_bit_sets(7, 1);
+            list_pick_b(A_SCENE_AT, scene_at() == 3 ? S_T1_END : scene_at_name(SCENE_AT[scene_at()]));
             list_pick(A_METER, METER_NAME[pats.song.meter % NMETER]);
             list_act0(A_COPY_SCENE);
             scl_t[0] = 0;
@@ -5440,7 +5453,7 @@ static void draw_arrange(void)
     int sc = cur_scene(), cue = seq.cue, left = seq_cue_left(&seq), mh[NTRK];
     uint32_t now = plat_ms(), dt = now - a_last;
     uint32_t h = hash_u(hash_tag(0xA0u), (uint32_t)sc | (uint32_t)cue << 8 | (uint32_t)playing() << 16 |
-                                          (uint32_t)sel_trk() << 20 | (uint32_t)seq.cue_end << 24 |
+                                          (uint32_t)sel_trk() << 20 | (uint32_t)seq.cue_end << 26 |
                                           (uint32_t)ui.scene_pg << 25);
     h = hash_u(h, (uint32_t)(left + 1) | (uint32_t)meter_of(pats.song.meter) << 16);
     for (int k = 0; k < NKITM; k++)
@@ -5547,14 +5560,14 @@ static void draw_arrange(void)
         }
     }
     ui_r(168, 4, 1, HRC(112, 0, CK_LINE));
-    ui_tb(204, 8, cue == 0xFF || cue == sc ? S_SCENE_2 : seq.cue_end ? S_AT_T1_END : S_NEXT_BAR, FSPEC(FT_XS, AL_C, CK_DIM));
+    ui_tb(204, 8, cue == 0xFF || cue == sc ? S_SCENE_2 : scene_at_name(seq.cue_end + 1), FSPEC(FT_XS, AL_C, CK_DIM));
     num_s((uint32_t)sc + 1u, t);
     ui_t(204, 24, t, FSPEC(FT_L, AL_C, playing() ? CK_NOW : CK_TEXT));
     if (cue != 0xFF && cue != sc) {
         num_s((uint32_t)cue + 1u, t);
         ui_t(204, 62, t, FSPEC(FT_B, AL_C, CK_TEXT));
         if (left >= 0) {                         /* when it comes: the beats left, a bar counting down */
-            int span = seq.cue_end ? (int)seq.bar_len : (int)seq_bar_six(&pats), beats = (left + 4) / 4;
+            int span = seq.cue_end == 1 ? (int)seq.bar_len : seq_bar_six(&pats) * (seq.cue_end ? seq.cue_end : 1), beats = (left + 4) / 4;
             s_num_s(s_cat(t, "in "), (uint32_t)beats, beats == 1 ? " beat" : " beats");
             ui_t(204, 74, t, FSPEC(FT_XS, AL_C, CK_DIM));
             ui_r(180, 87, 48, HRC(2, 0, CK_PANEL2));

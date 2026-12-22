@@ -4235,6 +4235,51 @@ static void t_cue_scene(void)
     printf("ok %s\n", cur);
 }
 
+/* a scene cued to every 2 or 4 bars: at the next bar line whose count from the start divides by it, whatever track 1's
+ * length; a cue on that line's last sixteenth still makes it; in 3/4 the bars are 12 sixteenths; the song playing, the
+ * next bar */
+static void t_cue_bars(void)
+{
+    static const struct { uint8_t meter, t1, bars, at, land; } C[] = {
+        {MET_44, 16, 2, 5, 32},  {MET_44, 16, 2, 20, 32}, {MET_44, 16, 2, 31, 32}, {MET_44, 16, 2, 32, 64},
+        {MET_44, 16, 4, 5, 64},  {MET_44, 16, 4, 40, 64}, {MET_44, 16, 4, 63, 64}, {MET_44, 16, 4, 64, 128},
+        {MET_44, 48, 4, 5, 64},  {MET_44, 12, 2, 5, 32},  {MET_44, 64, 2, 5, 32},  {MET_34, 16, 4, 5, 48},
+        {MET_34, 12, 2, 13, 24}, {MET_74, 16, 2, 5, 56},
+    };
+    cur = "cue-bars";
+    for (unsigned i = 0; i < sizeof C / sizeof C[0]; i++) {
+        reset();
+        tp_len_set(&P.pat[0][0], C[i].t1);
+        note(0, 0, 60, 100);
+        P.song.meter = C[i].meter;
+        P.scene[1].used = 1;
+        P.scene[1].pat[0] = 1;
+        start();
+        run_to(T16(C[i].at) + 100);
+        seq_cue_scene(&S, 1, C[i].bars);
+        CHECK(seq_cue_left(&S) == C[i].land - C[i].at - 1);
+        run_to(T16(C[i].land - 1) + 100);
+        CHECK(S.scene == 0 && S.cue == 1 && seq_cue_left(&S) == 0);
+        CHECK(C[i].at == C[i].land - 1 || S.to_change == 1);   /* (FILL, LAST: worked out as a sixteenth starts) */
+        run_to(T16(C[i].land) + 100);
+        CHECK(S.scene == 1 && S.cue == 0xFF && S.ppat[0] == 1);
+        stop();
+    }
+    reset();                                             /* over the song: the bar */
+    P.scene[1].used = 1;
+    P.song.len = 1;
+    P.song.loop = 1;
+    P.song.slot[0].scene = 0;
+    P.song.slot[0].rep = 8;
+    S.song_on = 1;
+    start();
+    run_to(T16(5) + 100);
+    seq_cue_scene(&S, 1, 4);
+    run_to(T16(16) + 100);
+    CHECK(S.scene == 1);
+    stop();
+    printf("ok %s\n", cur);
+}
 
 /* ---------------------------------------------------------------- a kit's hits: each sound its own chance and
  * tricks (LANE_HIT0 lanes into P.hit[]); the sounds without their own play by the step's, together */
@@ -5318,6 +5363,7 @@ int main(void)
     t_cue_bar();
     t_flam();
     t_cue_scene();
+    t_cue_bars();
     t_len_live();
     t_meter();
     t_weave();

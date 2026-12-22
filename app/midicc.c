@@ -149,7 +149,7 @@ static void cc_scene(int n)                   /* as a white key on Arrange: made
     if (n < 0 || n >= NSCENE)
         return;
     cc_scene_quiet = (uint8_t)n;               /* quiet for whichever scene lands next, even this one again */
-    scene_go(n, proj.rsv[2] & SCENES_AT_END ? SCENE_END : SCENE_BAR);
+    scene_go(n, scene_when());
 }
 /* ---- the keys from MIDI in ---- */
 /* A note for the track on the screen (its own channel, or 12 to 16) does here, in the main loop, what a key on the

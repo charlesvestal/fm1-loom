@@ -2103,9 +2103,9 @@ static void scene_go(int n, int when)
     engine_scene(n, playing() ? when : SCENE_NOW);
     proj.scene = (uint8_t)n;
 }
-static int scene_when(void)                      /* SWITCH SCENES AT: next bar, or T1's pattern's end (PRESETS too: #54) */
+static int scene_when(void)                      /* SWITCH SCENES AT (PRESETS too: #54) */
 {
-    return proj.rsv[2] & SCENES_AT_END ? SCENE_END : SCENE_BAR;
+    return SCENE_AT[scene_at()];
 }
 static int scene_aim(void) { return seq.cue < NSCENE ? seq.cue : cur_scene(); }   /* the knob steps from the cue */
 static int scene_next(int d)                     /* PRESETS (HOME held anywhere, Arrange alone): the next scene in use
@@ -2130,7 +2130,7 @@ static void scene_key(int k, int w, int when)    /* a white key on Arrange; agai
         when = SCENE_NOW;
     else if (playing() && w != cur_scene()) {
         s_num(t, "S", (uint32_t)w + 1u);
-        { char wb[16]; sp_msg(t, bpe_str(when == SCENE_END ? S_AT_T1_END : S_NEXT_BAR, wb), 0); }
+        { char wb[16]; sp_msg(t, bpe_str(scene_at_name(when), wb), 0); }
     }
     scene_go(w, when);
 }
@@ -5063,6 +5063,13 @@ static void list_change_do(int32_t e)
         proj.rsv[9] = (uint8_t)((proj.rsv[9] & (SYNC_AT - 1u)) | (uint32_t)clampi((int)(proj.rsv[9] / SYNC_AT) + d, 0, 15) * SYNC_AT);
         mark_dirty();
         break;
+    case A_SCENE_AT: {
+        const int k = clampi(scene_at() + d, 0, 3);
+        proj.rsv[2] = (uint8_t)((proj.rsv[2] & ~SCENES_AT_END) | (k == 3 ? SCENES_AT_END : 0u));
+        proj.rsv[3] = (uint8_t)((proj.rsv[3] & ~(SCENES_AT_2 | SCENES_AT_4)) | (k == 1 ? SCENES_AT_2 : k == 2 ? SCENES_AT_4 : 0u));
+        mark_dirty();
+        break;
+    }
     case A_AUDITION:
         proj.rsv[9] = (uint8_t)((proj.rsv[9] & ~(AUD_ALWAYS | AUD_NEVER)) |
                                 (uint32_t)((clampi(audition() + d, 0, 2) + 2) % 3) * AUD_ALWAYS);

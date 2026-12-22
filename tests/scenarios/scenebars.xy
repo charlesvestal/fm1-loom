@@ -1,0 +1,74 @@
+# SWITCH SCENES AT: next bar, 2 bars, 4 bars, T1 end; a scene's key then waits for the 2 or 4 bars counted from PLAY,
+# pressed again it jumps; the choice is kept with the project. 120 BPM: a bar is 2 s
+wait 300
+tap HOME
+expect page Arrange
+tapkey w1
+wait 30
+tapkey w0
+wait 30
+expect scene 1
+tap SEL
+row SWITCH SCENES AT
+shot at_bar.png
+turn ALGO 1
+wait 60
+shot at_2.png
+turn ALGO 1
+wait 60
+shot at_4.png
+turn ALGO 1
+wait 60
+shot at_t1.png
+turn ALGO 1
+turn ALGO -2
+wait 60
+tap HOME
+expect page Arrange
+listen
+tap PLAY
+wait 2300
+tapkey w1
+wait 40
+said S2 2 bars
+wait 60
+shot cue_2.png
+wait 1300
+expect scene 1
+wait 500
+expect scene 2
+tap SEL
+row SWITCH SCENES AT
+turn ALGO 1
+tap HOME
+wait 200
+tapkey w0
+wait 40
+said S1 4 bars
+wait 60
+shot cue_4.png
+wait 2600
+expect scene 2
+wait 800
+expect scene 1
+tapkey w1
+wait 60
+tapkey w1
+wait 60
+expect scene 2
+tapkey w0
+wait 60
+tapkey w0
+wait 60
+expect scene 1
+tap PLAY
+wait 200
+projsave 1
+projnew
+projload 1
+tap PLAY
+wait 2300
+tapkey w1
+wait 40
+said S2 4 bars
+tap PLAY

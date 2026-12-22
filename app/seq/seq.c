@@ -2050,6 +2050,14 @@ static void scene_read(seq_t *s, int k, uint8_t *next, int harmony)
 
 static int song_plays(const seq_t *s) { return s->song_on && s->P->song.len > 0; }
 
+/* a scene cued to every 2 or 4 bars (cue_end): the sixteenths from the bar line at sixteenth AT (counted from the start)
+ * to the one it lands on; 0: that one, as for the next bar */
+static uint32_t cue_more(const seq_t *s, uint32_t at)
+{
+    const uint32_t n = s->cue_end > 1 ? s->cue_end : 1u, bar = bar_now(s), past = at / bar % n;
+    return past ? (n - past) * bar : 0u;
+}
+
 /* sixteenths to the next scene change, the one starting now counted (0: none known). The song's: the end of the
  * slots playing this scene (a slot with the same scene after it carries on; the song's end, unlooped, is one); a
  * scene cued: its bar line, or track 1's span's end */
@@ -2075,7 +2083,7 @@ static uint32_t to_change(const seq_t *s)
         return 0;
     }
     if (s->cue < NSCENE && s->cue != s->scene)
-        return !s->cue_end ? in_bar : s->bar_len > s->bar_six ? s->bar_len - s->bar_six : 1u;
+        return s->cue_end != 1 ? in_bar + cue_more(s, s->step_tick + in_bar) : s->bar_len > s->bar_six ? s->bar_len - s->bar_six : 1u;
     return 0;
 }
 
@@ -4484,14 +4492,15 @@ static void six_tick(seq_t *s, const seq_sink_t *o)
         s->bar_six = 0;
     {
         int top = s->bar_six == 0 && !s->bar_fresh;           /* track 1's span came round */
-        int wait = s->cue < NSCENE && !s->cue_end && !line;   /* a scene cued to the next bar: not before it */
+        int grid = s->cue < NSCENE && s->cue_end != 1, due = grid && line && !cue_more(s, s->step_tick);
+        int wait = grid && !due;                              /* a scene cued to a bar line: not before it */
         uint32_t ch = 0;
         int end = 0;
         if (song_plays(s) ? line && !s->bar_fresh : top && !wait)   /* the bar: cues, the song (its slots
                                                                * count bars, whatever track 1's length) */
             ch = bar_end(s, 0, o, &end);
-        else if (line && s->cue < NSCENE && !s->cue_end)   /* a bar line inside a longer pattern: a scene cued
-                                                            * to the bar starts here */
+        else if (due)                 /* a bar line inside a longer pattern: a scene cued
+                                       * to the bar starts here */
             ch = bar_end(s, 0, o, &end);
         else if (line)                /* the patterns cued per track switch here, not later */
             for (int t = 0; t < NSEQT; t++)
@@ -5033,12 +5042,12 @@ void seq_ext_clock(seq_t *s)
     s->ext_pending++;
 }
 
-void seq_cue_scene(seq_t *s, int scene, int at_end)
+void seq_cue_scene(seq_t *s, int scene, int at)
 {
     if (scene < 0 || scene >= NSCENE)
         return;
     if (s->playing) {
-        s->cue_end = (uint8_t)(at_end != 0 && !song_plays(s));   /* (the song counts bars: a cue over it, the bar) */
+        s->cue_end = (uint8_t)(song_plays(s) ? 0 : at);   /* (the song counts bars: a cue over it, the bar) */
         s->cue = scene == s->scene ? 0xFF : (uint8_t)scene;   /* the scene playing: no cue */
     } else
         s->req_scene = (uint8_t)scene;
@@ -5048,8 +5057,10 @@ int seq_cue_left(const seq_t *s)
 {
     if (!s->playing || s->cue >= NSCENE || s->cue == s->scene)
         return -1;
-    if (!s->cue_end)                                  /* the sixteenths fired before the next bar line's */
-        return (int)((bar_now(s) - s->in_bar) % bar_now(s));
+    if (s->cue_end != 1) {                            /* the sixteenths fired before the bar line's */
+        const uint32_t left = (bar_now(s) - s->in_bar) % bar_now(s);
+        return (int)(left + cue_more(s, s->step_tick + left));
+    }
     return s->bar_six >= s->bar_len ? 0 : (int)(s->bar_len - s->bar_six);
 }
 

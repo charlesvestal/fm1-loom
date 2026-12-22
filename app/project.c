@@ -439,7 +439,7 @@ void project_random_sounds(uint32_t seed)
 #define CPU_396 4u                                     /* rsv[3]: the CPU at 396 MHz from the next start (Setup's CPU:
                                                         * app_cpu_396 below; 360 by default) */
 #define DEV_BITS3 (1u | 2u | CPU_396 | 128u)                 /* rsv[3]: pages.c CC_IN_ENDLESS, MOD_VIEW_OFF, CPU_396, OTHER_CH_OFF (8, 16:
-                                                        * free; LACE MODES had them for an evening: cleared at a load) */
+                                                        * the project's, SCENES_AT_2 and _4) */
 #ifndef DRIVE_USB
 #define DRIVE_USB 0u                                   /* (a build without the card) */
 #endif
@@ -1959,7 +1959,6 @@ void project_apply(void)
         engine_set_all(t);
     for (k = 0; k < NMS; k++)
         engine_master(k, proj.master[k]);
-    proj.rsv[3] &= (uint8_t)~(3u << 3);                   /* (LACE MODES's bits, an evening's experiment) */
     seq.bpm = (float)proj.tempo_x10 * 0.1f;               /* at once (a save right after reads it back) */
     engine_tempo(proj.tempo_x10);
     engine_groove(proj.groove);
