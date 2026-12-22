@@ -1586,7 +1586,8 @@ static __attribute__((noinline)) void draw_header(void)
     if (ask)
         h = hash_s(h, ui.ask_q);
     meters_take();
-    if (((ui.page >= P_STEPS && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE) && (ui.page != P_THROWS || sel_trk() == AUX_PUNCH))
+    if (((ui.page >= P_STEPS && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE) &&
+        (ui.page != P_THROWS || sel_trk() == AUX_PUNCH) && !fx_page(ui.page))
         mh = hdr_meter(page_trk(ui.page));
     h = hash_u(h, (uint32_t)mh);
 #if LOOM_CARD
@@ -1673,7 +1674,8 @@ static __attribute__((noinline)) void draw_header(void)
 #endif
         int32_t w = ui_tw(FT_XS, bn) + 6;
         if (((ui.page >= P_STEPS && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE || ui.page == P_MOD) &&
-            (ui.page != P_THROWS || sel_trk() == AUX_PUNCH)) {   /* a track's page (the MOD track's: its own pill) */
+            (ui.page != P_THROWS || sel_trk() == AUX_PUNCH) && !fx_page(ui.page)) {   /* a track's page (the MOD track's:
+                                                      * its own pill; FX I and II: GLO's, named by their title) */
             int pt = ui.page == P_MOD ? AUX_BRAIN : page_trk(ui.page);
             const char *tn = ui.page == P_MOD ? "MOD" : TRACK_NAME[pt];
             int32_t tw = ui_tw(FT_XS, tn) + 10;
@@ -3526,6 +3528,13 @@ static int page_proj(void)                          /* a page of the whole proje
 {
     return ui.page == P_SONG || ui.page == P_THROWS || (page_group(ui.page) == G_GLO && ui.page != P_MIX);
 }
+static int fx_trk(int t) { return t == AUX_FX1 || t == AUX_FX2; }
+static int keys_named(void)                         /* the KEYS hint names the track they play: a page of no track, or of
+                                                     * another (T8's Insert with COND picked) */
+{
+    const int trk = sel_trk();
+    return page_proj() || (is_aux(trk) && !fx_trk(trk) && page_trk(ui.page) != trk);
+}
 static void slot_hint(char *t, int pg)
 {
     uint8_t mp[NTP];
@@ -3535,7 +3544,7 @@ static void slot_hint(char *t, int pg)
     char *e = bpe_cat(t, S_PRESET_EFFECT);
     for (int x = 3; x < 7; x++) {
         const char *w = efx_knob_word(ef, par[TP_SLOT[q][SL_X1]], x);
-        if (w && !(n == 2 && page_proj()))           /* (two there: room for the track the keys play) */
+        if (w && !(n == 2 && keys_named()))           /* (two there: room for the track the keys play) */
             e = s_cat2(e, n++ ? ", " : "|SEL ", w);
     }
     if (!n && st >= 0 && is_fx(st))
@@ -3549,8 +3558,9 @@ static int keys_play(const char *s, uint32_t n) { return n >= 9 && !memcmp(s, "K
 static void foot_trk(char *t)
 {
     const uint32_t n = s_len(t);
-    if (page_proj() && !lst.open && n >= 9 && keys_play(t + n - 9, 9))
-        s_cat2(t + n, " ", TRACK_NAME[inst_trk()]);
+    const int trk = sel_trk();                       /* (COND, THROW and WEAVE: their own keys; an FX track's play the last) */
+    if (keys_named() && !lst.open && n >= 9 && keys_play(t + n - 9, 9))
+        s_cat2(t + n, " ", TRACK_NAME[fx_trk(trk) ? inst_trk() : trk]);
 }
 static int page_footer_str(int trk)
 {
@@ -3846,7 +3856,8 @@ static int32_t bot_part(int32_t x, int32_t y, const char *s, uint32_t n, const f
             return x - x0;
         x += BOT_JOB;
     }
-    const char *pill = c && n == 12 && keys_play(s, n) ? s + 10 : 0;   /* "KEYS play T3": the track in its pill */
+    const char *pill = c && n >= 12 && keys_play(s, n) && s[9] == ' ' ? s + 10 : 0;   /* "KEYS play T3": the track in its pill */
+    const uint32_t pn = pill ? n - 10 : 0;
     if (pill)
         n = 10;
     for (i = 0; c + i < n && i < sizeof b - 1u; i++)
@@ -3856,10 +3867,13 @@ static int32_t bot_part(int32_t x, int32_t y, const char *s, uint32_t n, const f
         cv_text(x, cap_y(y, BOT_PH, job), job, b, c ? K_TEXT : K_DIM);
     x += text_w(job, b);
     if (pill) {
-        const char tn[3] = {pill[0], pill[1], 0};
+        char tn[8];
+        for (i = 0; i < pn && i < sizeof tn - 1u; i++)
+            tn[i] = pill[i];
+        tn[i] = 0;
         const int32_t w = ui_tw(FT_XS, tn) + 8;
         if (draw) {
-            cv_round(x, y, w, BOT_PH, BOT_PH / 2, trk_ink(tn[1] - '1'));
+            cv_round(x, y, w, BOT_PH, BOT_PH / 2, trk_ink(pn == 2 ? tn[1] - '1' : NTRK));   /* (T1-T8, else COND, THROW, WEAVE) */
             ui_t(x + 4, cap_y(y, BOT_PH, &FONT_XS), tn, FSPEC(FT_XS, AL_L, CK_BG));
         }
         x += w;

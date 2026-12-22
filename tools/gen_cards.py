@@ -640,7 +640,7 @@ STRS_CORE = [
     ('S_SEL_CONNECT_HOME_BACK', 'SEL connect|HOME back'),
     ('S_SEL_FILTER', '|SEL filter'),
     ('S_SEL_OPEN_HOME_BACK', 'SEL open|HOME back'),
-    ('S_SEL_SET_PUMP_AND_LEVEL_KEYS_PLAY', 'SEL set pump and level|KEYS play'),
+    ('S_SEL_SET_PUMP_AND_LEVEL_KEYS_PLAY', 'SEL pump, level|KEYS play'),
     ('S_SEL_YES_HOME_NO', 'SEL yes|HOME no'),
     ('S_SEMI_DOWN', 'semi down'),
     ('S_SEMI_UP', 'semi up'),

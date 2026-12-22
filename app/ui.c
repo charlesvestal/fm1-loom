@@ -2247,6 +2247,8 @@ static void track_step(int e)
     i = ((i + d * n) % N + N) % N;
     if (L[i] == AUX_WEAVE && ui.page == P_ARRANGE)   /* (Arrange has no WEAVE row: past it) */
         i = ((i + d) % N + N) % N;
+    if (L[i] == AUX_MOD && page_group(ui.page) == G_GLO)   /* (nor GLO's pages anything of MOD's: its keys play T1 there) */
+        i = ((i + d) % N + N) % N;
     if (L[i] == AUX_MOD)
         ui.mod_lane = (uint8_t)(d > 0 ? 0 : NMODL - 1);   /* (its first lane from below, its last from above) */
     track_select(L[i]);

@@ -300,3 +300,51 @@ wait 80
 expect foot play_T2
 turn SELECT -3
 wait 100
+# past T8 the pill names COND, THROW and WEAVE, whose keys are their own, then T1 again (GLO's pages go past MOD)
+turn SELECT 3
+wait 100
+expect page Master_FX
+turn ALGO 6
+wait 100
+expect foot play_T8
+turn SELECT 2
+wait 100
+expect page Master_out
+turn ALGO 1
+wait 100
+expect foot play_COND
+turn ALGO 1
+wait 100
+expect foot play_THROW
+key 3 down
+wait 60
+expect punch_drum 256
+key 3 up
+wait 100
+turn ALGO 1
+wait 100
+expect foot play_WEAVE
+turn ALGO 1
+wait 100
+expect trk 1
+expect foot play_T1
+turn ALGO -1
+wait 100
+expect foot play_WEAVE
+# a track's own FX pages name it in the header, and the hint nothing; COND picked there: T8's page, COND's keys
+turn ALGO -2
+wait 100
+turn ALGO -1
+wait 100
+expect trk 8
+tap FX
+wait 100
+expect foot KEYS_play
+turn ALGO 1
+wait 100
+expect page Insert_1
+expect foot play_COND
+shot cond_insert.png
+turn ALGO 2
+wait 100
+expect foot play_WEAVE
