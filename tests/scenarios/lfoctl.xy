@@ -1,6 +1,6 @@
-# the LFO's control past a module's four knobs (#52): on a knit the synth module's control goes on to the engine's
-# other knobs (sync's sweep among them); the filter's fifth is the low cut; another module chosen, a control past its
-# last starts from its first
+# the LFO's target is one list of knobs (#116): KNOB 4 turns from pitch, volume and pan through the engine's knobs (its
+# others past the four too, #52), the filter's and the envelope's; START on LFO 2 (on each note, or free) stays as it was;
+# SEL on the list's TARGET opens them all, the one in use picked
 wait 300
 turn ALGO 1
 expect trk 2
@@ -8,35 +8,115 @@ tap LFO
 expect page LFO
 turn K1 1
 expect par2.ltype 1
-param 2 ldest 0
-turn SELECT 1
-expect page LFO_2
-turn K1 4
-expect par2.lx 4
-wait 40
-shot lfo_control_5.png
-turn K1 20
-expect par2.lx 11
-listen
-turn K1 -1
-wait 100
-said control sweep
-expect par2.lx 10
-wait 40
-shot lfo_control_sweep.png
-turn SELECT -1
-turn K4 2
 expect par2.ldest 2
 expect par2.lx 0
-turn SELECT 1
-turn K1 9
-expect par2.lx 4
 listen
-turn K1 -1
+turn K4 -1
+wait 100
+said target cross
+expect par2.ldest 0
+expect par2.lx 11
+wait 40
+shot lfo_target_cross.png
+turn SELECT 1
+expect page LFO_2
 turn K1 1
 wait 100
-said control low cut
+said start free
+expect par2.ldest 4
+expect par2.lx 11
 turn SELECT -1
-turn K4 -1
+turn K4 5
+wait 100
+said target low cut
+expect par2.ldest 6
+expect par2.lx 4
+turn K4 1
+wait 100
+said target attack
+expect par2.ldest 5
+expect par2.lx 0
+turn K4 -60
+wait 100
+said target pitch
+expect par2.ldest 7
+expect par2.lx 1
+turn K4 1
+expect par2.lx 0
+# no insert has an effect: the envelope's release is the last
+turn K4 60
+expect par2.ldest 5
+expect par2.lx 3
+turn SELECT 1
+turn K1 -1
 expect par2.ldest 1
+expect par2.lx 3
+# HOME + the knob: the cutoff
+turn SELECT -1
+press HOME
+turn K4 1
+release HOME
+wait 100
+expect par2.ldest 2
+expect par2.lx 0
+# the list: TARGET's row, all of them, volume picked; back on TARGET's row, HOME closes nothing more than the targets
+tap SEL
+turn SELECT 3
+tap SEL
+wait 400
+said cutoff in use
+turn SELECT -60
+turn SELECT 1
+wait 40
+shot lfo_target_list.png
+tap SEL
+expect par2.ldest 3
+expect par2.lx 0
+wait 200
+said target volume
+tap SEL
+wait 400
+said volume in use
+tap HOME
+wait 400
+said target volume
+tap HOME
+# a step's lock of the target: the module's with it, the track's own kept; the start's lock too
+tap SEQ
+expect page Steps
+key w0 down
+wait 60
+tap LFO
+wait 100
+expect lockpage LFO
+turn K4 2
+wait 100
+said target wave
+turn SELECT 1
+turn K1 1
+wait 100
+said start free
+expect lock 2 1 1 ldest 4
+expect lock 2 1 1 lx 0
+# SEL held and START turned: the start's lock cleared, the target's kept; TARGET turned: the target's, the start's kept
+press SEL
+turn K1 1
+release SEL
+expect lock 2 1 1 ldest 0
+turn K1 1
+expect lock 2 1 1 ldest 4
+turn SELECT -1
+press SEL
+turn K4 1
+release SEL
+expect lock 2 1 1 ldest 7
+expect lock 2 1 1 lx 255
+turn SELECT 1
+press SEL
+turn K1 1
+release SEL
+expect lock 2 1 1 ldest 255
+key w0 up
+wait 100
+expect par2.ldest 3
 expect par2.lx 0

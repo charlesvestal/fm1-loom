@@ -1720,6 +1720,34 @@ static void pat_rotate(int d, int snd)
     mv_put((smv.d + d) % mv_len());
     eu_rotate(sel_trk(), d, snd);
 }
+/* the LFO's start (TP_LDEST: on each note, or free) or its target (TP_LX: E places on in lfo_target_at's list, over
+ * those the track has) turned from *mod (TP_LDEST's value) and *lx (TP_LX's), to their new ones */
+static void lfo_turn(const uint8_t *par, int p, int32_t e, int *mod, int *lx)
+{
+    const int midi = par[TP_ENGINE] == EG_MIDI, ld = *mod;
+    int m, x, at = 0, d = e > 0 ? 1 : -1;
+    if (p == TP_LDEST) {
+        *mod = midi ? e > 0 : (ld & 3) | (e > 0 ? LD_FREE : 0);
+        return;
+    }
+    for (int i = 0; i < NLFO_TARGET; i++) {      /* (its place, there still or not) */
+        lfo_target_at(par, i, &m, &x);
+        if (x == *lx && (midi || m == (ld & 3)))
+            at = i;
+    }
+    for (int i = at + d; e && i >= 0 && i < NLFO_TARGET; i += d)
+        if (lfo_target_at(par, i, &m, &x)) {
+            *lx = x;
+            if (!midi)
+                *mod = m | (ld & LD_FREE);
+            e -= d;
+        }
+}
+static void lfo_put(int trk, int mod, int lx)
+{
+    set_tp(trk, TP_LDEST, mod);                  /* (first: the control's range is its module's) */
+    set_tp(trk, TP_LX, lx);
+}
 static void lock_knob(int k, int32_t e)
 {
     int trk = sel_trk(), pt = cur_pat(trk), p = tp_page_param(ui.lockpg - 1, k, trk), ln;
@@ -1754,6 +1782,26 @@ static void lock_knob(int k, int32_t e)
             }
             if (v == LOCK_NONE)
                 v = proj.trk[trk].par[p];
+            if (lfo_aims(proj.trk[trk].par) && (p == TP_LX || p == TP_LDEST)) {   /* (the LFO's target: its module's
+                                                  * lock with it) */
+                const uint8_t *par = proj.trk[trk].par;
+                int m = par[TP_LDEST], x = par[TP_LX], was, lm = p == TP_LDEST ? ln : lfind(trk, pt, TP_LDEST, step_shown(0));
+                if (lm >= 0 && pats.lane[lm].val[LV(s)] != LOCK_NONE)
+                    m = pats.lane[lm].val[LV(s)];
+                if (p == TP_LX)
+                    x = v;
+                was = m;
+                lfo_turn(par, p, e, &m, &x);
+                if (lm < 0 && m != was && (lm = lalloc(trk, pt, TP_LDEST, step_shown(0))) < 0) {
+                    say_no_bb(S_NO_LANE_LEFT, S_CLEAR_LOCKS_FIRST);
+                    return;
+                }
+                if (lm >= 0)
+                    pats.lane[lm].val[LV(s)] = (uint8_t)m;
+                if (p == TP_LX)
+                    pats.lane[ln].val[LV(s)] = (uint8_t)x;
+                continue;
+            }
             pats.lane[ln].val[LV(s)] = (uint8_t)clampi(v + e, in->lo, in->hi);
         }
     ui.held_used = 1;
@@ -3865,6 +3913,23 @@ static void mod_learned(int tg, int p)           /* LEARN armed, a knob turned b
         ui.mod_lane = keep;
     }
 }
+/* the LFO's target cleared at step s (its control's lock): its module's lock goes with it; its start cleared: the target's
+ * module stays while the target is locked there */
+static void lfo_unlock(int trk, int pt, int p, int s)
+{
+    const uint8_t *par = proj.trk[trk].par;
+    const int lx = lfind(trk, pt, TP_LX, s), lm = lfind(trk, pt, TP_LDEST, s);
+    uint8_t *m;
+    if (lm < 0 || par[TP_ENGINE] == EG_MIDI || !lfo_aims(par))
+        return;
+    m = &pats.lane[lm].val[LV(s)];
+    if (*m == LOCK_NONE)
+        return;
+    if (p == TP_LX)
+        *m = (*m ^ par[TP_LDEST]) & LD_FREE ? (uint8_t)((*m & LD_FREE) | (par[TP_LDEST] & 3)) : LOCK_NONE;
+    else if (p == TP_LDEST)
+        *m = lx >= 0 && pats.lane[lx].val[LV(s)] != LOCK_NONE ? (uint8_t)((*m & 3) | (par[TP_LDEST] & LD_FREE)) : LOCK_NONE;
+}
 /* SEL held, a knob turned: that knob's automation (its motion and locks) cleared, from the pattern, or from the steps
  * held (the lock editor's knob) */
 static void knob_clear(int k)
@@ -3888,11 +3953,17 @@ static void knob_clear(int k)
         for (int i = 0; i < 16; i++)
             if (ui.held >> i & 1u) {
                 n += pats.lane[ln].val[LV(step_shown(i))] != LOCK_NONE;
-                pats.lane[ln].val[LV(step_shown(i))] = LOCK_NONE;
+                if (p == TP_LX || p == TP_LDEST)
+                    lfo_unlock(trk, pt, p, step_shown(i));
+                if (p != TP_LDEST || is_midi(trk) || !lfo_aims(proj.trk[trk].par))
+                    pats.lane[ln].val[LV(step_shown(i))] = LOCK_NONE;
             }
         ui.held_used = 1;
     } else {
-        for (int q = 0; q < NQUART; q++)          /* (its lane on every page) */
+        const int aim = !is_midi(trk) && lfo_aims(proj.trk[trk].par);
+        for (int s = 0; aim && (p == TP_LX || p == TP_LDEST) && s < NQUART * PAGE_STEPS; s++)
+            lfo_unlock(trk, pt, p, s);
+        for (int q = 0; !(aim && p == TP_LDEST) && q < NQUART; q++)   /* (its lane on every page) */
             if ((ln = lfind(trk, pt, p, q * PAGE_STEPS)) >= 0)
                 lclear(ln);
         n = 1;
@@ -4370,7 +4441,11 @@ static __attribute__((noinline)) int knob_reset(int k)
         p = tp_page_param(pg, k, trk);
         if (p < 0)
             return 1;
-        set_tp(trk, p, tp_info_par(p, proj.trk[trk].par)->def);
+        if (!is_aux(trk) && !is_midi(trk) && (p == TP_LX || p == TP_LDEST) && lfo_aims(proj.trk[trk].par)) {
+            const int o = proj.trk[trk].par[TP_LDEST];   /* (the target: the cutoff; the start: on each note) */
+            lfo_put(trk, p == TP_LX ? LD_FILTER | (o & LD_FREE) : o & 3, p == TP_LX ? 0 : proj.trk[trk].par[TP_LX]);
+        } else
+            set_tp(trk, p, tp_info_par(p, proj.trk[trk].par)->def);
     } else
         return 0;
     memset(kk, 0, sizeof kk);
@@ -4493,7 +4568,14 @@ static void knob_do(int k, int32_t e)
         }
     }
 #endif
-    set_tp(trk, p, tp_turn(trk, p, k, e));
+    if (!is_aux(trk) && (p == TP_LX || p == TP_LDEST) && lfo_aims(proj.trk[trk].par)) {
+        int m = proj.trk[trk].par[TP_LDEST], x = proj.trk[trk].par[TP_LX];
+        lfo_turn(proj.trk[trk].par, p, e, &m, &x);
+        lfo_put(trk, m, x);
+        if (p == TP_LX && seq.rec && playing() && !is_aux(sel_trk()))
+            seq_rec_knob(&seq, trk, TP_LDEST, proj.trk[trk].par[TP_LDEST]);
+    } else
+        set_tp(trk, p, tp_turn(trk, p, k, e));
     if (seq.rec && playing() && !is_aux(sel_trk()))
         seq_rec_knob(&seq, trk, p, proj.trk[trk].par[p]);
 }
@@ -4684,7 +4766,8 @@ static void list_back(void)
     list_first();
     for (int r = 0; r < lst.n; r++)
         if (bt_was ? lst.row[r].kind == LK_ACTION && lst.row[r].id == (bt_was == 1 ? A_BT_ADEV : A_BT_DEVICE)
-                   : lst.row[r].kind == LK_MENU && lst.row[r].id == sub_was) {
+                   : sub_was == SM_LFOT ? lst.row[r].kind == LK_KNOB && lst.row[r].id == (P_LFO << 2 | 3)
+                                        : lst.row[r].kind == LK_MENU && lst.row[r].id == sub_was) {
             lst.sel = (uint8_t)r;
             break;
         }
@@ -6643,6 +6726,29 @@ static void list_sel(void)
     }
     if (lst.row[lst.sel].kind == LK_MENU) {
         list_enter(lst.row[lst.sel].id);
+        return;
+    }
+    if (lst.row[lst.sel].kind == LK_KNOB && lst.row[lst.sel].id == (P_LFO << 2 | 3) && lfo_aims(proj.trk[sel_trk()].par)) {
+        list_enter(SM_LFOT);                         /* the LFO's TARGET: all of them, on the one in use */
+        for (int r = 0; r < lst.n; r++)
+            if (lst.row[r].val[0] == 'i')
+                lst.sel = (uint8_t)r;
+        list_scroll(1);
+        return;
+    }
+    if (lst.sub == SM_LFOT) {                        /* one picked: the LFO moves it */
+        const uint8_t *par = proj.trk[sel_trk()].par;
+        int m, x, r = -1, nth = 0;
+        for (int i = 0; i < lst.sel; i++)        /* (the row's place among them: two may have one name) */
+            nth += lst.row[i].kind == LK_ACTION;
+        for (int i = 0; i < NLFO_TARGET; i++)
+            if (lfo_target_at(par, i, &m, &x) && !nth--) {
+                r = i;
+                break;
+            }
+        if (r >= 0)
+            lfo_put(sel_trk(), is_midi(sel_trk()) ? par[TP_LDEST] : m | (par[TP_LDEST] & LD_FREE), x);
+        list_back();
         return;
     }
     if (lst.row[lst.sel].kind == LK_KNOB || (lst.row[lst.sel].kind == LK_PICK && pick_sets(lst.row[lst.sel].id))) {

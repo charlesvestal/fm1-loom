@@ -579,9 +579,9 @@ static struct {
 } lst LOOM_CR;
 /* the submenus: GLO's PROJECTS and SETTINGS (BLUETOOTH, MIDI, SCREEN, PLAYING; ADVANCED in a debug build) and a
  * page's knobs (SM_PAGE + the page) under a list's actions. HOME goes up one */
-enum { SM_TOP, SM_PROJECTS, SM_SETTINGS, SM_BT, SM_MIDI, SM_SCREEN, SM_PLAYING, SM_ADVANCED, SM_PAGE = 64 };
-static const char *const SM_NAME[SM_ADVANCED + 1] = {"", "Projects", "Settings", "Bluetooth", "MIDI", "Screen",
-                                                     "Playing", "Advanced"};
+enum { SM_TOP, SM_PROJECTS, SM_SETTINGS, SM_BT, SM_MIDI, SM_SCREEN, SM_PLAYING, SM_ADVANCED, SM_LFOT, SM_PAGE = 64 };   /* (SM_LFOT: the LFO's targets) */
+static const char *const SM_NAME[SM_LFOT + 1] = {"", "Projects", "Settings", "Bluetooth", "MIDI", "Screen",
+                                                     "Playing", "Advanced", "LFO target"};
 static int sm_parent(int s) { return s >= SM_BT && s <= SM_ADVANCED ? SM_SETTINGS : SM_TOP; }
 static const char *list_title(void);                /* (below: the list's name, in the header) */
 
@@ -1305,6 +1305,9 @@ static int grp_index(int p)
             return i;
     return -1;
 }
+/* a wave's or a drift's LFO moves one target (TP_LDEST's module, TP_LX its control): LFO's KNOB 4, TP_LX, turns through all
+ * the modules' (ui.c lfo_turn), and LFO 2's KNOB 1, TP_LDEST, only its start, on each note or free */
+static int lfo_aims(const uint8_t *par) { const int lt = par[TP_LTYPE] % NLT; return lt == LT_WAVE || lt == LT_DRIFT; }
 /* the TP_* a page's knob k edits, -1 none */
 static int tp_page_param(int p, int k, int trk)
 {
@@ -1375,6 +1378,8 @@ static int tp_page_param(int p, int k, int trk)
         static const int8_t MP[2][4] = {{TP_VMODE, TP_PORTA, TP_BEND, TP_VOLUME}, {TP_OCT, -1, -1, -1}};
         return MP[p == P_PLAY2][k];
     }
+    if (((p == P_LFO && k == 3) || (p == P_LFO2 && !k)) && lfo_aims(proj.trk[trk].par))
+        return p == P_LFO ? TP_LX : TP_LDEST;
     if (p == P_PLAY2 && k == 2)                      /* a synth's low cut, beside its volume (a kit: none) */
         return is_drum(trk) || is_midi(trk) ? -1 : TP_HPF;
     if (is_knit(trk) && p == P_SUB)                  /* knit's Levels: osc 2, sub, noise, analog (its volume: Play 2) */
@@ -1964,6 +1969,19 @@ static void kpar_val(knob_t *k, const uint8_t *par, int p, int v)
         s_cat(e, unit);
     }
     kv(k, short_name(in->name), val, v - in->lo, in->hi - in->lo);
+    if (p == TP_LDEST && in->hi == NLD - 1)          /* (the LFO's start: one of two) */
+        k->num = v >= LD_FREE, k->max = 1;
+    if (p == TP_LX && lfo_aims(par)) {               /* (the LFO's target: its place among all the track has) */
+        int m, x, n = 0;
+        k->num = 0;
+        for (int i = 0; i < NLFO_TARGET; i++)
+            if (lfo_target_at(par, i, &m, &x)) {
+                if (x == v && (par[TP_ENGINE] == EG_MIDI || m == (par[TP_LDEST] & 3)))
+                    k->num = n;
+                n++;
+            }
+        k->max = n - 1;
+    }
     k->file = in->kind == PK_SAMPLE || in->kind == PK_INST;
     k->ctr = in->kind == PK_BIP || in->kind == PK_BIPST || in->kind == PK_CENT;   /* (a value either side of a centre,
                                                   * an amount, semitones or cents: filled from it, #110) */
@@ -1977,7 +1995,8 @@ static void ktp(knob_t *k, int trk, int p)
     if (p >= 0 && p < NTP) {
         int lv = engine_live(trk, p);
         ktp_val(k, trk, p, proj.trk[trk].par[p]);
-        if (lv >= 0 && k->max > 0) {             /* the base shown, the locked value now a dot on its bar */
+        if (lv >= 0 && k->max > 0 && !((p == TP_LX || p == TP_LDEST) && lfo_aims(proj.trk[trk].par))) {   /* the base
+                                                  * shown, the locked value now a dot on its bar */
             const tp_info_t *in = tp_info_par(p, proj.trk[trk].par);
             lv -= in->lo;
             k->live = lv < 0 ? 0 : lv > k->max ? k->max : lv;
@@ -2517,12 +2536,12 @@ static void comp_knobs(knob_t *k)
 static void lock_knobs(knob_t *k)
 {
     int trk = sel_trk(), pg = ui.lockpg - 1, step = step_shown(ui.held_first);   /* (lock pages are the track's own) */
+    static uint8_t pp[NTP];
     for (int i = 0; i < 4; i++) {
         int p = tp_page_param(pg, i, trk), ln;
         if (p < 0)
             continue;
         if (pl_lock_page()) {                       /* (Players: the knobs as the step's player names them) */
-            static uint8_t pp[NTP];
             memcpy(pp, proj.trk[trk].par, NTP);
             pp[TP_PLAYER] = (uint8_t)pl_type(trk);
             ln = lfind(trk, cur_pat(trk), p, step);
@@ -2535,6 +2554,15 @@ static void lock_knobs(knob_t *k)
         if (!k[i].name)
             continue;
         ln = lfind(trk, cur_pat(trk), p, step);
+        if (p == TP_LX && lfo_aims(proj.trk[trk].par) && ln >= 0) {   /* (the target: its module's lock too) */
+            const int ld = lfind(trk, cur_pat(trk), TP_LDEST, step);
+            if (ld >= 0 && pats.lane[ld].val[LV(step)] != LOCK_NONE && pats.lane[ln].val[LV(step)] != LOCK_NONE) {
+                memcpy(pp, proj.trk[trk].par, NTP);
+                pp[TP_LDEST] = pats.lane[ld].val[LV(step)];
+                kpar_val(&k[i], pp, p, pats.lane[ln].val[LV(step)]);
+                continue;
+            }
+        }
         if (ln < 0 || pats.lane[ln].val[LV(step)] == LOCK_NONE)
             kv0(&k[i], k[i].name, "-");
         else
@@ -3170,7 +3198,8 @@ static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw
             knob_large(cx, &k[i], hot, vc);
             continue;
         }
-        ui_tf(cx, 0, k[i].name, FWCAP_C(FT_XS, 46, hot ? CK_TEXT : CK_DIM, 0));
+        ui_tf(cx, -1, k[i].name, FWCAP_C(FT_XS, 46, hot ? CK_TEXT : CK_DIM, 0));   /* (1 px up: "target" clear of a
+                                                  * two-line value's first) */
         if (upper_only(k[i].val) && ui_tw(FT_M, k[i].val) <= 48)   /* (48 px: clear of the panel's sides) */
             ui_t(cx, 12, k[i].val, FCAP(FT_M, AL_C, vc, 28));
         else if (ui_tw(FT_B, k[i].val) <= 48)
@@ -3188,7 +3217,7 @@ static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw
             for (uint32_t j = 0; j < n; j++)
                 a[j] = k[i].val[j];
             a[n] = 0;
-            ui_tf(cx, 11, a, FWCAP_C(FT_XS, 48, vc, 0));
+            ui_tf(cx, 12, a, FWCAP_C(FT_XS, 48, vc, 0));
             ui_tf(cx, 24, sp + 1, FWCAP_C(FT_XS, 48, vc, 0));
         } else
 #if LOOM_CARD
@@ -3528,6 +3557,8 @@ static int page_footer_str(int trk)
         if (k == LK_KNOB && list_row_sample(lst.sel))   /* (a sample knob's row: SEL browses the card) */
             return (int)S_ALGO_CHANGE_SEL_BROWSE;
 #endif
+        if (k == LK_KNOB && lst.row[lst.sel].id == (P_LFO << 2 | 3) && lfo_aims(proj.trk[sel_trk()].par))
+            return (int)S_ALGO_CHANGE_SEL_TARGETS;    /* (the LFO's target: SEL lists them) */
         if (lst.bt && k == LK_ACTION && lst.row[lst.sel].id == A_BT_DEV)
             return (int)S_SEL_CONNECT_HOME_BACK;
         if (k == LK_NOTE || lst.row[lst.sel].off)
@@ -4671,6 +4702,23 @@ static void list_slot(int pg)
         }
     }
 }
+/* SEL on the LFO's TARGET: every target the track has, in groups, the one in use marked (ui.c list_sel) */
+static void list_lfo_targets(int trk)
+{
+    const uint8_t *par = proj.trk[trk].par;
+    static const char *const G[4] = {0, "envelope", "filter", "sound"};
+    int m, x, was = -1;
+    for (int i = 0; i < NLFO_TARGET; i++) {
+        const char *nm = lfo_target_at(par, i, &m, &x);
+        const int g = m == LD_AMP && x > 2 ? 4 + (x > 5) : m;
+        if (!nm)
+            continue;
+        if (g != was && !is_midi(trk))
+            list_head(g == 4 ? "insert 1" : g == 5 ? "insert 2" : G[g] ? G[g] : EG_NAME[par[TP_ENGINE] % NENGINE]);
+        was = g;
+        list_add(nm, x == par[TP_LX] && (is_midi(trk) || m == (par[TP_LDEST] & 3)) ? "in use" : 0, LK_ACTION, A_EFFECT);
+    }
+}
 /* a GLO page's own rows under PROJECTS and SETTINGS: its knobs (Master out: the pump and the level too; Voices,
  * Debug: none here, Debug's under ADVANCED) */
 static void list_glo_page(int p)
@@ -4804,7 +4852,9 @@ static void list_build(void)
                 list_menv(p - P_MENV1);
             if (p == P_KMOD && is_knit(trk))
                 list_knit_extras();
-        } else if (lst.sub == SM_PROJECTS)
+        } else if (lst.sub == SM_LFOT)
+            list_lfo_targets(trk);
+        else if (lst.sub == SM_PROJECTS)
             list_projects();
         else
             list_settings(lst.sub);
@@ -8408,14 +8458,15 @@ static void draw_lfo(void)
         }
     }
     if (lt == LT_WAVE || lt == LT_DRIFT) {
-        char t[40], num[16], unit[6], *e = s_cat(t, "to ");
-        if (!is_midi(trk)) {                     /* (a MIDI track's: "to cc 74, free") */
-            tp_text_par(TP_LDEST, p[TP_LDEST], p, num, unit);
-            e = s_cat2(e, num, " ");
-        }
+        char t[48], num[16], unit[6], *e = s_cat(t, "to ");
+        const int mod = p[TP_LDEST] & 3;
+        if (!is_midi(trk) && mod != LD_AMP)      /* ("to filter cutoff", "to pitch"; a MIDI track's: "to cc 74, free") */
+            e = s_cat2(e, mod == LD_SYNTH ? EG_NAME[p[TP_ENGINE] % NENGINE] : mod == LD_ENV ? "envelope" : "filter", " ");
+        else if (!is_midi(trk) && p[TP_LX] > 2)      /* ("to insert 1, delay time") */
+            e = s_cat(e, p[TP_LX] < 6 ? "insert 1, " : "insert 2, ");
         tp_text_par(TP_LX, p[TP_LX], p, num, unit);
         e = s_cat(e, num);
-        if (is_midi(trk) && p[TP_LDEST])
+        if (is_midi(trk) ? p[TP_LDEST] : p[TP_LDEST] >= LD_FREE)
             s_cat(e, ", free");
         ui_t(x0, y0 + hh + 3, t, FSPEC(FT_XS, AL_L, CK_DIM));
     } else if (lt)

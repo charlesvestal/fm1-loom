@@ -172,6 +172,7 @@ STRS_CORE = [
     ('S_TURN_PULSES_TO_ADD_HITS', 'Turn PULSES to add hits.'),
     ('S_ALGO_CHANGE_ENGINE', 'ALGO change engine'),
     ('S_ALGO_CHANGE_SEL_BACK', 'ALGO change|SEL back'),
+    ('S_ALGO_CHANGE_SEL_TARGETS', 'ALGO change|SEL targets'),
     ('S_ALGO_CHOOSE_ANOTHER_TRACK', 'ALGO choose another track'),
     ('S_ALGO_LANE_TRACK', '|ALGO lane, track'),
     ('S_ALGO_NEXT_LANE_OR_TRACK', 'ALGO next lane or track'),

@@ -6519,8 +6519,8 @@ static const tp_info_t ACID_X_P[4] = {{"drive", 0, 127, 0, PK_PCT, 0}, {"type", 
                                       {"shaper", 0, 127, 27, PK_PCT, 0}, {"-", 0, 0, 0, PK_NUM, 0}};
 static const char *const ACIDF_N[4] = {"cutoff", "reso", "env mod", "low cut"};
 static const char *const ACIDE_N[4] = {"attack", "decay", "acc dec", "length"};
-static const tp_info_t LFO_PARAM_ACID = {"control", 0, 3, 0, PK_NAMES, ACIDF_N};
-static const tp_info_t LFO_PARAM_ACIDE = {"control", 0, 3, 0, PK_NAMES, ACIDE_N};
+static const tp_info_t LFO_PARAM_ACID = {"target", 0, 3, 0, PK_NAMES, ACIDF_N};
+static const tp_info_t LFO_PARAM_ACIDE = {"target", 0, 3, 0, PK_NAMES, ACIDE_N};
 /* its mode and filter type: one each, named (the pages read a type's name by its value, whatever it is) */
 static const char *const ACIDVM_N[3] = {"legato", "legato", "legato"};
 static const char *const ACIDFT_N[NFT] = {"303", "303", "303", "303", "303", "303"};
@@ -6647,9 +6647,9 @@ static const tp_info_t LFO_X_TREM = {"envelope", 0, 127, 64, PK_FADE, 0};
 static const tp_info_t LFO_X_DUCK = {"release", 0, 127, 76, PK_MS, 0};
 static const tp_info_t LFO_X2_TREM = {"shape", 0, 4, 0, PK_NAMES, TSHAPE_N};
 static const tp_info_t LFO_X2_RAND = {"envelope", 0, 127, 64, PK_FADE, 0};
-static const tp_info_t LFO_PARAM_ENV = {"control", 0, 3, 0, PK_NAMES, ENVP_N};
-static const tp_info_t LFO_PARAM_FLT = {"control", 0, 4, 0, PK_NAMES, FLTP_N};   /* (4: lfo_ext's low cut) */
-static const tp_info_t LFO_PARAM_AMP = {"control", 0, 3, 0, PK_NAMES, AMPP_N};
+static const tp_info_t LFO_PARAM_ENV = {"target", 0, 3, 0, PK_NAMES, ENVP_N};
+static const tp_info_t LFO_PARAM_FLT = {"target", 0, 4, 0, PK_NAMES, FLTP_N};   /* (4: lfo_ext's low cut) */
+static const tp_info_t LFO_PARAM_AMP = {"target", 0, 3, 0, PK_NAMES, AMPP_N};
 /* the knobs' tables, built when first asked (eknob_init) and read by the UI and synth_prepare (the first core): in NOINIT's
  * spare room (fm1-base plat.h PLAT_SPARE: zeroed at start, outside the SRAM budget), beside the kits' units */
 #ifdef PLAT_HOST
@@ -6746,10 +6746,10 @@ static void eknob_init(void)
     }
     eknob_ready = 1;
 }
-/* the voice controls (LD_AMP): volume, pitch, pan, then the inserts' knobs by their effects' names ("ins1 time"; #61),
+/* the voice controls (LD_AMP): volume, pitch, pan, then the inserts' knobs with their effects' names ("delay time"; #61),
  * at fixed places (insert 1's three, insert 2's three) whatever the effects are (in .bss: the card build's .spare
  * is full) */
-static char amp_nm[6][14];
+static char amp_nm[6][16];                       /* ("chorus feedback") */
 static const char *amp_names[9];
 static tp_info_t amp_p;
 static const tp_info_t *lparam_amp(const uint8_t *par, int e)
@@ -6760,11 +6760,16 @@ static const tp_info_t *lparam_amp(const uint8_t *par, int e)
         amp_names[i] = AMPP_N[i];
     for (int j = 0; j < 6; j++) {
         const int ef = par[j < 3 ? TP_S1TYPE : TP_ITYPE] % NEF;
-        const char *kn = ef ? efx_knob_name(ef, j % 3) : "-";
+        const char *kn = ef ? efx_knob_name(ef, j % 3) : "-", *en = EFX[ef].name;
         char *o = amp_nm[j];
         int n = 0;
-        o[n++] = 'i', o[n++] = 'n', o[n++] = 's', o[n++] = (char)('1' + j / 3), o[n++] = ' ';
-        for (int c = 0; kn && kn[c] && n < 13; c++)
+        if (!kn || kn[0] == '-')                 /* (no effect, or no such knob: "-") */
+            kn = "-", en = "";
+        while (*en && n < 14)
+            o[n++] = *en++;
+        if (n)
+            o[n++] = ' ';
+        for (int c = 0; kn[c] && n < 15; c++)
             o[n++] = kn[c];
         o[n] = 0;
         amp_names[3 + j] = o;
@@ -6775,7 +6780,10 @@ static const tp_info_t *lparam_amp(const uint8_t *par, int e)
     return &amp_p;
 }
 /* a MIDI track's LFO control (TP_LX): its eight knobs by their CCs ("cc 74"), then the pitch bend */
-static const tp_info_t MIDI_RUN = {"run", 0, 1, 0, PK_NAMES, MRUN_N};
+static const tp_info_t MIDI_RUN = {"start", 0, 1, 0, PK_NAMES, MRUN_N};
+/* a synth's: TP_LDEST read for its LD_FREE alone (its module is the target's: lfo_target_at) */
+static const char *const LSTART_N[NLD] = {"per note", "per note", "per note", "per note", "free", "free", "free", "free"};
+static const tp_info_t LFO_START = {"start", 0, NLD - 1, LD_FILTER, PK_NAMES, LSTART_N};
 static const char *mid_names[9];
 static tp_info_t mid_p;
 static const tp_info_t *lparam_midi(const uint8_t *par)
@@ -6968,6 +6976,44 @@ int tp_auto_hi(int p, int engine)
     return p == TP_E2 && engine == EG_SLICE ? SL_CUSTOM - 1 : tp_info(p, engine)->hi;
 }
 
+/* the LFO's controls in module mod (LD_*): names[0..hi] */
+static const tp_info_t *lparam_mod(const uint8_t *par, int engine, int mod)
+{
+    switch (mod) {
+    case LD_SYNTH: return lparam_of(engine < NENGINE ? engine : EG_KNIT);
+    case LD_ENV: return engine == EG_ACID ? &LFO_PARAM_ACIDE : &LFO_PARAM_ENV;
+    case LD_FILTER: return engine == EG_ACID ? &LFO_PARAM_ACID : &LFO_PARAM_FLT;
+    default: return lparam_amp(par, engine);
+    }
+}
+/* the wave's and the drift's target as one list (LFO's KNOB 4, its SEL list): pitch, volume and pan, the engine's knobs,
+ * the filter's, the envelope's, the inserts'; a MIDI track's its knobs and the bend */
+const char *lfo_target_at(const uint8_t *par, int i, int *mod, int *lx)
+{
+    static const uint8_t R[6][3] = {{LD_AMP, 1, 1}, {LD_AMP, 0, 1}, {LD_AMP, 2, 1}, {LD_SYNTH, 0, 4 + LX_EXT},
+                                    {LD_FILTER, 0, 5}, {LD_ENV, 0, 4}};
+    const int engine = par[TP_ENGINE];
+    const tp_info_t *in;
+    const char *nm;
+    int r = 0;
+    if (!eknob_ready)
+        eknob_init();
+    if (engine == EG_MIDI) {
+        *mod = 0, *lx = i;
+        return i < 9 ? lparam_midi(par)->names[i] : 0;
+    }
+    while (r < 6 && i >= R[r][2])
+        i -= R[r++][2];
+    *mod = r < 6 ? R[r][0] : LD_AMP;                 /* (past them: the inserts') */
+    *lx = (r < 6 ? R[r][1] : 3) + i;
+    in = lparam_mod(par, engine, *mod);
+    if (*lx > in->hi)
+        return 0;
+    nm = in->names[*lx];
+    return nm[0] == '-' ? 0 : nm;                /* ("-": no such knob, or no effect in the insert) */
+}
+_Static_assert(3 + 4 + LX_EXT + 5 + 4 + 6 == NLFO_TARGET, "lfo_target_at's places");
+
 const tp_info_t *tp_info_par(int p, const uint8_t *par)
 {
     int engine = par[TP_ENGINE], player = par[TP_PLAYER], lt = par[TP_LTYPE];
@@ -7018,19 +7064,13 @@ const tp_info_t *tp_info_par(int p, const uint8_t *par)
     case TP_LDEST:
         if (engine == EG_MIDI && (lt == LT_WAVE || lt == LT_DRIFT))
             return &MIDI_RUN;
-        return lt == LT_WAVE || lt == LT_DRIFT ? &FIXED[p] : lt == LT_WOBBLE ? &LFO_DEST_TREM
+        return lt == LT_WAVE || lt == LT_DRIFT ? &LFO_START : lt == LT_WOBBLE ? &LFO_DEST_TREM
                : lt == LT_PUMP ? &LFO_DEST_DUCK : &NONE_P;
     case TP_LX:
         if (engine == EG_MIDI && (lt == LT_WAVE || lt == LT_DRIFT))
             return lparam_midi(par);
-        if (lt == LT_WAVE || lt == LT_DRIFT) {
-            switch (par[TP_LDEST] & 3) {
-            case LD_SYNTH: return lparam_of(engine < NENGINE ? engine : EG_KNIT);
-            case LD_ENV: return engine == EG_ACID ? &LFO_PARAM_ACIDE : &LFO_PARAM_ENV;
-            case LD_FILTER: return engine == EG_ACID ? &LFO_PARAM_ACID : &LFO_PARAM_FLT;
-            default: return lparam_amp(par, engine);
-            }
-        }
+        if (lt == LT_WAVE || lt == LT_DRIFT)
+            return lparam_mod(par, engine, par[TP_LDEST] & 3);
         return lt == LT_WOBBLE ? &LFO_X_TREM : lt == LT_PUMP ? &LFO_X_DUCK : &NONE_P;
     case TP_LX2:
         return lt == LT_WAVE ? &FIXED[p] : lt == LT_WOBBLE ? &LFO_X2_TREM : lt == LT_DRIFT ? &LFO_X2_RAND : &NONE_P;

@@ -1,5 +1,5 @@
-# the track LFO on the inserts' knobs (#61): the voice controls go on past volume, pitch and pan to Insert 1's three
-# knobs and Insert 2's, named by their effects (a phaser, a delay); on ins2 tone, a note held, Insert 2's third knob moves
+# the track LFO on the inserts' knobs (#61): the targets end with Insert 1's three knobs and Insert 2's, named by their
+# effects (a phaser, a delay), only those there are; on the delay's tone, a note held, Insert 2's third knob moves
 # (MOD VIEW's tick)
 wait 300
 master 0
@@ -8,29 +8,39 @@ param 2 ctype 11
 param 2 itype 16
 tap LFO
 turn K1 1
-param 2 ldest 3
+param 2 ldest 1
+param 2 lx 3
 param 2 lamt 127
-turn SELECT 1
 listen
-turn K1 3
+turn K4 1
 wait 100
-said control ins1 freq
-turn K1 1
+said target phaser freq
+expect par2.ldest 3
+expect par2.lx 3
+turn K4 1
 wait 100
-said control ins1 depth
-turn K1 1
+said target phaser depth
+turn K4 1
 wait 100
-said control ins1 rate
-turn K1 1
+said target phaser rate
+turn K4 1
 wait 100
-said control ins2 time
-turn K1 1
+said target delay time
+turn K4 1
 wait 100
-said control ins2 repeats
-turn K1 1
+said target delay repeats
+turn K4 1
 wait 100
-said control ins2 tone
+said target delay tone
 expect par2.lx 8
+turn K4 1
+expect par2.lx 8
+# insert 2 emptied: from its place back over insert 1's
+param 2 itype 0
+turn K4 -1
+expect par2.lx 5
+param 2 itype 16
+param 2 lx 8
 tap FX
 turn SELECT 1
 wait 60

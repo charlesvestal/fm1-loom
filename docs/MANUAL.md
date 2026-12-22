@@ -481,7 +481,9 @@ Press **LFO** and turn **KNOB 1** to choose a type. Its last knobs are on the se
 | drift | Slow, random movement |
 | pump | Ducks the track each time another one plays |
 
-Turn the rate to the left for speeds in time with the song, and to the right for a speed in Hz. Choose what moves with TARGET on the first page and CONTROL on the second. A target marked "free" keeps going instead of starting again on each note.
+Turn the rate to the left for speeds in time with the song, and to the right for a speed in Hz. Choose what moves with TARGET. It turns through every knob the LFO can reach: pitch, volume and pan, then the engine, the filter, the envelope and the two inserts. To see them all in a list, press **SEL**, go to TARGET and press **SEL** again.
+
+Turn START on the second page to choose whether the LFO starts again on each note or runs free.
 
 To duck a bass under the kick, set the type to pump and SOURCE to kicks. It then listens only to the kick drum. If you choose a whole track as the source, every sound on it counts.
 
@@ -594,7 +596,7 @@ Choose the midi engine to play another instrument with a track. It makes no soun
 
 Its eight knobs, on two pages, each send a MIDI CC. They start as cutoff, resonance, attack, release, mod wheel, decay, reverb and chorus. You can change each CC number on the **SEL** list, and you can lock and record the knobs like any others.
 
-The LFO works too. Wave and drift move a CC or the pitch bend, wobble sends vibrato, and pump turns the volume down. Set BEND on the Notes page to the same range as the other instrument.
+The LFO works too. Wave and drift move a CC or the pitch bend, which you choose with TARGET. Wobble sends vibrato, and pump turns the volume down. Set BEND on the Notes page to the same range as the other instrument.
 
 A MIDI track has no envelope, filter or effects. To mute it, use Arrange, because the mixer only mutes sound.
 

@@ -1610,6 +1610,11 @@ static int value_of(int t, int p, const char *s)   /* a number, a name of the va
             if (in->names[k] && (ieq(s, in->names[k]) ||   /* (a reverb's SPU mode: "hall" or "PSX hall") */
                                  (!strncmp(in->names[k], "PSX ", 4) && ieq(s, in->names[k] + 4))))
                 return k;
+    if (in && p == TP_LDEST)                        /* (the LFO's module: "filter", "filter free", as the presets say it;
+                                                     * the page shows its start alone) */
+        for (int k = 0; k < NLD; k++)
+            if (ieq(s, tp_info(TP_LDEST, 0)->names[k]))
+                return k;
     if (s[0] == 'u' && isnum(s + 1))
         return smp_factory() + atoi(s + 1) - 1;
     if (in && in->kind == PK_SAMPLE)                /* a sample by its name: "ah", "break" */
@@ -1984,7 +1989,7 @@ static int song_cmd(const char *cmd)
         fprintf(f, "},\n \"lists\": {");
         for (k = 0, t = 0; k < (int)(sizeof NM / sizeof NM[0]); k++) {
             const int p = param_of(NM[k]);
-            const tp_info_t *in = p == TP_ENGINE ? 0 : tp_info_par(p, proj.trk[1].par);
+            const tp_info_t *in = p == TP_ENGINE ? 0 : p == TP_LDEST ? tp_info(p, 0) : tp_info_par(p, proj.trk[1].par);
             if (p == TP_ENGINE) {                /* (the engines by name) */
                 fprintf(f, "%s\"%s\": [", t++ ? ", " : "", NM[k]);
                 for (int e = 0; e < NENGINE; e++)

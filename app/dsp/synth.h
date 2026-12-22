@@ -399,6 +399,10 @@ void tp_text(int p, int v, int engine, char *num, char *unit);   /* the value as
  * TP_LX) take their names, ranges and kinds from TP_PLAYER / TP_LTYPE */
 const tp_info_t *tp_info_par(int p, const uint8_t *par);
 void tp_text_par(int p, int v, const uint8_t *par, char *num, char *unit);
+/* the LFO's targets (wave, drift) in the order KNOB 4 turns through them: place i's module and control (TP_LDEST's
+ * LD_*, TP_LX) and its name, 0 when the track has none there */
+#define NLFO_TARGET 30
+const char *lfo_target_at(const uint8_t *par, int i, int *mod, int *lx);
 void sound_default(uint8_t *par, int engine);       /* par[NTP] for a fresh track of this engine */
 /* the slot pages' picture of slot q's dirt or color (dsp/efx.h efx_char_picture: no state): drive, tape and fold the
  * transfer at u (-1..1); crush and sampler a cycle of a sine (u 0..1) held and quantised; ring two cycles of a sine
