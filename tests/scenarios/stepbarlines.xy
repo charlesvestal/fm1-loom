@@ -1,0 +1,42 @@
+# Four 4/4 bars on one page at four sixteenths per step (steps 1, 5, 9, 13).
+wait 300
+projnew
+tap SEQ
+wait 100
+expect page Steps
+pat 1 1 16 4
+wait 120
+shot bars_aligned.png
+# Five sixteenths per step puts the next downbeat one fifth into step 4.
+pat 1 1 24 5
+wait 120
+shot bars_fractional.png
+# In 3/4, boundaries instead land at steps 1, 4, 7, 10, 13 and 16.
+tap HOME
+wait 200
+expect page Arrange
+tap SEL
+wait 200
+listen
+turn SELECT 1
+wait 300
+said TIME SIGNATURE 4/4
+turn ALGO 1
+wait 300
+said 3/4
+tap HOME
+wait 200
+tap SEQ
+wait 100
+expect page Steps
+pat 1 1 16 4
+wait 120
+shot bars_three_four.png
+# In 3/4 at Scale 5, step 17 starts 80 sixteenths in: the next downbeat is four sixteenths into that step.
+pat 1 1 24 5
+tap EDIT
+tap SEQ
+tap OCT+
+wait 120
+expect bar 2
+shot bars_page_two.png

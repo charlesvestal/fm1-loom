@@ -226,6 +226,8 @@ With no step held, the knobs change the whole pattern.
 | **KNOB 3** SCALE | How long a step lasts, in sixteenths. At 4, a step is a beat, and at 1/2 it's a 32nd |
 | **KNOB 4** PLAY DIR | Forward, reverse, ping-pong or random |
 
+The Steps grid marks the start of each musical bar using the project's time signature. A line between cells marks a downbeat on a step; a short tick above a cell marks one inside the step. At SCALE 4 in 4/4, the 16-step page shows four bars. The marks continue counting from step 1 when you turn to the next page.
+
 Here is a four-step pattern in each direction:
 
 ```steps

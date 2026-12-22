@@ -56,8 +56,6 @@
 #define RAMP_MAX 8                    /* lock lanes ramping at once, per track */
 #define ECHO_DECAY 179                /* the echo loop's velocity each pass, Q8 (x 0.7) */
 
-/* a track scale in half sixteenths: TS_HALF .. TS_16 */
-static const uint8_t TS_HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};
 static const uint8_t SC_VEL[9] = {4, 8, 16, 32, 64, 100, 112, 127, 0};
 /* grooves: for each type a timing offset in ticks (PPS = 24 a sixteenth, late when positive) and a velocity
  * offset for each sixteenth of the bar (0-based: 0 = beat 1, 2 = its "and", 4 = beat 2 ...), at the full amount
@@ -343,7 +341,7 @@ static int is_perc(const seq_t *s, int t)
     return is_drum(s, t) || (t < NTRK && (s->t[t].perc == 1 || (s->t[t].perc != 2 && is_slice(s, t))));
 }
 int seq_is_perc(const seq_t *s, int trk) { return is_perc(s, trk); }
-static int ts_halves(const tpat_t *p) { return TS_HALVES[TP_SC(p) < NTS ? TP_SC(p) : TS_1]; }
+static int ts_halves(const tpat_t *p) { return scale_halves(TP_SC(p)); }
 static int bar_steps(const seq_t *s, const tpat_t *p)   /* a bar in a sixteenth's steps (another scale: 16, a page's) */
 {
     return ts_halves(p) == 2 ? (int)METER_SIX[meter_of(s->P->song.meter)] : 16;
@@ -371,7 +369,7 @@ uint32_t seq_step_q8(const seq_t *s, int trk)
     int sc = trk >= 0 && trk < NSEQT ? TP_SC(tpat(s, trk)) : TS_1;
     if (sc >= NTS)
         sc = TS_1;
-    return six_q8(s) / 2u * TS_HALVES[sc];
+    return six_q8(s) / 2u * scale_halves(sc);
 }
 
 int seq_bar_step(const seq_t *s) { return s->bar16; }

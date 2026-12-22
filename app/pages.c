@@ -5690,6 +5690,16 @@ static void steps_head(int trk, char *nm, char *t)
         e = note_name(ui.rem[i], e);
     }
 }
+/* Musical bars are counted from step 1, not from each 16-key page. */
+static void step_lines(int x, int y, int s, int bar_h, int step_h)
+{
+    for (int d = (bar_h - s * step_h % bar_h) % bar_h; d < step_h; d += bar_h) {
+        if (!d)   /* between keys: in the gutter, clear of selection and note marks */
+            ui_r(x - 2, y + 3, 2, HRC(ST_CH - 8, 0, CK_TEXT));
+        else      /* a step straddles the downbeat: mark its position along the top */
+            ui_r(x + d * ST_CW / step_h - 1, y - 2, 2, HRC(4, 0, CK_TEXT));
+    }
+}
 static __attribute__((noinline)) void draw_steps_as(void);
 static void draw_steps(void)                         /* large type: the cells in today's faces (eight across) */
 {
@@ -5726,7 +5736,8 @@ static __attribute__((noinline)) void draw_steps_as(void)
     h = hash_u(h, (uint32_t)ph | (uint32_t)playing() << 8 | (uint32_t)ui.rec_armed << 9 | (uint32_t)ui.cursor << 16 |
                       (uint32_t)ui.lockpg << 24 | (uint32_t)(seq.rec_wait != 0) << 30);
     h = hash_u(h, ui.trickpg | (uint32_t)ui.rem_fx << 16 | (uint32_t)(ui.frame / 8 & 1u) << 31);
-    h = hash_pat(h, tp);
+    const int bar_h = 2 * (int)seq_bar_six(&pats), step_h = scale_halves(TP_SC(tp));
+    h = hash_u(hash_pat(h, tp), (uint32_t)bar_h);
     h = hash_s(hash_u(h, proj.trk[trk].par[TP_ENGINE]), proj.trk[trk].name);   /* the sound's name, shown */
     for (int i = 0; i < 4; i++)
         h = hash_u(h, ui.rem[i]);
@@ -5935,6 +5946,8 @@ static __attribute__((noinline)) void draw_steps_as(void)
     }
     if (ui.held)
         draw_step_bars(tp, drum, lane, plen, b0, 1); /* held step's white bar on top */
+    for (int i = 0; i < 16 && b0 + i < slen; i++)
+        step_lines(ST_X + (i % 8) * ST_CW, ST_Y + (i / 8) * (ST_CH + 4), b0 + i, bar_h, step_h);
     main_blit();
     }
 }
