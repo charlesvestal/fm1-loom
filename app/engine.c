@@ -192,22 +192,26 @@ int engine_core2_state(void)
 }
 
 /* ------------------------------------------------------- overload guard --- */
-/* past the CPU (85 % on average: a load that keeps the audio late) the synth plays eight voices instead of sixteen
- * (the quietest end early). Spikes do not trip it, a run of them neither: fm1-base drops a half only when one missed
- * anyway, and the block rendered ahead carries a run of late blocks whose lateness stays under a block (until
- * 2026-11-27 three blocks in a row over 92 % tripped it too, after fm1-base's old rule of three late renders in a row
- * dropping a half: it held a busy scene at eight voices and 70 % where sixteen played 80 %, its worst block 113 %,
- * without a dropout). It lets go a step at a time: once the average has stayed under 80 % for a second, two voices
- * more, and so on each further second (8, 10 .. 16: the load the voices bring back is measured on the way); a trip on
- * the way starts again from eight. (Before, it waited for every block under 65 %, which a song averaging 60 % with its
- * spikes never gave: one trip kept eight voices for the rest of the song.) The platform reports each block's load
- * after rendering it (same context as engine_render); the change is made at the start of the next block. */
-#define GUARD_ON_AVG 85u
+/* before the audio is lost the synth plays eight voices instead of sixteen (the quietest end early). fm1-base renders a
+ * block ahead: a block past 100 % ends late, the next ones catch up, and a half is lost only once the lateness reaches a
+ * whole block. So the guard follows that lateness (the loads past 100 %, summed; a block under it takes its spare off):
+ * GUARD_LATE % of a block trips it. A load averaging over GUARD_ON_SLOW % (64 blocks, ~0.4 s) does too: the main loop
+ * (the screen, the card's streams) gets what the render leaves. Spikes, and runs of them it can catch up with, do not.
+ * (Until 2026-12-22 the average of 16 blocks over 85 % tripped it: a song at 67 %, reaching 84.6 in its busiest tenth
+ * of a second, had 15 points left before a loss, measured on an FM-1.) While Bluetooth audio streams that older rule
+ * holds: its encoder and radio need the time too.
+ * It lets go a step at a time: once the average has stayed under 80 % for a second, two voices more, and so on each
+ * further second (8, 10 .. 16: the load the voices bring back is measured on the way); a trip on the way starts again
+ * from eight. The platform reports each block's load after rendering it (same context as engine_render); the change is
+ * made at the start of the next block. */
+#define GUARD_LATE 40u
+#define GUARD_ON_SLOW 90u
+#define GUARD_ON_BT 85u
 #define GUARD_OFF 80u                                     /* (70 until 2026-12-14: a song at 81 % never came back) */
 #define GUARD_STEP_FRAMES 44100u
 #define GUARD_VOICES 8
 static uint8_t guard_on, guard_applied, guard_cap = NVOICE;
-static uint32_t guard_avg_q8, guard_calm, guard_frames;
+static uint32_t guard_avg_q8, guard_slow_q8, guard_late, guard_calm, guard_frames;   /* (guard_late: % of a block) */
 /* before it, the acid engine's 303s (dsp/bass303.c, X0X's guard): a block over ACID_LITE_ON % and they render without
  * their oversampling from the next block (about half their cost; some aliasing on bright, resonant notes), until a
  * second has passed with every block under ACID_LITE_OFF %. A single block's spike is enough: the switch costs nothing
@@ -221,10 +225,11 @@ static uint32_t la_pct;                                   /* the last block's lo
 void engine_load(uint32_t pct)
 {
     uint32_t frames = guard_frames;
+    const int bt = plat_bta_streams();
     guard_frames = 0;
     /* (the note-start check, synth.c find_voice: the last block's load without its look-ahead run, which was the
      * next block's sequencing: else a block before a section change, carrying it, has the chord's notes steal) */
-    synth_load_hint(SY, pct > la_pct ? pct - la_pct : 0u, plat_bta_streams());
+    synth_load_hint(SY, pct > la_pct ? pct - la_pct : 0u, bt);
     if (pct > ACID_LITE_ON) {
         if (!acid_lite)
             eng_acid_lite_count++;
@@ -236,7 +241,10 @@ void engine_load(uint32_t pct)
         acid_lite = 0;
     }
     guard_avg_q8 = (guard_avg_q8 * 15u + pct * 256u) / 16u;
-    if (guard_avg_q8 > GUARD_ON_AVG * 256u) {
+    guard_slow_q8 = (guard_slow_q8 * 63u + pct * 256u) / 64u;
+    const uint32_t late = guard_late + pct > 100u ? guard_late + pct - 100u : 0u, avg = bt ? guard_avg_q8 : guard_slow_q8;
+    guard_late = late > 100u ? 0u : late;            /* (past a block: a half lost, the next dropped too: caught up) */
+    if (bt ? avg > GUARD_ON_BT * 256u : late >= GUARD_LATE || avg > GUARD_ON_SLOW * 256u) {
         if (!guard_on || guard_cap > GUARD_VOICES)
             eng_guard_count++;                       /* a trip (or one on the way back) */
         guard_on = 1;
@@ -244,7 +252,7 @@ void engine_load(uint32_t pct)
         guard_calm = 0;
     } else if (!guard_on) {
         return;
-    } else if (guard_avg_q8 >= GUARD_OFF * 256u) {
+    } else if (avg >= GUARD_OFF * 256u) {
         guard_calm = 0;
     } else if ((guard_calm += frames) >= GUARD_STEP_FRAMES) {
         guard_calm = 0;

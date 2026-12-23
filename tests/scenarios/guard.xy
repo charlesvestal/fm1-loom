@@ -35,10 +35,21 @@ wait 25
 load 60
 wait 500
 expect guard 16
-# a load over the average's 85 % does: eight voices; then, the average under 70 % with blocks of 90 % now and
-# then (a song's spikes), two voices back each second
-load 98
-wait 200
+# nor blocks past 100 % the next ones catch up with (30 % of a block late), nor 88 % for as long as it lasts
+load 110
+wait 17
+load 60
+wait 500
+expect guard 16
+load 88
+wait 3000
+expect guard 16
+load 60
+wait 1000
+# blocks past 100 % until the sound is near a loss (40 % of a block late) do: eight voices at once; then, the average
+# under 80 % with blocks of 90 % now and then (a song's spikes), two voices back each second
+load 125
+wait 17
 load 60
 wait 200
 expect guard 8
@@ -54,8 +65,8 @@ wait 6
 load 60
 wait 2000
 expect guard 16
-# a sustained 86 % trips it (the average) and holds it while it lasts
-load 86
+# a sustained 93 % trips it (the average: the main loop needs its time) and holds it while it lasts
+load 93
 wait 1500
 expect guard 8
 wait 1500
