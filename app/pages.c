@@ -4808,7 +4808,7 @@ static void list_settings(int sm)
         if (!host)                                   /* (standard: the m-card's alone, a drive needs the host) */
             list_off();
 #elif FM1B_USB_HOST
-        list_pick_b(A_USB_HOST, plat_usb_host_state() ? S_HOST : S_STANDARD);
+        list_pick_b(A_USB_HOST, proj.rsv[9] & USB_HOST_ON ? S_HOST : S_STANDARD);
 #endif
         t[0] = 0;
         bpe_cat(s_cat2(t, "MIDI ", bt.midi ? "on" : "off"), bt.want ? S_AUDIO_ON : S_AUDIO_OFF);

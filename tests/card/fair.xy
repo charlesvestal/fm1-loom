@@ -1,0 +1,64 @@
+# four long files, each on a slice track in 16 slices (tests/card/run.sh makes them): all their slice starts kept, each at
+# the longest length every file's have room for. (Each took the longest that fitted when its turn came: the first two at
+# 80 ms, the third and the fourth with half of theirs, 2026-12-23.) The fourth comes later, with the first three written
+sd build/gen/card.img
+cardcheck boot
+wait 300
+projnew
+wait 300
+fput build/card/long1.wav /samples/long1.wav
+fput build/card/long2.wav /samples/long2.wav
+fput build/card/long3.wav /samples/long3.wav
+fput build/card/long4.wav /samples/long4.wav
+wait 1500
+cardload 1 3:/samples/long1.wav
+cardload 2 3:/samples/long2.wav
+cardload 3 3:/samples/long3.wav
+cardload 4 3:/samples/long4.wav
+wait 300
+param 2 0 7
+param 2 1 17
+param 2 2 2
+param 2 3 64
+param 2 4 127
+expect cardval 2 1 long1
+param 3 0 7
+param 3 1 18
+param 3 2 2
+param 3 3 64
+param 3 4 127
+expect cardval 3 1 long2
+param 4 0 7
+param 4 1 19
+param 4 2 2
+param 4 3 64
+param 4 4 127
+expect cardval 4 1 long3
+wait 20000
+expect cardcuts 1 15+
+expect cardcuts 2 15+
+expect cardcuts 3 15+
+param 5 0 7
+param 5 1 20
+param 5 2 2
+param 5 3 64
+param 5 4 127
+expect cardval 5 1 long4
+wait 30000
+expect cardcuts 1 15+
+expect cardcutsall 1
+expect cardcuts 2 15+
+expect cardcutsall 2
+expect cardcuts 3 15+
+expect cardcutsall 3
+expect cardcuts 4 15+
+expect cardcutsall 4
+# settled: nothing written again
+cutwrites
+wait 20000
+expect cutwrites 0
+# the fourth's track silent again (another engine): the first made longer in the room it leaves
+param 5 0 0
+wait 30000
+expect cardcutms 1 50+
+expect cardcutsall 3

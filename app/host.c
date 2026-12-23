@@ -975,6 +975,19 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         host_fails += !good;
         return 1;
     }
+    if (!strcmp(what, "cardcutsall") || !strcmp(what, "cardcutms")) {   /* expect cardcutsall S: all the slice starts user slot
+                                                     * S wants kept; cardcutms S MS+: at MS or longer */
+        const int j = atoi(a) - 1, c = j >= 0 && j < SMP_NUSER && csc_slot[j] ? csc_slot[j]->rsv : 0x80;
+        const int good = !(c & 0x80) && (what[7] == 's' || (c & 0x7F) >= atoi(b));
+        printf("%s %s %s: %d ms%s\n", good ? "  ok" : "FAIL", what, a, c & 0x7F, c & 0x80 ? ", fewer than wanted" : "");
+        host_fails += !good;
+        return 1;
+    }
+    if (!strcmp(what, "cutwrites")) {               /* expect cutwrites N: slice starts' writes since the command cutwrites */
+        printf("%s cutwrites: %u\n", csc_writes == (uint32_t)atoi(a) ? "  ok" : "FAIL", (unsigned)csc_writes);
+        host_fails += csc_writes != (uint32_t)atoi(a);
+        return 1;
+    }
     if (!strcmp(what, "cardmips")) {                /* expect cardmips S N: user slot S has its N copies at lower rates */
         const int j = atoi(a) - 1;
         const cs_mips_t *m = (const cs_mips_t *)smp_card_mips_of(j);
@@ -2759,6 +2772,8 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         app_usb_port();
         run_ms(1);
 #endif
+    } else if (!strcmp(cmd, "cutwrites")) {         /* cutwrites: counted from 0 */
+        csc_writes = 0;
     } else if (!strcmp(cmd, "cardout")) {           /* cardout: the FM-1 started without its card (its samples silent,
                                                      * the projects only on it out of reach) */
         lp_card = 0;

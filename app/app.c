@@ -686,20 +686,35 @@ int card_streaming(void)
 }
 #endif
 #if FM1B_USB_HOST && !FM1B_USB_DRIVE
-/* the USB MIDI host (Setup's USB PORT): what changed, said; a session's end releases the notes its keys held (off
- * since 0.19, fm1.toml usb_host: its 3.8 KB of flash for the engines) */
+/* the USB MIDI host (SETTINGS' USB PORT; again since 2026-12-23, off from 0.19 for the engines' flash): kept as LOOM-8
+ * SD's is (drive_poll, above). The FM-1 starts as a computer's device all the same (the installer): the host starts once
+ * no computer has been on the port for PORT_GRACE_MS */
+#define PORT_GRACE_MS 3000u
+static uint32_t no_pc;                              /* plat_ms | 1 since no computer is on the port, host wanted */
+void app_usb_port(void)                             /* USB PORT changed (ui.c): applied at once */
+{
+    no_pc = 0;
+    plat_usb_host((proj.rsv[9] & USB_HOST_ON) != 0);
+}
+/* what changed, said; a session's end releases the notes its keys held */
 static void usb_host_poll(void)
 {
-    static const uint16_t MSG[][2] = {{BPE_NULL, BPE_NULL}, {S_USB_MIDI_HOST, S_PLUG_IN_A_POWERED_HUB}, {S_USB, S_TO_A_COMPUTER}, {S_USB_MIDI, S_CONNECTED}, {S_NO_USB_MIDI, S_ON_THAT_DEVICE}, {S_NOT_SUPPORTED, S_A_LOW_SPEED_DEVICE}, {S_USB_MIDI, S_LOST}};
-    int m = plat_usb_host_msg();
+    static const uint16_t MSG[][2] = {{BPE_NULL, BPE_NULL}, {S_USB_HOST, S_PLUG_IN_A_DEVICE}, {BPE_NULL, BPE_NULL}, {S_USB_MIDI, S_CONNECTED}, {S_NO_USB_MIDI, S_ON_THAT_DEVICE}, {S_NOT_SUPPORTED, S_A_LOW_SPEED_DEVICE}, {S_USB_MIDI, S_LOST}};
+    const int m = plat_usb_host_msg();
+    if (!(proj.rsv[9] & USB_HOST_ON) || plat_usb_host_state() != USBH_OFF || plat_usb_alive())
+        no_pc = 0;
+    else if (!no_pc)
+        no_pc = plat_ms() | 1u;
+    else if (plat_ms() - no_pc >= PORT_GRACE_MS)
+        app_usb_port();
     if (plat_usb_lost())
         for (int t = 0; t < NTRK; t++)
             engine_keys_off(t);
-    if (m > USBH_MSG_NONE && m <= USBH_MSG_LOST) {
-        if (m == USBH_MSG_NOMIDI || m == USBH_MSG_LOW || m == USBH_MSG_LOST)
-            say_no_bb(MSG[m][0], MSG[m][1]);
-        else
+    if (m > USBH_MSG_NONE && m <= USBH_MSG_LOST && MSG[m][0] != BPE_NULL) {
+        if (m == USBH_MSG_MIDI || m == USBH_MSG_ON)
             say_bb(MSG[m][0], MSG[m][1]);
+        else
+            say_no_bb(MSG[m][0], MSG[m][1]);
     }
 }
 #endif

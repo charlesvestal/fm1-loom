@@ -1,0 +1,51 @@
+# SETTINGS' USB PORT on the standard build (fm1.toml usb_host): host found, set, saved at once and kept through a restart;
+# a USB keyboard plays the track, a lost one's held notes end; standard again
+projnew
+wait 300
+projsave 1
+tap GLO
+wait 200
+tap SEL
+wait 200
+spin SELECT 1
+wait 200
+tap SEL
+wait 200
+shot settings_port_std
+expect usbh 0
+turn ALGO 1
+wait 50
+expect usbh 1
+tap HOME
+wait 300
+usbh plug KEYS
+wait 500
+expect usbh 2
+usbh midi 90 3C 64
+wait 100
+expect usbh_in 1
+usbh unplug
+wait 300
+expect usbh 1
+# a computer on the port: a device; it unplugged, the host after the grace
+reboot
+wait 5000
+expect usbh 0
+usb unplug
+wait 1000
+expect usbh 0
+wait 4000
+expect usbh 1
+# (the list opens on the row it was left on)
+tap GLO
+wait 200
+tap SEL
+wait 200
+tap SEL
+wait 200
+turn ALGO -1
+wait 100
+expect usbh 0
+reboot
+wait 5000
+expect usbh 0

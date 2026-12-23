@@ -903,7 +903,6 @@ STRS_OPT = [
     ('S_ON_THE_STEP', ' on the step'),
     ('S_PAIRED', 'paired'),
     ('S_PLUG_IN_A_DEVICE', 'plug in a device'),
-    ('S_PLUG_IN_A_POWERED_HUB', 'plug in a powered hub'),
     ('S_PRESETS', 'PRESETS'),
     ('S_R', 'R'),
     ('S_RAT', 'rat'),
@@ -922,7 +921,6 @@ STRS_OPT = [
     ('S_STOP', 'stop'),
     ('S_SYNCED', 'synced'),
     ('S_TH', 'TH'),
-    ('S_TO_A_COMPUTER', 'to a computer'),
     ('S_TP', 'TP'),
     ('S_UNDO', 'UNDO'),
     ('S_USB', 'USB'),
@@ -930,7 +928,6 @@ STRS_OPT = [
     ('S_USB_DRIVE_2', 'USB drive'),
     ('S_USB_HOST', 'USB HOST'),
     ('S_USB_MIDI', 'USB MIDI'),
-    ('S_USB_MIDI_HOST', 'USB MIDI HOST'),
     ('S_WHITE_KEYS', 'white keys'),
 ]
 

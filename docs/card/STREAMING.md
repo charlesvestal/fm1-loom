@@ -38,7 +38,7 @@ gets the bus.
 
 **Slices.** A slice starts anywhere in the file, so the sample's start doesn't help it. Each slot has a second
 flash entry (`cs_chunks_t`) with a short copy of the file at each slice start the slice tracks use (80 ms,
-`CSE_SLICE_MS`, or 40 ms when 80 finds no room; DD4 from its sector's start). The main loop keeps it up to date (`cse_tick`): the slice tracks'
+`CSE_SLICE_MS`, or shorter, down to 40 ms, when every slot's at 80 don't fit; DD4 from its sector's start). The main loop keeps it up to date (`cse_tick`): the slice tracks'
 points (their own, or even slices at the SLICES knob's count) are compared every 250 ms, and a change is written once
 it has stood for a second and no card sample sounds. A slice voice starts its card stream at the slice from that copy
 (`smp_cs_at`), and its cache reads the rest from the ring (`cs_win`). 16 slices of a stereo DD4 file take 18 flash
@@ -223,6 +223,12 @@ Engine page:
   reads.
 - One slice voice costs 10 % of the render, a sample voice 7 %. Ten slices sounding at once (gate 100 %, 3.75 s each)
   take the render to 88 % and starve the main loop: dry.
+
+- Four files (2026-12-23), mono DD4 breaks in 16 slices, each track a slice every 16th at 112 BPM, all four at once. When
+  each slot took the longest starts that fitted at its turn, they kept 80, 60, 40 and 40 ms, the fourth only 8 of its
+  starts: 38,000 to 62,000 dry frames every four bars. With one length for all (`csc_fair`: 50, 50, 50 and 40 ms, every
+  start kept): none, on the Song page and on the slice track's. All at 40 ms: none either, so 40 ms is enough since the
+  packed files and the later fixes. The load was the same, 50 %. Three more sectors of flash changed nothing.
 
 **Tulle** (2026-12-05, night). The 60 s stereo DD4 file, position 50 %, spray 24 %, scanning, 64 ms grains at 29 a
 second: one, three notes, and the position turned four times while three sound: no dry frame. A note costs about

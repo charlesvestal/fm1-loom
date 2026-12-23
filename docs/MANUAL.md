@@ -1335,7 +1335,8 @@ LOOM-8 SD is a second version that plays samples from a memory card, so they can
 | Your samples | 32 short ones, in mono | As many as the card holds, any length, in stereo |
 | Samples in one project | 32 | 32 files from the card |
 | Multisampled instruments | | Yes, with the multi engine |
-| USB keyboards and drives | | Yes |
+| USB keyboards and controllers | Yes | Yes |
+| USB drives | | Yes |
 | Your own wavetables | 16 | |
 
 ### Install it
@@ -1395,7 +1396,7 @@ While USB PORT is on host, a computer can't see the FM-1. Set it back to standar
 
 ### Use a USB keyboard or controller
 
-Set USB PORT to host and CARD to m-card, and plug the keyboard in through a powered OTG cable or hub. It plays LOOM-8, and LOOM-8's notes go to it. The port runs one device at a time, and audio devices don't work.
+This works in both versions. Set USB PORT to host (in LOOM-8 SD, also set CARD to m-card), and plug the keyboard in through a powered OTG cable or hub. It plays LOOM-8, and LOOM-8's notes go to it. The port runs one device at a time, and audio devices don't work.
 
 ### Back up the card
 
@@ -1524,7 +1525,7 @@ Press **GLO**, press **SEL** and choose SETTINGS. These belong to the FM-1, so t
 
 | Setting | Values | What it does |
 | --- | --- | --- |
-| USB PORT | **standard**, host | Host lets you plug in a USB keyboard or drive. LOOM-8 SD only |
+| USB PORT | **standard**, host | Host lets you plug in a USB keyboard. In LOOM-8 SD, a USB drive too |
 | CARD | **m-card**, USB drive | Where your samples are. LOOM-8 SD only |
 | BT MIDI | **on**, off | Bluetooth MIDI |
 | BT AUDIO | on, **off** | Sound over Bluetooth |

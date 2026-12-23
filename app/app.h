@@ -90,9 +90,6 @@ void lproj_tick(int busy);                       /* the main loop: the open proj
 void lproj_gone(void);                           /* the card gone: its projects out of reach */
 #define DRIVE_USB 1u                             /* proj.rsv[9]: CARD is a USB drive (fm1.toml usb_drive: the FM-1's own
                                                   * setting, project.c DEV_BITS9; rsv[3] is full); the port a host */
-#define USB_HOST_ON 2u                           /* proj.rsv[9]: USB PORT host (CARD on the m-card: MIDI devices on the
-                                                  * port). DRIVE_USB alone (saved before 0.31): host too */
-void app_usb_port(void);                         /* USB PORT or CARD changed (app.c) */
 int app_backup_get(uint32_t obj, uint32_t *len, uint32_t *crc);
 int app_backup_read(uint32_t obj, uint32_t off, void *dst, uint32_t n);
 int app_backup_put(uint32_t obj, const void *src, uint32_t len);
@@ -270,6 +267,9 @@ void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, i
 #define LOOM_DEBUGPG 0
 #endif
 #endif
+#define USB_HOST_ON 2u                           /* proj.rsv[9]: USB PORT host (CARD on the m-card: MIDI devices on the
+                                                  * port). DRIVE_USB alone (saved before 0.31): host too */
+void app_usb_port(void);                         /* USB PORT or CARD changed (app.c) */
 #define DEBUG_BUILD (APP_VERSION[0] == 'D' && APP_VERSION[1] == 'E' && APP_VERSION[2] == 'V' && \
                      (!APP_VERSION[3] || APP_VERSION[3] == 'T'))   /* DEV, or the load test's DEVTEST */
 #define PROJ_MAGIC 0x384D4F4Cu          /* "LOM8" (was "XXY1": XY-1's projects start fresh) */

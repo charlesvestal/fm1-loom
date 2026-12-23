@@ -184,6 +184,13 @@ make_image.wav('build/card/long10.wav', 44100, 2, 16, 441000, (220.0, 330.0))"
 app/build/host/loom-card_host tests/card/frag.xy build/card > build/card/frag.txt 2>&1 || { cat build/card/frag.txt; exit 1; }
 if grep -q FAIL build/card/frag.txt; then grep FAIL build/card/frag.txt; exit 1; fi
 grep -c "  ok" build/card/frag.txt | sed "s/^/frag.xy: /; s/$/ checks ok/"
+# four long files in 16 slices each: every slice start kept, at one length (tests/card/fair.xy)
+"$PY" tests/card/make_image.py build/gen/card.img
+"$PY" -c "import sys; sys.path[:0] = ['tests/card']; import make_image
+for i in range(4): make_image.wav('build/card/long%d.wav' % (i + 1), 44100, 2, 16, 330000 + 9000 * i, (200.0 + 20 * i, 330.0))"
+app/build/host/loom-card_host tests/card/fair.xy build/card > build/card/fair.txt 2>&1 || { cat build/card/fair.txt; exit 1; }
+if grep -q FAIL build/card/fair.txt; then grep FAIL build/card/fair.txt; exit 1; fi
+grep -c "  ok" build/card/fair.txt | sed "s/^/fair.xy: /; s/$/ checks ok/"
 # the multisample engine: an .sfz's regions as lean card numbers, each note its region at its pitch (tests/card/multi.xy)
 "$PY" tests/card/make_image.py build/gen/card.img --multi
 app/build/host/loom-card_host tests/card/multi.xy build/card > build/card/multi.txt 2>&1 || { cat build/card/multi.txt; exit 1; }

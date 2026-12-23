@@ -112,7 +112,7 @@ static void mark_dirty(void)
     ui.dirty = 1;
     ui.act_t = plat_ms();
 }
-#if FM1B_USB_DRIVE
+#if FM1B_USB_HOST
 static int save_project(int slot);
 /* USB PORT, CARD changed: saved at once, stopped (the port changes now, and the FM-1 is often turned off or its cable
  * swapped next: the autosave's 3 s after the list closes lost it, 2026-12-12). AUTOSAVE off: with the user's own SAVE */
@@ -5037,22 +5037,20 @@ static void list_change_do(int32_t e)
         ui.pick_bt = (uint8_t)(n ? (ui.pick_bt + d + n) % n : 0);
         break;
     }
-#if FM1B_USB_DRIVE
+#if FM1B_USB_HOST
     case A_USB_HOST:                             /* USB PORT: the FM-1's setting, saved (every start the computer's
                                                   * first all the same: app.c drive_poll); standard: CARD the m-card */
         proj.rsv[9] = (uint8_t)(d > 0 ? proj.rsv[9] | USB_HOST_ON : proj.rsv[9] & ~(USB_HOST_ON | DRIVE_USB));
         port_saved();
         app_usb_port();
         break;
+#endif
+#if FM1B_USB_DRIVE
     case A_CARD:                                 /* CARD, with USB PORT host: the m-card (MIDI devices on the port) or
                                                   * a USB drive */
         proj.rsv[9] = (uint8_t)(d > 0 ? proj.rsv[9] | DRIVE_USB | USB_HOST_ON : proj.rsv[9] & ~DRIVE_USB);
         port_saved();
         app_usb_port();
-        break;
-#elif FM1B_USB_HOST
-    case A_USB_HOST:                             /* (not saved: every start is the computer's, as the update needs) */
-        plat_usb_host(d > 0);
         break;
 #endif
     case A_COUNT_IN:
