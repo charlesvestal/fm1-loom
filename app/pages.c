@@ -8595,11 +8595,7 @@ static void play_notes_take(void)
     play_m[0] = play_m[1] = play_m[2] = play_m[3] = 0;
     if (trk >= NTRK || is_drum(trk))
         return;
-    if (is_midi(trk))
-        for (int i = 0; i < 4; i++)
-            play_m[i] = seq.player[trk].sent[i];
-    else
-        engine_trk_held(trk, play_m);
+    engine_trk_held(trk, play_m);
 }
 static void draw_players(void)
 {
@@ -8608,8 +8604,8 @@ static void draw_players(void)
     uint32_t h = hash_u(hash_tag(0x9Cu), (uint32_t)trk | (uint32_t)pl << 4 | (uint32_t)pr->nheld << 8 |
                                           (uint32_t)pr->nchord << 12 | (uint32_t)pr->arp_note << 16 | (uint32_t)pr->chord[0] << 24);
     char t[64], *e;
-    uint8_t nt[8];
-    int nn = 0;
+    uint8_t nt[16];
+    int nn = 0, nall = 0;
     for (int i = 0; i < 16; i++)
         h = hash_u(h, pr->held[i]);
     h = hash_bytes(h, pr->chord, SN * 2);
@@ -8632,21 +8628,46 @@ static void draw_players(void)
                              : pl == PL_STRUM ? S_ONE_KEY_STRUMS_THE_CHORD_SEVERAL_SET_IT
                              : pl == PL_RAND ? S_PLAYS_NOTES_FROM_THE_POOL_AT_RANDOM : S_EACH_NOTE_HOLDS_UNTIL_THE_NEXT, K_DIM);
     const int dial = pl == PL_STRUM ? proj.trk[trk].par[TP_P3] : CH_HELD;   /* (KNOB 4's shape: no held chord shown) */
-    for (int n = 0; n < 128 && nn < 8; n++)
-        if (play_m[n >> 5] >> (n & 31) & 1u)
-            nt[nn++] = (uint8_t)n;
+    for (int n = 0; n < 128; n++)
+        if (play_m[n >> 5] >> (n & 31) & 1u) {
+            nall++;
+            if (nn < 16)
+                nt[nn++] = (uint8_t)n;
+        }
     e = bpe_cat(t, pl == PL_STRUM ? S_CHORD : S_HELD);
     if (nn) {
+        const int ft = LARGE ? FT_XS : FT_S;
+        int shown = 0;
         if (dial > CH_HELD && dial < NCHORD)
             e = s_cat(s_cat(e, CHORD_N[dial]), "  ");
-        else if (is_midi(trk))
+        if (is_midi(trk))
             e = s_cat(e, "sent ");
-        if (nn > 1)
+        if (nn > 1 && nn == nall)
             e = chord_name(nt, nn, e);
         for (int i = 0; i < nn; i++) {
-            if (i)
+            char *mark = e, *more;
+            int left;
+            if (shown)
                 e = s_cat(e, " ");
             e = note_name(nt[i], e);
+            left = nall - (shown + 1);
+            more = e;
+            if (left) {
+                e = s_cat(e, " +");
+                e = num_s((uint32_t)left, e);
+            }
+            if (ui_tw(ft, t) > 216) {
+                *mark = 0;
+                e = mark;
+                break;
+            }
+            *more = 0;
+            e = more;
+            shown++;
+        }
+        if (shown < nall) {
+            e = s_cat(e, " +");
+            e = num_s((uint32_t)(nall - shown), e);
         }
     } else if (dial > CH_HELD && dial < NCHORD) {
         e = bpe_cat(s_cat(e, CHORD_N[dial]), dial < CH_FIXED ? S_IN_THE_SCALE_ON_ANY_KEY
@@ -8698,10 +8719,10 @@ static void draw_players(void)
         for (int i = 0; i < pr->nheld && i < 16; i++)
             if (pr->held[i] < base || pr->held[i] >= base + 27)
                 off_lo |= pr->held[i] < base, off_hi |= pr->held[i] >= base + 27;
-        if (!LARGE && off_lo)
-            cv_text(2, y0 + 16, &FONT_XS, "<", trk_ink(trk));
-        if (!LARGE && off_hi)
-            cv_text(228, y0 + 16, &FONT_XS, ">", trk_ink(trk));
+        if (off_lo)
+            cv_text(2, LY(48, ty), &FONT_XS, "<", trk_ink(trk));
+        if (off_hi)
+            cv_text(228, LY(48, ty), &FONT_XS, ">", trk_ink(trk));
     }
     main_blit();
 }

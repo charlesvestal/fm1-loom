@@ -868,7 +868,7 @@ A player changes what a track does with the notes you hold or write. Press **ARP
 
 Players work on a synth track's steps as well as its keys. Give a step a chord and a long length, and the arp plays it.
 
-On Players the keyboard shows the notes the track is holding, after the conductor and the player. A step or a chord change lights those pitches even with your hands off the keys, on the screen and on the FM-1's keys. Held keys stay marked. **OCT−** and **OCT+** move the window; a note outside it shows as an arrow at the edge. A MIDI track shows the notes it sent.
+On Players the keyboard shows the notes the track is holding, after the conductor and the player. A step or a chord change lights those pitches even with your hands off the keys, on the screen and on the FM-1's keys. Held keys stay marked. A remembered Strum shape stays as dots; the bright keys are what is sounding now. **OCT−** and **OCT+** move the window; a note outside it shows as an arrow at the edge. A MIDI track shows the notes it sent.
 
 ### Arp
 

@@ -4352,7 +4352,7 @@ static void synth_trk_mask(const synth_t *s, int trk, uint32_t m[4], int held)  
     m[0] = m[1] = m[2] = m[3] = 0;
     for (int i = 0; i < NVOICE; i++) {
         const voice_t *v = &s->v[i];
-        if (v->trk == trk && (!held || v->held) && v_sounding(v) && v->steal_phase == 0
+        if (v->trk == trk && (!held || (v->held && !(v->tag & MS_REL_TAG))) && v_sounding(v) && v->steal_phase == 0
             && v->pend_note < CHOKE_CARD && v->note < 128)
             m[v->note >> 5] |= 1u << (v->note & 31);
     }

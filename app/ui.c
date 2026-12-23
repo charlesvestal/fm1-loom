@@ -7564,7 +7564,7 @@ static void sp_main(void)
         int n = 0;                               /* on request: the pitches held now, not every arp tick */
         if (is_midi(sel_trk()))
             sp_cat("sent ");
-        for (int i = 0; i < 128 && n < 8; i++)
+        for (int i = 0; i < 128; i++)
             if (play_m[i >> 5] >> (i & 31) & 1u) {
                 char b[8];
                 note_name(i, b);

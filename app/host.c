@@ -1479,12 +1479,16 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
     } else if (!strcmp(what, "playleds")) {        /* screen window vs key LEDs: active keys full, others not */
         const int base = KEY_BASE + ui.oct * 12;
         int bad = 0;
-        if (proj.lights && ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3 && sel_trk() < NTRK && !is_drum(sel_trk()))
-            for (int i = 0; i < 27; i++) {
-                const int n = base + i, full = lit_keys >> i & 1u;
-                const int on = n >= 0 && n < 128 && (play_m[n >> 5] >> (n & 31) & 1u);
-                bad += on != full;
-            }
+        if (!proj.lights || ui.page < P_PLAYERS || ui.page > P_PLAYERS3 || sel_trk() >= NTRK || is_drum(sel_trk())) {
+            printf("FAIL playleds: Players, a melodic track and Lights on\n");
+            host_fails++;
+            return 1;
+        }
+        for (int i = 0; i < 27; i++) {
+            const int n = base + i, full = lit_keys >> i & 1u;
+            const int on = n >= 0 && n < 128 && (play_m[n >> 5] >> (n & 31) & 1u);
+            bad += on != full;
+        }
         printf("%s playleds\n", bad ? "FAIL" : "  ok");
         host_fails += bad != 0;
     } else if (!strcmp(what, "playnotes")) {       /* expect playnotes N1 N2 ..: this frame's Players pitch mask */
@@ -1511,8 +1515,12 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             q++;
         while (sscanf(q, "%d%n", &v, &used) == 1 && v >= 0 && v < 128)
             want[v >> 5] |= 1u << (v & 31), q += used;
-        if (t >= 1 && t <= NTRK)
-            engine_trk_held(t - 1, got);
+        if (t < 1 || t > NTRK) {
+            printf("FAIL heldnotes %d: track 1..8\n", t);
+            host_fails++;
+            return 1;
+        }
+        engine_trk_held(t - 1, got);
         same = !memcmp(want, got, sizeof got);
         printf("%s heldnotes %d:", same ? "  ok" : "FAIL", t);
         for (int n = 0; n < 128; n++)

@@ -26,7 +26,7 @@ wait 380
 expect chordon 60 64 67
 expect heldnotes 4 60 64 67
 expect playnotes 60 64 67
-expect heldnotes 9
+expect heldnotes 4 60 64 67
 expect playleds
 expect ledkey 7 2
 expect ledkey 11 2
@@ -258,14 +258,25 @@ wait 40
 tap ARP
 wait 80
 expect ledkey 7 2
+play 4 60 off
+knob 4 brain 0
+play 4 63 on
+wait 60
+expect playnotes 63
+expect ledkey 10 2
+expect ledkey 8 0
 press GLO
 wait 80
-leds
+tapkey b2
+wait 260
+expect ledkey 10 1
+expect ledkey 8 2
 release GLO
-wait 40
-expect playnotes 60
-expect playleds
-play 4 60 off
+expect page Players
+wait 80
+expect ledkey 10 2
+expect ledkey 8 0
+play 4 63 off
 wait 40
 expect playnotes
 tap SEQ
