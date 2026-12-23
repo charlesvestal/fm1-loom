@@ -634,6 +634,7 @@ extern volatile uint16_t synth_notes_cut[4];               /* notes cut for a ne
 #define CS_CARD_BUDGET 14                            /* the card voices that may stream at once, in channels (synth.c) */
 #endif
 void synth_trk_notes(const synth_t *s, int trk, uint32_t m[4]);   /* the card build's: the keys track trk sounds */
+void synth_trk_held(const synth_t *s, int trk, uint32_t m[4]);    /* pitches a held voice still owns (no release tails) */
 float synth_card_load(void);
 extern volatile float synth_card_budget;             /* the card build: the budget now, in channels: CS_CARD_BUDGET, less
                                                       * while streams run dry (app.c card_budget_tick) */                         /* the card build: the card's load in channels (of CS_CARD_BUDGET) */                            /* notes that took a sounding voice by the load check */

@@ -7157,7 +7157,17 @@ static void leds(void)
         } else if (mkh >= 0) {                   /* a kit's black key held on Mix: its keys heard */
             k |= kit_held_keys(mix_keys(ui.knote[mkh] & 0x7F)) | 1u << mkh;
         } else {
-            k |= ui.keys;
+            if (!mixk && ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3 && trk < NTRK && !is_drum(trk)) {
+                const int base = KEY_BASE + ui.oct * 12;   /* Players: held pitches full, keys down the glow */
+                for (i = 0; i < 27; i++) {
+                    const int n = base + (int)i;
+                    if (n < 128 && (play_m[n >> 5] >> (n & 31) & 1u))
+                        k |= 1u << i;
+                    else if (ui.keys >> i & 1u)
+                        dim |= 1u << i;
+                }
+            } else
+                k |= ui.keys;
             if (!mixk && trk == AUX_BRAIN) {     /* the conductor: degree root full, other octaves mid */
                 int r = seq_brain_root(&seq);
                 for (i = 0; i < 27; i++) {
@@ -7572,6 +7582,18 @@ static void sp_main(void)
         for (int t = 0; t <= MOD_BIT; t++)
             if (seq.mute >> t & 1u)
                 sp_item(&n, t == MOD_BIT ? "MOD" : TRACK_NAME[t]);
+        if (!n)
+            sp_cat("none");
+    } else if (ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3 && sel_trk() < NTRK && !is_drum(sel_trk())) {
+        int n = 0;                               /* on request: the pitches held now, not every arp tick */
+        if (is_midi(sel_trk()))
+            sp_cat("sent ");
+        for (int i = 0; i < 128; i++)
+            if (play_m[i >> 5] >> (i & 31) & 1u) {
+                char b[8];
+                note_name(i, b);
+                sp_item(&n, b);
+            }
         if (!n)
             sp_cat("none");
     } else if (sl_page()) {
@@ -8185,6 +8207,7 @@ void ui_frame(void)
     }
     autosave();
     mod_take();                                  /* (MOD VIEW: the engine's values for this frame's pictures) */
+    play_notes_take();                           /* selected track's held pitches, once a frame, for the screen */
     draw_header();
     draw_page();
     if (!(lst.open && !ui.card) && !(ui.card && LARGE)) {   /* (large type: a card over them too) */

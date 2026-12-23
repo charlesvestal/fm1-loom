@@ -54,6 +54,12 @@
  *   expect pages N               the button shown's pages (SELECT's dots)
  *   expect keysheld N            what keys let go may have left: voices held, keys and notes the players have down, MIDI
  *                                notes on without their off, keys up that the panel still has as held (0: nothing)
+ *   expect playnotes N1 N2 ..    this frame's Players pitch mask (the selected track's held notes)
+ *   expect heldnotes T N1 N2 ..  track T's gated voice targets, or a MIDI track's notes sent
+ *   expect ledkey K LEVEL        key K (0..26): 0 off, 1 dim or mid, 2 full
+ *   expect playleds              Players: each key's full LED matches the pitch mask in this octave
+ *   expect playhi                Players: bright keyboard keys match the held pitches in this octave
+ *   expect playline TEXT         Players: the formatted line (exact match, <= 216 px)
  *   rawlane TRK PAT PARAM V..    a lane in the first free place, as a damaged or a later project's may be (numbers as
  *                                stored: TRK from 0; the values from the first, the rest 255)
  *   lanefill N                   lanes on T8 until N are in use; lanefill 0: those gone again
@@ -1463,6 +1469,94 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             host_fails++;
         } else
             printf("  ok weave %s %s == %s %s\n", pt, st, m, l);
+    } else if (!strcmp(what, "ledkey")) {          /* expect ledkey K LEVEL: key K 0..26, 0 off, 1 dim/mid, 2 full */
+        int key = atoi(a), want = atoi(b), got;
+        if (key < 0 || key > 26) {
+            printf("FAIL expect ledkey %s %s: key 0..26\n", a, b);
+            host_fails++;
+            return 1;
+        }
+        got = (lit_keys >> key & 1u) ? 2 : ((dim_keys | mid_keys) >> key & 1u) ? 1 : 0;
+        printf("%s ledkey %d == %d, got %d\n", got == want ? "  ok" : "FAIL", key, want, got);
+        host_fails += got != want;
+    } else if (!strcmp(what, "playleds")) {        /* screen window vs key LEDs: active keys full, others not */
+        const int base = KEY_BASE + ui.oct * 12;
+        int bad = 0;
+        if (!proj.lights || ui.page < P_PLAYERS || ui.page > P_PLAYERS3 || sel_trk() >= NTRK || is_drum(sel_trk())) {
+            printf("FAIL playleds: Players, a melodic track and Lights on\n");
+            host_fails++;
+            return 1;
+        }
+        for (int i = 0; i < 27; i++) {
+            const int n = base + i, full = lit_keys >> i & 1u;
+            const int on = n >= 0 && n < 128 && (play_m[n >> 5] >> (n & 31) & 1u);
+            bad += on != full;
+        }
+        printf("%s playleds\n", bad ? "FAIL" : "  ok");
+        host_fails += bad != 0;
+    } else if (!strcmp(what, "playhi")) {          /* bright keyboard keys match the held pitches in this window */
+        const int base = KEY_BASE + ui.oct * 12;
+        uint32_t want = 0;
+        for (int i = 0; i < 27; i++) {
+            const int n = base + i;
+            if (n >= 0 && n < 128 && (play_m[n >> 5] >> (n & 31) & 1u))
+                want |= 1u << i;
+        }
+        printf("%s playhi\n", play_hi == want ? "  ok" : "FAIL");
+        host_fails += play_hi != want;
+    } else if (!strcmp(what, "playline")) {        /* expect playline TEXT: the formatted Players line */
+        const char *want = strstr(plat_host_line, "playline");
+        size_t n;
+        int same;
+        want = want ? want + 8 : "";
+        while (*want == ' ')
+            want++;
+        n = strcspn(want, "\r\n");
+        same = strlen(play_line) == n && !memcmp(want, play_line, n);
+        if (ui_tw(LARGE ? FT_XS : FT_S, play_line) > 216) {
+            printf("FAIL playline \"%s\": wider than 216\n", play_line);
+            host_fails++;
+            return 1;
+        }
+        printf("%s playline \"%s\"\n", same ? "  ok" : "FAIL", play_line);
+        host_fails += !same;
+    } else if (!strcmp(what, "playnotes")) {       /* expect playnotes N1 N2 ..: this frame's Players pitch mask */
+        uint32_t want[4] = {0}, got[4];
+        char *q = strstr(plat_host_line, "playnotes") + 9;
+        int v, used, same;
+        while (sscanf(q, "%d%n", &v, &used) == 1 && v >= 0 && v < 128)
+            want[v >> 5] |= 1u << (v & 31), q += used;
+        memcpy(got, play_m, sizeof got);
+        same = !memcmp(want, got, sizeof got);
+        printf("%s playnotes:", same ? "  ok" : "FAIL");
+        for (int n = 0; n < 128; n++)
+            if (got[n >> 5] >> (n & 31) & 1u)
+                printf(" %d", n);
+        printf("\n");
+        host_fails += !same;
+    } else if (!strcmp(what, "heldnotes")) {       /* expect heldnotes T N1 N2 ..: track T's gated voice / sent mask */
+        uint32_t want[4] = {0}, got[4] = {0};
+        char *q = strstr(plat_host_line, "heldnotes") + 9;
+        int t = atoi(a), v, used, same;
+        while (*q == ' ')
+            q++;
+        while (*q && *q != ' ')
+            q++;
+        while (sscanf(q, "%d%n", &v, &used) == 1 && v >= 0 && v < 128)
+            want[v >> 5] |= 1u << (v & 31), q += used;
+        if (t < 1 || t > NTRK) {
+            printf("FAIL heldnotes %d: track 1..8\n", t);
+            host_fails++;
+            return 1;
+        }
+        engine_trk_held(t - 1, got);
+        same = !memcmp(want, got, sizeof got);
+        printf("%s heldnotes %d:", same ? "  ok" : "FAIL", t);
+        for (int n = 0; n < 128; n++)
+            if (got[n >> 5] >> (n & 31) & 1u)
+                printf(" %d", n);
+        printf("\n");
+        host_fails += !same;
     } else if (!strcmp(what, "knobs")) {           /* expect knobs P1 P2 P3 P4: the parameter each knob of the page
                                                      * turns (TP_* names as knob's, "-" none), and the names shown */
         char pn[4][24] = {{0}};
@@ -3125,7 +3219,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     else if (!strcmp(cmd, "cores"))
         plat_cpu2_set(atoi(a));
     else if (!strcmp(cmd, "chordline"))            /* the Players heading as last drawn */
-        printf("chordline %s\n", players_line);
+        printf("chordline %s\n", play_line);
     else
         return 0;
     return 1;

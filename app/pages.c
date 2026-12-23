@@ -5703,39 +5703,39 @@ static char *chord_name(const uint8_t *notes, int n, char *e)
     int root = 0, sh = chord_shape(notes, n, &root);
     return sh ? s_cat2(s_cat(e, NOTE_NAME[root]), CH_SUF[sh - 1], "  ") : e;
 }
-/* whole note names after what is already in t; leftover notes as " +N". Fits maxw in font ft and cap-1 bytes */
-static void chord_notes(char *t, const uint8_t *notes, int n, uint32_t ft, int32_t maxw, int cap)
+/* whole note names after what is already in t; leftover notes as " +N" out of nall. Fits maxw in font ft and cap-1 bytes */
+static void chord_notes(char *t, const uint8_t *notes, int nn, int nall, uint32_t ft, int32_t maxw, int cap)
 {
     char *e = t, *mark, *more;
     int i, shown = 0;
-    if (n < 1)
+    if (nn < 1)
         return;
     if (cap > 64)
         cap = 64;
     while (*e)
         e++;
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < nn; i++) {
         mark = e;
         if (shown)
             e = s_cat(e, " ");
         e = note_name(notes[i], e);
         more = e;
-        if (n - shown - 1) {
+        if (nall - (shown + 1)) {
             e = s_cat(e, " +");
-            e = num_s((uint32_t)(n - shown - 1), e);
+            e = num_s((uint32_t)(nall - (shown + 1)), e);
         }
         if (ui_tw(ft, t) > maxw || e - t >= cap - 1) {
             *mark = 0;
-            e = mark;
+            e = mark;                                /* leftover count is written here, not past the cut */
             break;
         }
         *more = 0;
         e = more;
         shown++;
     }
-    if (shown < n) {
+    if (shown < nall) {
         e = s_cat(e, " +");
-        num_s((uint32_t)(n - shown), e);
+        num_s((uint32_t)(nall - shown), e);
         while (shown && (ui_tw(ft, t) > maxw || (int)s_len(t) >= cap)) {
             shown--;                                 /* drop the last whole note and count it in +N */
             e = t;
@@ -5747,7 +5747,7 @@ static void chord_notes(char *t, const uint8_t *notes, int n, uint32_t ft, int32
                 e--;
             *e = 0;
             e = s_cat(e, " +");
-            num_s((uint32_t)(n - shown), e);
+            num_s((uint32_t)(nall - shown), e);
         }
     }
 }
@@ -8630,9 +8630,19 @@ static __attribute__((noinline)) void step_chord_draw(const char *pfx, uint32_t 
     draw_kbd(m_hi, m_ink, m_dot, 48, 44, 27, cfg);
     main_blit();
 }
+static uint32_t play_m[4];                           /* this frame's held pitches of the selected track */
 #ifdef PLAT_HOST
-static char players_line[64];                        /* the last Players heading, for host checks */
+static char play_line[64];                           /* last formatted Players line, for the simulator */
+static uint32_t play_hi;                             /* bright keys last passed to the keyboard */
 #endif
+static void play_notes_take(void)
+{
+    int trk = sel_trk();
+    play_m[0] = play_m[1] = play_m[2] = play_m[3] = 0;
+    if (trk >= NTRK || is_drum(trk))
+        return;
+    engine_trk_held(trk, play_m);
+}
 static void draw_players(void)
 {
     int trk = sel_trk(), pl = pl_type(trk);
@@ -8640,12 +8650,18 @@ static void draw_players(void)
     uint32_t h = hash_u(hash_tag(0x9Cu), (uint32_t)trk | (uint32_t)pl << 4 | (uint32_t)pr->nheld << 8 |
                                           (uint32_t)pr->nchord << 12 | (uint32_t)pr->arp_note << 16 | (uint32_t)pr->chord[0] << 24);
     char t[64], *e;
+    uint8_t nt[16];
+    int nn = 0, nall = 0, off_lo = 0, off_hi = 0;
+    uint32_t m_hi = 0;
+    const int base = KEY_BASE + ui.oct * 12;
     for (int i = 0; i < 16; i++)
-        h = hash_u(h, pr->held[i] | (uint32_t)(i < pr->nsounding ? pr->sounding[i] : 0) << 8);
+        h = hash_u(h, pr->held[i]);
     h = hash_bytes(h, pr->chord, SN * 2);
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 4; i++) {
         h = hash_u(h, pr->phys[i]);
-    h = hash_u(h, (uint32_t)ui.oct + 8u | (uint32_t)proj.trk[trk].par[TP_P3] << 8);   /* (strum's chord knob: its line) */
+        h = hash_u(h, play_m[i]);
+    }
+    h = hash_u(h, (uint32_t)ui.oct + 8u | (uint32_t)proj.trk[trk].par[TP_P3] << 8 | (uint32_t)LARGE << 16);   /* (strum's chord knob: its line) */
     if (!begin_main(h))
         return;
     if (is_drum(trk)) {
@@ -8660,15 +8676,40 @@ static void draw_players(void)
                              : pl == PL_STRUM ? S_ONE_KEY_STRUMS_THE_CHORD_SEVERAL_SET_IT
                              : pl == PL_RAND ? S_PLAYS_NOTES_FROM_THE_POOL_AT_RANDOM : S_EACH_NOTE_HOLDS_UNTIL_THE_NEXT, K_DIM);
     const int dial = pl == PL_STRUM ? proj.trk[trk].par[TP_P3] : CH_HELD;   /* (KNOB 4's shape: no held chord shown) */
-    e = bpe_cat(t, pl == PL_STRUM ? S_CHORD : S_HELD);
-    if (dial > CH_HELD && dial < NCHORD) {
+    for (int n = 0; n < 128; n++)
+        if (play_m[n >> 5] >> (n & 31) & 1u) {
+            nall++;
+            if (nn < 16)
+                nt[nn++] = (uint8_t)n;
+            if ((unsigned)(n - base) < 27u)
+                m_hi |= 1u << (n - base);
+            else
+                off_lo |= n < base, off_hi |= n >= base + 27;
+        }
+    if (nn > 0) {
+        e = s_cat(t, is_midi(trk) ? "Sent " : "Held ");
+        if (nn == 1) {
+            note_name(nt[0], e);
+        } else {
+            if (nn == nall) {
+                char *n0 = e;
+                e = chord_name(nt, nn, e);
+                if (e > n0 && e[-1] == ' ')
+                    e[-1] = 0;                       /* single space before the first pitch */
+            }
+            chord_notes(t, nt, nn, nall, LARGE ? FT_XS : FT_S, 216, 64);
+        }
+    } else if (dial > CH_HELD && dial < NCHORD) {
+        e = bpe_cat(t, pl == PL_STRUM ? S_CHORD : S_HELD);
         e = bpe_cat(s_cat(e, CHORD_N[dial]), dial < CH_FIXED ? S_IN_THE_SCALE_ON_ANY_KEY
                                          : dial == CH_COND ? S_THE_CONDUCTORS_CHORD : S_ON_ANY_KEY);
     } else if (pl == PL_STRUM) {
         int nc = pr->nchord < SN * 2 ? pr->nchord : SN * 2;
+        e = bpe_cat(t, S_CHORD);
         chord_name(pr->chord, nc, e);
-        chord_notes(t, pr->chord, nc, LARGE ? FT_XS : FT_S, 216, 64);
+        chord_notes(t, pr->chord, nc, nc, LARGE ? FT_XS : FT_S, 216, 64);
     } else {
+        e = bpe_cat(t, S_HELD);
         for (int i = 0; i < pr->nheld && i < 8; i++) {
             if (i)
                 e = s_cat(e, " ");
@@ -8678,18 +8719,14 @@ static void draw_players(void)
             e = s_cat(e, "-");
     }
 #ifdef PLAT_HOST
-    {
-        int i;
-        for (i = 0; i < 63 && t[i]; i++)
-            players_line[i] = t[i];
-        players_line[i] = 0;
-    }
+    memcpy(play_line, t, sizeof play_line);
+    play_line[63] = 0;
+    play_hi = m_hi;
 #endif
     ui_tf(12, LY(48, ty), t, FWCAP(LARGE ? FT_XS : FT_S, 216, CK_TEXT, 0));
     {   /* the keys as they are under the hands (F3 .. G5 at this octave) */
-        const int base = KEY_BASE + ui.oct * 12;
         const int32_t y0 = LY(64, ty + 21), wh = LY(44, MAIN_H - ty - 29), bh = LY(27, (MAIN_H - ty - 29) * 3 / 5);
-        uint32_t m_hi = 0, m_ink = 0, m_dot = 0;
+        uint32_t m_ink = 0, m_dot = 0;
         for (int i = 0; i < pr->nheld && i < 16; i++)
             if ((unsigned)(pr->held[i] - base) < 27u)
                 m_ink |= 1u << (pr->held[i] - base);
@@ -8698,19 +8735,18 @@ static void draw_players(void)
             if (n < 128 && (pr->phys[n >> 5] >> (n & 31) & 1u))
                 m_ink |= 1u << k;
         }
-        for (int i = 0; i < pr->nsounding && i < 16; i++)
-            if ((unsigned)(pr->sounding[i] - base) < 27u)
-                m_hi |= 1u << (pr->sounding[i] - base);
-        if ((unsigned)(pr->arp_note - base) < 27u)
-            m_hi |= 1u << (pr->arp_note - base);
         if (pl == PL_STRUM && dial == CH_HELD)
             for (int i = 0; i < pr->nchord && i < SN * 2; i++)
                 if ((unsigned)(pr->chord[i] - base) < 27u)
                     m_dot |= 1u << (pr->chord[i] - base);
         draw_kbd(m_hi, m_ink, m_dot, y0, wh, bh, (uint32_t)trk);
-        for (int i = 0; i < pr->nheld && i < 16; i++)    /* a held note off these keys (another octave): an arrow */
+        for (int i = 0; i < pr->nheld && i < 16; i++)
             if (pr->held[i] < base || pr->held[i] >= base + 27)
-                cv_text(pr->held[i] < base ? 0 : 232, y0 + 16, &FONT_XS, pr->held[i] < base ? "<" : ">", trk_ink(trk));
+                off_lo |= pr->held[i] < base, off_hi |= pr->held[i] >= base + 27;
+        if (off_lo)
+            cv_text(2, LY(48, ty), &FONT_XS, "<", trk_ink(trk));
+        if (off_hi)
+            cv_text(228, LY(48, ty), &FONT_XS, ">", trk_ink(trk));
     }
     main_blit();
 }
