@@ -23,7 +23,11 @@ wait 2000
 expect bar 3
 release REC
 wait 2100
-expect bar 3
+# releasing REC trims the empty bars; Steps follows the one-bar loop without waiting for a stop
+expect rec 0
+expect playing 1
+expect plen2 16
+expect bar 1
 tap PLAY
 wait 100
-expect bar 3
+expect bar 1

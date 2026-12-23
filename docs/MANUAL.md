@@ -184,6 +184,8 @@ Hold **SEL** and press **PLAY** to silence every note at once. The song keeps ru
 
 Press **SEQ** to write a track's patterns. The 16 cells are one bar, and the white keys are those cells. If the pattern is longer than a bar, press **OCT+** and **OCT−** to move through it.
 
+On T1 to T8, Steps and Feel follow the bar playing. On a kit they follow the sound you've picked. Hold a step to keep its bar on screen while you edit. If you pick another bar with **OCT+** or **OCT−** during playback, the screen follows again when the playhead reaches it.
+
 ### Write notes
 
 Hold **SEQ** and play the note or chord you want. Let go, and press white keys to write it on those steps. Press a step again to clear it. The line above the cells shows what a press will write. If you write past the end of the pattern, the pattern grows to fit.

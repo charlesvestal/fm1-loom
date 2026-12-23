@@ -1,0 +1,59 @@
+# Steps follows ordinary playback. At 120 BPM bar 2 starts at 2 s. A held step keeps its bar across the wrap.
+wait 300
+bpm 120
+pat 2 1 32
+notes 2 1 1 2 100 60
+notes 2 1 9 2 100 67
+notes 2 1 17 2 100 64
+notes 2 1 21 2 100 67
+notes 2 1 25 2 100 72
+turn ALGO 1
+tap EDIT
+tap SEQ
+expect page Steps
+tap PLAY
+wait 1700
+expect bar 1
+shot follow_first.png
+wait 600
+expect rec 0
+expect bar 2
+shot follow_second.png
+key w0 down
+wait 1900
+expect bar 2
+key w0 up
+wait 60
+expect bar 1
+# OCT can still pick a bar to edit. Follow resumes when the playhead reaches it.
+tap OCT+
+wait 300
+expect bar 2
+wait 1700
+expect bar 2
+wait 2000
+expect bar 1
+tap PLAY
+expect playing 0
+tap OCT+
+wait 200
+expect bar 2
+# Feel: the kick loops at 16 even while the pattern and the next sound are in bar 2.
+turn ALGO -1
+pat 1 1 32
+tap OCT-
+turn SELECT 1
+expect page Feel
+key b0 down
+spin K2 -17
+key b0 up
+expect dlen 1 1 16
+tap PLAY
+wait 2300
+expect bar 1
+tapkey b1
+wait 80
+expect bar 2
+tap PLAY
+wait 100
+expect bar 2

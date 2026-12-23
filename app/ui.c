@@ -2196,6 +2196,7 @@ static void track_select(int t)
     ui.sl_keys = 0;
     ui.nchord = 0;
     ui.held = 0;
+    ui.bar_manual = 0;
     ui.trickpg = 0;
     ui.lockpg = 0;
     ui.chordmode = 0;
@@ -3171,6 +3172,7 @@ static void button_up(int b)
                                        ui.page == P_WEAVE ? NBAR - 1 : bar_last());
                 if (steps_page(ui.page))
                     bar_loop_follow();
+                ui.bar_manual = (uint8_t)(playing() && steps_page(ui.page) && !seq.rec);
                 num_s((uint32_t)ui.bar + 1u, t);
                 say("BAR", t);
                 break;
@@ -8238,6 +8240,27 @@ static void autosave(void)
     else
         ui.act_t = plat_ms();                    /* (a failed or held write: try again later) */
 }
+/* Steps and Feel follow the grid's playhead, including a drum sound's own loop. OCT can still pick a bar to write. */
+static void follow_bar(void)
+{
+    int t = sel_trk();
+    if (!playing() || !steps_page(ui.page) || !is_seqt(t) || (!seq.rec && is_aux(t))) {
+        ui.bar_manual = 0;
+        return;
+    }
+    if (seq.count_in || seq.req_stop)
+        return;
+    int bar = (seq.rec ? eng_step[t] : shown_pos(t)) / 16;   /* a live take follows the pattern as it grows */
+    if (seq.rec || bar == ui.bar)
+        ui.bar_manual = 0;
+    if (ui.held || ui.bar_manual || ui.ask || lst.open ||
+        (!seq.rec && ui.touched >= 0 && (int32_t)(ui.touch_until - plat_ms()) > 0))
+        return;
+    if (bar != ui.bar) {
+        ui.bar = ui.bar_want = (uint8_t)bar;
+        ui.bar_cut = 0xFF;
+    }
+}
 void ui_frame(void)
 {
 #if LOOM_CARD
@@ -8289,12 +8312,7 @@ void ui_frame(void)
                                                  * CHANNELS ignore), for the interrupt's midi_in */
     cc_in_drain();                               /* MIDI in: the CC map, the scenes (midicc.c) */
     sl_tick();                                   /* (a Program Change may have taken the Slices page away) */
-    if (seq.rec && playing() && steps_page(ui.page) && is_seqt(sel_trk()) && !ui.held &&
-        eng_step[sel_trk()] / 16 != ui.bar) {    /* live recording: the bar shown follows the playhead (the user,
-                                                  * 2026-12-04: a take that grows the pattern shows its new bars) */
-        ui.bar = ui.bar_want = (uint8_t)(eng_step[sel_trk()] / 16);
-        ui.bar_cut = 0xFF;
-    }
+    follow_bar();
     for (int t = 0; t < NTRK; t++) {             /* each synth track's group and its arp's KEYS */
         seq.t[t].perc = (uint8_t)(proj.trk[t].rsv[3] >> GRP_SHIFT & 3u);
         seq.player[t].arp_chords = (uint8_t)arp_chords(t);

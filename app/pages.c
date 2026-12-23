@@ -369,7 +369,8 @@ static struct {
     void (*ask_no)(void);
     uint8_t ask_arg;
     uint8_t dirty;                                   /* the project changed since it was saved */
-    uint8_t bar;                                     /* Steps: the bar shown 0..3 */
+    uint8_t bar;                                     /* Steps: the bar shown */
+    uint8_t bar_manual;                              /* OCT picked a bar ahead of the playhead */
     uint8_t bar_want, bar_cut;                       /* the bar chosen, which a shorter track shows its last bar for
                                                       * (bar_cut: that bar as shown, 0xFF none): ui.c track_select */
     uint8_t dsound;                                  /* a drum track: the key shown 0..10 */
@@ -3464,7 +3465,7 @@ static __attribute__((noinline)) void draw_tag(void)
         const tpat_t *tp = tpat(sel_trk());
         steps_head(sel_trk(), nm, hd);
         nb = (tp_len(tp) + 15) / 16;
-        pb = playing() ? eng_step[sel_trk()] / 16 : -1;
+        pb = playing() ? shown_pos(sel_trk()) / 16 : -1;
         h = hash_u(h, (uint32_t)bar_loop(sel_trk()));
         h = hash_s(hash_s(hash_u(h, (uint32_t)nb | (uint32_t)(pb + 1) << 8 | (uint32_t)ui.bar << 16), nm), hd);
     }

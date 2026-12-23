@@ -1,0 +1,38 @@
+# Steps follow with LOOP BAR: the screen stays on the looped bar, and OCT takes loop and screen to the next bar together.
+# At 120 BPM a bar lasts 2 s.
+wait 300
+bpm 120
+pat 2 1 48
+notes 2 1 1 2 100 60
+notes 2 1 17 2 100 64
+notes 2 1 33 2 100 67
+turn ALGO 1
+tap EDIT
+tap SEQ
+expect page Steps
+tap OCT+
+wait 50
+expect bar 2
+listen
+tap SEL
+row LOOP BAR
+tap SEL
+wait 50
+said LOOPING bar 2
+expect loopf 17
+tap PLAY
+wait 2500
+expect bar 2
+wait 2000
+expect bar 2
+tap OCT+
+wait 50
+expect bar 3
+wait 2100
+expect loopf 33
+expect bar 3
+wait 2000
+expect bar 3
+tap PLAY
+expect playing 0
+expect bar 3
