@@ -75,6 +75,12 @@ if command -v node >/dev/null 2>&1; then           # the samples page's bank aga
     run convert-web node tests/host/convert_web.mjs "$PY"
     # the backup page's sample section (app/web/backup/extras.js) against a simulated FM-1 and the command line
     run backup-web node tests/host/backup_web.mjs "$PY"
+    # one project of a backup, on the simulator's own file; the page's choices in Chrome
+    mkdir -p "$B/scenarios/onepart_make"
+    run onepart-make $B/host/loom_host tests/scenarios/onepart_make.xy "$B/scenarios/onepart_make"
+    run backup-parts node tests/host/backup_parts.mjs $B/host/loom_host "$B/scenarios/onepart_make/three.bkp" build/gen/user_bank.bin "$PY"
+    [ -d ../fm1-reader/tools/a11y/node_modules/playwright ] && \
+        run backup-parts-page node tests/host/backup_parts_page.mjs "$B/scenarios/onepart_make/three.bkp" build/gen/user_bank.bin $OUT/bpage "$PY"
     # the installer's steps (app/web/install_app.js: LOOM-8's sounds into the bank) against a simulated FM-1
     run install-web node tests/host/install_web.mjs "$PY"
 else

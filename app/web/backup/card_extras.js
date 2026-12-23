@@ -38,4 +38,4 @@ const LEFT = {
         "again. If your card is a USB drive, plug the drive into your computer and copy its FM1 folder.",
   opened: "It was made without the card in the FM-1, so it doesn't have every project. Restoring leaves the others as they are.",
 };
-return Object.assign([CARD_SAMPLES, SD_MARK], { left: LEFT });
+return Object.assign([CARD_SAMPLES, SD_MARK], { left: LEFT, parts: typeof PARTS === "undefined" ? null : PARTS });

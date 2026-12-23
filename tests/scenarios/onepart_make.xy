@@ -1,0 +1,18 @@
+# a backup to take one project out of (tests/host/backup_parts.mjs): three projects told apart by their tempo and scenes,
+# the first playing user sample 2 on track 3 and on a kit's key
+wait 300
+samples build/gen/user_bank.bin
+param 3 engine 6
+param 3 e1 18
+bpm 91
+wait 50
+projsave 1
+expect slot 1 910 1
+bpm 122
+wait 50
+scenedef 2 1 1 1 1 1 1 1 1 1
+projsave 2
+bpm 143
+wait 50
+projsave 3
+backup out:three.bkp

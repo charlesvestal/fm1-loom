@@ -204,10 +204,11 @@ def both_extras():
     EXTRAS.pick(identity) gives the FM-1 found its own, EXTRAS itself is the standard build's (a file opened before an
     FM-1 is found)"""
     std = (strip_module((SRC / "app" / "web" / "samples" / "loom_samples.js").read_text(encoding="utf-8")) + "\n" +
+           (SRC / "app" / "web" / "backup" / "parts.js").read_text(encoding="utf-8") + "\n" +
            (SRC / "app" / "web" / "backup" / "extras.js").read_text(encoding="utf-8"))
     return ("const EXTRAS = (() => {\nconst STD = (() => {\n" + std + "})();\nconst SD = (() => {\n" +
-            card_js("backup/card_extras.js") + "})();\n" +
-            f"return Object.assign(STD.slice(), {{ left: STD.left, pick: (id) => (String(id).startsWith(\"{CARD_ID}\") ? SD : STD) }});\n" +
+            card_js("backup/parts.js", "backup/card_parts.js", "backup/card_extras.js") + "})();\n" +
+            f"return Object.assign(STD.slice(), {{ left: STD.left, parts: STD.parts, pick: (id) => (String(id).startsWith(\"{CARD_ID}\") ? SD : STD) }});\n" +
             "})();")
 
 
