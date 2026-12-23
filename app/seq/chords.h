@@ -37,31 +37,33 @@ static const uint16_t CH_MASK[CQ_N - 1] = {
     0x091, 0x089, 0x491, 0x891, 0x489, 0x049, 0x111, 0x085, 0x0A1, 0x249,
     0x449, 0x291, 0x289, 0x095, 0x08D, 0x4A1, 0x889, 0x081, 0x495, 0x48D};
 static inline int chord_full(int q) { return q > CQ_NONE && q != CQ_5; }   /* fifths stay pitches: "C5" is a note */
-/* quality and root. Lowest pitch first, then the other notes in ascending pitch; a pitch class is tried once */
+/* quality and root. Every supplied pitch counts. Each pitch class keeps its lowest MIDI note; those classes
+ * are tried as roots from that lowest note upward. Input order is left as it was. */
 static inline int chord_find(const uint8_t *notes, int n, int *root)
 {
-    uint16_t pcs = 0, seen = 0;
-    uint8_t s[8];
+    uint16_t pcs = 0;
+    uint8_t lo[12], order[12];
     int i, j, m = 0;
     if (n < 2)
         return 0;
-    if (n > 8)
-        n = 8;
+    for (i = 0; i < 12; i++)
+        lo[i] = 255;
     for (i = 0; i < n; i++) {
-        uint8_t v = notes[i];
-        pcs |= (uint16_t)(1u << (v % 12));
-        for (j = m; j > 0 && s[j - 1] > v; j--)
-            s[j] = s[j - 1];
-        s[j] = v;
-        m++;
+        uint8_t v = notes[i], p = (uint8_t)(v % 12u);
+        pcs |= (uint16_t)(1u << p);
+        if (v < lo[p])
+            lo[p] = v;
     }
+    for (i = 0; i < 12; i++)
+        if (lo[i] != 255) {
+            for (j = m; j > 0 && lo[order[j - 1]] > lo[i]; j--)
+                order[j] = order[j - 1];
+            order[j] = (uint8_t)i;
+            m++;
+        }
     for (i = 0; i < m; i++) {
-        int r = s[i] % 12, q;
-        uint16_t rot;
-        if (seen >> r & 1u)
-            continue;
-        seen |= (uint16_t)(1u << r);
-        rot = (uint16_t)((r ? (pcs >> r) | (pcs << (12 - r)) : pcs) & 0xFFFu);
+        int r = order[i], q;
+        uint16_t rot = (uint16_t)((r ? (pcs >> r) | (pcs << (12 - r)) : pcs) & 0xFFFu);
         for (q = 1; q < CQ_N; q++)
             if (rot == CH_MASK[q - 1]) {
                 *root = r;

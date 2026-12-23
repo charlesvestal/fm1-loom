@@ -98,6 +98,7 @@ run host-build sh build.sh --host
 run core2-handoff "$PY" tests/host/c2_test.py $B/host/loom_host
 run lookahead sh tests/host/lookahead_test.sh    # (needs the simulator just built)
 run chordhead-speak sh tests/host/chordhead_speak.sh
+run chordline sh tests/host/chordline.sh
 
 # a bank image larger than the bank's windows is refused by the simulator's loader (as the tool and the FM-1 refuse it)
 run bank-too-big sh -c "mkdir -p $OUT/big && head -c 221185 /dev/zero > $OUT/big.bin && \

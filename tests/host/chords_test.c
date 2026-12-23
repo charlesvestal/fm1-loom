@@ -136,6 +136,28 @@ int main(void)
         CHECK(chord_find(N4, 4, &root) == CQ_MAJ7 && root == 0);
         CHECK(chord_find(N8, 8, &root) == CQ_MAJ && root == 0);
     }
+    {
+        static const uint8_t eight[8] = {36, 40, 43, 48, 52, 55, 60, 64};
+        static const uint8_t nine_last[9] = {36, 40, 43, 48, 52, 55, 60, 64, 70};
+        static const uint8_t nine_first[9] = {70, 36, 40, 43, 48, 52, 55, 60, 64};
+        static const uint8_t sixteen[16] = {36, 40, 43, 48, 52, 55, 60, 64, 36, 40, 43, 48, 52, 55, 60, 70};
+        static const uint8_t ten_fs[10] = {36, 40, 43, 48, 52, 55, 60, 64, 70, 66};
+        uint8_t keep[9];
+        int k;
+        for (k = 0; k < 9; k++)
+            keep[k] = nine_last[k];
+        CHECK(chord_find(eight, 8, &root) == CQ_MAJ && root == 0);
+        CHECK(chord_find(nine_last, 9, &root) == CQ_7 && root == 0);
+        CHECK(chord_find(nine_first, 9, &root) == CQ_7 && root == 0);
+        CHECK(chord_find(sixteen, 16, &root) == CQ_7 && root == 0);
+        CHECK(chord_find(ten_fs, 10, &root) == CQ_NONE);
+        CHECK(chord_find(nine_last, 9, &root) == CQ_7 && root == 0);
+        for (k = 0; k < 9; k++)
+            CHECK(nine_last[k] == keep[k]);           /* input order stays */
+        full_name(nine_last, 9, nm); CHECK(!strcmp(nm, "C7"));
+        full_name(eight, 8, nm); CHECK(!strcmp(nm, "C"));
+        full_name(ten_fs, 10, nm); CHECK(nm[0] == 0);
+    }
 
     if (fails) {
         printf("%d chord checks failed\n", fails);

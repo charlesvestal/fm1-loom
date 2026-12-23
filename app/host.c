@@ -22,6 +22,7 @@
  *                                nowhere, 1 the flash, 2 the card, 3 both, 4 out of reach (lproj.c)
  *   storesave FILE, storeload FILE   the simulated flash's store to a file, and back (an old build's projects)
  *   cores N                      the second core on (1) or off (0): its job then runs in place
+ *   chordline                    the Players heading as last drawn
  *   passkey N                    a Bluetooth pairing waits for code N (the header shows it; -1 none)
  *   samples FILE                 the user sample bank from FILE (an image from tools/loom_samples.py build), as an
  *                                upload would leave it (empty at boot)
@@ -3123,6 +3124,8 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
 #endif
     else if (!strcmp(cmd, "cores"))
         plat_cpu2_set(atoi(a));
+    else if (!strcmp(cmd, "chordline"))            /* the Players heading as last drawn */
+        printf("chordline %s\n", players_line);
     else
         return 0;
     return 1;

@@ -5703,6 +5703,54 @@ static char *chord_name(const uint8_t *notes, int n, char *e)
     int root = 0, sh = chord_shape(notes, n, &root);
     return sh ? s_cat2(s_cat(e, NOTE_NAME[root]), CH_SUF[sh - 1], "  ") : e;
 }
+/* whole note names after what is already in t; leftover notes as " +N". Fits maxw in font ft and cap-1 bytes */
+static void chord_notes(char *t, const uint8_t *notes, int n, uint32_t ft, int32_t maxw, int cap)
+{
+    char *e = t, *mark, *more;
+    int i, shown = 0;
+    if (n < 1)
+        return;
+    if (cap > 64)
+        cap = 64;
+    while (*e)
+        e++;
+    for (i = 0; i < n; i++) {
+        mark = e;
+        if (shown)
+            e = s_cat(e, " ");
+        e = note_name(notes[i], e);
+        more = e;
+        if (n - shown - 1) {
+            e = s_cat(e, " +");
+            e = num_s((uint32_t)(n - shown - 1), e);
+        }
+        if (ui_tw(ft, t) > maxw || e - t >= cap - 1) {
+            *mark = 0;
+            e = mark;
+            break;
+        }
+        *more = 0;
+        e = more;
+        shown++;
+    }
+    if (shown < n) {
+        e = s_cat(e, " +");
+        num_s((uint32_t)(n - shown), e);
+        while (shown && (ui_tw(ft, t) > maxw || (int)s_len(t) >= cap)) {
+            shown--;                                 /* drop the last whole note and count it in +N */
+            e = t;
+            while (*e)
+                e++;
+            while (e > t && e[-1] != ' ')
+                e--;
+            if (e > t)
+                e--;
+            *e = 0;
+            e = s_cat(e, " +");
+            num_s((uint32_t)(n - shown), e);
+        }
+    }
+}
 /* COND's headline names a chord unless it is the scene's home triad. 0: that scale has no major or minor home */
 static const uint8_t HOME_SH[NBS] = {CQ_MAJ, CQ_MIN, CQ_MIN, CQ_MAJ, CQ_MAJ, CQ_MIN, CQ_MIN, 0, 0, 0};
 static int brain_headline_shape(const uint8_t *nt, int n, int *root)
@@ -8582,6 +8630,9 @@ static __attribute__((noinline)) void step_chord_draw(const char *pfx, uint32_t 
     draw_kbd(m_hi, m_ink, m_dot, 48, 44, 27, cfg);
     main_blit();
 }
+#ifdef PLAT_HOST
+static char players_line[64];                        /* the last Players heading, for host checks */
+#endif
 static void draw_players(void)
 {
     int trk = sel_trk(), pl = pl_type(trk);
@@ -8614,12 +8665,9 @@ static void draw_players(void)
         e = bpe_cat(s_cat(e, CHORD_N[dial]), dial < CH_FIXED ? S_IN_THE_SCALE_ON_ANY_KEY
                                          : dial == CH_COND ? S_THE_CONDUCTORS_CHORD : S_ON_ANY_KEY);
     } else if (pl == PL_STRUM) {
-        e = chord_name(pr->chord, pr->nchord < SN * 2 ? pr->nchord : SN * 2, e);
-        for (int i = 0; i < pr->nchord && i < SN * 2; i++) {
-            if (i)
-                e = s_cat(e, " ");
-            e = note_name(pr->chord[i], e);
-        }
+        int nc = pr->nchord < SN * 2 ? pr->nchord : SN * 2;
+        chord_name(pr->chord, nc, e);
+        chord_notes(t, pr->chord, nc, LARGE ? FT_XS : FT_S, 216, 64);
     } else {
         for (int i = 0; i < pr->nheld && i < 8; i++) {
             if (i)
@@ -8629,6 +8677,14 @@ static void draw_players(void)
         if (!pr->nheld)
             e = s_cat(e, "-");
     }
+#ifdef PLAT_HOST
+    {
+        int i;
+        for (i = 0; i < 63 && t[i]; i++)
+            players_line[i] = t[i];
+        players_line[i] = 0;
+    }
+#endif
     ui_tf(12, LY(48, ty), t, FWCAP(LARGE ? FT_XS : FT_S, 216, CK_TEXT, 0));
     {   /* the keys as they are under the hands (F3 .. G5 at this octave) */
         const int base = KEY_BASE + ui.oct * 12;
