@@ -18,7 +18,6 @@ key 15 down
 key 13 down
 wait 350
 shot fs9.png
-chordline
 key 1 up
 key 5 up
 key 8 up
@@ -31,4 +30,7 @@ chordline
 large 1
 wait 150
 shot fs9-large.png
+chordline
+large 0
+wait 150
 chordline
