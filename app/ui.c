@@ -7157,7 +7157,18 @@ static void leds(void)
         } else if (mkh >= 0) {                   /* a kit's black key held on Mix: its keys heard */
             k |= kit_held_keys(mix_keys(ui.knote[mkh] & 0x7F)) | 1u << mkh;
         } else {
-            k |= ui.keys;
+            if (play_kbd_page() && !mixk) {      /* Players: sounding pitches full, held inputs the glow */
+                const int base = KEY_BASE + ui.oct * 12;
+                for (i = 0; i < 27; i++) {
+                    const int n = base + (int)i;
+                    if (n < 128 && play_bit(n))
+                        k |= 1u << i;
+                    else if ((ui.keys >> i & 1u) ||
+                             (n >= 0 && n < 128 && (seq.player[trk].phys[n >> 5] >> (n & 31) & 1u)))
+                        dim |= 1u << i;
+                }
+            } else
+                k |= ui.keys;
             if (!mixk && trk == AUX_BRAIN) {     /* the conductor: degree root full, other octaves mid */
                 int r = seq_brain_root(&seq);
                 for (i = 0; i < 27; i++) {

@@ -27,17 +27,28 @@ expect chordon 60 64 67
 expect heldnotes 4 60 64 67
 expect playnotes 60 64 67
 expect heldnotes 9
+expect playleds
+expect ledkey 7 2
+expect ledkey 11 2
+expect ledkey 14 2
+expect ledkey 4 0
 leds
 shot bar1.png
 wait 2000
 expect chordon 57 60 64 67
 expect heldnotes 4 57 60 64 67
 expect playnotes 57 60 64 67
+expect playleds
+expect ledkey 4 2
+expect ledkey 7 2
+expect ledkey 11 2
+expect ledkey 14 2
 leds
 shot bar2.png
 tap PLAY
 wait 500
 expect playnotes
+expect playleds
 leds
 shot stop.png
 tap SEQ
@@ -66,10 +77,12 @@ tap PLAY
 wait 380
 expect chordon 60 64 67
 expect playnotes 60 64 67
+expect playleds
 shot off_bar1.png
 wait 2000
 expect chordon 57 60 64
 expect playnotes 57 60 64
+expect playleds
 shot off_bar2.png
 tap PLAY
 wait 400
@@ -87,6 +100,7 @@ tap PLAY
 wait 380
 expect playnotes 67
 expect heldnotes 4 67
+expect playleds
 wait 2000
 expect playnotes 67
 tap PLAY
@@ -96,6 +110,7 @@ knob 4 p2 1
 tap PLAY
 wait 380
 expect playnotes 60
+expect playleds
 wait 2000
 expect playnotes 57
 tap PLAY
@@ -109,6 +124,8 @@ knob 4 p2 0
 play 4 60 on
 wait 40
 expect playnotes 60
+expect playleds
+expect ledkey 7 2
 play 4 60 off
 wait 40
 expect playnotes
@@ -117,6 +134,7 @@ midi 93 3C 64
 wait 40
 expect playnotes 60
 expect chordon
+expect playleds
 midi 83 3C 00
 wait 40
 expect playnotes
@@ -125,6 +143,7 @@ play 4 64 on
 wait 40
 expect playnotes 64
 expect heldnotes 4 64
+expect playleds
 shot midi.png
 play 4 64 off
 wait 40
@@ -145,10 +164,17 @@ wait 100
 key b3 down
 wait 50
 expect playnotes 60
+expect ledkey 7 2
+expect ledkey 8 1
+expect ledkey 6 0
+expect ledkey 9 0
+expect playleds
 shot snap.png
 key b3 up
 wait 40
 expect playnotes
+expect ledkey 7 0
+expect ledkey 8 0
 
 # offscreen C4 at octave +2: arrow, octave stays; large type
 tap OCT+
@@ -156,6 +182,7 @@ tap OCT+
 play 4 60 on
 wait 40
 expect playnotes 60
+expect playleds
 shot offscreen.png
 play 4 60 off
 tap OCT-
@@ -191,6 +218,7 @@ scene 1
 wait 40
 play 4 60 on
 wait 40
+expect ledkey 7 2
 tap GLO
 wait 80
 tap SEL
@@ -210,6 +238,7 @@ tap ARP
 wait 80
 expect page Players
 expect playnotes 60
+expect ledkey 7 0
 leds
 tap GLO
 wait 40
@@ -228,12 +257,14 @@ tap SEL
 wait 40
 tap ARP
 wait 80
+expect ledkey 7 2
 press GLO
 wait 80
 leds
 release GLO
 wait 40
 expect playnotes 60
+expect playleds
 play 4 60 off
 wait 40
 expect playnotes

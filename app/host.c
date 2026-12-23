@@ -55,6 +55,8 @@
  *                                notes on without their off, keys up that the panel still has as held (0: nothing)
  *   expect playnotes N1 N2 ..    this frame's Players pitch mask (the selected track's held notes)
  *   expect heldnotes T N1 N2 ..  track T's gated voice targets, or a MIDI track's notes sent
+ *   expect ledkey K LEVEL        key K (0..26): 0 off, 1 dim or mid, 2 full
+ *   expect playleds              Players: each key's full LED matches the pitch mask in this octave
  *   rawlane TRK PAT PARAM V..    a lane in the first free place, as a damaged or a later project's may be (numbers as
  *                                stored: TRK from 0; the values from the first, the rest 255)
  *   lanefill N                   lanes on T8 until N are in use; lanefill 0: those gone again
@@ -1464,6 +1466,27 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             host_fails++;
         } else
             printf("  ok weave %s %s == %s %s\n", pt, st, m, l);
+    } else if (!strcmp(what, "ledkey")) {          /* expect ledkey K LEVEL: key K 0..26, 0 off, 1 dim/mid, 2 full */
+        int key = atoi(a), want = atoi(b), got;
+        if (key < 0 || key > 26) {
+            printf("FAIL expect ledkey %s %s: key 0..26\n", a, b);
+            host_fails++;
+            return 1;
+        }
+        got = (lit_keys >> key & 1u) ? 2 : ((dim_keys | mid_keys) >> key & 1u) ? 1 : 0;
+        printf("%s ledkey %d == %d, got %d\n", got == want ? "  ok" : "FAIL", key, want, got);
+        host_fails += got != want;
+    } else if (!strcmp(what, "playleds")) {        /* screen window vs key LEDs: active keys full, others not */
+        const int base = KEY_BASE + ui.oct * 12;
+        int bad = 0;
+        if (proj.lights && play_kbd_page())
+            for (int i = 0; i < 27; i++) {
+                const int n = base + i, full = lit_keys >> i & 1u;
+                const int on = n >= 0 && n < 128 && (play_m[n >> 5] >> (n & 31) & 1u);
+                bad += on != full;
+            }
+        printf("%s playleds\n", bad ? "FAIL" : "  ok");
+        host_fails += bad != 0;
     } else if (!strcmp(what, "playnotes")) {       /* expect playnotes N1 N2 ..: this frame's Players pitch mask */
         uint32_t want[4] = {0}, got[4];
         char *q = strstr(plat_host_line, "playnotes") + 9;
