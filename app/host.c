@@ -53,6 +53,8 @@
  *   expect pages N               the button shown's pages (SELECT's dots)
  *   expect keysheld N            what keys let go may have left: voices held, keys and notes the players have down, MIDI
  *                                notes on without their off, keys up that the panel still has as held (0: nothing)
+ *   expect playnotes N1 N2 ..    this frame's Players pitch mask (the selected track's held notes)
+ *   expect heldnotes T N1 N2 ..  track T's gated voice targets, or a MIDI track's notes sent
  *   rawlane TRK PAT PARAM V..    a lane in the first free place, as a damaged or a later project's may be (numbers as
  *                                stored: TRK from 0; the values from the first, the rest 255)
  *   lanefill N                   lanes on T8 until N are in use; lanefill 0: those gone again
@@ -1462,6 +1464,39 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             host_fails++;
         } else
             printf("  ok weave %s %s == %s %s\n", pt, st, m, l);
+    } else if (!strcmp(what, "playnotes")) {       /* expect playnotes N1 N2 ..: this frame's Players pitch mask */
+        uint32_t want[4] = {0}, got[4];
+        char *q = strstr(plat_host_line, "playnotes") + 9;
+        int v, used, same;
+        while (sscanf(q, "%d%n", &v, &used) == 1 && v >= 0 && v < 128)
+            want[v >> 5] |= 1u << (v & 31), q += used;
+        memcpy(got, play_m, sizeof got);
+        same = !memcmp(want, got, sizeof got);
+        printf("%s playnotes:", same ? "  ok" : "FAIL");
+        for (int n = 0; n < 128; n++)
+            if (got[n >> 5] >> (n & 31) & 1u)
+                printf(" %d", n);
+        printf("\n");
+        host_fails += !same;
+    } else if (!strcmp(what, "heldnotes")) {       /* expect heldnotes T N1 N2 ..: track T's gated voice / sent mask */
+        uint32_t want[4] = {0}, got[4] = {0};
+        char *q = strstr(plat_host_line, "heldnotes") + 9;
+        int t = atoi(a), v, used, same;
+        while (*q == ' ')
+            q++;
+        while (*q && *q != ' ')
+            q++;
+        while (sscanf(q, "%d%n", &v, &used) == 1 && v >= 0 && v < 128)
+            want[v >> 5] |= 1u << (v & 31), q += used;
+        if (t >= 1 && t <= NTRK)
+            engine_trk_held(t - 1, got);
+        same = !memcmp(want, got, sizeof got);
+        printf("%s heldnotes %d:", same ? "  ok" : "FAIL", t);
+        for (int n = 0; n < 128; n++)
+            if (got[n >> 5] >> (n & 31) & 1u)
+                printf(" %d", n);
+        printf("\n");
+        host_fails += !same;
     } else if (!strcmp(what, "knobs")) {           /* expect knobs P1 P2 P3 P4: the parameter each knob of the page
                                                      * turns (TP_* names as knob's, "-" none), and the names shown */
         char pn[4][24] = {{0}};

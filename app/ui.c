@@ -7550,6 +7550,20 @@ static void sp_main(void)
                 sp_item(&n, t == MOD_BIT ? "MOD" : TRACK_NAME[t]);
         if (!n)
             sp_cat("none");
+    } else if (play_kbd_page()) {                /* on request: the pitches held now, not every arp tick */
+        int n = 0, trk = sel_trk();
+        if (seq.mute >> trk & 1u)
+            sp_cat("mute ");
+        if (play_sent)
+            sp_cat("sent ");
+        for (int i = 0; i < 128 && n < 12; i++)
+            if (play_bit(i)) {
+                char b[8];
+                note_name(i, b);
+                sp_item(&n, b);
+            }
+        if (!n)
+            sp_cat("none");
     } else if (sl_page()) {
         sl_t v;
         if (sl_now(&v)) {
@@ -8161,6 +8175,7 @@ void ui_frame(void)
     }
     autosave();
     mod_take();                                  /* (MOD VIEW: the engine's values for this frame's pictures) */
+    play_notes_take();                           /* selected track's held pitches, once a frame, for the screen */
     draw_header();
     draw_page();
     if (!(lst.open && !ui.card) && !(ui.card && LARGE)) {   /* (large type: a card over them too) */

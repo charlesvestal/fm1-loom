@@ -4359,6 +4359,28 @@ void synth_trk_notes(const synth_t *s, int trk, uint32_t m[4])   /* (the multi p
     }
 }
 #endif
+void synth_trk_held(const synth_t *s, int trk, uint32_t m[4])    /* held until release: the target pitch, not a glide's
+                                                  * pitch_cur; a steal's pending note; a choke or a tail left out */
+{
+    m[0] = m[1] = m[2] = m[3] = 0;
+    if (!s || trk < 0 || trk >= NTRK)
+        return;
+    for (int i = 0; i < NVOICE; i++) {
+        const voice_t *v = &s->v[i];
+        int n;
+        if (v->trk != (uint8_t)trk)
+            continue;
+        if (v->steal_phase == 1) {               /* fading for the note that waits: that note is the one selected */
+            if (!v->pend_held || v->pend_note >= 128)
+                continue;
+            n = v->pend_note;
+        } else if (!v_sounding(v) || !v->held || v->pend_note >= CHOKE_CARD || v->note >= 128)
+            continue;
+        else
+            n = v->note;
+        m[n >> 5] |= 1u << (n & 31);
+    }
+}
 #ifdef PLAT_HOST
 int synth_held_trk(const synth_t *s, int trk)    /* (the simulator's heldT) track trk's voices held: a key or a step
                                                   * down, or waiting to be once a steal ends */
