@@ -14,6 +14,7 @@ key 10 up
 key 14 up
 spin ALGO -7
 expect trk 2
+knob 2 vmode 0
 tap ARP
 turn K1 2
 turn K2 -30

@@ -1,0 +1,43 @@
+# held Strum on Poly: C9 and Cm9 on the heading and the knob, kept after release; normal and large type
+wait 350
+master 0
+spin ALGO 1
+expect trk 2
+tap ARP
+knob 2 vmode 0
+turn K1 2
+turn K2 -30
+expect par2.player 2
+expect par2.p3 0
+wait 150
+key 7 down
+key 11 down
+key 14 down
+key 17 down
+key 21 down
+wait 350
+shot c9.png
+key 7 up
+key 11 up
+key 14 up
+key 17 up
+key 21 up
+wait 250
+shot c9-remembered.png
+key 7 down
+key 10 down
+key 14 down
+key 17 down
+key 21 down
+wait 350
+shot cm9.png
+key 7 up
+key 10 up
+key 14 up
+key 17 up
+key 21 up
+wait 250
+shot cm9-remembered.png
+large 1
+wait 150
+shot cm9-large.png

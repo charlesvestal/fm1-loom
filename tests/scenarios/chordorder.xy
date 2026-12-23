@@ -1,0 +1,9 @@
+# the same four pitches, E lowest, written in two orders: both cells name Am7
+wait 350
+master 0
+spin ALGO 1
+expect trk 2
+notes 2 1 1 4 100 64 67 72 69
+notes 2 1 2 4 100 64 67 69 72
+wait 100
+shot two.png

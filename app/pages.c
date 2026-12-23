@@ -5675,36 +5675,32 @@ static int step_on(const step_t *st, int trk)       /* the cell is "on" for the 
         return kit_has(st, ui.dsound + 1);
     return !step_empty(st);
 }
-/* a chord from its notes (3 or more): its shape (CHORD_SHAPE's, +1; 0 = none) and its root's pitch class. The root is
- * a note whose intervals to the others match a shape (the lowest tried first: C E G A is C6, A C E G Am7). A cell
- * names it in full when that fits ("C", "Am", "G7", "Dm7", "Bdim7"), else by the short form ("CM7", "C+", "Co",
- * "Ds2"): draw_steps; the chord editor and the strum player name it in full (chord_name) */
-static const struct { const char *suf, *sh; } CHORD_SHAPE[] = {
-    {"", ""}, {"m", "m"}, {"7", "7"}, {"maj7", "M7"}, {"m7", "m7"}, {"dim", "o"}, {"aug", "+"}, {"sus2", "s2"},
-    {"sus4", "s4"}, {"dim7", "o7"}, {"m7b5", "m7b5"}, {"6", "6"}, {"m6", "m6"}, {"add9", "add9"}, {"madd9", "madd9"},
-    {"7sus4", "7s4"}, {"mMaj7", "mM7"}, {"5", "5"}, {"9", "9"}, {"m9", "m9"}};
+/* a chord from its notes (3 or more): its quality (CQ_*; 0 = none) and its root's pitch class. The root is the
+ * lowest note when its intervals match, else the next pitch in order (C E G A is C6, A C E G Am7). A cell names it
+ * in full when that fits ("C", "Am", "G7", "Dm7", "Bdim7"), else by the short form ("CM7", "C+", "Co", "Ds2"):
+ * draw_steps; the chord editor and the strum player name it in full (chord_name) */
 static int chord_shape(const uint8_t *notes, int n, int *root)
 {
     int sh;
     if (n < 3)                                       /* C and G stay two pitches: "C5" would read as a note */
         return 0;
     sh = chord_find(notes, n, root);
-    return sh > 17 ? 0 : sh;                         /* 5 / 9 / m9: held Strum names them, the cells do not */
+    return chord_full(sh) ? sh : 0;                  /* a fifth, even doubled, stays pitches; 9 and m9 are named */
 }
 /* a held chord's knob name ("m9", "dim7"): the same shapes, quality alone; 0 none */
 static const char *chord_shape_name(const uint8_t *notes, int n)
 {
     int root = 0, sh = chord_find(notes, n, &root);
-    return !sh ? 0 : sh == 1 ? "maj" : CHORD_SHAPE[sh - 1].suf;
+    return !sh ? 0 : sh == CQ_MAJ ? "maj" : CH_SUF[sh - 1];
 }
 /* a chord's name ("Cm7", "Bdim7") after "chord: " and before its notes, or nothing when its notes make no shape */
 static char *chord_name(const uint8_t *notes, int n, char *e)
 {
     int root = 0, sh = chord_shape(notes, n, &root);
-    return sh ? s_cat2(s_cat(e, NOTE_NAME[root]), CHORD_SHAPE[sh - 1].suf, "  ") : e;
+    return sh ? s_cat2(s_cat(e, NOTE_NAME[root]), CH_SUF[sh - 1], "  ") : e;
 }
 /* COND's headline names a chord unless it is the scene's home triad. 0: that scale has no major or minor home */
-static const uint8_t HOME_SH[NBS] = {1, 2, 2, 1, 1, 2, 2, 0, 0, 0};
+static const uint8_t HOME_SH[NBS] = {CQ_MAJ, CQ_MIN, CQ_MIN, CQ_MAJ, CQ_MAJ, CQ_MIN, CQ_MIN, 0, 0, 0};
 static int brain_headline_shape(const uint8_t *nt, int n, int *root)
 {
     int sh = chord_shape(nt, n, root);
@@ -6042,18 +6038,18 @@ static __attribute__((noinline)) void draw_steps_as(void)
                      * the quality has no descender (it would touch the line under it), else short ("CM7", "C+", "Co",
                      * "Ds2"); when even that is too wide ("C#M7", "Ebm7", "F#s4"), the root over its quality (in full
                      * when it fits: "sus4"), the bass left out */
-                    const char *suf = CHORD_SHAPE[sh - 1].suf, *q;
+                    const char *suf = CH_SUF[sh - 1], *q;
                     for (q = suf; *q; q++)
                         if (*q == 'g' || *q == 'j' || *q == 'p' || *q == 'q' || *q == 'y')
-                            suf = CHORD_SHAPE[sh - 1].sh;
+                            suf = CH_SHORT[sh - 1];
                     s_cat2(l1, NOTE_NAME[root], suf);
                     if (ui_tw(FT_XS, l1) > ST_TW)
-                        s_cat2(l1, NOTE_NAME[root], CHORD_SHAPE[sh - 1].sh);
+                        s_cat2(l1, NOTE_NAME[root], CH_SHORT[sh - 1]);
                     if (ui_tw(FT_XS, l1) > ST_TW) {
                         s_cat(l1, NOTE_NAME[root]);
                         s_cat(l2, suf);
                         if (ui_tw(FT_XS, l2) > ST_TW)
-                            s_cat(l2, CHORD_SHAPE[sh - 1].sh);
+                            s_cat(l2, CH_SHORT[sh - 1]);
                     } else
                         cell_note(st->note[lo], l2), c2 = dim;
                 } else {                             /* the first note; under it the second, or "+3": three more */
@@ -7420,7 +7416,7 @@ static void draw_brain(void)
                 nt[n++] = (uint8_t)(chord >> (8 * i));
         sh = brain_headline_shape(nt, n, &root);
         named = sh;
-        e = sh ? s_cat(s_cat(t, NOTE_NAME[root]), CHORD_SHAPE[sh - 1].suf) : t;
+        e = sh ? s_cat(s_cat(t, NOTE_NAME[root]), CH_SUF[sh - 1]) : t;
         if (sh) {
             const int32_t x = ui_t(12, LY(4, 0), t, LARGE ? FCAP(FT_B, AL_L, CK_TEXT, 26) : FSPEC(FT_L, AL_L, CK_TEXT));
             s_cat(s_cat2(s_cat(t, "in "), NOTE_NAME[key], " "), BS_NAME[sc]);

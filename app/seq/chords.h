@@ -30,35 +30,63 @@ static inline uint16_t ch_pcs(int i)
         m |= (uint16_t)(1u << (CH_SEMI[i][k] % 12));
     return m;
 }
-/* recognized masks, root at bit 0: the page names, then 5 / 9 / m9 for a held chord. add9's +14 is bit 2 */
-static const uint16_t CHORD_MASK[] = {
-    0x091, 0x089, 0x491, 0x891, 0x489, 0x049, 0x111, 0x085, 0x0A1, 0x249, 0x449, 0x291, 0x289, 0x095,
-    0x08D, 0x4A1, 0x889, 0x081, 0x495, 0x48D};
-#define CHORD_NM ((int)(sizeof CHORD_MASK / sizeof CHORD_MASK[0]))
-/* the shape (1..; 0 none) and root pitch class. Lowest note first, then the other notes. Octave duplicates ignored */
+/* recognized qualities: page names, then 5 / 9 / m9. Saved TP_P3 indices stay on CH_N / CH_SEMI */
+enum { CQ_NONE, CQ_MAJ, CQ_MIN, CQ_7, CQ_MAJ7, CQ_M7, CQ_DIM, CQ_AUG, CQ_SUS2, CQ_SUS4, CQ_DIM7, CQ_M7B5,
+       CQ_6, CQ_M6, CQ_ADD9, CQ_MADD9, CQ_7SUS4, CQ_MMAJ7, CQ_5, CQ_9, CQ_M9, CQ_N };
+static const uint8_t CH_OFF[CQ_N - 1][CH_MAX + 1] = {   /* n, then semitones; add9's +14 is pitch class 2 */
+    {3, 0, 4, 7}, {3, 0, 3, 7}, {4, 0, 4, 7, 10}, {4, 0, 4, 7, 11}, {4, 0, 3, 7, 10}, {3, 0, 3, 6}, {3, 0, 4, 8},
+    {3, 0, 2, 7}, {3, 0, 5, 7}, {4, 0, 3, 6, 9}, {4, 0, 3, 6, 10}, {4, 0, 4, 7, 9}, {4, 0, 3, 7, 9},
+    {4, 0, 4, 7, 14}, {4, 0, 3, 7, 14}, {4, 0, 5, 7, 10}, {4, 0, 3, 7, 11}, {2, 0, 7},
+    {5, 0, 4, 7, 10, 14}, {5, 0, 3, 7, 10, 14}};
+static const char *const CH_SUF[CQ_N - 1] = {"", "m", "7", "maj7", "m7", "dim", "aug", "sus2", "sus4", "dim7",
+                                             "m7b5", "6", "m6", "add9", "madd9", "7sus4", "mMaj7", "5", "9", "m9"};
+static const char *const CH_SHORT[CQ_N - 1] = {"", "m", "7", "M7", "m7", "o", "+", "s2", "s4", "o7",
+                                               "m7b5", "6", "m6", "add9", "madd9", "7s4", "mM7", "5", "9", "m9"};
+/* knob fixed shape i (TP_P3 = CH_FIXED + i) to its quality; display-only names stay off the knob */
+static const uint8_t CH_FIXED_Q[CH_COND - CH_FIXED] = {
+    CQ_MAJ, CQ_MIN, CQ_5, CQ_6, CQ_M6, CQ_7, CQ_MAJ7, CQ_M7, CQ_DIM, CQ_AUG, CQ_9, CQ_M9, CQ_ADD9};
+static inline uint16_t chord_mask(int q)
+{
+    uint16_t m = 0;
+    int k;
+    if (q <= CQ_NONE || q >= CQ_N)
+        return 0;
+    for (k = 1; k <= CH_OFF[q - 1][0]; k++)
+        m |= (uint16_t)(1u << (CH_OFF[q - 1][k] % 12));
+    return m;
+}
+static inline int chord_full(int q) { return q > CQ_NONE && q != CQ_5; }   /* fifths stay pitches: "C5" is a note */
+/* quality and root. Lowest pitch first, then the other notes in ascending pitch; a pitch class is tried once */
 static inline int chord_find(const uint8_t *notes, int n, int *root)
 {
-    uint16_t pcs = 0;
-    int i, pass, lo = 0;
+    uint16_t pcs = 0, seen = 0;
+    uint8_t s[8];
+    int i, j, m = 0;
     if (n < 2)
         return 0;
+    if (n > 8)
+        n = 8;
     for (i = 0; i < n; i++) {
-        pcs |= (uint16_t)(1u << (notes[i] % 12));
-        if (notes[i] < notes[lo])
-            lo = i;
+        uint8_t v = notes[i];
+        pcs |= (uint16_t)(1u << (v % 12));
+        for (j = m; j > 0 && s[j - 1] > v; j--)
+            s[j] = s[j - 1];
+        s[j] = v;
+        m++;
     }
-    for (pass = 0; pass < 2; pass++)
-        for (i = 0; i < n; i++) {
-            int r = notes[pass ? i : lo] % 12, k;
-            uint16_t rot = (uint16_t)((r ? (pcs >> r) | (pcs << (12 - r)) : pcs) & 0xFFFu);
-            for (k = 0; k < CHORD_NM; k++)
-                if (rot == CHORD_MASK[k]) {
-                    *root = r;
-                    return k + 1;
-                }
-            if (!pass)
-                break;
-        }
+    for (i = 0; i < m; i++) {
+        int r = s[i] % 12, q;
+        uint16_t rot;
+        if (seen >> r & 1u)
+            continue;
+        seen |= (uint16_t)(1u << r);
+        rot = (uint16_t)((r ? (pcs >> r) | (pcs << (12 - r)) : pcs) & 0xFFFu);
+        for (q = 1; q < CQ_N; q++)
+            if (rot == chord_mask(q)) {
+                *root = r;
+                return q;
+            }
+    }
     return 0;
 }
 #endif
