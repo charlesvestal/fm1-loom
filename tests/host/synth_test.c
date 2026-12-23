@@ -2504,7 +2504,7 @@ static void bus_split_tests(void)
             for (int i = 0; i < N; i++)
                 quiet &= la[i] == 0.0f && ra[i] == 0.0f;
             synth_render(S, 2, NVOICE, L, R, S1, S2, N);
-            synth_bus_join(S, L, R, S1, S2, N);
+            synth_bus_join(S, -1, L, R, S1, S2, N);
             for (int i = 0; i < N; i++) {
                 float d = fabs_f(L[i] - a[b * N + i]);
                 err = d > err ? d : err;

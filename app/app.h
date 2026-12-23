@@ -24,8 +24,10 @@ extern const int16_t SYNC_MS[16];
                                          * each rendered as two 256-frame calls, which is what the simulator always did */
 #define FM1B_UAC_DEEP 1                 /* the USB audio input a half deeper: a song's busy blocks take most of their
                                          * time, which ran fm1-base's ring dry (holds in a recording; base/device/unity.c) */
-#define APP_CANVAS_PX (240u * 60u)      /* half the main band (240 x 120): taller bands draw in strips (pages.c
-                                         * strip_begin), 28.8 KB of RAM back (2026-11-23) */
+#define APP_CANVAS_PX (240u * 40u)      /* a third of the main band (240 x 120): taller bands draw in strips (pages.c
+                                         * strip_begin). 60 rows until 2026-12-22: the 9.6 KB are the engine's code
+                                         * now (tools/ram_far.py), which gives the main loop, the drawing too, more time
+                                         * than the third strip takes */
 #define APP_SYS_TEXT                    /* fm1-base's own screens (crash, update, restore, calibration) in LOOM-8's faces:
                                          * gfx_loom.c app_sys_*; fm1-base's are then not linked (18 KB) */
 
@@ -186,8 +188,9 @@ const char *card_pick_name(int trk, int p);      /* the file the sample knob sho
 #define APP_BACKUP_WHAT "replaces projects, presets"
 #define APP_BACKUP_BUF loom_io_buf      /* project.c's object buffer, lent to a restore (fm1-base's own: 3.8 KB of the pool) */
 extern uint8_t loom_io_buf[];
-/* the cache RAM (fm1.toml cache_ram_ways; plat.h plat_cache_ram): buffers only the main loop's code reads (no DMA, not
- * the second core): project.c's object buffer, the undo, the SEL list. app_init stops when its test failed. The host:
+/* the cache RAM (fm1.toml cache_ram_ways; plat.h plat_cache_ram): what only the first core's code reads, the main loop's
+ * and the audio interrupt's (no DMA, nothing the second core's jobs read, no audio buffer): the project, the
+ * sequencer, project.c's object buffer, the undo, the SEL list. app_init stops when its test failed. The host:
  * plain memory */
 #ifdef PLAT_HOST
 #define LOOM_CR

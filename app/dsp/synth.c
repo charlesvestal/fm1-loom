@@ -262,6 +262,7 @@ typedef struct {
     int8_t mono_voice;
     float last_pitch;                 /* the previous note: poly glide starts here */
     float cost_m;                     /* its voices' measured time (voice_t cost_m): a new note's first guess */
+    float stage_m;                    /* its bus's stage's (bus_out: the slots, the gains, the sends), the same way */
     float lfo_ph, lfo_sh, lfo_sm;     /* the LFO's phase, the drift's target and its slewed value */
     float duck, duck_hold;            /* the pump's level 0..1 and the hold time left, seconds */
     float lf_in, lf_out;              /* the fade envelope: seconds to fade in (or out), 0 = none */
@@ -304,6 +305,7 @@ struct synth {
     uint8_t grp[NVOICE];              /* this block: a voice on its track's bus, its track + 1 (bus_prepare; 0: on its own) */
     int8_t lead[NTRK];                /* each track's bus's first voice this block, which renders them all (-1 none) */
     int8_t split[NTRK];               /* a bus split across the cores this block: its pairs' slot (bus_sp), -1 none */
+    float share;                      /* a core's part of a stretch's voices and kits, clock ticks a frame (synth_share) */
     uint8_t split_on;                 /* splitting allowed (synth_split: its caller joins, synth_bus_join) */
     volatile uint8_t g_reset;         /* restart at the next prepare (the transport started) */
     volatile uint8_t drum_trk;        /* the synth tracks in the drums group (bit t: a slice track's break), the engine's:
@@ -1756,19 +1758,21 @@ static __attribute__((noinline)) void tl_run(voice_t *v, float *xl, float *xr, i
 #endif
         {
             const float rinv = TL_RN(g) ? 1.0f / (float)TL_RN(g) : 0.0f;
-            float rg = TL_RN(g) ? (float)TL_RL(g) * rinv : 1.0f;
+            const float att = g->att, dph = g->dph, gl = g->gl, gr = g->gr;   /* (in registers: xl, xr may be them,
+                                                  * as far as the compiler knows) */
+            float rg = TL_RN(g) ? (float)TL_RL(g) * rinv : 1.0f, ph = g->ph;
             for (i = s; i < s + n; i++) {
-                float w = tl_win(g->ph, g->att) * rg, x;
-                x = tmp[i] * w;
-                xl[i] += x * g->gl;
-                xr[i] += x * g->gr;
+                const float x = tmp[i] * (tl_win(ph, att) * rg);
+                xl[i] += x * gl;
+                xr[i] += x * gr;
                 rg -= rinv;
-                g->ph += g->dph;
-                if (g->ph >= 1.0f) {
+                ph += dph;
+                if (ph >= 1.0f) {
                     g->on = 0;
                     break;
                 }
             }
+            g->ph = ph;
         }
 #if FM1B_SD
         if (g->rn) {
@@ -5686,6 +5690,7 @@ int synth_order(const synth_t *s, int8_t *ord)
                 continue;
             for (j = vi + 1; j < NVOICE; j++)
                 ck += s->grp[j] == s->grp[vi] ? synth_voice_cost(s, j) : 0;
+            ck += (int)(s->t[s->grp[vi] - 1].stage_m * (1.0f / COST_TICKS_UNIT) + 0.5f);   /* (and its stage) */
             ck = ck < 1 ? 1 : ck;
         }
         if (!ck)
@@ -6115,10 +6120,13 @@ static void bus_prepare(synth_t *s, uint32_t n)
             }
         }
     }
-    for (i = 0; i < NTRK; i++)
+    uint32_t was_split = 0;
+    for (i = 0; i < NTRK; i++) {
+        was_split |= (uint32_t)(s->split[i] >= 0) << i;
         s->split[i] = -1;
+    }
     if (s->split_on && n <= BUS_N) {             /* the busiest buses of two voices or more: split (by their cost) */
-        int cost[NTRK], cnt[NTRK], k;
+        int cost[NTRK], cnt[NTRK], k, whole = -1;
         for (i = 0; i < NTRK; i++)
             cost[i] = cnt[i] = 0;
         for (i = 0; i < NVOICE; i++)
@@ -6126,10 +6134,22 @@ static void bus_prepare(synth_t *s, uint32_t n)
                 cost[s->grp[i] - 1] += synth_voice_cost(s, i);
                 cnt[s->grp[i] - 1]++;
             }
+#ifndef PLAT_HOST
+        /* a split bus's stage waits for both cores, then runs with the other idle: the bus with the dearest stage stays
+         * whole, on one core beside the rest, when its voices and its stage together fit in a core's share of the
+         * stretch (synth_share). A little less must fit to begin it than to keep it, so it doesn't go to and fro */
+        for (i = 0; i < NTRK; i++) {
+            const float st = s->t[i].stage_m, b = (float)cost[i] * COST_TICKS_UNIT + st;
+            if (cnt[i] >= 2 && st > COST_TICKS_UNIT && (whole < 0 || st > s->t[whole].stage_m) &&
+                b <= (was_split >> i & 1u ? s->share * 0.85f + st * 0.5f : s->share * 0.95f))
+                whole = i;
+        }
+#endif
+        (void)was_split;
         for (k = 0; k < NSPLIT; k++) {
             int best = -1;
             for (i = 0; i < NTRK; i++)
-                if (cnt[i] >= 2 && s->split[i] < 0 && !(s->drum_trk >> i & 1u) && (best < 0 || cost[i] > cost[best]))
+                if (cnt[i] >= 2 && i != whole && s->split[i] < 0 && !(s->drum_trk >> i & 1u) && (best < 0 || cost[i] > cost[best]))
                     best = i;
             if (best < 0)
                 break;
@@ -6203,6 +6223,9 @@ static void bus_out(synth_t *s, int core, int trk, float *bl, float *br, float *
     float g = t->bus_g, dg;
     const float k1 = t->bus_s1, k2 = t->bus_s2;
     uint32_t j;
+#ifndef PLAT_HOST
+    const uint32_t t0 = synth_clock ? synth_clock() : 0u;
+#endif
     slot_run(s, t, &t->sl[0], 0, bl, br, n);
     slot_run(s, t, &t->sl[1], 0, bl, br, n);
     dg = (t->bus_gn - g) / (float)n;             /* (the gain glides across the block) */
@@ -6234,6 +6257,10 @@ static void bus_out(synth_t *s, int core, int trk, float *bl, float *br, float *
         t->wetq = (uint8_t)q1;
     }
     t->bus_g = t->bus_gn;
+#ifndef PLAT_HOST
+    if (n >= 32u && synth_clock)
+        t->stage_m += ((float)(synth_clock() - t0) / (float)n - t->stage_m) * 0.25f;
+#endif
     if (synth_tap[core != 0].p) {                /* the track's share of the USB audio input (tap_voice's, the pair's
                                                   * sum over the centre's gains) */
         const synth_tap_t *tp = &synth_tap[core != 0];
@@ -6300,11 +6327,20 @@ void synth_render(synth_t *s, int v0, int v1, float *l, float *r, float *s1, flo
 {
     synth_render_on(s, v0 == 0 && v1 < NVOICE, v0, v1, l, r, s1, s2, n);   /* (the second core's: [0, k), k < 16) */
 }
-void synth_bus_join(synth_t *s, float *l, float *r, float *s1, float *s2, uint32_t n)
+void synth_share(synth_t *s, float ticks) { s->share += (ticks - s->share) * 0.25f; }
+int synth_bus_joins(const synth_t *s, uint32_t n)
 {
+    int c = 0;
+    for (int trk = 0; n <= BUS_N && trk < NTRK; trk++)
+        c += s->split[trk] >= 0;
+    return c;
+}
+void synth_bus_join(synth_t *s, int part, float *l, float *r, float *s1, float *s2, uint32_t n)
+{
+    int c = 0;
     for (int trk = 0; trk < NTRK; trk++) {
         int k = s->split[trk];
-        if (k < 0 || n > BUS_N)
+        if (k < 0 || n > BUS_N || (part >= 0 && (c++ & 1) != part))
             continue;
         float *bl = bus_sp[0][k][0], *br = bus_sp[0][k][1];
         const float *cl = bus_sp[1][k][0], *cr = bus_sp[1][k][1];

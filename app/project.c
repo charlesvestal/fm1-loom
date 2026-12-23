@@ -22,7 +22,7 @@
 #include "dsp/drumline.h"
 #include "lz.c"
 
-settings_t proj;
+settings_t proj LOOM_CR;
 uint8_t proj_par[NALLTRK][NTP] PLAT_POOL;
 patterns_t pats PLAT_POOL;
 uint32_t pat_lock(void) { return plat_lock(); }   /* (pattern.c's page allocator: the interrupt's recording takes pages too) */

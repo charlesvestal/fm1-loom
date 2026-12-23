@@ -40,6 +40,8 @@ import re
 import sys
 from pathlib import Path
 
+import ram_far
+
 SRC = Path(__file__).resolve().parents[1]
 SIZE_FILES = ["app/ui.c", "app/pages.c", "app/project.c", "app/lz.c", "app/samples.c", "app/gfx_loom.c", "app/app.c",
               "app/plat_loom.c", "base/device/panel.c", "base/device/main_fm1.c", "base/device/gfx.c",
@@ -66,8 +68,7 @@ COLD = {
                      "cuts_edit", "smp_from", "cuts_valid", "smp_get", "smp_cut_at",
                      "smp_check", "smp_wt", "smp_reg_of", "smp_crc32"],   # (the samples page's, the boot's)
     "dsp/digisophie.c": ["ds_voice_init"],
-    "../base/lib/cards/cstream.c": ["cs_stop", "cs_start", "cs_loop_exit", "cs_scat_has",
-                                    "cs_scat_run", "cs_head_win", "cs_dd4_loc", "cs_dd4_fill"],
+    "../base/lib/cards/cstream.c": ["cs_stop", "cs_start", "cs_loop_exit", "cs_head_win"],
     "../base/lib/cards/dd4enc.c": ["cs_dd_put"],   # (offline SD card WAV->DD4 packing on main loop; never audio render)
     "dsp/d909.c": ["d909_start", "d9_biquad_set", "d9_shape_prep", "d9_env_exp", "d909_res_ok",
                    "d9s_find", "d9_len", "d9_exp_small"],
@@ -504,6 +505,7 @@ def main(src, dst, unit=None):
     for g, new in call_noinl.items():
         a = groups[g] if g in groups else 'nounwind "no-builtins"'
         ir += f"\nattributes #{new} = {{ noinline {a} }}\n"
+    ir = ram_far.place(ir, unit)       # (the functions run from RAM, and the calls to and from them)
     Path(dst).write_text(ir)
     if unit:
         opt_note = f", {len(opt_pick)} at -Os" if opt_pick else ""
