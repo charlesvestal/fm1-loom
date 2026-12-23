@@ -8589,6 +8589,10 @@ static __attribute__((noinline)) void step_chord_draw(const char *pfx, uint32_t 
     main_blit();
 }
 static uint32_t play_m[4];                           /* this frame's held pitches of the selected track */
+#ifdef PLAT_HOST
+static char play_line[64];                           /* last formatted Players line, for the simulator */
+static uint32_t play_hi;                             /* bright keys last passed to the keyboard */
+#endif
 static void play_notes_take(void)
 {
     int trk = sel_trk();
@@ -8596,6 +8600,38 @@ static void play_notes_take(void)
     if (trk >= NTRK || is_drum(trk))
         return;
     engine_trk_held(trk, play_m);
+}
+static void play_line_fit(char *t, int midi, const uint8_t *nt, int nn, int nall)
+{
+    const int ft = LARGE ? FT_XS : FT_S;
+    char *e = s_cat(t, midi ? "Sent " : "Held ");
+    int shown = 0, root = 0, sh;
+    if (nn == 1) {
+        note_name(nt[0], e);
+        return;
+    }
+    if (nn > 1 && nn == nall && (sh = chord_shape(nt, nn, &root)))
+        e = s_cat(s_cat(s_cat(e, NOTE_NAME[root]), CHORD_SHAPE[sh - 1].suf), " ");
+    for (int i = 0; i < nn; i++) {
+        char *mark = e, *more;
+        if (shown)
+            e = s_cat(e, " ");
+        e = note_name(nt[i], e);
+        more = e;
+        if (nall - (shown + 1)) {
+            e = s_cat(e, " +");
+            e = num_s((uint32_t)(nall - (shown + 1)), e);
+        }
+        if (ui_tw(ft, t) > 216 || e - t >= 63) {
+            *mark = 0;
+            break;
+        }
+        *more = 0;
+        e = more;
+        shown++;
+    }
+    if (shown < nall)
+        num_s((uint32_t)(nall - shown), s_cat(e, shown ? " +" : "+"));
 }
 static void draw_players(void)
 {
@@ -8615,7 +8651,7 @@ static void draw_players(void)
         h = hash_u(h, pr->phys[i]);
         h = hash_u(h, play_m[i]);
     }
-    h = hash_u(h, (uint32_t)ui.oct + 8u | (uint32_t)proj.trk[trk].par[TP_P3] << 8);   /* (strum's chord knob: its line) */
+    h = hash_u(h, (uint32_t)ui.oct + 8u | (uint32_t)proj.trk[trk].par[TP_P3] << 8 | (uint32_t)LARGE << 16);   /* (strum's chord knob: its line) */
     if (!begin_main(h))
         return;
     if (is_drum(trk)) {
@@ -8640,26 +8676,14 @@ static void draw_players(void)
             else
                 off_lo |= n < base, off_hi |= n >= base + 27;
         }
-    e = bpe_cat(t, pl == PL_STRUM ? S_CHORD : S_HELD);
     if (nn) {
-        int shown = nn < (LARGE ? 4 : 5) ? nn : (LARGE ? 4 : 5);
-        if (dial > CH_HELD && dial < NCHORD)
-            e = s_cat(s_cat(e, CHORD_N[dial]), "  ");
-        if (is_midi(trk))
-            e = s_cat(e, "sent ");
-        if (nn > 1 && nn == nall)
-            e = chord_name(nt, nn, e);
-        for (int i = 0; i < shown; i++) {
-            if (i)
-                e = s_cat(e, " ");
-            e = note_name(nt[i], e);
-        }
-        if (shown < nall)
-            e = num_s((uint32_t)(nall - shown), s_cat(e, " +"));
+        play_line_fit(t, is_midi(trk), nt, nn, nall);
     } else if (dial > CH_HELD && dial < NCHORD) {
+        e = bpe_cat(t, pl == PL_STRUM ? S_CHORD : S_HELD);
         e = bpe_cat(s_cat(e, CHORD_N[dial]), dial < CH_FIXED ? S_IN_THE_SCALE_ON_ANY_KEY
                                          : dial == CH_COND ? S_THE_CONDUCTORS_CHORD : S_ON_ANY_KEY);
     } else if (pl == PL_STRUM) {
+        e = bpe_cat(t, S_CHORD);
         e = chord_name(pr->chord, pr->nchord < SN * 2 ? pr->nchord : SN * 2, e);
         for (int i = 0; i < pr->nchord && i < SN * 2; i++) {
             if (i)
@@ -8667,6 +8691,7 @@ static void draw_players(void)
             e = note_name(pr->chord[i], e);
         }
     } else {
+        e = bpe_cat(t, S_HELD);
         for (int i = 0; i < pr->nheld && i < 8; i++) {
             if (i)
                 e = s_cat(e, " ");
@@ -8675,6 +8700,11 @@ static void draw_players(void)
         if (!pr->nheld)
             e = s_cat(e, "-");
     }
+#ifdef PLAT_HOST
+    memcpy(play_line, t, sizeof play_line);
+    play_line[63] = 0;
+    play_hi = m_hi;
+#endif
     ui_tf(12, LY(48, ty), t, FWCAP(LARGE ? FT_XS : FT_S, 216, CK_TEXT, 0));
     {   /* the keys as they are under the hands (F3 .. G5 at this octave) */
         const int32_t y0 = LY(64, ty + 21), wh = LY(44, MAIN_H - ty - 29), bh = LY(27, (MAIN_H - ty - 29) * 3 / 5);

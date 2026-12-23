@@ -1491,6 +1491,25 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         }
         printf("%s playleds\n", bad ? "FAIL" : "  ok");
         host_fails += bad != 0;
+    } else if (!strcmp(what, "playhi")) {          /* bright keyboard keys match the held pitches in this window */
+        const int base = KEY_BASE + ui.oct * 12;
+        uint32_t want = 0;
+        for (int i = 0; i < 27; i++) {
+            const int n = base + i;
+            if (n >= 0 && n < 128 && (play_m[n >> 5] >> (n & 31) & 1u))
+                want |= 1u << i;
+        }
+        printf("%s playhi\n", play_hi == want ? "  ok" : "FAIL");
+        host_fails += play_hi != want;
+    } else if (!strcmp(what, "playline")) {        /* expect playline TEXT: the formatted Players line */
+        char *want = strstr(plat_host_line, "playline");
+        int same;
+        want = want ? want + 8 : "";
+        while (*want == ' ')
+            want++;
+        same = !strcmp(want, play_line);
+        printf("%s playline \"%s\"\n", same ? "  ok" : "FAIL", play_line);
+        host_fails += !same;
     } else if (!strcmp(what, "playnotes")) {       /* expect playnotes N1 N2 ..: this frame's Players pitch mask */
         uint32_t want[4] = {0}, got[4];
         char *q = strstr(plat_host_line, "playnotes") + 9;

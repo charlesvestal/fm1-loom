@@ -26,8 +26,8 @@ wait 380
 expect chordon 60 64 67
 expect heldnotes 4 60 64 67
 expect playnotes 60 64 67
-expect heldnotes 4 60 64 67
 expect playleds
+expect playhi
 expect ledkey 7 2
 expect ledkey 11 2
 expect ledkey 14 2
@@ -277,6 +277,29 @@ wait 80
 expect ledkey 10 2
 expect ledkey 8 0
 play 4 63 off
+wait 40
+expect playnotes
+# track isolation: T3 and T4 keep their own held pitches
+knob 3 engine jacquard
+knob 3 player 0
+knob 3 brain 0
+play 4 63 on
+play 3 65 on
+wait 80
+expect heldnotes 3 65
+expect heldnotes 4 63
+expect playnotes 63
+expect playhi
+track 3
+wait 60
+expect playnotes 65
+expect playhi
+expect ledkey 12 2
+expect ledkey 10 0
+play 3 65 off
+play 4 63 off
+wait 40
+track 4
 wait 40
 expect playnotes
 tap SEQ
