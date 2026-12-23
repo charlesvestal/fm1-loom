@@ -8605,7 +8605,9 @@ static void draw_players(void)
                                           (uint32_t)pr->nchord << 12 | (uint32_t)pr->arp_note << 16 | (uint32_t)pr->chord[0] << 24);
     char t[64], *e;
     uint8_t nt[16];
-    int nn = 0, nall = 0;
+    int nn = 0, nall = 0, off_lo = 0, off_hi = 0;
+    uint32_t m_hi = 0;
+    const int base = KEY_BASE + ui.oct * 12;
     for (int i = 0; i < 16; i++)
         h = hash_u(h, pr->held[i]);
     h = hash_bytes(h, pr->chord, SN * 2);
@@ -8633,42 +8635,27 @@ static void draw_players(void)
             nall++;
             if (nn < 16)
                 nt[nn++] = (uint8_t)n;
+            if ((unsigned)(n - base) < 27u)
+                m_hi |= 1u << (n - base);
+            else
+                off_lo |= n < base, off_hi |= n >= base + 27;
         }
     e = bpe_cat(t, pl == PL_STRUM ? S_CHORD : S_HELD);
     if (nn) {
-        const int ft = LARGE ? FT_XS : FT_S;
-        int shown = 0;
+        int shown = nn < (LARGE ? 4 : 5) ? nn : (LARGE ? 4 : 5);
         if (dial > CH_HELD && dial < NCHORD)
             e = s_cat(s_cat(e, CHORD_N[dial]), "  ");
         if (is_midi(trk))
             e = s_cat(e, "sent ");
         if (nn > 1 && nn == nall)
             e = chord_name(nt, nn, e);
-        for (int i = 0; i < nn; i++) {
-            char *mark = e, *more;
-            int left;
-            if (shown)
+        for (int i = 0; i < shown; i++) {
+            if (i)
                 e = s_cat(e, " ");
             e = note_name(nt[i], e);
-            left = nall - (shown + 1);
-            more = e;
-            if (left) {
-                e = s_cat(e, " +");
-                e = num_s((uint32_t)left, e);
-            }
-            if (ui_tw(ft, t) > 216) {
-                *mark = 0;
-                e = mark;
-                break;
-            }
-            *more = 0;
-            e = more;
-            shown++;
         }
-        if (shown < nall) {
-            e = s_cat(e, " +");
-            e = num_s((uint32_t)(nall - shown), e);
-        }
+        if (shown < nall)
+            e = num_s((uint32_t)(nall - shown), s_cat(e, " +"));
     } else if (dial > CH_HELD && dial < NCHORD) {
         e = bpe_cat(s_cat(e, CHORD_N[dial]), dial < CH_FIXED ? S_IN_THE_SCALE_ON_ANY_KEY
                                          : dial == CH_COND ? S_THE_CONDUCTORS_CHORD : S_ON_ANY_KEY);
@@ -8690,10 +8677,8 @@ static void draw_players(void)
     }
     ui_tf(12, LY(48, ty), t, FWCAP(LARGE ? FT_XS : FT_S, 216, CK_TEXT, 0));
     {   /* the keys as they are under the hands (F3 .. G5 at this octave) */
-        const int base = KEY_BASE + ui.oct * 12;
         const int32_t y0 = LY(64, ty + 21), wh = LY(44, MAIN_H - ty - 29), bh = LY(27, (MAIN_H - ty - 29) * 3 / 5);
-        uint32_t m_hi = 0, m_ink = 0, m_dot = 0;
-        int off_lo = 0, off_hi = 0;
+        uint32_t m_ink = 0, m_dot = 0;
         for (int i = 0; i < pr->nheld && i < 16; i++)
             if ((unsigned)(pr->held[i] - base) < 27u)
                 m_ink |= 1u << (pr->held[i] - base);
@@ -8701,21 +8686,12 @@ static void draw_players(void)
             const int n = base + k;
             if (n < 128 && (pr->phys[n >> 5] >> (n & 31) & 1u))
                 m_ink |= 1u << k;
-            if (n < 128 && (play_m[n >> 5] >> (n & 31) & 1u))
-                m_hi |= 1u << k;
         }
         if (pl == PL_STRUM && dial == CH_HELD)
             for (int i = 0; i < pr->nchord && i < SN * 2; i++)
                 if ((unsigned)(pr->chord[i] - base) < 27u)
                     m_dot |= 1u << (pr->chord[i] - base);
         draw_kbd(m_hi, m_ink, m_dot, y0, wh, bh, (uint32_t)trk);
-        for (int n = 0; n < 128; n++)
-            if (play_m[n >> 5] >> (n & 31) & 1u) {
-                if (n < base)
-                    off_lo = 1;
-                else if (n >= base + 27)
-                    off_hi = 1;
-            }
         for (int i = 0; i < pr->nheld && i < 16; i++)
             if (pr->held[i] < base || pr->held[i] >= base + 27)
                 off_lo |= pr->held[i] < base, off_hi |= pr->held[i] >= base + 27;
