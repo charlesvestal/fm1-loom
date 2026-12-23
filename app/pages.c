@@ -5679,6 +5679,10 @@ static int step_on(const step_t *st, int trk)       /* the cell is "on" for the 
  * lowest note when its intervals match, else the next pitch in order (C E G A is C6, A C E G Am7). A cell names it
  * in full when that fits ("C", "Am", "G7", "Dm7", "Bdim7"), else by the short form ("CM7", "C+", "Co", "Ds2"):
  * draw_steps; the chord editor and the strum player name it in full (chord_name) */
+static const char *const CH_SUF[CQ_N - 1] = {"", "m", "7", "maj7", "m7", "dim", "aug", "sus2", "sus4", "dim7",
+                                             "m7b5", "6", "m6", "add9", "madd9", "7sus4", "mMaj7", "5", "9", "m9"};
+static const char *const CH_SHORT[CQ_N - 1] = {"", "m", "7", "M7", "m7", "o", "+", "s2", "s4", "o7",
+                                               "m7b5", "6", "m6", "add9", "madd9", "7s4", "mM7", "5", "9", "m9"};
 static int chord_shape(const uint8_t *notes, int n, int *root)
 {
     int sh;

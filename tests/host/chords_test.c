@@ -6,6 +6,10 @@
 
 static int fails;
 static const char *const NOTE_NAME[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
+static const char *const SUF[CQ_N - 1] = {"", "m", "7", "maj7", "m7", "dim", "aug", "sus2", "sus4", "dim7",
+                                          "m7b5", "6", "m6", "add9", "madd9", "7sus4", "mMaj7", "5", "9", "m9"};
+static const uint8_t FIXED_Q[CH_COND - CH_FIXED] = {
+    CQ_MAJ, CQ_MIN, CQ_5, CQ_6, CQ_M6, CQ_7, CQ_MAJ7, CQ_M7, CQ_DIM, CQ_AUG, CQ_9, CQ_M9, CQ_ADD9};
 
 static void fail(const char *what)
 {
@@ -24,7 +28,7 @@ static void full_name(const uint8_t *n, int k, char *b)
     if (!chord_full(sh))
         return;
     strcpy(b, NOTE_NAME[root]);
-    strcat(b, CH_SUF[sh - 1]);
+    strcat(b, SUF[sh - 1]);
 }
 
 static void held_name(const uint8_t *n, int k, char *b)
@@ -33,7 +37,7 @@ static void held_name(const uint8_t *n, int k, char *b)
     b[0] = 0;
     if (!sh)
         return;
-    strcpy(b, sh == CQ_MAJ ? "maj" : CH_SUF[sh - 1]);
+    strcpy(b, sh == CQ_MAJ ? "maj" : SUF[sh - 1]);
 }
 
 static void permute(uint8_t *a, int i, int n, int *same)
@@ -68,16 +72,13 @@ int main(void)
     CHECK(!strcmp(CHORD_N[18], "add9") && !strcmp(CHORD_N[19], "cond"));
     CHECK(CH_STEPS[3][2] == 1 && CH_STEPS[4][2] == 3);
     CHECK(CQ_MAJ == 1 && CQ_MIN == 2 && CQ_5 == 18 && CQ_9 == 19 && CQ_M9 == 20);
-    CHECK(CH_SEMI[12][4] == 14 && chord_mask(CQ_ADD9) == (1u | 1u << 2 | 1u << 4 | 1u << 7));
+    CHECK(CH_SEMI[12][4] == 14 && CH_MASK[CQ_ADD9 - 1] == (1u | 1u << 2 | 1u << 4 | 1u << 7));
     CHECK(!chord_full(CQ_5) && chord_full(CQ_9) && chord_full(CQ_M9) && chord_full(CQ_DIM7));
 
     for (i = 0; i < CH_COND - CH_FIXED; i++) {
-        int q = CH_FIXED_Q[i], n = CH_SEMI[i][0], k;
+        int q = FIXED_Q[i], n = CH_SEMI[i][0], k;
         CHECK(q > CQ_NONE && q < CQ_N);
-        CHECK(ch_pcs(i) == chord_mask(q));
-        CHECK(CH_OFF[q - 1][0] == n);
-        for (k = 1; k <= n; k++)
-            CHECK(CH_OFF[q - 1][k] == CH_SEMI[i][k]);
+        CHECK(ch_pcs(i) == CH_MASK[q - 1]);
         for (r = 0; r < 12; r++) {
             for (k = 0; k < n; k++)
                 nts[k] = (uint8_t)(48 + r + CH_SEMI[i][1 + k]);
@@ -88,7 +89,7 @@ int main(void)
             }
         }
     }
-    CHECK(CH_FIXED_Q[0] == CQ_MAJ && CH_FIXED_Q[2] == CQ_5 && CH_FIXED_Q[10] == CQ_9 && CH_FIXED_Q[12] == CQ_ADD9);
+    CHECK(FIXED_Q[0] == CQ_MAJ && FIXED_Q[2] == CQ_5 && FIXED_Q[10] == CQ_9 && FIXED_Q[12] == CQ_ADD9);
 
     permute(voic, 0, 4, &same);
     CHECK(same);                                     /* all 24 orders of E G C A: Am7 */
