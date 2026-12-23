@@ -147,10 +147,13 @@ typedef struct {
 #define TPAT_SET 8u                   /* the settings, before pg (what a pattern copies besides its steps) */
 static inline int tp_len(const tpat_t *p) { return p->nst ? p->nst : PAT_STEPS; }   /* its steps, 1..256 */
 static inline void tp_len_set(tpat_t *p, int n) { p->nst = (uint8_t)(n >= PAT_STEPS ? 0 : n < 1 ? 1 : n); }
-/* the loop the pattern plays, cropped to its length: steps from .. to - 1 (a pattern never plays outside it) */
+/* the loop the pattern plays, cropped to its length: steps from .. to - 1 (a pattern never plays outside it); all of it
+ * when the loop starts past its end (the pattern made shorter) */
 static inline void pat_loop(const tpat_t *p, int *from, int *to)
 {
-    int len = tp_len(p), f = p->lstart < len ? p->lstart : len - 1, e = p->lend;
+    int len = tp_len(p), f = p->lstart, e = p->lend;
+    if (f >= len)
+        f = e = 0;
     *from = f;
     *to = e > f && e < len ? e : len;
 }

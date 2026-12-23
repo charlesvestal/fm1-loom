@@ -1,0 +1,38 @@
+# LOOP BAR (SEL on Steps, issue 135): the bar on screen over and over, OCT takes the loop with it, off: the whole pattern
+# where it would be; one bar: nothing to loop; not undone, not copied
+wait 300
+turn ALGO 1
+expect trk 2
+pat 2 1 64
+step 2 1 1 60 100
+step 2 1 17 62 100
+step 2 1 33 64 100
+step 2 1 49 65 100
+tap EDIT
+tap SEQ
+tap OCT+
+wait 50
+expect bar 2
+listen
+tap SEL
+row LOOP BAR
+shot loopbar_list
+tap SEL
+wait 50
+said LOOPING bar 2
+wait 2500
+shot loopbar_on
+expect loopf 17
+expect loope 32
+tap OCT+
+wait 50
+expect loopf 33
+expect loope 48
+listen
+tap SEL
+row LOOP BAR
+tap SEL
+wait 50
+said LOOP BAR off
+expect loopf 1
+expect loope 64

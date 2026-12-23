@@ -113,6 +113,7 @@ int pat_copy(patterns_t *P, tpat_t *dst, const tpat_t *src)
         return 0;
     for (unsigned k = 0; k < TPAT_SET; k++)
         ((uint8_t *)dst)[k] = ((const uint8_t *)src)[k];
+    dst->lstart = dst->lend = 0;                 /* (LOOP BAR stays with the pattern it was set on) */
     for (int q = 0; q < NQUART; q++) {
         unsigned g = src->pg[q];
         if (!g || g > NPAGE) {

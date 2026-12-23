@@ -193,6 +193,7 @@ static void undo_sound(int trk);
 static void undo_sounds(int first, int n);
 static void undo_master(void);
 static void undo_arr(void);
+static void bar_loop_follow(void);               /* LOOP BAR goes with the bar on screen */
 static void cc_in_drain(void);                    /* midicc.c: MIDI in's CCs, Program Changes, scene notes */
 static void cc_out_param(int trk, int p);         /* midicc.c: a parameter changed (sent when by hand, CC OUT on) */
 static void cc_out_master(int m);
@@ -241,6 +242,26 @@ static __attribute__((noinline)) void tp_keep_names(int trk, const uint8_t *qs, 
         if (all_eng || rst)
             engine_set(trk, q, par[q]);
     }
+}
+/* the track named for the sample or instrument picked for its engine's sample knob (#132), a file without its folders and
+ * its extension */
+static __attribute__((noinline)) void name_from(int trk, int p, const char *nm)
+{
+    char *const o = proj.trk[trk].name;
+    const char *b = nm, *dot = 0;
+    int n = 0;
+    if (is_aux(trk) || is_drum(trk) || p != TP_E1)
+        return;
+    for (; *nm; nm++)
+        if (*nm == '/')
+            b = nm + 1, dot = 0;
+        else if (*nm == '.')
+            dot = nm;
+    for (; n < NAME_LEN - 1 && b[n] && b + n != dot; n++)
+        o[n] = b[n];
+    for (; n < NAME_LEN; n++)
+        o[n] = 0;
+    mark_dirty();
 }
 static void set_tp(int trk, int p, int v)
 {
@@ -294,6 +315,15 @@ static void set_tp(int trk, int p, int v)
         }
     } else
         engine_set(trk, p, v);
+    if (p == TP_E1 && !is_aux(trk)) {
+        const int kd = tp_info_par(p, par)->kind;
+        if (kd == PK_SAMPLE && smp_get(v))       /* (a file still coming in: named where it was picked) */
+            name_from(trk, p, smp_name(v));
+#if LOOM_CARD
+        else if (kd == PK_INST && v)
+            name_from(trk, p, ms_inst_name(v));
+#endif
+    }
     if (p == TP_PLAYER && !is_aux(trk) && !is_drum(trk) && v == PL_RAND) {
         static const uint8_t SD[8] = {64, 32, 32, 0, 0, 16, 0, 0};   /* note, pitch, rhythm, oct down, time, length, vel, gate */
         for (int i = 0; i < 8; i++) {                                /* a new random track makes a phrase at once */
@@ -852,6 +882,8 @@ static __attribute__((noinline)) void do_undo(int redo)
         int had = pat_has(tp, 0);
         for (unsigned k = 0; k < TPAT_SET; k++)    /* (the settings, the pattern keeping its pages) */
             ((uint8_t *)tp)[k] = ((const uint8_t *)&undo.u.p.pat)[k];
+        tp->lstart = tmp.lstart;                   /* (LOOP BAR is no edit: as it is now) */
+        tp->lend = tmp.lend;
         for (int i = 0; i < PAGE_STEPS; i++) {     /* the steps swapped */
             step_t st = *pst(tp, i);
             if (undo.u.p.pat.pg[0])
@@ -3137,6 +3169,8 @@ static void button_up(int b)
                 ui.bar_cut = 0xFF;
                 ui.bar = (uint8_t)clampi(ui.bar + d, 0, ui.page == P_MOD ? (md_len(&pats.mod[mod_pat_now()]) - 1) / 16 :
                                        ui.page == P_WEAVE ? NBAR - 1 : bar_last());
+                if (steps_page(ui.page))
+                    bar_loop_follow();
                 num_s((uint32_t)ui.bar + 1u, t);
                 say("BAR", t);
                 break;
@@ -4335,7 +4369,7 @@ static void fb_enter(void)
         if (v < 0)
             say_no_bs(v == -12 ? S_NO_INSTRUMENT_LEFT : v == -20 ? S_NO_REGIONS_LEFT : S_CAN_T_READ, cfb.full);
         else
-            set_tp(cfb.trk, cfb.p, v);
+            set_tp(cfb.trk, cfb.p, v), name_from(cfb.trk, cfb.p, cfb.full);
         cfb.usev = -1;                             /* (the row in use looked up again: a new file often keeps the
                                                     * instrument's value) */
         return;
@@ -4345,7 +4379,7 @@ static void fb_enter(void)
         if (v < 0)
             say_no_bs(v == -12 ? S_NO_SLOT_LEFT : v == -8 ? S_FLASH_FULL : S_CAN_T_READ, cfb.full);
         else
-            set_tp(cfb.trk, cfb.p, v);
+            set_tp(cfb.trk, cfb.p, v), name_from(cfb.trk, cfb.p, cfb.full);
         cfb.usev = -1;                             /* (... a slot's value kept for its new file too) */
     }
 }
@@ -4374,14 +4408,14 @@ static void card_pick_tick(void)
         if (v < 0)
             say_no_bs(v == -12 ? S_NO_INSTRUMENT_LEFT : v == -20 ? S_NO_REGIONS_LEFT : S_CAN_T_READ, cpick.name);
         else
-            set_tp(cpick.trk, cpick.p, v);
+            set_tp(cpick.trk, cpick.p, v), name_from(cpick.trk, cpick.p, cpick.name);
         return;
     }
     const int v = lcard_take(cpick.pos - smp_factory());
     if (v < 0)
         say_no_bs(v == -12 ? S_NO_SLOT_LEFT : v == -8 ? S_FLASH_FULL : S_CAN_T_READ, cpick.name);
     else
-        set_tp(cpick.trk, cpick.p, v);
+        set_tp(cpick.trk, cpick.p, v), name_from(cpick.trk, cpick.p, cpick.name);
 }
 #endif
 /* a track's parameter turned by e: its value then (the centre catch on a centred one) */
@@ -5505,6 +5539,34 @@ static void act_paste_scene(void)
     s_num(t, "S", (uint32_t)src + 1u);
     say_bs(S_PASTED, t);
 }
+/* LOOP BAR: the track plays the bar on screen over and over, from the next bar line (at once while stopped); off: the
+ * whole pattern again, where it would be by then. Not saved: a project opens with its patterns whole */
+static void bar_loop_set(int trk, int on)
+{
+    const tpat_t *tp = tpat(trk);
+    const int f = ui.bar * 16, len = tp_len(tp);
+    if (on && len > 16 && f < len)
+        seq_bar_go(&seq, trk, f, f, f + 16 < len ? f + 16 : 0);
+    else
+        seq_bar_go(&seq, trk, SEQ_GO_ON, 0, 0);
+}
+static void bar_loop_follow(void)                /* another bar on screen: the loop goes with it */
+{
+    if (is_seqt(sel_trk()) && bar_loop(sel_trk()) >= 0)
+        bar_loop_set(sel_trk(), 1);
+}
+static void act_loop_bar(void)
+{
+    const int trk = sel_trk(), on = bar_loop(trk) != ui.bar;
+    char t[8];
+    if (tp_len(tpat(trk)) <= 16) {
+        say_no_bb(S_ONE_BAR, S_IT_LOOPS_ALREADY);
+        return;
+    }
+    bar_loop_set(trk, on);
+    s_num(t, "bar ", (uint32_t)ui.bar + 1u);
+    say_bs(on ? S_LOOPING : S_LOOP_BAR, on ? t : "off");
+}
 static void act_dup_bar(void)
 {
     tpat_t *tp = tpat(sel_trk());
@@ -5519,6 +5581,7 @@ static void act_dup_bar(void)
     if (tp_len(tp) < (b + 2) * 16)
         tp_len_set(tp, ((b + 2) * 16));
     ui.bar = (uint8_t)(b + 1);
+    bar_loop_follow();
     mark_dirty();
     say_bb(S_DUPLICATED, S_BAR_3);
 }
@@ -5572,6 +5635,7 @@ static void act_del_bar(void)
     tp_len_set(tp, len - n);
     if (ui.bar * 16 >= len - n)
         ui.bar = (uint8_t)((len - n - 1) / 16);
+    bar_loop_follow();
     mark_dirty();
     s_num(t, "bar ", (uint32_t)from / 16u + 1u);
     say_bs(S_DELETED, t);
@@ -6220,6 +6284,7 @@ static void sampler_take(void)                     /* (ui_frame) */
         return;
     }
     set_tp(sback.trk, sback.p, v);
+    name_from(sback.trk, sback.p, nm);
     say("SAMPLE", nm);
 }
 #endif
@@ -6649,6 +6714,7 @@ static void action_run(int a)
     case A_CLEAR_BAR: act_clear_bar(); break;
     case A_DUP_BAR: act_dup_bar(); break;
     case A_DEL_BAR: act_del_bar(); break;
+    case A_LOOP_BAR: act_loop_bar(); break;
     case A_DOUBLE: act_double(); break;
     case A_ENGINE: {                             /* another engine: its first sound */
         int f = preset_first(ui.pick_engine);

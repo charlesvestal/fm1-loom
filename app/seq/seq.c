@@ -2396,7 +2396,7 @@ static int next_pos(seq_t *s, int t, int *wrapped, int commit)
         pat_loop(tpat(s, t), &f, &e);
         if ((p + 1) % 16 == 0 || p + 1 >= e) {
             tpat_t *tp = tpat(s, t);
-            n = tr->bq_go % len;
+            n = (int)((tr->bq_go == SEQ_GO_ON ? tr->nstep + 1u : tr->bq_go) % (uint32_t)len);
             *wrapped = n <= p;
             if (!commit)
                 return n;
@@ -2762,10 +2762,11 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
         tr->start_at = 0;
         tr->stall = 0;
     } else {
-        const int on = loop_after(tpat(s, t), tr->pos, 0), was = tr->dir_was;
+        const int on = loop_after(tpat(s, t), tr->pos, 0), was = tr->dir_was, bq = tr->bq_go != 0xFF;
         p = next_pos(s, t, &wrapped, 1);
-        tr->nstep += p == on || TP_DIR(tpat(s, t)) != DIR_FWD || was != DIR_FWD ? 1u : (uint32_t)(p - tr->pos);   /* (a jump or a throw's
-                                                      * loop: as far as the pattern goes; another direction: a step) */
+        tr->nstep += (bq && tr->bq_go == 0xFF) || p == on || TP_DIR(tpat(s, t)) != DIR_FWD || was != DIR_FWD ? 1u : (uint32_t)(p - tr->pos);   /* (a jump or a throw's
+                                                      * loop: as far as the pattern goes; another direction, a bar's loop set or
+                                                      * let go: a step) */
         if (wrapped) {
             tr->pass++;
             if (tr->loop_on && fx_on(s, t, PX_ECHO))

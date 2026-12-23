@@ -416,6 +416,7 @@ void seq_cue_scene(seq_t *s, int scene, int at);   /* at the next bar line (at 0
                                                * every 2 or 4 bars (2, 4): cue_end; stopped: now */
 int seq_cue_left(const seq_t *s);              /* sixteenths before the cued scene's (0: the next), -1 none */
 void seq_set_scene(seq_t *s, int scene);       /* now: the scene's patterns, mutes, brain */
+#define SEQ_GO_ON 0xFE                /* seq_bar_go's GO: the step it would be on had it not been looped */
 void seq_bar_go(seq_t *s, int trk, int go, int from, int to);   /* jump to step GO and play the loop FROM .. TO (to 0 = all), at the next bar line (at once while stopped) */
 void seq_cue_pattern(seq_t *s, int trk, int pat);   /* one track's pattern at its wrap */
 float seq_tempo(const seq_t *s);

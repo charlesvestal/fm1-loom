@@ -737,6 +737,24 @@ static void t_loop(void)
     CHECK(on_n(14)->a == 30 + 30 && on_n(15)->a == 30 + 31 && on_n(16)->a == 30 + 48 && on_n(31)->a == 30 + 63);
     CHECK(on_n(32)->a == 30 && on_n(33)->a == 30 + 1);
     CHECK(P.pat[0][0].lstart == 0 && P.pat[0][0].lend == 0);
+    /* LOOP BAR (SEQ_GO_ON): bar 3 looped from the bar line after bar 1, three times; let go: the step it would be on,
+     * the 65th = step 1 again, and on through the pattern; let go after twice more: in bar 4 */
+    for (int reps = 2; reps <= 3; reps++) {
+        const int at = 16 + 16 * reps;               /* (steps played when the whole pattern is back) */
+        reset();
+        tp_len_set(&P.pat[0][0], 64);
+        for (i = 0; i < 64; i++)
+            note(0, i, 30 + i, 100);
+        start();
+        run(2 * L16);
+        seq_bar_go(&S, 0, 32, 32, 48);
+        run((16 * reps + 2) * L16);
+        seq_bar_go(&S, 0, SEQ_GO_ON, 0, 0);
+        run(40 * L16);
+        CHECK(on_n(15)->a == 30 + 15 && on_n(16)->a == 30 + 32 && on_n(31)->a == 30 + 47 && on_n(32)->a == 30 + 32);
+        CHECK(on_n(at - 1)->a == 30 + 47 && on_n(at)->a == 30 + at % 64 && on_n(at + 17)->a == 30 + (at + 17) % 64);
+        CHECK(P.pat[0][0].lstart == 0 && P.pat[0][0].lend == 0);
+    }
     printf("ok %s\n", cur);
 }
 

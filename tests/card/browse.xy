@@ -38,6 +38,8 @@ expect fbsel kick_002.wav
 tap SEL
 wait 1500
 expect cardval 3 1 kick_002
+# (and the track named for it, issue 132)
+expect named.3.kick_002 1
 # HOME: up, Drums picked; again: the SEL list; again: closed
 tap HOME
 wait 300

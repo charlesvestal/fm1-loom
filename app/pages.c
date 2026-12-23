@@ -484,7 +484,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_DU
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
        A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, A_RISE, A_TAIL, A_DEL_BAR, A_CLEAR_STEP,
-       A_AUDITION, A_METER, A_CLEAR_SOUND, A_KNOTE, A_SYNC,
+       A_AUDITION, A_METER, A_CLEAR_SOUND, A_KNOTE, A_SYNC, A_LOOP_BAR,
 #if FM1B_USB_DRIVE
        A_CARD,                                      /* (LOOM-8 SD: CARD, with USB PORT host) */
 #endif
@@ -1107,6 +1107,13 @@ static int kit_edit_steps(void)
     return is_drum(t) && PAGE_BTN[page_group(ui.page)].btn == B_EDIT && !recording() && !page_btn_held(B_EDIT);
 }
 static int step_shown(int i) { return ui.bar * 16 + i; }
+/* LOOP BAR: the bar track trk loops, or will from the next bar line (seq_bar_go); -1 none */
+static int bar_loop(int trk)
+{
+    const seq_trk_t *tr = &seq.t[trk];
+    const int q = tr->bq_go != 0xFF, f = q ? tr->bq_f : tpat(trk)->lstart, e = q ? tr->bq_e : tpat(trk)->lend;
+    return f || e ? f / 16 : -1;
+}
 /* the page shown, by what its knobs edit: "Step 5" or "3 steps" while held (the knobs show the first's) */
 static const char *page_title(void)
 {
@@ -3456,6 +3463,7 @@ static __attribute__((noinline)) void draw_tag(void)
         steps_head(sel_trk(), nm, hd);
         nb = (tp_len(tp) + 15) / 16;
         pb = playing() ? eng_step[sel_trk()] / 16 : -1;
+        h = hash_u(h, (uint32_t)bar_loop(sel_trk()));
         h = hash_s(hash_s(hash_u(h, (uint32_t)nb | (uint32_t)(pb + 1) << 8 | (uint32_t)ui.bar << 16), nm), hd);
     }
     if (h == ui.sig[3])
@@ -3502,6 +3510,8 @@ static __attribute__((noinline)) void draw_tag(void)
             cv_round(r, 2, 18, 20, 4, f);
             if (b == ui.bar)
                 cv_frame(r, 2, 18, 20, 4, K_SEL, f);
+            if (b == bar_loop(sel_trk()))
+                cv_rect(r + 2, 23, 14, 2, trk_ink(sel_trk()));
             num_s((uint32_t)b + 1u, q);
             ui_t(r + 9, 2, q, FCAP(FT_XS, AL_C, b == ui.bar || b == pb ? CK_BG : CK_TEXT, 20));
         }
@@ -4560,6 +4570,7 @@ static void list_steps(int trk)
     list_act0(A_DOUBLE);
     s_num(bar_t, "bar ", (uint32_t)ui.bar + 1u);
     list_head(bar_t);
+    list_act(A_LOOP_BAR, bar_loop(trk) == ui.bar ? "on" : "off");
     list_act0(A_COPY_BAR);
     list_paste(paste && clip_kind == CK_BAR, "bar");
     list_acts(BA, 3);
@@ -5898,6 +5909,8 @@ static __attribute__((noinline)) void draw_steps_as(void)
     for (int i = 0; i < 4; i++)
         h = hash_u(h, ui.rem[i]);
     h = hash_u(h, lane_count(pats.lane) | (uint32_t)slen << 8);
+    if (is_seqt(trk))
+        h = hash_u(h, (uint32_t)bar_loop(trk));
     if (!is_seqt(trk)) {
         h = hash_u(h, 0xFEu);
         if (!begin_main(h))
@@ -5931,6 +5944,8 @@ static __attribute__((noinline)) void draw_steps_as(void)
             ui_r(x - 1, 0, 14, HRC(15, 4, c));
             if (b == ui.bar)
                 ui_fr(x - 1, 0, 14, HFR(15, 4, CK_SEL, c));
+            if (b == bar_loop(trk))                  /* (LOOP BAR: this one over and over) */
+                cv_rect(x, 17, 12, 2, trk_ink(trk));
             num_s((uint32_t)b + 1u, t);
             ui_t(x + 6, 0, t, FCAP(FT_XS, AL_C, b == ui.bar || (b == pb && playing()) ? CK_BG : CK_TEXT, 15));
         }

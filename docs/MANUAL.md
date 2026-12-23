@@ -245,6 +245,7 @@ Press **SEL** for what you can do to the pattern.
 - DOUBLE PATTERN repeats the pattern, so you can change the second half.
 - ROTATE slides every step left or right, and SHIFT NOTES moves every note up or down. Turn **ALGORITHM** to choose how far, then press **SEL**.
 - CLEAR removes the notes, the locks, or both. On a drum track, the row below it clears only the sound you've chosen.
+- LOOP BAR plays only the bar you're looking at, over and over, while you edit it. The other tracks play on. **OCT−** and **OCT+** take the loop to another bar. Choose LOOP BAR again to hear the whole pattern: it comes back in step with the other tracks.
 - Further down, you can copy, paste, clear, duplicate or delete the bar you're looking at.
 
 To move the whole pattern an octave, hold **SEQ** and press **OCT−** or **OCT+**.
@@ -1374,7 +1375,7 @@ You're back in LOOM-8 with the new sample loaded. To leave without a sample, pre
 
 ### Play a multisampled instrument
 
-The multi engine plays instruments sampled note by note, such as a grand piano. On the card samples page, press Add an SFZ folder or Add an SF2 file and choose the instruments you want.
+The multi engine plays instruments sampled note by note, such as a grand piano. On the card samples page, press Add an SFZ folder or Add an SF2 file and choose the instruments you want. If the samples are in a different folder from the SFZ files, choose the folder that holds both.
 
 Then set a track's engine to multi, press **SEL**, and choose the inst row. VEL at 0 plays at the velocity of your keys. TUNE moves it up to 50 cents, and MOD works as a mod wheel if the instrument uses one. A project can have eight instruments.
 

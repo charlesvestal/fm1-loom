@@ -743,10 +743,16 @@ int app_expect(const char *what, int *got)
         *got = engine_send_nb(what[6] - '1');
     } else if (!strcmp(what, "mem"))                  /* the last save's share of a project slot, % */
         *got = project_mem_pct();
-    else if (!strcmp(what, "tempo"))
+    else if (!strcmp(what, "loopf") || !strcmp(what, "loope")) {   /* the steps the track picked loops, 1-based */
+        int f, e;
+        pat_loop(tpat(sel_trk()), &f, &e);
+        *got = what[4] == 'f' ? f + 1 : e;
+    } else if (!strcmp(what, "tempo"))
         *got = (int)(seq_tempo(&seq) + 0.5f);
     else if (!strcmp(what, "trk"))
         *got = proj.trk_sel + 1;
+    else if (!strncmp(what, "named", 5) && what[5] == '.')   /* named.T.WORD: track T's name is WORD */
+        *got = !strncmp(proj.trk[(atoi(what + 6) - 1 + NALLTRK) % NALLTRK].name, strchr(what + 6, '.') + 1, NAME_LEN);
     else if (!strncmp(what, "name", 4) && what[4])  /* nameT: track T's name, its first letter's code */
         *got = (uint8_t)proj.trk[(atoi(what + 4) - 1 + NALLTRK) % NALLTRK].name[0];
     else if (!strcmp(what, "user"))                 /* the user bank: its samples, its data's bytes, user N's rate */

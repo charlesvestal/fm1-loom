@@ -18,6 +18,7 @@ usb_audio_in = true            # the master output recordable over USB (Setup's 
 usb_audio_first = true         # the audio streaming interface listed first (macOS shows the audio device: felucca-bsp #10)
 usb_audio_out = false
 usb_audio_channels = 10        # the master on 1 and 2, tracks 1..8 on 3..10 (each at its level, before its pan: engine.c TRK_TAP); 44.1 kHz
+sd_wake = true                 # an m-card in the FM-1 stays readable for LOOM-8 SD, installed after this one without a power-off
 usb_host = true                # the USB port as a MIDI host (SETTINGS' USB PORT): on again since 2026-12-23, copex freed its flash (off 0.19 to 0.42)
 app_end = 0x97000              # the app area to 0x97000 (fm1-base's bigger slot): 16 KB more, what was PLAT_XDATA0, the sample bank's
                                # third window until 0.19 (the bank 200 KB since: dsp/sample.h); the projects, presets and resources stay

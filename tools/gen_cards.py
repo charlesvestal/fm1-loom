@@ -130,7 +130,7 @@ ACTIONS = [
     'RELEASE', 'LOOP', 'TARGET', 'RELEASE', 'LOOP',
     'SPLIT SLICE', 'MERGE SLICE', 'EVEN SLICES', "USE SAMPLE'S SLICES", 'MIDI CHANNEL',
     'LOOP LEAD-IN', 'RISER', 'RISER TAIL', 'DELETE BAR', 'CLEAR STEP',
-    'AUDITION', 'TIME SIGNATURE', 'CLEAR SOUND', 'FIRST NOTE', 'SYNC',
+    'AUDITION', 'TIME SIGNATURE', 'CLEAR SOUND', 'FIRST NOTE', 'SYNC', 'LOOP BAR',
 ]
 ACTION_USB_DRIVE = 'CARD'
 
@@ -204,7 +204,6 @@ STRS_CORE = [
     ('S_A_KIT_S_STEPS', "a kit's steps"),
     ('S_A_NOTE_IS_TOO_HIGH', 'a note is too high'),
     ('S_A_NOTE_IS_TOO_LOW', 'a note is too low'),
-    ('S_A_POCKET_GROOVEBOX', 'a pocket groovebox'),
     ('S_A_SIXTEENTH_EACH', 'a sixteenth each'),
     ('S_A_STEP_OF', 'a step of '),
     ('S_BACK', 'back'),
@@ -441,6 +440,10 @@ STRS_CORE = [
     ('S_NO_ANSWER', 'no answer'),
     ('S_NO_AUTOMATION', 'NO AUTOMATION'),
     ('S_NO_BAR_HERE', 'NO BAR HERE'),
+    ('S_LOOPING', 'LOOPING'),
+    ('S_LOOP_BAR', 'LOOP BAR'),
+    ('S_ONE_BAR', 'ONE BAR'),
+    ('S_IT_LOOPS_ALREADY', 'it loops already'),
     ('S_NO_DEVICE', 'NO DEVICE'),
     ('S_NO_EFFECT_YET', 'NO EFFECT YET'),
     ('S_NO_EMPTY_PATTERN', 'NO EMPTY PATTERN'),
