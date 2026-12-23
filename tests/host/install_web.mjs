@@ -399,6 +399,27 @@ import make_pages; sys.stdout.write(make_pages.card_js("install_card.js"))`], { 
   try { await CARD.after(noCard(), u2, {}); } catch (e) { err = e; }
   check(`11. no m-card, "Not now": an error naming the m-card and a USB drive (${err && err.message})`,
     !!err && /m-card/.test(err.message) && /USB drive/.test(err.message));
+  // 13. a card that can't be read (status 3) until the FM-1 has been off: asked, then its sounds offered as ever
+  const unreadable = (bad) => {
+    let lists = 0;
+    const input = { name: "LOOM-8 card FM-1", state: "connected", open: async () => {}, onmidimessage: null };
+    const output = { name: "LOOM-8 card FM-1", state: "connected", open: async () => {}, send(d) {
+      const u = unpack(d);
+      if (u[0] === 0 && u[1] === 0x59 && u[2] >= 0x70 && u[2] <= 0x76)
+        setTimeout(() => input.onmidimessage && input.onmidimessage({ data: Uint8Array.from(frame(u[2],
+          u[2] === 0x70 ? (lists++ < bad ? [3] : [0, 0xFF, 0xFF]) : [3])) }), 0);
+    } };
+    return { inputs: new Map([["i", input]]), outputs: new Map([["o", output]]) };
+  };
+  const pick = (t) => (/off and on/.test(t) ? "go" : "drive");
+  for (const [what, bad, ask, asked, ok] of [["readable after a restart", 1, pick, 2, true], ["never readable", 99, pick, 1, false], ["not now", 1, "skip", 1, false]]) {
+    const d = new FakeDir("NO NAME"), q = ui(ask);
+    globalThis.showDirectoryPicker = async () => d;
+    let er = null;
+    try { await CARD.after(unreadable(bad), q, {}); } catch (e) { er = e; }
+    check(`13. a card that can't be read, ${what}: ${q.asked.length} asked` + (er ? ` (${er.message})` : ""),
+      q.asked.length === asked && /off and on/.test(q.asked[0].title) && (ok ? !er : !!er && /Add LOOM-8's sounds/.test(er.message)));
+  }
   // 12. a card in the m-card: asked first; "Choose a USB drive…": the drive filled, not the card
   const withCard = () => {
     const input = { name: "LOOM-8 card FM-1", state: "connected", open: async () => {}, onmidimessage: null };

@@ -9,7 +9,6 @@
 
 const FACTORY_URL = "../../firmware/factory/";
 const SAMPLER_URL = "../../firmware/sampler/";
-const FACTORY_CARD = "/FM1/FM-1_16/FACTORY";
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function before(midi, ui) {
@@ -93,21 +92,43 @@ async function toDrive(ui, state, why) {         // (why 0: the drive already ch
 
 async function after(midi, ui, state) {
   ui.say("Waiting for LOOM-8 to start…");
-  let card = null;
-  for (let t = 0; t < 30 && !card; t++) {                // (it restarts after the install)
-    card = await findCard(midi, () => true, 800);
-    if (!card) await pause(1000);
-  }
+  const find = async () => {
+    for (let t = 0; t < 30; t++) {                        // (it restarts after the install)
+      const c = await findCard(midi, () => true, 800);
+      if (c) return c;
+      await pause(1000);
+    }
+    return null;
+  };
+  let card = await find();
   if (!card) {
     if (await toDrive(ui, state, "LOOM-8 is installed, but it didn't answer for its card.")) return;
-    throw new Error("LOOM-8 is installed, but didn't answer for its card. Install again to copy its sounds.");
+    throw new Error("LOOM-8 is installed, but didn't answer for its card. Press Add LOOM-8's sounds on the card samples page to copy its sounds.");
   }
   let inCard = true;                                    // (a card in the m-card: its root lists; none: status 1)
-  try {
-    await card.ls("/");
-  } catch (e) {
-    if (!(e instanceof CardError && e.status === 1)) throw e;
-    inCard = false;
+  for (let restarted = false;;) {
+    try {
+      await card.ls("/");
+      break;
+    } catch (e) {
+      if (!(e instanceof CardError)) throw e;
+      if (e.status === 1) { inCard = false; break; }
+      // a card there that can't be read: a firmware without card support ran before this one, and the card needs its
+      // power off once (fm1-base device/sd_wake.c)
+      card.close();
+      if (restarted) throw new Error("LOOM-8 is installed, but it can't read the card, so its sounds weren't copied. " +
+        "Check that the card is 32 GB or less and formatted FAT32. Then press Add LOOM-8's sounds on the card samples page.");
+      if (await ui.ask("Turn the FM-1 off and on",
+        `<p>LOOM-8 can't read the card yet. Turn the FM-1 off, wait five seconds and turn it on again. Then press
+        Continue to copy LOOM-8's sounds.</p>`, [["go", "Continue"], ["skip", "Not now"]]) !== "go")
+        throw new Error("LOOM-8 is installed, but its sounds weren't copied. Turn the FM-1 off and on, then press " +
+          "Add LOOM-8's sounds on the card samples page.");
+      restarted = true;
+      ui.say("Waiting for LOOM-8 to start…");
+      card = await find();
+      if (!card) throw new Error("LOOM-8 didn't answer, so its sounds weren't copied. Connect the FM-1, then press " +
+        "Add LOOM-8's sounds on the card samples page.");
+    }
   }
   if (inCard && await ui.ask("Copy LOOM-8's sounds to the m-card?",
     `<p>The FM-1 has a card in its m-card. The installer can copy LOOM-8's sounds to it, or to a USB drive plugged
@@ -115,7 +136,7 @@ async function after(midi, ui, state) {
     [["mcard", "Use the m-card"], ["drive", "Choose a USB drive…"]]) === "drive") {
     card.close();
     if (await toDrive(ui, state, 0)) return;
-    throw new Error("LOOM-8 is installed, but its sounds weren't copied. Install again to copy them.");
+    throw new Error("LOOM-8 is installed, but its sounds weren't copied. Press Add LOOM-8's sounds on the card samples page to copy them.");
   }
   let copied;
   try {
@@ -125,8 +146,8 @@ async function after(midi, ui, state) {
     card.close();
     card = null;
     if (await toDrive(ui, state, "There's no m-card in the FM-1.")) return;
-    throw new Error("LOOM-8 is installed, but there's no card in the FM-1. Put the m-card in and install again " +
-      "to copy its sounds, or install again and choose a USB drive.");
+    throw new Error("LOOM-8 is installed, but there's no card in the FM-1. Put the m-card in, turn the FM-1 off and " +
+      "on, and press Add LOOM-8's sounds on the card samples page. It can copy them to a USB drive too.");
   } finally {
     if (card) card.close();
   }

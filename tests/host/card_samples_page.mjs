@@ -46,6 +46,7 @@ page = Path("app/web/card_samples/index.html").read_text(encoding="utf-8")
 lib = m.card_page_lib()
 Path("build/card_samples_page/samples/card/index.html").write_text(m.dress(page.replace("/*LIB*/", lib), "samples/card/"), encoding="utf-8")
 m.sampler_files(Path("build/card_samples_page"))
+m.factory_files(Path("build/card_samples_page"))
 `], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
 const IMG = join(OUT, "card.img");
 writeFileSync(IMG, Buffer.alloc(0));
@@ -280,15 +281,30 @@ pump = false;
 await run(1500);
 check("the multi engine lists it", /mslist: 1 files/.test(await expect("mslist 1")), said);
 
-// Add the Sampler: its folder on the card, and again: there already
+// Add LOOM-8's sounds: the site's files in the card's folder, and again: there already
 pump = true;
 (async () => { while (pump) await run(5); })();
+await page.locator("#addfactory").click();
+await page.waitForFunction(() => /sounds are on the card/.test(document.querySelector("#status").textContent), null, { timeout: 90000 });
+await page.locator("#addfactory").click();
+await page.waitForFunction(() => /sounds are already on the card/.test(document.querySelector("#status").textContent), null, { timeout: 60000 });
+// Add the Sampler: its folder on the card, and again: there already
 await page.locator("#addsampler").click();
 await page.waitForFunction(() => /The Sampler is on the card/.test(document.querySelector("#status").textContent), null, { timeout: 60000 });
 await page.locator("#addsampler").click();
 await page.waitForFunction(() => /The Sampler is already on the card/.test(document.querySelector("#status").textContent), null, { timeout: 60000 });
 pump = false;
 await run(50);
+{
+  const names = JSON.parse(readFileSync(join(OUT, "firmware/factory/index.json"))).map((f) => f.name);
+  const same = names.filter((n) => {
+    const f = join(OUT, "factory.tmp");
+    rmSync(f, { force: true });
+    execFileSync("mcopy", ["-n", "-i", IMG, "::/FM1/FM-1_16/FACTORY/" + n, f]);
+    return readFileSync(f).equals(readFileSync(join(OUT, "firmware/factory", n)));
+  });
+  check(`Add LOOM-8's sounds: ${same.length} of ${names.length} files on the card as on the site`, names.length > 10 && same.length === names.length);
+}
 {
   const smp = join(OUT, "sampler.app");
   execFileSync("mcopy", ["-n", "-i", IMG, "::/MBOOT/APPS/SAMPLER/BOOT.APP", smp]);

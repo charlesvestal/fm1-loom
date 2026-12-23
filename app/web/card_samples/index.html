@@ -116,6 +116,8 @@
       samples, or an <code>.sf2</code> SoundFont. Each one goes into a folder of its own here, as one <code>.sfz</code>
       and its samples, packed. Layers that are meant to sound together, such as microphone or amp mixes, are mixed into
       one sample, so a note needs one voice.</p>
+    <p class="small">If the samples are in a different folder from the <code>.sfz</code> files, choose the folder that
+      holds both.</p>
     <div class="bar">
       <label class="button" for="sfzpick">Add an SFZ folder…</label>
       <input type="file" id="sfzpick" webkitdirectory hidden>
@@ -133,6 +135,10 @@
       <div class="bar" style="margin-top:12px"><button class="main" id="incopy">Copy the selected instruments</button>
         <button id="incancel">Cancel</button></div>
     </fieldset>
+    <h2 id="h-factory">LOOM-8's sounds</h2>
+    <p class="small">The kits' drums, the instruments and the breaks. The installer puts them on the card. Add them here
+      if they're missing, or if LOOM-8 says "install sounds".</p>
+    <div class="bar"><button id="addfactory">Add LOOM-8's sounds</button></div>
     <h2 id="h-sampler">Sampler</h2>
     <p class="small">RECORD SAMPLE in LOOM-8 SD records what a computer or a phone plays over USB. It needs the Sampler on
       the m-card, and the installer puts it there. Add it here if LOOM-8 says NO SAMPLER. It doesn't start from a USB
@@ -266,6 +272,16 @@ async function show(path, quiet = false) {      // (quiet: a copy going, its pro
   const n = shown.filter((f) => !f.folder).length;
   if (!quiet) say(`Connected. ${path} holds ${n} sample${n === 1 ? "" : "s"}` + (rate ? `. The last copy ran at ${kb(rate)} a second.` : "."));
 }
+
+$("addfactory").onclick = () => run(async () => {
+  $("progress").hidden = false;
+  try {
+    say("Copying LOOM-8's sounds to the card…");
+    const n = await addFactory(card, "../../firmware/factory/", (name, i, all) => { $("progress").value = (i / all) * 100; });
+    say((n ? "LOOM-8's sounds are on the card. " : "LOOM-8's sounds are already on the card. ") +
+      (onDrive ? "Eject the card's drive when you're done." : n ? "Turn the FM-1 off and on to load them." : ""));
+  } finally { $("progress").hidden = true; }
+});
 
 $("addsampler").onclick = () => run(async () => {
   $("progress").hidden = false;
@@ -568,7 +584,7 @@ async function sfzFolder(list) {
   const top = files[0].webkitRelativePath.split("/")[0];
   chooseFrom("sfz", top, items, async (r) => {
     const f = byPath.get(r.path.normalize("NFC").toLowerCase());
-    if (!f) throw new Error(`${r.path.split("/").pop()} is missing from the folder`);
+    if (!f) throw new Error(`${r.path.split("/").pop()} is missing. Choose the folder that holds both the SFZ files and their samples.`);
     return sampleOf(new Uint8Array(await f.arrayBuffer()));
   });
 }

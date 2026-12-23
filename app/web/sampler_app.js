@@ -3,6 +3,7 @@
 // index.json), onto the m-card: the installer (install_card.js) and the card samples page (card_samples/) copy it.
 
 const SAMPLER_CARD = "/MBOOT/APPS/SAMPLER";
+const FACTORY_CARD = "/FM1/FM-1_16/FACTORY";     // (LOOM-8's own sounds, the site's firmware/factory/: app/lcard.c)
 
 // the files a folder of the site holds, by its index.json, each checked -> [{ name, data }]; what: for the errors
 async function fetchFiles(url, what) {
@@ -32,4 +33,9 @@ async function addSampler(card, url, onFile) {
     return "newer";
   for (const d of ["/MBOOT", "/MBOOT/APPS"]) await card.mkdir(d);
   return (await card.sync(files, SAMPLER_CARD, onFile)).length ? "copied" : "there";
+}
+
+// LOOM-8's own sounds into the card's folder, those missing or different -> how many were copied
+async function addFactory(card, url, onFile) {
+  return (await card.sync(await fetchFiles(url, "LOOM-8's sounds"), FACTORY_CARD, onFile)).length;
 }
