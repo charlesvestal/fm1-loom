@@ -8605,13 +8605,27 @@ static void play_line_fit(char *t, int midi, const uint8_t *nt, int nn, int nall
 {
     const int ft = LARGE ? FT_XS : FT_S;
     char *e = s_cat(t, midi ? "Sent " : "Held ");
-    int shown = 0, root = 0, sh;
+    int shown = 0;
     if (nn == 1) {
         note_name(nt[0], e);
         return;
     }
-    if (nn > 1 && nn == nall && (sh = chord_shape(nt, nn, &root)))
-        e = s_cat(s_cat(s_cat(e, NOTE_NAME[root]), CHORD_SHAPE[sh - 1].suf), " ");
+    if (nn > 1 && nn == nall) {
+        uint8_t cn[12];
+        int nc = 0;
+        uint16_t seen = 0;
+        char *n0 = e;
+        for (int i = 0; i < nn; i++) {
+            uint16_t bit = (uint16_t)(1u << (nt[i] % 12));
+            if (!(seen & bit)) {
+                seen |= bit;
+                cn[nc++] = nt[i];
+            }
+        }
+        e = chord_name(cn, nc, e);
+        if (e > n0 && e[-1] == ' ')
+            e--;
+    }
     for (int i = 0; i < nn; i++) {
         char *mark = e, *more;
         if (shown)
