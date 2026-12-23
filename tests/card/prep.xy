@@ -1,0 +1,44 @@
+# a project opened whose slices are of a long file (with the FM-1's costs, tests/card/run.sh): its slice starts are
+# written into the flash again, the header says PREPARING SAMPLES until they are, and they are there within 6 s
+sd build/gen/card.img
+cardin
+listen
+wait 300
+projnew
+wait 8000
+param 5 0 7
+param 5 1 17
+param 5 2 3
+param 5 3 64
+param 5 4 127
+spin ALGO 4
+wait 200
+expect trk 5
+press EDIT
+wait 100
+release EDIT
+wait 200
+spin K1 300
+wait 2000
+spin K1 -1
+# (its packed copy and copies at lower rates made, once for each file)
+wait 60000
+wait 6000
+expect cardval 5 1 pad
+expect cardcuts t5 20+
+projsave 1
+wait 1500
+projnew
+wait 1500
+projsave 2
+wait 3000
+projload 1
+wait 100
+expect cardcuts t5 0
+wait 1500
+said PREPARING SAMPLES
+shot card_preparing.png
+wait 4500
+expect cardcuts t5 20+
+wait 1500
+shot card_prepared.png

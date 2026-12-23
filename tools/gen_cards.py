@@ -811,6 +811,7 @@ STRS_CARD = [
     ('S_OF', ' of '),
     ('S_PLAYING_2', ', playing'),
     ('S_PREPARING', 'preparing '),
+    ('S_PREPARING_SAMPLES', 'PREPARING SAMPLES'),
     ('S_PUT_SFZ_FILES_IN_SAMPLES_ON_THE_CARD', 'put .sfz files in /samples on the card'),
     ('S_PUT_THE_M_CARD_IN', 'put the m-card in'),
     ('S_PUT_WAVS_IN_SAMPLES_ON_THE_CARD', 'put WAVs in /samples on the card'),

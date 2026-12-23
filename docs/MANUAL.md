@@ -1353,6 +1353,8 @@ Put the card or the drive in your computer, open [the card samples page](https:/
 
 You can also copy WAV files to the card's `samples` folder yourself. Files at 88.2 or 96 kHz won't load. A long one shows "preparing" the first time, while LOOM-8 packs it.
 
+When you open a project that slices long samples, the top of the screen shows PREPARING SAMPLES for a few seconds. You can press **PLAY** right away, but the first slices may start late until the message clears.
+
 To choose a sample, press **SEL**, choose the sample row and press **SEL** again for the card's folders. LOOM-8 plays each file as you stop on it, and loads it when you press **SEL**. To change when you hear them, set AUDITION in [the settings](#settings), under PLAYING.
 
 Loops from the card play at their own speed. They don't follow the tempo.

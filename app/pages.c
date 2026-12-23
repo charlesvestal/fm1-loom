@@ -1419,7 +1419,7 @@ static int tp_page_param(int p, int k, int trk)
 }
 
 /* a pen for smooth curves: pen_to draws an anti-aliased line from the last point (pen_up lifts it) */
-/* bands taller than the canvas (app.h APP_CANVAS_PX: 60 rows) draw in strips: the band's rows r0 .. r0 + CV_ROWS - 1, the
+/* bands taller than the canvas (app.h APP_CANVAS_PX: 40 rows) draw in strips: the band's rows r0 .. r0 + CV_ROWS - 1, the
  * drawing as it would be on the whole band (cv_oy: the offset; cv_y0, cv_y1: the strip's rows), sent to its own rows */
 #define CV_ROWS ((int32_t)(APP_CANVAS_PX / 240u))
 static void strip_begin(int32_t band_h, int32_t r0, uint16_t bg)

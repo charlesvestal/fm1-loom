@@ -780,8 +780,8 @@ void app_splash(void)
     const theme_t *t = &THEMES[THEME_BW];
     res_load();
     lcd_fill(0, 0, 240, 240, t->bg);
-    cv_begin(240, 96, t->bg);
-    {
+    for (int32_t r0 = 0; r0 < 96; r0 += CV_ROWS) {   /* (taller than the canvas: in strips) */
+        strip_begin(96, r0, t->bg);
 #if LOOM_CARD
         const char *nm = "LOOM-8 SD";                /* (the card build's name: LOOM-8 SD) */
 #else
@@ -793,8 +793,8 @@ void app_splash(void)
             for (int j = 0; j < 12; j++)
                 cv_rect(56 + i * 16, 44 + j * 3, 8, (i + j) & 1 ? 3 : 2, (i + j) & 1 ? t->ink[i] : t->panel2);
         text_c_b(120, 76, &FONT_S, S_A_POCKET_GROOVEBOX, t->dim);
+        cv_blit(0, (uint32_t)(76 + r0));
     }
-    cv_blit(0, 76);
 }
 
 #if LOOM_CARD
@@ -811,15 +811,15 @@ void app_card_scanning(uint32_t files, int sorting)
     if (!last || now - last > 2000u)                /* (a scan begun: the screen cleared once) */
         lcd_fill(0, 0, 240, 240, t->bg);
     last = now;
-    cv_begin(240, 64, t->bg);
-    {
+    for (int32_t r0 = 0; r0 < 64; r0 += CV_ROWS) {   /* (taller than the canvas: in strips) */
         int32_t w;
+        strip_begin(64, r0, t->bg);
         text_c_b(120, 4, &FONT_B, S_READING_THE_CARD, t->text);
         s_cat(num_s(files, bpe_cat(b, sorting ? S_SORTING : S_EMPTY_5)), files == 1 ? " file" : " files");
         w = text_w(&FONT_S, b);
         cv_text((240 - w) / 2, 34, &FONT_S, b, t->dim);
+        cv_blit(0, (uint32_t)(88 + r0));
     }
-    cv_blit(0, 88);
     ui_redraw();                                    /* (the page whole again once the scan ends) */
 }
 #endif

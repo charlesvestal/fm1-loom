@@ -6043,6 +6043,35 @@ static void after_load(void)
     ui.chordmode = 0;
     ui.bar = 0;
 }
+#if LOOM_CARD
+/* a project just opened (or the FM-1 started) whose slice starts are not in the flash yet: the header says so until they
+ * are. PLAY works meanwhile, but a slice's first hits then start late, from the card (fm1-base cstore.c cse_tick) */
+static uint8_t prep_on = 1;                      /* (1 just opened, 2 followed since) */
+static void prep_tick(void)
+{
+    const uint32_t now = plat_ms();
+    const int shown = now < ui.msg_until, ours = shown && bpe_has_prefix(ui.msg[0], S_PREPARING_SAMPLES);
+    static uint32_t busy_t;                      /* (when some were last to come: a file just loaded has its slice starts
+                                                  * looked at up to 250 ms later) */
+    if (!prep_on)
+        return;
+    if (cse_slices_due() || cse_loading(-1) || prep_on == 1) {
+        busy_t = now;
+        prep_on = 2;
+    }
+    if (shown && !ours)                          /* (the message before it, "LOADED slot 7", its time first) */
+        return;
+    if (playing() || now - busy_t > 600u) {
+        prep_on = 0;
+        if (ours)
+            ui.msg_until = now;
+    } else if (ours) {
+        if (ui.msg_until - now < 300u)
+            ui.msg_until = now + 1300u;              /* (not every pass: the header is drawn again at each change) */
+    } else if (cse_slices_due())
+        say_b(S_PREPARING_SAMPLES);
+}
+#endif
 static void do_load_proj(void)
 {
     int slot = ui.ask_arg % NPROJ;
@@ -6066,6 +6095,7 @@ static void do_load_proj(void)
     after_load();
 #if LOOM_CARD
     lcard_project(slot);                          /* (its card samples' starts into the flash, the others' freed) */
+    prep_on = 1;
 #endif
     ui.dirty = 0;
 }
@@ -8062,6 +8092,9 @@ void ui_frame(void)
     input();
 #if FM1B_MAPPS
     sampler_take();
+#endif
+#if LOOM_CARD
+    prep_tick();
 #endif
     hear_tick();
     kit_tick();
