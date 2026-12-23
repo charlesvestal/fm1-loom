@@ -13,7 +13,9 @@ case $0 in */*) cd -- "${0%/*}";; esac      # (the repository: this script's fol
 # are kept once (--icf=safe: never one whose address is taken, -faddrsig's tables). 3.7 KB of flash (2026-12-04)
 # the machine outliner (-mllvm -enable-machine-outliner): runs of instructions repeated by cold/main-loop code kept
 # once across unity.o and o2/*.o (tools/size_fns.py marks ISR-reachable, RAM, and hot -O2 DSP functions nooutline)
-: "${FM1B_OPEN_LDFLAGS=-O2 --icf=safe}" "${FM1B_OPEN_CFLAGS=-faddrsig -mllvm -enable-machine-outliner}"
+# FM_COPEX: sines, exp, log and square roots by the CPU's copex instruction (base/include/fastmath.h): 10 KB of flash,
+# 800 B of RAM and 1 point of load less (2026-12-22, the SD build)
+: "${FM1B_OPEN_LDFLAGS=-O2 --icf=safe}" "${FM1B_OPEN_CFLAGS=-faddrsig -mllvm -enable-machine-outliner -DFM_COPEX=1}"
 export JIELI_TOOLCHAIN AC79_SDK FM1B_OPEN_LDFLAGS FM1B_OPEN_CFLAGS
 PY="${PYTHON:-python3}"
 # a release leaves the diagnostics out (app/diag.h LOOM_DIAG; tools/gen_build.py), DEVTEST keeps them

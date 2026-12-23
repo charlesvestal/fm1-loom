@@ -325,12 +325,20 @@ static void reso_set(dvoice_t *v, float hz, float bw)
  * under -60 dB, a third of fm_sin_pi's cost: these are drums */
 static inline float sin_t(float ph)
 {
+#if FM_CX
+    return fm_sin_turns(ph);
+#else
     float x = ph + ph, y = 4.0f * x * (1.0f - fm_fabsf(x));
     return y + 0.225f * (y * fm_fabsf(y) - y);
+#endif
 }
 static inline float sin_t_any(float ph)                        /* any phase in turns */
 {
+#if FM_CX
+    return fm_sin_turns(ph);
+#else
     return sin_t(ph - fm_floorf(ph + 0.5f));
+#endif
 }
 /* a cubic soft clip: x (1.5 - 0.5 x^2) inside +-1, flat outside */
 static inline float clip3(float y)

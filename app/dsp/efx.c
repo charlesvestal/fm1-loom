@@ -117,8 +117,12 @@ static inline float sat_c(float x)               /* a soft saturation (tanh-like
 }
 static inline float sin_q(float ph)              /* a quick sine of a phase in turns (any), within 0.1 %: the folder's */
 {
+#if FM_CX
+    return fm_sin_turns(ph);
+#else
     float x = ph - fm_floorf(ph + 0.5f), y = 8.0f * x - 16.0f * x * fm_fabsf(x);
     return y + 0.225f * (y * fm_fabsf(y) - y);
+#endif
 }
 static __attribute__((noinline)) float ch_exp(float x) { return fm_expf(x); }
 static float ch_lp_hz(float t) { return 400.0f * in_exp2(t * 5.64385619f); }      /* tone 0..1: 400 Hz .. 20 kHz */

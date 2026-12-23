@@ -661,6 +661,9 @@ static void rayon_prep(voice_t *v)
  * which rayon calls two or three times a sample */
 static inline float sin_q7(float ph)
 {
+#if FM_CX
+    return fm_sin_turns(ph);
+#else
     float x = ph - fm_floorf(ph + 0.5f), x2;
     if (x > 0.25f)
         x = 0.5f - x;
@@ -668,6 +671,7 @@ static inline float sin_q7(float ph)
         x = -0.5f - x;
     x2 = x * x;
     return x * (((-7.099341583e+01f * x2 + 8.134076691e+01f) * x2 - 4.133714294e+01f) * x2 + 6.283164024e+00f);
+#endif
 }
 /* rayon with its ops 3 and 4 (the Ops page; rayon_run's pair, the tine after it as there) */
 static __attribute__((noinline)) void rayon_ops(voice_t *v, float *xl, int m)
