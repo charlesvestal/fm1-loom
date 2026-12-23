@@ -57,7 +57,7 @@ def x(n): return [int(12000 * math.sin(i * 0.11) * (1 + (i >> 14 & 3)) / 4) for 
 open('build/gen/cuts_sizes.bin', 'wb').write(s.user_bank([('n100', x(100), 53, None, 1, 22050), ('n200', x(200), 53, None, 1, 22050),
     ('n300', x(300), 60, None, 1, 22050), ('sea sunrises', x(240000), 60, None, 4, 4000, 0, [k * 5900 + (k & 1) * 700 for k in range(11)])]))"
 # the units' own tests, written beside them (their WAVs in build/host/)
-for t in cuts live synth braids drumline fx seq record miditime factory slew mixmute res sfz; do   # (cstream: fm1-base's cards-stream since 2026-12-07)
+for t in cuts live synth braids drumline fx seq chords record miditime factory slew mixmute res sfz; do   # (cstream: fm1-base's cards-stream since 2026-12-07)
     run "$t" sh "tests/host/${t}_test.sh"
 done
 # a track's slice points edited while two threads render them, under sanitizers
@@ -97,6 +97,7 @@ fi
 run host-build sh build.sh --host
 run core2-handoff "$PY" tests/host/c2_test.py $B/host/loom_host
 run lookahead sh tests/host/lookahead_test.sh    # (needs the simulator just built)
+run chordhead-speak sh tests/host/chordhead_speak.sh
 
 # a bank image larger than the bank's windows is refused by the simulator's loader (as the tool and the FM-1 refuse it)
 run bank-too-big sh -c "mkdir -p $OUT/big && head -c 221185 /dev/zero > $OUT/big.bin && \

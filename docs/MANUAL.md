@@ -906,7 +906,7 @@ Strum plays a chord from one key. In C major, the white keys give you the chords
 1 key    C4 E4 G4  | D4 F4 A4  | E4 G4 B4  | F3 A3 C4  | G3 B3 D4  | A3 C4 E4  | B3 D4 F4
 ```
 
-ROLL spreads the notes out, and PATTERN sets which way they go. To choose the chord, turn **KNOB 4**. The first shapes (triad, 7th, 9th, sus2 and sus4) stay in the key. The rest, such as maj, m7 and dim, are the same on every key. At "held", it uses the last chord you held on the keys, up to eight notes. At "cond", the last one, every key plays the conductor's chord of the moment, starting from the key you press. A step with one note plays the chord too.
+ROLL spreads the notes out, and PATTERN sets which way they go. To choose the chord, turn **KNOB 4**. The first shapes (triad, 7th, 9th, sus2 and sus4) stay in the key. The rest, such as maj, m7 and dim, are the same on every key. At "held", it uses the last chord you held on the keys, up to eight notes. The knob names that chord when it can, the same name as the heading: Cdim7 reads "dim7", not a note count. At "cond", the last one, every key plays the conductor's chord of the moment, starting from the key you press. A step with one note plays the chord too.
 
 ### Hold
 
@@ -928,7 +928,7 @@ To choose its notes, go to Steps, hold a step and press **SEQ**. The keys then s
 
 The conductor holds the song's key and the chord of the moment, and the other tracks move to fit. You can write one bass line and one chord, and hear them follow a whole progression.
 
-Turn **ALGORITHM** past T8 to COND and press **EDIT**. Set the key with **KNOB 1** and the scale with **KNOB 2**. Play a chord on the keys, and every track that follows moves to it.
+Turn **ALGORITHM** past T8 to COND and press **EDIT**. Set the key with **KNOB 1** and the scale with **KNOB 2**. Play a chord on the keys, and every track that follows moves to it. The headline names that chord, with the key beside it, unless it is the key's own triad: C minor in C major reads "Cm" and "in C major". The key's own triad shows as the key and scale alone.
 
 ### Write a progression
 

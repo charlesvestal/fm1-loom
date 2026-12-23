@@ -7465,6 +7465,29 @@ static void sp_page(void)
             sp_cat(any++ ? ", " : ": ");
             sp_knob(&k[i]);
         }
+    if (sel_trk() == AUX_BRAIN) {                    /* (as draw_brain: a named chord, else the key and scale, then the tones) */
+        uint8_t nt[SN];
+        int n = 0, root = 0, sh, i, key = seq.brain_key % 12, sc = seq.brain_scale % NBS;
+        uint32_t chord = seq.brain_chord;
+        for (i = 0; i < SN; i++)
+            if (chord >> (8 * i) & 0xFFu)
+                nt[n++] = (uint8_t)(chord >> (8 * i));
+        sh = brain_headline_shape(nt, n, &root);
+        sp_cat(". ");
+        if (sh) {
+            char nm[16];
+            s_cat(s_cat(nm, NOTE_NAME[root]), CHORD_SHAPE[sh - 1].suf);
+            sp_cat(nm);
+            sp_cat(" in ");
+        }
+        sp_cat(NOTE_NAME[key]);
+        sp_cat(" ");
+        sp_cat(BS_NAME[sc]);
+        for (i = 0; i < n; i++) {
+            sp_cat(i ? " " : ", ");
+            sp_cat(NOTE_NAME[nt[i] % 12]);
+        }
+    }
 }
 static void sp_state(void)
 {

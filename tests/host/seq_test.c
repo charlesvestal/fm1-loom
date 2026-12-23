@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "seq.h"
+#include "chords.h"
 #include "fx.h"                      /* (MS_DFILT: a MOD lane on the master's drums filter) */
 
 enum { E_ON, E_OFF, E_DRUM, E_LOCK, E_BEND, E_PUNCH, E_MIDI, E_STEP, E_SCENE, E_METRO, E_PAN, E_DOFF, E_GHOST };
@@ -1984,6 +1985,75 @@ static void t_maestro(void)
     seq_key(&S, 0, 65, 1, 90);
     run(10);
     CHECK(count(E_OFF, 0) == 3);
+    printf("ok %s\n", cur);
+}
+
+static void t_strum_shapes(void)      /* every saved TP_P3 shape still plays the same pitches from C and D */
+{
+    static const uint8_t CFIX[13][5] = {
+        {60, 64, 67}, {60, 63, 67}, {60, 67}, {60, 64, 67, 69}, {60, 63, 67, 69}, {60, 64, 67, 70},
+        {60, 64, 67, 71}, {60, 63, 67, 70}, {60, 63, 66}, {60, 64, 68}, {60, 64, 67, 70, 74},
+        {60, 63, 67, 70, 74}, {60, 64, 67, 74}};
+    static const int CN[13] = {3, 3, 2, 4, 4, 4, 4, 4, 3, 3, 5, 5, 4};
+    static const uint8_t CSCALE[5][5] = {{60, 64, 67}, {60, 64, 67, 71}, {60, 64, 67, 71, 74}, {60, 62, 67}, {60, 65, 67}};
+    static const int CSN[5] = {3, 4, 5, 3, 3};
+    int sh, i;
+    cur = "strum_shapes";
+    CHECK(CH_HELD == 0 && CH_FIXED == 6 && CH_COND == 19 && NCHORD == 20);
+    reset();
+    par[0][TP_PLAYER] = PL_STRUM;
+    par[0][TP_P1] = 0;
+    S.brain_key = 0;
+    S.brain_scale = BS_MAJOR;
+    for (sh = CH_TRIAD; sh < CH_FIXED; sh++) {
+        nev = 0;
+        par[0][TP_P3] = (uint8_t)sh;
+        seq_key(&S, 0, 60, 1, 90);
+        run(10);
+        CHECK(count(E_ON, 0) == CSN[sh - CH_TRIAD]);
+        for (i = 0; i < CSN[sh - CH_TRIAD]; i++)
+            CHECK(on_n(i)->a == CSCALE[sh - CH_TRIAD][i]);
+        seq_key(&S, 0, 60, 0, 0);
+        run(10);
+    }
+    for (sh = 0; sh < 13; sh++) {
+        nev = 0;
+        par[0][TP_P3] = (uint8_t)(CH_FIXED + sh);
+        seq_key(&S, 0, 60, 1, 90);
+        run(10);
+        CHECK(count(E_ON, 0) == CN[sh]);
+        for (i = 0; i < CN[sh]; i++)
+            CHECK(on_n(i)->a == CFIX[sh][i]);
+        seq_key(&S, 0, 60, 0, 0);
+        run(10);
+        nev = 0;                                  /* the same shape a fifth up: every pitch +7, clamped */
+        seq_key(&S, 0, 67, 1, 90);
+        run(10);
+        CHECK(count(E_ON, 0) == CN[sh]);
+        for (i = 0; i < CN[sh]; i++)
+            CHECK(on_n(i)->a == CFIX[sh][i] + 7);
+        seq_key(&S, 0, 67, 0, 0);
+        run(10);
+    }
+    /* cond with no chord yet: the scale triad; a held Cdim7 still plays those four notes */
+    nev = 0;
+    par[0][TP_P3] = CH_COND;
+    seq_key(&S, 0, 60, 1, 90);
+    run(10);
+    CHECK(count(E_ON, 0) == 3 && on_n(0)->a == 60 && on_n(1)->a == 64 && on_n(2)->a == 67);
+    seq_key(&S, 0, 60, 0, 0);
+    run(10);
+    par[0][TP_P3] = CH_HELD;
+    {
+        static const uint8_t DIM7[4] = {60, 63, 66, 69};
+        seq_maestro_record(&S, 0, DIM7, 4);
+    }
+    nev = 0;
+    seq_key(&S, 0, 60, 1, 90);
+    run(10);
+    CHECK(count(E_ON, 0) == 4 && on_n(0)->a == 60 && on_n(1)->a == 63 && on_n(2)->a == 66 && on_n(3)->a == 69);
+    seq_key(&S, 0, 60, 0, 0);
+    run(10);
     printf("ok %s\n", cur);
 }
 
@@ -5415,6 +5485,7 @@ int main(void)
     t_arp_roll();
     t_arp_grid();
     t_maestro();
+    t_strum_shapes();
     t_player_switch();
     t_step_players();
     t_hold_player();

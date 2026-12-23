@@ -707,6 +707,7 @@ static char *upcase(char *s)
 }
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 #include "seq/chords.h"
+static const char *chord_shape_name(const uint8_t *notes, int n);
 #include "bt.c"                                      /* Bluetooth audio and MIDI devices: their state, their words */
 static char *note_name(int n, char *b)               /* "C4" (60), "Eb3" */
 {
@@ -5678,41 +5679,36 @@ static int step_on(const step_t *st, int trk)       /* the cell is "on" for the 
  * a note whose intervals to the others match a shape (the lowest tried first: C E G A is C6, A C E G Am7). A cell
  * names it in full when that fits ("C", "Am", "G7", "Dm7", "Bdim7"), else by the short form ("CM7", "C+", "Co",
  * "Ds2"): draw_steps; the chord editor and the strum player name it in full (chord_name) */
-static const struct { uint16_t mask; const char *suf, *sh; } CHORD_SHAPE[] = {
-    {0x091, "", ""}, {0x089, "m", "m"}, {0x491, "7", "7"}, {0x891, "maj7", "M7"}, {0x489, "m7", "m7"},
-    {0x049, "dim", "o"}, {0x111, "aug", "+"}, {0x085, "sus2", "s2"}, {0x0A1, "sus4", "s4"},
-    {0x249, "dim7", "o7"}, {0x449, "m7b5", "m7b5"}, {0x291, "6", "6"}, {0x289, "m6", "m6"}, {0x095, "add9", "add9"},
-    {0x08D, "madd9", "madd9"}, {0x4A1, "7sus4", "7s4"}, {0x889, "mMaj7", "mM7"}};
+static const struct { const char *suf, *sh; } CHORD_SHAPE[] = {
+    {"", ""}, {"m", "m"}, {"7", "7"}, {"maj7", "M7"}, {"m7", "m7"}, {"dim", "o"}, {"aug", "+"}, {"sus2", "s2"},
+    {"sus4", "s4"}, {"dim7", "o7"}, {"m7b5", "m7b5"}, {"6", "6"}, {"m6", "m6"}, {"add9", "add9"}, {"madd9", "madd9"},
+    {"7sus4", "7s4"}, {"mMaj7", "mM7"}, {"5", "5"}, {"9", "9"}, {"m9", "m9"}};
 static int chord_shape(const uint8_t *notes, int n, int *root)
 {
-    uint16_t pcs = 0;
-    int lo = 0;
-    if (n < 3)
+    int sh;
+    if (n < 3)                                       /* C and G stay two pitches: "C5" would read as a note */
         return 0;
-    for (int i = 0; i < n; i++) {
-        pcs |= (uint16_t)(1u << (notes[i] % 12));
-        if (notes[i] < notes[lo])
-            lo = i;
-    }
-    for (int pass = 0; pass < 2; pass++)              /* the bass note as the root first, then the others */
-        for (int i = 0; i < n; i++) {
-            int r = notes[pass ? i : lo] % 12;
-            uint16_t rot = (uint16_t)(((pcs >> r) | (pcs << (12 - r))) & 0xFFFu);
-            for (uint32_t k = 0; k < sizeof CHORD_SHAPE / sizeof CHORD_SHAPE[0]; k++)
-                if (rot == CHORD_SHAPE[k].mask) {
-                    *root = r;
-                    return (int)k + 1;
-                }
-            if (!pass)
-                break;
-        }
-    return 0;
+    sh = chord_find(notes, n, root);
+    return sh > 17 ? 0 : sh;                         /* 5 / 9 / m9: held Strum names them, the cells do not */
+}
+/* a held chord's knob name ("m9", "dim7"): the same shapes, quality alone; 0 none */
+static const char *chord_shape_name(const uint8_t *notes, int n)
+{
+    int root = 0, sh = chord_find(notes, n, &root);
+    return !sh ? 0 : sh == 1 ? "maj" : CHORD_SHAPE[sh - 1].suf;
 }
 /* a chord's name ("Cm7", "Bdim7") after "chord: " and before its notes, or nothing when its notes make no shape */
 static char *chord_name(const uint8_t *notes, int n, char *e)
 {
     int root = 0, sh = chord_shape(notes, n, &root);
     return sh ? s_cat2(s_cat(e, NOTE_NAME[root]), CHORD_SHAPE[sh - 1].suf, "  ") : e;
+}
+/* COND's headline names a chord unless it is the scene's home triad. 0: that scale has no major or minor home */
+static const uint8_t HOME_SH[NBS] = {1, 2, 2, 1, 1, 2, 2, 0, 0, 0};
+static int brain_headline_shape(const uint8_t *nt, int n, int *root)
+{
+    int sh = chord_shape(nt, n, root);
+    return sh && *root == seq.brain_key % 12 && sh == HOME_SH[seq.brain_scale % NBS] ? 0 : sh;
 }
 static void cell_note(int n, char *b)               /* a note's name in a cell; the octave -1's "C#-1" too wide: "C#" */
 {
@@ -7415,16 +7411,14 @@ static void draw_brain(void)
     if (!begin_main(h))
         return;
     {                                                /* the headline: the chord when it has a name ("Am7", then
-                                                      * "in C major" smaller), else, or on the key's own triad, the
+                                                      * "in C major" smaller), else, or on the scene's home triad, the
                                                       * key and scale */
         uint8_t nt[SN];
         int n = 0, root = 0, sh;
         for (int i = 0; i < SN; i++)
             if (chord >> (8 * i) & 0xFFu)
                 nt[n++] = (uint8_t)(chord >> (8 * i));
-        sh = chord_shape(nt, n, &root);
-        if (sh <= 2 && root == key)                  /* (the key's own triad: the key alone, "C major") */
-            sh = 0;
+        sh = brain_headline_shape(nt, n, &root);
         named = sh;
         e = sh ? s_cat(s_cat(t, NOTE_NAME[root]), CHORD_SHAPE[sh - 1].suf) : t;
         if (sh) {
