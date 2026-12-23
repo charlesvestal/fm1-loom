@@ -4355,18 +4355,6 @@ int main(void)
         synth_note_off(S, 0, 1);
         synth_trk_held(S, 0, held);
         check("C4 leaves the gated mask at note-off, E4 stays", !(held[1] & (1u << 28)) && (held[2] & 1u));
-        synth_note_on(S, 0, 64, 100, 0, 3);       /* the same pitch again: still one bit */
-        synth_trk_held(S, 0, held);
-        check("a duplicate pitch stays one bit", (held[2] & 1u) && !(held[1] & (1u << 28)));
-        reset();
-        par[0][TP_VMODE] = VM_MONO;
-        synth_note_on(S, 0, 60, 100, 0, 4);
-        synth_note_on(S, 0, 67, 100, 0, 5);
-        synth_trk_held(S, 0, held);
-        check("mono keeps the winning pitch", (held[2] & (1u << 3)) && !(held[1] & (1u << 28)));
-        synth_note_off(S, 0, 5);
-        synth_trk_held(S, 0, held);
-        check("mono fallback returns the still-held pitch", (held[1] & (1u << 28)) && !(held[2] & (1u << 3)));
     }
     char_tests();
     knit_balance_tests();

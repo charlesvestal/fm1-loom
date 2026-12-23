@@ -7157,14 +7157,13 @@ static void leds(void)
         } else if (mkh >= 0) {                   /* a kit's black key held on Mix: its keys heard */
             k |= kit_held_keys(mix_keys(ui.knote[mkh] & 0x7F)) | 1u << mkh;
         } else {
-            if (play_kbd_page() && !mixk) {      /* Players: sounding pitches full, held inputs the glow */
-                const int base = KEY_BASE + ui.oct * 12;
+            if (!mixk && ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3 && trk < NTRK && !is_drum(trk)) {
+                const int base = KEY_BASE + ui.oct * 12;   /* Players: held pitches full, keys down the glow */
                 for (i = 0; i < 27; i++) {
                     const int n = base + (int)i;
-                    if (n < 128 && play_bit(n))
+                    if (n < 128 && (play_m[n >> 5] >> (n & 31) & 1u))
                         k |= 1u << i;
-                    else if ((ui.keys >> i & 1u) ||
-                             (n >= 0 && n < 128 && (seq.player[trk].phys[n >> 5] >> (n & 31) & 1u)))
+                    else if (ui.keys >> i & 1u)
                         dim |= 1u << i;
                 }
             } else
@@ -7561,14 +7560,12 @@ static void sp_main(void)
                 sp_item(&n, t == MOD_BIT ? "MOD" : TRACK_NAME[t]);
         if (!n)
             sp_cat("none");
-    } else if (play_kbd_page()) {                /* on request: the pitches held now, not every arp tick */
-        int n = 0, trk = sel_trk();
-        if (seq.mute >> trk & 1u)
-            sp_cat("mute ");
-        if (play_sent)
+    } else if (ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3 && sel_trk() < NTRK && !is_drum(sel_trk())) {
+        int n = 0;                               /* on request: the pitches held now, not every arp tick */
+        if (is_midi(sel_trk()))
             sp_cat("sent ");
-        for (int i = 0; i < 128 && n < 12; i++)
-            if (play_bit(i)) {
+        for (int i = 0; i < 128 && n < 8; i++)
+            if (play_m[i >> 5] >> (i & 31) & 1u) {
                 char b[8];
                 note_name(i, b);
                 sp_item(&n, b);

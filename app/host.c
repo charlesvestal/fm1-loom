@@ -1479,7 +1479,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
     } else if (!strcmp(what, "playleds")) {        /* screen window vs key LEDs: active keys full, others not */
         const int base = KEY_BASE + ui.oct * 12;
         int bad = 0;
-        if (proj.lights && play_kbd_page())
+        if (proj.lights && ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3 && sel_trk() < NTRK && !is_drum(sel_trk()))
             for (int i = 0; i < 27; i++) {
                 const int n = base + i, full = lit_keys >> i & 1u;
                 const int on = n >= 0 && n < 128 && (play_m[n >> 5] >> (n & 31) & 1u);

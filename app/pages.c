@@ -8589,28 +8589,17 @@ static __attribute__((noinline)) void step_chord_draw(const char *pfx, uint32_t 
     main_blit();
 }
 static uint32_t play_m[4];                           /* this frame's held pitches of the selected track */
-static uint8_t play_sent;                            /* MIDI track: the mask is what went out */
-static int play_bit(int n) { return n >= 0 && n < 128 && (play_m[n >> 5] >> (n & 31) & 1u); }
-static int play_kbd_page(void)
+static void play_notes_take(void)
 {
     int trk = sel_trk();
-    return ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3 && trk < NTRK && !is_drum(trk);
-}
-static void play_notes_take(void)                    /* once a frame: a torn read keeps the last mask */
-{
-    uint32_t a[4], b[4];
-    int trk = sel_trk();
-    play_sent = 0;
-    if (trk >= NTRK || is_drum(trk)) {
-        play_m[0] = play_m[1] = play_m[2] = play_m[3] = 0;
+    play_m[0] = play_m[1] = play_m[2] = play_m[3] = 0;
+    if (trk >= NTRK || is_drum(trk))
         return;
-    }
-    play_sent = (uint8_t)is_midi(trk);
-    engine_trk_held(trk, a);
-    engine_trk_held(trk, b);
-    if (a[0] != b[0] || a[1] != b[1] || a[2] != b[2] || a[3] != b[3])
-        return;
-    play_m[0] = a[0], play_m[1] = a[1], play_m[2] = a[2], play_m[3] = a[3];
+    if (is_midi(trk))
+        for (int i = 0; i < 4; i++)
+            play_m[i] = seq.player[trk].sent[i];
+    else
+        engine_trk_held(trk, play_m);
 }
 static void draw_players(void)
 {
@@ -8618,18 +8607,17 @@ static void draw_players(void)
     const player_t *pr = &seq.player[trk < NTRK ? trk : 0];
     uint32_t h = hash_u(hash_tag(0x9Cu), (uint32_t)trk | (uint32_t)pl << 4 | (uint32_t)pr->nheld << 8 |
                                           (uint32_t)pr->nchord << 12 | (uint32_t)pr->arp_note << 16 | (uint32_t)pr->chord[0] << 24);
-    char t[80], *e;
-    int nn = 0, lo = 128, hi = -1;
-    uint8_t nt[16];
+    char t[64], *e;
+    uint8_t nt[8];
+    int nn = 0;
     for (int i = 0; i < 16; i++)
-        h = hash_u(h, pr->held[i] | (uint32_t)(i < pr->nsounding ? pr->sounding[i] : 0) << 8);
+        h = hash_u(h, pr->held[i]);
     h = hash_bytes(h, pr->chord, SN * 2);
     for (int i = 0; i < 4; i++) {
         h = hash_u(h, pr->phys[i]);
         h = hash_u(h, play_m[i]);
     }
-    h = hash_u(h, (uint32_t)ui.oct + 8u | (uint32_t)proj.trk[trk].par[TP_P3] << 8 |   /* (strum's chord knob: its line) */
-                      (uint32_t)play_sent << 16 | (uint32_t)(seq.mute >> (trk < NTRK ? trk : 0) & 1u) << 17);
+    h = hash_u(h, (uint32_t)ui.oct + 8u | (uint32_t)proj.trk[trk].par[TP_P3] << 8);   /* (strum's chord knob: its line) */
     if (!begin_main(h))
         return;
     if (is_drum(trk)) {
@@ -8644,32 +8632,21 @@ static void draw_players(void)
                              : pl == PL_STRUM ? S_ONE_KEY_STRUMS_THE_CHORD_SEVERAL_SET_IT
                              : pl == PL_RAND ? S_PLAYS_NOTES_FROM_THE_POOL_AT_RANDOM : S_EACH_NOTE_HOLDS_UNTIL_THE_NEXT, K_DIM);
     const int dial = pl == PL_STRUM ? proj.trk[trk].par[TP_P3] : CH_HELD;   /* (KNOB 4's shape: no held chord shown) */
-    for (int n = 0; n < 128; n++)
-        if (play_bit(n)) {
-            if (nn < 16)
-                nt[nn++] = (uint8_t)n;
-            if (n < lo)
-                lo = n;
-            if (n > hi)
-                hi = n;
-        }
+    for (int n = 0; n < 128 && nn < 8; n++)
+        if (play_m[n >> 5] >> (n & 31) & 1u)
+            nt[nn++] = (uint8_t)n;
     e = bpe_cat(t, pl == PL_STRUM ? S_CHORD : S_HELD);
-    if (seq.mute >> trk & 1u)
-        e = s_cat(e, "mute  ");
-    if (nn) {                                        /* what the instrument holds now, after conductor and player */
+    if (nn) {
         if (dial > CH_HELD && dial < NCHORD)
             e = s_cat(s_cat(e, CHORD_N[dial]), "  ");
-        if (play_sent)
+        else if (is_midi(trk))
             e = s_cat(e, "sent ");
-        if (nn == 1)
-            e = note_name(nt[0], e);
-        else {
+        if (nn > 1)
             e = chord_name(nt, nn, e);
-            for (int i = 0; i < nn && i < 8; i++) {
-                if (i)
-                    e = s_cat(e, " ");
-                e = note_name(nt[i], e);
-            }
+        for (int i = 0; i < nn; i++) {
+            if (i)
+                e = s_cat(e, " ");
+            e = note_name(nt[i], e);
         }
     } else if (dial > CH_HELD && dial < NCHORD) {
         e = bpe_cat(s_cat(e, CHORD_N[dial]), dial < CH_FIXED ? S_IN_THE_SCALE_ON_ANY_KEY
@@ -8703,7 +8680,7 @@ static void draw_players(void)
             const int n = base + k;
             if (n < 128 && (pr->phys[n >> 5] >> (n & 31) & 1u))
                 m_ink |= 1u << k;
-            if (n < 128 && play_bit(n))
+            if (n < 128 && (play_m[n >> 5] >> (n & 31) & 1u))
                 m_hi |= 1u << k;
         }
         if (pl == PL_STRUM && dial == CH_HELD)
@@ -8711,13 +8688,16 @@ static void draw_players(void)
                 if ((unsigned)(pr->chord[i] - base) < 27u)
                     m_dot |= 1u << (pr->chord[i] - base);
         draw_kbd(m_hi, m_ink, m_dot, y0, wh, bh, (uint32_t)trk);
-        for (int i = 0; i < pr->nheld && i < 16; i++)    /* a held note off these keys (another octave): an arrow */
+        for (int n = 0; n < 128; n++)
+            if (play_m[n >> 5] >> (n & 31) & 1u) {
+                if (n < base)
+                    off_lo = 1;
+                else if (n >= base + 27)
+                    off_hi = 1;
+            }
+        for (int i = 0; i < pr->nheld && i < 16; i++)
             if (pr->held[i] < base || pr->held[i] >= base + 27)
                 off_lo |= pr->held[i] < base, off_hi |= pr->held[i] >= base + 27;
-        if (nn && lo < base)
-            off_lo = 1;
-        if (nn && hi >= base + 27)
-            off_hi = 1;
         if (!LARGE && off_lo)
             cv_text(2, y0 + 16, &FONT_XS, "<", trk_ink(trk));
         if (!LARGE && off_hi)
