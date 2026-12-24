@@ -2744,3 +2744,12 @@ int engine_fits(int trk, int q, int need)
 #if FM1B_SD
 void engine_trk_notes(int trk, uint32_t m[4]) { synth_trk_notes(SY, trk, m); }   /* (the multi page's keyboard) */
 #endif
+void engine_trk_held(int trk, uint32_t m[4])
+{
+    if (trk >= 0 && trk < NTRK && epar[trk][TP_ENGINE] == EG_MIDI) {
+        for (int i = 0; i < 4; i++)
+            m[i] = seq.player[trk].sent[i];
+        return;
+    }
+    synth_trk_held(SY, trk, m);
+}

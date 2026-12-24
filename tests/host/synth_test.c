@@ -4345,6 +4345,17 @@ int main(void)
                 (double)lo[1], (double)hi[1]);
         check(what, finite && lo[0] < hi[0] * 0.3f && lo[1] > hi[1] * 0.7f);   /* (T2: knit's own drift) */
     }
+    {   /* held keys stay in the mask until release; a ringing tail stays in synth_trk_notes on the card, not here */
+        uint32_t held[4];
+        reset();
+        synth_note_on(S, 0, 60, 100, 0, 1);
+        synth_note_on(S, 0, 64, 100, 0, 2);
+        synth_trk_held(S, 0, held);
+        check("held C4 and E4 are in the gated mask", (held[1] & (1u << 28)) && (held[2] & 1u));
+        synth_note_off(S, 0, 1);
+        synth_trk_held(S, 0, held);
+        check("C4 leaves the gated mask at note-off, E4 stays", !(held[1] & (1u << 28)) && (held[2] & 1u));
+    }
     char_tests();
     knit_balance_tests();
     knit_osc2_tests();

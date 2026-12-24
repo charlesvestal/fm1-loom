@@ -1,0 +1,39 @@
+# COND headline and held Strum names: C Eb G in C major, then Cdim7 on held Strum
+wait 350
+master 0
+spin ALGO 8
+expect trk 9
+tap EDIT
+key 7 down
+key 10 down
+key 14 down
+wait 350
+shot cond-cm.png
+key 7 up
+key 10 up
+key 14 up
+spin ALGO -7
+expect trk 2
+knob 2 vmode 0
+tap ARP
+turn K1 2
+turn K2 -30
+expect par2.player 2
+expect par2.p3 0
+wait 150
+key 7 down
+key 10 down
+key 13 down
+key 16 down
+wait 350
+shot held-dim7.png
+key 7 up
+key 10 up
+key 13 up
+key 16 up
+wait 350
+large 1
+wait 200
+shot held-large.png
+# heading and knob agree: Cdim7, dim7 on the knob
+expect par2.p3 0

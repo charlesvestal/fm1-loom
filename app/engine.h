@@ -126,6 +126,7 @@ extern volatile uint8_t eng_midi_hit[NTRK];              /* a note on gone out o
 extern volatile uint8_t eng_ghost[NTRK];                 /* a muted track's step that would have played: its velocity
                                                           * (the loudest since the UI took it, and set it to 0) */
 void engine_trk_notes(int trk, uint32_t m[4]);         /* the card build: the keys track trk sounds (bit n: note n) */
+void engine_trk_held(int trk, uint32_t m[4]);          /* pitches track trk still holds (MIDI tracks: notes sent) */
 extern volatile uint8_t eng_voices, eng_voices_max;      /* sounding, and the guard's cap */
 extern volatile uint16_t eng_quiet;                      /* blocks in a row the output stayed under -60 dB (to 65535) */
 extern volatile uint32_t eng_guard_count;

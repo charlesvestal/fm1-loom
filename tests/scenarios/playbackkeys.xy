@@ -1,0 +1,340 @@
+# Players shows the selected track's held pitches on the keyboard and the keys, even with Player Off
+# and hands off the device. Conductor C then Am7; T4 Jacquard, Diatonic, Strum cond, Roll 0.
+wait 350
+master 4096
+bpm 120
+spin ALGO 3
+expect trk 4
+knob 4 engine jacquard
+knob 4 vmode 0
+knob 4 player 2
+knob 4 brain 1
+knob 4 p1 0
+knob 4 p2 0
+knob 4 p3 19
+pat 4 1 16
+notes 4 1 1 16 100 60
+pat 9 1 16
+notes 9 1 1 1 100 60
+notes 9 1 5 1 100 57 60 64 67
+tap ARP
+wait 500
+expect par4.p3 19
+expect page Players
+tap PLAY
+wait 380
+expect chordon 60 64 67
+expect heldnotes 4 60 64 67
+expect playnotes 60 64 67
+expect playline Held C C4 E4 G4
+expect playleds
+expect playhi
+expect ledkey 7 2
+expect ledkey 11 2
+expect ledkey 14 2
+expect ledkey 4 0
+leds
+shot bar1.png
+wait 2000
+expect chordon 57 60 64 67
+expect heldnotes 4 57 60 64 67
+expect playnotes 57 60 64 67
+expect playleds
+expect ledkey 4 2
+expect ledkey 7 2
+expect ledkey 11 2
+expect ledkey 14 2
+leds
+shot bar2.png
+tap PLAY
+wait 500
+expect playnotes
+expect playleds
+leds
+shot stop.png
+tap SEQ
+wait 40
+
+# Player Off: a 16-step C E G; bar 2 adds A3 and G4 has released
+projnew
+wait 300
+master 4096
+bpm 120
+spin ALGO 3
+expect trk 4
+knob 4 engine jacquard
+knob 4 vmode 0
+knob 4 player 0
+knob 4 brain 1
+pat 4 1 16
+notes 4 1 1 16 100 60 64 67
+pat 9 1 16
+notes 9 1 1 1 100 60
+notes 9 1 5 1 100 57 60 64 67
+tap ARP
+wait 200
+expect page Players
+tap PLAY
+wait 380
+expect chordon 60 64 67
+expect playnotes 60 64 67
+expect playleds
+shot off_bar1.png
+wait 2000
+expect chordon 57 60 64
+expect playnotes 57 60 64
+expect playleds
+shot off_bar2.png
+tap PLAY
+wait 400
+expect playnotes
+
+# Legato, Strum cond up: G4 in both bars. Mono down: C4 then A3
+knob 4 player 2
+knob 4 vmode 2
+knob 4 p1 0
+knob 4 p2 0
+knob 4 p3 19
+pat 4 1 16
+notes 4 1 1 16 100 60
+tap PLAY
+wait 380
+expect playnotes 67
+expect heldnotes 4 67
+expect playleds
+wait 2000
+expect playnotes 67
+tap PLAY
+wait 300
+knob 4 vmode 1
+knob 4 p2 1
+tap PLAY
+wait 380
+expect playnotes 60
+expect playleds
+wait 2000
+expect playnotes 57
+tap PLAY
+wait 300
+
+# live keys, MIDI in with MIDI OUT off, MIDI-only sent mask
+knob 4 player 0
+knob 4 vmode 0
+knob 4 brain 0
+knob 4 p2 0
+play 4 60 on
+wait 40
+expect playnotes 60
+expect playleds
+expect ledkey 7 2
+play 4 60 off
+wait 40
+expect playnotes
+knob 4 chan 0
+midi 93 3C 64
+wait 40
+expect playnotes 60
+expect chordon
+expect playleds
+midi 83 3C 00
+wait 40
+expect playnotes
+knob 4 engine midi
+play 4 64 on
+wait 40
+expect playnotes 64
+expect heldnotes 4 64
+expect playleds
+shot midi.png
+play 4 64 off
+wait 40
+expect playnotes
+tap SEQ
+wait 40
+
+# C#4 snapped to C4: only C4 full; C#4 may stay as an input
+projnew
+wait 300
+spin ALGO 3
+knob 4 engine jacquard
+knob 4 player 0
+knob 4 brain 1
+param 9 34 1
+tap ARP
+wait 100
+key b3 down
+wait 50
+expect playnotes 60
+expect ledkey 7 2
+expect ledkey 8 1
+expect ledkey 6 0
+expect ledkey 9 0
+expect playleds
+shot snap.png
+key b3 up
+wait 40
+expect playnotes
+expect ledkey 7 0
+expect ledkey 8 0
+
+# offscreen C4 at octave +2: arrow, octave stays; large type
+tap OCT+
+tap OCT+
+play 4 60 on
+wait 40
+expect playnotes 60
+expect playleds
+shot offscreen.png
+play 4 60 off
+tap OCT-
+tap OCT-
+large 1
+wait 40
+play 4 60 on
+wait 40
+expect playnotes 60
+shot large.png
+play 4 60 off
+large 0
+
+# scene mute, Lights off, GLO overlay, leave Players
+pat 4 1 16
+notes 4 1 1 16 100 64
+tap PLAY
+wait 200
+expect playnotes 64
+tap PLAY
+wait 200
+scenemute 1 ...x....
+scene 1
+wait 40
+expect mute 8
+tap PLAY
+wait 200
+expect playnotes
+tap PLAY
+wait 200
+scenemute 1 ........
+scene 1
+wait 40
+play 4 60 on
+wait 40
+expect ledkey 7 2
+tap GLO
+wait 80
+tap SEL
+wait 80
+listgo SETTINGS
+wait 40
+listgo SCREEN
+wait 40
+listgo LIGHTS
+wait 40
+turn ALGO -1
+wait 40
+expect rowval LIGHTS off
+tap SEL
+wait 40
+tap ARP
+wait 80
+expect page Players
+expect playnotes 60
+expect ledkey 7 0
+leds
+tap GLO
+wait 40
+tap SEL
+wait 40
+listgo SETTINGS
+wait 40
+listgo SCREEN
+wait 40
+listgo LIGHTS
+wait 40
+turn ALGO 1
+wait 40
+expect rowval LIGHTS on
+tap SEL
+wait 40
+tap ARP
+wait 80
+expect ledkey 7 2
+play 4 60 off
+knob 4 brain 0
+play 4 63 on
+wait 60
+expect playnotes 63
+expect ledkey 10 2
+expect ledkey 8 0
+press GLO
+wait 80
+tapkey b2
+wait 260
+expect ledkey 10 1
+expect ledkey 8 2
+release GLO
+expect page Players
+wait 80
+expect ledkey 10 2
+expect ledkey 8 0
+play 4 63 off
+wait 40
+expect playnotes
+# track isolation: T3 and T4 keep their own held pitches
+knob 3 engine jacquard
+knob 3 player 0
+knob 3 brain 0
+play 4 63 on
+play 3 65 on
+wait 80
+expect heldnotes 3 65
+expect heldnotes 4 63
+expect playnotes 63
+expect playhi
+track 3
+wait 60
+expect playnotes 65
+expect playhi
+expect ledkey 12 2
+expect ledkey 10 0
+play 3 65 off
+play 4 63 off
+wait 40
+track 4
+wait 40
+expect playnotes
+tap SEQ
+wait 80
+expect page Steps
+key w4 down
+wait 40
+leds
+key w4 up
+
+# nine MIDI notes: every pitch in normal type; large type keeps whole names and the leftover count
+projnew
+wait 300
+master 4096
+spin ALGO 3
+knob 4 engine midi
+knob 4 vmode 0
+knob 4 player 0
+knob 4 brain 0
+tap ARP
+wait 200
+play 4 36 on
+play 4 40 on
+play 4 43 on
+play 4 48 on
+play 4 52 on
+play 4 55 on
+play 4 60 on
+play 4 64 on
+play 4 70 on
+wait 80
+expect playnotes 36 40 43 48 52 55 60 64 70
+expect playline Sent C7 C2 E2 G2 C3 E3 G3 C4 E4 Bb4
+large 1
+wait 80
+expect playline Sent C7 C2 E2 G2 C3 E3 G3 +3
+large 0

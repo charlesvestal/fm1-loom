@@ -4347,18 +4347,24 @@ void synth_cut(synth_t *s)
         eng_init(v);                             /* (o[]: the engine's state; a crossfade's cache free) */
     }
 }
-#if FM1B_SD
-void synth_trk_notes(const synth_t *s, int trk, uint32_t m[4])   /* (the multi page's keyboard) the keys track trk
-                                                  * sounds, held or ringing out: bit n of m for note n */
+static void synth_trk_mask(const synth_t *s, int trk, uint32_t m[4], int held)   /* held: no release tails */
 {
     m[0] = m[1] = m[2] = m[3] = 0;
     for (int i = 0; i < NVOICE; i++) {
         const voice_t *v = &s->v[i];
-        if (v->trk == trk && v_sounding(v) && v->steal_phase == 0 && v->pend_note < CHOKE_CARD && v->note < 128)
+        if (v->trk == trk && (!held || (v->held && !(v->tag & MS_REL_TAG))) && v_sounding(v) && v->steal_phase == 0
+            && v->pend_note < CHOKE_CARD && v->note < 128)
             m[v->note >> 5] |= 1u << (v->note & 31);
     }
 }
+#if FM1B_SD
+void synth_trk_notes(const synth_t *s, int trk, uint32_t m[4])   /* (the multi page's keyboard) the keys track trk
+                                                  * sounds, held or ringing out: bit n of m for note n */
+{
+    synth_trk_mask(s, trk, m, 0);
+}
 #endif
+void synth_trk_held(const synth_t *s, int trk, uint32_t m[4]) { synth_trk_mask(s, trk, m, 1); }
 #ifdef PLAT_HOST
 int synth_held_trk(const synth_t *s, int trk)    /* (the simulator's heldT) track trk's voices held: a key or a step
                                                   * down, or waiting to be once a steal ends */

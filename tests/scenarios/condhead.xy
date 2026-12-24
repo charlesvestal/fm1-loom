@@ -1,5 +1,5 @@
-# the conductor's headline: the chord when it has a name (Am7, then "in C major" smaller), the key alone on its own
-# triad; "hear" (KNOB 3, the link track) shown as "heard on T3"; large type: the name, no tones beside the link
+# the conductor's headline: the chord when it has a name (Am7, then "in C major" smaller), the key alone on the
+# scene's home triad; "hear" (KNOB 3, the link track) shown as "heard on T3"; large type: the name, no tones beside the link
 wait 300
 master 0
 spin ALGO 8

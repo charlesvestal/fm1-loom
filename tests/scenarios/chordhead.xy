@@ -1,0 +1,73 @@
+# COND headline: name any chord that is not the scene's home triad. C minor in C major, C major in C minor,
+# the matching tonic, a non-tonic, an unnamed set (pitches stay), normal and large type
+wait 350
+master 0
+spin ALGO 8
+expect trk 9
+tap EDIT
+# matching tonic: C E G in C major, the key alone
+key 7 down
+key 11 down
+key 14 down
+wait 200
+shot home.png
+key 7 up
+key 11 up
+key 14 up
+wait 80
+# C Eb G in C major: Cm, in C major, pitches C Eb G
+key 7 down
+key 10 down
+key 14 down
+wait 200
+shot cm-in-c.png
+large 1
+wait 200
+shot cm-large.png
+large 0
+wait 80
+key 7 up
+key 10 up
+key 14 up
+wait 80
+# non-tonic: A C E, Am in C major
+key 4 down
+key 7 down
+key 11 down
+wait 200
+shot am-in-c.png
+key 4 up
+key 7 up
+key 11 up
+wait 80
+# unnamed cluster: C C# D, key and scale, pitches kept
+key 7 down
+key 8 down
+key 9 down
+wait 200
+shot unnamed.png
+key 7 up
+key 8 up
+key 9 up
+wait 80
+# reverse: C E G in C minor
+turn K2 1
+expect par9.e3 1
+key 7 down
+key 11 down
+key 14 down
+wait 200
+shot c-in-cm.png
+key 7 up
+key 11 up
+key 14 up
+wait 80
+# home in C minor: C Eb G, the key alone
+key 7 down
+key 10 down
+key 14 down
+wait 200
+shot home-min.png
+key 7 up
+key 10 up
+key 14 up

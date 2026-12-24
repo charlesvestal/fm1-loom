@@ -1,0 +1,36 @@
+# remembered Strum F#9 with a doubled root: heading keeps the name and whole notes, normal and large
+wait 350
+master 0
+spin ALGO 1
+expect trk 2
+tap ARP
+knob 2 vmode 0
+turn K1 2
+turn K2 -30
+expect par2.player 2
+expect par2.p3 0
+wait 150
+key 1 down
+key 5 down
+key 8 down
+key 11 down
+key 15 down
+key 13 down
+wait 350
+shot fs9.png
+key 1 up
+key 5 up
+key 8 up
+key 11 up
+key 15 up
+key 13 up
+wait 250
+shot fs9-remembered.png
+chordline
+large 1
+wait 150
+shot fs9-large.png
+chordline
+large 0
+wait 150
+chordline

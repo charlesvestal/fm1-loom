@@ -1,0 +1,129 @@
+# Players heading line: exact chord name, whole note names, and +N remainder at normal and large type
+# T4 MIDI Strum F#add9 (MIDI 66, Roll 0)
+projnew
+wait 300
+master 4096
+spin ALGO 3
+knob 4 engine midi
+knob 4 vmode 0
+knob 4 player 2
+knob 4 brain 0
+knob 4 p1 0
+knob 4 p2 0
+knob 4 p3 18
+tap ARP
+wait 200
+play 4 66 on
+wait 120
+expect playnotes 66 70 73 80
+expect playline Sent F#add9 F#4 Bb4 C#5 Ab5
+expect playhi
+expect playleds
+large 1
+wait 120
+expect playline Sent F#add9 F#4 Bb4 C#5 +1
+expect playhi
+expect playleds
+large 0
+play 4 66 off
+wait 120
+
+# 9-note C7 on T4 MIDI
+knob 4 player 0
+wait 120
+play 4 36 on
+play 4 40 on
+play 4 43 on
+play 4 48 on
+play 4 52 on
+play 4 55 on
+play 4 60 on
+play 4 64 on
+play 4 70 on
+wait 120
+expect playnotes 36 40 43 48 52 55 60 64 70
+expect playline Sent C7 C2 E2 G2 C3 E3 G3 C4 E4 Bb4
+expect playhi
+expect playleds
+large 1
+wait 120
+expect playline Sent C7 C2 E2 G2 C3 E3 G3 +3
+expect playhi
+expect playleds
+large 0
+play 4 36 off
+play 4 40 off
+play 4 43 off
+play 4 48 off
+play 4 52 off
+play 4 55 off
+play 4 60 off
+play 4 64 off
+play 4 70 off
+wait 120
+
+# 8-note MIDI overflow on T4
+play 4 60 on
+play 4 61 on
+play 4 63 on
+play 4 66 on
+play 4 68 on
+play 4 70 on
+play 4 73 on
+play 4 75 on
+wait 120
+expect playnotes 60 61 63 66 68 70 73 75
+expect playline Sent C4 C#4 Eb4 F#4 Ab4 Bb4 +2
+expect playhi
+expect playleds
+large 1
+wait 120
+expect playline Sent C4 C#4 Eb4 F#4 Ab4 +3
+expect playhi
+expect playleds
+large 0
+play 4 60 off
+play 4 61 off
+play 4 63 off
+play 4 66 off
+play 4 68 off
+play 4 70 off
+play 4 73 off
+play 4 75 off
+wait 120
+
+# 8-note Jacquard synth overflow on T2
+spin ALGO -2
+knob 2 engine jacquard
+knob 2 vmode 0
+knob 2 player 0
+knob 2 brain 0
+wait 150
+play 2 60 on
+play 2 61 on
+play 2 63 on
+play 2 66 on
+play 2 68 on
+play 2 70 on
+play 2 73 on
+play 2 75 on
+wait 120
+expect playnotes 60 61 63 66 68 70 73 75
+expect playline Held C4 C#4 Eb4 F#4 Ab4 Bb4 +2
+expect playhi
+expect playleds
+large 1
+wait 120
+expect playline Held C4 C#4 Eb4 F#4 Ab4 +3
+expect playhi
+expect playleds
+large 0
+play 2 60 off
+play 2 61 off
+play 2 63 off
+play 2 66 off
+play 2 68 off
+play 2 70 off
+play 2 73 off
+play 2 75 off
+wait 120
