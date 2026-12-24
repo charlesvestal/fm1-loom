@@ -5384,81 +5384,16 @@ static void voice_subblock(synth_t *s, voice_t *v, int aligned)
     v->gr_step = (gr - v->grc) * (0.35f / (float)SUB);
 }
 
-/* the sample loop for one sub-block: the filter (one of six), the ramps, the outputs. Instantiated
- * for each filter type and for mono / stereo with constant arguments, so the compiler folds the
- * branches away; the generic switch is in voice_samples. chr: the filter only, its output back into
- * xl / xr for the character stage (efx_char_stage), then out_loop does the rest.
+/* one sub-block of a voice, in short passes over it: the filter (one of six: flt_channel), the character stage
+ * (efx_char_stage), then the amplitude, the pan and the sends (out_voice). Each pass's values fit the CPU's 16
+ * registers; one loop with all of them kept 17 of its 22 loads and stores a sample on the stack (2026-12-24).
  *   lp24:    a TPT state-variable low-pass (resonant) into a second, flat one: 24 dB, aggressive
  *   ladder:  four one-poles in series with the last one's output fed back through a soft clip
  *   lp12:    the one resonant TPT stage, 12 dB
  *   hp12:    its high-pass output, 12 dB
  *   bp12:    its band-pass output, scaled by 1 / Q so the peak stays at unity
  *   dynamic: the drum tracks' filter (drumline.c): on a synth voice it is a bypass */
-/* Mono fused filter + output ramp loop for one sub-block (used when !stereo && ctype == EF_OFF). */
-SY_INLINE void sample_loop(voice_t *v, const float *xl, float *l, float *r, float *s1, float *s2,
-                           int k, const int ftype)
-{
-    const cfg_t *c = &v->c;
-    const float a1 = v->a1, a2 = v->a2, a3 = v->a3, b1 = v->b1, b2 = v->b2, b3 = v->b3, kq = c->kq;
-    const float es = v->amp_step, sgs = v->sg_step, gls = v->gl_step, grs = v->gr_step;
-    const float g1 = c->g1, g2 = c->g2;
-    const float lcomp = 1.0f + b2 * 0.25f;       /* the ladder: its passband falls as the feedback rises */
-    const int sends = g1 > 0.0f || g2 > 0.0f;
-    float f0 = v->f[0], f1 = v->f[1], f2 = v->f[2], f3 = v->f[3];
-    float e = v->amp_cur, sg = v->steal_gain, glc = v->glc, grc = v->grc, pk = 0.0f;
-    int j;
-    for (j = 0; j < k; j++) {
-        float yl, ol, or_, a;
-        if (ftype == FT_LADDER) {
-            float x = xl[j] - b2 * soft3(f3);
-            f0 += b1 * (x - f0);
-            f1 += b1 * (f0 - f1);
-            f2 += b1 * (f1 - f2);
-            f3 += b1 * (f2 - f3);
-            yl = f3 * lcomp;
-        } else {
-            float t3 = xl[j] - f1, t1 = a1 * f0 + a2 * t3, t2 = f1 + a2 * f0 + a3 * t3;
-            f0 = 2.0f * t1 - f0;
-            f1 = 2.0f * t2 - f1;
-            yl = ftype == FT_HP12 ? xl[j] - kq * t1 - t2 : ftype == FT_BP12 ? kq * t1 : t2;
-            if (ftype == FT_LP24) {
-                float w3 = yl - f3, w1 = b1 * f2 + b2 * w3, w2 = f3 + b2 * f2 + b3 * w3;
-                f2 = 2.0f * w1 - f2;
-                f3 = 2.0f * w2 - f3;
-                yl = w2;
-            }
-        }
-        e += es;
-        sg += sgs;
-        glc += gls;
-        grc += grs;
-        a = e * sg;
-        ol = yl * a * glc;
-        or_ = yl * a * grc;
-        l[j] += ol;
-        r[j] += or_;
-        if (sends) {
-            float mono = (ol + or_) * 0.5f;
-            s1[j] += mono * g1;
-            s2[j] += mono * g2;
-        }
-        yl = fm_fabsf(yl);
-        if (yl > pk)
-            pk = yl;
-    }
-    v->amp_cur = e;
-    v->steal_gain = sg;
-    v->glc = glc;
-    v->grc = grc;
-    pk *= e * sg * (glc > grc ? glc : grc);   /* the meter: this block's loudest, roughly */
-    if (pk > v->peak)
-        v->peak = pk;
-    v->f[0] = fm_flush(f0); v->f[1] = fm_flush(f1); v->f[2] = fm_flush(f2); v->f[3] = fm_flush(f3);
-}
-
-/* a stereo voice's filter, one channel at a time (ch 0: f[0..3], 1: f[4..7]), its output back into x: the same
- * arithmetic as sample_loop's, with half the state live at once (a fused stereo loop held both channels' states,
- * the coefficients and the ramps, more than the FM-1's registers: it spilled) */
+/* a voice's filter, one channel at a time (ch 0: f[0..3], 1: f[4..7]; a mono voice's: 0), its output back into x */
 SY_INLINE void flt_loop(voice_t *v, float *x, int k, const int ftype, const int ch)
 {
     const float a1 = v->a1, a2 = v->a2, a3 = v->a3, b1 = v->b1, b2 = v->b2, b3 = v->b3, kq = v->c.kq;
@@ -5506,52 +5441,107 @@ static __attribute__((noinline)) void flt_channel(voice_t *v, float *x, int k, i
     }
 }
 
-/* after the character stage: the ramps and the outputs (sample_loop's second half) */
-SY_INLINE void out_loop(voice_t *v, const float *xl, const float *xr, float *l, float *r, float *s1, float *s2,
-                        int k, const int stereo)
+/* the passes after the character stage, x a channel's sub-block in place (LLVM's own unrolling left out: by 4) */
+#ifdef __clang__
+#define UNROLL4 _Pragma("clang loop unroll_count(4)")
+#else
+#define UNROLL4
+#endif
+/* the amplitude: x times the envelope, the steal's fade and the stereo gain; returns x's peak before it */
+SY_INLINE float amp_pass(const voice_t *v, float *x, int k, const float wide)
 {
-    const cfg_t *c = &v->c;
-    const float es = v->amp_step, sgs = v->sg_step, gls = v->gl_step, grs = v->gr_step;
-    const float g1 = c->g1, g2 = c->g2, wide = stereo ? 1.41421356f : 1.0f;
-    const int sends = g1 > 0.0f || g2 > 0.0f;
-    float e = v->amp_cur, sg = v->steal_gain, glc = v->glc, grc = v->grc, pk = 0.0f;
+    const float es = v->amp_step, sgs = v->sg_step;
+    float e = v->amp_cur, sg = v->steal_gain, pk = 0.0f;
     int j;
-    for (j = 0; j < k; j++) {
-        float yl = xl[j], yr = stereo ? xr[j] : yl, ol, or_, a;
-        e += es;
-        sg += sgs;
-        glc += gls;
-        grc += grs;
-        a = e * sg * wide;
-        ol = yl * a * glc;
-        or_ = yr * a * grc;
-        l[j] += ol;
-        r[j] += or_;
-        if (sends) {
-            float mono = (ol + or_) * 0.5f;
-            s1[j] += mono * g1;
-            s2[j] += mono * g2;
+    if (sg == 1.0f && sgs == 0.0f) {             /* (no steal under way: x 1.0) */
+        UNROLL4
+        for (j = 0; j < k; j++) {
+            const float y = x[j], a = fm_fabsf(y);
+            e += es;
+            x[j] = y * (e * wide);
+            if (a > pk)
+                pk = a;
         }
-        yl = fm_fabsf(yl);
-        if (yl > pk)
-            pk = yl;
+    } else {
+        for (j = 0; j < k; j++) {
+            const float y = x[j], a = fm_fabsf(y);
+            e += es;
+            sg += sgs;
+            x[j] = y * (e * sg * wide);
+            if (a > pk)
+                pk = a;
+        }
     }
-    v->amp_cur = e;
-    v->steal_gain = sg;
-    v->glc = glc;
-    v->grc = grc;
-    pk *= e * sg * wide * (glc > grc ? glc : grc);
+    return pk;
+}
+static __attribute__((noinline)) void send_pass(float *s, const float *x, float g, int k)
+{
+    int j;
+    UNROLL4
+    for (j = 0; j < k; j++)
+        s[j] += x[j] * g;
+}
+/* the outputs of a sub-block: xl (and xr when stereo) through the amplitude, the pan's gains and the sends, added to
+ * the buses. xl and xr are used up. A send at 0 adds only zeros: left out (v_quiet says why that is exact) */
+static __attribute__((noinline)) void out_voice(voice_t *v, float *xl, float *xr, float *l, float *r, float *s1,
+                                                float *s2, int k)
+{
+    const int stereo = v->c.stereo;
+    const float g1 = v->c.g1, g2 = v->c.g2, gls = v->gl_step, grs = v->gr_step;
+    const int sends = g1 > 0.0f || g2 > 0.0f;
+    float glc = v->glc, grc = v->grc, pk;
+    int j;
+    if (stereo) {
+        pk = amp_pass(v, xl, k, 1.41421356f);
+        (void)amp_pass(v, xr, k, 1.41421356f);
+    } else {
+        pk = amp_pass(v, xl, k, 1.0f);
+    }
+    if (!stereo && glc == grc && gls == grs) {   /* the middle: both sides the same, and the sends' mean of them too */
+        UNROLL4
+        for (j = 0; j < k; j++) {
+            float o;
+            glc += gls;
+            o = xl[j] * glc;
+            l[j] += o;
+            r[j] += o;
+            xl[j] = o;
+        }
+        grc = glc;
+    } else {
+        const float *xb = stereo ? xr : xl;
+        for (j = 0; j < k; j++) {
+            float ol, or_;
+            glc += gls;
+            grc += grs;
+            ol = xl[j] * glc;
+            or_ = xb[j] * grc;
+            l[j] += ol;
+            r[j] += or_;
+            xl[j] = (ol + or_) * 0.5f;
+        }
+    }
+    if (sends) {
+        if (g1 != 0.0f)
+            send_pass(s1, xl, g1, k);
+        if (g2 != 0.0f)
+            send_pass(s2, xl, g2, k);
+    }
+    {   /* the ramps on: added a step at a time, as the passes did */
+        const float es = v->amp_step, sgs = v->sg_step;
+        float e = v->amp_cur, sg = v->steal_gain;
+        for (j = 0; j < k; j++) {
+            e += es;
+            sg += sgs;
+        }
+        v->amp_cur = e;
+        v->steal_gain = sg;
+        v->glc = glc;
+        v->grc = grc;
+        pk *= e * sg * (stereo ? 1.41421356f : 1.0f) * (glc > grc ? glc : grc);   /* the meter: this block's loudest, roughly */
+    }
     if (pk > v->peak)
         v->peak = pk;
-}
-static void out_mono(voice_t *v, const float *xl, float *l, float *r, float *s1, float *s2, int k)
-{
-    out_loop(v, xl, xl, l, r, s1, s2, k, 0);
-}
-static void out_stereo(voice_t *v, const float *xl, const float *xr, float *l, float *r, float *s1, float *s2,
-                       int k)
-{
-    out_loop(v, xl, xr, l, r, s1, s2, k, 1);
 }
 
 /* m samples (inside a chunk) of one voice into the buffers */
@@ -5648,32 +5638,17 @@ static void voice_samples(synth_t *s, voice_t *v, float *l, float *r, float *s1,
             if (v->c.stereo)
                 low_cut(v->c.hpk, v->hp + 2, xr, k);
         }
-#define SL(ft) sample_loop(v, xl, l + i, r + i, s1 + i, s2 + i, k, ft)
-        if (v->c.stereo) {                       /* the filter a channel at a time, the character, the outputs */
+        if (v->c.ftype != FT_DYNAMIC && (unsigned)v->c.ftype < NFT) {
             flt_channel(v, xl, k, 0);
-            flt_channel(v, xr, k, 1);
-            if (v->c.ctype != EF_OFF)
-                efx_char_stage(v->c.cx, v->cz, v->c.ctype, v->c.stereo, xl, xr, k);
-            out_stereo(v, xl, xr, l + i, r + i, s1 + i, s2 + i, k);
-        } else if (v->c.ctype == EF_OFF) {
-            switch (v->c.ftype) {
-            case FT_LP24: SL(FT_LP24); break;
-            case FT_LADDER: SL(FT_LADDER); break;
-            case FT_LP12: SL(FT_LP12); break;
-            case FT_HP12: SL(FT_HP12); break;
-            case FT_BP12: SL(FT_BP12); break;
-            default:
-                for (int q = 0; q < 4; q++)
-                    v->f[q] = fm_flush(v->f[q]);
-                out_mono(v, xl, l + i, r + i, s1 + i, s2 + i, k);
-                break;
-            }
-        } else {                                 /* the filter (same arithmetic as flt_channel), character, outputs */
-            flt_channel(v, xl, k, 0);
-            efx_char_stage(v->c.cx, v->cz, v->c.ctype, v->c.stereo, xl, xr, k);
-            out_mono(v, xl, l + i, r + i, s1 + i, s2 + i, k);
+            if (v->c.stereo)
+                flt_channel(v, xr, k, 1);
+        } else if (!v->c.stereo && v->c.ctype == EF_OFF) {
+            for (int q = 0; q < 4; q++)
+                v->f[q] = fm_flush(v->f[q]);
         }
-#undef SL
+        if (v->c.ctype != EF_OFF)
+            efx_char_stage(v->c.cx, v->cz, v->c.ctype, v->c.stereo, xl, xr, k);
+        out_voice(v, xl, xr, l + i, r + i, s1 + i, s2 + i, k);
         i += k;
         v->pos = (uint16_t)(v->pos + k);
     }
