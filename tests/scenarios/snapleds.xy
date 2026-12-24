@@ -1,0 +1,61 @@
+# Snapped pitch key LEDs on EDIT and Steps (free play), plus snap off
+projnew
+wait 300
+track 2
+knob 2 engine jacquard
+knob 2 player 0
+knob 2 brain 1
+param 9 34 1
+# T2 has a note on step 1 (white key 0) so we can verify step LEDs return on Steps after release
+pat 2 1 16
+notes 2 1 1 1 100 60
+
+# 1. EDIT with Conductor snap on: C#4 (key 8 / b3) snaps to C4 (key 7 / w4)
+tap EDIT
+wait 80
+key b3 down
+wait 50
+expect playnotes 60
+expect ledkey 7 2
+expect ledkey 8 1
+expect ledkey 6 0
+expect ledkey 9 0
+key b3 up
+wait 50
+expect playnotes
+expect ledkey 7 0
+expect ledkey 8 0
+
+# 2. Steps with freeplay on (tap SEQ while on Steps): snapped key full, pressed key dim; release restores step LEDs
+tap SEQ
+wait 80
+expect page Steps
+tap SEQ
+wait 50
+key b3 down
+wait 50
+expect playnotes 60
+expect ledkey 7 2
+expect ledkey 8 1
+key b3 up
+wait 50
+expect playnotes
+expect ledkey 7 0
+expect ledkey 8 0
+# step 1 (white key 0) is active on pattern 1; after release, step LEDs are shown again (not off)
+leds
+
+# 3. EDIT with Conductor snap off: pressed key lights full, no stray snapped key
+param 9 34 0
+tap EDIT
+wait 80
+key b3 down
+wait 50
+expect playnotes 61
+expect ledkey 8 2
+expect ledkey 7 0
+key b3 up
+wait 50
+expect playnotes
+expect ledkey 8 0
+expect ledkey 7 0

@@ -7200,7 +7200,7 @@ static void leds(void)
     if (ui.freeplay && (plat_ms() / 250u & 1u))
         b &= ~(1u << B_SEQ);                     /* free play: SEQ blinks */
     if (proj.lights) {
-        if ((steps_page(ui.page) || kit_edit_steps()) && is_seqt(trk)) {   /* (a kit's EDIT pages: its steps too) */
+        if ((steps_page(ui.page) || kit_edit_steps()) && is_seqt(trk) && (is_drum(trk) || !(ui.freeplay && ui.keys))) {   /* (a kit's EDIT pages: its steps too) */
             const tpat_t *tp = tpat(trk);
             int ph = shown_pos(trk), slen = shown_len(trk);
             for (i = 0; i < 16; i++) {
@@ -7271,8 +7271,10 @@ static void leds(void)
         } else if (mkh >= 0) {                   /* a kit's black key held on Mix: its keys heard */
             k |= kit_held_keys(mix_keys(ui.knote[mkh] & 0x7F)) | 1u << mkh;
         } else {
-            if (!mixk && ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3 && trk < NTRK && !is_drum(trk)) {
-                const int base = KEY_BASE + ui.oct * 12;   /* Players: held pitches full, keys down the glow */
+            const int players_pg = ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3;
+            const int play_keys = !mixk && ui.page != P_THROWS && ui.page != P_WEAVE && !glo_mutes();
+            if (play_keys && trk < NTRK && !is_drum(trk) && (players_pg || ui.keys)) {
+                const int base = KEY_BASE + ui.oct * 12;   /* sounding/snapped pitches full, pressed keys glow */
                 for (i = 0; i < 27; i++) {
                     const int n = base + (int)i;
                     if (n < 128 && (play_m[n >> 5] >> (n & 31) & 1u))
