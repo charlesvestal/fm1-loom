@@ -2090,25 +2090,32 @@ void drumline_render_kick(drumline_t *d, float *l, float *r, float *s1, float *s
                 gr = v->gr;
                 att = v->att;
                 attk = v->attk;
+                /* the attack, the pan, the sends: a pass each (one loop kept half of it on the stack) */
+                if (!(att == 1.0f && attk >= 0.0f))   /* (past its attack: x 1.0) */
+                    for (i = 0; i < mm; i++) {
+                        t[i] *= att;
+                        att += attk;
+                        if (att > 1.0f)
+                            att = 1.0f;
+                    }
                 for (i = 0; i < mm; i++) {
-                    float x = t[i] * att;
-                    att += attk;
-                    if (att > 1.0f)
-                        att = 1.0f;
+                    const float x = t[i];
                     gl += dgl;
                     gr += dgr;
                     pl[i] += x * gl;
                     pr[i] += x * gr;
-                    p1[i] += x * gs1;
-                    p2[i] += x * gs2;
                 }
+                if (gs1 != 0.0f)                      /* (a send at 0 adds only zeros) */
+                    for (i = 0; i < mm; i++)
+                        p1[i] += t[i] * gs1;
+                if (gs2 != 0.0f)
+                    for (i = 0; i < mm; i++)
+                        p2[i] += t[i] * gs2;
                 if (kick && (v->sound == 0 || v->model == DM_KICK)) {   /* (the kicks again, alone: the first key or a
                                                        * kick model, as the master's PUMP hears them) */
-                    float *pk = kick + c + o, a2 = v->att;
-                    for (i = 0; i < mm; i++) {
-                        pk[i] += t[i] * a2 * 0.70710678f;
-                        a2 = fm_minf(a2 + attk, 1.0f);
-                    }
+                    float *pk = kick + c + o;
+                    for (i = 0; i < mm; i++)
+                        pk[i] += t[i] * 0.70710678f;
                 }
                 v->gl = gl;
                 v->gr = gr;

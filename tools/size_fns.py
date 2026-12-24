@@ -173,7 +173,7 @@ NOINLINE_FM = re.compile(
 # the master's per-sample code (in RAM since 2026-10-18; the effects joined it then and left it 2026-10-23: they run on the
 # second core at the block's start, beside the first core's sequencer, where its time hides; their 14 KB went to the
 # kit's voices below, the first core's)
-RAM_DSP = ["master_process"]
+RAM_DSP = ["master_process", "master_clip", "master_line"]
 RAM_INLINE = ["fx_states", "zero16"]
 # and a synth note's start (a drum hit's, with every model's set-up inlined, came to ~15 KB: left out): the code a chord change runs once, cold in the XIP cache when
 # it does (on the FM-1, 2026-10-19: the blocks where notes start took twice the others). RAMTEXT is 32 KB for them

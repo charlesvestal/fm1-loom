@@ -140,7 +140,8 @@ int master_room(const master_t *m);                         /* its memory holds 
 float master_pump_ms(int v);                                /* the pump's release, ms */
 /* a hit on pump source src (PB_*), velocity 1..127: the pump drops if it follows src (the audio interrupt) */
 void master_key(master_t *m, int src, int vel, int kit);   /* kit: a kit's hit (only the melodic group ducks) */
-/* perc and mel: the two groups (stereo, in place), summed with the fx returns (added into mel) */
+/* perc and mel: the two groups (stereo, in place), summed with the fx returns (added into mel). mel_l and mel_r are
+ * worked on in place, each its own buffer */
 void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, float *mel_r, float *out_l, float *out_r,
                     uint32_t n);
 /* the profiler's detail (engine.c sets both; 0: not timed): master_process's parts, running totals in master_clock's

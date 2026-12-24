@@ -196,7 +196,7 @@ static float centre_time(int pick, const uint8_t kn[4])
  * (and again at k1 if >= 0) */
 static void pump_trace(float *g, int nb, int k0, int k1, int src, int vel)
 {
-    static float z[BLK], dc[BLK], ol[BLK], orr[BLK];
+    static float z[BLK], dc[BLK], dc2[BLK], ol[BLK], orr[BLK];
     int b, i;
     for (i = 0; i < BLK; i++)
         z[i] = 0.0f;
@@ -205,8 +205,8 @@ static void pump_trace(float *g, int nb, int k0, int k1, int src, int vel)
         if (b == k0 || b == k1)
             master_key(ms, src, vel, src == PB_KICK);
         for (i = 0; i < BLK; i++)
-            dc[i] = 0.1f;
-        master_process(ms, z, z, dc, dc, ol, orr, BLK);
+            dc[i] = dc2[i] = 0.1f;
+        master_process(ms, z, z, dc, dc2, ol, orr, BLK);
         for (i = 0; i < BLK; i++)
             lo = fm_minf(lo, ol[i]);
         g[b] = 20.0f * 0.30103f * fm_log2f(fm_maxf(lo, 1e-9f) * 10.0f);

@@ -819,35 +819,39 @@ void organ_bars(const uint8_t *par, float bars[6])
     for (j = 0; j < 6; j++)
         bars[j] /= mx;
 }
+/* two partials at a time over the sub-block, added in their order (all six in one loop kept their turns, steps and levels
+ * on the stack: 34 loads and stores a sample; 2026-12-24) */
 static __attribute__((noinline)) void organ_run(voice_t *v, float *xl, float *xr, int m)
 {
     const cfg_t *c = &v->c;
-    float re[6], im[6];
-    const float *cr = c->ex + 6, *ci = c->ex + 12;
     int i, j;
     (void)xr;
-    for (j = 0; j < 6; j++) {
-        re[j] = v->o[j * 2];
-        im[j] = v->o[j * 2 + 1];
+    for (j = 0; j < 6; j += 2) {
+        const float cr0 = c->ex[6 + j], ci0 = c->ex[12 + j], g0 = c->ex[j];
+        const float cr1 = c->ex[7 + j], ci1 = c->ex[13 + j], g1 = c->ex[j + 1];
+        float *o = v->o + 2 * j;
+        float re0 = o[0], im0 = o[1], re1 = o[2], im1 = o[3];
+        if (!j)
+            for (i = 0; i < m; i++)
+                xl[i] = 0.0f;
+        for (i = 0; i < m; i++) {
+            const float n0 = re0 * cr0 - im0 * ci0, n1 = re1 * cr1 - im1 * ci1;
+            im0 = re0 * ci0 + im0 * cr0;
+            im1 = re1 * ci1 + im1 * cr1;
+            re0 = n0;
+            re1 = n1;
+            xl[i] = xl[i] + im0 * g0 + im1 * g1;
+        }
+        o[0] = re0, o[1] = im0, o[2] = re1, o[3] = im1;
     }
     {   /* the tremolo: its gain ramps across the chunk (organ_chunk aims it) */
-        float g0 = v->o[13], dg = v->o[14];
+        float g0 = v->o[13];
+        const float dg = v->o[14];
         for (i = 0; i < m; i++) {
-            float s = 0.0f;
-            for (j = 0; j < 6; j++) {
-                float nr = re[j] * cr[j] - im[j] * ci[j];
-                im[j] = re[j] * ci[j] + im[j] * cr[j];
-                re[j] = nr;
-                s += im[j] * c->ex[j];
-            }
             g0 += dg;
-            xl[i] = s * g0;
+            xl[i] *= g0;
         }
         v->o[13] = g0;
-    }
-    for (j = 0; j < 6; j++) {
-        v->o[j * 2] = re[j];
-        v->o[j * 2 + 1] = im[j];
     }
 }
 static void organ_chunk(voice_t *v)              /* the drawbars' glide, the tremolo's phase and the chunk's gain ramp */
@@ -970,6 +974,17 @@ static void knit_chunk(voice_t *v)                 /* the drift at one voice: to
  * edges goes without the edge tests and residuals (a pad's note at 110 Hz: 2 such samples in 400), and the samples
  * near an edge take the full path. The same samples as knit_osc's: a residual of 0 changes nothing, and a run is
  * found one sample short, so rounding never puts an edge's sample in it. */
+#ifdef __clang__
+#define KNIT_UNROLL _Pragma("clang loop unroll_count(4)")
+#else
+#define KNIT_UNROLL
+#endif
+#define KNIT_PUT(x)                                                                           \
+    do {                                                                                      \
+        pl[j] = first ? (x) * gl : pl[j] + (x) * gl;                                          \
+        if (stereo)                                                                           \
+            pr[j] = first ? (x) * gr : pr[j] + (x) * gr;                                      \
+    } while (0)
 SY_INLINE void knit_osc_seg(float *ph, float d, float pw, float mix, float gl, float gr, float *xl, float *xr, int m,
                           const int stereo, const int first)
 {
@@ -983,41 +998,27 @@ SY_INLINE void knit_osc_seg(float *ph, float d, float pw, float mix, float gl, f
             float lim = pulse && pn < pw ? pw - d : 1.0f - d, fr = (lim - p) * id;
             int run = (fr > (float)(m - i + 1) ? m - i + 1 : (int)fr) - 1, j;
             if (run >= 1) {
+                float *pl = xl + i, *pr = xr + i;
+                /* (the pulse's q less 1 once it has wrapped, less 0 before: the same to the bit) */
+                const float qo = pulse && pn >= pw ? 1.0f : 0.0f;
                 if (!pulse) {
-                    for (j = 0; j < run; j++, i++) {
+                    KNIT_UNROLL
+                    for (j = 0; j < run; j++) {
                         float x;
                         p += d;
-                        x = 2.0f * p - 1.0f;
-                        if (first) {
-                            xl[i] = x * gl;
-                            if (stereo)
-                                xr[i] = x * gr;
-                        } else {
-                            xl[i] += x * gl;
-                            if (stereo)
-                                xr[i] += x * gr;
-                        }
+                        x = p + p - 1.0f;
+                        KNIT_PUT(x);
                     }
                 } else {
-                    const int hi = pn >= pw;             /* (q has wrapped: the run is all past the pulse's edge) */
-                    for (j = 0; j < run; j++, i++) {
-                        float x, q;
+                    KNIT_UNROLL
+                    for (j = 0; j < run; j++) {
+                        float x;
                         p += d;
-                        q = p + k.a;
-                        if (hi)
-                            q = q - 1.0f;
-                        x = 2.0f * p - k.m2 * q + k.c;
-                        if (first) {
-                            xl[i] = x * gl;
-                            if (stereo)
-                                xr[i] = x * gr;
-                        } else {
-                            xl[i] += x * gl;
-                            if (stereo)
-                                xr[i] += x * gr;
-                        }
+                        x = p + p - k.m2 * (p + k.a - qo) + k.c;
+                        KNIT_PUT(x);
                     }
                 }
+                i += run;
                 continue;
             }
         }

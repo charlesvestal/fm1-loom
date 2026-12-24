@@ -941,69 +941,122 @@ static void mf_stage(master_t *m, float *L, float *R, uint32_t n)
 }
 #define MF_STAGE(m, L, R, n) ((__typeof__(&mf_stage))dsp_far((void *)&mf_stage))(m, L, R, n)
 
-/* the compressor, the level, CLIP and the limiter (master_process's last loop), over mel in place into out; the
- * compressor's largest reduction. filt: with the mix's filter between the level and CLIP (the loop twice: pass 1 up
- * to the filter, pass 2 from it, the compressor and the level then at rest, x 1.0: exact); without, the one loop. One
- * copy, in RAM (master_process's) */
+/* the compressor, the level, CLIP and the limiter, over mel in place into out; returns the compressor's largest reduction.
+ * Each stage is a pass of its own over the block, with only its own values live: one loop with all of them kept most of
+ * them on the stack (the CPU has 16 registers; 2026-12-24). The mix's filter (filt) comes between the level and CLIP.
+ * Code in RAM (master_process's): the channels take turns in one copy of each pass */
+/* CLIP, a channel: the drive (gliding to cgt) into the knee; returns the drive reached */
+static __attribute__((noinline)) float master_clip(float *x, float cgc, float cgt, uint32_t n)
+{
+    for (uint32_t i = 0; i < n; i++) {
+        cgc = glide1(cgc, cgt);
+        x[i] = clip_knee(x[i] * cgc);
+    }
+    return cgc;
+}
+/* the limiter's line, a channel: x in, what went in MST_LA samples ago out at the gain g, under the ceiling */
+static __attribute__((noinline)) void master_line(float *la, int32_t pos, const float *x, const float *g, float *out,
+                                                  int k)
+{
+    for (int j = 0; j < k; j++) {
+        const float d = la[pos], y = d * g[j];
+        la[pos] = x[j];
+        pos = (pos + 1) & (MST_LA - 1);
+#ifdef PLAT_HOST
+        if (!STAGE(4)) {                         /* (a tap before the limiter: the bus as it comes, unlimited) */
+            out[j] = d;
+            continue;
+        }
+#endif
+        out[j] = soft_ceiling(y);
+    }
+}
 static inline float master_tail(master_t *m, float *mel_l, float *mel_r, float *out_l, float *out_r, uint32_t n,
                                 int filt)
 {
     uint32_t i;
-    const float glev = m->glev, a_det = m->a_det, a_att = m->a_att, a_rel = m->a_rel, slope = m->slope;
-    const float makeup = m->makeup, cgt = m->cg != 0.0f ? m->cg : 1.0f;   /* (CLIP off: down to unity, then skipped) */
-    float cgc = m->cg_c != 0.0f ? m->cg_c : 1.0f;
-    const int clip_on = m->cg != 0.0f || cgc != 1.0f;
-    float ms = m->ms, want = m->want, gr = m->gr;
-    float g_lin = m->g_lin, g_step = m->g_step, env = m->env, inv_env = m->inv_env, gain = m->gain;
-    float *la = m->la, *la_r = m->la_r;
-    int32_t la_pos = m->la_pos, hold = m->hold;
-    int cr = m->cr;
-    float glv = glev, lev = m->lev_c, lev1 = lev, grmax = 0.0f, cpk = 0.0f;
-    int comp_go = m->comp_on, pass = filt;
-    for (;;) {                                   /* (pass 2: the compressor and the level at rest, x 1.0: exact) */
-        for (i = 0; i < n; i++) {
-            float s = mel_l[i], sr = mel_r[i];
-            lev = glide1(lev, glv);
-            if (comp_go && STAGE(3)) {
-                /* the level: mean square over ~8 ms of both sides, x2 so a sine reads its peak; the static
-                 * curve every MST_CR samples; the reduction smoothed (attack / release) and ramped as a
-                 * linear gain (X0X's master.c: read every sample, the gain chased each cycle of a bass) */
+    const float glv = m->glev;
+    float lev = m->lev_c, grmax = 0.0f;
+    if (m->comp_on && STAGE(3)) {
+        /* the level: mean square over ~8 ms of both sides, x2 so a sine reads its peak; the static curve every MST_CR
+         * samples; the reduction smoothed (attack / release) and ramped as a linear gain (X0X's master.c: read every
+         * sample, the gain chased each cycle of a bass). In runs of up to MST_CR samples, the curve read at the first */
+        const float a_det = m->a_det, a_att = m->a_att, a_rel = m->a_rel;
+        const float lv1 = lev == glv ? lev : 1.0f;      /* (the level at rest: here too) */
+        float ms = m->ms, want = m->want, gr = m->gr, g_lin = m->g_lin, g_step = m->g_step;
+        uint32_t cr = m->cr;
+        for (i = 0; i < n;) {
+            float *const pl = mel_l + i, *const pr = mel_r + i;
+            const int head = cr == 0;
+            uint32_t run = head ? MST_CR : cr, j;
+            if (run > n - i)
+                run = n - i;
+            for (j = 0; j < run; j++) {
+                const float s = pl[j], sr = pr[j];
                 ms = fm_flush(a_det * ms + 0.5f * ((1.0f - a_det) * s * s + (1.0f - a_det) * sr * sr));
-                if (cr == 0) {
-                    float lv = 2.0f * ms;
-                    want = (lv > 1e-12f && slope > 0.0f) ? gr_of(m, 3.0103f * fm_log2f(lv)) : 0.0f;
+                if (head && j == 0) {
+                    const float lv = 2.0f * ms;
+                    want = (lv > 1e-12f && m->slope > 0.0f) ? gr_of(m, 3.0103f * fm_log2f(lv)) : 0.0f;
                 }
+            }
+            for (j = 0; j < run; j++) {
                 gr = want > gr ? a_att * gr + (1.0f - a_att) * want : a_rel * gr + (1.0f - a_rel) * want;
                 if (gr > grmax)
                     grmax = gr;
-                if (cr == 0) {
-                    g_step = (makeup * fm_db2lin(-gr) - g_lin) * (1.0f / MST_CR);
+                if (head && j == 0) {
+                    g_step = (m->makeup * fm_db2lin(-gr) - g_lin) * (1.0f / MST_CR);
                     cr = MST_CR;
                 }
-                cr--;
+            }
+            for (j = 0; j < run; j++) {
                 g_lin += g_step;
-                s *= g_lin;
-                sr *= g_lin;
+                pl[j] = pl[j] * g_lin * lv1;
+                pr[j] = pr[j] * g_lin * lv1;
             }
-            s *= lev;
-            sr *= lev;
-            if (pass == 1) {                      /* (the first of two: the mix's filter between) */
-                mel_l[i] = s;
-                mel_r[i] = sr;
-                continue;
-            }
-            if (clip_on && STAGE(4)) {            /* CLIP: the drive into the knee, before the limiter */
-                cgc = glide1(cgc, cgt);
-                s = clip_knee(s * cgc);
-                sr = clip_knee(sr * cgc);
-            }
-            {       /* X0X's limiter: a peak is seen MST_LA samples before it comes out of the line; the gain
-                 * eases down over those samples and holds for them */
-                float a = fm_maxf(fm_fabsf(s), fm_fabsf(sr)), d, dr, w;
-                cpk = fm_maxf(cpk, a);            /* (CLIP's meter: the block's peak out of its knee) */
+            cr -= run;
+            i += run;
+        }
+        m->ms = ms;
+        m->want = want;
+        m->gr = gr;
+        m->g_lin = g_lin;
+        m->g_step = g_step;
+        m->cr = (uint8_t)cr;
+        if (lev == glv)
+            goto levelled;
+    }
+    if (lev != glv || lev != 1.0f)
+        for (i = 0; i < n; i++) {
+            lev = glide1(lev, glv);
+            mel_l[i] *= lev;
+            mel_r[i] *= lev;
+        }
+levelled:
+    m->lev_c = lev;
+    if (filt)                                    /* the mix's filter: after the compressor and the pump, before CLIP
+                                                   * and the limiter (it times itself: MP_MFILT) */
+        MF_STAGE(m, mel_l, mel_r, n);
+    {   /* CLIP: the drive into the knee, before the limiter (off: down to unity, then skipped) */
+        const float cgt = m->cg != 0.0f ? m->cg : 1.0f, cgc = m->cg_c != 0.0f ? m->cg_c : 1.0f;
+        m->cg_c = cgc;
+        if ((m->cg != 0.0f || cgc != 1.0f) && STAGE(4)) {
+            (void)master_clip(mel_l, cgc, cgt, n);
+            m->cg_c = master_clip(mel_r, cgc, cgt, n);
+        }
+    }
+    {   /* X0X's limiter: a peak is seen MST_LA samples before it comes out of the line; the gain eases down over those
+         * samples and holds for them. The gains of up to 32 samples, then each side's line */
+        float env = m->env, inv_env = m->inv_env, gain = m->gain, cpk = 0.0f;
+        int32_t la_pos = m->la_pos, hold = m->hold;
+        for (i = 0; i < n; i += 32) {
+            float g[32];
+            const float *const pl = mel_l + i, *const pr = mel_r + i;
+            const int k = n - i < 32 ? (int)(n - i) : 32;
+            for (int j = 0; j < k; j++) {
+                float a = fm_maxf(fm_fabsf(pl[j]), fm_fabsf(pr[j])), w;
+                cpk = fm_maxf(cpk, a);           /* (CLIP's meter: the block's peak out of its knee) */
                 if (a >= env) {
-                    float r = 1.0f / fm_maxf(a, 0.8f);                   /* safe on its own: a clamp inside
-                                                                          * the branch is folded away */
+                    float r = 1.0f / fm_maxf(a, 0.8f);   /* safe on its own: a clamp inside the branch is folded away */
                     env = a;
                     hold = MST_LA;
                     inv_env = a > 0.8f ? r : 0.0f;
@@ -1015,44 +1068,19 @@ static inline float master_tail(master_t *m, float *mel_l, float *mel_r, float *
                 }
                 w = env > 0.8f ? 0.8f * inv_env : 1.0f;
                 gain += (w - gain) * (w < gain ? (5.0f / MST_LA) : 0.002f);
-                d = la[la_pos];
-                dr = la_r[la_pos];
-                la[la_pos] = s;
-                la_r[la_pos] = sr;
-                la_pos = (la_pos + 1) & (MST_LA - 1);
-                out_l[i] = soft_ceiling(d * gain);
-                out_r[i] = soft_ceiling(dr * gain);
-#ifdef PLAT_HOST
-                if (!STAGE(4)) {                  /* (a tap before the limiter: the bus as it comes, unlimited) */
-                    out_l[i] = d;
-                    out_r[i] = dr;
-                }
-#endif
+                g[j] = gain;
             }
+            master_line(m->la, la_pos, pl, g, out_l + i, k);
+            master_line(m->la_r, la_pos, pr, g, out_r + i, k);
+            la_pos = (la_pos + k) & (MST_LA - 1);
         }
-        if (pass != 1)
-            break;
-        MF_STAGE(m, mel_l, mel_r, n);             /* the mix's filter: after the compressor and the pump, before CLIP
-                                                   * and the limiter (it times itself: MP_MFILT) */
-        pass = 2;
-        lev1 = lev;
-        lev = glv = 1.0f;
-        comp_go = 0;
+        m->env = env;
+        m->inv_env = inv_env;
+        m->gain = gain;
+        m->la_pos = la_pos;
+        m->hold = hold;
+        m->clip_pk = cpk;
     }
-    m->lev_c = pass == 2 ? lev1 : lev;
-    m->ms = ms;
-    m->want = want;
-    m->gr = gr;
-    m->g_lin = g_lin;
-    m->g_step = g_step;
-    m->env = env;
-    m->inv_env = inv_env;
-    m->gain = gain;
-    m->la_pos = la_pos;
-    m->hold = hold;
-    m->cr = (uint8_t)cr;
-    m->clip_pk = cpk;
-    m->cg_c = cgc;
     return grmax;
 }
 
