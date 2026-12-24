@@ -1,0 +1,171 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Theme editor · LOOM-8</title>
+<style>
+body{margin:0;padding:1rem;color:var(--ink,CanvasText);background:var(--ground,Canvas);font:1rem/1.5 Barlow,system-ui,sans-serif}
+main{max-width:64rem;margin:auto}h1{margin-bottom:.2em}h2{margin:.4em 0}.muted{color:var(--muted,GrayText)}
+.panels{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:1rem}.panel{padding:1rem;background:var(--card,Canvas);border:1px solid var(--rule,GrayText);border-radius:.75rem}
+label{display:inline-block;margin:.25rem .5rem .25rem 0}input,select,button,textarea{font:inherit;color:inherit;background:var(--ground,Canvas);border:1px solid var(--rule,GrayText);border-radius:.35rem;padding:.3em .45em}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--focus,Highlight);outline-offset:2px}
+.swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.4rem,1fr));gap:.3rem}.swatches label{display:grid;grid-template-columns:1.8rem 1fr;align-items:center;margin:0;font:.82rem ui-monospace,monospace}.swatches input{width:1.65rem;height:1.8rem;padding:1px}
+canvas{display:block;margin:1rem auto;width:min(100%,360px);height:auto;image-rendering:pixelated}textarea{display:block;width:100%;box-sizing:border-box;margin:.5rem 0;font:.85rem/1.5 ui-monospace,monospace;white-space:pre;overflow:auto}.export{margin-top:1rem}
+@media(max-width:700px){.panels{grid-template-columns:1fr}.preview{grid-row:1}}
+</style>
+</head>
+<body>
+<main>
+<h1>Theme editor</h1>
+<p>Design a LOOM-8 palette without connecting an FM-1. The preview illustrates the colours; it isn’t the emulator.</p>
+<div class="panels">
+<section class="panel" aria-label="Palette">
+<label>Start from <select id="preset"><option value="bw">b/w</option><option value="blueprint">blueprint</option><option value="tape">tape deck</option></select></label>
+<label>Theme name <input id="name" maxlength="40" value="my theme"></label>
+<h2>Screen colours</h2><div class="swatches" id="screen-colours"></div>
+<h2>Track inks</h2><div class="swatches" id="track-colours"></div>
+<label>Note tint <input id="tint" type="range" min="0" max="16" value="6"> <output id="tint-value"></output></label>
+<label>Empty playhead <input id="mid" type="range" min="0" max="16" value="9"> <output id="mid-value"></output></label>
+</section>
+<section class="panel preview" aria-label="Screen preview">
+<label>Page <select id="view"><option value="steps">Steps</option><option value="arrange">Arrange</option></select></label>
+<label>Track <select id="track"></select></label>
+<canvas id="preview" role="img" aria-label="Illustrative LOOM-8 colour preview" width="240" height="240"></canvas>
+</section>
+</div>
+<section class="panel export">
+<h2>C initializer</h2>
+<p>Append the entry to <code>THEMES[]</code> in <code>app/pages.c</code> and build the firmware. This editor does not install the theme for you.</p>
+<textarea id="code" aria-label="C initializer" readonly rows="5" spellcheck="false"></textarea>
+<button type="button" id="copy">Copy entry</button> <span role="status" id="status"></span>
+<h2>LOOM-8 SD card export</h2>
+<p>Requires firmware with card-theme support. Save the palette in the card’s <code>/themes/</code> folder and restart.</p>
+<label>Filename stem <input id="stem" maxlength="24" value="my-theme" pattern="[A-Za-z0-9_-]{1,24}"></label>
+<button type="button" id="download-theme">Download palette</button>
+<p role="status" id="card-status"></p>
+</section>
+</main>
+<script>
+'use strict';
+// Stock values from charlesvestal/fm1-loom, app/pages.c (MPL-2.0).
+const loomPresets = {
+  bw: ['my theme',[[0,0,0],[30,30,34],[58,58,64],[60,60,66],[96,96,102],[150,150,156],[235,235,238],[130,130,138],[232,44,38],[150,250,40],[255,92,170],[40,204,192],[244,200,60],[104,152,255],[255,136,64],[40,175,80],[178,136,255],[214,176,136]],6,9],
+  blueprint: ['my blueprint',[[16,48,104],[24,62,128],[40,84,156],[60,100,170],[110,140,200],[170,195,235],[240,246,255],[130,160,215],[255,110,90],[240,110,255],[255,150,190],[120,240,230],[255,200,80],[180,240,120],[255,170,110],[210,180,255],[240,120,120],[200,230,200]],7,11],
+  tape: ['my tape deck',[[24,18,14],[44,34,26],[70,56,42],[74,60,46],[120,100,80],[190,170,140],[244,230,200],[150,130,104],[230,70,40],[150,250,40],[230,180,50],[214,96,48],[160,170,70],[70,170,160],[110,150,200],[180,110,150],[210,170,120],[150,190,150]],6,9]
+};
+const asHex = rgb => '#'+rgb.map(c=>c.toString(16).padStart(2,'0')).join('');
+const asRGB = hex => [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+const rgb565 = hex => asRGB(hex).map((c,i)=>c >> (i===1 ? 2 : 3));
+const expand = rgb => asHex(rgb.map((c,i)=>Math.round(c*255/(i===1?63:31))));
+const blend = (bg,ink,n) => expand(bg.map((c,i)=>Math.floor((c*(16-n)+ink[i]*n)/16)));
+function cName(s){
+  const bytes = new TextEncoder().encode(s);
+  return '"'+Array.from(bytes, b=>b===34?'\\"':b===92?'\\\\':b===63?'\\077':b>=32&&b<127?String.fromCharCode(b):'\\'+b.toString(8).padStart(3,'0')).join('')+'"';
+}
+function buildEntry(name,colours,tint,mid){
+  const c=colours.map(h=>'RGB('+asRGB(h).join(', ')+')');
+  return `    {${cName(name.trim() || 'my theme')}, ${c.slice(0,5).join(', ')},\n     ${c.slice(5,10).join(', ')},\n     {${c.slice(10,14).join(', ')},\n      ${c.slice(14).join(', ')}}, ${tint}, ${mid}},`;
+}
+
+function paint(canvas){
+      if(!canvas) return;
+      const q=this.colours.map(rgb565), tint=Number(this.tint),mid=Number(this.mid),t=Number(this.track), view=this.view, a=10+t;
+      const [bg,p,p2,line,faint,dim,fg,neutral,rec,aux,...inks]=q.map(expand), ink=inks[t];
+      const tintOf=i=>blend(q[0],q[10+i],tint), midInk=blend(q[0],q[a],mid);
+      const ctx=canvas.getContext('2d');
+      const box=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
+      const frame=(x,y,w,h,outline,fill)=>{box(x,y,w,h,outline);box(x+1,y+1,w-2,h-2,fill);};
+      const label=(s,x,y,c,px=10,b=false)=>{ctx.font=`${b?'bold ':''}${px}px ui-monospace,monospace`;ctx.textBaseline='top';ctx.fillStyle=c;ctx.fillText(s,x,y);};
+      box(0,0,240,240,bg);
+      box(7,7,4,12,p);box(7,12,4,7,ink);box(15,6,21,14,ink);label('T'+(t+1),19,8,bg,9,true);
+      frame(40,6,26,14,dim,bg);label(view==='steps'?'SEQ':'HOME',42,8,dim,9);
+      label(view==='steps'?'Steps':'Arrange',72,6,fg,13,true);box(177,9,6,6,rec);label('124.0',188,7,fg,10);
+      frame(226,6,7,13,dim,bg);box(228,11,3,6,fg);
+      box(0,23,240,1,line);
+      if(view==='steps'){
+        label('BAR 1 / 4',8,33,dim,10);label('16 STEPS',180,33,faint,9);
+        const on=[0,2,4,7,8,11,13,15];
+        for(let i=0;i<16;i++){
+          const x=8+(i%8)*28,y=51+Math.floor(i/8)*41, has=on.includes(i);
+          frame(x,y,24,27,i===7?fg:i%4===0?faint:line,i===5?midInk:has?tintOf(t):p);
+          if(has) label(i===7?'G4':i===11?'E4':'C4',x+5,y+8,fg,9);
+          if(i===4) box(x+17,y+3,4,4,rec);
+          if(i===5) box(x+3,y+21,18,3,ink);
+          label(String(i+1),x+2,y+29,i===5?ink:faint,8);
+        }
+        label('T'+(t+1)+' > P1 > S1',8,141,dim,10);box(181,143,7,4,neutral);box(192,143,7,4,p2);box(203,143,7,4,p2);
+      }else{
+        label('SCENE',8,28,dim,8);for(let i=0;i<8;i++)label(String(i+1),37+i*24,28,i===2?fg:faint,8);
+        for(let r=0;r<8;r++){
+          const y=41+r*13;
+          label('T'+(r+1),8,y,inks[r],9,true);
+          for(let i=0;i<8;i++){
+            const has=(r+i)%4!==3,x=32+i*24;
+            frame(x,y,20,10,i===2&&r===t?fg:line,has?(i===2?inks[r]:tintOf(r)):p);
+            if(has) box(x+8,y+4,4,2,i===2?bg:inks[r]);
+          }
+        }
+        label('PROJECT  /  SCENE 3',8,148,aux,8);
+      }
+      box(0,160,240,46,p);
+      const knobs=view==='steps'?[['length','16'],['swing','54%'],['rate','1/16'],['direction','forward']]:[['tempo','124.0'],['scene','3'],['launch','bar'],['project','01']];
+      knobs.forEach(([n,v],i)=>{const x=i*60; if(i)box(x,161,1,44,line);label(n,x+6,166,dim,8);label(v,x+6,178,fg,10,true);box(x+6,196,48,4,p2);box(x+6,196,[32,24,38,17][i],4,view==='steps'?ink:aux);});
+      box(0,206,240,1,line);label('SELECT  page',8,210,dim,8);label('SEL  menu',176,210,dim,8);
+      box(0,224,240,16,p2);label(view==='steps'?'KEYS  steps    REC  record':'KEYS  scenes   PLAY  launch',8,227,fg,9);
+    }
+
+const byId = id => document.getElementById(id);
+const roles = ['bg','panel','panel2','line','faint','dim','text','now_m','rec','aux'];
+const state = {colours: [], name: '', tint: 6, mid: 9, track: 0, view: 'steps', paint};
+const colourInputs = [...roles, ...Array.from({length:8},(_,i)=>'T'+(i+1))].map((role,i)=>{
+    const label=document.createElement('label'), input=document.createElement('input');
+    input.type='color';
+    label.append(input, document.createTextNode(role));
+    byId(i<10?'screen-colours':'track-colours').append(label);
+    input.addEventListener('input', update);
+    return input;
+});
+for(let i=0;i<8;i++) byId('track').add(new Option('T'+(i+1),i));
+function update(){
+    Object.assign(state,{colours:colourInputs.map(input=>input.value),name:byId('name').value,
+        tint:+byId('tint').value,mid:+byId('mid').value,track:+byId('track').value,view:byId('view').value});
+    for(const key of ['tint','mid']) byId(key+'-value').textContent=state[key]+'/16';
+    byId('code').value=buildEntry(state.name,state.colours,state.tint,state.mid);
+    byId('status').textContent='';
+    state.paint(byId('preview'));
+}
+function preset(){
+    const [name,colours,tint,mid]=loomPresets[byId('preset').value];
+    byId('name').value=name; byId('tint').value=tint; byId('mid').value=mid;
+    colours.forEach((rgb,i)=>{colourInputs[i].value=asHex(rgb);});
+    update();
+}
+byId('preset').addEventListener('change',preset);
+for(const key of ['name','tint','mid','view','track']) byId(key).addEventListener('input',update);
+byId('copy').addEventListener('click',async()=>{
+    const code=byId('code');
+    try{await navigator.clipboard.writeText(code.value);byId('status').textContent='Copied.';}
+    catch{code.focus();code.select();byId('status').textContent='Selected. Use your keyboard’s Copy shortcut.';}
+});
+preset();
+function cardDownload(){
+    const stem=byId('stem').value;
+    if(!/^[A-Za-z0-9_-]{1,24}$/.test(stem)){
+        byId('card-status').textContent='Use 1–24 letters, digits, hyphens or underscores.';
+        byId('stem').focus(); return;
+    }
+    const text=['LOOMTHEME1',state.colours.slice(0,10).join(' '),
+        state.colours.slice(10).join(' '),`${state.tint} ${state.mid}`,''].join('\n');
+    const url=URL.createObjectURL(new Blob([text],{type:'text/plain'}));
+    const link=document.createElement('a');
+    link.href=url;link.download=stem+'.thm';
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    byId('card-status').textContent='Save '+link.download+' in /themes/. Check the name if your browser renames it.';
+}
+byId('download-theme').addEventListener('click',cardDownload);
+
+</script>
+</body>
+</html>

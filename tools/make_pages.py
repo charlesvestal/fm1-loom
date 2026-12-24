@@ -86,7 +86,7 @@ SITE_CSS = """<style>
 </style>""" % (tokens(PALETTE["light"]), tokens(PALETTE["dark"]), tokens(PALETTE["dark"]))
 
 SECTIONS = [("emu/", "Try it"), ("manual/", "Manual"), ("install/", "Install"), ("samples/", "Samples"), ("presets/", "Presets"),
-            ("backup/", "Backup"), ("export/", "Export")]   # (no Mirror since 0.19: the firmware has no mirroring)
+            ("backup/", "Backup"), ("export/", "Export"), ("themes/", "Themes")]   # (no Mirror since 0.19: the firmware has no mirroring)
 
 
 def dress(page, here):
@@ -530,7 +530,9 @@ def main(pkg, version, out, card=None):
         (SRC / "app" / "web" / "backup" / "extras.js").read_text(encoding="utf-8") + "};\n", encoding="utf-8")
     # the screen reader's words files (fm1-reader): every one ever made, for the devices that point at them
     shutil.copytree(SRC / "app" / "web" / "words", out / "words")
-    pages = [("index.html", ""), ("manual/index.html", "manual/"), ("install/index.html", "install/"),
+    (out / "themes").mkdir()
+    shutil.copyfile(SRC / "app" / "web" / "themes" / "index.html", out / "themes" / "index.html")
+    pages = [("themes/index.html", "themes/"), ("index.html", ""), ("manual/index.html", "manual/"), ("install/index.html", "install/"),
              ("backup/index.html", "backup/"), ("samples/index.html", "samples/"),
              ("export/index.html", "export/"), ("emu/index.html", "emu/")]
     if card:
