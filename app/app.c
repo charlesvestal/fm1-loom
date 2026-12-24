@@ -201,6 +201,8 @@ static void card_up(void)                           /* the card (or the USB driv
     plat_unlock(f);
     if (lent >= 0)
         plat_sd_cache(efx_pool[lent], CARD_CACHE_NB * sizeof efx_pool[0]);
+    theme_card_clear();
+    k_th = 0;
     if (plat_sd_start() == 0)                       /* the card: the slots' files (main loop from here: docs/SD.md) */
     {
         if (lproj_mount() && boot_none && !ui_dirty()) {   /* the flash held no project (an install of the other build
@@ -215,6 +217,7 @@ static void card_up(void)                           /* the card (or the USB driv
         cse_check();
         clib_scan();
         lcard_boot();                               /* (the project's samples: its table) */
+        theme_card_mount();
     } else
         cse_gone();
     plat_sd_cache(0, 0);
@@ -226,6 +229,8 @@ static void card_up(void)                           /* the card (or the USB driv
 }
 static void card_down(void)                         /* the card gone (the USB drive pulled, the drive changed) */
 {
+    theme_card_clear();
+    k_th = 0;
     lproj_gone();
     cse_gone();
     plat_sd_stop();
@@ -759,6 +764,22 @@ void app_frame(void)
     ui_frame();
     const uint32_t dt = plat_cycles() - t0;
     card_frame_us = dt / 24u;
+    if (card_theme_pending && plat_sd_state() == 1 && !seq.playing && !card_streaming() &&
+        plat_ms() - card_theme_turn >= THEME_SETTLE_MS) {
+        theme_t next = {0};
+        card_theme_pending = 0;
+        if (!theme_card_file(card_theme_cursor, &next))
+            say_no("BAD THEME", "Check file");        /* leave cursor here so the next turn can pass the file */
+        else if (!theme_card_save_id(card_theme_cursor))
+            say_no("THEME", "Could not save");
+        else {
+            theme_card_apply(card_theme_cursor, &next);
+            card_theme_cursor[0] = 0;
+            theme_set(THEME_CARD);
+            k_th = 0;                                /* address unchanged, contents changed */
+            mark_dirty();
+        }
+    }
     card_frames_drawn++;
     cs_frame_ms = card_streaming() ? dt / 24000u : 0u;   /* (plat_cycles: 24 MHz) */
     if (card_streaming() && dt > cs_stat.frame_worst)

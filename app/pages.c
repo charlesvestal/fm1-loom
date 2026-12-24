@@ -138,26 +138,103 @@ static const theme_t THEMES[] = {
 };
 #define NTHEMES (sizeof THEMES / sizeof THEMES[0])
 #define THEME_BW 2
+#if LOOM_CARD
+#include "theme_card.inc"
+#define THEME_CARD 63u
+_Static_assert(NTHEMES <= THEME_CARD, "theme index 63 is reserved for the card");
+#endif
 #define THEME_SET 0x80u                               /* rsv[1]: a theme picked since 0.11 (before: 0 the default, then the
                                                        * tape deck, now b/w; 1 and 2 as they were) */
 #define LARGE_TYPE 0x40u                              /* rsv[1] with THEME_SET: large type (Setup > SEL > LARGE TYPE) */
 static int theme_ix(void)
 {
     uint32_t v = proj.rsv[1];
+#if LOOM_CARD
+    if ((v & (THEME_SET | 63u)) == (THEME_SET | THEME_CARD))
+        return card_theme_ok ? (int)NTHEMES : THEME_BW;
+#endif
     return (int)(v & THEME_SET ? (v & 0x3Fu) % NTHEMES : v % NTHEMES ? v % NTHEMES : THEME_BW);
 }
-static void theme_step(int d)
+static void theme_set(unsigned ix)
 {
-    proj.rsv[1] = (uint8_t)(THEME_SET | (proj.rsv[1] & THEME_SET ? proj.rsv[1] & LARGE_TYPE : 0u) |
-                            (uint32_t)(theme_ix() + (int)NTHEMES + d) % NTHEMES);
+    proj.rsv[1] = (uint8_t)(THEME_SET | (proj.rsv[1] & THEME_SET ? proj.rsv[1] & LARGE_TYPE : 0u) | ix);
+}
+/* 1: built-in changed; 0: no change or card load queued. */
+static int theme_step(int d)
+{
+    const int ix = theme_ix();
+    d = d > 0 ? 1 : -1;
+#if LOOM_CARD
+    if (card_theme_any && (card_theme_cursor[0] || ix == (int)NTHEMES ||
+                           (d > 0 ? ix == (int)NTHEMES - 1 : ix == 0))) {
+        if (seq.playing || card_streaming() || plat_sd_state() != 1)
+            return 0;
+        char next[THEME_ID_MAX + 1u];
+        const char *anchor = card_theme_cursor[0] ? card_theme_cursor : ix == (int)NTHEMES ? card_theme_id : "";
+        const int rc = theme_card_neighbour(anchor, d, next);
+        if (rc < 0)
+            return 0;
+        if (rc > 0) {
+            unsigned k = 0;
+            do { card_theme_cursor[k] = next[k]; } while (next[k++]);
+            card_theme_turn = plat_ms();
+            card_theme_pending = 1;
+            return 0;
+        }
+        card_theme_cursor[0] = 0;
+        card_theme_pending = 0;
+        theme_set(d > 0 ? 0u : (unsigned)NTHEMES - 1u);
+        return 1;
+    }
+#endif
+    theme_set((unsigned)((ix + (int)NTHEMES + d) % (int)NTHEMES));
+    return 1;
 }
 static int large_type(void) { return (proj.rsv[1] & (THEME_SET | LARGE_TYPE)) == (THEME_SET | LARGE_TYPE); }
 static void large_type_set(int on)
 {
-    proj.rsv[1] = (uint8_t)(THEME_SET | (on ? LARGE_TYPE : 0u) | (uint32_t)theme_ix());
+    unsigned ix = (unsigned)theme_ix();
+#if LOOM_CARD
+    if ((proj.rsv[1] & (THEME_SET | 63u)) == (THEME_SET | THEME_CARD))
+        ix = THEME_CARD;
+#endif
+    proj.rsv[1] = (uint8_t)(THEME_SET | (on ? LARGE_TYPE : 0u) | ix);
 }
 static const theme_t *theme = &THEMES[THEME_BW];
-#define THEME_OF_PROJ() (&THEMES[theme_ix()])
+static const theme_t *theme_of_proj(void)
+{
+    const int ix = theme_ix();
+#if LOOM_CARD
+    if (ix == (int)NTHEMES)
+        return &card_theme;
+#endif
+    return &THEMES[ix];
+}
+#define THEME_OF_PROJ() theme_of_proj()
+static const char *theme_label(void)
+{
+#if LOOM_CARD
+    if (card_theme_cursor[0])
+        return card_theme_cursor;
+#endif
+    return THEME_OF_PROJ()->name;
+}
+static int theme_meter_max(void)
+{
+#if LOOM_CARD
+    if (card_theme_any)
+        return (int)NTHEMES;                         /* all card themes share the last meter mark */
+#endif
+    return (int)NTHEMES - 1;
+}
+static int theme_meter_value(void)
+{
+#if LOOM_CARD
+    if (card_theme_cursor[0])
+        return (int)NTHEMES;
+#endif
+    return theme_ix();
+}
 #define AUTOSAVE_OFF 4u                              /* proj.rsv[2]: LOOM-8 saves only when SAVE is pressed */
 #define LOOP_FREE 8u                                  /* proj.rsv[2]: a loop throw let go drifts (seq.loop_free) */
 #define SCENES_AT_END 2u                              /* proj.rsv[2]: a scene's key waits for T1's pattern's end (bit 0: REC's mode) */
@@ -3046,7 +3123,7 @@ static void page_knobs(knob_t *k)
         kname(&k[0], "LIGHTS", LIGHTS_NAME, proj.lights, 3);
         kname(&k[1], "CLOCK", CLOCK_NAME, CLOCK_POS[proj.clock % SEQ_NCLK], SEQ_NCLK);
         kname(&k[2], "NOTES OUT", ONOFF, proj.send_notes != 0, 2);
-        kv(&k[3], "THEME", THEME_OF_PROJ()->name, theme_ix(), (int)NTHEMES - 1);
+        kv(&k[3], "THEME", theme_label(), theme_meter_value(), theme_meter_max());
         k[3].lst = 1;
         break;
     case P_VOICES:
