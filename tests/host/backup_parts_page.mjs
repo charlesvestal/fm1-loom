@@ -33,7 +33,11 @@ await page.evaluate(({ three, bank }) => {
 }, { three: [...readFileSync(THREE)], bank: [...readFileSync(BANK)].slice(0, 2048) });
 const text = (id) => page.locator(id).innerText();
 
-await page.setInputFiles("#file", join(OUT, "three.loom8"));
+const open = async (name) => {                       // (the page reads it in its own time)
+  await page.setInputFiles("#file", join(OUT, name));
+  await page.waitForFunction((n) => document.querySelector("#fileInfo").textContent.includes(n), name);
+};
+await open("three.loom8");
 check(`a whole backup: ${await page.locator("#partFrom option").allInnerTexts()}`, (await page.locator("#partFrom option").count()) === 4 && !(await page.locator("#partTo").isVisible()));
 await page.selectOption("#partFrom", "0");
 check("project 1 picked: its own slot offered first", (await page.locator("#partTo").inputValue()) === "0");
@@ -52,7 +56,7 @@ const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#back
 await dl.saveAs(join(OUT, "one.loom8"));
 await page.waitForFunction(() => /It holds project 1/.test(document.querySelector("#status").textContent));
 check(`saved: ${dl.suggestedFilename()}; ${await text("#status")}`, /^loom-8-project-1-\d{4}-\d\d-\d\d\.loom8$/.test(dl.suggestedFilename()));
-await page.setInputFiles("#file", join(OUT, "one.loom8"));
+await open("one.loom8");
 check(`opened again: ${await text("#fileInfo")}`, (await page.locator("#partFrom option").count()) === 1 && (await page.locator("#partTo").isVisible()));
 await page.setViewportSize({ width: 375, height: 800 });
 check("375 px: nothing wider than the screen", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
