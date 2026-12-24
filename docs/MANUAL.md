@@ -1231,6 +1231,8 @@ LOOM-8 saves by itself a few seconds after you stop. It waits until it's quiet, 
 
 You have three projects. To see them, press **GLO**, press **SEL** and choose PROJECTS. Choose one to load it, or choose an empty one to start something new there. Stop the music first.
 
+To delete a project, choose it in PROJECTS, press **REC**, then press **SEL** to confirm or **HOME** to keep it. You can't undo this. If you delete the project you have open, LOOM-8 opens the one you used last, or starts a new one if there are no others.
+
 To save a copy in another place, choose SAVE TO. You can also hold **SAVE** on Steps, Arrange or Mix and press white key 1, 2 or 3.
 
 A new project starts with a kit on T1 and a random set of sounds on T2 to T8: a bass, a synth, a pad, a lead, keys, an effect and something plucked or sung. To get another set, press **HOME**, press **SEL** and choose RANDOMIZE T2 TO T8. Your patterns stay.
@@ -1448,6 +1450,7 @@ The backup page saves projects 1 to 3, your presets and your kits. Projects 4 to
 | save | Press **SAVE**. <!-- hint: press SAVE --> |
 | keep a sound | On a sound page, hold **SAVE** and press a white key. <!-- hint: hold SAVE; white 1 --> |
 | load a project | Press **GLO**, press **SEL** and choose PROJECTS. <!-- hint: press GLO, SEL --> |
+| delete a project | Press **GLO**, press **SEL**, choose PROJECTS, then a project, and press **REC**. <!-- hint: press GLO, SEL --> |
 | connect headphones | Press **GLO**, press **SEL**, and choose SETTINGS, BLUETOOTH, then AUDIO DEVICE. <!-- hint: press GLO, SEL --> |
 
 ### Every page

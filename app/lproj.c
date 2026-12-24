@@ -189,6 +189,16 @@ static int lproj_saving(int slot)
         lp_settle(slot);
     return lp_taken(slot) ? -1 : 0;
 }
+/* project_delete's: the slot's files gone, the settings first (without them it is no project). -1: the card is out (a
+ * copy on it would come back), or its settings' file is still there */
+static int lproj_delete(int slot)
+{
+    if (!lp_card || lp_file_save(slot, 0, 0, 0, 0))
+        return -1;
+    for (int k = 1; k < PROJ_NOBJ; k++)
+        lp_file_save(slot, k, 0, 0, 0);
+    return 0;
+}
 /* the first bytes of slot's settings, wherever they are */
 static int lproj_head(int slot, void *dst, uint32_t n)
 {
@@ -220,6 +230,7 @@ static void lp_staged(int commit)
             f_unlink(p);
         }
 }
+int lproj_card(void) { return lp_card; }
 void lproj_gone(void)
 {
     lp_card = 0;

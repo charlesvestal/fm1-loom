@@ -87,6 +87,7 @@ enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPLACE * PROJ_NO
 int lproj_mount(void);                           /* the card read: its projects (lproj.c); 1: the flash holds none, the card one */
 void lproj_flush(void);
 void lproj_tick(int busy);                       /* the main loop: the open project's copy to the card, when not busy */
+int lproj_card(void);                            /* the card in and read */
 void lproj_gone(void);                           /* the card gone: its projects out of reach */
 #define DRIVE_USB 1u                             /* proj.rsv[9]: CARD is a USB drive (fm1.toml usb_drive: the FM-1's own
                                                   * setting, project.c DEV_BITS9; rsv[3] is full); the port a host */
@@ -436,6 +437,7 @@ void project_apply(void);               /* every value to the engine (boot, load
 int project_exists(int slot);
 int project_slot_info(int slot, uint16_t *tempo_x10, uint8_t *scenes);   /* a slot's tempo and scenes (as saved):
                                                                            * 1, or 0 for an empty slot */
+int project_delete(int slot);           /* the slot emptied, on the card too: 0; -1: it is still there */
 int project_last_slot(void);            /* the slot saved or loaded last (0 when none holds a project) */
 int project_touch(int slot);            /* the loaded slot the last: its settings saved again, its count the next */
 int presets_load(void);

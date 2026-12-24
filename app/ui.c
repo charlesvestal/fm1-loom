@@ -6325,6 +6325,48 @@ static void new_proj(int slot)                   /* slot < 0: the first free one
 }
 static void do_new_proj(void) { new_proj(-1); }
 static void do_new_proj_here(void) { new_proj(ui.ask_arg % NPROJ); }
+/* REC on a saved project in GLO's list: deleted, asked first. The open one: the project saved last opens in its place
+ * (none left: a new one in this slot) */
+static void do_del_proj(void)
+{
+    const int slot = ui.ask_arg % NPROJ, open = slot == proj_slot;
+    char t[12];
+    if (open) {
+        engine_transport(0);
+        engine_panic();
+    }
+    s_num(t, "project ", (uint32_t)slot + 1u);
+    lst.open = 1;                                /* (the list stays) */
+    if (project_delete(slot)) {
+        say_no_bs(S_NOT_DELETED, t);
+        return;
+    }
+    if (open) {
+        const int next = project_last_slot();
+        if (project_exists(next)) {
+            ui.ask_arg = (uint8_t)next;
+            do_load_proj();
+        } else
+            new_proj(slot);
+    }
+    say_bs(S_DELETED, t);
+    ui.undo_tip = 0;                             /* (undo has edits, not projects) */
+}
+static void act_del_proj(int slot)
+{
+    if (playing() || seq.rec || seq.rec_wait) {
+        say_no_bb(S_STOP_FIRST, S_TO_DELETE);
+        return;
+    }
+#if LOOM_CARD
+    if (!lproj_card()) {                         /* (the open one, the card out: its copy there would come back) */
+        say_card_needed();
+        return;
+    }
+#endif
+    ui.ask_arg = (uint8_t)slot;
+    ask_num(S_DELETE_PROJECT, slot + 1, do_del_proj);
+}
 /* GLO's list: a slot's row. The open one: nothing; an empty one: a new project there, asked; a saved one: loaded,
  * asked first when the open project has unsaved changes */
 static void act_project(int slot)
@@ -6929,6 +6971,12 @@ static void input(void)
             if ((i == B_REC || i == B_PLAY) && home_held() && !ui.ask) {
                 do_undo(i == B_PLAY);
                 ui.btn_used |= m | 1u << B_HOME;
+                continue;
+            }
+            if (i == B_REC && list_proj() >= 0) {    /* PROJECTS: REC deletes the one chosen (asked: REC again is nothing) */
+                if (!ui.ask)
+                    act_del_proj(list_proj());
+                ui.btn_used |= m;
                 continue;
             }
             if (i == B_PLAY && (ui.btn >> B_SEL & 1u) && !ui.ask) {   /* SEL held + PLAY: every sound stops at once

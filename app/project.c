@@ -1413,6 +1413,33 @@ static int project_write(int slot)
     return rc;
 }
 
+/* the slot emptied: its settings go first, so one cut off by the power is no project either */
+int project_delete(int slot)
+{
+    if (slot < 0 || slot >= NPROJ || store_held)
+        return -1;
+#if LOOM_CARD
+    if (lproj_delete(slot))
+        return -1;
+    if (lp_due == slot + 1)
+        lp_due = 0;
+    slot_known = 0;
+    if (!lp_in_flash(slot))                       /* (its place perhaps another slot's: not touched) */
+        return 0;
+#endif
+    for (int k = 0; k < PROJ_NOBJ; k++) {
+        stored_known[OBJ_SLOT(slot, k)] = 0;
+        if (loom_store_save(OBJ_SLOT(slot, k), io_buf, 0) && !k) {
+#if LOOM_CARD
+            lproj_saved(slot);                    /* (still in the flash: its copy on the card again) */
+#endif
+            return -1;
+        }
+    }
+    slot_known = 0;
+    return 0;
+}
+
 /* the save count (settings rsv[4..7]): every save and every load takes the next, so the highest is the slot used
  * last; app_init opens it */
 #define COUNT_AT offsetof(settings_t, rsv) + 4u

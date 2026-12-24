@@ -1148,9 +1148,10 @@ static void rec_mode_set(int m)
 }
 /* REC held: its knobs are the record settings while stopped and on Steps and Bar; on a sound page while playing,
  * the page's own, recorded as they turn (a punch-in of motion, as the keys punch in notes) */
-static int rec_settings(void)
+static int list_proj(void);
+static int rec_settings(void)                        /* (not on a saved project's row: REC deletes it) */
 {
-    return (ui.btn >> B_REC & 1u) && !home_held() && (!playing() || steps_page(ui.page));
+    return (ui.btn >> B_REC & 1u) && !home_held() && list_proj() < 0 && (!playing() || steps_page(ui.page));
 }
 static int kit_slot(int t)                           /* a kit track's place among the kits (scene_t kmute), -1 none */
 {
@@ -3575,8 +3576,15 @@ static void foot_trk(char *t)
     if (page_proj() && !lst.open && n >= 9 && keys_play(t + n - 9, 9))
         s_cat2(t + n, " ", TRACK_NAME[fx_trk(trk) ? inst_trk() : trk]);
 }
+static int list_proj(void)                           /* the saved project the list is on (PROJECTS), from 0; -1 none */
+{
+    const int s = lst.open && lst.n && lst.row[lst.sel].kind == LK_ACTION ? lst.row[lst.sel].id - A_PROJ1 : -1;
+    return s >= 0 && s < NPROJ && !project_away(s) && project_exists(s) ? s : -1;
+}
 static int page_footer_str(int trk)
 {
+    if (list_proj() >= 0)                            /* (PROJECTS, a saved one) */
+        return (int)S_SEL_LOAD_REC_DELETE_HOME_BACK;
     if (rec_settings())                              /* REC held: its knobs, and step record */
         return playing() ? (int)S_KNOBS_SET_UP_RECORDING_KEYS_RECORD_PLAY
                          : (int)S_KNOBS_SET_UP_RECORDING_PLAY_RECORD;

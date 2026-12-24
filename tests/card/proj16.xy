@@ -69,3 +69,51 @@ projload 16
 expect tempo 120
 projload 1
 expect tempo 101
+# deleted (REC in PROJECTS): slots 1, 5 and 16 share the flash's place, so the open one there stays as it is
+projload 16
+wait 300
+expect projat 16 3
+expect projat 5 2
+tap GLO
+tap SEL
+row PROJ 5
+tap REC
+wait 50
+expect ask 1
+tap SEL
+wait 100
+expect projat 5 0
+expect projat 16 3
+expect projslot 16
+expect tempo 120
+# the card out: nothing is deleted (a copy on it would come back)
+cardout
+tap GLO
+tap SEL
+row PROJ 16 (OPEN)
+tap REC
+wait 50
+expect ask 0
+expect projat 16 1
+cardin
+wait 300
+# the open one, from the flash and the card: the one used last opens, and it does not come back at power-on
+projload 1
+projload 16
+wait 300
+tap GLO
+tap SEL
+row PROJ 16 (OPEN)
+tap REC
+wait 50
+tap SEL
+wait 300
+expect projat 16 0
+expect projslot 1
+expect tempo 101
+reboot
+wait 1500
+expect projat 16 0
+expect projat 5 0
+expect projslot 1
+expect tempo 101

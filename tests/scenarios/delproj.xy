@@ -1,0 +1,97 @@
+# PROJECTS: REC on a saved project deletes it, asked first. HOME keeps it; an empty slot has nothing to delete; the open
+# one: the project used last opens in its place, and with none left a new one is made in its slot
+wait 300
+bpm 101
+wait 50
+projsave 1
+bpm 102
+wait 50
+projsave 2
+bpm 103
+wait 50
+projsave 3
+tap GLO
+tap SEL
+row PROJ 2
+wait 50
+shot list.png
+# asked; HOME: kept. REC again while it asks: nothing, and step record stays off
+tap REC
+wait 50
+expect ask 1
+shot ask.png
+tap REC
+wait 50
+expect ask 1
+tap HOME
+wait 50
+expect ask 0
+rowval PROJ 2 = 102 bpm, 1 scene
+# SEL: gone, the list stays, the open project as it was
+row PROJ 2
+tap REC
+tap SEL
+wait 100
+expect ask 0
+expect listopen 1
+expect projslot 3
+expect tempo 103
+rowval PROJ 2 = empty
+rowval PROJ 1 = 101 bpm, 1 scene
+shot gone.png
+# an empty one: no question
+row PROJ 2
+tap REC
+wait 50
+expect ask 0
+tap REC
+# playing: not deleted
+row PROJ 1
+tap PLAY
+wait 200
+tap REC
+wait 50
+expect ask 0
+tap PLAY
+wait 200
+rowval PROJ 1 = 101 bpm, 1 scene
+# the open one: the one used last opens
+row PROJ 3 (OPEN)
+tap REC
+wait 50
+expect ask 1
+tap SEL
+wait 200
+expect projslot 1
+expect tempo 101
+expect dirty 0
+rowval PROJ 1 (OPEN) = 101 bpm, 1 scene
+rowval PROJ 3 = empty
+# the last one: a new project in its slot
+row PROJ 1 (OPEN)
+tap REC
+wait 50
+tap SEL
+wait 200
+expect projslot 1
+expect dirty 1
+rowval PROJ 1 (OPEN) = empty
+# still gone after a restart
+bpm 90
+wait 50
+projsave 1
+reboot
+wait 500
+expect projslot 1
+expect tempo 90
+tap GLO
+tap SEL
+rowval PROJ 2 = empty
+rowval PROJ 3 = empty
+large 1
+row PROJ 1 (OPEN)
+wait 50
+shot large.png
+tap REC
+wait 50
+shot large_ask.png
