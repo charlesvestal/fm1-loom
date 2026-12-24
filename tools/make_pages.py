@@ -382,6 +382,18 @@ def card_install(card, version, out, page, lib, boot, boot_name):
     return name
 
 
+def themes_page(out):
+    """Theme editor and the same card transport as the Samples page, without a firmware build."""
+    d = Path(out) / "themes"
+    d.mkdir(parents=True, exist_ok=True)
+    page = (SRC / "app" / "web" / "themes" / "index.html").read_text(encoding="utf-8")
+    if page.count("/*LIB*/") != 1:
+        raise SystemExit("app/web/themes/index.html must contain /*LIB*/ once")
+    lib = ("const themesTransport = (() => {\n" + base_site.ports_js() + "\n" + files_js() +
+           "\nreturn { findCard, chooseDrive };\n})();")
+    (d / "index.html").write_text(dress(page.replace("/*LIB*/", lib), "themes/"), encoding="utf-8")
+
+
 def main(pkg, version, out, card=None):
     pkg, out = Path(pkg), Path(out)
     raw = pkg.read_bytes()
@@ -530,9 +542,8 @@ def main(pkg, version, out, card=None):
         (SRC / "app" / "web" / "backup" / "extras.js").read_text(encoding="utf-8") + "};\n", encoding="utf-8")
     # the screen reader's words files (fm1-reader): every one ever made, for the devices that point at them
     shutil.copytree(SRC / "app" / "web" / "words", out / "words")
-    (out / "themes").mkdir()
-    shutil.copyfile(SRC / "app" / "web" / "themes" / "index.html", out / "themes" / "index.html")
-    pages = [("themes/index.html", "themes/"), ("index.html", ""), ("manual/index.html", "manual/"), ("install/index.html", "install/"),
+    themes_page(out)
+    pages = [("index.html", ""), ("manual/index.html", "manual/"), ("install/index.html", "install/"),
              ("backup/index.html", "backup/"), ("samples/index.html", "samples/"),
              ("export/index.html", "export/"), ("emu/index.html", "emu/")]
     if card:
@@ -545,6 +556,9 @@ def main(pkg, version, out, card=None):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--themes-preview":
+        themes_page(sys.argv[2])
+        sys.exit(0)
     if len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
     main(*sys.argv[1:5])
