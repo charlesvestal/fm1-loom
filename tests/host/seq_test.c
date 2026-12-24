@@ -5430,8 +5430,73 @@ static void t_mod_master(void)
     printf("ok %s\n", cur);
 }
 
+static int midi_ev_note(int status, int k)
+{
+    for (int i = 0; i < nev; i++)
+        if (ev[i].kind == E_MIDI && ev[i].a == status && !k--)
+            return ev[i].b;
+    return -1;
+}
+
+static void t_heard_octave(void)
+{
+    cur = "heard-octave";
+    /* MIDI 54 and 86 share (note & 31) == 22; both release cleanly in either order */
+    for (int low_first = 0; low_first < 2; low_first++) {
+        reset();
+        par[0][TP_ENGINE] = EG_MIDI;
+        par[0][TP_PLAYER] = PL_OFF;
+        par[0][TP_BRAIN] = 0;
+        seq_key(&S, 0, 54, 1, 100);
+        seq_key(&S, 0, 86, 1, 100);
+        run(10);
+        CHECK(count(E_ON, 0) == 2 && on_n(0)->a == 54 && on_n(1)->a == 86);
+        CHECK(midi_ev_note(0x90, 0) == 54 && midi_ev_note(0x90, 1) == 86);
+        if (low_first) {
+            seq_key(&S, 0, 54, 0, 0);
+            run(10);
+            CHECK(count(E_OFF, 0) == 1 && nth(E_OFF, 0, 0)->tag == on_n(0)->tag && midi_ev_note(0x80, 0) == 54);
+            seq_key(&S, 0, 86, 0, 0);
+            run(10);
+            CHECK(count(E_OFF, 0) == 2 && nth(E_OFF, 0, 1)->tag == on_n(1)->tag && midi_ev_note(0x80, 1) == 86);
+        } else {
+            seq_key(&S, 0, 86, 0, 0);
+            run(10);
+            CHECK(count(E_OFF, 0) == 1 && nth(E_OFF, 0, 0)->tag == on_n(1)->tag && midi_ev_note(0x80, 0) == 86);
+            seq_key(&S, 0, 54, 0, 0);
+            run(10);
+            CHECK(count(E_OFF, 0) == 2 && nth(E_OFF, 0, 1)->tag == on_n(0)->tag && midi_ev_note(0x80, 1) == 54);
+        }
+    }
+    /* Conductor shifts while key 54 is held; key 86 pressed & released must not overwrite 54's heard note */
+    reset();
+    par[0][TP_ENGINE] = EG_MIDI;
+    par[0][TP_PLAYER] = PL_OFF;
+    par[0][TP_BRAIN] = 1;
+    start();
+    seq_key(&S, 0, 54, 1, 100);
+    run(10);
+    CHECK(count(E_ON, 0) == 1);
+    const int p54 = on_n(0)->a;
+    seq_brain_key(&S, 64, 1);         /* +2 degrees while 54 is held */
+    run(10);
+    seq_key(&S, 0, 86, 1, 100);
+    run(10);
+    CHECK(count(E_ON, 0) == 2);
+    const int p86 = on_n(1)->a;
+    CHECK(p54 != p86);
+    seq_key(&S, 0, 86, 0, 0);
+    run(10);
+    CHECK(count(E_OFF, 0) == 1 && nth(E_OFF, 0, 0)->tag == on_n(1)->tag && midi_ev_note(0x80, 0) == p86);
+    seq_key(&S, 0, 54, 0, 0);
+    run(10);
+    CHECK(count(E_OFF, 0) == 2 && nth(E_OFF, 0, 1)->tag == on_n(0)->tag && midi_ev_note(0x80, 1) == p54);
+    printf("ok %s\n", cur);
+}
+
 int main(void)
 {
+    t_heard_octave();
     t_mod_glide();
     t_groups();
     t_mod_pages();

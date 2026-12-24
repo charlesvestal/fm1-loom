@@ -3593,7 +3593,7 @@ static void keys_direct_off(seq_t *s, int t, int player, const seq_sink_t *o)
     if (player == PL_OFF || player == PL_RAND)
         for (int n = 0; n < 128; n++)
             if (s->player[t].phys[n >> 5] >> (n & 31) & 1u)
-                player_note_off(s, t, s->heard[n & 31], TAG_KEY | (uint32_t)n, o);
+                player_note_off(s, t, s->heard[n & 127], TAG_KEY | (uint32_t)n, o);
 }
 static void pedal_set(seq_t *s, int t, int on, int player, const seq_sink_t *o);
 /* track t's player is ty now (KNOB 1, or a lock as its step starts: lock_send): the old player's notes go, the new
@@ -3921,9 +3921,9 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, int raw, const se
     phys_set(pl->phys, &pl->nphys, note, on);
     shifted = raw ? note : clamp_note(brain_note(s, t, note));
     if (on && !s->quiet)
-        s->heard[note & 31] = (uint8_t)shifted;
+        s->heard[note & 127] = (uint8_t)shifted;
     else if (!on && !s->quiet)        /* (its MIDI note's off: the one its press sent) */
-        shifted = s->heard[note & 31];
+        shifted = s->heard[note & 127];
     switch (player) {
     case PL_ARP:
         if (on) {
@@ -4001,7 +4001,7 @@ static void pedal_set(seq_t *s, int t, int on, int player, const seq_sink_t *o)
             if (pl->phys[n >> 5] >> (n & 31) & 1u)
                 continue;             /* (pressed again meanwhile: its own off lets it go) */
             rec_key_off(s, t, n);
-            player_note_off(s, t, s->quiet ? clamp_note(brain_note(s, t, n)) : s->heard[n & 31], TAG_KEY | (uint32_t)n, o);
+            player_note_off(s, t, s->quiet ? clamp_note(brain_note(s, t, n)) : s->heard[n & 127], TAG_KEY | (uint32_t)n, o);
         }
         pl->nheld = 0;
     }
