@@ -1,0 +1,44 @@
+# the card's palettes, in the Theme knob's order; a turn to a file is only a pending name
+sd build/gen/themes.img
+expect theme b/w 000000
+themeturn -1
+themeturn -1
+themeturn -1
+expect theme tape_deck
+themerest
+expect theme z-ink 00FF00
+# the bad palette leaves z-ink in place, another turn passes it
+themeturn -1
+themerest
+expect theme z-ink 00FF00
+themeturn -1
+themerest
+expect theme a-ink FF0000
+themeturn -1
+expect theme last-stock
+themeturn 1
+themerest
+expect theme a-ink FF0000
+# the saved name, not its position; remove it, read the card again, then put it back
+cardmv @THEME_DIR@/Z-ink.THM @THEME_DIR@/0-ink.thm
+themeremount
+expect theme a-ink FF0000
+cardmv @THEME_DIR@/a-ink.thm @THEME_DIR@/a-ink.off
+themeremount
+expect theme b/w 000000
+cardmv @THEME_DIR@/a-ink.off @THEME_DIR@/a-ink.thm
+themeremount
+expect theme a-ink FF0000
+# a directory in the temporary selector's place: the palette reads, but its name can't be saved
+cardmv @THEME_DIR@/nested @THEME_DIR@/selected.new
+themeturn -1
+themerest
+expect theme 0-ink 00FF00
+themeremount
+expect theme a-ink FF0000
+cardmv @THEME_DIR@/selected.new @THEME_DIR@/nested
+# forwards through the bad file, then back to the first built-in
+themeturn 1
+themerest
+themeturn 1
+expect theme tape_deck

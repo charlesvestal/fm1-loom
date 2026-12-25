@@ -41,16 +41,15 @@
   h2 { margin: .15rem 0 .65rem; }
   .panels { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: 16px; }
   .panel { min-width: 0; padding: 16px; border: 1px solid var(--rule); background: var(--card); border-radius: 12px; }
-  .export, .library { margin-top: 16px; }
-  input, select, textarea { font: inherit; color: var(--ink); background: var(--ground); border: 1px solid var(--rule); border-radius: 8px; padding: 4px 8px; }
-  input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .library { margin-top: 16px; }
+  input, select { font: inherit; color: var(--ink); background: var(--ground); border: 1px solid var(--rule); border-radius: 8px; padding: 4px 8px; }
+  input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button.main { color: var(--on-accent, #fff); }
   .swatches { display: grid; grid-template-columns: repeat(auto-fit,minmax(6rem,1fr)); gap: 6px; margin: 0 0 14px; }
   .swatches label { display: flex; align-items: center; gap: 6px; font: 14px ui-monospace,monospace; }
   .swatches input { width: 32px; height: 30px; padding: 2px; }
   .panels > .panel > label { display: inline-block; margin: 0 6px 9px 0; }
   canvas { display:block; margin:12px auto; width:min(100%,360px); height:auto; image-rendering:pixelated; border-radius:8px; }
-  textarea { display:block; width:100%; box-sizing:border-box; margin:8px 0; font:14px/1.5 ui-monospace,monospace; white-space:pre; overflow:auto; }
   .files li { flex-wrap:wrap; }
   .files button { flex-shrink:0; }
   #device-status { margin:0 0 12px; }
@@ -61,12 +60,11 @@
 <body>
 <main>
 <h1>Theme editor</h1>
-<p>Design a palette for LOOM-8. Export an entry for a custom firmware build, or manage themes on a card for LOOM-8 SD.</p>
+<p>Design, download and manage palettes for LOOM-8 SD.</p>
 <p class="small">The screen preview illustrates the colours; it isn’t the emulator.</p>
 <div class="panels">
 <section class="panel" aria-label="Palette">
-<label>Start from <select id="preset"><option value="" disabled>Custom</option><option value="bw" selected>b/w</option><option value="blueprint">blueprint</option><option value="tape">tape deck</option></select></label>
-<label>Theme name <input id="name" maxlength="40" value="my theme"></label>
+<label>Start from <select id="preset"><option value="" disabled>Custom</option><option value="bw" selected>b/w</option><option value="blueprint">blueprint</option><option value="tape">tape deck</option><option value="pounamu">pounamu</option></select></label>
 <h2>Screen colours</h2><div class="swatches" id="screen-colours"></div>
 <h2>Track inks</h2><div class="swatches" id="track-colours"></div>
 <label>Note tint <input id="tint" type="range" min="0" max="16" value="6"> <output id="tint-value"></output></label>
@@ -79,16 +77,10 @@
 <canvas id="preview" role="img" aria-label="Illustrative LOOM-8 colour preview" width="240" height="240"></canvas>
 </section>
 </div>
-<section class="panel export">
-<h2>C initializer</h2>
-<p>Append the entry to <code>THEMES[]</code> in <code>app/pages.c</code> and build the firmware. This editor does not install the theme for you.</p>
-<textarea id="code" aria-label="C initializer" readonly rows="5" spellcheck="false"></textarea>
-<button type="button" id="copy">Copy entry</button> <span role="status" id="status"></span>
-</section>
 <section class="panel library" aria-labelledby="theme-library">
 <h2 id="theme-library">Card themes</h2>
 <p class="small">Use Chrome or Edge for card management. Stop playback before connecting over USB.
-If the card is in your computer, choose its top folder or its <code>themes</code> folder.</p>
+If the card is in your computer, choose the card itself or its <code>FM1</code> folder.</p>
 <div id="device-status" class="status" role="status">Not connected. You can still download a palette.</div>
 <div class="bar">
   <button class="main" type="button" id="connect-card">Connect over USB</button>
@@ -103,375 +95,364 @@ If the card is in your computer, choose its top folder or its <code>themes</code
   <button type="button" id="download-theme">Download palette</button>
   <button class="main" type="button" id="upload-theme" disabled>Upload palette to card</button>
 </div>
-<p class="small">Card themes require a LOOM-8 SD build with theme support. A downloaded palette goes in <code>/themes/</code>.</p>
+<p class="small">Card themes require a LOOM-8 SD build with theme support. A downloaded palette goes in <code><!--THEME_DIR--></code>.</p>
 <p role="status" id="card-status"></p>
 </section>
 </main>
 <script type="module">
 /*LIB*/
-'use strict';
-// Stock values from charlesvestal/fm1-loom, app/pages.c (MPL-2.0).
+// the built-ins (app/pages.c, THEMES), with names for the exported copies
 const loomPresets = {
-  bw: ['my theme',[[0,0,0],[30,30,34],[58,58,64],[60,60,66],[96,96,102],[150,150,156],[235,235,238],[130,130,138],[232,44,38],[150,250,40],[255,92,170],[40,204,192],[244,200,60],[104,152,255],[255,136,64],[40,175,80],[178,136,255],[214,176,136]],6,9],
-  blueprint: ['my blueprint',[[16,48,104],[24,62,128],[40,84,156],[60,100,170],[110,140,200],[170,195,235],[240,246,255],[130,160,215],[255,110,90],[240,110,255],[255,150,190],[120,240,230],[255,200,80],[180,240,120],[255,170,110],[210,180,255],[240,120,120],[200,230,200]],7,11],
-  tape: ['my tape deck',[[24,18,14],[44,34,26],[70,56,42],[74,60,46],[120,100,80],[190,170,140],[244,230,200],[150,130,104],[230,70,40],[150,250,40],[230,180,50],[214,96,48],[160,170,70],[70,170,160],[110,150,200],[180,110,150],[210,170,120],[150,190,150]],6,9]
+  bw: ['my-theme',[[0,0,0],[30,30,34],[58,58,64],[60,60,66],[96,96,102],[150,150,156],[235,235,238],[130,130,138],[232,44,38],[150,250,40],[255,92,170],[40,204,192],[244,200,60],[104,152,255],[255,136,64],[40,175,80],[178,136,255],[214,176,136]],6,9],
+  blueprint: ['my-blueprint',[[16,48,104],[24,62,128],[40,84,156],[60,100,170],[110,140,200],[170,195,235],[240,246,255],[130,160,215],[255,110,90],[240,110,255],[255,150,190],[120,240,230],[255,200,80],[180,240,120],[255,170,110],[210,180,255],[240,120,120],[200,230,200]],7,11],
+  tape: ['my-tape-deck',[[24,18,14],[44,34,26],[70,56,42],[74,60,46],[120,100,80],[190,170,140],[244,230,200],[150,130,104],[230,70,40],[150,250,40],[230,180,50],[214,96,48],[160,170,70],[70,170,160],[110,150,200],[180,110,150],[210,170,120],[150,190,150]],6,9],
+  pounamu: ['pounamu',[[39,49,28],[50,62,36],[26,31,22],[213,193,166],[217,199,174],[217,199,174],[228,215,197],[217,199,174],[211,58,58],[225,90,0],[145,36,36],[172,216,92],[107,167,216],[194,137,86],[176,155,55],[43,132,170],[181,130,170],[168,185,203]],8,4]
 };
 const asHex = rgb => '#'+rgb.map(c=>c.toString(16).padStart(2,'0')).join('');
 const asRGB = hex => [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
 const rgb565 = hex => asRGB(hex).map((c,i)=>c >> (i===1 ? 2 : 3));
 const expand = rgb => asHex(rgb.map((c,i)=>Math.round(c*255/(i===1?63:31))));
 const blend = (bg,ink,n) => expand(bg.map((c,i)=>Math.floor((c*(16-n)+ink[i]*n)/16)));
-function cName(s){
-  const bytes = new TextEncoder().encode(s);
-  return '"'+Array.from(bytes, b=>b===34?'\\"':b===92?'\\\\':b===63?'\\077':b>=32&&b<127?String.fromCharCode(b):'\\'+b.toString(8).padStart(3,'0')).join('')+'"';
-}
-function buildEntry(name,colours,tint,mid){
-  const c=colours.map(h=>'RGB('+asRGB(h).join(', ')+')');
-  return `    {${cName(name.trim() || 'my theme')}, ${c.slice(0,5).join(', ')},\n     ${c.slice(5,10).join(', ')},\n     {${c.slice(10,14).join(', ')},\n      ${c.slice(14).join(', ')}}, ${tint}, ${mid}},`;
-}
-
-// Recreate the standard-type 240 × 240 layouts from app/pages.c. The pattern
-// and transport are sample data; colours and derived ink blends are live.
+// the 240 × 240 screens in standard type (app/pages.c), with an example pattern and live palette
 function paint(canvas) {
-    const q = this.colours.map(rgb565);
-    const [bg,panel,panel2,line,faint,dim,text,neutral,rec,aux,...inks] = q.map(expand);
-    const track = this.track, ink = inks[track], steps = this.view === 'steps';
-    const drum = track === 0, playing = this.transport !== 'stop';
-    const tintOf = (i) => blend(q[0], q[10+i], this.tint);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const box = (x,y,w,h,c) => { ctx.fillStyle = c; ctx.fillRect(x,y,w,h); };
-    const round = (x,y,w,h,r,c) => {
-        ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill();
+  const q = this.colours.map(rgb565);
+  const [bg,panel,panel2,line,faint,dim,text,neutral,rec,aux,...inks] = q.map(expand);
+  const track = this.track, ink = inks[track], steps = this.view === 'steps';
+  const drum = track === 0, playing = this.transport !== 'stop';
+  const tintOf = (i) => blend(q[0], q[10+i], this.tint);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const box = (x,y,w,h,c) => { ctx.fillStyle = c; ctx.fillRect(x,y,w,h); };
+  const round = (x,y,w,h,r,c) => {
+    ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill();
+  };
+  const frame = (x,y,w,h,r,border,fill,inset=1) => {
+    round(x,y,w,h,r,border);
+    round(x+inset,y+inset,w-2*inset,h-2*inset,Math.max(0,r-inset),fill);
+  };
+  const label = (s,x,y,c,px=12,align='left',bold=false,max=240) => {
+    ctx.font = `${bold ? 700 : 600} ${px}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`;
+    ctx.textBaseline = 'middle'; ctx.textAlign = align; ctx.fillStyle = c;
+    ctx.fillText(s,x,y,max);
+  };
+  const dot = (x,y,n,c) => round(x,y,n,n,Math.floor(n/2),c);
+  // the footer's control names (encoders round, keys square); their jobs beside them
+  const encoderKeys = new Set(['SELECT','ALGO','PRESET','KNOBS']);
+  const hint = (segments,y) => {
+    const font = px => `600 ${px}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`;
+    const width = (s,px) => { ctx.font=font(px); return Math.ceil(ctx.measureText(s).width); };
+    const metrics = (key,job,px) => {
+      const pad=encoderKeys.has(key) ? 5 : 3;
+      const badge=width(key,11)+2*pad;
+      return {badge,jobWidth:width(job,px),radius:encoderKeys.has(key) ? 7 : 2};
     };
-    const frame = (x,y,w,h,r,border,fill,inset=1) => {
-        round(x,y,w,h,r,border);
-        round(x+inset,y+inset,w-2*inset,h-2*inset,Math.max(0,r-inset),fill);
-    };
-    const label = (s,x,y,c,px=12,align='left',bold=false,max=240) => {
-        ctx.font = `${bold ? 700 : 600} ${px}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`;
-        ctx.textBaseline = 'middle'; ctx.textAlign = align; ctx.fillStyle = c;
-        ctx.fillText(s,x,y,max);
-    };
-    const dot = (x,y,n,c) => round(x,y,n,n,Math.floor(n/2),c);
-    // Footer controls use the firmware's 15 px outlined badges: pills for
-    // encoders, nearly square corners for buttons and keys. Only the name is boxed.
-    const encoderKeys = new Set(['SELECT','ALGO','PRESET','KNOBS']);
-    const hint = (segments,y) => {
-        const font = px => `600 ${px}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`;
-        const width = (s,px) => { ctx.font=font(px); return Math.ceil(ctx.measureText(s).width); };
-        const metrics = (key,job,px) => {
-            const pad=encoderKeys.has(key) ? 5 : 3;
-            const badge=width(key,11)+2*pad;
-            return {badge,jobWidth:width(job,px),radius:encoderKeys.has(key) ? 7 : 2};
-        };
-        let jobSize=12, parts, total;
-        do {
-            parts=segments.map(([key,job])=>metrics(key,job,jobSize));
-            total=parts.reduce((sum,p)=>sum+p.badge+3+p.jobWidth,0);
-            if (total+6*(segments.length-1)<=228 || jobSize===10) break;
-            jobSize--;
-        } while (true);
-        // Leave a little room for font fallbacks, keeping badges and jobs from touching.
-        const gap=parts.length>1 ? Math.max(4,Math.min(28,Math.floor((228-total)/(parts.length-1)))) : 0;
-        let x=6;
-        segments.forEach(([key,job],i)=>{
-            const {badge,jobWidth,radius}=parts[i];
-            if (x+badge>234) return;
-            frame(x,y,badge,15,radius,text,bg);
-            label(key,x+badge/2,y+(key.includes('Q') ? 6.5 : 7.5),text,11,'center');
-            const jobX=x+badge+3, room=234-jobX;
-            if (room>0) label(job,jobX,y+7.5,text,jobSize,'left',false,room);
-            x=jobX+jobWidth+gap;
-        });
-    };
-    box(0,0,240,240,bg);
-    // Header: track meter and chip only on a track page, then the page button.
-    let hx=8;
-    if (steps) {
-        round(hx,4,5,17,2,panel);
-        if (playing) round(hx,11,5,10,2,ink);
-        round(hx+9,4,22,17,8,ink); label('T'+(track+1),hx+20,12,bg,11,'center');
-        hx+=36;
-    }
-    const buttonWidth = steps ? 23 : 32;
-    frame(hx,4,buttonWidth,17,3,dim,bg);
-    label(steps ? 'SEQ' : 'HOME',hx+buttonWidth/2,12,dim,11,'center');
-    label(steps ? 'Steps' : 'Arrange',hx+buttonWidth+6,12,text,15,'left',true);
-    label('S1',181,12,dim,12,'right'); label('120.0',218,12,text,12,'right');
-    box(229,3,3,2,dim); round(227,5,7,15,1,dim); box(228,6,5,13,bg); box(228,10,5,9,text);
-
-    const on = new Map([[0,'C4'],[2,'G4'],[4,'C4'],[7,'Bb4'],[8,'C4'],[11,'Eb4'],[12,'G4'],[15,'F4']]);
-    if (steps) {
-        label(drum ? 'kit' : 'muslin pad',6,31,text);
-        label(drum ? 'hat' : 'C4',drum ? 23 : 61,31,dim);
-        for (let b=0;b<4;b++) {
-            const x=174+15*b, c=b === 0 && playing ? ink : b === 0 ? dim : line;
-            if (b === 0) frame(x,24,14,15,4,text,c); else round(x,24,14,15,4,c);
-            label(String(b+1),x+7,31,b ? text : bg,11,'center');
-        }
-        const playhead = this.transport === 'empty' ? 5 : playing ? 4 : -1;
-        for (let s=0;s<16;s++) {
-            const x=4+(s%8)*29, y=46+Math.floor(s/8)*50, has=on.has(s), now=playhead===s;
-            const fill=now ? (has ? ink : blend(q[0],q[10+track],this.mid)) : has ? tintOf(track) : panel;
-            if (s===7) frame(x,y,27,46,4,text,fill,2); else round(x,y,27,46,4,fill);
-            const fg=now && has ? bg : text;
-            label(String(s+1),x+4,y+7,now && has ? bg : s%4===0 ? text : dim,11,'left',s%4===0);
-            if (s===4 || s===11) dot(x+20,y+3,4,rec);
-            if (has && drum) {
-                const ticks = [0,4,8,12].includes(s) ? 3 : s===7 ? 2 : 1;
-                for (let k=0;k<ticks;k++) round(x+Math.floor((27-(ticks*5-1))/2)+5*k,y+26,4,4,1,k===0 ? fg : now ? panel2 : neutral);
-            } else if (has) {
-                label(on.get(s),x+13,y+17,fg,11,'center');
-                if (s===7) label('G4',x+13,y+27,dim,11,'center');
-                box(x+3,y+42,s===7 ? 21 : 9+(s%3)*4,2,now ? bg : ink);
-            }
-            if (s===7 || s===11) label(s===7 ? 'R' : '?',x+21,y+37,fg,10,'right');
-        }
-    } else {
-        for (let i=0;i<8;i++) {
-            const y=26+i*12, selected=i===track, muted=i===5, missing=i===7;
-            const tk=muted||missing ? faint : inks[i], tc=selected ? bg : tk;
-            const level=playing && !muted && !missing ? [5,3,6,4,2,0,3,0][i] : 0;
-            if (selected) round(9,y-1,39,11,3,muted||missing ? dim : tk);
-            if (level) box(4,y+5-level,3,level,tk);
-            label('T'+(i+1),17,y+4,tc,11,'center');
-            label(missing ? '–' : i===3 ? 'P2' : 'P1',37,y+4,tc,11,'center');
-            box(52,y+3,84,2,panel2);
-            if (!missing) box(52,y+3,[22,48,67,32,55,41,27][i],2,muted ? line : tintOf(i));
-            if (level) round(52+[15,36,51,65,57,0,21][i],y+1,3,6,1,tk);
-            if (muted) label('mute',140,y+3,dim,11);
-        }
-        for (let i=0;i<3;i++) {
-            const x=9+53*i, c=i===2 ? faint : aux;
-            label(['CO','TH','MD'][i],x+8,128,c,11,'center');
-            label(i===2 ? '–' : 'P1',x+28,128,c,11,'center');
-            box(x,140,39,2,panel2);
-            if (i!==2) box(x,140,39,2,blend(q[0],q[9],this.tint));
-            if (playing && i!==2) round(x+12+i*11,139,3,4,1,aux);
-        }
-        box(168,28,1,112,line);
-        label('SCENE',204,39,dim,12,'center');
-        label('1',204,68,playing ? aux : text,31,'center',true);
-        for (let i=0;i<32;i++) round(176+(i%8)*7,116+Math.floor(i/8)*7,5,5,1,i===0 ? aux : i<5 ? dim : line);
-        round(172,116,2,12,0,dim);
-    }
-
-    label(steps ? `T${track+1}  ›  P1  ›  S1` : 'scene 1  ·  4/4',8,151,dim,11);
-    const pages=steps ? 3 : 2;
-    for (let i=0;i<pages;i++) dot(232-pages*9+3+i*9,147,6,i===0 ? text : line);
-    round(4,158,232,48,6,panel);
-    const knobs=steps ? [['PATTERN','1',12],['PAT LEN','16',15],['SCALE','1',22],['PLAY DIR','forward',10]] :
-        [['SCENE','1',10],['PATTERN','1',12],['REPEATS','1',10],['METER','4/4',24]];
-    knobs.forEach(([name,value,n],i) => {
-        const x=30+60*i;
-        label(name,x,165,dim,11,'center',true,49);
-        label(value,x,183,text,value.length===1 ? 23 : 15,'center',true,50);
-        round(x-22,197,44,3,1,panel2); round(x-22,197,n,3,1,steps ? ink : aux);
+    let jobSize=12, parts, total;
+    do {
+      parts=segments.map(([key,job])=>metrics(key,job,jobSize));
+      total=parts.reduce((sum,p)=>sum+p.badge+3+p.jobWidth,0);
+      if (total+6*(segments.length-1)<=228 || jobSize===10) break;
+      jobSize--;
+    } while (true);
+    // (leave room for the fallback font)
+    const gap=parts.length>1 ? Math.max(4,Math.min(28,Math.floor((228-total)/(parts.length-1)))) : 0;
+    let x=6;
+    segments.forEach(([key,job],i)=>{
+      const {badge,jobWidth,radius}=parts[i];
+      if (x+badge>234) return;
+      frame(x,y,badge,15,radius,text,bg);
+      label(key,x+badge/2,y+(key.includes('Q') ? 6.5 : 7.5),text,11,'center');
+      const jobX=x+badge+3, room=234-jobX;
+      if (room>0) label(job,jobX,y+7.5,text,jobSize,'left',false,room);
+      x=jobX+jobWidth+gap;
     });
-    if (steps) {
-        hint([['SELECT','page'],['ALGO','track'],['PRESET',drum ? 'sound' : 'pattern']],208);
-        hint(drum ? [['WHITE','steps'],['BLACK','sound'],['SEQ','hold to choose sound']] :
-            [['WHITE','steps'],['SEQ','hold to choose notes']],224);
-    } else {
-        hint([['ALGO','track'],['PRESET','scene']],208);
-        hint([['WHITE','scenes'],['BLACK','mute'],['HOME','song']],224);
+  };
+  box(0,0,240,240,bg);
+  // the header: the track meter and chip on a track page, then the page button
+  let hx=8;
+  if (steps) {
+    round(hx,4,5,17,2,panel);
+    if (playing) round(hx,11,5,10,2,ink);
+    round(hx+9,4,22,17,8,ink); label('T'+(track+1),hx+20,12,bg,11,'center');
+    hx+=36;
+  }
+  const buttonWidth = steps ? 23 : 32;
+  frame(hx,4,buttonWidth,17,3,dim,bg);
+  label(steps ? 'SEQ' : 'HOME',hx+buttonWidth/2,12,dim,11,'center');
+  label(steps ? 'Steps' : 'Arrange',hx+buttonWidth+6,12,text,15,'left',true);
+  label('S1',181,12,dim,12,'right'); label('120.0',218,12,text,12,'right');
+  box(229,3,3,2,dim); round(227,5,7,15,1,dim); box(228,6,5,13,bg); box(228,10,5,9,text);
+
+  const on = new Map([[0,'C4'],[2,'G4'],[4,'C4'],[7,'Bb4'],[8,'C4'],[11,'Eb4'],[12,'G4'],[15,'F4']]);
+  if (steps) {
+    label(drum ? 'kit' : 'muslin pad',6,31,text);
+    label(drum ? 'hat' : 'C4',drum ? 23 : 61,31,dim);
+    for (let b=0;b<4;b++) {
+      const x=174+15*b, c=b === 0 && playing ? ink : b === 0 ? dim : line;
+      if (b === 0) frame(x,24,14,15,4,text,c); else round(x,24,14,15,4,c);
+      label(String(b+1),x+7,31,b ? text : bg,11,'center');
     }
+    const playhead = this.transport === 'empty' ? 5 : playing ? 4 : -1;
+    for (let s=0;s<16;s++) {
+      const x=4+(s%8)*29, y=46+Math.floor(s/8)*50, has=on.has(s), now=playhead===s;
+      const fill=now ? (has ? ink : blend(q[0],q[10+track],this.mid)) : has ? tintOf(track) : panel;
+      if (s===7) frame(x,y,27,46,4,text,fill,2); else round(x,y,27,46,4,fill);
+      const fg=now && has ? bg : text;
+      label(String(s+1),x+4,y+7,now && has ? bg : s%4===0 ? text : dim,11,'left',s%4===0);
+      if (s===4 || s===11) dot(x+20,y+3,4,rec);
+      if (has && drum) {
+        const ticks = [0,4,8,12].includes(s) ? 3 : s===7 ? 2 : 1;
+        for (let k=0;k<ticks;k++) round(x+Math.floor((27-(ticks*5-1))/2)+5*k,y+26,4,4,1,k===0 ? fg : now ? panel2 : neutral);
+      } else if (has) {
+        label(on.get(s),x+13,y+17,fg,11,'center');
+        if (s===7) label('G4',x+13,y+27,dim,11,'center');
+        box(x+3,y+42,s===7 ? 21 : 9+(s%3)*4,2,now ? bg : ink);
+      }
+      if (s===7 || s===11) label(s===7 ? 'R' : '?',x+21,y+37,fg,10,'right');
+    }
+  } else {
+    for (let i=0;i<8;i++) {
+      const y=26+i*12, selected=i===track, tk=inks[i], tc=selected ? bg : tk;
+      const level=playing ? [5,3,6,4,2,4,3,5][i] : 0;
+      if (selected) round(9,y-1,39,11,3,tk);
+      if (level) box(4,y+5-level,3,level,tk);
+      label('T'+(i+1),17,y+4,tc,11,'center');
+      label(i===3 ? 'P2' : 'P1',37,y+4,tc,11,'center');
+      box(52,y+3,84,2,panel2);
+      box(52,y+3,[22,48,67,32,55,41,27,62][i],2,tintOf(i));
+      if (level) round(52+[15,36,51,65,57,35,21,49][i],y+1,3,6,1,tk);
+    }
+    for (let i=0;i<3;i++) {
+      const x=9+53*i, c=i===2 ? faint : aux;
+      label(['CO','TH','MD'][i],x+8,128,c,11,'center');
+      label(i===2 ? '–' : 'P1',x+28,128,c,11,'center');
+      box(x,140,39,2,panel2);
+      if (i!==2) box(x,140,39,2,blend(q[0],q[9],this.tint));
+      if (playing && i!==2) round(x+12+i*11,139,3,4,1,aux);
+    }
+    box(168,28,1,112,line);
+    label('SCENE',204,39,dim,12,'center');
+    label('1',204,68,playing ? aux : text,31,'center',true);
+    for (let i=0;i<32;i++) round(176+(i%8)*7,116+Math.floor(i/8)*7,5,5,1,i===0 ? aux : i<5 ? dim : line);
+    round(172,116,2,12,0,dim);
+  }
+
+  label(steps ? `T${track+1}  ›  P1  ›  S1` : 'scene 1  ·  4/4',8,151,dim,11);
+  const pages=steps ? 3 : 2;
+  for (let i=0;i<pages;i++) dot(232-pages*9+3+i*9,147,6,i===0 ? text : line);
+  round(4,158,232,48,6,panel);
+  const knobs=steps ? [['PATTERN','1',12],['PAT LEN','16',15],['SCALE','1',22],['PLAY DIR','forward',10]] :
+    [['SCENE','1',10],['PATTERN','1',12],['REPEATS','1',10],['METER','4/4',24]];
+  knobs.forEach(([name,value,n],i) => {
+    const x=30+60*i;
+    label(name,x,165,dim,11,'center',true,49);
+    label(value,x,183,text,value.length===1 ? 23 : 15,'center',true,50);
+    round(x-22,197,44,3,1,panel2); round(x-22,197,n,3,1,steps ? ink : aux);
+  });
+  if (steps) {
+    hint([['SELECT','page'],['ALGO','track'],['PRESET',drum ? 'sound' : 'pattern']],208);
+    hint(drum ? [['WHITE','steps'],['BLACK','sound'],['SEQ','hold to choose sound']] :
+      [['WHITE','steps'],['SEQ','hold to choose notes']],224);
+  } else {
+    hint([['ALGO','track'],['PRESET','scene']],208);
+    hint([['WHITE','scenes'],['BLACK','mute'],['HOME','song']],224);
+  }
 }
 
-const byId = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 const roles = ['bg','panel','panel2','line','faint','dim','text','now_m','rec','aux'];
-const state = {colours: [], name: '', tint: 6, mid: 9, track: 0, view: 'steps', transport: 'note', paint};
+const state = {colours: [], tint: 6, mid: 9, track: 0, view: 'steps', transport: 'note', paint};
 const colourInputs = [...roles, ...Array.from({length:8},(_,i)=>'T'+(i+1))].map((role,i)=>{
-    const label=document.createElement('label'), input=document.createElement('input');
-    input.type='color';
-    label.append(input, document.createTextNode(role));
-    byId(i<10?'screen-colours':'track-colours').append(label);
-    input.addEventListener('input', update);
-    return input;
+  const label=document.createElement('label'), input=document.createElement('input');
+  input.type='color';
+  label.append(input, document.createTextNode(role));
+  $(i<10?'screen-colours':'track-colours').append(label);
+  input.addEventListener('input', update);
+  return input;
 });
-for(let i=0;i<8;i++) byId('track').add(new Option('T'+(i+1),i));
+for(let i=0;i<8;i++) $('track').add(new Option('T'+(i+1),i));
 function update(){
-    Object.assign(state,{colours:colourInputs.map(input=>input.value),name:byId('name').value,
-        tint:+byId('tint').value,mid:+byId('mid').value,track:+byId('track').value,view:byId('view').value,transport:byId('transport').value});
-    for(const key of ['tint','mid']) byId(key+'-value').textContent=state[key]+'/16';
-    byId('code').value=buildEntry(state.name,state.colours,state.tint,state.mid);
-    byId('status').textContent='';
-    state.paint(byId('preview'));
+  Object.assign(state,{colours:colourInputs.map(input=>input.value),
+    tint:+$('tint').value,mid:+$('mid').value,track:+$('track').value,view:$('view').value,transport:$('transport').value});
+  for(const key of ['tint','mid']) $(key+'-value').textContent=state[key]+'/16';
+  state.paint($('preview'));
 }
 function preset(){
-    const [name,colours,tint,mid]=loomPresets[byId('preset').value];
-    byId('name').value=name; byId('tint').value=tint; byId('mid').value=mid;
-    colours.forEach((rgb,i)=>{colourInputs[i].value=asHex(rgb);});
-    update();
+  const [stem,colours,tint,mid]=loomPresets[$('preset').value];
+  $('stem').value=stem; $('tint').value=tint; $('mid').value=mid;
+  colours.forEach((rgb,i)=>{colourInputs[i].value=asHex(rgb);});
+  update();
 }
-byId('preset').addEventListener('change',preset);
-for(const key of ['name','tint','mid','view','track','transport']) byId(key).addEventListener('input',update);
-byId('copy').addEventListener('click',async()=>{
-    const code=byId('code');
-    try{await navigator.clipboard.writeText(code.value);byId('status').textContent='Copied.';}
-    catch{code.focus();code.select();byId('status').textContent='Selected. Use your keyboard’s Copy shortcut.';}
-});
+$('preset').addEventListener('change',preset);
+for(const key of ['tint','mid','view','track','transport']) $(key).addEventListener('input',update);
 preset();
-// Repaint once the site fonts arrive (the first frame can use a fallback).
+// (draw again with the site fonts when the first draw used a fallback)
 if (document.fonts) Promise.all([document.fonts.load('600 12px "Barlow Semi Condensed"'),
-    document.fonts.load('700 15px "Barlow Semi Condensed"')]).then(() => state.paint(byId('preview')), () => {});
-const rootPath = '/themes';
+  document.fonts.load('700 15px "Barlow Semi Condensed"')]).then(() => state.paint($('preview')), () => {});
+const CARD_DIR = /*CARD_DIR*/ null;             // (the SD build's folder, set by tools/make_pages.py)
+const ROOT = CARD_DIR && CARD_DIR + "/THEMES";
 const themeFile = /^[A-Za-z0-9_-]{1,24}\.thm$/i;
 const themeStem = /^[A-Za-z0-9_-]{1,24}$/;
 const themeLimit = 192;
 const encoder = new TextEncoder();
 let card = null, busy = false, items = [], cardName = '';
-function cardMessage(text) { byId('device-status').textContent = text; }
-function localMessage(text) { byId('card-status').textContent = text; }
+function cardMessage(text) { $('device-status').textContent = text; }
+function localMessage(text) { $('card-status').textContent = text; }
 function currentFilename() {
-    const stem = byId('stem').value;
-    if (!themeStem.test(stem)) {
-        byId('stem').focus();
-        throw new Error('Use 1–24 letters, digits, hyphens or underscores for the filename.');
-    }
-    return stem.toLowerCase() + '.thm';
+  const stem = $('stem').value;
+  if (!themeStem.test(stem)) {
+    $('stem').focus();
+    throw new Error('Use 1–24 letters, digits, hyphens or underscores for the filename.');
+  }
+  return stem.toLowerCase() + '.thm';
 }
 function themeBytes() {
-    return encoder.encode(['LOOMTHEME1', state.colours.slice(0,10).join(' '),
-        state.colours.slice(10).join(' '), `${state.tint} ${state.mid}`, ''].join('\n'));
+  return encoder.encode(['LOOMTHEME1', state.colours.slice(0,10).join(' '),
+    state.colours.slice(10).join(' '), `${state.tint} ${state.mid}`, ''].join('\n'));
 }
 function parseTheme(bytes) {
-    if (bytes.length > themeLimit || bytes.some(b => b > 127)) throw new Error('Theme files must be ASCII and at most 192 bytes.');
-    const parts = new TextDecoder().decode(bytes).replace(/[ \t\r\n]+$/, '').split(/[ \t\r\n]+/);
-    if (parts.length !== 21 || parts[0] !== 'LOOMTHEME1' ||
-        !parts.slice(1,19).every(c => /^#[0-9a-f]{6}$/i.test(c)) ||
-        !parts.slice(19).every(c => /^[0-9]{1,2}$/.test(c) && +c <= 16))
-        throw new Error('Not a LOOMTHEME1 palette: expected 18 hex colours and two blend values from 0 to 16.');
-    return {colours: parts.slice(1,19), tint: +parts[19], mid: +parts[20]};
+  if (bytes.length > themeLimit || bytes.some(b => b > 127)) throw new Error('Theme files must be ASCII and at most 192 bytes.');
+  const parts = new TextDecoder().decode(bytes).replace(/[ \t\r\n]+$/, '').split(/[ \t\r\n]+/);
+  if (parts.length !== 21 || parts[0] !== 'LOOMTHEME1' ||
+    !parts.slice(1,19).every(c => /^#[0-9a-f]{6}$/i.test(c)) ||
+    !parts.slice(19).every(c => /^[0-9]{1,2}$/.test(c) && +c <= 16))
+    throw new Error('Not a LOOMTHEME1 palette: expected 18 hex colours and two blend values from 0 to 16.');
+  return {colours: parts.slice(1,19), tint: +parts[19], mid: +parts[20]};
 }
 function pathOf(name) {
-    if (!themeFile.test(name)) throw new Error('Not a supported theme filename.');
-    return rootPath + '/' + name;
+  if (!themeFile.test(name)) throw new Error('Not a supported theme filename.');
+  return ROOT + '/' + name;
 }
 function cardButton(text, action, name) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = text;
-    button.setAttribute('aria-label', `${text} ${name}`);
-    button.onclick = () => cardRun(action);
-    return button;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = text;
+  button.setAttribute('aria-label', `${text} ${name}`);
+  button.onclick = () => cardRun(action);
+  return button;
 }
 function controls() {
-    for (const id of ['connect-card','card-drive']) byId(id).disabled = busy;
-    for (const id of ['card-refresh','card-disconnect','upload-theme']) byId(id).disabled = busy || !card;
-    for (const button of byId('card-list').querySelectorAll('button')) button.disabled = busy || !card;
+  for (const id of ['connect-card','card-drive']) $(id).disabled = busy;
+  for (const id of ['card-refresh','card-disconnect','upload-theme']) $(id).disabled = busy || !card;
+  for (const button of $('card-list').querySelectorAll('button')) button.disabled = busy || !card;
 }
 function resetCard() {
-    if (card) card.close();
-    card = null;
-    items = [];
-    byId('card-list').replaceChildren();
-    byId('card-list').hidden = true;
+  if (card) card.close();
+  card = null;
+  items = [];
+  $('card-list').replaceChildren();
+  $('card-list').hidden = true;
 }
 async function cardRun(action) {
-    if (busy) return;
-    busy = true;
-    controls();
-    try { await action(); }
-    catch (e) { cardMessage(e.message || String(e)); }
-    finally { busy = false; controls(); }
+  if (busy) return;
+  busy = true;
+  controls();
+  try { await action(); }
+  catch (e) { cardMessage(e.message || String(e)); }
+  finally { busy = false; controls(); }
 }
 async function refresh() {
-    // Listing is read-only. A missing /themes folder is created only on upload.
-    try { items = await card.ls(rootPath); }
-    catch (e) { if (e.status !== 2) throw e; items = []; }
-    const shown = items.filter(f => !f.folder && themeFile.test(f.name)).sort((a,b) => {
-        const x = a.name.toLowerCase(), y = b.name.toLowerCase();
-        return x < y ? -1 : x > y ? 1 : 0;
-    });
-    const list = byId('card-list');
-    list.replaceChildren();
-    list.hidden = false;
-    for (const f of shown) {
-        const li = document.createElement('li'), label = document.createElement('span');
-        label.className = 'name'; label.textContent = f.name;
-        const load = cardButton('Edit', async () => {
-            if (f.size > themeLimit) throw new Error(`${f.name} is too large to edit as a theme.`);
-            const current = await card.stat(pathOf(f.name));
-            if (!current || current.folder || current.size > themeLimit) throw new Error('The theme changed. Refresh and try again.');
-            const parsed = parseTheme(await card.read(pathOf(f.name)));
-            const stem = f.name.slice(0,-4);
-            parsed.colours.forEach((c,i) => { colourInputs[i].value = c; });
-            byId('preset').value = '';
-            byId('name').value = byId('stem').value = stem;
-            byId('tint').value = parsed.tint; byId('mid').value = parsed.mid;
-            update(); cardMessage(`Loaded ${f.name} into the editor.`);
-        }, f.name);
-        li.append(label, load, cardButton('Rename', async () => {
-            const stem = prompt(`New name for ${f.name} (without .thm):`, f.name.slice(0,-4));
-            if (stem === null) return;
-            if (!themeStem.test(stem)) throw new Error('Use 1–24 letters, digits, hyphens or underscores.');
-            const next = stem.toLowerCase() + '.thm';
-            if (next === f.name.toLowerCase()) return;
-            if (items.some(x => x.name.toLowerCase() === next) || await card.stat(pathOf(next)))
-                throw new Error(`${next} already exists. Choose a different name.`);
-            if (!confirm(`Rename ${f.name} to ${next}? If it was selected on the FM-1, pick it again after restarting.`)) return;
-            await card.rename(pathOf(f.name), pathOf(next));
-            await refresh(); cardMessage(`Renamed to ${next}. Restart or remount to see the change.`);
-        }, f.name), cardButton('Delete', async () => {
-            if (!confirm(`Delete ${f.name} from this card?`)) return;
-            const current = await card.stat(pathOf(f.name));
-            if (!current || current.folder) throw new Error('The theme changed. Refresh and try again.');
-            await card.delete(pathOf(f.name));
-            await refresh(); cardMessage(`Deleted ${f.name}. Restart or remount to see the change.`);
-        }, f.name));
-        if (f.size > themeLimit) load.hidden = true;
-        list.append(li);
-    }
-    if (!shown.length) {
-        const li = document.createElement('li');
-        li.className = 'empty'; li.textContent = 'No theme files on this card yet.'; list.append(li);
-    }
-    controls();
-    cardMessage(`${cardName} · ${shown.length} theme${shown.length === 1 ? '' : 's'}`);
+  // (a missing themes folder is made on the first upload)
+  try { items = await card.ls(ROOT); }
+  catch (e) { if (e.status !== 2) throw e; items = []; }
+  const shown = items.filter(f => !f.folder && themeFile.test(f.name)).sort((a,b) => {
+    const x = a.name.toLowerCase(), y = b.name.toLowerCase();
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+  const list = $('card-list');
+  list.replaceChildren();
+  list.hidden = false;
+  for (const f of shown) {
+    const li = document.createElement('li'), label = document.createElement('span');
+    label.className = 'name'; label.textContent = f.name;
+    const load = cardButton("Edit", async () => {
+      if (f.size > themeLimit) throw new Error(`${f.name} is too large to edit as a theme.`);
+      const current = await card.stat(pathOf(f.name));
+      if (!current || current.folder || current.size > themeLimit) throw new Error('The theme changed. Refresh and try again.');
+      const parsed = parseTheme(await card.read(pathOf(f.name)));
+      const stem = f.name.slice(0,-4);
+      parsed.colours.forEach((c,i) => { colourInputs[i].value = c; });
+      $('preset').value = '';
+      $('stem').value = stem;
+      $('tint').value = parsed.tint; $('mid').value = parsed.mid;
+      update(); cardMessage(`Loaded ${f.name} into the editor.`);
+    }, f.name);
+    li.append(label, load, cardButton('Rename', async () => {
+      const stem = prompt(`New name for ${f.name} (without .thm):`, f.name.slice(0,-4));
+      if (stem === null) return;
+      if (!themeStem.test(stem)) throw new Error('Use 1–24 letters, digits, hyphens or underscores.');
+      const next = stem.toLowerCase() + '.thm';
+      if (next === f.name.toLowerCase()) return;
+      if (items.some(x => x.name.toLowerCase() === next) || await card.stat(pathOf(next)))
+        throw new Error(`${next} already exists. Choose a different name.`);
+      if (!confirm(`Rename ${f.name} to ${next}? If it was selected on the FM-1, pick it again after restarting.`)) return;
+      const current = await card.stat(pathOf(f.name));
+      if (!current || current.folder) throw new Error("The theme changed. Refresh and try again.");
+      await card.rename(pathOf(f.name), pathOf(next));
+      await refresh(); cardMessage(`Renamed to ${next}. Restart or remount to see the change.`);
+    }, f.name), cardButton('Delete', async () => {
+      if (!confirm(`Delete ${f.name} from this card?`)) return;
+      const current = await card.stat(pathOf(f.name));
+      if (!current || current.folder) throw new Error('The theme changed. Refresh and try again.');
+      await card.delete(pathOf(f.name));
+      await refresh(); cardMessage(`Deleted ${f.name}. Restart or remount to see the change.`);
+    }, f.name));
+    if (f.size > themeLimit) load.hidden = true;
+    list.append(li);
+  }
+  if (!shown.length) {
+    const li = document.createElement('li');
+    li.className = 'empty'; li.textContent = 'No theme files on this card yet.'; list.append(li);
+  }
+  controls();
+  cardMessage(`${cardName} · ${shown.length} theme${shown.length === 1 ? '' : 's'}`);
 }
 async function useCard(next, name) {
-    resetCard(); card = next; cardName = name;
-    try { await refresh(); } catch (e) { resetCard(); throw e; }
-}
-byId('connect-card').onclick = () => cardRun(async () => {
-    if (typeof themesTransport === 'undefined') throw new Error('Run the site generator with --themes-preview to enable card connections.');
-    if (!navigator.requestMIDIAccess) throw new Error('This browser has no Web MIDI. Use Chrome or Edge.');
-    const midi = await navigator.requestMIDIAccess({sysex:true});
-    resetCard(); cardMessage('Looking for an FM-1 with card access…');
-    const next = await themesTransport.findCard(midi, () => true, 800);
-    if (!next) throw new Error('No FM-1 with card access answered. Check that LOOM-8 SD is running, or choose the card folder instead.');
-    await useCard(next, next.link.input.name || 'FM-1 over USB');
-});
-byId('card-drive').onclick = () => cardRun(async () => {
-    if (typeof themesTransport === 'undefined') throw new Error('Run the site generator with --themes-preview to enable card connections.');
-    const next = await themesTransport.chooseDrive('themes');
-    if (!next) return;
-    if (!next.inside && !confirm(`Use ${next.root.name} as the root of your LOOM-8 SD card?`)) return;
-    await useCard(next, next.root.name);
-});
-byId('card-refresh').onclick = () => cardRun(refresh);
-byId('card-disconnect').onclick = () => { resetCard(); controls(); cardMessage('Not connected.'); };
-byId('upload-theme').onclick = () => cardRun(async () => {
-    const name = currentFilename(), data = themeBytes();
+  resetCard(); card = next; cardName = name;
+  try {
+    const parent = await card.stat(CARD_DIR);
+    if (!parent || !parent.folder) throw new Error(`Can't find ${CARD_DIR}. Choose an initialised LOOM-8 SD card.`);
     await refresh();
-    const match = items.find(f => !f.folder && f.name.toLowerCase() === name);
-    const path = pathOf(match ? match.name : name), current = await card.stat(path);
-    if (current && current.folder) throw new Error('A folder already uses that name. Choose a different filename.');
-    if ((current || match) && !confirm(`Replace ${match ? match.name : name} on the card?`)) return;
-    await card.mkdir(rootPath);
-    await card.write(path, data);
-    await refresh(); cardMessage(`Saved ${match ? match.name : name}. Restart or remount the FM-1 to use it.`);
+  } catch (e) { resetCard(); throw e; }
+}
+$('connect-card').onclick = () => cardRun(async () => {
+  if (typeof themesTransport === 'undefined') throw new Error('Run the site generator with --themes-preview to enable card connections.');
+  if (!navigator.requestMIDIAccess) throw new Error('This browser has no Web MIDI. Use Chrome or Edge.');
+  const midi = await navigator.requestMIDIAccess({sysex:true});
+  resetCard(); cardMessage('Looking for an FM-1 with card access…');
+  const next = await themesTransport.findCard(midi, () => true, 800);
+  if (!next) throw new Error('No FM-1 with card access answered. Check that LOOM-8 SD is running, or choose the card folder instead.');
+  await useCard(next, next.link.input.name || 'FM-1 over USB');
 });
-byId('download-theme').onclick = () => {
-    try {
-        const name = currentFilename(), url = URL.createObjectURL(new Blob([themeBytes()], {type:'text/plain'}));
-        const link = document.createElement('a');
-        link.href = url; link.download = name; document.body.append(link); link.click(); link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        localMessage(`Save ${name} in /themes/ on the card.`);
-    } catch (e) { localMessage(e.message || String(e)); }
+$('card-drive').onclick = () => cardRun(async () => {
+  if (typeof themesTransport === 'undefined') throw new Error('Run the site generator with --themes-preview to enable card connections.');
+  const next = await themesTransport.chooseDrive("FM1");
+  if (!next) return;
+  if (!next.inside && !confirm(`Use ${next.root.name} as the root of your LOOM-8 SD card?`)) return;
+  await useCard(next, next.root.name);
+});
+$('card-refresh').onclick = () => cardRun(refresh);
+$('card-disconnect').onclick = () => { resetCard(); controls(); cardMessage('Not connected.'); };
+$('upload-theme').onclick = () => cardRun(async () => {
+  const name = currentFilename(), data = themeBytes();
+  await refresh();
+  const match = items.find(f => !f.folder && f.name.toLowerCase() === name);
+  const path = pathOf(match ? match.name : name), current = await card.stat(path);
+  if (current && current.folder) throw new Error('A folder already uses that name. Choose a different filename.');
+  if ((current || match) && !confirm(`Replace ${match ? match.name : name} on the card?`)) return;
+  const parent = await card.stat(CARD_DIR);
+  if (!parent || !parent.folder) throw new Error(`Can't find ${CARD_DIR}. Choose an initialised LOOM-8 SD card.`);
+  await card.mkdir(ROOT);
+  await card.write(path, data);
+  await refresh(); cardMessage(`Saved ${match ? match.name : name}. Restart or remount the FM-1 to use it.`);
+});
+$('download-theme').onclick = () => {
+  try {
+    const name = currentFilename(), url = URL.createObjectURL(new Blob([themeBytes()], {type:'text/plain'}));
+    const link = document.createElement('a');
+    link.href = url; link.download = name; document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    localMessage(ROOT ? `Save ${name} in ${ROOT}/ on the card.` : `Downloaded ${name}. Generate the site to see the card path.`);
+  } catch (e) { localMessage(e.message || String(e)); }
 };
 </script>
 </body>

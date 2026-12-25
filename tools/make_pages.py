@@ -35,6 +35,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from card_identity import CARD_DIR, CARD_ID
+
 SRC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SRC / "base" / "tools"))
 import make_site as base_site  # noqa: E402  (fm1-base's: the installer, the backup page, the package format)
@@ -195,9 +197,6 @@ owners; LOOM-8 is not affiliated with any of them.</p>
 """
 
 
-CARD_ID = "FM-1_16"                             # the card build's identity (tools/card_conf.py id_prefix)
-
-
 def both_extras():
     """the backup page's EXTRAS for both builds: the standard build's (app/web/backup/extras.js: the sample bank) and
     LOOM-8 SD's (app/web/backup/card_extras.js: a backup's samples to the card), each in a function of its own;
@@ -344,7 +343,7 @@ def card_install(card, version, out, page, lib, boot, boot_name):
     card = Path(card)
     raw = card.read_bytes()
     product = product_of(raw)
-    if not re.fullmatch(r"FM-1_16\d{6}", product):
+    if not re.fullmatch(re.escape(CARD_ID) + r"\d{6}", product):
         raise SystemExit(f"{card}: identity {product!r}: make a release card build (./build.sh --card --release X.Y)")
     if b"FELUCCA-LOADER-1" not in raw:
         raise SystemExit(f"{card}: no update loader in it")
@@ -387,11 +386,14 @@ def themes_page(out):
     d = Path(out) / "themes"
     d.mkdir(parents=True, exist_ok=True)
     page = (SRC / "app" / "web" / "themes" / "index.html").read_text(encoding="utf-8")
-    if page.count("/*LIB*/") != 1:
-        raise SystemExit("app/web/themes/index.html must contain /*LIB*/ once")
+    for marker in ("/*LIB*/", "/*CARD_DIR*/ null", "<!--THEME_DIR-->"):
+        if page.count(marker) != 1:
+            raise SystemExit(f"app/web/themes/index.html must contain {marker} once")
     lib = ("const themesTransport = (() => {\n" + base_site.ports_js() + "\n" + files_js() +
            "\nreturn { findCard, chooseDrive };\n})();")
-    (d / "index.html").write_text(dress(page.replace("/*LIB*/", lib), "themes/"), encoding="utf-8")
+    page = (page.replace("/*LIB*/", lib).replace("/*CARD_DIR*/ null", json.dumps(CARD_DIR))
+            .replace("<!--THEME_DIR-->", html.escape(CARD_DIR + "/THEMES/")))
+    (d / "index.html").write_text(dress(page, "themes/"), encoding="utf-8")
 
 
 def main(pkg, version, out, card=None):

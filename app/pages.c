@@ -144,27 +144,37 @@ static const theme_t THEMES[] = {
 #define THEME_BW 2
 #if LOOM_CARD
 #include "theme_card.inc"
-#define THEME_CARD 63u
+#define THEME_CARD 0x3Fu                              /* rsv[1]: the name lives on the card, not in the project */
 _Static_assert(NTHEMES <= THEME_CARD, "theme index 63 is reserved for the card");
 #endif
 #define THEME_SET 0x80u                               /* rsv[1]: a theme picked since 0.11 (before: 0 the default, then the
                                                        * tape deck, now b/w; 1 and 2 as they were) */
 #define LARGE_TYPE 0x40u                              /* rsv[1] with THEME_SET: large type (Setup > SEL > LARGE TYPE) */
-static int theme_ix(void)
+static int theme_saved_ix(void)
 {
     uint32_t v = proj.rsv[1];
 #if LOOM_CARD
-    if ((v & (THEME_SET | 63u)) == (THEME_SET | THEME_CARD))
+    if ((v & (THEME_SET | THEME_CARD)) == (THEME_SET | THEME_CARD))
         return card_theme_ok ? (int)NTHEMES : THEME_BW;
 #endif
     return (int)(v & THEME_SET ? (v & 0x3Fu) % NTHEMES : v % NTHEMES ? v % NTHEMES : THEME_BW);
 }
+static int theme_ix(void)
+{
+#if LOOM_CARD
+    if (card_theme_unsaved)
+        return (int)NTHEMES;
+#endif
+    return theme_saved_ix();
+}
 static void theme_set(unsigned ix)
 {
+#if LOOM_CARD
+    card_theme_unsaved = 0;
+#endif
     proj.rsv[1] = (uint8_t)(THEME_SET | (proj.rsv[1] & THEME_SET ? proj.rsv[1] & LARGE_TYPE : 0u) | ix);
 }
-/* 1: built-in changed; 0: no change or card load queued. */
-static int theme_step(int d)
+static int theme_step(int d)                       /* a built-in changed now, or the card's load queued for later */
 {
     const int ix = theme_ix();
     d = d > 0 ? 1 : -1;
@@ -180,7 +190,9 @@ static int theme_step(int d)
             return 0;
         if (rc > 0) {
             unsigned k = 0;
-            do { card_theme_cursor[k] = next[k]; } while (next[k++]);
+            do {
+                card_theme_cursor[k] = next[k];
+            } while (next[k++]);
             card_theme_turn = plat_ms();
             card_theme_pending = 1;
             return 0;
@@ -197,9 +209,9 @@ static int theme_step(int d)
 static int large_type(void) { return (proj.rsv[1] & (THEME_SET | LARGE_TYPE)) == (THEME_SET | LARGE_TYPE); }
 static void large_type_set(int on)
 {
-    unsigned ix = (unsigned)theme_ix();
+    unsigned ix = (unsigned)theme_saved_ix();
 #if LOOM_CARD
-    if ((proj.rsv[1] & (THEME_SET | 63u)) == (THEME_SET | THEME_CARD))
+    if ((proj.rsv[1] & (THEME_SET | THEME_CARD)) == (THEME_SET | THEME_CARD))
         ix = THEME_CARD;
 #endif
     proj.rsv[1] = (uint8_t)(THEME_SET | (on ? LARGE_TYPE : 0u) | ix);
@@ -227,7 +239,7 @@ static int theme_meter_max(void)
 {
 #if LOOM_CARD
     if (card_theme_any)
-        return (int)NTHEMES;                         /* all card themes share the last meter mark */
+        return (int)NTHEMES;                         /* (the card themes share the last mark) */
 #endif
     return (int)NTHEMES - 1;
 }

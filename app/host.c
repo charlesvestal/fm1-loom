@@ -962,6 +962,15 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
     if (expect_cuts(what, a, b, c))
         return 1;
 #if LOOM_CARD
+    if (!strcmp(what, "theme")) {                 /* expect theme NAME [RRGGBB]: the palette applied, not the knob's name */
+        const theme_t *t = THEME_OF_PROJ();
+        unsigned rgb = (unsigned)strtoul(b, 0, 16);
+        int ok = (!strcmp(a, "last-stock") ? theme_ix() == (int)NTHEMES - 1 : ieq(t->name, a)) &&
+                 (!*b || t->bg == RGB(rgb >> 16, (rgb >> 8) & 255u, rgb & 255u));
+        printf("%s theme %s, bg %04x (want %s %s)\n", ok ? "  ok" : "FAIL", t->name, (unsigned)t->bg, a, b);
+        host_fails += !ok;
+        return 1;
+    }
     if (!strcmp(what, "carddry")) {                 /* expect carddry MAX: the streams' frames not there in time, at most */
         uint32_t d = 0;
         for (int i = 0; i < NCS; i++)
@@ -2713,6 +2722,20 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     if (!strcmp(cmd, "expect"))
         return expect_more(a, b, c, d);
 #if LOOM_CARD
+    if (!strcmp(cmd, "themeturn")) {                /* themeturn -1|1: a detent of Setup's Theme knob */
+        setup_knob(3, atoi(a) < 0 ? -1 : 1);
+        return 1;
+    }
+    if (!strcmp(cmd, "themerest")) {                /* give the frame's loader a time when the knob has rested */
+        card_theme_tick(card_theme_turn + THEME_SETTLE_MS);
+        return 1;
+    }
+    if (!strcmp(cmd, "themeremount")) {             /* the card's palette read again; the project in RAM kept */
+        theme_card_clear();
+        theme_card_mount();
+        k_th = 0;
+        return 1;
+    }
     if (!strcmp(cmd, "cardpcm")) {                  /* cardpcm PATH OUT: the card's file PATH as the FM-1 reads it
                                                      * (card.c cs_read: a packed one decoded), int16 frames to OUT */
         static cs_src_t sr;

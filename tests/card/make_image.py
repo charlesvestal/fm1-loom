@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: MPL-2.0
 """The card scenarios' SD card: a 64 MiB FAT32 image (mtools) with test WAVs in /samples and the factory samples in
 /FM1/FM-1_16/FACTORY (tools/factory_files.py).
-   tests/card/make_image.py OUT.img [--multi: multi.xy's instruments too] [--multi2: multi2.xy's]"""
+   tests/card/make_image.py OUT.img [--multi: multi.xy's instruments too] [--multi2: multi2.xy's] [--themes: themes.xy]"""
 import math, os, struct, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import factory_files
+from card_identity import CARD_DIR
 
 def wav(path, rate, ch, bits, frames, freqs, fmt=1, smpl=None, cues=()):
     bpf = ch * bits // 8
@@ -33,7 +34,7 @@ def wav(path, rate, ch, bits, frames, freqs, fmt=1, smpl=None, cues=()):
     with open(path, 'wb') as f:
         f.write(b'RIFF' + struct.pack('<I', 4 + len(chunks)) + b'WAVE' + chunks)
 
-def main(out, multi=False, multi2=False):
+def main(out, multi=False, multi2=False, themes=False):
     with tempfile.TemporaryDirectory() as d:
         wav(os.path.join(d, 'pad.wav'), 44100, 2, 16, 3 * 44100, (440.0, 660.0))
         wav(os.path.join(d, 'tone24.wav'), 48000, 1, 24, 2 * 48000, (330.0,))
@@ -44,7 +45,7 @@ def main(out, multi=False, multi2=False):
         with open(out, 'wb') as f:
             f.truncate(64 << 20)
         subprocess.run(['mformat', '-i', out, '-F', '-v', 'LOOMCARD', '::'], check=True)
-        subprocess.run(['mmd', '-i', out, '::/samples', '::/FM1', '::/FM1/FM-1_16', '::/FM1/FM-1_16/FACTORY'], check=True)
+        subprocess.run(['mmd', '-i', out, '::/samples', '::/FM1', '::' + CARD_DIR, '::' + CARD_DIR + '/FACTORY'], check=True)
         fd = os.path.join(d, 'factory')
         os.mkdir(fd)
         for name, x, rate, root, loop in FACTORY:
@@ -52,7 +53,7 @@ def main(out, multi=False, multi2=False):
         for n, b in factory_files.cymbals():   # (the 909 cymbals, packed: app/lcard.c LC_909)
             (Path(fd) / n).write_bytes(b)
         subprocess.run(['mcopy', '-i', out] + [os.path.join(fd, n) for n in sorted(os.listdir(fd))] +
-                       ['::/FM1/FM-1_16/FACTORY/'], check=True)
+                       ['::' + CARD_DIR + '/FACTORY/'], check=True)
         for n in ('pad.wav', 'tone24.wav', 'float.wav', 'blip.wav', 'loop.wav', 'hit.wav'):
             subprocess.run(['mcopy', '-i', out, os.path.join(d, n), '::/samples/' + n], check=True)
         # the folder list's (list.xy): 250 short files in a folder (three sorting runs, two merges), names in mixed
@@ -73,6 +74,21 @@ def main(out, multi=False, multi2=False):
             add_multi(d, out)
         if multi2:
             add_multi2(d, out)
+        if themes:
+            add_themes(d, out)
+
+def add_themes(d, out):
+    # the palettes for themes.xy; the old top-level folder and a nested folder both left out
+    at = '::' + CARD_DIR + '/THEMES'
+    subprocess.run(['mmd', '-i', out, at, at + '/nested', '::/themes'], check=True)
+    src = Path(d) / 'fixture.thm'
+    for path, ink in ((at + '/Z-ink.THM', '#00ff00'), (at + '/a-ink.thm', '#ff0000'),
+                      (at + '/m-bad.thm', None), (at + '/nested/zzz.thm', '#ffffff'),
+                      ('::/themes/zzz.thm', '#ffffff')):
+        text = 'LOOMTHEME1\n' + ' '.join([ink] * 18) + '\n6 9\n' if ink else 'not a theme\n'
+        src.write_bytes(text.encode('ascii'))
+        subprocess.run(['mcopy', '-i', out, str(src), path], check=True)
+
 
 def add_multi(d, out):
     # the multisample's (multi.xy): an .sfz with two velocity layers, a release region, its samples in a
@@ -161,4 +177,4 @@ def add_multi2(d, out):
 FACTORY = factory_files.files()
 
 if __name__ == '__main__':
-    main(sys.argv[1], '--multi' in sys.argv[2:], '--multi2' in sys.argv[2:])
+    main(sys.argv[1], '--multi' in sys.argv[2:], '--multi2' in sys.argv[2:], '--themes' in sys.argv[2:])

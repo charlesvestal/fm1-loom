@@ -10,9 +10,11 @@ the flash, the others on the card: app/lproj.c; the cymbals packed files on the 
 while a kit uses them: app/lcard.c)."""
 import os
 
+from card_identity import CARD_ID
+
 if os.environ.get("LOOM_CARD") == "1":
     print('name = "loom-card"')
-    print('id_prefix = "FM-1_16"')
+    print('id_prefix = "%s"' % CARD_ID)
     print('usb_product = "LOOM-8 SD FM-1"')
     print("sd = true")
     # crash records not kept across power-offs (fm1-base crash_history, off by default): its 2.2 KB of flash for the

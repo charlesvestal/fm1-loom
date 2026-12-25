@@ -7,6 +7,16 @@ cd "$(dirname "$0")/../.."
 PY="${PYTHON:-python3}"
 ./build.sh --card --host >/dev/null
 mkdir -p build/gen build/card
+# the theme knob: the SD build's folder, its order, a bad palette and the saved name across a remount
+"$PY" tests/card/make_image.py build/gen/themes.img --themes
+"$PY" -c 'from pathlib import Path; from tools.card_identity import CARD_DIR
+print(Path("tests/card/themes.xy").read_text().replace("@THEME_DIR@", CARD_DIR + "/THEMES"), end="")' > build/card/themes.xy
+FM1B_SD_IMAGE=build/gen/themes.img app/build/host/loom-card_host build/card/themes.xy build/card > build/card/themes.txt 2>&1 \
+    || { cat build/card/themes.txt; exit 1; }
+if grep -q FAIL build/card/themes.txt; then grep FAIL build/card/themes.txt; exit 1; fi
+n=$(grep -c '^  ok theme ' build/card/themes.txt)
+[ "$n" -eq 13 ] || { cat build/card/themes.txt; exit 1; }
+echo "themes.xy: $n checks ok"
 "$PY" tests/card/make_image.py build/gen/card.img
 app/build/host/loom-card_host tests/card/card.xy build/card > build/card/log.txt 2>&1 || { cat build/card/log.txt; exit 1; }
 if grep -q FAIL build/card/log.txt; then grep FAIL build/card/log.txt; exit 1; fi

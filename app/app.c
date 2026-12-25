@@ -227,6 +227,29 @@ static void card_up(void)                           /* the card (or the USB driv
         plat_unlock(f);
     }
 }
+static void card_theme_tick(uint32_t now)                   /* (the knob at rest, with the drive free) */
+{
+    if (card_theme_pending && plat_sd_state() == 1 && !seq.playing && !card_streaming() &&
+        now - card_theme_turn >= THEME_SETTLE_MS) {
+        theme_t next = {0};
+        card_theme_pending = 0;
+        if (!theme_card_file(card_theme_cursor, &next))
+            say_no("BAD THEME", "Check file");        /* (the next turn can pass this name) */
+        else {
+            const int saved = theme_card_save_id(card_theme_cursor);
+            theme_card_apply(card_theme_cursor, &next);
+            card_theme_cursor[0] = 0;
+            k_th = 0;                                /* (the same address, another palette) */
+            if (saved) {
+                theme_set(THEME_CARD);
+                mark_dirty();
+            } else {
+                card_theme_unsaved = 1;
+                say_no("THEME", "Loaded, not saved"); /* (the project and the saved name are left as they were) */
+            }
+        }
+    }
+}
 static void card_down(void)                         /* the card gone (the USB drive pulled, the drive changed) */
 {
     theme_card_clear();
@@ -760,26 +783,11 @@ void app_frame(void)
     drive_poll();
 #endif
 #if LOOM_CARD
+    card_theme_tick(plat_ms());
     const uint32_t t0 = plat_cycles();
     ui_frame();
     const uint32_t dt = plat_cycles() - t0;
     card_frame_us = dt / 24u;
-    if (card_theme_pending && plat_sd_state() == 1 && !seq.playing && !card_streaming() &&
-        plat_ms() - card_theme_turn >= THEME_SETTLE_MS) {
-        theme_t next = {0};
-        card_theme_pending = 0;
-        if (!theme_card_file(card_theme_cursor, &next))
-            say_no("BAD THEME", "Check file");        /* leave cursor here so the next turn can pass the file */
-        else if (!theme_card_save_id(card_theme_cursor))
-            say_no("THEME", "Could not save");
-        else {
-            theme_card_apply(card_theme_cursor, &next);
-            card_theme_cursor[0] = 0;
-            theme_set(THEME_CARD);
-            k_th = 0;                                /* address unchanged, contents changed */
-            mark_dirty();
-        }
-    }
     card_frames_drawn++;
     cs_frame_ms = card_streaming() ? dt / 24000u : 0u;   /* (plat_cycles: 24 MHz) */
     if (card_streaming() && dt > cs_stat.frame_worst)

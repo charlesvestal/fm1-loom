@@ -1,16 +1,20 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* Included by pages.c after theme_t, for LOOM-8 SD only. */
-#define THEME_DIR "/themes/"
+/* The card build's palettes (included by pages.c): the files beside PROJ and FACTORY, one palette in RAM. The name
+ * under the knob follows the turn; the palette is read when the knob rests (app.c). selected.txt stays on the card
+ * so a theme's place in the list can change without changing what was picked. */
+#define THEME_DIR CS_DIR "/THEMES"
 #define THEME_ID_MAX 24u
-static theme_t card_theme;
-static char card_theme_id[THEME_ID_MAX + 1u];
-static uint8_t card_theme_ok, card_theme_any, card_theme_pending;
-static uint32_t card_theme_turn;
-static char card_theme_cursor[THEME_ID_MAX + 1u];
-#define THEME_PREF THEME_DIR "selected.txt"
-#define THEME_BAK THEME_DIR "selected.bak"
-#define THEME_TMP THEME_DIR "selected.new"
+#define THEME_FILE_MAX 192u
+#define THEME_PREF THEME_DIR "/selected.txt"
+#define THEME_BAK THEME_DIR "/selected.bak"
+#define THEME_TMP THEME_DIR "/selected.new"
 #define THEME_SETTLE_MS 220u
+static theme_t card_theme;
+static char card_theme_id[THEME_ID_MAX + 1u];          /* (the applied palette's name) */
+static char card_theme_cursor[THEME_ID_MAX + 1u];      /* (the knob's name while turning, or on a bad file) */
+static uint8_t card_theme_ok, card_theme_any, card_theme_pending;
+static uint8_t card_theme_unsaved;                   /* (its palette in RAM, its name not written) */
+static uint32_t card_theme_turn;
 
 static int theme_card_space(char c)
 {
@@ -36,9 +40,12 @@ static int theme_card_id_ok(const char *p, const char *end)
 }
 static int theme_card_hex(char c)
 {
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    if (c >= '0' && c <= '9')
+        return c - '0';
+    if (c >= 'a' && c <= 'f')
+        return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F')
+        return c - 'A' + 10;
     return -1;
 }
 static int theme_card_share(const char **p, const char *end, uint8_t *out)
@@ -80,10 +87,10 @@ static int theme_card_parse(const char *p, const char *end, theme_t *t)
             return 0;
         *(i < 10u ? out[i] : &t->ink[i - 10u]) = RGB(rgb >> 16, (rgb >> 8) & 255u, rgb & 255u);
     }
-    return theme_card_share(&p, end, &t->tint) && theme_card_share(&p, end, &t->mid) && theme_card_skip(p, end) == end;
+    return theme_card_share(&p, end, &t->tint) && theme_card_share(&p, end, &t->mid) &&
+           theme_card_skip(p, end) == end;
 }
-/* One more byte than the largest accepted file, to reject oversized files. */
-static int theme_card_read(const char *path, char *buf, UINT cap)
+static int theme_card_read(const char *path, char *buf, UINT cap)    /* (a full buffer: too long) */
 {
     FIL f;
     UINT n = 0;
@@ -102,23 +109,23 @@ static int theme_card_cmp(const char *a, const char *b)
         ++a, ++b;
     return (unsigned char)*a - (unsigned char)*b;
 }
-/* Find one alphabetical neighbour without keeping a directory index in RAM.
- * Empty anchor: first/last. No palette bodies are read by this scan. */
+/* The next name in either direction (an empty anchor: the first or last). The list isn't held in RAM; the scan
+ * reads directory entries only. */
 static int theme_card_neighbour(const char *anchor, int d, char *best)
 {
     DIR dir;
     FILINFO fi;
     best[0] = 0;
-    FRESULT rc = f_opendir(&dir, "/themes");
+    FRESULT rc = f_opendir(&dir, THEME_DIR);
     if (rc != FR_OK)
         return rc == FR_NO_PATH || rc == FR_NO_FILE ? 0 : -1;
     while ((rc = f_readdir(&dir, &fi)) == FR_OK && fi.fname[0]) {
         unsigned n = 0;
         if (fi.fattrib & (AM_DIR | AM_HID | AM_SYS))
             continue;
-        while (n <= THEME_ID_MAX + 4u && fi.fname[n])
+        while (n < sizeof fi.fname && n <= THEME_ID_MAX + 4u && fi.fname[n])
             ++n;
-        if (n < 5u || n > THEME_ID_MAX + 4u || fi.fname[n - 4u] != '.' ||
+        if (n >= sizeof fi.fname || n < 5u || n > THEME_ID_MAX + 4u || fi.fname[n - 4u] != '.' ||
             theme_card_lower(fi.fname[n - 3u]) != 't' || theme_card_lower(fi.fname[n - 2u]) != 'h' ||
             theme_card_lower(fi.fname[n - 1u]) != 'm' || !theme_card_id_ok(fi.fname, fi.fname + n - 4u))
             continue;
@@ -135,13 +142,16 @@ static int theme_card_neighbour(const char *anchor, int d, char *best)
 }
 static int theme_card_file(const char *id, theme_t *next)
 {
-    char buf[193], path[sizeof THEME_DIR - 1u + THEME_ID_MAX + sizeof ".thm"];
+    static const char dir[] = THEME_DIR "/";
+    char buf[THEME_FILE_MAX + 1u], path[sizeof dir + THEME_ID_MAX + sizeof ".thm" - 1u];
     unsigned n = 0;
     while (n < THEME_ID_MAX && id[n])
         ++n;
-    memcpy(path, THEME_DIR, sizeof THEME_DIR - 1u);
-    memcpy(path + sizeof THEME_DIR - 1u, id, n);
-    memcpy(path + sizeof THEME_DIR - 1u + n, ".thm", sizeof ".thm");
+    if (id[n] || !theme_card_id_ok(id, id + n))
+        return 0;
+    memcpy(path, dir, sizeof dir - 1u);
+    memcpy(path + sizeof dir - 1u, id, n);
+    memcpy(path + sizeof dir - 1u + n, ".thm", sizeof ".thm");
     const int len = theme_card_read(path, buf, sizeof buf);
     return len >= 0 && theme_card_parse(buf, buf + len, next);
 }
@@ -187,14 +197,16 @@ static int theme_card_save_id(const char *id)
 static void theme_card_apply(const char *id, theme_t *next)
 {
     unsigned k = 0;
-    do { card_theme_id[k] = id[k]; } while (id[k++]);
+    do {
+        card_theme_id[k] = id[k];
+    } while (id[k++]);
     next->name = card_theme_id;
     card_theme = *next;
     card_theme_ok = 1;
 }
 static void theme_card_clear(void)
 {
-    card_theme_ok = card_theme_any = card_theme_pending = 0;
+    card_theme_ok = card_theme_any = card_theme_pending = card_theme_unsaved = 0;
     card_theme_cursor[0] = 0;
 }
 static void theme_card_mount(void)
