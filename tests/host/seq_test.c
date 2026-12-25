@@ -1208,6 +1208,49 @@ static void t_song(void)
     printf("ok %s\n", cur);
 }
 
+/* a Song Position Pointer inside a bar: the scene changes at the song's bar line, not a whole bar after the start; with
+ * no song, the metronome's downbeat and a scene cued to the bar come on the bar line too */
+static void t_song_position(void)
+{
+    cur = "song-position";
+    for (int six = 0; six < 32; six += 5) {
+        reset();
+        P.scene[1].used = 1;
+        P.scene[1].pat[0] = 1;
+        pat_stw(&P, &P.pat[0][1], 0)->note[0] = 72;
+        pat_stw(&P, &P.pat[0][1], 0)->vel = 100;
+        P.song.len = 2;
+        P.song.loop = 1;
+        P.song.slot[0].scene = 0;
+        P.song.slot[0].rep = 2;
+        P.song.slot[1].scene = 1;
+        P.song.slot[1].rep = 1;
+        S.song_on = 1;
+        seq_song_position(&S, six);
+        seq_continue(&S);
+        run(40 * L16);
+        CHECK(count(E_ON, 0) >= 1 && on_n(0)->a == 72 && near(on_n(0)->t, (uint32_t)(32 - six) * L16, 32));
+    }
+    for (int cue = 0; cue < 2; cue++) {
+        reset();
+        P.scene[1].used = 1;
+        P.scene[1].pat[0] = 1;
+        pat_stw(&P, &P.pat[0][1], 0)->note[0] = 72;
+        pat_stw(&P, &P.pat[0][1], 0)->vel = 100;
+        S.metronome = SEQ_METRO_ON;
+        seq_song_position(&S, 20);    /* bar 2's fifth sixteenth */
+        seq_continue(&S);
+        run(2 * L16);
+        if (cue)
+            seq_cue_scene(&S, 1, 0);
+        run(20 * L16);
+        CHECK(count(E_METRO, -1) >= 4 && nth(E_METRO, -1, 0)->a == 0 && nth(E_METRO, -1, 3)->a == 1);
+        CHECK(near(nth(E_METRO, -1, 3)->t, 12 * L16, 32));
+        CHECK(!cue || (count(E_ON, 0) >= 1 && on_n(0)->a == 72 && near(on_n(0)->t, 12 * L16, 32)));
+    }
+    printf("ok %s\n", cur);
+}
+
 /* a song slot counts bars of 16 sixteenths, whatever track 1's length: a 64-step pattern on track 1 plays two
  * bars of it under repeats 2, then the next slot (its pattern from the top); a track whose pattern stays goes on */
 static void t_song_bars(void)
@@ -5496,6 +5539,7 @@ int main(void)
     t_scene();
     t_ghost();
     t_song();
+    t_song_position();
     t_song_bars();
     t_song_end();
     t_brain();
