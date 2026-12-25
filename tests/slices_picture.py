@@ -21,7 +21,7 @@ fails, checks = [], 0
 
 def band(large):
     """the wave's top row and height on the screen"""
-    return (24 + 24 + 21, 42) if large else (20 + 24 + 20, 78)
+    return (27 + 24 + 21, 35) if large else (20 + 24 + 20, 70)
 
 
 def view(pts, sel, zoom):

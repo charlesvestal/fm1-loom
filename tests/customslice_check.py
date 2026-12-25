@@ -11,7 +11,7 @@ import sys
 from PIL import Image
 
 X0, W = 8, 224                  # the picture's left edge and width (pages.c pic_slice, drawn at x 8, 224 wide)
-ROWS = range(100, 107)          # rows around the centre line of its wave, on the Engine page (the picture at y 64..141)
+ROWS = range(96, 103)           # rows around the centre line of its wave, on the Engine page (the picture at y 64..133)
 POINTS = [0, 8192, 24576, 32768, 49152]       # the test bank's "cut" (run_tests.sh, cuts-bank), out of 65536
 
 
