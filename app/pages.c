@@ -5098,7 +5098,7 @@ static void glyph_pick(int32_t x, int32_t y, uint16_t c)
 }
 #define LIST_Y HDR_H
 #define LIST_H (FOOT_Y - LIST_Y)
-#define LIST_VIS (LARGE ? LIST_H : LIST_SHOWN * LIST_RH)
+#define LIST_VIS LIST_H
 static int list_rh(int i) { return lst.row[i].kind == LK_HEAD ? LIST_HH : LIST_RH; }
 static int list_span(int a, int b)                /* rows a..b's height */
 {
@@ -5637,28 +5637,28 @@ static void draw_song(void)
     }
     const int32_t y0 = LY(6, 2), ch = LY(22, 20), cp = LY(27, 22);   /* (four rows in either band) */
     for (int i = top; i < top + 16 && i <= sg->len; i++) {
-        int32_t x = 5 + (i - top) % 4 * 60, y = y0 + (i - top) / 4 * cp;   /* (5: a riser's wedge before a slot) */
+        int32_t x = (i - top) % 4 * 61, y = y0 + (i - top) / 4 * cp;
         int on = seq.song_on && playing() && i == pp;
         if (i == sg->len) {
-            ui_fr(x, y, 55, HFR(ch, 5, i == cur ? CK_SEL : CK_LINE, CK_BG));
-            ui_t(x + 27, y + 3, sg->loop ? "loop" : "stop", FSPEC(FT_LXS, AL_C, CK_DIM));
+            ui_fr(x, y, 56, HFR(ch, 5, i == cur ? CK_SEL : CK_LINE, CK_BG));
+            ui_t(x + 28, y + 3, sg->loop ? "loop" : "stop", FSPEC(FT_LXS, AL_C, CK_DIM));
             continue;
         }
-        ui_r(x, y, 55, HRC(ch, 5, on || i == cur ? (i == cur ? CK_SEL : CK_NOW) : CK_PANEL));
+        ui_r(x, y, 56, HRC(ch, 5, on || i == cur ? (i == cur ? CK_SEL : CK_NOW) : CK_PANEL));
         if (on || i == cur)                          /* (the frame: the playing one's ink, the picked one's) */
-            ui_r(x + 2, y + 2, 51, HRC(ch - 4, 4, CK_PANEL));
+            ui_r(x + 2, y + 2, 52, HRC(ch - 4, 4, CK_PANEL));
         if (on) {                                    /* playing: a bar along its foot fills as it plays, to the step */
-            ui_r(x + 6, y + ch - 5, 43, HRC(3, 0, CK_PANEL2));
+            ui_r(x + 6, y + ch - 5, 44, HRC(3, 0, CK_PANEL2));
             if (fill > 0)
-                ui_r(x + 6, y + ch - 5, fill * 43 / 48, HRC(3, 0, CK_NOW));
+                ui_r(x + 6, y + ch - 5, fill * 44 / 48, HRC(3, 0, CK_NOW));
         }
         s_num(t, "S", (uint32_t)sg->slot[i].scene + 1u);
         ui_t(x + 6, y, t, FCAP(FT_B, AL_L, CK_TEXT, ch));
-        if (sg->slot[i].rise)                        /* a riser into it: a wedge rising to its left edge */
+        if (sg->slot[i].rise)                        /* a riser into it: a wedge rising to its left edge (the first column's: inside it) */
             for (int c = 0; c < 5; c++)
-                ui_r(x - 5 + c, y + ch - 2 - (c * 2 + 2), 1, HRC(c * 2 + 2, 0, CK_NOW));
+                ui_r((x ? x - 5 : 1) + c, y + ch - 2 - (c * 2 + 2), 1, HRC(c * 2 + 2, 0, CK_NOW));
         num_s((uint32_t)sg->slot[i].rep, t);         /* its bars (the BARS knob names them) */
-        ui_t(x + 50, y, t, FCAP(FT_XS, AL_R, on ? CK_TEXT : CK_DIM, ch));
+        ui_t(x + 51, y, t, FCAP(FT_XS, AL_R, on ? CK_TEXT : CK_DIM, ch));
     }
     if (sg->len >= 16) {
         s_num(s_num(t, "slots ", (uint32_t)top + 1u), " to ", (uint32_t)sg->len);
@@ -5991,8 +5991,6 @@ static __attribute__((noinline)) void draw_steps_as(void)
             x = ui_tf(x, 0, nm, FWCAP(FT_XS, clampi(lim - x - tw, 24, 96), CK_TEXT, 0)) + 8;
         if (t[0])
             text_fit(x, 0, &FONT_XS, t, lim - x, K_DIM);
-    }
-    if (!LARGE) {
         int nb = (tp_len(tp) + 15) / 16, pb = ph / 16;
         const int g = ui.bar / NBAR * NBAR;
         for (int b = g; b < g + NBAR; b++) {
@@ -8989,12 +8987,12 @@ static void draw_master(void)
     if (!begin_main(h))
         return;
     if (pg == 0)
-        w = 190;                                     /* (CLIP, KNOB 4, its column on the right) */
+        w = 182;                                     /* (CLIP, KNOB 4, its column on the right) */
     ui_r(x0, cy, w, HRC(1, 0, CK_LINE));
     if (pg == 0) {
         pen_t pn = {0};
-        master_col(210, m[MS_CLIP], pv, CK_NOW);     /* CLIP: drive up from bottom, clip depth hanging from top */
-        ui_tb(239, y0 + hh + 3, m[MS_CLIP] ? S_DRIVE : S_DRIVE_OFF, FSPEC(FT_LXS, AL_R, CK_DIM));
+        master_col(202, m[MS_CLIP], pv, CK_NOW);     /* CLIP: drive up from bottom, clip depth hanging from top */
+        ui_tb(202 + 15, y0 + hh + 3, m[MS_CLIP] ? S_DRIVE : S_DRIVE_OFF, FSPEC(FT_LXS, AL_C, CK_DIM));
         for (int32_t x = 0; x <= w; x++) {           /* the three bands, eased into each other */
             float u = (float)x / (float)w * 3.0f - 0.5f, g0, g1, t, b;
             int i = u < 0.0f ? 0 : u >= 2.0f ? 2 : (int)u;
@@ -9011,9 +9009,9 @@ static void draw_master(void)
     } else {
         static const char *const NM[4] = {"drums", "melodic", "comp", "pump"};   /* (the knobs' names, MS_NAME) */
         for (int i = 0; i < 4; i++) {
-            int32_t x = x0 + i * 70;      /* (the first and the last at the sides) */
-            master_col(x, m[MS_PERC + i], i == 3 ? pv : 0, i == 2 ? CK_NOW_M : CK_NOW);
-            ui_t(x + 15, y0 + hh + 3, NM[i], FSPEC(FT_LXS, AL_C, CK_DIM));
+            int32_t x = x0 + i * 60;
+            master_col(x + 15, m[MS_PERC + i], i == 3 ? pv : 0, i == 2 ? CK_NOW_M : CK_NOW);
+            ui_t(x + 30, y0 + hh + 3, NM[i], FSPEC(FT_LXS, AL_C, CK_DIM));
         }
     }
     main_blit();
