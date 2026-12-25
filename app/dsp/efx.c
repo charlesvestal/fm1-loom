@@ -1471,143 +1471,169 @@ static __attribute__((noinline)) void efx_jet(int style, float *z, float *tag, i
  * 10 bits of its fraction, rounded, so a tail fades in the same memory (it kept 12 bits, as 9W9: grainy, then dead
  * near -45 dB) to -102 dB, where it stops so the plate can rest; up to 16 as before. By bit operations alone: an
  * exponent and scale a word (2026-12-15's first form) cost the plate 5 points of load more than this on the FM-1 */
-static inline float pl_get(int16_t w)
+static inline float pl_get(int16_t w)       /* (the sign to bit 31, the rest to 13..27; the add is the exponent's offset) */
 {
-    const uint32_t h = (uint16_t)w;
-    union { uint32_t u; float f; } b = {(h & 0x8000u) << 16 | ((h >> 10 & 31u) + 100u) << 23 | (h & 0x3FFu) << 13};
-    return h ? b.f : 0.0f;
+    const uint32_t k = ((uint32_t)(int32_t)w << 13) & 0x8FFFE000u;
+    union { uint32_t u; float f; } b = {k + (100u << 23)};
+    return k ? b.f : 0.0f;
 }
 static inline int16_t pl_put(float v)
 {
-    union { float f; uint32_t u; } b = {v};
-    const uint32_t r = (b.u & 0x7FFFFFFFu) + 0x1000u, e = r >> 23;   /* (rounded: a carry may reach the exponent) */
-    if (e < 110u)                                     /* (under 2^-17: nothing) */
+    union { float f; int32_t i; } b = {v};
+    const int32_t a = b.i & 0x7FFFFFFF, r = (a > 0x41FFEFFF ? 0x41FFEFFF : a) + 0x1000 + (0x7000 << 13);
+    if (__builtin_expect(a < (110 << 23) - 0x1000, 0))   /* (under 2^-17: nothing) */
         return 0;
-    return (int16_t)(uint16_t)((b.u >> 16 & 0x8000u) | (e > 131u ? 0x7FFFu : ((e - 100u) << 10 | (r >> 13 & 0x3FFu))));
+    return (int16_t)((b.i >> 16 & 0x8000) | r >> 13);   /* (0x7000: -(100 << 10) in 16 bits) */
 }
 
-static void do_reverb(efx_reverb_t *f, const float *pc, const float *x, float *ol, float *orr, int m, int any, int lag)
+/* The plate, m samples (SUB at most) a stage at a time: the send's high-pass, the four combs one after another, each
+ * side's two allpasses, the tone. Each loop's values fit the registers. After RESON-8's (curist, MPL-2.0). A comb's tap
+ * stays RV_NEAR samples back or more, past what a piece writes, the late send's too */
+#define RV_NEAR 534                           /* (the shortest comb at size 0, 558, less the widest wander, 24) */
+#define RV_LAG 256                            /* (the longest lag: an audio block) */
+_Static_assert(RV_NEAR > RV_LAG + SUB + 1, "a plate comb's tap past what a piece writes");
+
+/* comb c (its line b): its tap dd a sample further each sample, out in v; damped and fed back with y. A sample's second
+ * word is the next one's first, except where the tap's drift skips or repeats one */
+static __attribute__((noinline)) void rv_comb(efx_reverb_t *f, const float *pc, int c, int16_t *b, float dd,
+                                              const float *restrict y, float *restrict v, int m)
 {
-    const float damp = pc[3], fb = pc[4], hpk = 0.017f;                                /* ~120 Hz on the send */
-    const float tlk = pc[2], thk = pc[5];                                              /* the tone's filters */
-    float cdd[4], cd[4], cdmp[4], hp = f->hp, tl0 = f->tl[0], tl1 = f->tl[1], th0 = f->tr[0], th1 = f->tr[1];
-    int16_t *cb[4], *ab[4];
-    int32_t cp[4], ap[4], quiet = f->quiet;
+    const float damp = pc[3], fb = pc[4];
+    const int32_t cap = RV_CAP[c];
+    float cd = f->cd[c], md = f->cdmp[c], w1 = 0.0f;
+    int32_t p = f->cpos[c], at = -1;
+    int i;
+    for (i = 0; i < m; i++) {
+        float rp, w0, t;
+        int32_t i0;
+        cd += dd;
+        rp = (float)p - cd;
+        if (rp < 0.0f) {
+            rp += (float)cap;
+            if (rp >= (float)cap)             /* (rounded onto the line's end: its start) */
+                rp = 0.0f;
+        }
+        i0 = (int32_t)rp;
+        w0 = w1;
+        if (__builtin_expect(i0 != at, 0))
+            w0 = pl_get(b[i0]);
+        at = i0 + 1 >= cap ? 0 : i0 + 1;
+        w1 = pl_get(b[at]);
+        t = w0 + (w1 - w0) * (rp - (float)i0);
+        v[i] = t;
+        md = t + (md - t) * damp;
+        b[p] = pl_put(y[i] + md * fb);
+        p = p + 1 >= cap ? 0 : p + 1;
+    }
+    f->cd[c] = cd;
+    f->cdmp[c] = fm_flush(md);
+    f->cpos[c] = p;
+}
+/* the send y, lag samples late: added to a comb's words that far before its piece's start p */
+static __attribute__((noinline)) void rv_late(int16_t *b, int32_t cap, int32_t p, const float *y, int m, int lag)
+{
+    int16_t *const end = b + cap, *q = b + (p - lag < 0 ? p - lag + cap : p - lag);
+    int i;
+    for (i = 0; i < m; i++) {
+        *q = pl_put(pl_get(*q) + y[i]);
+        q = q + 1 == end ? b : q + 1;
+    }
+}
+/* a side's two allpasses, k and k + 1 (their lines end to end from b), in place */
+static __attribute__((noinline)) void rv_side(efx_reverb_t *f, int k, int16_t *b, float *s, int m)
+{
+    int16_t *const mid = b + RV_AP[k], *const end = mid + RV_AP[k + 1];
+    int16_t *q0 = b + f->apos[k], *q1 = mid + f->apos[k + 1];
+    int i;
+    for (i = 0; i < m; i++) {
+        float x = s[i], w = pl_get(*q0);
+        *q0 = pl_put(x + w * 0.5f);
+        q0 = q0 + 1 == mid ? b : q0 + 1;
+        x = w - x * 0.5f;
+        w = pl_get(*q1);
+        *q1 = pl_put(x + w * 0.5f);
+        q1 = q1 + 1 == end ? mid : q1 + 1;
+        s[i] = w - x * 0.5f;
+    }
+    f->apos[k] = (int32_t)(q0 - b);
+    f->apos[k + 1] = (int32_t)(q1 - mid);
+}
+/* how many samples at the piece's end had nothing sent and left nothing in any comb (from the end: a sounding piece
+ * costs a look or two) */
+static __attribute__((noinline)) int rv_still(const efx_reverb_t *f, const float *x, int m, int lag)
+{
+    int n, c;
+    for (n = 0; n < m; n++) {
+        const int16_t *b = f->line;
+        if (x[m - 1 - n] != 0.0f)
+            return n;
+        for (c = 0; c < 4; b += RV_CAP[c++]) {
+            const int32_t cap = RV_CAP[c], p = f->cpos[c] - 1 - n, q = p - lag;
+            if (b[p < 0 ? p + cap : p] || b[q < 0 ? q + cap : q])
+                return n;
+        }
+    }
+    return m;
+}
+/* side k's return: the tone's low-pass (k = 1 passes), then its high-pass (k = 0 passes: at rest, not run) */
+static __attribute__((noinline)) void rv_tone(efx_reverb_t *f, const float *pc, int k, const float *restrict y,
+                                              float *restrict o, int m)
+{
+    const float lk = pc[2], hk = pc[5];
+    float l = f->tl[k], h = f->tr[k];
+    int i;
+    if (hk == 0.0f && h == 0.0f) {
+        for (i = 0; i < m; i++) {
+            l += lk * (y[i] - l);
+            o[i] += l * RV_WET;
+        }
+    } else {
+        for (i = 0; i < m; i++) {
+            l += lk * (y[i] - l);
+            h += hk * (l - h);
+            o[i] += (l - h) * RV_WET;
+        }
+    }
+    f->tl[k] = fm_flush(l);
+    f->tr[k] = fm_flush(h);
+}
+
+static __attribute__((noinline)) void do_reverb(efx_reverb_t *f, const float *pc, const float *x, float *ol, float *orr,
+                                                int m, int any, int lag)
+{
+    static const float none[SUB];             /* (a late send's combs: y is added after) */
+    float y[SUB], v[4][SUB], hp = f->hp;
+    int16_t *b = f->line;
     int c, i;
-    if (!any && quiet >= FX_RV_LEN)
+    if (!any && f->quiet >= FX_RV_LEN)
         return;
     f->ph += RV_MOD_HZ * (float)m / SR;
     if (f->ph >= 1.0f)
         f->ph -= 1.0f;
-    cb[0] = f->line;
-    for (c = 0; c < 4; c++) {                 /* where each comb's tap wants to be: size, then the wander */
-        float d = pc[0] * (float)RV_COMB[c] + pc[1] * fm_sin_turns(f->ph + 0.25f * (float)c);
-        d = fm_clampf(d, 8.0f, (float)(RV_CAP[c] - 3));
-        cd[c] = f->cd[c];
-        cdd[c] = fm_clampf((d - cd[c]) / (float)m, -RV_WARP, RV_WARP);   /* (its size turned: a warp, bounded) */
-        cdmp[c] = f->cdmp[c];
-        cp[c] = f->cpos[c];
-        ap[c] = f->apos[c];
-        if (c)
-            cb[c] = cb[c - 1] + RV_CAP[c - 1];
+    for (i = 0; i < m; i++) {
+        hp += 0.017f * (x[i] - hp);           /* ~120 Hz on the send */
+        y[i] = x[i] - hp;
     }
-    ab[0] = f->line + RV_AP0;
-    ab[1] = ab[0] + RV_AP[0];
-    ab[2] = ab[1] + RV_AP[1];
-    ab[3] = ab[2] + RV_AP[2];
-    {   /* the four combs and four allpasses unrolled, every state a local (the same operations, in the same order) */
-        int16_t *const b0 = cb[0], *const b1 = cb[1], *const b2 = cb[2], *const b3 = cb[3];
-        int16_t *const a0 = ab[0], *const a1 = ab[1], *const a2 = ab[2], *const a3 = ab[3];
-        float cd0 = cd[0], cd1 = cd[1], cd2 = cd[2], cd3 = cd[3];
-        const float dd0 = cdd[0], dd1 = cdd[1], dd2 = cdd[2], dd3 = cdd[3];
-        float m0 = cdmp[0], m1 = cdmp[1], m2 = cdmp[2], m3 = cdmp[3];
-        int32_t p0 = cp[0], p1 = cp[1], p2 = cp[2], p3 = cp[3], q0 = ap[0], q1 = ap[1], q2 = ap[2], q3 = ap[3];
-#define LAG lag
-#define RV_COMB_STEP(B, CAP, CD, DD, MD, P, NEG)                                              \
-        do {                                                                                   \
-            float rp_, a_, bb_, v_;                                                           \
-            int32_t i0_, i1_;                                                                 \
-            int16_t k_;                                                                        \
-            CD += DD;                                                                          \
-            rp_ = (float)P - CD;                                                               \
-            if (rp_ < 0.0f)                                                                    \
-                rp_ += (float)(CAP);                                                           \
-            i0_ = (int32_t)rp_;                                                                \
-            i1_ = i0_ + 1 >= (CAP) ? 0 : i0_ + 1;                                             \
-            a_ = pl_get(B[i0_]);                                                               \
-            bb_ = pl_get(B[i1_]);                                                               \
-            v_ = a_ + (bb_ - a_) * (rp_ - (float)i0_);                                        \
-            acc += v_;                                                                         \
-            accr += NEG ? -v_ : v_;                                                            \
-            MD = v_ + (MD - v_) * damp;                                                        \
-            k_ = pl_put(yin + MD * fb);                                                        \
-            B[P] = k_;                                                                         \
-            wr |= k_;                                                                          \
-            P = P + 1 >= (CAP) ? 0 : P + 1;                                                    \
-        } while (0)
-#define RV_AP_STEP(B, LEN, Q, S)                                                              \
-        do {                                                                                   \
-            float bo_ = pl_get(B[Q]);                                                          \
-            B[Q] = pl_put(S + bo_ * 0.5f);                                                     \
-            S = bo_ - S * 0.5f;                                                                \
-            Q = Q + 1 >= (LEN) ? 0 : Q + 1;                                                    \
-        } while (0)
-        for (i = 0; i < m; i++) {
-            float acc = 0.0f, accr = 0.0f, y, yr, yin;
-            int32_t wr = 0;
-            hp += hpk * (x[i] - hp);
-            y = x[i] - hp;
-            yin = LAG ? 0.0f : y;
-            {
-                const int32_t ps[4] = {p0, p1, p2, p3};
-                RV_COMB_STEP(b0, RV_CAP[0], cd0, dd0, m0, p0, 0);
-                RV_COMB_STEP(b1, RV_CAP[1], cd1, dd1, m1, p1, 1);
-                RV_COMB_STEP(b2, RV_CAP[2], cd2, dd2, m2, p2, 0);
-                RV_COMB_STEP(b3, RV_CAP[3], cd3, dd3, m3, p3, 1);
-                if (LAG) {                    /* the send into each comb's past, its feedback written above */
-#ifdef __clang__
-#pragma clang loop unroll(disable)
-#endif
-                    for (int c_ = 0; c_ < 4; c_++) {
-                        int32_t q_ = ps[c_] - LAG < 0 ? ps[c_] - LAG + RV_CAP[c_] : ps[c_] - LAG;
-                        int16_t j_ = pl_put(pl_get(cb[c_][q_]) + y);
-                        cb[c_][q_] = j_;
-                        wr |= j_;
-                    }
-                }
-            }
-            y = acc * 0.25f;
-            yr = accr * 0.25f;
-            RV_AP_STEP(a0, RV_AP[0], q0, y);       /* two allpasses a side, int16 */
-            RV_AP_STEP(a1, RV_AP[1], q1, y);
-            RV_AP_STEP(a2, RV_AP[2], q2, yr);
-            RV_AP_STEP(a3, RV_AP[3], q3, yr);
-            tl0 += tlk * (y - tl0);           /* the tone: a low-pass (k = 1 passes), then a high-pass (k = 0 passes) */
-            tl1 += tlk * (yr - tl1);
-            th0 += thk * (tl0 - th0);
-            th1 += thk * (tl1 - th1);
-            ol[i] += (tl0 - th0) * RV_WET;
-            orr[i] += (tl1 - th1) * RV_WET;
-            quiet = (wr == 0 && x[i] == 0.0f) ? quiet + 1 : 0;
-        }
-#undef RV_COMB_STEP
-#undef RV_AP_STEP
-#undef LAG
-        cd[0] = cd0; cd[1] = cd1; cd[2] = cd2; cd[3] = cd3;
-        cdmp[0] = m0; cdmp[1] = m1; cdmp[2] = m2; cdmp[3] = m3;
-        cp[0] = p0; cp[1] = p1; cp[2] = p2; cp[3] = p3;
-        ap[0] = q0; ap[1] = q1; ap[2] = q2; ap[3] = q3;
+    for (c = 0; c < 4; b += RV_CAP[c++]) {    /* where each comb's tap wants to be: size, then the wander */
+        const float d = pc[0] * (float)RV_COMB[c] + pc[1] * fm_sin_turns(f->ph + 0.25f * (float)c);
+        const float dd = (fm_clampf(d, (float)RV_NEAR, (float)(RV_CAP[c] - 3)) - f->cd[c]) / (float)m;
+        const int32_t p = f->cpos[c];
+        rv_comb(f, pc, c, b, fm_clampf(dd, -RV_WARP, RV_WARP), lag ? none : y, v[c], m);   /* (size turned: a warp, bounded) */
+        if (lag)
+            rv_late(b, RV_CAP[c], p, y, m, lag);
     }
-    for (c = 0; c < 4; c++) {
-        f->cd[c] = cd[c];
-        f->cdmp[c] = fm_flush(cdmp[c]);
-        f->cpos[c] = cp[c];
-        f->apos[c] = ap[c];
+    for (i = 0; i < m; i++) {                 /* the combs' sum on the left, with alternate signs on the right */
+        const float v0 = v[0][i], v1 = v[1][i], v2 = v[2][i], v3 = v[3][i];
+        v[0][i] = (v0 + v1 + v2 + v3) * 0.25f;
+        v[1][i] = (v0 - v1 + v2 - v3) * 0.25f;
     }
+    rv_side(f, 0, b, v[0], m);
+    rv_side(f, 2, b + RV_AP[0] + RV_AP[1], v[1], m);
+    rv_tone(f, pc, 0, v[0], ol, m);
+    rv_tone(f, pc, 1, v[1], orr, m);
     f->hp = fm_flush(hp);
-    f->tl[0] = fm_flush(tl0); f->tl[1] = fm_flush(tl1);
-    f->tr[0] = fm_flush(th0); f->tr[1] = fm_flush(th1);
-    f->quiet = quiet;
+    i = rv_still(f, x, m, lag);
+    f->quiet = i == m ? f->quiet + m : i;
 }
 
 /* a read between samples (lush's lines, the SPU's while its size glides) */
