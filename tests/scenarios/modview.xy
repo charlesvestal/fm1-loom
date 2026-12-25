@@ -100,21 +100,21 @@ wait 100
 expect envdot -1
 play 3 C4 on
 wait 60
-expect envdot >16
-expect envdot <60
+expect envdot >0
+expect envdot <50
 shot mod_env_attack.png
 wait 400
-expect envdot >30
+expect envdot >16
 shot mod_env_decay.png
 wait 3000
-expect envdot >109
-expect envdot <177
+expect envdot >107
+expect envdot <186
 shot mod_env_sustain.png
 wait 7000
-expect envdot 177
+expect envdot 186
 play 3 C4 off
 wait 200
-expect envdot >140
+expect envdot >143
 shot mod_env_release.png
 wait 6000
 expect envdot -1

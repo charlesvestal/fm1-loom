@@ -64,8 +64,6 @@ static void ga_text(const char *s, int32_t x0, int32_t y0, int32_t x1, int32_t y
         return;                                      /* no ink (spaces) */
     if (clipped)
         ga_report("CLIPPED", s, "", x0, y0);
-    else if (cv_w == 240u && (x0 < 2 || x1 > 237))   /* a full-width band: ink right at the glass's edge */
-        ga_report("AT THE SCREEN EDGE", s, "", x0, y0);
     for (i = 0; i < ga_ntxt; i++) {
         ga_box_t *o = &ga_txt[i];
         if (x0 <= o->x1 && o->x0 <= x1 && y0 <= o->y1 && o->y0 <= y1)
