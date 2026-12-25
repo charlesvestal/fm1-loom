@@ -7182,6 +7182,13 @@ static uint32_t kit_held_keys(uint32_t off)
             m |= 1u << WHITE_K[i];
     return m;
 }
+/* EDIT's, ENV's, FX's, LFO's and ARP's pages, where the keys only play: they show the notes the track holds. Not
+ * Throws and Weave, whose keys choose */
+static int play_keys_page(void)
+{
+    const int g = page_group(ui.page);
+    return g >= G_EDIT && g < G_GLO && ui.page != P_THROWS && ui.page != P_WEAVE;
+}
 static void leds(void)
 {
     uint32_t b = 0, k = 0, dim = 0, mid = 0, i;
@@ -7271,8 +7278,8 @@ static void leds(void)
         } else if (mkh >= 0) {                   /* a kit's black key held on Mix: its keys heard */
             k |= kit_held_keys(mix_keys(ui.knote[mkh] & 0x7F)) | 1u << mkh;
         } else {
-            if (!mixk && ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3 && trk < NTRK && !is_drum(trk)) {
-                const int base = KEY_BASE + ui.oct * 12;   /* Players: held pitches full, keys down the glow */
+            if (play_keys_page() && trk < NTRK && !is_drum(trk)) {
+                const int base = KEY_BASE + ui.oct * 12;   /* held pitches full, keys down the glow */
                 for (i = 0; i < 27; i++) {
                     const int n = base + (int)i;
                     if (n < 128 && (play_m[n >> 5] >> (n & 31) & 1u))

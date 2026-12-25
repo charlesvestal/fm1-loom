@@ -1,0 +1,80 @@
+# The keys light the notes the selected track plays on EDIT, ENV, FX and LFO, as on Players, hands off the device; not
+# where the keys show something else (Arrange, Steps, Mix, Throws)
+projnew
+wait 300
+master 4096
+bpm 120
+spin ALGO 3
+expect trk 4
+knob 4 engine jacquard
+knob 4 vmode 0
+knob 4 player 0
+knob 4 brain 0
+pat 4 1 16
+notes 4 1 1 16 100 60 64 67
+tap EDIT
+wait 80
+expect ledkey 7 0
+leds
+shot stopped.png
+tap PLAY
+wait 400
+expect playnotes 60 64 67
+expect page Engine
+expect playleds
+expect ledkey 7 2
+expect ledkey 11 2
+expect ledkey 14 2
+expect ledkey 4 0
+leds
+shot edit.png
+tap ENV
+wait 80
+expect page Amp_env
+expect playleds
+expect ledkey 7 2
+tap LFO
+wait 80
+expect page LFO
+expect playleds
+expect ledkey 11 2
+leds
+shot lfo.png
+tap FX
+wait 80
+expect page Insert_1
+expect playleds
+expect ledkey 14 2
+# an octave up: the notes leave the keys
+tap OCT+
+wait 80
+expect playleds
+expect ledkey 7 0
+tap OCT-
+wait 80
+# Mix: the black keys are the mutes, the white ones stay dark
+tap GLO
+wait 80
+expect page Mix
+expect ledkey 7 0
+expect ledkey 11 0
+# Arrange: the white keys are the scenes, only the first is there
+tap HOME
+wait 80
+expect page Arrange
+expect ledkey 14 0
+# another track: its own notes, none
+tap EDIT
+wait 80
+spin ALGO 1
+wait 80
+expect trk 5
+expect ledkey 7 0
+spin ALGO -1
+wait 80
+expect ledkey 7 2
+tap PLAY
+wait 500
+expect playnotes
+expect playleds
+expect ledkey 7 0

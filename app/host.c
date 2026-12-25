@@ -57,7 +57,7 @@
  *   expect playnotes N1 N2 ..    this frame's Players pitch mask (the selected track's held notes)
  *   expect heldnotes T N1 N2 ..  track T's gated voice targets, or a MIDI track's notes sent
  *   expect ledkey K LEVEL        key K (0..26): 0 off, 1 dim or mid, 2 full
- *   expect playleds              Players: each key's full LED matches the pitch mask in this octave
+ *   expect playleds              EDIT, ENV, FX, LFO, Players: each key's full LED matches the pitch mask here
  *   expect playhi                Players: bright keyboard keys match the held pitches in this octave
  *   expect playline TEXT         Players: the formatted line (exact match, <= 216 px)
  *   rawlane TRK PAT PARAM V..    a lane in the first free place, as a damaged or a later project's may be (numbers as
@@ -1488,8 +1488,8 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
     } else if (!strcmp(what, "playleds")) {        /* screen window vs key LEDs: active keys full, others not */
         const int base = KEY_BASE + ui.oct * 12;
         int bad = 0;
-        if (!proj.lights || ui.page < P_PLAYERS || ui.page > P_PLAYERS3 || sel_trk() >= NTRK || is_drum(sel_trk())) {
-            printf("FAIL playleds: Players, a melodic track and Lights on\n");
+        if (!proj.lights || !play_keys_page() || sel_trk() >= NTRK || is_drum(sel_trk())) {
+            printf("FAIL playleds: a page whose keys only play, a melodic track and Lights on\n");
             host_fails++;
             return 1;
         }
