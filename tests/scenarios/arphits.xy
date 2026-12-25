@@ -1,0 +1,58 @@
+# the arp's HITS over its STEPS (its Hold page's KNOB 3 and 4; #146): off by default, a held chord in a Euclidean rhythm,
+# kept with the project; HOME + the knob puts either back; another player takes no hits along
+wait 300
+master 0
+bpm 120
+turn ALGO 1
+expect trk 2
+tap ARP
+turn K1 1
+expect par2.player 1
+turn SELECT 3
+expect page Hold
+expect par2.rup 0
+shot arp_hits_off.png
+turn K4 -8
+wait 50
+turn K3 3
+wait 50
+expect par2.rup 3
+shot arp_hits.png
+# 3 over 8 at 1/16: 6 notes in a bar (125 ms a step)
+key w1 down
+key w3 down
+key w5 down
+wait 1950
+expect noteons 6
+key w1 up
+key w3 up
+key w5 up
+wait 300
+projsave 1 arphits
+reboot
+wait 400
+expect trk 2
+expect par2.rup 3
+tap ARP
+turn SELECT 3
+expect page Hold
+shot arp_hits_loaded.png
+key w1 down
+wait 1950
+expect noteons 12
+key w1 up
+wait 200
+# HITS stops at STEPS (8)
+turn K3 20
+wait 50
+expect par2.rup 8
+press HOME
+turn K3 1
+release HOME
+wait 50
+expect par2.rup 0
+turn K3 5
+turn SELECT -3
+expect page Players
+turn K1 1
+expect par2.rup 0

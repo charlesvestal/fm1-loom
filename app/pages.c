@@ -1304,6 +1304,11 @@ static int grp_knob(int t) { return t < NTRK && !is_drum(t) && !is_midi(t); }   
  * strum's chord on that key (seq.h player_t arp_chords; #50) */
 #define ARP_CHORDS 8u
 static int arp_chords(int t) { return (proj.trk[t].rsv[3] & ARP_CHORDS) != 0; }
+/* the arp's STEPS (the same page's KNOB 4; rsv[3]'s high four bits: 2..16 as 1..15; 0 never set, 16): its HITS, KNOB 3
+ * (TP_RUP), are spread over them. Set with the first hits, so a project from before them, whose TP_RUP a random player
+ * may have left there, has none (project.c project_load) */
+static int arp_steps(int t) { const int n = proj.trk[t].rsv[3] >> 4; return n ? n + 1 : ARP_STEPS; }
+static void arp_steps_set(int t, int n) { proj.trk[t].rsv[3] = (uint8_t)((proj.trk[t].rsv[3] & 15u) | (unsigned)(n - 1) << 4); }
 static int wv_kind(int t) { return t == AUX_PUNCH ? WK_FX : is_drum(t) ? WK_KIT : WK_MEL; }
 /* "T2 P5": track t's pattern p (0-based); its end */
 static __attribute__((noinline)) char *trk_pat(char *o, int t, int p)
@@ -1424,6 +1429,8 @@ static int tp_page_param(int p, int k, int trk)
         return k == 0 ? TP_P4 : -1;
     if (p == P_PLAYERS3 && pl_type(trk) != PL_ARP)
         return -1;
+    if (p == P_PLAYERS3 && k == 2)                  /* the arp's hits */
+        return TP_RUP;
     return M[p - P_ENGINE][k];
 }
 
@@ -3062,7 +3069,10 @@ static void page_knobs(knob_t *k)
             kv(&k[0], "GROUP", trk_drums(trk) ? "drums" : "melodic", trk_drums(trk), 1);
         k[0].lst = 1;
         if (p == P_PLAYERS3 && pl_type(trk) == PL_ARP)   /* KNOB 2: the arp's keys (arp_chords) */
+        {
             kv(&k[1], "KEYS", arp_chords(trk) ? "chords" : "notes", arp_chords(trk), 1);
+            kn(&k[3], "STEPS", arp_steps(trk), ARP_STEPS);
+        }
         k[1].lst = 1;
         if (p == P_PLAYERS && pl_type(trk) == PL_STRUM && proj.trk[trk].par[TP_P3] == CH_HELD) {   /* KNOB 4, chord, on held:
                                                       * the held chord's name ("m9"), or how many notes it has */

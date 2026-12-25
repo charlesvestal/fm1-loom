@@ -3282,7 +3282,12 @@ int main(void)
                   tp_info_par(TP_RUP, p)->lo == 0 && tp_info_par(TP_RUP, p)->hi == 3 && tp_info_par(TP_RUP, p)->def == 0 &&
                   rand_oct_lo(5) == 3 && rand_oct_hi(-1) == 0);
         p[TP_PLAYER] = PL_ARP;
-        check("oct up is the random player's alone", tp_info_par(TP_RUP, p)->hi == 0);
+        check("on an arp it is its hits, off by default",
+              !strcmp(tp_info_par(TP_RUP, p)->name, "hits") && tp_info_par(TP_RUP, p)->hi == ARP_STEPS && tp_info_par(TP_RUP, p)->def == 0);
+        tp_text_par(TP_RUP, 0, p, num, unit);
+        check("no hits is off", !strcmp(num, "off"));
+        p[TP_PLAYER] = PL_STRUM;
+        check("a strum has neither", tp_info_par(TP_RUP, p)->hi == 0);
         p[TP_PLAYER] = PL_RAND;
         tp_text_par(TP_P2, 127, p, num, unit);
         check("random 127 is 100 %", !strcmp(num, "100") && !strcmp(unit, "%"));

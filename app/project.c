@@ -1226,6 +1226,9 @@ int project_load(int slot)
                 if (fx_pick_type(proj.trk[t].par[TP_ENGINE] % NFXPICK) == FXT_DELAY)
                     proj.trk[t].par[TP_E1] = OLD_DLY[(proj.trk[t].par[TP_E1] & 127u) >> 4];
         }
+        for (int t = 0; t < NTRK; t++)                /* (an arp from before its hits: what a random player left there) */
+            if (proj.trk[t].par[TP_PLAYER] == PL_ARP && !(proj.trk[t].rsv[3] >> 4))
+                proj.trk[t].par[TP_RUP] = 0;
         if (load_format < 33u)                        /* (31..32: the master filter's second value was the drums'
                                                        * resonance, now the melodic filter: off; the fourth, the mix's
                                                        * resonance, now the three's) */

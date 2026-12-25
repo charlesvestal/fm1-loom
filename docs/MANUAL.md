@@ -900,6 +900,17 @@ hi pedal  G C G E G C G E G C G E
 
 On the fourth page, hold keeps the arp going when you let go. Set KEYS to "chords" there, and one key arpeggiates a whole chord.
 
+**KNOB 3** (HITS) on the same page gives the arp a rhythm. It spreads that many notes as evenly as it can over the number of steps on **KNOB 4** (STEPS), as [Euclid](#euclid) does. A rest doesn't skip a note of the chord: the order waits, and goes on at the next hit. Here are C, E and G going up, with STEPS at 8:
+
+```steps
+#          1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16
+hits off   C E G C E G C E G C  E  G  C  E  G  C
+3 hits     C . . E . . G . C .  .  E  .  .  G  .
+5 hits     C . E . G C . E G .  C  .  E  G  .  C
+```
+
+The rhythm starts with the first key you hold, or with the step that plays the chord. Turn HITS down to "off", and the arp plays every step.
+
 ### Strum
 
 Strum plays a chord from one key. In C major, the white keys give you the chords of the key:

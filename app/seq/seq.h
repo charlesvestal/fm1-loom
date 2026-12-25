@@ -235,6 +235,8 @@ typedef struct {                      /* a player (per track; the arp's clock ru
                                        * their notes (a direct player's in held[], an arp's stay in it) till it is up */
     volatile uint8_t arp_chords;      /* the arp's KEYS (the UI's): 1 = each key gives it the strum's chord on that key
                                        * (chord_at: in the conductor's key and scale), not its one note (#50) */
+    volatile uint8_t arp_steps;       /* the arp's STEPS (the UI's): its HITS (TP_RUP) are spread over so many, 0 = 16 */
+    uint8_t arp_st;                   /* where in them its next note is */
     uint8_t sq[SN], nsq;              /* arp: the step's notes, held with the keys for the step's length */
     uint32_t sq_to_off;               /* Q8, NEVER none */
     uint8_t sroll[SN * 2], nsroll;    /* strum: a step's chord in its order, rolled */

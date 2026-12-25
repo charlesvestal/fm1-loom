@@ -1708,6 +1708,66 @@ static void t_arp(void)
     run(2 * L16 - L16 / 2);
     CHECK(count(E_ON, 0) == 2 && on_n(0)->a == 62 && on_n(1)->a == 62);
     seq_key(&S, 0, 62, 0, 0);
+    /* HITS over STEPS: 3 over 8 plays x..x..x. and the order waits at a rest: C E G, then C on step 9; a new key starts
+     * the rhythm again; as many hits as steps, or none, is every step */
+    for (int c = 0; c < 4; c++) {
+        static const uint8_t AT[6] = {0, 3, 6, 8, 11, 14}, NT[3] = {60, 64, 67};
+        const int all = c == 1 || c == 2;
+        reset();
+        par[0][TP_PLAYER] = PL_ARP;
+        par[0][TP_AP1] = 127;             /* (the longest gate: a rest is still silent) */
+        par[0][TP_P1] = 7;
+        par[0][TP_P3] = 1;
+        par[0][TP_RUP] = c == 1 ? 0 : c == 2 ? 8 : 3;
+        S.player[0].arp_steps = 8;
+        if (c == 3)                       /* (playing: on the grid too) */
+            start();
+        nev = 0;
+        for (int i = 0; i < 3; i++)
+            seq_key(&S, 0, NT[i], 1, 100);
+        run(16 * L16 - L16 / 2);
+        CHECK(count(E_ON, 0) == (all ? 16 : 6));
+        for (int i = 0; i < (all ? 16 : 6) && i < count(E_ON, 0); i++)
+            CHECK(on_n(i)->a == NT[i % 3] && near(on_n(i)->t - on_n(0)->t, (all ? i : AT[i]) * L16, 8));
+        CHECK(count(E_OFF, 0) >= count(E_ON, 0) - (all ? 1 : 0));
+        for (int i = 0; i < 3; i++)
+            seq_key(&S, 0, NT[i], 0, 0);
+        run(2 * L16);
+        nev = 0;
+        seq_key(&S, 0, 60, 1, 100);
+        run(3 * L16 + L16 / 2);
+        CHECK(all || count(E_ON, 0) == (c == 3 ? 1 : 2));
+        seq_key(&S, 0, 60, 0, 0);
+    }
+    /* a chord on a step: the rhythm counts from the step */
+    reset();
+    par[0][TP_PLAYER] = PL_ARP;
+    par[0][TP_P1] = 7;
+    par[0][TP_P3] = 1;
+    par[0][TP_RUP] = 3;
+    S.player[0].arp_steps = 8;
+    note(0, 4, 60, 100);
+    pat_stw(&P, &P.pat[0][0], 4)->note[1] = 64;
+    pat_stw(&P, &P.pat[0][0], 4)->len = 32;    /* 8 steps */
+    start();
+    run(15 * L16);
+    CHECK(count(E_ON, 0) == 3 && near(on_n(1)->t - on_n(0)->t, 3 * L16, 8) && near(on_n(2)->t - on_n(0)->t, 6 * L16, 8));
+    /* a random track's octaves up are no hits on a step locked to the arp */
+    reset();
+    par[0][TP_PLAYER] = PL_RAND;
+    par[0][TP_RUP] = 2;
+    par[0][TP_P1] = 7;
+    par[0][TP_P3] = 1;
+    P.lane[0].used = 1;
+    P.lane[0].trk = 0;
+    P.lane[0].pat = 0;
+    P.lane[0].param = TP_PLAYER;
+    memset(P.lane[0].val, PL_ARP, sizeof P.lane[0].val);
+    note(0, 0, 60, 100);
+    pat_stw(&P, &P.pat[0][0], 0)->len = 32;
+    start();
+    run(8 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == 8);
     /* while playing, the first note waits for the grid */
     reset();
     par[0][TP_PLAYER] = PL_ARP;

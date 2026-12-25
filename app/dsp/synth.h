@@ -191,7 +191,8 @@ enum {
     TP_O2FINE = TP_DRUMX0 + 11 * 4,                 /* knit's osc 2, fine: cents about 64 (14..114 = -50..+50; its Osc 2
                                                      * page). Last, so format 15's indices stay (format 16) */
     TP_RUP,                                         /* the random player's octaves up, 0..3 (TP_P4 its octaves down).
-                                                     * Last, so format 18's indices stay (format 19) */
+                                                     * Last, so format 18's indices stay (format 19). On an arp its
+                                                     * HITS, 0 (off) .. ARP_STEPS */
     TP_O2WAVE,                                      /* knit's osc 2, its wave (O2W_*: same, osc 1's, by default) and */
     TP_O2SHAPE,                                     /* its own saw .. square .. pulse (as osc 1's wave knob: saw, square,
                                                      * pulse only). Last, so format 21's indices stay (format 22) */
@@ -360,6 +361,7 @@ enum { LD_SYNTH, LD_ENV, LD_FILTER, LD_AMP, LD_FREE = 4, NLD = 8 };   /* TP_LDES
 enum { PL_OFF, PL_ARP, PL_STRUM, PL_HOLD, PL_RAND, NPL };
 #define NARPSPD 12
 #define ARP_1_16 7                                 /* the arp's speed 1/16 (its default) */
+#define ARP_STEPS 16                               /* the arp's STEPS, the most (and a new arp's): HITS spread over them */
 #define ARP_GATE_LO 1                              /* the arp's shortest gate: 1/127 of its period, ~1 % (TP_AP1 / 127;
                                                     * 5 % was not short enough: the user, 2026-12-05) */
 /* arp: P1 speed (1/4D 1/4 1/8D 1/4T 1/8 1/16D 1/8T 1/16 1/16T 1/32 1/32T 1/64; before project

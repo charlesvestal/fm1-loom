@@ -6636,6 +6636,7 @@ static const tp_info_t TULLE_G_P[4] = {{"shape", 0, 127, 0, PK_NN, 0}, {"reverse
 static const tp_info_t KMOD_P[4] = {{"sync", 0, 1, 0, PK_SWITCH, 0}, {"sweep", 0, KSWEEP_MAX, 0, PK_SEMI, 0},
                                     {"cross", 0, 127, 0, PK_NN, 0}, {"sub", 0, NKS - 1, KS_SINE, PK_NAMES, KSUB_N}};
 static const tp_info_t RUP_P = {"oct up", 0, 3, 0, PK_NUM, 0};   /* (TP_RUP: the random player's octaves above) */
+static const tp_info_t HITS_P = {"hits", 0, ARP_STEPS, 0, PK_NUM, 0};   /* (the arp's: seq.c arp_hit) */
 /* the sample engine's second page (its loop modes only): where the loop starts in the region that plays, and how much
  * of the rest it loops (0 auto: the sample's own loop, else to the region's end) (smp_prep) */
 static const tp_info_t SAMPLE_X_P[4] = {{"loop start", 0, 127, 0, PK_PCT, 0}, {"loop len", 0, 127, 0, PK_PCT, 0},
@@ -7076,8 +7077,8 @@ const tp_info_t *tp_info_par(int p, const uint8_t *par)
             return &RAND_P[p - TP_P1];
         return &NONE_P;
     }
-    if (p == TP_RUP)                             /* (the random player's second octave knob) */
-        return player == PL_RAND ? &RUP_P : &NONE_P;
+    if (p == TP_RUP)                             /* (the random player's second octave knob, the arp's hits) */
+        return player == PL_RAND ? &RUP_P : player == PL_ARP ? &HITS_P : &NONE_P;
     if ((p >= TP_CAMT && p <= TP_CTONE) || (p >= TP_I1 && p <= TP_I3) || p >= TP_S1K3) {   /* a slot's knobs and
                                                   * extras, as its effect names them */
         int j, q = tp_slot_of(p, &j);
@@ -7387,6 +7388,11 @@ void tp_text_par(int p, int v, const uint8_t *par, char *num, char *unit)
         if (smp_wt(v - WT_NTABLE, 0, &nm) && nm && nm[0])
             put_s(put_s(e, " "), nm);
         unit[0] = 0;
+        return;
+    }
+    if (p == TP_RUP && !v && par[TP_PLAYER] == PL_ARP) {   /* no hits: every step plays */
+        unit[0] = 0;
+        put_s(num, "off");
         return;
     }
     if (tp_is_dfe(p) && (p - TP_DFE0) % DFE_N == DFE_D && v >= 127) {
