@@ -12,7 +12,7 @@ typedef struct {               /* proportional, from the space to last; see tool
     uint8_t px, base;          /* the letters' size, the baseline's row: a scaled face (no data) is drawn from another
                                 * by their sizes, on its own baseline (loom_src) */
     const uint8_t *data;       /* a byte a glyph (its bits' length), the advances, the glyphs' bits; 0: a scaled face, and
-                                * L, whose data is in the resource region */
+                                * L and M, whose data is in the resource region */
 } loom_font_t;
 #include "loom_font.h"
 
@@ -255,7 +255,7 @@ static uint32_t loom_num(loom_bits_t *s, const uint8_t *t, uint32_t top)
     return n - top;
 }
 
-#define loom_l LFONT_L.data                          /* in the resource region (app.c res_load), 0 when missing */
+#define loom_l LFONT_L.data                          /* in the resource region (app.c res_load), 0 when missing (and M's) */
 /* the face whose glyphs f draws: its own, or L's (L itself and the faces scaled from it); without L's data, B's
  * enlarged: the same sizes and nearly the same widths, so every screen keeps its layout */
 static const loom_font_t *loom_src(const loom_font_t *f) { return f->data ? f : loom_l ? &LFONT_L : &LFONT_B; }

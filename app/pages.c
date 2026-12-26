@@ -785,7 +785,7 @@ static void text_r(int32_t xr, int32_t y, const felucca_font_t *f, const char *s
 }
 static int32_t cap_y(int32_t top, int32_t h, const felucca_font_t *f)
 {
-    int32_t c2 = f == &FONT_L ? 28 : f == &FONT_M ? 21 : f->data ? 14 : 2 * f->base - 15;   /* (large type's) */
+    int32_t c2 = f == &FONT_L ? 28 : f == &FONT_M ? 21 : f->data || f == &LFONT_M ? 14 : 2 * f->base - 15;   /* (large type's) */
     return (2 * top + h - 1 - c2) >> 1;
 }
 static int32_t text_fit(int32_t x, int32_t y, const felucca_font_t *f, const char *s, int32_t w, uint16_t c)

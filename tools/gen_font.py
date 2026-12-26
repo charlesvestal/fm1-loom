@@ -328,6 +328,7 @@ def face(name, ttf, px, scale, pixel, first, last):
 
 
 REGION = "L"                                        # the face whose data the resource region has, not the image
+REGION2 = "M"                                       # and the one after it there (missing, as L: drawn from B)
 
 
 def packed():
@@ -354,8 +355,9 @@ def packed():
 
 
 def in_region():
-    """that face's data (tools/gen_res.py, section LFL1)"""
-    return packed()[1][REGION][-1]
+    """that face's data, then REGION2's (tools/gen_res.py, section LFL1)"""
+    faces = packed()[1]
+    return faces[REGION][-1] + faces[REGION2][-1]
 
 
 def c_bytes(name, data):
@@ -373,7 +375,7 @@ def main(out):
              *c_bytes("LFONT_PROB", prob)]
     total = len(prob)
     for name, (h, last, px, base, adv, data) in faces.items():
-        here = name != REGION
+        here = name not in (REGION, REGION2)
         if here:
             lines += c_bytes(f"LFONT_{name}_DATA", data)
             total += len(data)
