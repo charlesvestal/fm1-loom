@@ -5678,17 +5678,14 @@ static void draw_song(void)
         }
         s_num(t, "S", (uint32_t)sg->slot[i].scene + 1u);
         ui_t(x + 6, y, t, FCAP(FT_B, AL_L, CK_TEXT, ch));
-        {                                            /* after it (the last column's: at its edge, inside): */
-            const int32_t ex = x + (x < 180 ? 56 : 51);
-            if (sg->slot[i].rise)                    /* a riser at its end: a wedge */
-                for (int c = 0; c < 5; c++)
-                    ui_r(ex + c, y + ch - 2 - (c * 2 + 2), 1, HRC(c * 2 + 2, 0, CK_NOW));
-            else if (slot_cut(&sg->slot[i]))         /* a cut there: two bars, a pause */
-                for (int c = 0; c < 2; c++)
-                    ui_r(ex + c * 3, y + ch / 2 - 4, 2, HRC(8, 0, CK_NOW));
-        }
+        if (sg->slot[i].rise)                        /* a riser at its end: a wedge at its right edge, inside */
+            for (int c = 0; c < 5; c++)
+                ui_r(x + 47 + c, y + ch / 2 + 3 - c * 2, 1, HRC(c * 2 + 2, 0, CK_NOW));
+        else if (slot_cut(&sg->slot[i]))             /* a cut there: two bars, a pause */
+            for (int c = 0; c < 2; c++)
+                ui_r(x + 47 + c * 3, y + ch / 2 - 4, 2, HRC(8, 0, CK_NOW));
         num_s((uint32_t)sg->slot[i].rep, t);         /* its bars (the BARS knob names them) */
-        ui_t(x + 51, y, t, FCAP(FT_XS, AL_R, on ? CK_TEXT : CK_DIM, ch));
+        ui_t(x + 44, y, t, FCAP(FT_XS, AL_R, on ? CK_TEXT : CK_DIM, ch));   /* (room at its right for the mark) */
     }
     if (sg->len >= 16) {
         s_num(s_num(t, "slots ", (uint32_t)top + 1u), " to ", (uint32_t)sg->len);
