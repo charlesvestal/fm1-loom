@@ -980,8 +980,8 @@ def names_tables(gen):
 
 # The pool's letters are lowercase, so "Project", "PROJECT" and "project" are one word to it (stored as the capitals'
 # codes, 65..90; '|' and '~' 32 less too). Before a letter: CAP, a capital; WORD, capitals up to the next character that
-# is no letter. A text all in capitals has neither: those lie together (BPE_CAPS), and the decoder knows them by their
-# place.
+# is no letter. A text all in capitals has neither: it is stored as the same text in lowercase, and the place given for it
+# is BPE_UP further, past the pool's end. So "LOW CUT" and "low cut" are one text, and which of them is in the reference.
 CAP, WORD = 95, 96
 
 
@@ -990,7 +990,7 @@ def all_caps(s):
 
 
 def cased(s, caps=False):
-    """the text s as the pool has it (caps: among the texts in capitals), with its 0"""
+    """the text s as the pool has it (caps: read in capitals, its place BPE_UP further), with its 0"""
     assert all(32 <= ord(c) < 127 and c not in "@[\\]_`{}" for c in s), f"not a character of the pool's: {s!r}"
     out = []
     for m in re.finditer(r"[A-Z]+(?![A-Za-z])|.", s):
@@ -1042,10 +1042,10 @@ def header(tables, names):
     act_drv_ref = intern(ACTION_USB_DRIVE, 2)
 
     # The pool's parts in order (Tier 1's from T1 on, Tier 2's from T2): each entry's texts (a card, a table, a string)
-    # and whether in capitals (BPE_CAPS: one run of them, into Tier 1; Tier 2's have their casing's codes)
+    # and whether read in capitals
     T1, T2, STRINGS = 5, 7, (1, 4, 5, 6, 7)
     runs = [(tuple(ts), all_caps("".join(ts)), 0) for ts in tables.values()]
-    ones = [((s,), t < 2 and all_caps(s), t) for t in range(3) for s in tiers[t]]
+    ones = [((s,), all_caps(s), t) for t in range(3) for s in tiers[t]]
     parts = [[(e, False, 0) for e in card_texts], [e for e in ones if e[1:] == (False, 0)], [e for e in runs if not e[1]],
              [e for e in runs if e[1]], [e for e in ones if e[1:] == (True, 0)],
              [e for e in ones if e[1:] == (True, 1)], [e for e in ones if e[1:] == (False, 1)], [e for e in ones if e[2] == 2]]
@@ -1057,41 +1057,48 @@ def header(tables, names):
         return (x[0] >= T1) + (x[0] >= T2)
 
     ends, cuts, same = ({}, {}, {}), collections.defaultdict(set), {}
+    # What is read in capitals too (raised) is last of the strings: BPE_UP past a low place is still in the pool
+    raised = {x for x in texts if texts[x][1]}
     for x in sorted(texts, key=lambda x: (tier(x), x[0] in STRINGS, -len(texts[x][0]), x)):
         t, caps = texts[x]
         to = x[0] in STRINGS and (ends[0].get((t, caps)) or ends[tier(x)].get((t, caps)))
         if to:
             same[x] = to
+            if caps:
+                raised.add(to[0])
             cuts[to[0]].add(to[1])
             continue
         for i in range(len(t) - 1):
             if not i or not textpack.past(t[i - 1:i]):
-                ends[tier(x)].setdefault((t[i:], caps), (x, i))
-    split = [(x, i, texts[x][0][i:n]) for x in sorted(texts) if x not in same
+                for c in (False, True)[:1 + (x[0] > 0)]:
+                    ends[tier(x)].setdefault((t[i:], c), (x, i))
+    order = sorted(set(texts) - set(same), key=lambda x: (x[0], x[0] == 1 and x in raised, x))
+    split = [(x, i, texts[x][0][i:n]) for x in order
              for at in [sorted({0} | cuts[x])] for i, n in zip(at, [*at[1:], None])]
     pack = textpack.Pack([t for _, _, t in split])
 
     # Each tier's digits (four to a byte) and where each text is: Tier 2's from its own start on
-    out, place, caps_at = [[], [], []], {}, []
+    out, place = [[0], [], []], {}                    # (place 0 is NULL's)
     for (x, i, _), d in zip(split, pack.digits):
         t = tier(x)
         while x[0] == T1 and len(out[0]) % 4:         # (Tier 0's last byte whole before Tier 1 starts)
             out[0].append(0)
         place[x, i] = len(out[t]) + (len(out[0]) if t == 1 else 0)
         out[t] += d
-        if texts[x][1]:
-            caps_at.append((t, place[x, i], place[x, i] + len(d)))
     blob = []
     for d in out:
         d += [0] * (-len(d) % 4)
         blob.append(bytes(d[i] << 6 | d[i + 1] << 4 | d[i + 2] << 2 | d[i + 3] for i in range(0, len(d), 4)))
     n0, n1, n2 = map(len, out)
-    caps_from, caps_to = min(a for _, a, _ in caps_at), [max((e for q, _, e in caps_at if q <= t), default=0) for t in (0, 1)]
-    assert n0 + n1 + n2 < 0xFF00, "the pool is past its uint16_t places (names.h NAMES_RAM0)"
+    end = n0 + n1 + n2
+    UP = 0xFF00 - end                                 # (up to names.h NAMES_RAM0)
 
     def at(x):                                        # a text's place, and whether from Tier 2's start
+        caps = texts[x][1]
         x, i = same.get(x, (x, 0))
-        return place[x, i], tier(x) == 2
+        n, two = place[x, i], tier(x) == 2
+        assert not caps or n + n0 * two + UP >= end, "too many texts for a second place each"
+        return n + UP * caps, two
 
     # Every text read back as bpe_next does, in each build's pool
     for has1, has2 in ((0, 0), (1, 0), (0, 1), (1, 1)):
@@ -1103,9 +1110,10 @@ def header(tables, names):
                 n, two = at((p, i, 0))
                 n += (n0 + n1 * has1) * two
                 for s in e[0]:
-                    b, end = pack.read(data, n)
-                    assert uncased(b, caps_from <= n < caps_to[has1]) == s, f"{s!r} reads back as {b!r}"
-                    n = end
+                    up = n >= end
+                    b, n = pack.read(data, n - UP * up)
+                    assert uncased(b, up) == s, f"{s!r} reads back as {b!r}"
+                    n += UP * up
 
     where = {(e[2], e[0][0]): (p, i, 0) for p, es in enumerate(parts) if p in STRINGS for i, e in enumerate(es)}
 
@@ -1123,13 +1131,12 @@ def header(tables, names):
         f"#define CARD_BUF_MAX {max_card_raw + 1}",
         f"#define BPE_STK_MAX {pack.stack}",
         f"#define BPE_CAP {CAP}u   /* the next letter a capital; {WORD}: the letters up to the next other character */",
-        f"#define BPE_CAPS {caps_from}u   /* the texts all in capitals: from here, BPE_CAPS_N digits */",
+        f"#define BPE_END {end}u   /* a place from here on: the text BPE_UP before it, in capitals */",
+        f"#define BPE_UP {UP}u",
         "#if LOOM_CARD || FM1B_SD",
         f"#define BPE_T2_BASE {n0 + n1}u",
-        f"#define BPE_CAPS_N {caps_to[1] - caps_from}u",
         "#else",
         f"#define BPE_T2_BASE {n0}u",
-        f"#define BPE_CAPS_N {caps_to[0] - caps_from}u",
         "#endif",
         "/* how many pieces have a code of 1, 2 ... digits: at a text's start or past a space; past a letter or a digit */",
         f"static const uint16_t BPE_COUNT[2][{max(map(len, pack.count))}] = {{",

@@ -22,11 +22,13 @@ static uint32_t bpe_num(uint32_t i)                  /* BPE_NUM's i-th number of
  * (tools/textpack.py says how a text is packed). */
 static __attribute__((noinline)) char *bpe_next(char *dst, uint32_t lim, uint32_t *at)
 {
-    uint32_t n = *at, up = n - BPE_CAPS < BPE_CAPS_N ? 4u : 0u, past = 0;   /* up: capitals: 1 the next letter, 2 the
-                                                      * word, 4 the text (known by its place); past: the second code */
+    uint32_t n = *at, up = 0, past = 0;              /* up: capitals: 1 the next letter, 2 the word, 4 the text (a place
+                                                      * past the pool); past: the second code */
     uint16_t stk[BPE_STK_MAX];
     char *end = dst + (lim ? lim - 1u : 0u);
     int sp = 0;
+    if (n >= BPE_END)
+        n -= BPE_UP, up = 4;
     for (;;) {
         uint32_t c = 0, half;
         if (sp)
@@ -52,7 +54,7 @@ static __attribute__((noinline)) char *bpe_next(char *dst, uint32_t lim, uint32_
             stk[sp++] = (uint16_t)c;
         } else if (!c) {
             *dst = 0;
-            *at = n;
+            *at = up & 4u ? n + BPE_UP : n;
             return dst;
         } else if (c >= BPE_CAP) {
             up |= c - BPE_CAP + 1u;
