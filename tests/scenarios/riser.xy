@@ -1,5 +1,5 @@
-# a riser into a song slot: RISER and RISER TAIL on HOME's list for the slot picked; the slot's tile marked. The song
-# S1 2 bars, S2 2 bars: a 1-bar riser into slot 2 rises through bar 2, its tail (a beat) at slot 2's start
+# a riser at a song slot's end: RISER and RISER TAIL on HOME's list for the slot picked; the slot's tile marked. The song
+# S1 2 bars, S2 2 bars: slot 1's 1-bar riser rises through bar 2, its tail (a beat) at slot 2's start
 wait 300
 master 0
 bpm 120
@@ -12,7 +12,6 @@ songloop 0
 tap HOME
 tap HOME
 expect page Song
-turn K1 1
 wait 50
 tap SEL
 row RISER
@@ -24,7 +23,6 @@ turn ALGO 1
 tap HOME
 wait 50
 shot riser_tile.png
-turn K1 -1
 tap PLAY
 wait 100
 expect rise 0

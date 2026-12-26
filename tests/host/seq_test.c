@@ -4282,7 +4282,7 @@ static void t_meter(void)
     P.song.loop = 0;
     for (int k = 0; k < 4; k++)
         P.song.slot[k].scene = k & 1, P.song.slot[k].rep = k ? 1 : 2;
-    P.song.slot[1].rise = 1;
+    P.song.slot[0].rise = 1;
     S.song_on = 1;
     start();
     run_to(T16(12) + 100);
@@ -4582,9 +4582,9 @@ static void t_riser(void)
     P.song.slot[1].rep = 1;
     P.song.slot[2].scene = 0;
     P.song.slot[2].rep = 4;
-    P.song.slot[1].rise = 2;          /* 2 bars into slot 2, its tail a bar */
-    slot_tail_set(&P.song.slot[1], 2);
-    P.song.slot[2].rise = 3;          /* 4 bars into slot 3 (back across slot 2, into slot 1), its tail cut */
+    P.song.slot[0].rise = 2;          /* 2 bars into slot 2, its tail a bar */
+    slot_tail_set(&P.song.slot[0], 2);
+    P.song.slot[1].rise = 3;          /* 4 bars into slot 3 (back across slot 2, into slot 1), its tail cut */
     S.song_on = 1;
     start();
     CHECK(rise_is(0, 0, 0, 0) && rise_is(15, 0, 0, 0));
@@ -4599,7 +4599,7 @@ static void t_riser(void)
     CHECK(S.rise_kind == 0);
     /* a tail: slot 2 longer now, a bar of tail from its start */
     P.song.slot[1].rep = 8;
-    P.song.slot[2].rise = 0;
+    P.song.slot[1].rise = 0;
     S.song_pos = 0;
     start();
     CHECK(rise_is(64, 2, 0, 16) && rise_is(79, 2, 15, 16) && rise_is(80, 0, 0, 0));
@@ -5498,12 +5498,12 @@ static int midi_ev_note(int status, int k)
     return -1;
 }
 
-/* the cut before a song slot (#126): a held note ends as it starts, an arp stops, a key still plays, the next slot starts
- * on time; an old tail without a riser (song_t cuts 0) is no cut */
+/* the cut at a song slot's end (#126): a held note ends as it starts, an arp stops, a key still plays, the next slot starts
+ * on time */
 static void t_song_cut(void)
 {
     cur = "song-cut";
-    for (int c = 0; c < 4; c++) {                 /* no cut with an old tail; 1 beat; a bar; 1 beat on an arp */
+    for (int c = 0; c < 4; c++) {                 /* no cut; 1 beat; a bar; 1 beat on an arp */
         const int cut = c == 0 ? 0 : c == 2 ? 3 : 1, from = c == 0 ? 32 : c == 2 ? 16 : 28;
         int late = 0;
         reset();
@@ -5521,9 +5521,7 @@ static void t_song_cut(void)
         P.song.slot[0].rep = 2;
         P.song.slot[1].scene = 1;
         P.song.slot[1].rep = 1;
-        slot_tail_set(&P.song.slot[1], 2);
-        if (cut)
-            slot_cut_set(&P.song, &P.song.slot[1], cut);
+        slot_tail_set(&P.song.slot[0], cut);
         S.song_on = 1;
         start();
         run(33 * L16);

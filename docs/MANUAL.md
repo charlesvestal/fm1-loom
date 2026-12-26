@@ -1135,11 +1135,11 @@ Choose the slot you're changing to, then hold **SEQ** and press **PLAY**. LOOM-8
 
 ### Risers
 
-A riser is rising noise that leads into a slot. Choose the slot, press **SEL** and set RISER to 1, 2 or 4 bars. RISER TAIL decides whether it stops on the beat or fades out after it. If FX II is a reverb, the riser washes into it.
+A riser is rising noise at the end of a slot that leads into the next one. Choose the slot, press **SEL** and set RISER to 1, 2 or 4 bars. RISER TAIL decides whether it stops on the beat or fades out into the next slot. If FX II is a reverb, the riser washes into it.
 
 ### Cuts
 
-A cut is a short silence just before a slot, so the drop hits harder. Choose the slot, press **SEL** and set CUT to 1 beat, 2 beats or 1 bar. T1 to T8 stop there and the echoes and reverb ring on. You can still play the keys. A slot can have a riser or a cut, not both.
+A cut is a short silence at the end of a slot, so the next one hits harder. Choose the slot, press **SEL** and set CUT to 1 beat, 2 beats or 1 bar. T1 to T8 stop there and the echoes and reverb ring on. You can still play the keys. A slot can have a riser or a cut, not both.
 
 ### Time signatures
 
