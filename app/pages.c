@@ -498,7 +498,7 @@ static const char METER_NAME[NMETER][5] = {"4/4", "3/4", "5/4", "6/4", "7/4", "6
 _Static_assert(sizeof ACTION_NAME_OFF / sizeof ACTION_NAME_OFF[0] == NACTIONS, "ACTION_NAME_OFF matches NACTIONS");
 static const char *const CLEAR_WHAT[3] = {"notes", "locks", "notes and locks"};
 _Static_assert(NACTIONS <= 160, "pick_sets bitmask fits 5x32");
-/* a pick ALGORITHM sets at once (a setting: SEL only leaves the list), as against a choice SEL then carries out */
+/* a pick ALGORITHM sets at once (a setting: SEL does nothing there, #140), as against a choice SEL then carries out */
 static int pick_sets(int a)
 {
 #define PS_BIT(x, w) (((unsigned)(x) >> 5) == (w) ? (1u << ((x) & 31)) : 0u)
@@ -3630,7 +3630,7 @@ static int page_footer_str(int trk)
             return (int)S_SEL_CHOOSE_LANE_HOME_BACK;
         return k == LK_ACTION ? (int)S_SEL_CONFIRM_HOME_BACK
                : k == LK_PICK && !pick_sets(lst.row[lst.sel].id) ? (int)S_ALGO_SET_SEL_CONFIRM_HOME_BACK
-               : (int)S_ALGO_CHANGE_SEL_BACK;
+               : (int)S_ALGO_CHANGE_HOME_BACK;
     }
     if (ui.undo_tip && (int32_t)(ui.undo_tip - plat_ms()) > 0 && !ui.btn && !ui.held && !lst.open)
         return (int)S_HOME_REC_UNDO;
@@ -5094,17 +5094,18 @@ static void glyph_enter(int32_t x, int32_t y, uint16_t c)
     cv_rect(x + 1, y + 4, 1, 4, c);
     cv_rect(x, y + 5, 1, 2, c);
 }
-static void glyph_menu(int32_t x, int32_t y, uint16_t c)   /* a submenu: a chevron, 6 by 11 */
+static void glyph_menu(int32_t x, int32_t y, uint16_t c)   /* a submenu: an arrow to the right, 12 by 9 (#141) */
 {
-    for (int j = 0; j < 6; j++) {
-        cv_rect(x + j, y + j, 2, 1, c);
-        cv_rect(x + j, y + 10 - j, 2, 1, c);
-    }
-}
-static void glyph_pick(int32_t x, int32_t y, uint16_t c)
-{
+    cv_rect(x, y + 4, 11, 2, c);
     for (int j = 0; j < 4; j++)
-        cv_rect(x + j, y + j, 1, 9 - 2 * j, c);
+        cv_rect(x + 8 + j, y + 1 + j, 1, 8 - 2 * j, c);
+}
+static void glyph_pick(int32_t x, int32_t y, uint16_t c)   /* a setting: a triangle each way, 12 by 7 */
+{
+    for (int j = 0; j < 4; j++) {
+        cv_rect(x + 3 - j, y + j, 1, 7 - 2 * j, c);
+        cv_rect(x + 8 + j, y + j, 1, 7 - 2 * j, c);
+    }
 }
 #define LIST_Y HDR_H
 #define LIST_H (FOOT_Y - LIST_Y)
@@ -5155,7 +5156,7 @@ static void list_paint(int32_t oy)
         }
         ui_r(0, y, 232, HRC(LIST_RH - 1, 5, on ? CK_TEXT : CK_PANEL));
         {   /* every row alike: its name regular, in capitals; its value bold; at the right ↵ where SEL carries it out
-             * (an action, a choice), ▸ where ALGORITHM changes it at once and SEL only leaves (a setting, a knob) */
+             * (an action, a choice), ◂▸ where ALGORITHM changes it at once (a setting, a knob), → a submenu */
             char nm[24];
             uint32_t j;
             int now = k == LK_KNOB || (k == LK_PICK && pick_sets(lst.row[i].id));
@@ -5180,9 +5181,9 @@ static void list_paint(int32_t oy)
             if (no)
                 ;
             else if (k == LK_MENU)
-                glyph_menu(218, ty + 2, fg);
+                glyph_menu(214, ty + 3, fg);
             else if (now)
-                glyph_pick(219, ty + 3, fg);
+                glyph_pick(214, ty + 4, fg);
             else
                 glyph_enter(214, ty + 3, fg);
         }

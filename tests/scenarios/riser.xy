@@ -21,7 +21,7 @@ wait 50
 shot riser_list.png
 row RISER TAIL
 turn ALGO 1
-tap SEL
+tap HOME
 wait 50
 shot riser_tile.png
 turn K1 -1

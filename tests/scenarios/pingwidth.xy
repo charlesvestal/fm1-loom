@@ -14,7 +14,7 @@ row WIDTH
 turn ALGO -20
 wait 40
 shot pingwidth_list.png
-tap SEL
+tap HOME
 wait 40
 expect par11.s1x2 107
 expect epar11.s1x2 107

@@ -33,7 +33,7 @@ expect page Mod_env_1
 tap SEL
 wait 50
 expect rowval TARGET out_low_cut
-tap SEL
+tap HOME
 knob 3 engine knit
 param 3 o2wave 0
 param 3 m1tgt 11

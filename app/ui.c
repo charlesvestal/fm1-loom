@@ -6620,7 +6620,7 @@ static int song_slot_edit(int a)
 }
 static void action_run(int a)
 {
-    if (pick_sets(a))                            /* (ALGORITHM sets them; SEL leaves the list) */
+    if (pick_sets(a))                            /* (ALGORITHM sets them) */
         return;
     if (a >= A_PROJ1 && a <= A_PROJ_LAST) {
         act_project(a - A_PROJ1);
@@ -6937,13 +6937,8 @@ static void list_sel(void)
         list_back();
         return;
     }
-    if (lst.row[lst.sel].kind == LK_KNOB || (lst.row[lst.sel].kind == LK_PICK && pick_sets(lst.row[lst.sel].id))) {
-        if (lst.sub)                                 /* (in a submenu: SEL goes back up, as HOME) */
-            list_back();
-        else
-            lst.open = 0;                            /* (a setting or a knob: ALGORITHM changed it; SEL is back) */
-        return;
-    }
+    if (lst.row[lst.sel].kind == LK_KNOB || (lst.row[lst.sel].kind == LK_PICK && pick_sets(lst.row[lst.sel].id)))
+        return;                                      /* (a setting or a knob: ALGORITHM changes it, HOME goes back: #140) */
     if (lst.row[lst.sel].kind == LK_ACTION && list_key() < 0 && !lst.bt && lst.row[lst.sel].id != A_REMOVE_NOTE)
         held_act = lst.row[lst.sel].id;
     if (lst.row[lst.sel].kind == LK_ACTION || lst.row[lst.sel].kind == LK_PICK)
