@@ -159,6 +159,19 @@ COLD_OPT = {
     "dsp/synth.c": ["ms_prep", "cs_rings", "cs_ring_steal", "cs_start_from", "synth_cs_rings", "synth_slots_ring"],
     "dsp/sample.c": ["smp_card_put"],
 }
+# Main-loop functions that stay functions of their own. The compiler would copy each into its caller (most have one only),
+# which makes the two larger together: a large function runs out of registers and near addresses. Found by trying, each on
+# top of the ones before; the code does the same either way.
+NOINLINE = """
+    act_double act_paste_key ba_av_in ba_sig_in bavr_in ble_ad_parse ble_midi_drain ble_scan_add ble_sig_audio
+    bp_lmp_in bsd_answer bt_afh_classify bt_poll bti_own_addr bti_print_rx bts_ilt button_up card_paint crash_keep
+    cuts_change draw_arrange draw_brain draw_key_fenv draw_mix eu_knob fm1_ble_rf_lut2 fm1_ble_vco_scan
+    fm1_cache_ram_init holds key_down key_up knob_large lanes_set list_home list_open mod_curve_at mod_grid
+    mod_step_tap old_slot_lane own_bta_poll own_cal_log pic_acid pic_cane pic_knit pic_lace pic_sample pic_tartan
+    pic_tulle preset_named radio_boot_note res_rx restore_rx rs_rewrite settings_unpack slot_hint sp_page step_knobs
+    steps_knob tc_index trick_knob tt_curtain uh_parse_midi usb_host_task
+""".split()
+
 # Per-chunk functions compiled at -Os (optsize + nooutline, NOT minsize): keeps tiny hot helpers
 # (PL, pfl, glide_to, v_sounding) inlined and loops fast while avoiding -O2 code bloat and XIP pressure.
 OPTSIZE = {
@@ -440,12 +453,18 @@ def main(src, dst, unit=None):
     # each picked definition gets its own attribute group: the old one plus minsize (or optsize+nooutline)
     groups = dict(re.findall(r"^attributes #(\d+) = \{ (.*) \}$", ir, re.M))
     nxt = max(map(int, groups)) + 1 if groups else 0
-    made, opt_made, kept = {}, {}, {}
+    made, opt_made, kept, made_alone = {}, {}, {}, {}
+    alone = set() if unit else set(NOINLINE) & set(funcs) - protect    # (a build without the SD card or Bluetooth lacks some)
 
     def mark(m):
         nonlocal nxt
         n = IR_DEF.match(m.group(0)).group(1)
         g = m.group(1)
+        if n in alone:
+            if g not in made_alone:
+                made_alone[g] = nxt
+                nxt += 1
+            return m.group(0)[:m.start(1) - m.start(0)] + str(made_alone[g]) + m.group(0)[m.end(1) - m.start(0):]
         if n in pick:
             if g not in made:
                 made[g] = nxt
@@ -497,6 +516,9 @@ def main(src, dst, unit=None):
         if unit and "noinline" not in a.split():
             a = "noinline " + a           # (inlined, a cold function would take its hot caller's code with it)
         ir += f"\nattributes #{new} = {{ minsize {a} }}\n"
+    for g, new in made_alone.items():
+        a = groups[g] if "optsize" in groups[g].split() else "optsize " + groups[g]
+        ir += f"\nattributes #{new} = {{ minsize noinline {a} }}\n"
     for g, new in opt_made.items():
         a = groups[g] if "optsize" in groups[g].split() else "optsize " + groups[g]
         ir += f"\nattributes #{new} = {{ nooutline {a} }}\n"
