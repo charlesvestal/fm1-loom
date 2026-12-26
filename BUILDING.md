@@ -16,7 +16,7 @@ The build (fm1-base's `tools/build.py`, run by `./build.sh`, driven by `app/fm1.
 | `loom.bin` | the firmware app |
 | `loader/ota.bin` | the update loader (felucca-bsp's) |
 | `loom.fwsc` | the installable package (app + loader) |
-| `loom-res.bin` | the resource region: the 909 cymbals' samples, jacquard's wavetables and the two biggest sizes of letters (`tools/gen_res.py`), written after the firmware (fm1-base `device/res.c`). 88,420 of its 90,112 B are used |
+| `loom-res.bin` | the resource region: the 909 cymbals' samples, jacquard's wavetables and the two biggest sizes of letters (`tools/gen_res.py`), written after the firmware (fm1-base `device/res.c`). 88,400 of its 90,112 B are used |
 
 ## Prerequisites (macOS)
 

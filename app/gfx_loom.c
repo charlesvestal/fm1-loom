@@ -307,6 +307,10 @@ static int32_t loom_text(int32_t x, int32_t y, const loom_font_t *f, const char 
     for (; *s; s++) {
         const uint32_t gi = loom_glyph(sf, (uint8_t)*s), ng = sf->last - 31u;
         const uint8_t *data = sf->data;
+#ifdef GFX_AUDIT
+        if (gi == '?' - ' ' && *s != '?' && (uint8_t)*s < 127u)
+            ga_report("a character the font has not", s0, "", x, y);
+#endif
         loom_bits_t in = {data + ng + (ng * LF_ADV_BITS >> 3) + 2, 1u, 0u};
         for (uint32_t i = 0; i < gi; i++)
             in.p += data[i];

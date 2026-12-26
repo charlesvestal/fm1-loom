@@ -995,7 +995,8 @@ def all_caps(s):
 
 def cased(s, caps=False):
     """the text s as the pool has it (caps: read in capitals, its place BPE_UP further), with its 0"""
-    assert all(32 <= ord(c) < 127 and c not in "@[\\]_`{}" for c in s), f"not a character of the pool's: {s!r}"
+    # (what the pool's codes or the fonts, gen_font.py MARKS, lack: but for a hint's '|', which is not drawn)
+    assert all(32 <= ord(c) < 127 and c not in '"$&*=@[\\]_`{}' for c in s), f"not a character of the pool's: {s!r}"
     out = []
     for m in re.finditer(r"[A-Z]+(?![A-Za-z])|.", s):
         run = m[0]
