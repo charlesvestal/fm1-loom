@@ -6492,6 +6492,9 @@ static void do_bt_forget(void)
     BTA(forget)(i);
     bt.cur = (uint8_t)(i < bt.cur ? bt.cur - 1 : i == bt.cur ? 0 : bt.cur);
     say_bs(S_FORGOTTEN, nm);
+    lst.open = 1;                                /* (the answer closed it: the devices again, looked for, #156) */
+    bt.list = 0;
+    bt_list(1);
 }
 static void bt_row(void)                         /* a device's row, SEL (or SAVE): connect it */
 {
@@ -6859,15 +6862,7 @@ static void action_run(int a)
     case A_SAVE_TO: act_save_slot(ui.pick_save % NPROJ); break;
     case A_CLEAR_SCENE: act_clear_scene_ask(); return;
     case A_PANIC: engine_panic(); say_b(S_ALL_NOTES_OFF); break;
-    case A_BT_AUDIO:                             /* (ALGORITHM or SEL: on or off) */
-        bt_audio_set(!bt.want);
-        say_bb(S_BT_AUDIO, bt.want ? S_ON_2 : S_OFF);
-        return;
     case A_BT_ADEV: bt_list(1); return;
-    case A_BT_MIDI:                              /* (ALGORITHM or SEL: on or off) */
-        bt_midi_set(!bt.midi);
-        say_bb(S_BT_MIDI, bt.midi ? S_ON_2 : S_OFF);
-        return;
     case A_BT_DEVICE:
         if (!bt.midi) {
             say_no_bb(S_BT_MIDI_OFF, S_TURN_IT_ON_FIRST);
@@ -6945,6 +6940,14 @@ static void list_sel(void)
         if (r >= 0)
             lfo_put(sel_trk(), is_midi(sel_trk()) ? par[TP_LDEST] : m | (par[TP_LDEST] & LD_FREE), x);
         list_back();
+        return;
+    }
+    if (lst.row[lst.sel].two) {                      /* a switch: the other value (#155) */
+        const int r = lst.sel, was = lst.row[r].two;
+        list_change(was == 1 ? 1 : -1);
+        list_build();
+        if (lst.row[r].two == was)                   /* (a knob whose values run the other way) */
+            list_change(was == 1 ? -1 : 1);
         return;
     }
     if (lst.row[lst.sel].kind == LK_KNOB || (lst.row[lst.sel].kind == LK_PICK && pick_sets(lst.row[lst.sel].id)))
@@ -7820,11 +7823,13 @@ static void sp_row(void)
         }
         if (lst.row[i].off)
             sp_cat_b(S_NOT_AVAILABLE);
+        else if (row_opens(i))
+            sp_cat_b(S_MENU);
         else if (lst.row[i].kind == LK_ACTION)
             sp_cat_b(S_ACTION);
-        else if (lst.row[i].kind == LK_MENU)
-            sp_cat_b(S_MENU);
     }
+    if (lst.row[i].two && !lst.row[i].off)
+        sp_cat_b(S_SWITCH);
     sp_cat(", ");
     sp_of(at, n);
 }

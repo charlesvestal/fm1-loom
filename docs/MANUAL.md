@@ -167,7 +167,8 @@ Messages cover the top line for a moment. If a message ends in a question, press
 Press **SEL** on any page for a list of everything else you can do there. Turn **SELECT** to choose a row.
 
 - Rows with ↵ do something. Press **SEL** to do it. If the row shows a value, turn **ALGORITHM** to choose it first.
-- Rows with ◂▸ are settings. Turn **ALGORITHM** to change one, and press **HOME** when you're done.
+- Rows with ◂▸ are settings with other values. Turn **ALGORITHM** to change one, and press **HOME** when you're done.
+- Rows with a small switch are on or off. Press **SEL** to switch, or turn **ALGORITHM**.
 - Rows with → open another list. Press **SEL** to go in and **HOME** to come back.
 
 If a row is dim, you can't use it right now, and it says why. The list opens on the row you used last.

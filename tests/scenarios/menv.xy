@@ -39,7 +39,12 @@ shot menv_list.png
 row LOOP
 turn ALGO 1
 expect par3.m1loop 1
+# LOOP is on or off: SEL switches it (#155); HOME leaves the list
 tap SEL
+expect par3.m1loop 0
+tap SEL
+expect par3.m1loop 1
+tap HOME
 wait 100
 shot menv_wave.png
 # kept: the project saved and the FM-1 restarted; a user preset (the packed presets object, format 18) and a kit beside it

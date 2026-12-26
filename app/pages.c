@@ -521,7 +521,7 @@ static int pick_sets(int a)
     PS_BIT(A_AUDITION, w) | PS_BIT(A_SLOT_X1, w) | PS_BIT(A_SLOT_X2, w) | PS_BIT(A_SLOT_X3, w) | \
     PS_BIT(A_SLOT_X4, w) | PS_BIT(A_ME_TGT1, w) | PS_BIT(A_ME_SUS1, w) | PS_BIT(A_ME_LOOP1, w) | \
     PS_BIT(A_ME_TGT2, w) | PS_BIT(A_ME_SUS2, w) | PS_BIT(A_ME_LOOP2, w) | PS_BIT(A_KNOTE, w) | PS_BIT(A_SYNC, w) | \
-    PS_BIT(A_CUT, w) | \
+    PS_BIT(A_CUT, w) | PS_BIT(A_BT_AUDIO, w) | PS_BIT(A_BT_MIDI, w) | \
     PS_CARD(w))
     static const uint32_t M[5] = {PS_WORD(0), PS_WORD(1), PS_WORD(2), PS_WORD(3), PS_WORD(4)};
 #undef PS_WORD
@@ -584,9 +584,12 @@ static struct {
     uint8_t bt;                                      /* a Bluetooth list instead of the page's: 1 audio, 2 MIDI devices
                                                       * (BLUETOOTH's: HOME goes back there) */
     uint8_t sub;                                     /* the submenu open (SM_*), SM_TOP: the button's own list */
-    struct { list_nm_t u; char val[28]; uint8_t kind, id, off, bpe; } row[LIST_ROWS];   /* off: shown dimmed, its
+    struct { list_nm_t u; char val[28]; uint8_t kind, id, off, bpe : 1, two : 2; } row[LIST_ROWS];   /* two: a
+                                                      * switch (1 off, 2 on): SEL changes it
+                                                      * (#155); 0: not. off: shown dimmed, its
                                                       * place kept (PASTE before a copy); SEL says why */
 } lst LOOM_CR;
+static int row_opens(int i);
 /* the submenus: GLO's PROJECTS and SETTINGS (BLUETOOTH, MIDI, SCREEN, PLAYING; ADVANCED in a debug build) and a
  * page's knobs (SM_PAGE + the page) under a list's actions. HOME goes up one */
 enum { SM_TOP, SM_PROJECTS, SM_SETTINGS, SM_BT, SM_MIDI, SM_SCREEN, SM_PLAYING, SM_ADVANCED, SM_LFOT, SM_PAGE = 64 };   /* (SM_LFOT: the LFO's targets) */
@@ -3627,11 +3630,12 @@ static int page_footer_str(int trk)
             return (int)S_SEL_CONNECT_HOME_BACK;
         if (k == LK_NOTE || lst.row[lst.sel].off)
             return (int)S_HOME_BACK;
-        if (k == LK_MENU)
+        if (row_opens(lst.sel))
             return (int)S_SEL_OPEN_HOME_BACK;
         if (lst.row[lst.sel].id == A_MOD_LANE)       /* (a MOD lane's row: SEL picks it) */
             return (int)S_SEL_CHOOSE_LANE_HOME_BACK;
         return k == LK_ACTION ? (int)S_SEL_CONFIRM_HOME_BACK
+               : lst.row[lst.sel].two ? (int)S_SEL_SWITCH_HOME_BACK
                : k == LK_PICK && !pick_sets(lst.row[lst.sel].id) ? (int)S_ALGO_SET_SEL_CONFIRM_HOME_BACK
                : (int)S_ALGO_CHANGE_HOME_BACK;
     }
@@ -4164,6 +4168,11 @@ static void card_paint(int i)
 }
 
 /* ------------------------------------------------------------- lists --- */
+static int row_opens(int i)                       /* a row SEL opens a list from: a submenu, Bluetooth's devices */
+{
+    const int k = lst.row[i].kind, id = lst.row[i].id;
+    return k == LK_MENU || (k == LK_ACTION && (id == A_BT_ADEV || id == A_BT_DEVICE));
+}
 static const char *row_name(int i, char *buf)
 {
     return lst.row[i].bpe ? bpe_str(lst.row[i].u.off, buf) : lst.row[i].u.name;
@@ -4190,12 +4199,20 @@ static __attribute__((noinline)) void list_add_raw(const char *name, const char 
     lst.row[lst.n].kind = (uint8_t)ki;
     lst.row[lst.n].id = (uint8_t)(ki >> 8);
     lst.row[lst.n].off = 0;
+    lst.row[lst.n].two = 0;
     lst.n++;
 }
 static void list_add(const char *name, const char *val, int kind, int id) { list_add_raw(name, val, BPE_PTR | ((uint32_t)BPE_PTR << 16), (uint32_t)kind | ((uint32_t)id << 8)); }
 static void list_add_b(uint16_t off, const char *val, int kind, int id) { list_add_raw(0, val, (uint32_t)off | ((uint32_t)BPE_PTR << 16), (uint32_t)kind | ((uint32_t)id << 8)); }
 static void list_add_bb(uint16_t off, uint16_t voff, int kind, int id) { list_add_raw(0, 0, (uint32_t)off | ((uint32_t)voff << 16), (uint32_t)kind | ((uint32_t)id << 8)); }
 static void list_off(void) { if (lst.n) lst.row[lst.n - 1].off = 1; }   /* the row just added: there, not usable now */
+static __attribute__((noinline)) void list_two(int on)   /* the row just added has two values: on or off, a switch
+                                                          * (others, "standard" or "host": a setting's arrows) */
+{
+    const char *v = lst.n ? lst.row[lst.n - 1].val : "";
+    if (v[0] == 'o' && (v[1] == 'f' || (v[1] == 'n' && (!v[2] || v[2] == ' '))))
+        lst.row[lst.n - 1].two = on ? 2 : 1;
+}
 static void list_menu(const char *name, const char *val, int sm) { list_add(name, val, LK_MENU, sm); }
 static __attribute__((noinline)) void list_act(int id, const char *val) { list_add_b(ACTION_NAME_OFF[id], val, LK_ACTION, id); }
 static __attribute__((noinline)) void list_act_b(int id, uint16_t voff) { list_add_bb(ACTION_NAME_OFF[id], voff, LK_ACTION, id); }
@@ -4234,6 +4251,7 @@ static __attribute__((noinline)) void list_bit_sets(int from, int n)
         const bit_set_t *b = &BIT_SET[i];
         const int on = ((proj.rsv[b->rsv] & b->bit) != 0) ^ b->inv;
         list_pick_b(b->id, on ? b->on_s : b->off_s);
+        list_two(on);
     }
 }
 static const char *list_title(void)               /* the header's name for the list open (and the reader's) */
@@ -4285,6 +4303,7 @@ static void list_midi_ch(int trk)                  /* the track's MIDI channel: 
 static void list_midi_out(int trk)                 /* the track's notes out, on its channel (with Setup's NOTES) */
 {
     list_pick(A_MIDI_OUT, proj.trk[trk].par[TP_CHAN] & 1u ? "on" : "off");
+    list_two(proj.trk[trk].par[TP_CHAN] & 1u);
     list_midi_ch(trk);
 }
 static void list_clip_step(void)                   /* a held step's list, after its notes: clear it, copy it, paste a
@@ -4425,8 +4444,11 @@ static void list_page_knobs(int p, uint32_t mask)  /* page P's knobs (bit i: kno
                                                   * pages of one name, two things: the filter envelope's attack) */
             seen |= lst.row[j].kind == LK_KNOB && ((lst.row[j].id >> 2) == p || (steps_page(lst.row[j].id >> 2) &&
                     steps_page(p))) && !lst.row[j].bpe && s_eq(lst.row[j].u.name, k[i].name) && s_eq(lst.row[j].val, k[i].val);
-        if (!seen)
+        if (!seen) {
             list_add(k[i].name, k[i].val, LK_KNOB, p << 2 | i);
+            if (k[i].max == 1)                       /* (on or off: a switch) */
+                list_two(k[i].num);
+        }
     }
 }
 static void list_sample_row(int trk)              /* the sound's sample (or instrument), high in EDIT's list: ALGORITHM
@@ -4767,6 +4789,8 @@ static void list_slot_row(const uint8_t *par, int pr, char *nm, int act)
     vt[0] = 0;
     s_cat(unit[0] ? s_cat2(vt, num, unit[0] == '%' ? "" : " ") : s_cat(vt, num), unit);
     list_add(nm, vt, LK_PICK, act);
+    if (in->hi - in->lo == 1)
+        list_two(par[pr] != in->lo);
 }
 /* effect ef (the reverb in mode md) would find its memory in a slot page's slot, its own counted free (engine_fits:
  * PRESETS and the list offer only these) */
@@ -4841,6 +4865,7 @@ static void list_glo_page(int p)
         list_pick(A_PUMP_BY, pump_by_text(proj.master[MS_PUMP_BY], by));
         list_pick(A_PUMP_REL, rel);
         list_pick(A_PUMP_ACC, proj.master[MS_PUMP_ACC] ? "on" : "off");
+        list_two(proj.master[MS_PUMP_ACC]);
         list_pick(A_LEVEL, lev);
     }
 }
@@ -4872,9 +4897,11 @@ static void list_settings(int sm)
     }
     case SM_BT:                                      /* (two pairs: on / off, then where devices are chosen) */
         list_pick(A_BT_MIDI, bt.midi ? "on" : "off");
+        list_two(bt.midi);
         bt_dev_text(t, "choose", "BT MIDI off");
         list_act(A_BT_DEVICE, t);
         list_pick(A_BT_AUDIO, bt.want ? "on" : "off");
+        list_two(bt.want);
         bt_adev_text(t);
         list_act(A_BT_ADEV, t);
         break;
@@ -4894,6 +4921,7 @@ static void list_settings(int sm)
     case SM_SCREEN:
         list_page_knobs(P_SETUP, 9u);                /* LIGHTS, THEME */
         list_pick_b(A_LARGE_TYPE, !large_type() ? S_OFF : loom_l ? S_ON_2 : S_ON_REINSTALL);
+        list_two(large_type());
         list_bit_sets(4, 1);
         break;
     case SM_PLAYING:
@@ -5040,7 +5068,9 @@ static void list_build(void)
             fq = TP_DRUM(ui.dsound % DL_NSOUND, DP_FTYPE);
             fi = tp_info_par(fq, proj.trk[trk].par);
             list_add("SOUND FILTER", fi->names[proj.trk[trk].par[fq] % (fi->hi + 1u)], LK_PICK, A_FTYPE);
-            list_pick(A_KIT_FILTER, proj.trk[trk].par[TP_FTYPE] == FT_DYNAMIC ? "on" : "off");
+            const int kf = proj.trk[trk].par[TP_FTYPE] == FT_DYNAMIC;
+            list_pick(A_KIT_FILTER, kf ? "on" : "off");
+            list_two(kf);
         } else
             list_pick(A_FTYPE, fi->names[proj.trk[trk].par[fq] % (fi->hi + 1u)]);
     } else if (sl_page()) {
@@ -5124,6 +5154,15 @@ static void glyph_pick(int32_t x, int32_t y, uint16_t c)   /* a setting: a trian
         cv_rect(x + 8 + j, y + j, 1, 7 - 2 * j, c);
     }
 }
+/* a switch (on or off: SEL or ALGORITHM changes it), 14 by 9: outlined with its dot on the left for off, filled with
+ * it on the right for on; c its colour, b the row's (CK_*) */
+static void glyph_switch(int32_t x, int32_t y, int on, int c, int b)
+{
+    ui_r(x, y, 14, HRC(9, 4, c));
+    if (!on)
+        ui_r(x + 1, y + 1, 12, HRC(7, 3, b));
+    ui_r(x + (on ? 7 : 2), y + 2, 5, HRC(5, 2, on ? b : c));
+}
 #define LIST_Y HDR_H
 #define LIST_H (FOOT_Y - LIST_Y)
 #define LIST_VIS LIST_H
@@ -5173,10 +5212,12 @@ static void list_paint(int32_t oy)
         }
         ui_r(0, y, 232, HRC(LIST_RH - 1, 5, on ? CK_TEXT : CK_PANEL));
         {   /* every row alike: its name regular, in capitals; its value bold; at the right ↵ where SEL carries it out
-             * (an action, a choice), ◂▸ where ALGORITHM changes it at once (a setting, a knob), → a submenu */
+             * (an action, a choice), ◂▸ where ALGORITHM changes it at once (a setting, a knob), a switch
+             * where it is on or off (SEL changes it too), → a submenu */
             char nm[24];
             uint32_t j;
             int now = k == LK_KNOB || (k == LK_PICK && pick_sets(lst.row[i].id));
+            const int32_t gy = y + (LIST_RH - 1 - 9) / 2;   /* the glyphs, 9 high, in the row's middle */
             int32_t ne, room, w;
             {
                 char nb[BPE_STR_MAX + 1];
@@ -5197,12 +5238,14 @@ static void list_paint(int32_t oy)
             }
             if (no)
                 ;
-            else if (k == LK_MENU)
-                glyph_menu(214, ty + 3, fg);
+            else if (row_opens(i))
+                glyph_menu(214, gy, fg);
+            else if (lst.row[i].two)
+                glyph_switch(214, gy, lst.row[i].two == 2, on ? CK_BG : CK_TEXT, on ? CK_TEXT : CK_PANEL);
             else if (now)
-                glyph_pick(214, ty + 4, fg);
+                glyph_pick(214, gy + 1, fg);
             else
-                glyph_enter(214, ty + 3, fg);
+                glyph_enter(214, gy, fg);
         }
     }
     {
