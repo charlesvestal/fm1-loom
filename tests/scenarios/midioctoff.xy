@@ -1,0 +1,26 @@
+wait 350
+master 4096
+spin ALGO 3
+knob 4 engine midi
+knob 4 vmode 0
+knob 4 player 0
+knob 4 brain 0
+tap ARP
+wait 200
+key 1 down
+wait 80
+tap OCT+
+wait 100
+key 21 down
+wait 240
+key 21 up
+wait 80
+key 1 up
+wait 250
+tap OCT-
+wait 1000
+expect playnotes
+expect playhi
+expect playleds
+expect ledkey 1 0
+chordline

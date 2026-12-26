@@ -329,7 +329,7 @@ void engine_key(int trk, int note, int on, int vel)
 }
 int engine_key_heard(int note)
 {
-    return cq_r == cq_w && seq.kq_r == seq.kq_w ? seq.heard[note & 31] : -1;
+    return cq_r == cq_w && seq.kq_r == seq.kq_w ? seq.heard[note & 127] : -1;
 }
 void engine_keys_off(int trk) { cq_put(C_KEYS_OFF, (uint32_t)trk, 0, 0); }
 void engine_punch(int fx, int on, int target_trk)
