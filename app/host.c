@@ -936,8 +936,8 @@ static void cuts_sweep(void)
             }
             action_run(a);
             run_ms(2);
-            char ab[BPE_STR_MAX + 1];
-            if (!cuts_kept(c, bpe_str(ACTION_NAME_OFF[a], ab), a))
+            char ab[TXT_MAX];
+            if (!cuts_kept(c, txt(TXT(ACTION_NAME_OFF[a]), ab), a))
                 return;
             do_undo(0);
             do_undo(1);
@@ -1734,8 +1734,8 @@ static int host_row_find_at(const char *nm, size_t l, int ci, int pick, int dept
     list_build();
     for (int pass = 0; pass < 2; pass++)             /* (a row in use first: PASTE is in two sections, one dimmed) */
         for (int r = 0; r < lst.n; r++) {
-            char rnb[BPE_STR_MAX + 1];
-            const char *rn = row_name(r, rnb);
+            char rnb[TXT_MAX];
+            const char *rn = txt(lst.row[r].name, rnb);
             if ((pick && !list_pickable(r)) || (!pass && lst.row[r].off))
                 continue;
             if (ci ? ieq(rn, want) : strlen(rn) == l && !strncmp(rn, nm, l))
@@ -2178,9 +2178,9 @@ static int song_cmd(const char *cmd)
         list_build();
         for (uint32_t i = 0; i < lst.n; i++) {
             int k = lst.row[i].kind, set = k == LK_PICK && pick_sets(lst.row[i].id);
-            char rnb[BPE_STR_MAX + 1];
+            char rnb[TXT_MAX];
             printf("LIST\t%s\t%s\t%s\t%s\t%s\n", plain(page_name_of(ui.page, sel_trk())), KIND[k % 6],
-                   k == LK_PICK ? (set ? "setting" : "choice") : "", row_name(i, rnb), lst.row[i].val);
+                   k == LK_PICK ? (set ? "setting" : "choice") : "", txt(lst.row[i].name, rnb), lst.row[i].val);
         }
     } else if (!strcmp(cmd, "large")) {             /* large 0|1: large type (Setup > SEL > LARGE TYPE) off or on */
         large_type_set(n > 1 && atoi(w[1]) != 0);
