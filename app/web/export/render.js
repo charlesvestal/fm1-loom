@@ -216,8 +216,9 @@ export function midiFile(tracks, tempo, end, meters = [{ at: 0, num: 4, den: 4 }
 }
 
 /** pick {slot, scene (-1: the song), loops, stems}: the WAV's bytes; progress(0..1) as it goes. With stems, a zip
- *  (stored) of the master and tracks 1-8 on their own, mono: the USB audio input's taps (web.c loom_x_tap_block),
- *  each track at its level before its pan, without the sends' effects and the master; all the master's length */
+ *  (stored) of the master and tracks 1-8 on their own, stereo: the engine's track taps (web.c loom_x_tap_block), each
+ *  track at its level, with its pan and its sound's width, without the sends' effects and the master; all the master's
+ *  length */
 export async function exportRender(pick, progress = () => {}) {
   exportOpen(pick.slot);
   const stems = !!pick.stems, shape = stems ? ex.loom_x_tap_shape() >>> 0 : 0;
@@ -226,7 +227,7 @@ export async function exportRender(pick, progress = () => {}) {
   if (stems) ex.loom_x_taps(1);
   const bars = ex.loom_x_start(pick.scene, pick.loops || 1);
   const expect = Math.max(1, bars * 4 * 60 / tempo * RATE);
-  const chunks = [], trk = stems ? Array.from({ length: 8 }, () => []) : null;
+  const chunks = [], trk = stems ? Array.from({ length: 8 }, () => []) : null;   // (a track's blocks: left, right a frame)
   let frames = 0, quiet = 0, tail = 0, ended = false;
   for (;;) {
     ex.web_render(B);
@@ -242,10 +243,10 @@ export async function exportRender(pick, progress = () => {}) {
     if (stems) {
       const at = ex.loom_x_tap_block();
       if (!at) throw new Error("The stems got out of step. Reload the page to try again.");
-      const tap = new Int16Array(mem.buffer, at, B * CH);
+      const tap = new Int16Array(mem.buffer, at, B * CH);   // (a frame: track t's left on 2t, its right on 2t + 1)
       for (let t = 0; t < 8; t++) {
-        const m = new Int16Array(B);
-        for (let i = 0; i < B; i++) m[i] = tap[i * CH + 2 + t];
+        const m = new Int16Array(B * 2);
+        for (let i = 0; i < B; i++) { m[2 * i] = tap[i * CH + 2 * t]; m[2 * i + 1] = tap[i * CH + 2 * t + 1]; }
         trk[t].push(m);
       }
     }
@@ -265,7 +266,7 @@ export async function exportRender(pick, progress = () => {}) {
   const files = [{ name: "master.wav", chunks, ch: 2 }];
   for (let t = 0; t < 8; t++) {
     const tag = trkName(t).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    files.push({ name: `T${t + 1}${tag ? "-" + tag : ""}.wav`, chunks: trk[t], ch: 1 });
+    files.push({ name: `T${t + 1}${tag ? "-" + tag : ""}.wav`, chunks: trk[t], ch: 2 });
   }
   const ents = files.map((f) => ({ name: f.name, parts: [wavHead(frames, f.ch), ...f.chunks.map((c) => new Uint8Array(c.buffer))] }));
   if (mid) ents.push({ name: "notes.mid", parts: [mid] });

@@ -5753,24 +5753,36 @@ void synth_idle(synth_t *s, const int8_t *ord, int nord, uint32_t n)
     }
 }
 synth_tap_t synth_tap[2];
-static float tap_was[2][SY_CHUNK];                  /* the bus's L + R before the voice (each core's) */
+static float tap_was[2][TAP_W][SY_CHUNK];           /* the bus's L + R (TAP_W 2: L, and R) before the voice (each core's) */
 /* the voice's m samples from frame at into its track's sample of the sink: what it added to the bus (L + R now, less
- * before), over its pan's gains (the constant-power pair: a mono source comes back at its level) */
+ * before), over its pan's gains (the constant-power pair: a mono source comes back at its level). TAP_W 2: its left and
+ * right as they are, the pan and the width in them */
 static __attribute__((noinline)) void tap_voice(const synth_tap_t *tp, const voice_t *v, const float *l, const float *r,
-                                                const float *was, uint32_t at, int m)
+                                                const float (*was)[SY_CHUNK], uint32_t at, int m)
 {
+#if TAP_W == 2
+    const float k = tp->k;
+#else
     const float k = tp->k / (v->pan_l + v->pan_r);
+#endif
     const uint32_t st = tp->stride, n = (uint32_t)m;
     uint32_t j = 0, e = at < tp->run ? (tp->run - at < n ? tp->run - at : n) : 0u;   /* (to the ring's end, then on) */
-    int16_t *q = tp->p + at * st + v->trk;
+    int16_t *q = tp->p + at * st + v->trk * TAP_W;
     for (;;) {
         for (; j < e; j++, q += st) {
-            float x = fm_clampf((l[j] + r[j] - was[j]) * k, -65536.0f, 65536.0f) + (float)*q;
+#if TAP_W == 2
+            float x = fm_clampf((l[j] - was[0][j]) * k, -65536.0f, 65536.0f) + (float)q[0];
+            float y = fm_clampf((r[j] - was[1][j]) * k, -65536.0f, 65536.0f) + (float)q[1];
+            q[0] = (int16_t)(x > 32767.0f ? 32767 : x < -32768.0f ? -32768 : (int32_t)x);
+            q[1] = (int16_t)(y > 32767.0f ? 32767 : y < -32768.0f ? -32768 : (int32_t)y);
+#else
+            float x = fm_clampf((l[j] + r[j] - was[0][j]) * k, -65536.0f, 65536.0f) + (float)*q;
             *q = (int16_t)(x > 32767.0f ? 32767 : x < -32768.0f ? -32768 : (int32_t)x);
+#endif
         }
         if (j >= n)
             break;
-        q = tp->p2 + (at + j - tp->run) * st + v->trk;
+        q = tp->p2 + (at + j - tp->run) * st + v->trk * TAP_W;
         e = n;
     }
 }
@@ -5833,9 +5845,15 @@ static void voice_render(synth_t *s, int core, int vi, float *l, float *r, float
                 tc += clk() - tk;
         }
         if (v_sounding(v) && tap && synth_tap[core != 0].p && v->trk < NTRK) {   /* (the USB audio input's tracks) */
-            float *was = tap_was[core != 0];
-            for (uint32_t j = 0; j < m; j++)
-                was[j] = l[i + j] + r[i + j];
+            float (*was)[SY_CHUNK] = tap_was[core != 0];
+            for (uint32_t j = 0; j < m; j++) {
+#if TAP_W == 2
+                was[0][j] = l[i + j];
+                was[1][j] = r[i + j];
+#else
+                was[0][j] = l[i + j] + r[i + j];
+#endif
+            }
             voice_samples(s, v, l + i, r + i, s1 + i, s2 + i, (int)m);
             tap_voice(&synth_tap[core != 0], v, l + i, r + i, was, i, (int)m);
         } else if (v_sounding(v))
@@ -6247,7 +6265,12 @@ static void bus_out(synth_t *s, int core, int trk, float *bl, float *br, float *
             r[j] += or_;
             s1[j] += mono * k1;
             s2[j] += mono * k2;
+#if TAP_W == 2
+            bl[j] = ol;                          /* (for the tap: the pair) */
+            br[j] = or_;
+#else
             bl[j] = ol + or_;                    /* (for the tap) */
+#endif
         }
     } else {                                     /* wet only (the Mix page's): the sends as ever, the dry faded out
                                                   * (or back) over ~5 ms, linear across the piece */
@@ -6262,7 +6285,12 @@ static void bus_out(synth_t *s, int core, int trk, float *bl, float *br, float *
             r[j] += or_ * d;
             s1[j] += mono * k1;
             s2[j] += mono * k2;
+#if TAP_W == 2
+            bl[j] = ol;
+            br[j] = or_;
+#else
             bl[j] = ol + or_;
+#endif
         }
         t->wetq = (uint8_t)q1;
     }
@@ -6274,18 +6302,26 @@ static void bus_out(synth_t *s, int core, int trk, float *bl, float *br, float *
     if (synth_tap[core != 0].p) {                /* the track's share of the USB audio input (tap_voice's, the pair's
                                                   * sum over the centre's gains) */
         const synth_tap_t *tp = &synth_tap[core != 0];
+#if TAP_W == 2
+        const float k = tp->k;
+#else
         const float k = tp->k * 0.70710678f;
+#endif
         const uint32_t st = tp->stride;
         uint32_t e = at < tp->run ? (tp->run - at < n ? tp->run - at : n) : 0u;   /* (to the ring's end, then on) */
-        int16_t *q = tp->p + at * st + trk;
+        int16_t *q = tp->p + at * st + trk * TAP_W;
         for (j = 0;;) {
             for (; j < e; j++, q += st) {
-                float x = fm_clampf(bl[j] * k, -65536.0f, 65536.0f) + (float)*q;
-                *q = (int16_t)(x > 32767.0f ? 32767 : x < -32768.0f ? -32768 : (int32_t)x);
+                float x = fm_clampf(bl[j] * k, -65536.0f, 65536.0f) + (float)q[0];
+                q[0] = (int16_t)(x > 32767.0f ? 32767 : x < -32768.0f ? -32768 : (int32_t)x);
+#if TAP_W == 2
+                x = fm_clampf(br[j] * k, -65536.0f, 65536.0f) + (float)q[1];
+                q[1] = (int16_t)(x > 32767.0f ? 32767 : x < -32768.0f ? -32768 : (int32_t)x);
+#endif
             }
             if (j >= n)
                 break;
-            q = tp->p2 + (at + j - tp->run) * st + trk;
+            q = tp->p2 + (at + j - tp->run) * st + trk * TAP_W;
             e = n;
         }
     }

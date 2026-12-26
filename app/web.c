@@ -57,18 +57,19 @@ WEB_EXPORT int loom_x_midi(int trk, int slot) { return render_midi(trk, slot); }
 WEB_EXPORT const void *loom_x_midi_ev(void) { return rm_ev; }
 WEB_EXPORT int loom_x_playing(void) { return loom_render_playing(); }
 
-/* stems: the USB audio input's track taps (engine.c TRK_TAP: tracks 1..8, each at its level, before its pan, without
- * the sends' effects and the master), read a render block at a time beside the master. loom_x_taps(1) before
+/* stems: the track taps (engine.c TRK_TAP, a pair a track here: tracks 1..8, each at its level, with its pan and
+ * width, without the sends' effects and the master), read a render block at a time beside the master. loom_x_taps(1) before
  * loom_x_start: a project set to USB AUDIO stereo (no taps) goes to full, the same master level. loom_x_tap_block:
- * the block web_render just handed out (its APP_BLOCK frames, FM1B_UAC_CH 16-bit channels each, tracks on 3..10),
+ * the block web_render just handed out (its APP_BLOCK frames, 2 * NTRK 16-bit channels each: track t's left and right,
+ * as they went to the master, on 2t and 2t + 1),
  * or 0 when the page's reads are out of step with the blocks (read APP_BLOCK frames at a time, from x_settle on) */
 WEB_EXPORT void loom_x_taps(int on)
 {
     if (on && proj.usb_full == 2)
         proj.usb_full = 1;
 }
-WEB_EXPORT int16_t *loom_x_tap_block(void) { return ring_w == ring_r ? &usb_ch[0][0] : 0; }
-WEB_EXPORT uint32_t loom_x_tap_shape(void) { return APP_BLOCK | (uint32_t)FM1B_UAC_CH << 16; }
+WEB_EXPORT int16_t *loom_x_tap_block(void) { return ring_w == ring_r ? engine_tap_block() : 0; }
+WEB_EXPORT uint32_t loom_x_tap_shape(void) { return APP_BLOCK | (uint32_t)(NTRK * TAP_W) << 16; }
 static char x_nm[2 * NAME_LEN + 8];
 WEB_EXPORT const char *loom_x_trk_name(int t)    /* track t's engine and sound, "knit round sub" ("" past the tracks) */
 {

@@ -18,6 +18,9 @@ scenedef 1 1 1 1 1 1 1 1 1 1
 scenedef 2 2 1 1 1 1 1 1 1 1
 song 1:2 2:2
 songloop 0
+# T2 hard left (CC 10 on its channel): its stem keeps the pan, as the master has it
+midi B1 0A 00
+wait 50
 projsave 1
 expect slot 1 1200 2
 backup out:export.bkp

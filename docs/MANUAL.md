@@ -1262,7 +1262,7 @@ From a terminal, use `python3 base/tools/fm1_backup.py backup FILE --magic LM8B`
 The export page turns a project into audio on your computer, faster than it plays. Open [the export page](https://charlesvestal.github.io/fm1-loom/export/), press Read from the FM-1, or open a backup. Choose the song or a scene, and then what you want:
 
 - Export gives you a stereo WAV.
-- Export stems gives you the stereo mix and a file for each track, with the notes as a MIDI file. The tracks have their own effects, but not the send or master effects.
+- Export stems gives you the stereo mix and a stereo file for each track, with the notes as a MIDI file. Each track keeps its pan and width, and has its own effects, but not the send or master effects.
 - Export MIDI gives you only the notes, as you wrote them. Tricks, players, weaves, throws and the conductor aren't in it.
 
 Export starts from the last save, so save first.
