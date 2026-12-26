@@ -3099,15 +3099,16 @@ static void page_knobs(knob_t *k)
     default:                                         /* the sound pages: every knob through tp_info_par */
         if (!is_aux(trk))
             ktp_page(k, trk, p);
-        if (p == P_PLAY2 && grp_knob(trk))           /* KNOB 1: the track's group (trk_drums) */
+        if (p == P_PLAY2 && grp_knob(trk)) {         /* KNOB 1: the track's group (trk_drums) */
             kv(&k[0], "GROUP", trk_drums(trk) ? "drums" : "melodic", trk_drums(trk), 1);
-        k[0].lst = 1;
+            k[0].lst = 1;
+        }
         if (p == P_PLAYERS3 && pl_type(trk) == PL_ARP)   /* KNOB 2: the arp's keys (arp_chords) */
         {
             kv(&k[1], "KEYS", arp_chords(trk) ? "chords" : "notes", arp_chords(trk), 1);
+            k[1].lst = 1;
             kn(&k[3], "STEPS", arp_steps(trk), ARP_STEPS);
         }
-        k[1].lst = 1;
         if (p == P_PLAYERS && pl_type(trk) == PL_STRUM && proj.trk[trk].par[TP_P3] == CH_HELD) {   /* KNOB 4, chord, on held:
                                                       * the held chord's name ("m9"), or how many notes it has */
             const player_t *pl = &seq.player[trk];
