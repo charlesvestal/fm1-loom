@@ -1,0 +1,170 @@
+# Packed texts: every name and string in one pool (2026-12-26)
+
+Before this, the help cards and the UI's longer strings were packed (128 byte pairs and back-references), and the names
+were not: tables of `const char *` (4 bytes of address each) with their texts plain in flash. Now all of them are in one
+pool, in a denser format. It frees 13 KB of flash and changes no pixel and no spoken word.
+
+Files: `app/names.h` (the macros, and the short version of this), `tools/gen_cards.py` (finds the texts, writes the
+headers), `tools/textpack.py` (the format), `app/pages.c` from `bpe_next()` to `nm_at()` (the reader).
+
+## Working with it
+
+There is nothing to maintain beside the C. A build reads the texts from the source, packs them and writes
+`app/build/gen/cards.h` and `names_at.h` (not committed). About 4 s when a text changed, 0.1 s when none did.
+
+| You want | Write |
+| --- | --- |
+| A table of names | `NAMES(TAIL_NAME, NTAIL, "cut", "1 beat", "1 bar", "2 bars");` and read it with `nm_at(TAIL_NAME, i)`. In a header `NAMES_H`, to use one defined elsewhere `NAMES_EXT` |
+| A struct's name | a `name_t` field, `NM(low_cut)` in it ("low cut"), `TXT(p->name)` to read it |
+| A short text in the code | `T(low_cut)`, anywhere a `const char *` goes to a text function. `_` is a space, a last `_pc` is " %" |
+| A text with punctuation, or a long one | a line in `gen_cards.py`: `('S_NO_FILTER', ': no filter. Choose one on Filter')`, then `TXT(S_NO_FILTER)`. `STRS_CORE` is in every build, `STRS_CARD` in the SD Card one, `STRS_OPT` in those with a USB drive or host |
+| To change a text | change it where it is written |
+| A one-off, a symbol, the simulator's own | `"plain"` still works everywhere. It costs its bytes, and its address in the code |
+
+`app/words.tsv` is as before: it holds words, not places, so it changes only when what is said does.
+
+What stops a mistake:
+
+| Mistake | What happens |
+| --- | --- |
+| A table with a name too many or too few | the compiler: `TAIL_NAME: a name for each` |
+| A macro or an expression among a table's names | `gen_cards.py`: `pages.c: TAIL_NAME has more than plain texts` |
+| A character that the pool has no code for (`é`, `[`, `_`) | `gen_cards.py`: `not a character of the pool's: 'cut é'` |
+| `T(X)` where X is also a macro | the compiler: `undeclared identifier 'NM_8'`. Make it an `S_` string |
+| A text that would not read back exactly, in any build's pool | `gen_cards.py` stops: it reads every one back |
+| **A packed text read by the character without `txt()`** | **the simulator crashes at once; the FM-1 shows garbage. Nothing sees it at build time** |
+
+The last one is the thing to look for in a review. A function that only hands a text on (`s_cat`, `kv`, `ui_t`, `say`,
+`sp_text` ...) needs nothing. One that does `s[0]`, `*s++` or `strcmp`, and any call into `base/`, needs
+`txt(s, buf)` (`char buf[TXT_MAX]`) or `txt0(s)` first.
+
+## How it works
+
+**A place is an address.** `T(low_cut)` is a `const char *` whose value is the text's place in the pool: a number under
+64 K. No memory is there on the FM-1, nor on a computer; for the browser's build, where it is, 2^31 is added. So
+`txt_packed(s)` is one comparison, a text function takes packed and plain texts alike, and a struct keeps a name in 2
+bytes. NULL stays NULL: the generator checks that no text is at place 0.
+
+**A table is a run.** Its texts lie one after another, so it needs no address but the first. `nm_at(t, i)` reads past `i`
+texts, and goes on from the last one asked for, so that a list costs one pass. Two equal tables are one run.
+
+**A text is pieces.** A piece is a character or two smaller pieces: `PATTERN`, `ING`, ` TO `. There are 908. Each is
+written in a prefix code, the most used in the fewest digits, a digit being 2 bits. There are two codes: one for what
+comes after a letter or a digit, one for the rest, because what is likely differs. "attack" is two pieces, `ATTACK` and the end:
+6 digits, 1.5 bytes for 7.
+
+**A word is stored once, whatever its casing.** The pool has one alphabet. A code before a letter says "a capital",
+another "a word in capitals". Texts all in capitals need neither: they lie together, and the reader knows them by their
+place. All casing is exact: SEL lists keep names in capitals and values in lowercase.
+
+**A string that ends another is that one's end**, when it starts a word there.
+
+**The parts** are in the order of the builds: what all have, what only the SD Card build has, what only USB drive, host
+and diagnostic builds have. A build leaves out what it does not use.
+
+`textpack.py` picks the pieces greedily (the pair that saves the most bits, all texts written anew every 30), then for
+20 rounds drops those that do not pay for their place. The output depends only on the texts.
+
+The texts: 2,987 (29.3 KB with their ends), 2,185 of them different (24.8 KB). Packed: 8,986 B of text, 2,530 B of dictionary, 24 B of code
+lengths.
+
+## What it saves
+
+Exact, against `main` (`8abaf54`), release images:
+
+| | Standard | SD Card |
+| --- | ---: | ---: |
+| `main` | 582,100 B | 670,700 B |
+| Names packed with the help texts, new format | -10,508 B | -10,352 B |
+| One set of text functions | -740 B | -700 B |
+| Texts in the code | -2,020 B | -2,012 B |
+| **All** | **-13,268 B** | **-13,064 B** |
+
+Inside those three commits, measured one at a time while building it (Standard, before the rebase onto this `main`, so
+the sum is 116 B off):
+
+| Step | Saves |
+| --- | ---: |
+| Tables of names in the pool, no addresses | 4,176 B |
+| Casing as codes | 992 B |
+| 2-byte names in structs, equal tables once | 2,128 B |
+| Prefix codes in place of bytes | 3,372 B |
+| One set of text functions | 724 B |
+| Texts in the code, the samples' names; the 303's names that nothing read | 2,052 B |
+| Asking less often for the same names | -60 B |
+
+## What was tried
+
+Casing, all in the final format (text and dictionary):
+
+| Way | Size | |
+| --- | ---: | --- |
+| Exact, no rule | 12,951 B | "Project" and "project" share nothing |
+| A code: the next letter is a capital | 13,148 B | worse: PATTERN needs seven |
+| + a code: a word in capitals | 11,816 B | |
+| + a code: the whole text in capitals | 11,810 B | |
+| **Word codes, texts all in capitals by their place** | **11,527 B** | **chosen** |
+| Capitals stored in lowercase, raised by who shows them | 11,344 B | 183 B less, but every caller has to know the casing, and the screen reader gets other text |
+| No casing at all | 10,989 B | the floor |
+
+The format, on the texts of this branch:
+
+| Way | Size | |
+| --- | ---: | --- |
+| **2-bit digits, two codes** | **11,537 B** | **chosen** |
+| 1-bit digits | 11,481 B | 56 B less, but 71,244 places: no longer 2 bytes for one |
+| 3-bit digits | 11,902 B | |
+| 4-bit digits | 12,421 B | |
+| One code | 12,133 B | |
+| Three codes | 35 B less text | its third table costs more than that |
+| Pieces kept from 14 bits saved, or from 24 (18 chosen) | 11,608 B, 11,637 B | |
+| No shared endings | 12,040 B | |
+
+Left out:
+
+- **Copies of earlier phrases on top of the pieces**: about 220 B by a model, before the code to read them.
+- **Arithmetic coding**: 128 B at most with these pieces (the text is 8,984 B, its entropy 8,856 B), before its code.
+- **A general compressor** (zlib 10,484 B, xz 9,791 B for all in one block): a text could not be read alone, and all of
+  it unpacked is 25 KB of RAM.
+- **One-letter texts and symbols** in the pool: 36 to 52 B each way, for code that is harder to read.
+- **Longer words with it.** The wording is a change of its own.
+
+## What it costs
+
+- **Time.** The simulator retires about 5 % more instructions, all in the UI. The audio unpacks nothing: a count inside
+  `app_render()` stayed at 0 through all 207 scenarios. (It did at first: `menv_target_ok()`, which a mod envelope or an
+  LFO on a knob asks at each block, read a name's first letter to see "-". It compares the place now, `NM_IS_NONE()`.)
+- **Stack.** The main stack's deepest use on an FM-1 grew by 196 B; 9,496 B are never used.
+- **RAM.** None: 16 B more are free (24 B on SD Card).
+- **A rule to know**: `txt()` before reading a letter (above).
+
+## How it was checked
+
+- 456 screenshots of all scenarios and both layout sweeps, and 52 page shots in both type sizes: identical to `main`'s.
+- 11,441 lines of the screen reader in a long scripted run: identical. The words' id is the same.
+- `tests/run_tests.sh`, `tests/card/run.sh`; both simulators under AddressSanitizer.
+- Each of the three commits builds and passes the same comparisons.
+
+- An FM-1, both versions with the same songs and tests: six screens the same to the pixel, every page and list opened,
+  no dropout, guard trip or crash. The CPU in eight songs, light to very dense: -3.6 to +0.7 points, 82.8 % in both at the
+  densest. In a sweep of 13 engines: +0.5 points on average, +0.9 at most. (Two of the songs' recordings were cut short by
+  the computer's recorder; they came whole with the next step's firmware.)
+
+## For a reviewer
+
+Worth a hard look:
+
+1. Any read of a text by the character that lacks `txt()`, above all code only in the SD Card or USB host builds, and
+   calls into `base/`. The one missed at first was `mapp_call()`, in the SD Card build only.
+2. Buffers: every `txt()` buffer is `TXT_MAX`; a shorter one is an overflow.
+3. `nm_at()`'s memory of its last call is static: right only while the main loop alone calls it. The audio must not (it
+   does not, see above); `txt()` and `txt0()` keep nothing between calls.
+4. The browser's build: compiled, and its addresses tried in the simulator, but not run (no zig here).
+
+Where more could be, none of it measured yet:
+
+- The dictionary is 2,530 B, 10 bits a number. Halves could be written relative to their piece.
+- `gen_cards.py` splits texts between `S_` strings and `T()`. One way for both would be simpler; `T()` cannot hold
+  punctuation.
+- A check at build time for `s[0]` on a `const char *` that may be packed (a type of its own for packed texts would do
+  it, and touch every text function).
