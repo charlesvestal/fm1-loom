@@ -4440,7 +4440,7 @@ static void proj_summary(int slot, char *t)        /* "122 bpm, 4 scenes", "98.5
 static void list_projects(void)
 {
     static char row[NPROJ][16];
-    char v[24];                                    /* (list_add copies val) */
+    char v[28];                                    /* (list_add copies val) */
     for (int s = 0; s < NPROJ; s++) {
         char *e = slot_num(s_cat(row[s], "PROJ "), s);
         if (s == proj_slot)
@@ -5709,7 +5709,7 @@ static void draw_song(void)
     int cur = ui.name_slot <= sg->len ? ui.name_slot : sg->len, top = (cur / 16) * 16, pp = seq.song_pos;
     uint32_t h = hash_u(hash_tag(0x50u), (uint32_t)cur | (uint32_t)sg->len << 8 | (uint32_t)sg->loop << 16 |
                                           (uint32_t)(seq.song_on && playing() ? pp + 1 : 0) << 20);
-    char t[16];
+    char t[24];
     int32_t fill = 0;                                /* the playing slot's way through, 0..48 px: its bars and the bar's sixteenths */
     if (seq.song_on && playing() && pp < sg->len) {
         int reps = sg->slot[pp].rep ? sg->slot[pp].rep : 1, left = seq.song_rep ? seq.song_rep : 1;
@@ -6443,7 +6443,7 @@ static void pic_multi(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
     const int in = p[TP_E1];
     int n = 0, got = 0, lo = 127, hi = 0;
     uint32_t root[4] = {0, 0, 0, 0}, on[4];
-    char t[32], *e;
+    char t[40], *e;
     for (int r = 0; r < MS_NREG; r++) {
         const ms_reg_t *g = &synth_ms[r];
         if (!in || g->inst != in)
@@ -9261,7 +9261,7 @@ static __attribute__((noinline)) void voices_dots(int32_t y, const char *t, int 
 }
 static void draw_voices(void)
 {
-    char t[48], *e;
+    char t[64], *e;
     const int cch = (int)(synth_card_load() + 0.5f);
     const uint32_t c0 = synth_notes_cut[SC_TRACK], c1 = synth_notes_cut[SC_ALL], c2 = synth_notes_cut[SC_CARD],
                    c3 = synth_notes_cut[SC_RING];
