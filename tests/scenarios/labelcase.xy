@@ -1,23 +1,23 @@
-# a knob's, a SEL row's and a section's name as the screen has it, however its table spells it (pages.c label): a capital
-# first, the rest small, an abbreviation whole, a word with a number as it is
+# a knob's, a SEL row's and a section's name as the screen has it, however its table spells it (pages.c label): a capital on
+# each word, an abbreviation whole, a word with a number as it is
 wait 300
 master 0
-expect label HIGH_CUT High_cut
-expect label high_cut High_cut
-expect label Amp_env Amp_env
+expect label HIGH_CUT High_Cut
+expect label high_cut High_Cut
+expect label Amp_env Amp_Env
 expect label tempo Tempo
 expect label FX_II FX_II
 expect label fx_I FX_I
-expect label SEND_TO_FX_II Send_to_FX_II
+expect label SEND_TO_FX_II Send_To_FX_II
 expect label drum_HP Drum_HP
-expect label MIDI_CHANNEL MIDI_channel
+expect label MIDI_CHANNEL MIDI_Channel
 expect label cc_71 CC_71
 expect label KNOB_1_CC Knob_1_CC
-expect label RANDOMIZE_T2_TO_T8 Randomize_T2_to_T8
+expect label RANDOMIZE_T2_TO_T8 Randomize_T2_To_T8
 expect label REMOVE_C#4 Remove_C#4
 expect label REMOVE_Bb3 Remove_Bb3
-expect label LOOP_LEAD-IN Loop_lead-in
-expect label bits/rate Bits/rate
+expect label LOOP_LEAD-IN Loop_Lead-In
+expect label bits/rate Bits/Rate
 expect label vel_% Vel_%
-expect label USE_SAMPLE'S_SLICES Use_sample's_slices
-expect label lane_1,_T1_low_cut Lane_1,_T1_low_cut
+expect label USE_SAMPLE'S_SLICES Use_Sample's_Slices
+expect label lane_1,_T1_low_cut Lane_1,_T1_Low_Cut

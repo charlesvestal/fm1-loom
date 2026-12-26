@@ -797,7 +797,7 @@ static uint32_t s_find_sp(const char *s)            /* the first space's place (
     return i;
 }
 /* A knob's, a SEL row's or a section's name as it is shown, however its table spells it ("HIGH CUT", "high cut"): a capital
- * first, the rest small ("High cut"), an abbreviation whole ("Send to FX II"), a word with a number as it is ("T1", "C#4") */
+ * on each word ("High Cut", "Bits/Rate"), an abbreviation whole ("Send To FX II"), a word with a number as it is ("T1", "C#4") */
 #define LABEL_MAX 32
 static const char *label(const char *s, char *b)     /* b: LABEL_MAX */
 {
@@ -815,8 +815,8 @@ static const char *label(const char *s, char *b)     /* b: LABEL_MAX */
         for (uint32_t i = 0; i < len; i++)
             num |= s[n + i] >= '0' && s[n + i] <= '9';
         for (uint32_t e = n + len + 1u; s[n] && n < e && n < LABEL_MAX - 1u; n++) {
-            const char c = s[n];
-            b[n] = (char)((c | 32) < 'a' || (c | 32) > 'z' || num ? c : up || !n ? c & ~32 : c | 32);
+            const char c = s[n], p = n ? b[n - 1] : ' ';
+            b[n] = (char)((c | 32) < 'a' || (c | 32) > 'z' || num ? c : up || (p < '0' && p != '\'') ? c & ~32 : c | 32);
         }
     }
     b[n] = 0;
@@ -3139,10 +3139,10 @@ static int knobs_shown(void)
     page_knobs(k);
     return k[0].name || k[1].name || k[2].name || k[3].name;
 }
-/* a knob in large type (68 px): its name in lower case at 18 px (two words too wide: a line each at 15; one word too
+/* a knob in large type (68 px): its name at 18 px (two words too wide: a line each at 15; one word too
  * wide: 15), its value at 31 (a number with a unit: the unit at 15 after it; a word too wide: 23, then two lines, then
  * 18), the bar at the foot */
-#define KL_LW 57                                     /* large type: a knob's label (with 2 px to spare), its value */
+#define KL_LW 57                                     /* large type: a knob's label (with 1 px to spare), its value */
 #define KL_VW 52                                     /* (no separators: the gaps between them) */
 /* a knob's bar (centred at cx, half-width hw, at y), plus live lock/motion dot and MOD VIEW tick */
 #define KNOB_PILLS 5                                 /* a list of this many options or fewer: a pill each; 6 and more: a thumb */
@@ -3194,14 +3194,14 @@ static void knob_large(int32_t cx, const knob_t *k, int hot, uint32_t vc)
     const char *v = k->val;
     uint32_t i = s_len(label(k->name, nm)), sp;
     int32_t w;
-    if (i > 2 && nm[i - 1] == '%' && nm[i - 2] == ' ' && ui_tw(FT_XS, nm) > KL_LW - 2)
+    if (i > 2 && nm[i - 1] == '%' && nm[i - 2] == ' ' && ui_tw(FT_XS, nm) > KL_LW - 1)
         nm[i - 2] = 0;                               /* ("new beat": the value says the %) */
-    if (ui_tw(FT_XS, nm) > KL_LW - 2 && s_len(nm) > 4) {   /* a few pixels too wide: the letters 1 px closer */
+    if (ui_tw(FT_XS, nm) > KL_LW - 1 && s_len(nm) > 4) {   /* a few pixels too wide: the letters 1 px closer */
         loom_track = 1;
-        if (ui_tw(FT_XS, nm) > KL_LW - 2)
+        if (ui_tw(FT_XS, nm) > KL_LW - 1)
             loom_track = 0;
     }
-    if (ui_tw(FT_XS, nm) <= KL_LW - 2) {
+    if (ui_tw(FT_XS, nm) <= KL_LW - 1) {
         ui_t(cx, 1, nm, FCAP(FT_XS, AL_C, hot ? CK_TEXT : CK_DIM, 22));
         loom_track = 0;
     }
@@ -3263,7 +3263,7 @@ static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw
             continue;
         }
         char nm[LABEL_MAX];
-        ui_tf(cx, -1, label(k[i].name, nm), FWCAP_C(FT_XS, 58, hot ? CK_TEXT : CK_DIM, 0));   /* (1 px up: "Target" clear of
+        ui_tf(cx, -1, label(k[i].name, nm), FWCAP_C(FT_XS, 60, hot ? CK_TEXT : CK_DIM, 0));   /* (1 px up: "Target" clear of
                                                   * a two-line value's first) */
         if (upper_only(k[i].val) && ui_tw(FT_M, k[i].val) <= 48)   /* (48 px: clear of the lines between) */
             ui_t(cx, 12, k[i].val, FCAP(FT_M, AL_C, vc, 28));
