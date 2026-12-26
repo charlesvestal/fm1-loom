@@ -4270,7 +4270,7 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
 {
     int t;
     if (from_top) {
-        int at = s->req_at, end = 0, bars_in = 0, spp = s->req_spp - 1, rest = 0;
+        int at = s->req_at, end = 0, bars_in = 0, spp = s->req_spp - 1, rest = 0, spp_six = 0;
         s->req_spp = 0;
         if (spp >= 0 && !s->cl_on) {  /* Song Position Pointer: the song's slot and bars into it, the sixteenths
                                        * after; no song: every track at the step it would be on */
@@ -4294,8 +4294,9 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
                 }
                 s->song_pos = (uint8_t)k;
                 bars_in = bars;
+                spp_six = spp / bar * bar + rest;
             } else
-                rest = spp;
+                rest = spp_six = spp;
         }
         if (s->cl_on) {               /* looping a change: from its start (the slot, the bars gone in it) */
             int f, n = song_plays(s) ? cl_plan(s, &f, &bars_in) : 0;
@@ -4327,11 +4328,15 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
                 s->t[t].start_at = (uint16_t)(p + 1);
             }
         }
-        s->bar_six = 0;
-        s->bar16 = 0;
-        s->in_bar = 0;
-        s->step_tick = 0;
-        origins_zero(s);
+        bar_len_update(s);
+        s->meter = s->P->song.meter;
+        s->step_tick = (uint32_t)spp_six;  /* (a Song Position Pointer inside a bar: that far into it, so the next
+                                       * bar line comes on time) */
+        s->in_bar = (uint8_t)(s->step_tick % bar_now(s));
+        s->bar16 = s->in_bar;
+        s->bar_six = s->step_tick % s->bar_len;
+        for (t = 0; t < NSEQT; t++)
+            s->t[t].origin_h8 = s->step_tick << 9;   /* (now_h8's count) */
     }
     bar_len_update(s);
     for (t = 0; t < NSEQT; t++)
