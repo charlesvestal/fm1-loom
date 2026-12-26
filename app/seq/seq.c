@@ -955,6 +955,12 @@ static int s_pp(const seq_t *s, int t, int p)
     return t >= 0 && t < NTRK && i >= 0 && s->pl_lock[t][i] != LOCK_NONE ? s->pl_lock[t][i] : s->par[t][p];
 }
 static int s_player(const seq_t *s, int t) { return s_pp(s, t, TP_PLAYER); }
+/* TP_RUP for player ty (random's octaves up, the arp's hits): a lock's, or the knob's when the track's own player is ty
+ * (a step locked to the other one: 0) */
+static int s_rup(const seq_t *s, int t, int ty)
+{
+    return s->pl_lock[t][9] != LOCK_NONE || s->par[t][TP_PLAYER] == ty ? s_pp(s, t, TP_RUP) : 0;
+}
 /* a track whose player is PL_RAND (its steps generate notes; seq.c rand_notes) */
 static int rand_track(const seq_t *s, int t) { return t >= 0 && t < NTRK && !is_drum(s, t) && s_player(s, t) % NPL == PL_RAND; }
 /* streams of a step's draws: independent numbers from the same seed and step */
@@ -1076,7 +1082,7 @@ static void rand_notes(seq_t *s, int t, const step_t *st, int p, int ratchet, in
         if (pc < 0)
             pc = src % 12;
         lo = rand_oct_lo(s_pp(s, t, TP_P4));
-        oct = (int)(st_rand(tr->st_seed_pit, tr->st_step, ST_OCT) % (uint32_t)(lo + rand_oct_hi(s_pp(s, t, TP_RUP)) + 1)) - lo;
+        oct = (int)(st_rand(tr->st_seed_pit, tr->st_step, ST_OCT) % (uint32_t)(lo + rand_oct_hi(s_rup(s, t, PL_RAND)) + 1)) - lo;
         note = clamp_note((src / 12 + oct) * 12 + pc);   /* the slot's note sets the register (C4 for an implicit one) */
         note = step_note(s, t, note, tv);     /* the step's options, as a written note's */
         if (vel < 1)
@@ -3143,6 +3149,7 @@ static void arp_stop(seq_t *s, int t, const seq_sink_t *o)
     pl->arp_to_next = NEVER;
     pl->arp_first = 0;
     pl->arp_i = 0;
+    pl->arp_st = 0;
     pl->arp_free = 0;
     pl->arp_dir = 0;
     pl->arp_side = 0;
@@ -3263,6 +3270,15 @@ static int arp_style_pos(int style, uint32_t j, int cyc)
     }
 }
 
+/* the arp's HITS (TP_RUP, 0 off: every step) spread over its STEPS, the first on the step it starts: 1 = the step due
+ * plays. A step without one is a rest: the order waits there, so every note of the chord still has its turn */
+static int arp_hit(seq_t *s, int t)
+{
+    player_t *pl = &s->player[t];
+    const int hits = s_rup(s, t, PL_ARP), n = pl->arp_steps ? pl->arp_steps : ARP_STEPS, i = pl->arp_st % n;
+    pl->arp_st = (uint8_t)((i + 1) % n);
+    return !hits || eu_hit(hits, n, 0, i);
+}
 static int chord_at(const seq_t *s, const uint8_t *ch, int n, int key, uint8_t *out);
 /* again: the first step chosen once more (arp_again), its note replaced where another is chosen now; its end, the next
  * step's time and the rest stay as they were */
@@ -3294,6 +3310,10 @@ static void arp_fire(seq_t *s, int t, int again, const seq_sink_t *o)
         arp_off(s, t, o);
         pl->arp_to_next = NEVER;
         return;
+    }
+    if (!again && !arp_hit(s, t)) {   /* (a rest) */
+        arp_off(s, t, o);
+        goto next;
     }
     range = oct < 1 ? 1 : oct > 4 ? 4 : oct;
     if (pat != 4)                     /* sorted, unless as played */
@@ -3332,6 +3352,7 @@ static void arp_fire(seq_t *s, int t, int again, const seq_sink_t *o)
     }
     gate = P / 127u * (uint32_t)(len < ARP_GATE_LO ? ARP_GATE_LO : len > 127 ? 127 : len);   /* ~1..100 % of the period */
     pl->arp_to_off = live_less(s, carry + gate);
+next:
     pl->arp_to_next = s->playing && !pl->arp_free ? arp_line(s, t, P / 2u) : live_less(s, carry + P);   /* (playing: the
                                                * next line, so an early key, a tempo or a rate changed leaves no offset) */
     pl->arp_first = pl->arp_first == ARP_ARMED ? (uint16_t)((pl->arp_to_next >> 16) + 1u) : 0;
@@ -3503,6 +3524,7 @@ static void step_arp(seq_t *s, int t, const uint8_t *nt, int n, int vel, uint32_
         pl->arp_vel = (uint8_t)vel;
     if (pl->arp_to_next == NEVER) {   /* the arp starts on the step */
         pl->arp_i = 0;
+        pl->arp_st = 0;
         pl->arp_free = 1;
         pl->arp_first = 0;
         pl->arp_to_next = 0;
@@ -3935,6 +3957,7 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, int raw, const se
             pl->arp_vel = (uint8_t)vel;
             if (pl->arp_to_next == NEVER) {
                 pl->arp_i = 0;
+                pl->arp_st = 0;
                 pl->arp_free = 0;
                 pl->arp_first = ARP_ARMED;
                 pl->arp_to_next = arp_align(s, t);

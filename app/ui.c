@@ -287,7 +287,13 @@ static void set_tp(int trk, int p, int v)
         return;
     }
     if (p == TP_PLAYER && !is_aux(trk) && !is_drum(trk))   /* another player: keep matching-name knobs */
+    {
         tp_keep_names(trk, 0, 8, p, v, 0);
+        par[TP_RUP] = 0;                         /* (random's oct up, the arp's hits) */
+        engine_set(trk, TP_RUP, 0);
+    }
+    if (p == TP_RUP && !is_aux(trk) && par[TP_PLAYER] == PL_ARP)
+        arp_steps_set(trk, arp_steps(trk));      /* (hits of this firmware's: said so) */
     par[p] = (uint8_t)v;
     if (is_drum(trk) && tp_is_dkey(p) && (p - TP_DRUM0) % DP_N == DP_MODEL) {   /* another model on a key: its
                                                                                 * own knobs from its defaults */
@@ -330,8 +336,6 @@ static void set_tp(int trk, int p, int v)
             par[TP_P1 + i] = SD[i];
             engine_set(trk, TP_P1 + i, SD[i]);
         }
-        par[TP_RUP] = 0;                                             /* (oct up) */
-        engine_set(trk, TP_RUP, 0);
     }
     if (p == TP_LDEST && !is_aux(trk) && par[TP_LX] > tp_info_par(TP_LX, par)->hi) {   /* another module: a control
                                                   * past its last (the synth's extras, #52) from its first */
@@ -4483,10 +4487,16 @@ static __attribute__((noinline)) int knob_reset(int k)
                                  (!is_aux(trk) || pg == P_MIX))) {   /* a track's parameter (as knob_do finds it) */
         if (pg == P_SENDS)
             trk = inst_trk();
+        if (pg == P_PLAYERS3 && k == 3 && !is_aux(trk) && pl_type(trk) == PL_ARP) {
+            undo_sound(trk);
+            arp_steps_set(trk, ARP_STEPS);
+            mark_dirty();
+        }
         p = tp_page_param(pg, k, trk);
-        if (p < 0)
+        if (p < 0 && !(pg == P_PLAYERS3 && k == 3))
             return 1;
-        if (!is_aux(trk) && !is_midi(trk) && (p == TP_LX || p == TP_LDEST) && lfo_aims(proj.trk[trk].par)) {
+        if (p < 0) {                             /* (the arp's STEPS: said below) */
+        } else if (!is_aux(trk) && !is_midi(trk) && (p == TP_LX || p == TP_LDEST) && lfo_aims(proj.trk[trk].par)) {
             const int o = proj.trk[trk].par[TP_LDEST];   /* (the target: the cutoff; the start: on each note) */
             lfo_put(trk, p == TP_LX ? LD_FILTER | (o & LD_FREE) : o & 3, p == TP_LX ? 0 : proj.trk[trk].par[TP_LX]);
         } else
@@ -4600,6 +4610,18 @@ static void knob_do(int k, int32_t e)
             mark_dirty();
         }
         return;
+    }
+    if (ui.page == P_PLAYERS3 && k >= 2 && pl_type(trk) == PL_ARP) {   /* its HITS over its STEPS */
+        const int n = arp_steps(trk), h = proj.trk[trk].par[TP_RUP], m = clampi(n + (int)e, 2, ARP_STEPS);
+        if (k == 3) {
+            if (m != n) {
+                undo_sound(trk);
+                arp_steps_set(trk, m);
+                mark_dirty();
+            }
+            return;
+        }
+        e = clampi((h < n ? h : n) + (int)e, 0, n) - h;   /* (hits past the steps play them all: down from there) */
     }
     p = tp_page_param(ui.page, k, trk);
     if (p < 0)
@@ -8295,9 +8317,10 @@ void ui_frame(void)
         ui.bar = ui.bar_want = (uint8_t)(eng_step[sel_trk()] / 16);
         ui.bar_cut = 0xFF;
     }
-    for (int t = 0; t < NTRK; t++) {             /* each synth track's group and its arp's KEYS */
+    for (int t = 0; t < NTRK; t++) {             /* each synth track's group and its arp's KEYS and STEPS */
         seq.t[t].perc = (uint8_t)(proj.trk[t].rsv[3] >> GRP_SHIFT & 3u);
         seq.player[t].arp_chords = (uint8_t)arp_chords(t);
+        seq.player[t].arp_steps = (uint8_t)arp_steps(t);
     }
     if (pat_no_room) {                           /* a step written with no page free (pattern.c pat_stw): it went nowhere */
         pat_no_room = 0;
