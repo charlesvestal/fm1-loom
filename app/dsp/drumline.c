@@ -435,14 +435,15 @@ static uint8_t sc_claim(drumline_t *d, int vi)
         if (o < 0 || o == vi || !d->v[o].on || d->v[o].model != DM_SAMPLE || d->v[o].sci != i + 1)
             best = i;
     }
-    if (best < 0)
+    if (best < 0) {
         for (i = 0; i < NDSC; i++)
             if (d->v[d->sc_owner[i]].age >= oldest) {
                 oldest = d->v[d->sc_owner[i]].age;
                 best = i;
             }
-    if (d->sc_owner[best] >= 0 && d->sc_owner[best] != vi)
+        /* Only a cache still held by a live voice requires an eviction. */
         d->v[d->sc_owner[best]].on = 0;
+    }
     d->sc_owner[best] = (int8_t)vi;
     smp_cache_reset(&d->sc[best]);
     return (uint8_t)(best + 1);

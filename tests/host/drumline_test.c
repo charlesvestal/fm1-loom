@@ -983,6 +983,26 @@ int main(void)
             bank_detach();
             par[TP_DRUM(0, DP_K1)] = (uint8_t)smp_factory();
         }
+        {   /* reusing the retriggered kick's old cache must leave it playing from its new one */
+            kit_default();
+            key_model(0, DM_SAMPLE);
+            key_model(1, DM_SAMPLE);
+            key_model(4, DM_SAMPLE);
+            par[TP_DRUM(0, DP_K1)] = 2;               /* factory hat */
+            par[TP_DRUM(1, DP_K1)] = 0;               /* factory kick */
+            par[TP_DRUM(4, DP_K1)] = 2;               /* factory hat on another key */
+            drumline_init(dl, par);
+            drumline_hit(dl, 0, 127, 0, 0, 0);
+            drumline_hit(dl, 1, 127, 0, 0, 0);
+            for (int b = 0; b < SR / 8 / BLK; b++)
+                render();                             /* one sixteenth at 120 BPM; the hat ends first */
+            drumline_hit(dl, 1, 127, 0, 0, 0);         /* retrigger moves to the newly free cache */
+            drumline_hit(dl, 4, 127, 0, 0, 0);         /* reuses the kick's former cache */
+            render();
+            check("  reusing a sample cache leaves its former owner sounding", drumline_voices(dl) == 2);
+            kit_default();
+            key_model(0, DM_SAMPLE);
+        }
         {   /* every factory sample, forward and back, pitched to the ends: finite, bounded */
             int ok = 1, sm, rv, pt;
             for (sm = 0; sm < smp_factory(); sm++)
