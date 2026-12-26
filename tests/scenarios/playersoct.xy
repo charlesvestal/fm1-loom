@@ -1,0 +1,29 @@
+# Players, keys held past an end of its keyboard (OCT moved under them): the < and > at the right of the line that names
+# the notes, clear of it at its longest, in both types (the layout audit)
+wait 300
+spin ALGO 1
+expect trk 2
+knob 2 vmode 0
+tap ARP
+expect page Players
+key w0 down
+key w2 down
+key w4 down
+key w6 down
+key w8 down
+key w10 down
+tap OCT-
+wait 2000
+shot above.png
+large 1
+wait 100
+expect large 1
+shot above_large.png
+tap OCT+
+tap OCT+
+tap OCT+
+wait 2000
+shot below_large.png
+large 0
+wait 100
+shot below.png

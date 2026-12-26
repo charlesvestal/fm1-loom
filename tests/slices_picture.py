@@ -13,7 +13,7 @@ import sys
 from PIL import Image
 
 HOST, DIR = sys.argv[1], sys.argv[2]
-X0, W = 20, 200
+X0, W = 8, 224
 LONG = [k * 5900 + (k & 1) * 700 for k in range(11)]      # run_tests.sh, cuts-bank-sizes: "sea sunrise", 240,000 samples
 CUT = [0, 8192, 24576, 32768, 49152]                      # cuts-bank: "cut", 16,384 samples
 fails, checks = [], 0
@@ -21,16 +21,16 @@ fails, checks = [], 0
 
 def band(large):
     """the wave's top row and height on the screen"""
-    return (30 + 24 + 21, 28) if large else (24 + 24 + 20, 66)
+    return (27 + 24 + 21, 35) if large else (20 + 24 + 20, 70)
 
 
 def view(pts, sel, zoom):
-    """the whole sample's columns, the first one shown (pages.c: the start 75 to 124 columns in, by 50, but at the ends)"""
+    """the whole sample's columns, the first one shown (pages.c: the start 84 to 139 columns in, by 56, but at the ends)"""
     vw = W * zoom
     s = pts[sel] * vw // 65536
-    vx = max(0, s - 75)
+    vx = max(0, s - 84)
     vx = min(vx, vw - W)
-    return vw, vx - vx % 50
+    return vw, vx - vx % 56
 
 
 def check(name, what, got, want):
@@ -48,7 +48,7 @@ def look(name, large, pts, sel, zoom, play=None, wave=None):
     """sel None: the Engine page (no selection, x1). play: what plays, (its start, its end) as fractions"""
     im = Image.open("%s/%s.png" % (DIR, name)).convert("RGB")
     wy, wh = band(large)
-    bg = im.getpixel((2, wy + 8))
+    bg = im.getpixel((2, wy + 4))
     vw, vx = view(pts, sel, zoom) if sel is not None else (W, 0)
     cols = [f * vw // 65536 - vx for f in pts] + [vw - vx]
     row = [im.getpixel((X0 + x, wy + wh - 2)) for x in range(W)]           # through the lower ticks, below any wave
@@ -95,7 +95,7 @@ def look(name, large, pts, sel, zoom, play=None, wave=None):
     check(name, "more to the right", im.getpixel((X0 + W + 4, cy)) != bg, sel is not None and vx < vw - W)
     for y in (wy - 1, wy + wh):                  # nothing above or below the wave's band
         check(name, "row %d" % y, {im.getpixel((x, y)) for x in range(8, 232)}, {bg})
-    for x in [*range(4, X0), *range(X0 + W, 236)]:   # nor at its sides, but the marks (7 rows, 4 columns)
+    for x in [*range(X0), *range(X0 + W, 240)]:   # nor at its sides, but the marks (7 rows, 4 columns)
         mark = X0 - 8 <= x < X0 - 4 or X0 + W + 4 <= x < X0 + W + 8
         check(name, "column %d" % x, {im.getpixel((x, y)) for y in range(wy, wy + wh) if not mark or abs(y - cy) > 3}, {bg})
     if cols[0] > 20 and sel == 0 and not play:   # before slice 1, the wave is faint (it does not play)
@@ -190,7 +190,7 @@ def main():
         L += ["cuts 3 clear", "param 3 1 17"]
         shot([k * 8192 for k in range(8)], None, 1, None, None)
         L += ["samples build/gen/cuts_bank.bin"]
-        shot(CUT, None, 1, None, (lambda i: 12000 if i > 2100 else i, 16384))
+        shot(CUT, None, 1, None, (lambda i: 12000 if i > 4200 else i, 16384))   # (before: a column is less than a cycle)
         L += ["turn SELECT 1", "expect page Slices", "turn K1 -9", "turn K4 -9", "turn K1 4", "expect sel 5"]
         zooms(CUT, 4, None)
         L += ["undo", "wait 10", "expect keysheld 0"]
