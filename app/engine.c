@@ -1422,17 +1422,17 @@ static inline __attribute__((always_inline)) int16_t tap_sat(float x)
     return (int16_t)(x > 32767.0f ? 32767 : x < -32768.0f ? -32768 : (int32_t)x);
 }
 /* a drum track: its mono (L + R over 2: the kit's balance keeps a centred sound at its level) at its level, gliding from
- * c0 to c1 over the stretch */
+ * c0 to c1 over the stretch. TAP_W 2: its pair at its pan's gains gl, gr instead */
 static __attribute__((noinline)) void tap_drum(int t, const float *a, const float *b, float c0, float c1, uint32_t n,
                                                float gl, float gr)
 {
     const synth_tap_t *tp = &synth_tap[0];
 #if TAP_W == 2
     float c = c0, step = (c1 - c0) / (float)n, k = tp->k;  /* (the pair at its pan: the master's own gains) */
-    (void)gl;
-    (void)gr;
 #else
     float c = c0, step = (c1 - c0) / (float)n, k = tp->k * 0.5f;
+    (void)gl;
+    (void)gr;
 #endif
     const uint32_t st = tp->stride;
     uint32_t i = 0, e = tp->run < n ? tp->run : n;          /* (to the ring's end, then from its start) */

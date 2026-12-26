@@ -227,7 +227,7 @@ export async function exportRender(pick, progress = () => {}) {
   if (stems) ex.loom_x_taps(1);
   const bars = ex.loom_x_start(pick.scene, pick.loops || 1);
   const expect = Math.max(1, bars * 4 * 60 / tempo * RATE);
-  const chunks = [], trk = stems ? Array.from({ length: 8 }, () => []) : null;   // (a track's blocks: left, right a frame)
+  const chunks = [], trk = stems ? Array.from({ length: 8 }, () => []) : null;
   let frames = 0, quiet = 0, tail = 0, ended = false;
   for (;;) {
     ex.web_render(B);

@@ -5753,7 +5753,7 @@ void synth_idle(synth_t *s, const int8_t *ord, int nord, uint32_t n)
     }
 }
 synth_tap_t synth_tap[2];
-static float tap_was[2][TAP_W][SY_CHUNK];           /* the bus's L + R (TAP_W 2: L, and R) before the voice (each core's) */
+static float tap_was[2][TAP_W][SY_CHUNK];           /* the bus's L + R (TAP_W 2: each) before the voice (each core's) */
 /* the voice's m samples from frame at into its track's sample of the sink: what it added to the bus (L + R now, less
  * before), over its pan's gains (the constant-power pair: a mono source comes back at its level). TAP_W 2: its left and
  * right as they are, the pan and the width in them */

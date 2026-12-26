@@ -57,11 +57,10 @@ WEB_EXPORT int loom_x_midi(int trk, int slot) { return render_midi(trk, slot); }
 WEB_EXPORT const void *loom_x_midi_ev(void) { return rm_ev; }
 WEB_EXPORT int loom_x_playing(void) { return loom_render_playing(); }
 
-/* stems: the track taps (engine.c TRK_TAP, a pair a track here: tracks 1..8, each at its level, with its pan and
- * width, without the sends' effects and the master), read a render block at a time beside the master. loom_x_taps(1) before
+/* stems: the track taps (engine.c TRK_TAP, a pair a track here: tracks 1..8, each at its level, with its pan and width,
+ * without the sends' effects and the master), read a render block at a time beside the master. loom_x_taps(1) before
  * loom_x_start: a project set to USB AUDIO stereo (no taps) goes to full, the same master level. loom_x_tap_block:
- * the block web_render just handed out (its APP_BLOCK frames, 2 * NTRK 16-bit channels each: track t's left and right,
- * as they went to the master, on 2t and 2t + 1),
+ * the block web_render just handed out (its APP_BLOCK frames, 2 * NTRK 16-bit channels each: track t's on 2t, 2t + 1),
  * or 0 when the page's reads are out of step with the blocks (read APP_BLOCK frames at a time, from x_settle on) */
 WEB_EXPORT void loom_x_taps(int on)
 {
