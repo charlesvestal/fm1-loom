@@ -22,46 +22,60 @@ static uint32_t bpe_num(uint32_t i)                  /* BPE_NUM's i-th number of
  * (tools/textpack.py says how a text is packed). */
 static __attribute__((noinline)) char *bpe_next(char *dst, uint32_t lim, uint32_t *at)
 {
-    uint32_t n = *at, up = 0, past = 0;              /* up: capitals: 1 the next letter, 2 the word, 4 the text (a place
-                                                      * past the pool); past: the second code */
-    uint16_t stk[BPE_STK_MAX];
+    uint32_t n = *at, up = 0;                        /* up: capitals: 1 the next letter, 2 the word, 4 the text (a place
+                                                      * past the texts) */
+    uint32_t code = 0, to = 0;                        /* to: where the piece ends that is being read */
+    uint16_t stk[2 * BPE_STK_MAX], *q = stk;
     char *end = dst + (lim ? lim - 1u : 0u);
-    int sp = 0;
     if (n >= BPE_END)
         n -= BPE_UP, up = 4;
     for (;;) {
-        uint32_t c = 0, half;
-        if (sp)
-            c = stk[--sp];
-        else {
-            const uint16_t *k = BPE_COUNT[past];
-            uint32_t v = 0;
-            for (;; c += *k++) {                     /* a piece's code, a digit at a time */
-                v = v << 2 | (BPE_TEXT[n >> 2] >> (~n & 3u) * 2u & 3u);
-                n++;
-                if (v < *k)
-                    break;
-                v -= *k;
-            }
-            c += v;
-            if (past)
-                c = bpe_num(c);
+        const uint16_t *k = BPE_COUNT[code];
+        const uint8_t *r = BPE_TEXT + (n >> 2);
+        uint32_t c = 0, v = 0, w = (uint32_t)(r[0] << 16 | r[1] << 8 | r[2]) << (n & 3u) * 2u;
+        for (;; c += *k++) {                         /* a piece's code, a digit at a time */
+            v = v << 2 | (w >> 22 & 3u);
+            w <<= 2;
+            n++;
+            if (v < *k)
+                break;
+            v -= *k;
         }
-        half = bpe_num(BPE_HALVES + c * 2u + 1u);
-        c = bpe_num(BPE_HALVES + c * 2u);
-        if (half != BPE_NONE) {
-            stk[sp++] = (uint16_t)half;
-            stk[sp++] = (uint16_t)c;
-        } else if (!c) {
+        c += v;
+        if (code)
+            c = bpe_num(code > 1u ? c + BPE_THIRD : c);
+        for (v = 0; c >= BPE_COUNT[0][v]; v++)       /* the length of its first code */
+            c -= BPE_COUNT[0][v];
+        r = BPE_RUN + BPE_RUNS[v];
+        if (c >= *r) {                               /* a longer one: on in it, back here at its end */
+            *q++ = (uint16_t)n;
+            *q++ = (uint16_t)to;
+            n = BPE_OWN + BPE_PLACE[v];
+            c -= *r;
+            r += *r + 1u;
+            for (v = *r++; c >= *r; c -= *r++)
+                n += *r * v++;
+            n += c * v;
+            to = n + v;
+            code = 0;
+            continue;
+        }
+        c = r[1u + c];
+        for (code = 1; n == to; code = 2) {
+            to = *--q;
+            n = *--q;
+        }
+        if (!c) {
             *dst = 0;
             *at = up & 4u ? n + BPE_UP : n;
             return dst;
         } else if (c >= BPE_CAP) {
             up |= c - BPE_CAP + 1u;
-            past = 0;
+            code = 0;
         } else {
             const uint32_t letter = c - 'A' < 26u;
-            past = letter || c - '0' < 10u;
+            if (!letter && c - '0' >= 10u)
+                code = 0;
             if (c >= 'A' && !(up & (letter ? 7u : 1u)))
                 c |= 32u;                            /* (the pool's letters are the capitals' codes) */
             up &= letter ? 6u : 4u;

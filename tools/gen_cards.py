@@ -1096,11 +1096,12 @@ def header(tables, names, uses):
         place[x, i] = len(out[t]) + (len(out[0]) if t == 1 else 0)
         out[t] += d
     blob = []
-    for d in out:
+    for d in (*out, pack.own):
         d += [0] * (-len(d) % 4)
         blob.append(bytes(d[i] << 6 | d[i + 1] << 4 | d[i + 2] << 2 | d[i + 3] for i in range(0, len(d), 4)))
     n0, n1, n2 = map(len, out)
     end = n0 + n1 + n2
+    assert end + len(pack.own) < 0xFF00, "the pool is past what 16 bits can say"
     UP = 0xFF00 - end                                 # (up to names.h NAMES_RAM0)
 
     def at(x):                                        # a text's place, and whether from Tier 2's start
@@ -1112,7 +1113,7 @@ def header(tables, names, uses):
 
     # Every text read back as bpe_next does, in each build's pool
     for has1, has2 in ((0, 0), (1, 0), (0, 1), (1, 1)):
-        data = blob[0] + blob[1] * has1 + blob[2] * has2
+        data = blob[0] + blob[1] * has1 + blob[2] * has2 + blob[3]
         for p, es in enumerate(parts):
             if (T1 <= p < T2 and not has1) or (p >= T2 and not has2):
                 continue
@@ -1121,7 +1122,7 @@ def header(tables, names, uses):
                 n += (n0 + n1 * has1) * two
                 for s in e[0]:
                     up = n >= end
-                    b, n = pack.read(data, n - UP * up)
+                    b, n = pack.read(data, n - UP * up, 4 * len(data) - len(pack.own))
                     assert uncased(b, up) == s, f"{s!r} reads back as {b!r}"
                     n += UP * up
 
@@ -1148,24 +1149,32 @@ def header(tables, names, uses):
         "#else",
         f"#define BPE_T2_BASE {n0}u",
         "#endif",
-        "/* how many pieces have a code of 1, 2 ... digits: at a text's start or past a space; past a letter or a digit */",
-        f"static const uint16_t BPE_COUNT[2][{max(map(len, pack.count))}] = {{",
+        "/* how many pieces have a code of 1, 2 ... digits: at a start or past a space; past a letter or a digit; past a",
+        " * longer piece that ends in one */",
+        f"static const uint16_t BPE_COUNT[3][{max(map(len, pack.count))}] = {{",
         *("    {" + ", ".join(map(str, c)) + "}," for c in pack.count),
         "};",
-        f"/* numbers of 10 bits: the second code's {pack.second} pieces in its order, then the {pack.pieces} pieces' halves */",
-        f"#define BPE_HALVES {pack.second}u",
-        f"#define BPE_NONE {textpack.NONE}u   /* a character's second half: its first is the character */",
-        "static const uint8_t BPE_NUM[] = {",
     ]
 
     def rows(data):
         return ["    " + ", ".join(map(str, data[i:i + 24])) + "," for i in range(0, len(data), 24)]
 
-    lines += rows(pack.packed_numbers())
-    lines += ["};", "static const uint8_t BPE_TEXT[] = {", *rows(blob[0]),
+    lines += [
+        f"/* the {pack.pieces} pieces by the digits of their first code: where each length's are written, and its runs below */",
+        f"static const uint16_t BPE_PLACE[] = {{{', '.join(str(g[1]) for g in pack.groups)}}};",
+        f"static const uint8_t BPE_RUNS[] = {{{', '.join(str(g[2]) for g in pack.groups)}}};",
+        "/* a length's runs: how many characters, those; how many digits the shortest longer piece is written in, how many are",
+        " * in as many, in one more ... */",
+        "static const uint8_t BPE_RUN[] = {", *rows(pack.runs), "};",
+        "/* the pieces in the second code's order, then the third's: numbers of 10 bits */",
+        f"#define BPE_THIRD {sum(pack.count[1])}u",
+        "static const uint8_t BPE_NUM[] = {", *rows(pack.packed_numbers()), "};",
+        "static const uint8_t BPE_TEXT[] = {", *rows(blob[0]),
               "#if LOOM_CARD || FM1B_SD", *rows(blob[1]), "#endif",
               "#if FM1B_USB_HOST || FM1B_USB_DRIVE || LOOM_DIAG || defined(PLAT_HOST)", *rows(blob[2]), "#endif",
+              *rows(blob[3]), "    0, 0,   /* (bpe_next reads three bytes at a time) */",
         "};",
+        f"#define BPE_OWN (sizeof BPE_TEXT * 4u - {len(pack.own) + 8}u)   /* where the pieces are: past the texts */",
         "static const uint16_t ACTION_NAME_OFF[] = {",
     ]
     for i in range(0, proj_split, 16):
