@@ -2,7 +2,8 @@
 
 Before this, the help cards and the UI's longer strings were packed (128 byte pairs and back-references), and the names
 were not: tables of `const char *` (4 bytes of address each) with their texts plain in flash. Now all of them are in one
-pool, in a denser format. With the letters, stored more densely too, it frees 18.7 KB of flash and changes no pixel and no spoken word.
+pool, in a denser format. With the letters, stored more densely too, it frees 22.5 KB of flash. No
+spoken word changes, and no pixel but those of 13 symbols that only a name from outside can have (The letters, below).
 
 Files: `app/names.h` (the macros, and the short version of this), `tools/gen_cards.py` (finds the texts, writes the
 headers), `tools/textpack.py` (the format), `app/pages.c` from `bpe_next()` to `nm_at()` (the reader).
@@ -10,7 +11,7 @@ headers), `tools/textpack.py` (the format), `app/pages.c` from `bpe_next()` to `
 ## Working with it
 
 There is nothing to maintain beside the C. A build reads the texts from the source, packs them and writes
-`app/build/gen/cards.h` and `names_at.h` (not committed). About 4 s when a text changed, 0.1 s when none did.
+`app/build/gen/cards.h` and `names_at.h` (not committed). About 11 s when a text changed, 0.1 s when none did.
 
 | You want | Write |
 | --- | --- |
@@ -30,7 +31,8 @@ What stops a mistake:
 | --- | --- |
 | A table with a name too many or too few | the compiler: `TAIL_NAME: a name for each` |
 | A macro or an expression among a table's names | `gen_cards.py`: `pages.c: TAIL_NAME has more than plain texts` |
-| A character that the pool has no code for (`é`, `[`, `_`) | `gen_cards.py`: `not a character of the pool's: 'cut é'` |
+| A character that the pool or the fonts do not have (`é`, `[`, `_`, `&`) in a packed text | `gen_cards.py`: `not a character of the pool's: 'cut é'` |
+| One the fonts do not have in a plain text | the simulator's layout audit reports it where it is drawn, and the scenario fails |
 | `T(X)` where X is also a macro | the compiler: `undeclared identifier 'NM_8'`. Make it an `S_` string |
 | A text that would not read back exactly, in any build's pool | `gen_cards.py` stops: it reads every one back |
 | **A packed text read by the character without `txt()`** | **the simulator crashes at once; the FM-1 shows garbage. Nothing sees it at build time** |
@@ -52,10 +54,11 @@ keeps a name in 2 bytes. NULL stays NULL: the generator checks that no text is a
 **A table is a run.** Its texts lie one after another, so it needs no address but the first. `nm_at(t, i)` reads past `i`
 texts, and goes on from the last one asked for, so that a list costs one pass. Two equal tables are one run.
 
-**A text is pieces.** A piece is a character or two smaller pieces: `PATTERN`, `ING`, ` TO `. There are 880. Each is
-written in a prefix code, the most used in the fewest digits, a digit being 2 bits. There are two codes: one for what
-comes after a letter or a digit, one for the rest, because what is likely differs. "attack" is two pieces, `ATTACK` and the end:
-6 digits, 1.5 bytes for 7.
+**A text is pieces.** A piece is a character or a longer string that is often used: `PATTERN`, `ING`, ` TO `. There are
+586. Each is written in a prefix code, the most used in the fewest digits, a digit being 2 bits. A longer piece is
+written once, past the texts, in smaller pieces and the same codes; it has no entry in a table: a code of so many digits
+says how far on it lies. There are three codes, because what is likely differs: past a letter or a digit, past a longer
+piece that ends in one, and the rest (a start, past a space ...).
 
 **A word is stored once, whatever its casing**, and what is all in capitals is set where it is used. `T(LOW_CUT)` and
 `T(low_cut)` are one text in the pool with two places: the second is `BPE_UP` further, past the pool's end, and the
@@ -68,38 +71,43 @@ and values in lowercase.
 **The parts** are in the order of the builds: what all have, what only the SD Card build has, what only USB drive, host
 and diagnostic builds have. A build leaves out what it does not use.
 
-`textpack.py` picks the pieces greedily (the pair that saves the most bits, all texts written anew every 30), then for
-20 rounds drops those that do not pay for their place. The output depends only on the texts.
+`textpack.py` picks the pieces in two steps: pairs that are often side by side, from single characters up, then 20,000
+small changes at random (a piece less, more, longer or shorter), each kept if all of it gets smaller. The same texts give
+the same pool. A text changed can move the size by some 30 B either way, by the chance of the search.
 
-The texts: 2,987 (29.3 KB with their ends), 2,185 of them different (24.8 KB). Packed: 8,940 B of text, 2,458 B of dictionary, 24 B of code
-lengths.
+The texts: 2,987 (29.3 KB with their ends), 2,185 of them different (24.8 KB). Packed: 8,102 B of text, 1,649 B of
+longer pieces, 0.5 KB of tables.
 
 ## The letters
 
 The five faces (Barlow Semi Condensed, 16 greys) took 13.2 KB of the image: the pixels Huffman-coded by the one before,
 and 7 bytes of tables a letter. `tools/gen_font.py` writes them more densely now, `loom_text()` in `app/gfx_loom.c`
-decodes them as it draws. No letter is left out and no pixel differs.
+decodes them as it draws. No pixel differs.
 
 - **Pixels** are yes/no choices in a range coder: is it the one above it? if not, 0? else 15? else its 4 bits. The
   chances come from one table for all faces (285 B), by what lies at the left, above and above left.
 - **Tables** are a byte a letter (how long its bits are) and 5 bits (its advance). Its box is in the coded bits.
-- The biggest face's data is in the resource region, as before, and its tables now too.
+- The two biggest faces are in the resource region, where only the biggest was. It is as full as before: 88,400 of its
+  90,112 B on Standard, 15,776 of 16,384 on SD Card. Without the region, both are drawn from B enlarged, as large type
+  already was.
+- 13 symbols that no text has (`"$&*=@[\]`, the backtick and `{|}`) are left out of the three small faces: 772 B. Only a
+  name from outside may have one, and shows a `?` there, as it does for `é`: a preset or kit named on the web page, a
+  sample, a file on an SD card, a Bluetooth device. `_` stays, as file names often have it. `gen_cards.py` stops at a new
+  text that has one (`MARKS` in `gen_font.py`).
 - Letters wholly above the strip being drawn are skipped by their length. They were decoded and thrown away; this pays
-  for the slower decoder: on an FM-1, drawing takes as long as without the change (list, page and knob tour, above).
+  for the slower decoder: on an FM-1, drawing takes about as long as `main`'s (What it costs, below).
 
-| Face | Before | Now |
+| Face | In the image before | Now |
 | --- | ---: | ---: |
-| XS, 12 px | 2,646 B | 1,731 B |
-| S, 15 px | 3,170 B | 2,107 B |
-| B, 15 px bold | 3,250 B | 2,080 B |
-| M, 23 px, no lowercase | 3,471 B | 2,191 B |
-| L, 31 px (and 6,514 B in the region, now 4,323 B) | 665 B | 0 B |
+| XS, 12 px | 2,646 B | 1,499 B |
+| S, 15 px | 3,170 B | 1,831 B |
+| B, 15 px bold | 3,250 B | 1,813 B |
+| M, 23 px, no lowercase | 3,471 B | 0 B (2,180 B in the region) |
+| L, 31 px | 665 B (6,514 B in the region) | 0 B (4,315 B in the region) |
 | The chances | | 285 B |
 
-**Leaving out letters that no text uses** gives little and is not safe: names of samples, presets, kits and SD Card files
-reach every face, with any character. The 14 marks that no fixed text has are 804 B in XS, S and B, the 19 that M would
-not need 548 B; a preset called "a&b" would show "a?b". `DROPPED` in `gen_font.py` does it, if wanted. 8 greys instead
-of 16 would be 1,408 B, with slightly different edges.
+Not done: 8 greys instead of 16 (1.4 KB with all faces in the image), as the edges would look slightly different;
+Terminus, 1 bit a pixel, for all faces (5.4 KB), another look.
 
 ## What it saves
 
@@ -115,8 +123,11 @@ Exact, against `main` (`8abaf54`), release images (`main` is 582,100 B and 670,7
 | Casing where a text is used | -48 B | -44 B |
 | The texts said most first | -148 B | -144 B |
 | "cc 0" to "cc 119" spelled in code | -380 B | -388 B |
-| The letters | -4,676 B | -4,680 B |
-| **All** | **-18,788 B** | **-18,668 B** |
+| The letters: their pixels by their neighbours', small tables | -4,676 B | -4,680 B |
+| The letters: the second biggest face in the resource region | -2,192 B | -2,188 B |
+| Longer pieces in the texts' codes, a search for the pieces | -756 B | -816 B |
+| The letters: without 13 symbols | -772 B | -792 B |
+| **All** | **-22,508 B** | **-22,464 B** |
 
 Inside the first three, measured one at a time while building it (Standard, before the rebase onto this `main`, so
 the sum is 116 B off):
@@ -133,7 +144,8 @@ the sum is 116 B off):
 
 ## What was tried
 
-Casing, all in the final format (text and dictionary):
+These were measured with the format of checkpoint 2, whose dictionary was a table of each piece's two halves; its sizes
+are of text and dictionary. Casing:
 
 | Way | Size | |
 | --- | ---: | --- |
@@ -151,7 +163,7 @@ The format, on the texts of this branch:
 
 | Way | Size | |
 | --- | ---: | --- |
-| **2-bit digits, two codes** | **11,537 B** | **chosen** |
+| **2-bit digits, two codes** | **11,537 B** | **chosen**, with a third code later |
 | 1-bit digits | 11,481 B | 56 B less, but 71,244 places: no longer 2 bytes for one |
 | 3-bit digits | 11,902 B | |
 | 4-bit digits | 12,421 B | |
@@ -159,6 +171,19 @@ The format, on the texts of this branch:
 | Three codes | 35 B less text | its third table costs more than that |
 | Pieces kept from 14 bits saved, or from 24 (18 chosen) | 11,608 B, 11,637 B | |
 | No shared endings | 12,040 B | |
+
+The dictionary (text and dictionary, by a model, and the image where it was built):
+
+| Way | Model | Image |
+| --- | ---: | ---: |
+| A table of halves, 20 bits a piece | 11,537 B | |
+| Halves sorted, a base for each block | 11,210 B | |
+| Longer pieces in the texts' own codes, a third code | 10,785 B | -1,008 B |
+| **+ the pieces searched for (40,000 changes, 20 s)** | **10,559 B** | **-1,228 B** |
+| 20,000 changes, 10 s: **chosen** | about 10,610 B | 72 B more |
+| 80,000 changes, 40 s; five minutes | 10,523 B; 10,392 B | |
+| One code; two; four to seven, before their code | 11,187 B; 10,640 B; 10,425 to 10,618 B | |
+| 1-bit digits; 3-bit digits | 10,432 B; 10,727 B | |
 
 Left out:
 
@@ -169,40 +194,60 @@ Left out:
 - **Texts in the resource region**, as the help cards' were for a while: 1,664 B are free in it on Standard, 560 B on SD
   Card. A build without the region would have no texts.
 - **Arithmetic coding**: 128 B at most with these pieces (the text is 8,984 B, its entropy 8,856 B), before its code.
-- **A general compressor** (zlib 10,484 B, xz 9,791 B for all in one block): a text could not be read alone, and all of
-  it unpacked is 25 KB of RAM.
+- **A general compressor** (xz 8,887 B, upkr 9,025 B, a paq-like model 7,686 B for all in one block, where the pieces
+  take 9,751 B): a text could not be read alone, and all of it unpacked is 29 KB of RAM.
 - **One-letter texts and symbols** in the pool: 36 to 52 B each way, for code that is harder to read.
 - **Longer words with it.** The wording is a change of its own.
 
 ## What it costs
 
-- **Time to draw.** Measured on an FM-1 with a timer around the UI's frame, the same tour twice: a frame while pages are
-  changed takes 2.7 ms instead of 2.1 to 2.4, while a list is scrolled 7.7 instead of 7.1, while a knob turns 2.5 instead
-  of 2.0 to 2.1.
-- **Time for the sound.** None. The audio unpacks nothing: a count inside `app_render()` stayed at 0 through all 207 scenarios. (It did at first: `menv_target_ok()`, which a mod envelope or an
-  LFO on a knob asks at each block, read a name's first letter to see "-". It compares the place now, `NM_IS_NONE()`.)
+- **Time to draw.** About none. Measured on an FM-1 with a timer around the UI's frame, the same tour on each version,
+  milliseconds a frame:
+
+  | | `main`, twice | Texts packed (checkpoint 2) | + letters, dictionary (checkpoint 4) |
+  | --- | ---: | ---: | ---: |
+  | Going through the pages | 2.1, 2.4 | 2.7 | 2.4 |
+  | Scrolling a list | 7.1, 7.1 | 7.7 | 6.3 |
+  | Turning a knob | 2.0, 2.1 | 2.5 | 2.2 |
+  | Playing | 9.6, 9.6 | 10.2 | 10.1 |
+
+  A text takes longer to unpack; letters above the strip being drawn, no longer decoded, make up for it. The simulator
+  retires 4 to 9 % more instructions.
+- **Time for the sound.** The audio unpacks nothing: a count inside `app_render()` stayed at 0 through all 207
+  scenarios. (It did at first: `menv_target_ok()`, which a mod envelope or an LFO on a knob asks at each block, read a
+  name's first letter to see "-". It compares the place now, `NM_IS_NONE()`.) The CPU's 0.3 points more on an FM-1 (How
+  it was checked, below) are not explained; perhaps the code lies elsewhere in the flash's cache.
 - **Stack.** The main stack's deepest use on an FM-1 grew by 208 B; 9,484 B are never used.
-- **RAM.** None: 16 B more are free (24 B on SD Card).
+- **RAM.** 16 B less are free on Standard, 24 B more on SD Card.
 - **A rule to know**: `txt()` before reading a letter (above).
 
 ## How it was checked
 
-- 456 screenshots of all scenarios and both layout sweeps, and 52 page shots in both type sizes: identical to `main`'s.
+The last version (checkpoint 5) against `main`:
+
+- 456 screenshots of all scenarios and both layout sweeps: identical but for one, `res/jacquard_missing`, the picture of
+  a missing resource region (its knob values are drawn from B enlarged there). 52 page shots in both type sizes:
+  identical.
 - 11,441 lines of the screen reader in a long scripted run: identical. The words' id is the same.
 - `tests/run_tests.sh`, `tests/card/run.sh`; both simulators under AddressSanitizer.
-- Each commit builds and passes the same comparisons.
-- An independent review: every packed text followed through the compiler's own intermediate code to each place that
-  reads it, in both simulators, four FM-1 builds and the browser's (four planted mistakes were all found); each text
-  unpacked at every limit into a buffer of just that size; 400,000 `nm_at()` in random order; every text of `app/`
-  compared with `main`'s. Nothing found that this brings in.
+- The 120 controllers' names, read and drawn: identical.
 - An FM-1, both versions with the same songs and tests: six screens the same to the pixel, every page and list opened,
-  no dropout, guard trip or crash. The CPU in eight songs, light to very dense: within 0.5 points (82.9 % at the densest,
-  82.8 % before), or less. In a sweep of 13 engines: +0.2 points on average, +0.5 at most.
+  no dropout, guard trip or crash. The CPU in eight songs, light to very dense: +0.3 points on average, +0.5 at most
+  (82.8 % at the densest, both). In a sweep of 13 engines: +0.3 on average, +0.6 at most.
+
+An independent review of checkpoint 2: every packed text followed through the compiler's own intermediate code to each
+place that reads it, in both simulators, four FM-1 builds and the browser's (four planted mistakes were all found); each
+text unpacked at every limit into a buffer of just that size; 400,000 `nm_at()` in random order; every text of `app/`
+compared with `main`'s. Nothing found that this brings in. A second one, of all that
+came after it: every text again at every limit (404,000 comparisons in each build), the characters 1 to 255 in all faces
+with the old and the new decoder at many places and strips, the packer under five versions of Python. It found that the
+knob values stood 4 to 5 pixels too high in large type while the resource region is missing: corrected since, after the
+FM-1's run; with the region the drawing is the same as in that run.
 
 ## Checkpoints
 
-Each is a branch of `gabrii/fm1-loom-control` on `main` (`8abaf54`), built, compared and run on an FM-1, to pick up and
-push further on its own. Sizes are those of the release images.
+Each is a branch of `gabrii/fm1-loom-control` on `main` (`8abaf54`), built and compared, to pick up and push further on
+its own. 1, 2, 3 and 5 had the full run on an FM-1. Sizes are those of the release images.
 
 | Branch | What it adds | Standard | SD Card |
 | --- | --- | ---: | ---: |
@@ -210,7 +255,10 @@ push further on its own. Sizes are those of the release images.
 | `pack-names-1-casing-marks` | the pool, the text functions, the texts in the code; capitals marked in the texts | 568,832 B | 657,636 B |
 | `pack-names-2-casing-at-use` | signed places, casing chosen where a text is used, the most said texts first | 568,368 B | 657,100 B |
 | `pack-names-3-letters` | the controllers' names spelled in code; the fonts' letters in a denser format | 563,312 B | 652,032 B |
-| `fonts-packed` | the fonts alone, without any packed text: -4.6 KB | 577,496 B | 666,100 B |
+| `pack-names-4-dictionary` | longer pieces in the texts' codes; the second biggest face in the resource region | 560,364 B | 649,028 B |
+| `pack-names-5-fewer-symbols` | 13 symbols left out of the small faces; what the pull request has | 559,592 B | 648,236 B |
+| `fonts-packed` | on `main`, without any packed text: the letters' pixels and tables | 577,496 B | 666,100 B |
+| `fonts-packed-2-region` | the same, + the second biggest face in the resource region | 575,292 B | 663,904 B |
 
 Built or modelled, and without a branch as they were not worth one: a text's first letter a capital by its place
 (built, -12 B), and what is under "Left out" above (modelled).
@@ -229,10 +277,10 @@ Worth a hard look:
 4. The browser's build: compiled with a stand-in for zig, and its addresses tried in the simulator, but not run. There
    `TXT(0)` is not NULL (its addresses start at 2^31): keep a missing name as `NM_NONE` or a NULL text, as now.
 
-Where more could be, none of it measured yet:
+Where more could be:
 
-- The dictionary is 2,530 B, 10 bits a number. Halves could be written relative to their piece.
 - `gen_cards.py` splits texts between `S_` strings and `T()`. One way for both would be simpler; `T()` cannot hold
   punctuation.
 - A check at build time for `s[0]` on a `const char *` that may be packed (a type of its own for packed texts would do
   it, and touch every text function).
+- The longer search (above), for releases alone: about 70 B, and a release that differs from the build that was tested.
