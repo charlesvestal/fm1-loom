@@ -39,27 +39,27 @@ static bass303_fixed_t bass303_k;     /* the coefficients every instance shares 
 
 /* ---- parameters ------------------------------------------------------------------------ */
 
-typedef struct { const char *name; uint8_t max, def; } x0x_param_t;   /* (X0X's x0x_param.h, its names left out) */
+typedef struct { uint8_t max, def; } x0x_param_t;   /* (X0X's x0x_param.h, its names left out) */
 
 /* defaults are schwung-303's (every knob at 0.5, Devilfish values stock), except Volume,
  * lowered from 0.8 so the nominal peak is ~0.5 */
 static const x0x_param_t params[BASS303_NPARAMS] = {
-    { "Cutoff", 127, 64 },        /* 314 .. 2394 Hz, exponential */
-    { "Reso", 127, 64 },          /* 0 .. 100 % */
-    { "EnvMod", 127, 64 },        /* 0 .. 100 % */
-    { "Decay", 127, 64 },         /* 200 .. 2000 ms, exponential (stock 303 range) */
-    { "Accent", 127, 64 },        /* 0 .. 100 % */
-    { "Wave", 1, 0 },
-    { "Tune", 127, 64 },          /* A4 = 440 + (pot - 64) * 0.625 Hz: 400 .. 479.4 */
-    { "Volume", 127, 96 },        /* -60 .. 0 dB; 96 = -14.6 dB: peaks ~0.5 (schwung-303: 102) */
-    { "Drive", 127, 0 },          /* 0 = bypass */
-    { "DrvTyp", 2, 1 },
-    { "Slide", 127, 21 },         /* 2 .. 360 ms (Devilfish); 21 = 61 ms, stock is 60 */
-    { "AccDec", 127, 7 },         /* 30 .. 3000 ms (Devilfish); 7 = 194 ms, stock is 200 */
-    { "SoftAtk", 127, 32 },       /* 0.3 .. 3000 ms, exponential (Devilfish); 32 = 3.2 ms, stock is 3 */
-    { "AmpDec", 127, 51 },        /* 30 .. 3000 ms (Devilfish); 51 = 1223 ms, stock is 1230 */
-    { "FbHpf", 127, 86 },         /* 350 .. 100 Hz, exponential (Devilfish); 86 = 150 Hz, stock */
-    { "Shaper", 127, 27 },        /* 25 .. 80 dB (Devilfish); 27 = 36.7 dB, stock is 36.9 */
+    { 127, 64 },    /* Cutoff: 314 .. 2394 Hz, exponential */
+    { 127, 64 },    /* Reso: 0 .. 100 % */
+    { 127, 64 },    /* EnvMod: 0 .. 100 % */
+    { 127, 64 },    /* Decay: 200 .. 2000 ms, exponential (stock 303 range) */
+    { 127, 64 },    /* Accent: 0 .. 100 % */
+    { 1, 0 },       /* Wave */
+    { 127, 64 },    /* Tune: A4 = 440 + (pot - 64) * 0.625 Hz: 400 .. 479.4 */
+    { 127, 96 },    /* Volume: -60 .. 0 dB; 96 = -14.6 dB: peaks ~0.5 (schwung-303: 102) */
+    { 127, 0 },     /* Drive: 0 = bypass */
+    { 2, 1 },       /* DrvTyp */
+    { 127, 21 },    /* Slide: 2 .. 360 ms (Devilfish); 21 = 61 ms, stock is 60 */
+    { 127, 7 },     /* AccDec: 30 .. 3000 ms (Devilfish); 7 = 194 ms, stock is 200 */
+    { 127, 32 },    /* SoftAtk: 0.3 .. 3000 ms, exponential (Devilfish); 32 = 3.2 ms, stock is 3 */
+    { 127, 51 },    /* AmpDec: 30 .. 3000 ms (Devilfish); 51 = 1223 ms, stock is 1230 */
+    { 127, 86 },    /* FbHpf: 350 .. 100 Hz, exponential (Devilfish); 86 = 150 Hz, stock */
+    { 127, 27 },    /* Shaper: 25 .. 80 dB (Devilfish); 27 = 36.7 dB, stock is 36.9 */
 };
 
 int bass303_max(int i) { return (i >= 0 && i < BASS303_NPARAMS) ? params[i].max : 0; }
