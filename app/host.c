@@ -1315,7 +1315,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         page_knobs(k);
         ui.page = keep;
         host_fails += expect_val(what, atoi(k[2].val[0] == '+' ? k[2].val + 1 : k[2].val), a);
-    } else if (!strcmp(what, "dlen")) {             /* expect dlen T SOUND N: sound's own length on the playing pattern, 0 PAT */
+    } else if (!strcmp(what, "dlen")) {             /* expect dlen T SOUND N: sound's own length on the playing pattern, 0 "pattern" */
         host_fails += expect_val(what, drum_len(pats.lane, atoi(a) - 1, cur_pat(atoi(a) - 1), atoi(b) - 1), c);
     } else if (!strcmp(what, "nsteps")) {           /* expect nsteps T N: the steps with notes on track T's playing pattern */
         tpat_t *tp = pat_of(atoi(a), 0);
@@ -1673,7 +1673,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *   track N                      track N picked as ALGORITHM picks it (1..13 as knob's; 14 the MOD track)
  *   modpat PAT LEN [SCALE]       a MOD pattern's length (1..64 steps) and scale (sixteenths a step: 1 2 3 4 5 6 8 16)
  *   modlane PAT TARGET PARAM glide|step   a lane on MOD pattern PAT: TARGET a track as knob's (1..12: T1-T8, COND,
- *                                THROW, FX I, FX II) with PARAM as knob's, or mst with a master value (mst's names)
+ *                                THROW, FX 1, FX 2) with PARAM as knob's, or mst with a master value (mst's names)
  *   modval PAT TARGET PARAM S V [S V ...]   the lane's values: step S (1..64) at V (as knob's or mst's values; - none)
  *   song S:R [S:R ...]           the song: scene S (1-based) for R bars (16 sixteenths each)
  *   songloop 0|1

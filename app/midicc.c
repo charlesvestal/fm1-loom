@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* LOOM-8's MIDI CC map: a CC on a track's channel (its own, 1-8, unless set: engine_ch_tracks), 9 / 10 (FX I / II)
+/* LOOM-8's MIDI CC map: a CC on a track's channel (its own, 1-8, unless set: engine_ch_tracks), 9 / 10 (FX 1 / 2)
  * or 11 (the master) while no track is set to them, or any other channel (the instrument track selected, inst_trk;
  * none with Setup's OTHER CHANNELS on ignore)
  * sets a parameter as its knob would, scaled onto the parameter's range (CC 113-116 on any channel: KNOB 1-4 of the
@@ -11,7 +11,7 @@
 
 #define CC_NONE 0xFFu                         /* (the map's "nothing here") */
 #define CC_MUTE 0xFEu                         /* the track's mute, not a parameter */
-#define CC_KSEND1 0xFDu                       /* a kit: every sound's send I / II by an offset */
+#define CC_KSEND1 0xFDu                       /* a kit: every sound's send 1 / 2 by an offset */
 #define CC_KSEND2 0xFCu
 #define CC_S2MIX 0xFBu                        /* insert 2's mix (TP_S2MIX: past a byte, and past TP_DRUM0) */
 /* tracks 1-8: the CC, what it sets on a synth, on a kit */
@@ -25,8 +25,8 @@ static const struct { uint8_t cc, syn, kit; } CC_TRK[] = {
 #define CC_KMUTE 16
 #define CC_KPAN 80
 #define CC_KLEVEL 102
-/* FX I / II: the return level (7, and 19: the slot's mix), the three knobs (its slot 1's), low-pass / high-pass; fx1:
- * FX I only (93, its feed into FX II) */
+/* FX 1 / 2: the return level (7, and 19: the slot's mix), the three knobs (its slot 1's), low-pass / high-pass; fx1:
+ * FX 1 only (93, its feed into FX 2) */
 static const struct { uint8_t cc; uint16_t par; uint8_t fx1; } CC_FX[] = {
     {7, TP_CMIX, 0}, {16, TP_CAMT, 0}, {17, TP_CTONE, 0}, {18, TP_S1K3, 0}, {19, TP_CMIX, 0}, {74, TP_CUT, 0},
     {75, TP_FENV, 0}, {93, TP_SEND2, 1}};
@@ -238,7 +238,7 @@ static void cc_in(uint32_t pkt)
 {
     int st = (int)(pkt >> 8 & 0xFFu), ch = st & 15, ty = st & 0xF0, d1 = (int)(pkt >> 16 & 0x7Fu),
         v = (int)(pkt >> 24 & 0x7Fu);
-    int m = engine_ch_tracks(ch);              /* (0: FX I's, FX II's or the master's) */
+    int m = engine_ch_tracks(ch);              /* (0: FX 1's, FX 2's or the master's) */
     if (ty == 0xC0) {                         /* Program Change: on the master's channel, the scene */
         if (!m && ch == CH_MASTER)
             cc_scene(d1);

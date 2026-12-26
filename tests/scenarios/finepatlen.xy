@@ -49,7 +49,7 @@ expect plen1 256
 spin K2 -1
 expect plen1 255
 release HOME
-# The MOD pattern's PAT LEN uses the same gesture; the instrument's length stays put.
+# The MOD pattern's PATTERN LEN uses the same gesture; the instrument's length stays put.
 spin ALGO 11
 expect page Lanes
 spin K1 1

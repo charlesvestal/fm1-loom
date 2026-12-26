@@ -11,9 +11,9 @@
  * (nothing is written if it would not fit: "MEMORY FULL") and once to write; an object whose bytes
  * did not change is not written again.
  *
- * Aux tracks keep their settings in the same par[] as the instruments: FX I / II: a track's slot 1 (synth.h
+ * Aux tracks keep their settings in the same par[] as the instruments: FX 1 / 2: a track's slot 1 (synth.h
  * TP_SLOT[0]: TP_CTYPE the effect, TP_CAMT, TP_CTONE, TP_S1K3 its knobs, TP_CMIX the return, TP_S1X1..X4 its
- * extras: since format 29), TP_FENV its high-pass, TP_CUT its low-pass, TP_SEND2 of FX I its feed into FX II; BRAIN:
+ * extras: since format 29), TP_FENV its high-pass, TP_CUT its low-pass, TP_SEND2 of FX 1 its feed into FX 2; BRAIN:
  * TP_E1..E4 mode, key, scale, degree; PUNCH: TP_E1 latch.
  * Part of the unity build, after app.h and engine.h. */
 #include <stddef.h>
@@ -383,9 +383,9 @@ static void aux_defaults(void)
     set_name(&proj.trk[AUX_PUNCH], "throws");
     set_name(&proj.trk[AUX_FX1], "delay");
     set_name(&proj.trk[AUX_FX2], "reverb");
-    /* the notebook's default project: FX I a delay at its defaults (1/8, ~4 repeats, 4 kHz, the bounce full), FX II
+    /* the notebook's default project: FX 1 a delay at its defaults (1/8, ~4 repeats, 4 kHz, the bounce full), FX 2
      * the lush S reverb (size 64, decay 64, a little darker, damp 48: the user's choice 2026-11-27; lush until then),
-     * returns at unity; the FX I track's second send feeds its return into FX II */
+     * returns at unity; the FX 1 track's second send feeds its return into FX 2 */
     for (k = AUX_FX1; k <= AUX_FX2; k++) {
         uint8_t *p = proj.trk[k].par;
         static const uint8_t LUSH[SL_N] = {EF_REVERB, 64, 64, 56, 100, RV_LUSH_S, 48, 0, 0};

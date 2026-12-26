@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* LOOM-8 effects: the two send-effect tracks (FX I, FX II: each a slot of the one effects list, dsp/efx.h) and the
+/* LOOM-8 effects: the two send-effect tracks (FX 1, FX 2: each a slot of the one effects list, dsp/efx.h) and the
  * master section (3-band EQ, its effect slot, compressor, limiter, group levels).
  *
  * All run in the audio interrupt (the sends' delay, reverb and chorus on the second core, a block late). Float,

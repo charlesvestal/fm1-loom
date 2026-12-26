@@ -100,7 +100,7 @@ knob 7 brain no
 knob 7 level 75
 knob 7 send1 40
 knob 7 send2 30
-# FX I a dotted-eighth echo, its repeats open; FX II "studio M", lifted a little on top
+# FX 1 a dotted-eighth echo, its repeats open; FX 2 "studio M", lifted a little on top
 knob 11 engine delay
 knob 11 e1 85
 knob 11 e3 64
