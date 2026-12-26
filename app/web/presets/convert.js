@@ -256,6 +256,7 @@ export function fitVolume(vol, low, peakDb) {
 export async function bootEmu(wasm) {
   let mem;
   const wasi = new Proxy({ clock_time_get: (id, p, out) => { new DataView(mem.buffer).setBigUint64(out, 0n, true); return 0; },
+    fd_prestat_get: () => 8,   // (no folders: WASI's EBADF)
     fd_write: (fd, iov, n, out) => { new DataView(mem.buffer).setUint32(out, 0, true); return 0; } },
     { get: (t, k) => (k in t ? t[k] : () => 0) });
   const { instance } = await WebAssembly.instantiate(wasm, { wasi_snapshot_preview1: wasi, env: new Proxy({}, { get: () => () => 0 }) });
