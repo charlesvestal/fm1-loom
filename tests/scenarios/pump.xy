@@ -1,4 +1,4 @@
-# the master's PUMP: the Master out page's knobs (perc, mel, comp, pump) and its list (pump by, release, accent,
+# the master's PUMP: the Master Out page's knobs (perc, mel, comp, pump) and its list (pump by, release, accent,
 # level); a kick ducks the mix, a muted kick too (a silent kick can drive it), the depth at 0 nothing
 wait 300
 hits 1 1 1 x...x...x...x...

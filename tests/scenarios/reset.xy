@@ -7,7 +7,7 @@ listen
 # the master filter: the melodic group's to a low-pass, then HOME + KNOB 2: off
 tap GLO
 turn SELECT 5
-expect page Master_filter
+expect page Master_Filter
 spin K2 -20
 expect mst.melf 44
 press HOME
@@ -19,16 +19,16 @@ shot reset_said.png
 release HOME
 expect mst.melf 64
 said melodic
-expect page Master_filter
+expect page Master_Filter
 # the resonance: 0
 spin K4 50
 press HOME
 spin K4 -3
 release HOME
 expect mst.fres 0
-# Master out's comp: a new project's 30
+# Master Out's comp: a new project's 30
 turn SELECT 1
-expect page Master_out
+expect page Master_Out
 spin K3 20
 expect mst.comp 50
 press HOME
@@ -86,7 +86,7 @@ expect tempo 123
 tap GLO
 tap GLO
 turn SELECT 5
-expect page Master_filter
+expect page Master_Filter
 mst dfilt 65
 spin K1 -1
 expect mst.dfilt 64

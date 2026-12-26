@@ -4711,7 +4711,7 @@ static void presets(int32_t e)
                                                   * its groups, the next at its defaults */
         slot_effect(ui.page, 0, d);
         break;
-    case P_FILTER: case P_KITF:                  /* the filter type (a kit: the key's; Kit filter: the bus on / off) */
+    case P_FILTER: case P_KITF:                  /* the filter type (a kit: the key's; Kit Filter: the bus on / off) */
         if (!is_aux(trk)) {
             const uint8_t *par = proj.trk[trk].par;
             int q = ftype_param(trk, ui.page), n = tp_info_par(q, par)->hi + 1;

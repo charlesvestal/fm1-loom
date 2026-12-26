@@ -20,7 +20,7 @@ shot bt_glo_list.png
 # SEL: the audio devices, looked for while the list is up
 tap SEL
 wait 300
-said Audio devices list. looking for devices...
+said Audio Devices list. looking for devices...
 wait 600
 said choose one and press SEL. Speaker new
 shot bt_audio_list.png
@@ -114,7 +114,7 @@ wait 100
 said MIDI DEVICE choose
 tap SEL
 wait 200
-said MIDI devices list. looking for MIDI devices...
+said MIDI Devices list. looking for MIDI devices...
 wait 700
 said choose one and press SEL. BLE MIDI found
 shot bt_dev_list.png

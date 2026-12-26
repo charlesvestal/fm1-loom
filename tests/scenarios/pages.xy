@@ -156,11 +156,11 @@ shot master_color_sampler.png
 turn PRESET -8
 expect mst.color 0
 turn SELECT 1
-expect page Master_filter
+expect page Master_Filter
 wait 40
 shot master_filter.png
 turn SELECT 1
-expect page Master_out
+expect page Master_Out
 wait 40
 shot master3.png
 turn SELECT 1

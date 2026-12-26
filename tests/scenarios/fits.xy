@@ -29,7 +29,7 @@ knob 3 engine acid
 param 3 m1tgt 23
 tap ENV
 turn SELECT 2
-expect page Mod_env_1
+expect page Mod_Env_1
 tap SEL
 wait 50
 expect rowval TARGET out_low_cut
@@ -39,7 +39,7 @@ param 3 o2wave 0
 param 3 m1tgt 11
 tap ENV
 turn SELECT 3
-expect page Mod_env_1
+expect page Mod_Env_1
 tap SEL
 wait 50
 expect rowval TARGET shape

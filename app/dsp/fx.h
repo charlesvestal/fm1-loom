@@ -92,7 +92,7 @@ enum { MS_EQ_LO, MS_EQ_MID, MS_EQ_HI, MS_CLIP, MS_CTYPE, MS_CAMT, MS_CTONE, MS_C
 #define MS_NMS29 16                   /* (format 29's values: up to MS_LEVEL) */
 #define MS_NMS30 21                   /* (format 30's: up to the slot's extras) */
 typedef struct master master_t;
-/* the master filter (the page Master filter, format 31; three since 33): DJ filters on the drums (MS_DFILT: every
+/* the master filter (the page Master Filter, format 31; three since 33): DJ filters on the drums (MS_DFILT: every
  * kit's pair and its two sends, before they meet the rest: master_group_filter, the engine's), on the melodic group
  * (MS_MELF: the synth tracks' sum and their share of the sends, before the kits add theirs and before the FX returns
  * join it: master_group_filter) and on the whole mix (MS_MFILT: after the returns, the compressor and the pump, before

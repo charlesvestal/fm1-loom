@@ -333,10 +333,10 @@ wait 20
 expect ccst 177
 expect ccd1 95
 tap GLO
-# the master's pump amount (Master out: GLO's seventh page, KNOB 4; MS_LEVEL itself is the SEL list's LEVEL row,
+# the master's pump amount (Master Out: GLO's seventh page, KNOB 4; MS_LEVEL itself is the SEL list's LEVEL row,
 # not a knob there) on channel 11
 turn SELECT 6
-expect page Master_out
+expect page Master_Out
 ccreset
 turn K4 1
 wait 20
@@ -354,13 +354,13 @@ expect ccst 186
 expect ccd1 7
 # tap HOME closes the list (SEL on a PICK row doesn't: list_sel's A_LEVEL is a no-op)
 tap HOME
-expect page Master_out
+expect page Master_Out
 # CC OUT off (SETTINGS > MIDI in GLO's SEL list): nothing sent; GLO closes the list
 tap SEL
 row CC OUT
 turn ALGO -1
 tap GLO
-expect page Master_out
+expect page Master_Out
 ccreset
 turn K4 1
 wait 20

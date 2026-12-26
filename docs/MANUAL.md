@@ -463,10 +463,10 @@ Press **ENV** and turn **SELECT** to go through the pages.
 
 | Page | What it does |
 | --- | --- |
-| Amp env | Attack, decay, sustain and release of the volume |
+| Amp Env | Attack, decay, sustain and release of the volume |
 | Filter | Cutoff, resonance, how far the envelope moves the cutoff, and key tracking. Turn **PRESETS** to choose the type |
-| Filter env | The filter's own attack, decay, sustain and release |
-| Mod env 1, Mod env 2 | Two more envelopes, each for any knob you like |
+| Filter Env | The filter's own attack, decay, sustain and release |
+| Mod Env 1, Mod Env 2 | Two more envelopes, each for any knob you like |
 
 The filter types are lp24, ladder, lp12, hp12, bp12 and off.
 
@@ -621,10 +621,10 @@ Press **EDIT**, then press the sound's black key. The knobs change that sound. T
 | **EDIT** | Engine | The sound's own knobs, such as pitch, length and punch. Some sounds have a second page |
 | | Sound | MODEL, a little RANDOM on every hit, pan and volume |
 | | Sends | How much goes to FX I and FX II |
-| **ENV** | Amp env | Attack, hold, decay and delay. Delay plays the sound late, for a lazy snare |
+| **ENV** | Amp Env | Attack, hold, decay and delay. Delay plays the sound late, for a lazy snare |
 | | Filter | The sound's own filter. Turn **PRESETS** to switch it on |
-| | Filter env | Sweeps that filter on every hit |
-| | Kit filter | Low cut, compression, drive and high cut for the whole kit |
+| | Filter Env | Sweeps that filter on every hit |
+| | Kit Filter | Low cut, compression, drive and high cut for the whole kit |
 
 On **EDIT**'s **SEL** list, PLAY MODE decides what happens when you let go or play another sound. Give two sounds the same choke group and each one cuts the other off, as the two hats do. COPY SOUND and PASTE SOUND copy one drum to another key.
 
@@ -795,7 +795,7 @@ Every effect in LOOM-8 comes from one list, and you can use it in four places.
 ```flow
 A track     engine > filter > Insert 1 > Insert 2 > the mix
 Its sends   FX I and FX II > the mix
-The mix     Master EQ > Master FX > compressor > pump > Master filter > limiter
+The mix     Master EQ > Master FX > compressor > pump > Master Filter > limiter
 ```
 
 | Place | How to get there | What it's for |
@@ -1216,15 +1216,15 @@ Turn **SELECT** past Mix for these pages:
 | FX I, FX II | [The two shared effects](#effects) |
 | Master EQ | Low, mid, high and drive. Drive makes the mix louder and denser |
 | Master FX | One effect on the whole mix |
-| Master filter | A DJ filter for the drums, one for the other tracks, one for the mix, and their resonance |
-| Master out | The level of the drums, the level of the other tracks, the compressor and the pump |
+| Master Filter | A DJ filter for the drums, one for the other tracks, one for the mix, and their resonance |
+| Master Out | The level of the drums, the level of the other tracks, the compressor and the pump |
 | LFO | [An LFO shared by several tracks](#the-shared-lfo) |
 
 Turn a master filter to the left to take away the highs, or to the right to take away the lows. In the middle it's off.
 
 ### Pump
 
-Pump ducks the music each time the kick plays, and lets it swell back. Turn **KNOB 4** on Master out. The drums stay at full level when a kit drives it.
+Pump ducks the music each time the kick plays, and lets it swell back. Turn **KNOB 4** on Master Out. The drums stay at full level when a kit drives it.
 
 On the **SEL** list, PUMP SOURCE chooses what drives it, and RELEASE how quickly the music comes back. It still works if the kick is muted, so you can pump to a kick nobody hears.
 
@@ -1462,8 +1462,8 @@ The backup page saves projects 1 to 3, your presets and your kits. Projects 4 to
 | mute a track in this scene | Press **HOME** and press its black key. <!-- hint: press HOME; black 1 --> |
 | mute a track from anywhere | Hold **GLO** and press its black key. <!-- hint: hold GLO; black 1 --> |
 | solo a track | Hold **GLO** and **HOME**, and press its black key. <!-- hint: hold GLO, HOME; black 1 --> |
-| make the mix pump | Press **GLO**, turn **SELECT** to Master out and turn **KNOB 4**. <!-- hint: press GLO; turn SELECT, KNOB 4 --> |
-| filter the whole mix | Press **GLO**, turn **SELECT** to Master filter and turn **KNOB 3**. <!-- hint: press GLO; turn SELECT, KNOB 3 --> |
+| make the mix pump | Press **GLO**, turn **SELECT** to Master Out and turn **KNOB 4**. <!-- hint: press GLO; turn SELECT, KNOB 4 --> |
+| filter the whole mix | Press **GLO**, turn **SELECT** to Master Filter and turn **KNOB 3**. <!-- hint: press GLO; turn SELECT, KNOB 3 --> |
 | save | Press **SAVE**. <!-- hint: press SAVE --> |
 | keep a sound | On a sound page, hold **SAVE** and press a white key. <!-- hint: hold SAVE; white 1 --> |
 | load a project | Press **GLO**, press **SEL** and choose PROJECTS. <!-- hint: press GLO, SEL --> |
@@ -1496,17 +1496,17 @@ Turn **SELECT** to go from one page to the next, in this order.
 | | Routing | black keys choose which tracks follow |
 | | Follow | the track the chords come from |
 | **EDIT**, THROW | Throws | latch, drum filter, melodic filter, mix filter |
-| **ENV** | Amp env | attack, decay, sustain, release |
+| **ENV** | Amp Env | attack, decay, sustain, release |
 | | Filter | cutoff, resonance, envelope, key tracking |
-| | Filter env | attack, decay, sustain, release |
-| | Mod env 1, Mod env 2 | attack, decay, release, amount |
+| | Filter Env | attack, decay, sustain, release |
+| | Mod Env 1, Mod Env 2 | attack, decay, release, amount |
 | **ENV**, acid | Envelope | attack, decay, accent decay, length |
 | | Filter | cutoff, resonance, env mod, low cut |
-| | Mod env 1, Mod env 2 | attack, decay, release, amount |
-| **ENV**, kit | Amp env | attack, hold, decay, delay |
+| | Mod Env 1, Mod Env 2 | attack, decay, release, amount |
+| **ENV**, kit | Amp Env | attack, hold, decay, delay |
 | | Filter | cutoff, resonance, envelope, drive |
-| | Filter env | attack, decay, envelope |
-| | Kit filter | low cut, compression, drive, high cut |
+| | Filter Env | attack, decay, envelope |
+| | Kit Filter | low cut, compression, drive, high cut |
 | **LFO** | LFO, LFO 2 | type, then the type's own |
 | **FX** | Insert 1, Insert 2 | the effect's three, mix |
 | | Sends | to FX I, to FX II, pan, level |
@@ -1518,8 +1518,8 @@ Turn **SELECT** to go from one page to the next, in this order.
 | | FX I, FX II | the effect's three, return |
 | | Master EQ | low, mid, high, drive |
 | | Master FX | the effect's three, mix |
-| | Master filter | drums, melodic, mix, resonance |
-| | Master out | drums, melodic, compressor, pump |
+| | Master Filter | drums, melodic, mix, resonance |
+| | Master Out | drums, melodic, compressor, pump |
 | | LFO | shape, rate, amount, target |
 | | Voices (LOOM-8 SD) | none |
 
@@ -1600,10 +1600,10 @@ A MIDI track listens only to CC 9. FX I is on channel 9, FX II on channel 10 and
 | 23 | | Master FX: mix |
 | 24, 25 | | Level of the drums, of the melodic tracks |
 | 26, 27, 28 | | Compressor, pump, pump release |
-| 30, 31 | | Master filter: drums, melodic |
-| 74 | Low-pass | Master filter: the mix |
+| 30, 31 | | Master Filter: drums, melodic |
+| 74 | Low-pass | Master Filter: the mix |
 | 75 | High-pass | |
-| 71 | | Master filter: resonance |
+| 71 | | Master Filter: resonance |
 | 93 | Send to FX II (FX I only) | |
 
 CC 113 to 116, on any channel, turn **KNOB 1** to **KNOB 4** of the page on the screen.

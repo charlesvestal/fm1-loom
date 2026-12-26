@@ -200,7 +200,7 @@ def mode_poly():
     run("turn", "SELECT", -1, "wait", 350)
 
 
-GLO = ["Mix", "Master EQ", "Master color", "Master out", "Setup", "Debug"]
+GLO = ["Mix", "Master EQ", "Master color", "Master Out", "Setup", "Debug"]
 
 
 def glo(page):

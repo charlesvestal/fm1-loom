@@ -1,6 +1,6 @@
 # the knobs a MOD lane holds (docs/superpowers/specs/2026-11-26-mod-track-design.md; the user's tries on the FM-1,
 # 2026-11-26): with MOD VIEW on they show the value playing, moving with the glide, the knob's own a tick on the bar
-# (the Master filter page's knob and its curve, T2's Filter page); turned by hand, the knob takes over from the value
+# (the Master Filter page's knob and its curve, T2's Filter page); turned by hand, the knob takes over from the value
 # playing (not from its own: it jumped); the hand's value is what MOD gives back when it lets go ("-", the mute)
 wait 300
 preset 2 acid_line acid
@@ -20,10 +20,10 @@ bars 0.5
 expect modpat 1
 expect mlive.dfilt <53
 expect mlive.dfilt >47
-# Master filter (GLO, SELECT 5 from Mix): KNOB 1 the drums' filter as it plays, its own (64, off) a tick
+# Master Filter (GLO, SELECT 5 from Mix): KNOB 1 the drums' filter as it plays, its own (64, off) a tick
 tap GLO
 turn SELECT 5
-expect page Master_filter
+expect page Master_Filter
 expect knobnum1 <53
 expect knobtick1 65
 wait 100
@@ -61,8 +61,8 @@ wait 50
 tap GLO
 wait 50
 expect modview 1
-# the hand on the Master filter page: KNOB 1 from the value playing, not from its own (64, off)
-expect page Master_filter
+# the hand on the Master Filter page: KNOB 1 from the value playing, not from its own (64, off)
+expect page Master_Filter
 spin K1 -2
 wait 50
 expect mst.dfilt <36

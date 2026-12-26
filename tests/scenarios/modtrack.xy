@@ -103,7 +103,7 @@ wait 100
 expect page Lanes
 tap GLO
 turn SELECT 5
-expect page Master_filter
+expect page Master_Filter
 spin K3 -10
 wait 100
 expect page Lanes
@@ -165,7 +165,7 @@ expect modval 1 mst melf 1 255
 rowval lane 2, master melodic = 
 spin ALGO 1
 said TARGET master mix
-rowval TARGET PAGE = Master filter
+rowval TARGET PAGE = Master Filter
 row TARGET TRACK
 spin ALGO 1
 rowval TARGET TRACK = T1 kit
@@ -176,14 +176,14 @@ row TARGET PAGE
 rowval TARGET PAGE = Master EQ
 spin ALGO 1
 spin ALGO 1
-rowval TARGET PAGE = Master filter
+rowval TARGET PAGE = Master Filter
 row TARGET KNOB
 spin ALGO 1
 spin ALGO 1
 rowval TARGET KNOB = mix
 rowval lane 2, master mix = 
 expect modglide 1 2 0
-# LEARN TARGET: the next knob turned by hand is the lane's new target (GLO's Master filter: the melodic), the Lanes
+# LEARN TARGET: the next knob turned by hand is the lane's new target (GLO's Master Filter: the melodic), the Lanes
 # page back; then the mix again the same way
 row LEARN TARGET
 tap SEL
@@ -191,7 +191,7 @@ wait 100
 expect page Lanes
 tap GLO
 wait 100
-expect page Master_filter
+expect page Master_Filter
 spin K2 -10
 wait 100
 expect page Lanes

@@ -1,4 +1,4 @@
-# the master filter: GLO's Master filter page (between Master FX and Master out), its four knobs (the drums' filter,
+# the master filter: GLO's Master Filter page (between Master FX and Master Out), its four knobs (the drums' filter,
 # the melodic group's, the mix's, their one resonance): left a low-pass, the centre off, right a high-pass; the screen
 # reader's words; saved and loaded with the project; the MIDI CCs on the master's channel 11 (30 the drums', 31 the
 # melodic, 74 the mix's, 71 the resonance)
@@ -13,8 +13,8 @@ tap GLO
 expect page Mix
 turn SELECT 5
 wait 400
-expect page Master_filter
-said Master filter
+expect page Master_Filter
+said Master Filter
 wait 40
 shot master_filter_off.png
 # KNOB 1: the drums' filter a quarter left, a low-pass (48: 5.8 kHz)
@@ -66,11 +66,11 @@ expect mst.fres 127
 # the help card: GLO held on the page
 tap GLO
 turn SELECT 5
-expect page Master_filter
+expect page Master_Filter
 listen
 press GLO
 wait 1000
 shot master_filter_card.png
-said Master filter
+said Master Filter
 release GLO
-expect page Master_filter
+expect page Master_Filter

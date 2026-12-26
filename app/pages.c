@@ -232,10 +232,10 @@ enum { P_ARRANGE, P_SONG, P_STEPS, P_BAR, P_EUC, P_ENGINE, P_PLAY, P_PLAY2, P_SU
        P_VOICES, P_STATUS, P_MOD, P_NOFX, NPAGES };   /* (P_MOD: the MOD track's one page, SEQ's when it is picked; P_NOFX: FX on
                                                  * COND and WEAVE, which take no effects) */
 static const char *const PAGE_NAME[NPAGES] = {"Arrange", "Song", "Steps", "Feel", "Euclid", "Engine", "Notes", "Output", "Sub", "Osc 2", "Mod",
-                                              "Amp env",
-                                              "Filter", "Filter env", "Kit filter", "Mod env 1", "Mod env 2", "Insert 1", "Insert 2", "Sends", "FX I",
+                                              "Amp Env",
+                                              "Filter", "Filter Env", "Kit Filter", "Mod Env 1", "Mod Env 2", "Insert 1", "Insert 2", "Sends", "FX I",
                                               "FX II", "Throws", "LFO", "LFO 2", "Players", "Players 2", "Hold", "Weave", "Mix",
-                                              "Master EQ", "Master FX", "Master filter", "Master out", "LFO", "Setup",
+                                              "Master EQ", "Master FX", "Master Filter", "Master Out", "LFO", "Setup",
                                               "Voices", "Debug", "Lanes", "Effects"};
 static char *s_cat(char *b, const char *s);
 static char *num_s(uint32_t v, char *b);
@@ -594,7 +594,7 @@ static int row_opens(int i);
  * page's knobs (SM_PAGE + the page) under a list's actions. HOME goes up one */
 enum { SM_TOP, SM_PROJECTS, SM_SETTINGS, SM_BT, SM_MIDI, SM_SCREEN, SM_PLAYING, SM_ADVANCED, SM_LFOT, SM_PAGE = 64 };   /* (SM_LFOT: the LFO's targets) */
 static const char *const SM_NAME[SM_LFOT + 1] = {"", "Projects", "Settings", "Bluetooth", "MIDI", "Screen",
-                                                     "Playing", "Advanced", "LFO target"};
+                                                     "Playing", "Advanced", "LFO Target"};
 static int sm_parent(int s) { return s >= SM_BT && s <= SM_ADVANCED ? SM_SETTINGS : SM_TOP; }
 static const char *list_title(void);                /* (below: the list's name, in the header) */
 
@@ -1052,7 +1052,7 @@ static int is_tulle(int t) { return t < NTRK && proj.trk[t].par[TP_ENGINE] == EG
 static int is_lace(int t) { return t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_LACE; }
 static int is_tartan(int t) { return t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_TARTAN; }
 static int is_acid(int t) { return t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_ACID; }   /* (its 303's own envelope:
-                                                                                         * no Filter env page) */
+                                                                                         * no Filter Env page) */
 /* the Slices page (P_SUB on a slice track), there while its SLICES knob is custom (never a lock's or an LFO's: not a
  * lock editor's page either). Its sample (0: none, or too short for two slices: no edits), the points in effect at
  * custom, how many slices and the one selected (from 0) */
@@ -1078,7 +1078,7 @@ static int sl_now(sl_t *v)                           /* 0: no such sample */
     v->k = ui.sl_k < v->n ? ui.sl_k : v->n - 1;
     return 1;
 }
-/* a page's name: a drum track's Play page is its Key page, its Filter env page the key's */
+/* a page's name: a drum track's Play page is its Key page, its Filter Env page the key's */
 static int step_held(void) { return steps_page(ui.page) && ui.held && is_seqt(sel_trk()); }   /* the knobs: the step's */
 static const char *page_name_of(int p, int trk)
 {
@@ -1107,7 +1107,7 @@ static const char *page_name_of(int p, int trk)
     return PAGE_NAME[p % NPAGES];
 }
 /* the filter type the Filter pages' PRESET and their list turn: a drum track's key's own (its Envelope and
- * Filter pages), the kit bus's (Kit env, Kit filter), else the voice filter's */
+ * Filter pages), the kit bus's (Kit env, Kit Filter), else the voice filter's */
 static int ftype_param(int trk, int page)
 {
     if (is_drum(trk) && (page == P_ENV || page == P_FILTER || page == P_ENV2))
@@ -1373,7 +1373,7 @@ static int tp_page_param(int p, int k, int trk)
         {TP_X1, TP_X2, TP_X3, TP_X4}, {-1, -1, -1, -1}, {-1, -1, -1, -1},   /* (Osc 2, Mod: knit's, below) */
         {TP_A, TP_D, TP_S, TP_R},
         {TP_CUT, TP_RES, TP_FENV, TP_KTRK}, {TP_FA, TP_FD, TP_FS, TP_FR}, {TP_CUT, TP_RES, TP_FENV, TP_KTRK},
-        {-1, -1, -1, -1}, {-1, -1, -1, -1},        /* (Mod env 1, 2: past the int8 table, below) */
+        {-1, -1, -1, -1}, {-1, -1, -1, -1},        /* (Mod Env 1, 2: past the int8 table, below) */
         {-1, -1, -1, -1}, {-1, -1, -1, -1},        /* (Insert 1, 2: their slots', below) */
         {TP_SEND1, TP_SEND2, TP_PAN, TP_LEVEL},
         {TP_E1, TP_E2, TP_E3, TP_E4}, {TP_E1, TP_E2, TP_E3, TP_E4}, {-1, -1, -1, -1},
@@ -4280,7 +4280,7 @@ static __attribute__((noinline)) void list_bit_sets(int from, int n)
 static const char *list_title(void)               /* the header's name for the list open (and the reader's) */
 {
     if (lst.bt)
-        return lst.bt == 1 ? "Audio devices" : "MIDI devices";
+        return lst.bt == 1 ? "Audio Devices" : "MIDI Devices";
     if (lst.sub >= SM_PAGE)
         return page_name_of(lst.sub - SM_PAGE, sel_trk());
     if (lst.sub)
@@ -4873,7 +4873,7 @@ static void list_lfo_targets(int trk)
         list_add(nm, x == par[TP_LX] && (is_midi(trk) || m == (par[TP_LDEST] & 3)) ? "in use" : 0, LK_ACTION, A_EFFECT);
     }
 }
-/* a GLO page's own rows under PROJECTS and SETTINGS: its knobs (Master out: the pump and the level too; Voices,
+/* a GLO page's own rows under PROJECTS and SETTINGS: its knobs (Master Out: the pump and the level too; Voices,
  * Debug: none here, Debug's under ADVANCED) */
 static void list_glo_page(int p)
 {
@@ -8130,7 +8130,7 @@ static int fenv_moves(const uint8_t *par, int key)
     const uint8_t *q = par + TP_DFE(key, 0), *p = par + TP_DRUM(key, 0);
     return q[DFE_A] || q[DFE_D] < 127 || p[DP_ATTACK] || p[DP_DECAY] < 127;
 }
-/* the Filter env page on a kit: where the key's envelope takes its cutoff, up or down from the middle line, over time */
+/* the Filter Env page on a kit: where the key's envelope takes its cutoff, up or down from the middle line, over time */
 static void draw_key_fenv(void)
 {
     int trk = sel_trk(), key = ui.dsound % DL_NSOUND;
@@ -9125,7 +9125,7 @@ static void draw_master(void)
     }
     main_blit();
 }
-/* Master filter: each filter's response (fx.c master_filter_db), 20 Hz .. 20 kHz across, +12 .. -24 dB down; the
+/* Master Filter: each filter's response (fx.c master_filter_db), 20 Hz .. 20 kHz across, +12 .. -24 dB down; the
  * drums', the melodic group's and the mix's, one above the other, their knobs' values beside */
 static void draw_mfilt(void)
 {

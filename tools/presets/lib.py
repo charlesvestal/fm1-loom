@@ -37,7 +37,7 @@ turns them into app/build/gen/presets.h (the PRESETS table synth.c includes). A 
                                                 sweep 0..48 (semitones the filter envelope lifts osc 2 at its top),
                                                 cross 0..127 (osc 2 on osc 1's frequency), sub sine / square /
                                                 low square / low pulse (the last two two octaves down)
-    menv=(),                                    the mod envelopes (ENV's Mod env 1, 2): up to two of (target, attack,
+    menv=(),                                    the mod envelopes (ENV's Mod Env 1, 2): up to two of (target, attack,
                                                 decay, sustain, release, amount, loop); target "pitch", one of the
                                                 engine's knobs by name (KNOBS), or a page's value by its TP_ name
                                                 (ME_TARGETS: "X1", "CUT", "PAN" ...); amount 64 = none; loop True /

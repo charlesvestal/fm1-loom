@@ -4681,7 +4681,7 @@ static void mod_publish(const synth_t *s, const voice_t *v, int trk)
         cut += v->flt.level * v->c.fenv_oct * (127.0f / 8.64385619f);
     for (int k = 0; v && k < 2; k++) {          /* the mod envelopes: what each adds to its knob now (a cutoff's: cut) */
         const float o = v->me[k].level * t->me_amt[k];
-        if (t->me_p[k] != LD_NONE) {             /* (the Mod env pages' dot: only one that runs) */
+        if (t->me_p[k] != LD_NONE) {             /* (the Mod Env pages' dot: only one that runs) */
             m->mst[k] = v->me[k].stage;
             m->mlv[k] = v->me[k].level;
         }
@@ -6522,7 +6522,7 @@ static const tp_info_t DRUMP[DP_N] = {{"model", 0, NDM - 1, 0, PK_NAMES, DM_NAME
                                       {"type", 0, NDF - 1, DF_OFF, PK_NAMES, DFTYPE_N},
                                       {"fx I", 0, 127, 0, PK_PCT, 0}, {"fx II", 0, 127, 0, PK_PCT, 0}};
 static const tp_info_t DFE_P[DFE_N] = {{"attack", 0, 127, 0, PK_DMS, 0}, {"decay", 0, 127, 127, PK_DECAY, 0}};
-/* a drumline track's kit values: TP_A..TP_R (the Kit env page until 2026-12-14: played as saved, no page) and Kit filter
+/* a drumline track's kit values: TP_A..TP_R (the Kit env page until 2026-12-14: played as saved, no page) and Kit Filter
  * (the bus: TP_CUT..TP_KTRK) */
 static const tp_info_t DRUMENV[4] = {{"delay", 0, 127, 0, PK_PCT, 0}, {"attack", 0, 127, 0, PK_PCT, 0},
                                      {"random", 0, 127, 0, PK_PCT, 0}, {"length", 0, 127, 64, PK_PCT, 0}};

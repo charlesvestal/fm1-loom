@@ -309,7 +309,7 @@ wait 100
 expect foot play_T8
 turn SELECT 2
 wait 100
-expect page Master_out
+expect page Master_Out
 turn ALGO 1
 wait 100
 expect foot play_COND

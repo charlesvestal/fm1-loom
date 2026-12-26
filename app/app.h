@@ -293,7 +293,7 @@ void app_usb_port(void);                         /* USB PORT or CARD changed (ap
                                          *     resonance (31..32's drums' resonance: the melodic filter, off);
                                          * 32: the MOD track (pattern.h AUX_MOD: its patterns and the scenes' MOD
                                          *     column after the store's end; its lanes the pool's; older: empty);
-                                         * 31: the master filter (Master filter: the drums' and the mix's, four
+                                         * 31: the master filter (Master Filter: the drums' and the mix's, four
                                          *     values after the slot's; older projects: off, 64 / 0);
                                          * 30: the master color is a slot of the one effects list (its type the
                                          *     catalog's tape or sampler; its knob 3 and extras: five more values);

@@ -523,7 +523,7 @@ static void mod_target(const char *tw, const char *pw, int *tgt, int *param);
 static const char *const MN[NMS] = {"lo", "mid", "hi", "clip", "color", "camount", "ctone", "cmix", "perc", "mel",
                                     "comp", "pump", "pumpby", "release", "accent", "level", "ck3", "cx1", "cx2",
                                     "cx3", "cx4", "dfilt", "melf", "mfilt", "fres"};   /* (color .. cmix, ck3 .. cx4:
-                                    * the slot, Master FX; dfilt .. fres: Master filter, the drums', the melodic
+                                    * the slot, Master FX; dfilt .. fres: Master Filter, the drums', the melodic
                                     * group's, the mix's, their resonance) */
 /* fm1-base's expect, for LOOM-8's own state with one value */
 /* what a key let go must not leave: the voices still held, the keys, notes and drums the players have down, the notes on
@@ -1680,7 +1680,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *   mst NAME VALUE               a master knob (lo mid hi clip, perc mel comp pump), Master FX's slot (color: the
  *                                effect, a number or its name; camount ctone ck3 its knobs, cmix its mix, cx1..cx4 its
  *                                extras), the out page's list (pumpby kick|t1..t8|metro, release, accent on|off,
- *                                level) or Master filter's (dfilt melf mfilt: the drums', the melodic group's and the
+ *                                level) or Master Filter's (dfilt melf mfilt: the drums', the melodic group's and the
  *                                mix's filters, 64 off; fres their resonance)
  *   groove NAME                  the project's groove type (swing lilt weave ...)
  *   play T NOTE on|off [VEL]     a key on track T (through its player and the conductor), at any octave

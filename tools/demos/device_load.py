@@ -128,7 +128,7 @@ def release_all():
     time.sleep(0.2)
 
 
-GLO = ["Mix", "FX I", "FX II", "Master EQ", "Master FX", "Master filter", "Master out", "LFO", "Setup", "Debug"]   # (Debug: a debug build's, as the DEVTEST one)
+GLO = ["Mix", "FX I", "FX II", "Master EQ", "Master FX", "Master Filter", "Master Out", "LFO", "Setup", "Debug"]   # (Debug: a debug build's, as the DEVTEST one)
 
 
 def glo(page):
