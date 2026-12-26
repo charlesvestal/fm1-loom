@@ -1385,16 +1385,36 @@ static float mix_l[256] POOL, mix_r[256] POOL;          /* (a stretch's part fre
 #if PLAT_USB_CH >= NTRK
 #define TRK_TAP 1
 static float tap_k;                                     /* this block's scale: MASTER's gain, as the master's 16 bits */
-static int16_t c2_trk[STRETCH_MAX][NTRK] POOL;
+static int16_t c2_trk[STRETCH_MAX][NTRK * TAP_W] POOL;
+#ifdef PLAT_WEB
+/* the browser's stems (TAP_W 2: each track's pair): its own block of frames in place of the platform's channels, a
+ * track's left and right side by side, cleared at the block's first stretch. web.c's loom_x_tap_block reads it */
+static int16_t web_tap[APP_BLOCK][NTRK * TAP_W];
+int16_t *engine_tap_block(void) { return &web_tap[0][0]; }
+#endif
 static void tap_set(uint32_t n, uint32_t at)            /* a stretch's sinks (render_sub, before either core renders) */
 {
-    uint32_t run, run2;
+    uint32_t run;
+#ifdef PLAT_WEB
+    int16_t *p = tap_k > 0.0f && at < APP_BLOCK ? &web_tap[at][0] : 0;
+    if (at == 0)
+        for (uint32_t i = 0; i < APP_BLOCK; i++)
+            for (uint32_t c = 0; c < NTRK * TAP_W; c++)
+                web_tap[i][c] = 0;
+    run = APP_BLOCK - at;
+#else
+    uint32_t run2;
     int16_t *p = tap_k > 0.0f ? plat_usb_ch(at, &run) : 0;
+#endif
     synth_tap[0].p = synth_tap[1].p = 0;
     if (!p)
         return;
+#ifdef PLAT_WEB
+    synth_tap[0] = (synth_tap_t){p, p, run, NTRK * TAP_W, tap_k};
+#else
     synth_tap[0] = (synth_tap_t){p, run < n ? plat_usb_ch(at + run, &run2) : p, run, PLAT_USB_CH_STRIDE, tap_k};
-    synth_tap[1] = (synth_tap_t){&c2_trk[0][0], &c2_trk[0][0], n, NTRK, tap_k};
+#endif
+    synth_tap[1] = (synth_tap_t){&c2_trk[0][0], &c2_trk[0][0], n, NTRK * TAP_W, tap_k};
 }
 static volatile uint32_t c2_tapped;                    /* the tracks the second core rendered into c2_trk this stretch (bits) */
 static inline __attribute__((always_inline)) int16_t tap_sat(float x)
@@ -1402,22 +1422,34 @@ static inline __attribute__((always_inline)) int16_t tap_sat(float x)
     return (int16_t)(x > 32767.0f ? 32767 : x < -32768.0f ? -32768 : (int32_t)x);
 }
 /* a drum track: its mono (L + R over 2: the kit's balance keeps a centred sound at its level) at its level, gliding from
- * c0 to c1 over the stretch */
-static __attribute__((noinline)) void tap_drum(int t, const float *a, const float *b, float c0, float c1, uint32_t n)
+ * c0 to c1 over the stretch. TAP_W 2: its pair at its pan's gains gl, gr instead */
+static __attribute__((noinline)) void tap_drum(int t, const float *a, const float *b, float c0, float c1, uint32_t n,
+                                               float gl, float gr)
 {
     const synth_tap_t *tp = &synth_tap[0];
+#if TAP_W == 2
+    float c = c0, step = (c1 - c0) / (float)n, k = tp->k;  /* (the pair at its pan: the master's own gains) */
+#else
     float c = c0, step = (c1 - c0) / (float)n, k = tp->k * 0.5f;
+    (void)gl;
+    (void)gr;
+#endif
     const uint32_t st = tp->stride;
     uint32_t i = 0, e = tp->run < n ? tp->run : n;          /* (to the ring's end, then from its start) */
-    int16_t *q = tp->p + t;
+    int16_t *q = tp->p + t * TAP_W;
     for (;;) {
         for (; i < e; i++, q += st) {
             c += step;
+#if TAP_W == 2
+            q[0] = tap_sat((float)q[0] + fm_clampf(a[i] * c * gl * k, -65536.0f, 65536.0f));
+            q[1] = tap_sat((float)q[1] + fm_clampf(b[i] * c * gr * k, -65536.0f, 65536.0f));
+#else
             *q = tap_sat((float)*q + fm_clampf((a[i] + b[i]) * c * k, -65536.0f, 65536.0f));
+#endif
         }
         if (i >= n)
             break;
-        q = tp->p2 + t;
+        q = tp->p2 + t * TAP_W;
         e = n;
     }
 }
@@ -1431,17 +1463,18 @@ static __attribute__((noinline)) void tap_c2(void)     /* the second core's voic
     tap_due = 0;
     for (; n && m; m &= m - 1u) {                          /* (the tracks it played alone) */
         const int t = __builtin_ctz(m);
-        const int16_t *s = &c2_trk[0][t];
+        const int16_t *s = &c2_trk[0][t * TAP_W];
         uint32_t i = 0, e = tp->run < n ? tp->run : n;
-        int16_t *q = tp->p + t;
+        int16_t *q = tp->p + t * TAP_W;
         for (;;) {
-            for (; i < e; i++, q += st, s += NTRK) {
-                int32_t x = *q + *s;
-                *q = (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x);
-            }
+            for (; i < e; i++, q += st, s += NTRK * TAP_W)
+                for (int c = 0; c < TAP_W; c++) {
+                    int32_t x = q[c] + s[c];
+                    q[c] = (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x);
+                }
             if (i >= n)
                 break;
-            q = tp->p2 + t;
+            q = tp->p2 + t * TAP_W;
             e = n;
         }
     }
@@ -1710,9 +1743,10 @@ static void core2_job(uint32_t arg)
         if (synth_tap[1].p) {                             /* (a track's channel cleared at its first voice) */
             const int t = synth_tap_trk(SY, vi);
             if (t >= 0 && t < NTRK && !(c2_tapped >> t & 1u)) {
-                int16_t *q = &c2_trk[0][t];
-                for (uint32_t i = 0; i < n; i++, q += NTRK)
-                    *q = 0;
+                int16_t *q = &c2_trk[0][t * TAP_W];
+                for (uint32_t i = 0; i < n; i++, q += NTRK * TAP_W)
+                    for (int c = 0; c < TAP_W; c++)
+                        q[c] = 0;
                 c2_tapped |= 1u << t;
             }
         }
@@ -1906,7 +1940,7 @@ static void render_drums(uint32_t n, float *d1, float *d2)
         glide_set(&trk_glide[t][GL_R], dry * gr);
 #if TRK_TAP
         if (synth_tap[0].p)
-            tap_drum(t, tl, tr, trk_glide[t][GL_SEND].cur < 0.0f ? g : trk_glide[t][GL_SEND].cur, g, n);
+            tap_drum(t, tl, tr, trk_glide[t][GL_SEND].cur < 0.0f ? g : trk_glide[t][GL_SEND].cur, g, n, gl, gr);
 #endif
         glide_set(&trk_glide[t][GL_SEND], g);
         add_glide(perc_l, tl, &trk_glide[t][GL_L], n);

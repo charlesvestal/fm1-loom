@@ -88,7 +88,7 @@ const ref = pcm(new Uint8Array(fs.readFileSync(`${dir}/export_ref.wav`)));
 const a = rms(s, first(s), 8 * 88200), b = rms(ref, first(ref), 8 * 88200), db = 20 * Math.log10(a / b);
 check("level: the host's render within 1 dB", Math.abs(db) <= 1, `${db.toFixed(2)} dB (${a.toFixed(4)} / ${b.toFixed(4)})`);
 
-// stems: the same song as a zip (stored) of master.wav and T1..T8's mono WAVs, all the master's length; the master as
+// stems: the same song as a zip (stored) of master.wav and T1..T8's stereo WAVs, all the master's length; the master as
 // the plain export's (its level, its length within a block of the tail); the tracks that play sound in their files
 // (T1 and T2 play in the fixture)
 {
@@ -109,7 +109,7 @@ check("level: the host's render within 1 dB", Math.abs(db) <= 1, `${db.toFixed(2
         files.map((f) => f.name).join(" "));
   const ch = (f) => new DataView(f.data.buffer, f.data.byteOffset).getUint16(22, true);
   const frames = files.map((f) => pcm(f.data).length / ch(f));
-  check("stems: the master stereo, the tracks mono, 16-bit", ch(files[0]) === 2 && files.slice(1).every((f) => ch(f) === 1) &&
+  check("stems: the master and the tracks stereo, 16-bit", files.every((f) => ch(f) === 2) &&
         files.every((f) => new DataView(f.data.buffer, f.data.byteOffset).getUint16(34, true) === 16), "");
   check("stems: all the same length", frames.every((n) => n === frames[0]), frames.join(" "));
   check("stems: the master as the plain export's, within a block of the tail", Math.abs(frames[0] * 2 - s.length) <= 2 * 1024,
@@ -118,6 +118,11 @@ check("level: the host's render within 1 dB", Math.abs(db) <= 1, `${db.toFixed(2
   check("stems: the master's level as the plain export's (within 0.1 dB)", Math.abs(20 * Math.log10(ma / a)) < 0.1, `${ma.toFixed(4)} / ${a.toFixed(4)}`);
   const lv = files.slice(1).map((f) => { const x = pcm(f.data); return rms(x, 0, x.length); });
   check("stems: tracks that play sound in their files", lv.filter((x) => x > 1e-4).length >= 2, lv.map((x) => x.toExponential(1)).join(" "));
+  // the pair is the track as the master has it: T1 (the kit, centred) on both sides, T2 panned hard left (the
+  // fixture's CC 10) on its left alone
+  const side = files.slice(1, 3).map((f) => { const x = pcm(f.data); let l = 0, r = 0; for (let i = 0; i + 1 < x.length; i += 2) { l += x[i] ** 2; r += x[i + 1] ** 2; } return [Math.sqrt(l), Math.sqrt(r)]; });
+  check("stems: T1 centred, sounding on both sides", side[0][0] > 1 && side[0][1] > 1 && Math.abs(Math.log10(side[0][0] / side[0][1])) < 0.1, side[0].map((x) => x.toFixed(0)).join(" / "));
+  check("stems: T2 panned hard left, silent on the right", side[1][0] > 1 && side[1][1] < side[1][0] * 0.01, side[1].map((x) => x.toFixed(0)).join(" / "));
 }
 
 // custom slices, the sample's own points and a track's (tests/scenarios/export_slices.xy, build/gen/cuts_bank.bin): the
