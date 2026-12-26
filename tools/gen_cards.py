@@ -956,12 +956,13 @@ STRS_OPT = [
 
 APP = Path(__file__).resolve().parent.parent / "app"
 C_TEXT = r'"(?:[^"\\]|\\.)*"'
+STR = dict(STRS_CORE + STRS_CARD + STRS_OPT)
 
 
 def names_tables(gen):
     """every NAMES(table, count, "a", "b", ...), NM(id) and T(id) of app/'s C files and of the generated samples.h,
-    presets.h and kits.h: {table: its texts}, {id: its text}"""
-    tables, names = {}, {"NONE": "-", "BLANK": ""}
+    presets.h and kits.h: {table: its texts}, {id: its text}, and how often the code says each T(id) and S_... string"""
+    tables, names, uses = {}, {"NONE": "-", "BLANK": ""}, collections.Counter()
     files = sorted(p for d in ("", "dsp", "seq") for p in (APP / d).glob("*.[ch]") if p.name != "names.h")
     for p in files + [gen / "samples.h", gen / "presets.h", gen / "kits.h"]:
         if not p.exists():
@@ -975,7 +976,10 @@ def names_tables(gen):
             assert m[1] not in tables, f"{p.name}: two tables named {m[1]}"
             tables[m[1]] = texts
         names.update((x, re.sub("_pc$", " %", x).replace("_", " ")) for x in re.findall(r"\b(?:NM|T)\((\w+)\)", src))
-    return tables, names
+        if p.name != "host.c":
+            uses.update(names[x] for x in re.findall(r"\bT\((\w+)\)", src))
+            uses.update(STR.get(x) for x in re.findall(r"\bS_\w+", src))
+    return tables, names, uses
 
 
 # The pool's letters are lowercase, so "Project", "PROJECT" and "project" are one word to it (stored as the capitals'
@@ -1017,7 +1021,10 @@ def uncased(b, caps):
     return out
 
 
-def header(tables, names):
+OFTEN = 40                              # how many strings go first in the pool
+
+
+def header(tables, names, uses):
     """cards.h (the pool and what is in it) and names_at.h (the tables' places)"""
     card_texts = [[title, l1, l2 or ""] for _, _, title, l1, l2 in CARDS]
 
@@ -1057,11 +1064,14 @@ def header(tables, names):
         return (x[0] >= T1) + (x[0] >= T2)
 
     ends, cuts, same = ({}, {}, {}), collections.defaultdict(set), {}
-    # What is read in capitals too (raised) is last of the strings: BPE_UP past a low place is still in the pool
+    # The strings the code says most are first: the CPU loads a place up to 255 in 2 bytes, any other in 4. What is read
+    # in capitals too (raised) is last of the strings: BPE_UP past a low place is still in the pool
+    often = {x: uses[parts[1][x[1]][0][0]] - 1 for x in texts if x[0] == 1}
+    often = sorted((x for x, n in often.items() if n > 0), key=lambda x: (-often[x] / len(texts[x][0]), x))[:OFTEN]
     raised = {x for x in texts if texts[x][1]}
     for x in sorted(texts, key=lambda x: (tier(x), x[0] in STRINGS, -len(texts[x][0]), x)):
         t, caps = texts[x]
-        to = x[0] in STRINGS and (ends[0].get((t, caps)) or ends[tier(x)].get((t, caps)))
+        to = x[0] in STRINGS and x not in often and (ends[0].get((t, caps)) or ends[tier(x)].get((t, caps)))
         if to:
             same[x] = to
             if caps:
@@ -1070,9 +1080,9 @@ def header(tables, names):
             continue
         for i in range(len(t) - 1):
             if not i or not textpack.past(t[i - 1:i]):
-                for c in (False, True)[:1 + (x[0] > 0)]:
+                for c in (False, True)[:1 + (x[0] > 0 and x not in often)]:
                     ends[tier(x)].setdefault((t[i:], c), (x, i))
-    order = sorted(set(texts) - set(same), key=lambda x: (x[0], x[0] == 1 and x in raised, x))
+    order = often + sorted(set(texts) - {*often, *same}, key=lambda x: (x[0], x[0] == 1 and x in raised, x))
     split = [(x, i, texts[x][0][i:n]) for x in order
              for at in [sorted({0} | cuts[x])] for i, n in zip(at, [*at[1:], None])]
     pack = textpack.Pack([t for _, _, t in split])
