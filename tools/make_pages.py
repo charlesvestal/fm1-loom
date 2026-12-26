@@ -506,7 +506,7 @@ def main(pkg, version, out, card=None):
         f.write_text(f.read_text(encoding="utf-8").replace('src="img/', 'src="../img/'), encoding="utf-8")
     emu = SRC / "app" / "build" / "emu"
     if not (emu / "app.wasm").exists():
-        raise SystemExit("no app/build/emu/app.wasm: run ./build.sh --web (needs Emscripten)")
+        raise SystemExit("no app/build/emu/app.wasm: run ./build.sh --web (needs Zig: base/tools/setup_toolchain.sh)")
     shutil.copytree(emu, out / "emu")
     # the export page: its worker and render.js as they are, and extras.js, the backup page's EXTRAS as a module for the
     # module worker (worker.js imports it: its default export returns them)

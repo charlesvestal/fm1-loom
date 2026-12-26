@@ -74,13 +74,10 @@ jobs:
         # UPKR for the two boot records (app/fm1.toml). Use the same packer revision as m-bootloader.
         cargo install --locked --git https://github.com/exoticorn/upkr --rev a9e56d9d50d1f64cab7590f2c584a12b173e7715 --root "$RUNNER_TEMP/upkr" upkr
         export UPKR="$RUNNER_TEMP/upkr/bin/upkr"
-        # Emscripten for the .rfm1 (host apps: RemoteFM1), a fixed version from emsdk at a fixed commit
-        git clone -q https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
-        git -C "$RUNNER_TEMP/emsdk" checkout -q a2b92777574c2feda07994cd4f1079a3dfc151f8   # emsdk 6.0.10
-        "$RUNNER_TEMP/emsdk/emsdk" install 6.0.10
-        "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.10
-        set +u; source "$RUNNER_TEMP/emsdk/emsdk_env.sh"; set -u
-        emcc --version
+        # Zig, whose zig cc builds the .rfm1 (host apps: RemoteFM1): fm1-base's pinned one, its SHA-256 checked
+        # against base/tools/toolchain.lock
+        base/tools/setup_toolchain.sh --only zig
+        base/.toolchain/zig/zig version
         mkdir -p build/release-assets
         if [[ "$GITHUB_REF" == refs/tags/* ]]; then
           version=${GITHUB_REF_NAME#v}

@@ -110,12 +110,14 @@ run chordline sh tests/host/chordline.sh
 run bank-too-big sh -c "mkdir -p $OUT/big && head -c 221185 /dev/zero > $OUT/big.bin && \
     printf 'samples $OUT/big.bin\n' > $OUT/big.xy && ! $B/host/loom_host $OUT/big.xy $OUT/big > $OUT/big.out 2>&1 && \
     grep -q 'larger than' $OUT/big.out"
-if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then   # the browser build, when it can be built
+# the browser build's compiler: zig cc (base/tools/setup_toolchain.sh --only zig)
+have_web() { { [ -x "${ZIG:-}" ] || [ -x base/.toolchain/zig/zig ] || command -v zig >/dev/null 2>&1; } && command -v node >/dev/null 2>&1; }
+if have_web; then   # the browser build, when it can be built
     run emu sh -c "sh build.sh --web >/dev/null && node tests/host/emu_test.mjs $B/emu/app.wasm"
     # fm1-base's page with LOOM-8's bits, its worklet with the part resample (in time at 48 kHz)
     run emu-page node tests/host/emu_page_test.mjs $B/emu
 else
-    echo "  skip emu (no emcc or node)"
+    echo "  skip emu (no zig or node)"
 fi
 for s in tests/scenarios/*.xy; do
     n=$(basename "$s" .xy)
@@ -125,13 +127,13 @@ done
 run audition-plain "$PY" tests/host/audition_same.py "$B/scenarios/audition"
 # the WAV export page's render in the browser build: the fixture's backup (export_fixture.xy) restored, its song and a
 # scene played to their ends
-if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
+if have_web; then
     run export-wasm node tests/host/export_wasm.mjs $B/emu/app.wasm $B/scenarios/export_fixture/export.bkp \
         $B/scenarios/export_len/export_len.bkp
     # the page's worker code: the song to a WAV at the host's level; a backup with build/gen/user_bank.bin as its samples
     run export-web node tests/host/export_web.mjs $B/emu/app.wasm $B/scenarios/export_fixture build/gen/user_bank.bin "$PY"
 else
-    echo "  skip export-wasm, export-web (no emcc or node)"
+    echo "  skip export-wasm, export-web (no zig or node)"
 fi
 # the USB audio input's ten channels as usbtracks.xy recorded them: the tracks in their own, at their level, before their pan
 run usb-channels "$PY" tests/usbtracks_check.py "$B/scenarios/usbtracks"

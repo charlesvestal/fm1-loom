@@ -50,7 +50,7 @@ The build (fm1-base's `tools/build.py`, run by `./build.sh`, driven by `app/fm1.
   git clone https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git -b AC79NN_SDK_V1.2.1_2023-12-13 --depth 1 ~/fw-AC79_AIoT_SDK
   ```
 
-- Emscripten and Node.js (optional: the browser emulator and its test).
+- Zig and Node.js (optional: the browser emulator, the `.rfm1` and their tests): `base/tools/setup_toolchain.sh --only zig,node`.
 
 On Linux x86-64 the toolchain runs natively and Docker is not needed.
 
