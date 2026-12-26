@@ -3237,7 +3237,17 @@ int main(void)
     tp_text(TP_LSPEED, 0, 0, num, unit);
     check("LFO speed 0 shows 2/1", !strcmp(num, "2/1"));
     tp_text(TP_LSPEED, 8, 0, num, unit);
-    check("LFO speed 8 shows 0.1 Hz", !strcmp(num, "0.1") && !strcmp(unit, "Hz"));
+    check("LFO speed 8 shows 0.10 Hz", !strcmp(num, "0.10") && !strcmp(unit, "Hz"));
+    {   /* a click of the rate shows (#154): hundredths below 10 Hz; four clicks under 0.16 Hz are closer than that */
+        char was[24] = "";
+        int v, same = 0;
+        for (v = 8; v <= 127; v++) {
+            tp_text(TP_LSPEED, v, 0, num, unit);
+            same += v >= 18 && !strcmp(num, was);
+            strcpy(was, num);
+        }
+        check("every LFO speed from 18 up reads differently", same == 0);
+    }
     tp_text(TP_LSPEED, 127, 0, num, unit);
     check("LFO speed 127 shows 30.0 Hz", !strcmp(num, "30.0") && !strcmp(unit, "Hz"));
     tp_text(TP_A, 0, 0, num, unit);

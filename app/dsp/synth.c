@@ -7248,7 +7248,14 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
         if (v < LS_SYNC_N) {
             put_s(num, SYNC_N[v]);
         } else {
-            put_f1(num, lfo_hz(v, 120.0f));
+            const float hz = lfo_hz(v, 120.0f);
+            if (hz < 9.995f) {                   /* (hundredths below 10 Hz, so a click of the knob shows: #154) */
+                const int c = (int)(hz * 100.0f + 0.5f);
+                char *e = put_s(put_i(num, c / 100), ".");
+                *e++ = (char)('0' + c / 10 % 10);
+                put_i(e, c % 10);
+            } else
+                put_f1(num, hz);
             put_s(unit, "Hz");
         }
         break;
