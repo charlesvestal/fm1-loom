@@ -116,8 +116,9 @@ typedef struct {
     uint8_t used;
     uint8_t kind;                     /* OFF_NOTE: sink note_off; OFF_PUNCH: clear a punch_seq bit;
                                        * OFF_DRUM: sink drum_off (note = the sound + 1) */
-    uint8_t note;                     /* the MIDI note echoed, 0 none */
+    uint8_t note;                     /* the MIDI note echoed, OFF_NO_MIDI none (0 is a note) */
 } seq_off_t;
+#define OFF_NO_MIDI 0xFFu
 enum { OFF_NOTE, OFF_PUNCH, OFF_DRUM };
 
 typedef struct {                      /* one track's runtime (interrupt only) */
@@ -212,7 +213,7 @@ typedef struct {                      /* a player (per track; the arp's clock ru
     uint8_t latched;                  /* hold: notes stay */
     uint8_t arp_free, arp_dir;        /* arp_free: 1 a step started it: its notes count from the step, not the beat */
     uint32_t arp_i;                   /* the arp's position in its cycle */
-    uint8_t arp_note;                 /* sounding arp note, 0 none */
+    uint8_t arp_note;                 /* sounding arp note + 1, 0 none (MIDI note 0 is a note) */
     uint8_t arp_vel;                  /* the last key's velocity: the arp's */
     uint8_t arp_side;                 /* stereo: the side of the next note */
     int8_t pan_sent;                  /* the pan last sent through the sink */

@@ -5636,8 +5636,52 @@ static void t_heard_octave(void)
     printf("ok %s\n", cur);
 }
 
+/* MIDI note 0 is a note: a step moved down to it and an arp on it send its off (0 was "none" in both, and the note hung
+ * on whatever the track plays, STOP or not) */
+static void t_note_zero(void)
+{
+    cur = "note-zero";
+    for (int again = 0; again < 2; again++) {     /* a step an octave down from 5; its off pending when it plays again */
+        reset();
+        par[0][TP_ENGINE] = EG_MIDI;
+        note(0, 1, 5, 100);
+        st(0, 1)->len = again ? 8 : 2;
+        if (again) {
+            note(0, 2, 5, 100);
+            st(0, 2)->len = 2;
+        }
+        start();
+        run(10);
+        seq_punch_key(&S, PX_MEL + PX_OCTAVE, 1, -1);
+        run(6 * L16);
+        stop();
+        run(L16);
+        CHECK(count(E_ON, 0) == again + 1 && on_n(0)->a == 0);
+        CHECK(midi_n(0x90) == again + 1 && midi_n(0x80) == again + 1);
+    }
+    for (int engine = 0; engine < 2; engine++) {  /* the arp, moved down to it, on a MIDI track and a synth */
+        reset();
+        par[0][TP_ENGINE] = engine ? EG_KNIT : EG_MIDI;
+        par[0][TP_PLAYER] = PL_ARP;
+        par[0][TP_AP1] = 32;
+        par[0][TP_P1] = 7;
+        par[0][TP_P3] = 1;
+        par[0][TP_BRAIN] = 1;                     /* (the conductor three degrees down: key 5, F, sounds as 0) */
+        S.brain_scale = BS_MAJOR;
+        S.brain_deg = (uint8_t)-3;
+        seq_key(&S, 0, 5, 1, 100);
+        run(3 * L16 - L16 / 2);
+        seq_key(&S, 0, 5, 0, 0);
+        run(2 * L16);
+        CHECK(count(E_ON, 0) == 3 && on_n(0)->a == 0 && count(E_OFF, 0) == 3);
+        CHECK(midi_n(0x90) == (engine ? 0 : 3) && midi_n(0x80) == midi_n(0x90));
+    }
+    printf("ok %s\n", cur);
+}
+
 int main(void)
 {
+    t_note_zero();
     t_heard_octave();
     t_song_cut();
     t_mod_glide();

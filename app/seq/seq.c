@@ -599,7 +599,7 @@ static void midi_on(seq_t *s, int t, int note, int vel, const seq_sink_t *o)
     for (int i = 0; i < SEQ_PENDING; i++) {      /* the same note's off pending: it no longer ends the new one */
         seq_off_t *e = &s->t[t].off[i];
         if (e->used && e->kind == OFF_NOTE && e->note == note)
-            e->note = 0;                         /* (its off still ends the voice; no MIDI off from it) */
+            e->note = OFF_NO_MIDI;               /* (its off still ends the voice; no MIDI off from it) */
     }
     w = &s->player[t].sent[note >> 5 & 3];
     if (*w & b)                                  /* still on out there (a key, a step, a ratchet): off first, so a
@@ -640,7 +640,7 @@ static void fire_off(seq_t *s, int t, seq_off_t *e, const seq_sink_t *o)
     default:
         if (o->note_off)
             o->note_off(o->ctx, t, e->tag);
-        if (e->note)
+        if (e->note != OFF_NO_MIDI)
             midi_off(s, t, e->note, o);
         break;
     }
@@ -3158,7 +3158,8 @@ static void arp_off(seq_t *s, int t, const seq_sink_t *o)
 {
     player_t *pl = &s->player[t];
     if (pl->arp_note) {
-        player_note_off(s, t, pl->arp_note, TAG_ARP | pl->arp_note, o);
+        const int note = pl->arp_note - 1;
+        player_note_off(s, t, note, TAG_ARP | (uint32_t)note, o);
         pl->arp_note = 0;
     }
     pl->arp_to_off = NEVER;
@@ -3356,7 +3357,7 @@ static void arp_fire(seq_t *s, int t, int again, const seq_sink_t *o)
             pl->arp_i++;
     }
     note = clamp_note(list[idx % n] + 12 * (idx / n));
-    if (again && note == pl->arp_note)
+    if (again && note + 1 == pl->arp_note)
         return;
     arp_off(s, t, o);
     if (again) {                      /* (on the side it is on) */
@@ -3367,7 +3368,7 @@ static void arp_fire(seq_t *s, int t, int again, const seq_sink_t *o)
         arp_pan(s, t, 0, o);
     player_note_on(s, t, note, pl->arp_vel ? pl->arp_vel : 100, glide >= 2 ? 120 : glide == 1 ? 30 : 0,
                    TAG_ARP | (uint32_t)note, o);
-    pl->arp_note = (uint8_t)note;
+    pl->arp_note = (uint8_t)(note + 1);
     if (again) {
         pl->arp_to_off = to_off;
         return;
