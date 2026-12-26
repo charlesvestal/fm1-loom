@@ -1,0 +1,35 @@
+# the LFO page's curve runs at the LFO's rate (#153): RATE from 2/1 to 1/8 at 120 BPM, cycles gone by in 2 s (lfocyc: x10);
+# at 30 Hz it stops at 10.7 a second
+wait 300
+turn ALGO 1
+tap LFO
+expect page LFO
+turn K1 1
+expect par2.ltype 1
+turn K2 -127
+turn K2 -127
+expect par2.lspeed 0
+wait 200
+expect lfocyc0 0
+wait 2000
+expect lfocyc 5
+shot lfoview_slow.png
+turn K2 2
+expect par2.lspeed 2
+wait 200
+expect lfocyc0 0
+wait 2000
+expect lfocyc 20
+turn K2 3
+expect par2.lspeed 5
+wait 200
+expect lfocyc0 0
+wait 2000
+expect lfocyc 159
+shot lfoview_fast.png
+turn K2 122
+wait 200
+expect lfocyc0 0
+wait 2000
+expect lfocyc 215
+shot lfoview_max.png

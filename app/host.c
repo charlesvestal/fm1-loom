@@ -587,6 +587,13 @@ int app_expect(const char *what, int *got)
         *got = (int8_t)seq.brain_deg;
     else if (!strcmp(what, "glfo"))                 /* the shared LFO now, -100..100 (a pump: -depth at a hit) */
         *got = (int)(engine_glfo_now() * 100.0f);
+    else if (!strcmp(what, "lfocyc") || !strcmp(what, "lfocyc0"))   /* the LFO page's curve: cycles gone by since the last ask,
+                                                     * x10 (lfocyc0: counted from now, always 0) */
+    {
+        static float was;
+        *got = what[6] ? 0 : (int)((lfo_scroll - was) * 10.0f + 0.5f);
+        was = lfo_scroll;
+    }
     else if (!strcmp(what, "sounding")) {           /* the selected track's lowest note on, as MIDI out has it (0: none) */
         const int trk = sel_trk();
         *got = 0;

@@ -8559,6 +8559,7 @@ static float lfo_shape_v(int shape, float ph)
     default: return fm_sin_turns(ph);
     }
 }
+static float lfo_scroll;                            /* (the host's checks: the LFO page's curve, cycles gone by) */
 static void draw_lfo(void)
 {
     int trk = sel_trk();
@@ -8567,7 +8568,6 @@ static void draw_lfo(void)
     uint32_t h = hash_u(hash_tag(0x1Fu), (uint32_t)trk | (uint32_t)lt << 4 | (uint32_t)p[TP_LAMT] << 8 |
                                           (uint32_t)sh << 16 | (lt ? ui.frame / 2 : 0u) << 24);
     const int32_t x0 = 0, y0 = PLOT_Y, w = 240, hh = PLOT_H, cy = y0 + hh / 2, amp = 6 + p[TP_LAMT] * (hh / 2 - 8) / 127;
-    uint32_t r = 12345u;
     if (!begin_main(h))
         return;
     ui_r(x0, cy, w, HRC(1, 0, CK_LINE));
@@ -8581,26 +8581,29 @@ static void draw_lfo(void)
     }
     {
         pen_t pn = {0};
-        float scroll = (float)(ui.frame / 2u) * 2.0f;     /* the curve slides left as it runs */
-        (void)r;
+        /* the curve slides left as fast as the LFO runs (RATE, TEMPO): a cycle is 128 px wide (drift, a new value a
+         * cycle: 24), narrower from 2 Hz on, never under 24 nor faster than 256 px a second (it would flicker) */
+        static float ph0;
+        static uint32_t at;
+        const float hz = efx_lfo_hz(p[TP_LSPEED], seq.bpm), wmax = lt == LT_DRIFT ? 24.0f : 128.0f,
+                    cyc = fm_clampf(256.0f / hz, 24.0f, wmax);
+        const uint32_t ms = plat_ms(), dt = ms - at;
+        at = ms;
+        ph0 += fm_minf(hz, 256.0f / cyc) * (float)(dt < 100u ? dt : 100u) * 0.001f;
+        if (ph0 >= 1024.0f)
+            ph0 -= 1024.0f;
+        lfo_scroll = ph0;
         for (int32_t x = 0; lt && x <= w; x++) {
-            float u = (float)x + scroll, v;              /* v: -1..1 */
-            if (lt == LT_WAVE && sh == 4) {              /* random: a held value a cycle (128 px), stepped */
-                uint32_t k = (uint32_t)(u / 128.0f), h0 = (k * 2654435761u) >> 8;
-                v = (float)(h0 & 1023u) / 511.5f - 1.0f;
-            } else if (lt == LT_WAVE || lt == LT_WOBBLE) /* their shapes (synth.c lfo_wave_value, lfo_wave_trem) */
-                v = lfo_shape_v(lt == LT_WAVE ? (sh & 3) == 1 ? 0 : (sh & 3) == 0 ? 3 : (sh & 3) == 2 ? 5 : 1 : sh,
-                                u / 128.0f - fm_floorf(u / 128.0f));
-            else if (lt == LT_DRIFT) {                   /* a held random value every 24 px, slewed between */
-                uint32_t k = (uint32_t)(u / 24.0f), h0 = (k * 2654435761u) >> 8, h1 = ((k + 1u) * 2654435761u) >> 8;
-                float t = (u - (float)k * 24.0f) / 24.0f, s0 = (float)(h0 & 1023u) / 511.5f - 1.0f,
-                      s1 = (float)(h1 & 1023u) / 511.5f - 1.0f;
-                t = t * t * (3.0f - 2.0f * t);
-                v = s0 + (s1 - s0) * t;
-            } else {                                     /* pump: down at once, back up exponentially */
-                float t = (u - fm_floorf(u / 48.0f) * 48.0f) / 48.0f;
-                v = 1.0f - 2.0f * ease_exp(t);
-            }
+            const float u = ph0 + (float)x / cyc;        /* in cycles */
+            const uint32_t k = (uint32_t)u, h0 = (k * 2654435761u) >> 8, h1 = ((k + 1u) * 2654435761u) >> 8;
+            const float s0 = (float)(h0 & 1023u) / 511.5f - 1.0f, s1 = (float)(h1 & 1023u) / 511.5f - 1.0f;
+            float t = u - (float)k, v;                   /* v: -1..1 */
+            if (lt == LT_DRIFT)                          /* a random value a cycle, slewed between */
+                v = s0 + (s1 - s0) * t * t * (3.0f - 2.0f * t);
+            else if (lt == LT_WAVE && sh == 4)           /* random: a held value a cycle, stepped */
+                v = s0;
+            else                                         /* their shapes (synth.c lfo_wave_value, lfo_wave_trem) */
+                v = lfo_shape_v(lt == LT_WAVE ? (sh & 3) == 1 ? 0 : (sh & 3) == 0 ? 3 : (sh & 3) == 2 ? 5 : 1 : sh, t);
             pen_to(&pn, (float)(x0 + x), (float)cy - v * (float)amp, K_NOW);
         }
     }
