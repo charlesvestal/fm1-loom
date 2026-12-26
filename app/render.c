@@ -129,7 +129,7 @@ static int render_midi(int t, int k)
     if (kit && kn < NKITM)
         km = sc->kmute[kn];
     to = at + (sg->slot[k].rep ? sg->slot[k].rep : 1u) * seq_bar_six(&pats) * RM_SIX;
-    cut = k + 1 < sg->len || sg->loop ? (uint32_t)slot_cut(sg, &sg->slot[(k + 1) % sg->len]) : 0u;   /* the cut before the next slot */
+    cut = (uint32_t)slot_cut(&sg->slot[k]);          /* the cut at its end */
     if (cut)
         to -= RM_SIX * (cut == 3 ? seq_bar_six(&pats) : cut * (uint32_t)meter_beat(meter_of(sg->meter)));
     p = &pats.pat[t][pat];

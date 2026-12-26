@@ -1,0 +1,42 @@
+# a song saved before 0.44 (songold): slot 2's riser led into it, slot 3 has a tail without a riser. Loaded, the riser is at
+# slot 1's end and plays in the same place, the stray tail is no cut; loaded again, nothing moves
+wait 300
+master 0
+bpm 120
+wait 50
+hits 1 1 1 x...x...x...x...
+scenedef 1 1 1 1 1 1 1 1 1 1
+scenedef 2 1 1 1 1 1 1 1 1 1
+song 1:2 2:2 1:1
+songloop 0
+riser 2 1 beat
+riser 3 0 bar
+songold
+projsave 1 old
+reboot
+wait 400
+tap HOME
+tap HOME
+expect page Song
+wait 50
+shot riserold.png
+projsave 1 old
+reboot
+wait 400
+tap HOME
+tap HOME
+expect page Song
+wait 50
+tap PLAY
+wait 100
+expect rise 0
+wait 2000
+expect rise 1
+wait 1950
+expect rise 2
+wait 600
+expect rise 0
+wait 3200
+expect songcut 0
+expect rise 0
+tap PLAY

@@ -5129,7 +5129,7 @@ static void list_change_do(int32_t e)
                                 (uint32_t)((clampi(audition() + d, 0, 2) + 2) % 3) * AUD_ALWAYS);
         mark_dirty();
         break;
-    case A_RISE: case A_TAIL: case A_CUT:        /* the slot picked's riser, its tail, or the cut before it */
+    case A_RISE: case A_TAIL: case A_CUT:        /* the slot picked's riser, its tail, or the cut at its end */
         if (ui.name_slot < pats.song.len) {
             song_slot_t *sl = &pats.song.slot[ui.name_slot];
             undo_arr();
@@ -5139,7 +5139,7 @@ static void list_change_do(int32_t e)
                     slot_tail_set(sl, 0);
                 sl->rise = (uint8_t)r;
             } else if (id == A_CUT)
-                slot_cut_set(&pats.song, sl, clampi(slot_cut(&pats.song, sl) + d, 0, NCUT - 1));
+                slot_tail_set(sl, clampi(slot_cut(sl) + d, 0, NCUT - 1));
             else
                 slot_tail_set(sl, clampi(slot_tail(sl) + d, 0, NTAIL - 1));
             mark_dirty();
@@ -6023,6 +6023,7 @@ static void do_clear_song(void)
         const uint8_t m = pats.song.meter;       /* (the project's time signature stays) */
         memset(&pats.song, 0, sizeof pats.song);
         pats.song.meter = m;
+        pats.song.ends = SONG_ENDS;
     }
     ui.name_slot = 0;
     mark_dirty();

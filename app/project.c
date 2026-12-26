@@ -621,6 +621,22 @@ static int lane_top(int trk, int p)
 }
 /* the patterns came from the flash whole (CRC): only the fields the sequencer indexes with are
  * clamped, so a stray value never reaches past an array */
+/* a song saved before 0.44: a slot's riser led into it; now it is at the end of the slot before. The first slot's (heard
+ * only in a looping song) goes to the last; a tail left without a riser goes, or it would be a cut */
+static void song_ends(song_t *sg)
+{
+    const song_slot_t first = sg->slot[0];
+    if (sg->ends == SONG_ENDS)
+        return;
+    sg->ends = SONG_ENDS;
+    for (int k = 0; k < sg->len; k++) {
+        song_slot_t from = k + 1 < sg->len ? sg->slot[k + 1] : first;
+        if (k + 1 == sg->len && !sg->loop)
+            from.rise = 0;
+        sg->slot[k].rise = from.rise;
+        slot_tail_set(&sg->slot[k], from.rise ? slot_tail(&from) : 0);
+    }
+}
 static void patterns_clamp(void)
 {
     uint32_t cuts = 0, pg_seen[3] = {0, 0, 0};       /* the tracks with slice points (bits); the pages named */
@@ -744,6 +760,7 @@ static void patterns_clamp(void)
         if (pats.song.slot[k].rep > SONG_BARS)
             pats.song.slot[k].rep = SONG_BARS;
     }
+    song_ends(&pats.song);
 }
 
 /* ---- objects -------------------------------------------------------------------------------- */

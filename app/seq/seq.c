@@ -2105,8 +2105,8 @@ static void cut_start(seq_t *s, const seq_sink_t *o)   /* the song's cut: the st
             step_arp_end(s, t, o);
     }
 }
-/* the song's cut and the riser, once a sixteenth: rising into the nearest slot ahead with a RISE whose bars reach here, else the tail of
- * the slot playing (from its start, if it has a riser) */
+/* the song's cut and the riser, once a sixteenth: the cut at the end of the slot playing; rising to the nearest slot's
+ * end ahead with a RISE whose bars reach here, else the tail of the slot before (from the start of the one playing) */
 static void riser_plan(seq_t *s, const seq_sink_t *o)
 {
     const uint8_t was = s->cut;
@@ -2122,33 +2122,33 @@ static void riser_plan(seq_t *s, const seq_sink_t *o)
     rep = sg->slot[k].rep ? sg->slot[k].rep : 1u;
     left = (s->song_rep > 1 ? s->song_rep - 1u : 0u) * bar + bar - s->in_bar;   /* (to slot k's end, this one counted) */
     gone = rep * bar > left ? rep * bar - left : 0u;                  /* (since its start, before this one) */
+    n = slot_cut(&sg->slot[k]);       /* the cut: what the steps hold ends as it starts */
+    if (n && left <= (n == 3 ? bar : (uint32_t)n * (uint32_t)meter_beat(meter_of(sg->meter)))) {
+        s->cut = 1;
+        if (!was)
+            cut_start(s, o);
+    }
     for (j = k, n = 0; n < sg->len; n++) {
-        uint32_t len, r;
-        if (++j >= sg->len) {
-            if (!sg->loop)
-                break;
-            j = 0;
-        }
-        if (!n) {                     /* the cut before the next slot: what the steps hold ends as it starts */
-            const int c = slot_cut(sg, &sg->slot[j]);
-            if (c && left <= (c == 3 ? bar : (uint32_t)c * (uint32_t)meter_beat(meter_of(sg->meter)))) {
-                s->cut = 1;
-                if (!was)
-                    cut_start(s, o);
-            }
-        }
-        len = RISE_BARS[sg->slot[j].rise] * bar;
+        uint32_t len = RISE_BARS[sg->slot[j].rise] * bar, r;
         if (len && left <= len) {
             s->rise_at = (uint16_t)(len - left);
             s->rise_len = (uint16_t)len;
             s->rise_kind = 1;
             return;
         }
+        if (++j >= sg->len) {
+            if (!sg->loop)
+                break;
+            j = 0;
+        }
         r = sg->slot[j].rep ? sg->slot[j].rep : 1u;
         if (left + r * bar > 4u * METER_MAX)
             break;
         left += r * bar;
     }
+    if (!k && !sg->loop)
+        return;
+    k = (k ? k : sg->len) - 1;        /* the slot before: its riser's tail */
     n = slot_tail(&sg->slot[k]);
     tail = n < 2 ? (uint32_t)n * 4u : (uint32_t)(n - 1) * bar_now(s);   /* (cut, a beat, a bar, 2 bars) */
     if (sg->slot[k].rise && gone < tail) {

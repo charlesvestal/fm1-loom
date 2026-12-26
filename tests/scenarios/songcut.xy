@@ -1,5 +1,5 @@
-# a cut before a song slot (#126): CUT on the Song page's list for the slot picked. S1 2 bars, S2 2 bars, a kick on every
-# beat: 1 beat cut before slot 2 loses bar 2's last kick, and slot 2 starts on time. A slot has a riser or a cut
+# a cut at a song slot's end (#126): CUT on the Song page's list for the slot picked. S1 2 bars, S2 2 bars, a kick on every
+# beat: slot 1's cut of 1 beat loses bar 2's last kick, and slot 2 starts on time. A slot has a riser or a cut
 wait 300
 master 0
 bpm 120
@@ -12,13 +12,17 @@ songloop 0
 tap HOME
 tap HOME
 expect page Song
-turn K1 1
 wait 50
 tap SEL
 row CUT
 turn ALGO 1
 wait 50
 shot songcut_list.png
+turn SELECT -4
+wait 50
+shot songcut_top.png
+turn SELECT 4
+wait 50
 # SEL does nothing on a setting; HOME goes back (#140)
 tap SEL
 expect listopen 1
@@ -26,7 +30,6 @@ tap HOME
 expect listopen 0
 wait 50
 shot songcut_tile.png
-turn K1 -1
 tap PLAY
 wait 100
 expect songcut 0
@@ -55,7 +58,6 @@ tap PLAY
 wait 50
 expect songcut 0
 # a riser takes the cut's place
-turn K1 1
 tap SEL
 row RISER
 turn ALGO 1
