@@ -51,7 +51,7 @@ enum { PX_MUTE, PX_STUTTER, PX_REPEAT, PX_ECHO, PX_BUILD, PX_FLOOR, PX_JUMBLE, P
        PX_CHOP, PX_RING };
 #define PX_MEL 16                     /* + PX_* = the melodic octave's bit */
 #define PX_VALID(fx) ((fx) >= 0 && (fx) < NPUNCH_FX && ((fx) & 15) < NPUNCH)   /* a real bit: 0..11, 16..27 */
-extern const char *const PUNCH_NAME[NPUNCH];          /* "mute", "stutter", ... */
+NAMES_EXT(PUNCH_NAME, NPUNCH);                        /* "mute", "stutter", ... */
 /* a key number 0..26 (F3 = 0) to its punch bit, -1 for the idle keys; and back */
 int punch_of_key(int key);
 int punch_key_of(int fx);
@@ -78,7 +78,7 @@ int punch_key_of(int fx);
 /* brain scales (the key's), 12-bit masks in BRAIN_SCALE[] */
 enum { BS_MAJOR, BS_MINOR, BS_DORIAN, BS_MIXO, BS_LYDIAN, BS_PHRYGIAN, BS_HARM_MINOR, BS_PENTA, BS_PENTA_MIN,
        BS_CHROMATIC, NBS };
-extern const char *const BS_NAME[NBS];
+NAMES_EXT(BS_NAME, NBS);
 extern const uint16_t BRAIN_SCALE[NBS];
 int brain_shift(int note, int key, int scale, int degree, int mode, int snap);   /* the note moved `degree` scale
                                                * steps (mode: TP_BRAIN 1 diatonic, 2 transpose); snap: diatonic at

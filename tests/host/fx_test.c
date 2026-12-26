@@ -334,7 +334,7 @@ static void level_match(void)
             good = 1;
         if (ef == EF_RUMBLE)                   /* (the dry whole and a tail added: its hit as dry, synth_test) */
             good = 1;
-        printf("  %-8s %+5.1f %+5.1f  %+5.1f %+5.1f%s\n", EFX[ef].name, (double)a, (double)b, (double)c, (double)d,
+        printf("  %-8s %+5.1f %+5.1f  %+5.1f %+5.1f%s\n", EF_N[ef], (double)a, (double)b, (double)c, (double)d,
                ef == EF_RUMBLE ? "  (its tail added to the dry: on a kick, the hit as dry)" : good ? "" : "  <-");
         ok &= good;
     }

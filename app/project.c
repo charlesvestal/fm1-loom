@@ -312,12 +312,15 @@ int project_mem_pct(void) { return (int)((packed_len * 100u + STREAM_CAP - 1u) /
 
 static void apply_preset(trk_t *t, int k)
 {
+    char b[TXT_MAX];
+    const char *n;
     int i;
     if (k < 0 || k >= NPRESETS)
         return;
     preset_sound(t->par, &PRESETS[k]);
-    for (i = 0; i < NAME_LEN - 1 && PRESETS[k].name[i]; i++)
-        t->name[i] = PRESETS[k].name[i];
+    n = txt(preset_nm(k), b);
+    for (i = 0; i < NAME_LEN - 1 && n[i]; i++)
+        t->name[i] = n[i];
     t->name[i] = 0;
 }
 
@@ -325,10 +328,12 @@ static int preset_named(int engine, const char *word)   /* the engine's first pr
 {
     int k, first = preset_first(engine);
     for (k = 0; k < NPRESETS; k++) {
-        const char *n = PRESETS[k].name, *w;
+        char b[TXT_MAX];
+        const char *n, *w;
         int j;
         if (PRESETS[k].engine != engine)
             continue;
+        n = txt(preset_nm(k), b);
         for (j = 0; n[j]; j++) {
             int m = 0;
             for (w = word; w[m] && n[j + m]; m++) {
@@ -347,7 +352,9 @@ static int preset_named(int engine, const char *word)   /* the engine's first pr
 
 static void set_name(trk_t *t, const char *s)
 {
+    char b[TXT_MAX];
     int i;
+    s = txt(s, b);
     for (i = 0; i < NAME_LEN - 1 && s[i]; i++)
         t->name[i] = s[i];
     t->name[i] = 0;
@@ -530,7 +537,7 @@ void project_defaults(void)
             apply_preset(tr, preset_first(ORDER[t]));
         }
         if (!tr->name[0])
-            set_name(tr, EG_NAME[ORDER[t]]);
+            set_name(tr, nm_at(EG_NAME, ORDER[t]));
         tr->par[TP_ENGINE] = ORDER[t];                    /* (a preset carries its engine; the kit keeps its own) */
         tr->par[TP_BRAIN] = t ? 1 : 0;                    /* the melodic tracks follow the brain from the start
                                                            * (the notebook: "several tracks are routed by default") */

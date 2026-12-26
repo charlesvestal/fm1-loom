@@ -113,7 +113,7 @@ int main(int argc, char **argv)
             full(k, &fi, &fn);
             alone(&ei, &en);
             printf("%-9s %-14s %6.1f (%5.1f) %6.1f (%5.1f) %6.1f (%5.1f) %6.1f (%5.1f)\n", EG_NAME[engines[a]],
-                   PRESETS[k].name, fi, fn, early_i, early_n, eng_ei, eng_en, ei, en);
+                   preset_nm(k), fi, fn, early_i, early_n, eng_ei, eng_en, ei, en);
             sfi += fi; sfn += fn; sei += ei; sen += en;
             s1 += early_i; s2 += early_n; s3 += eng_ei; s4 += eng_en;
             n++;

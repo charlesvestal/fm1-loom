@@ -289,6 +289,8 @@ static int32_t loom_text(int32_t x, int32_t y, const loom_font_t *f, const char 
     const uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u;
     const int32_t sized = f->px != sf->px, n = sized ? f->px : 1, d = sized ? sf->px : 1, dd = d * d;
     uint16_t row[LOOM_GW], sum[LOOM_GW];
+    char nm[TXT_MAX];
+    s = txt(s, nm);
 #ifdef GFX_AUDIT
     const char *s0 = s;
     int32_t ix0 = 1 << 20, iy0 = 1 << 20, ix1 = -(1 << 20), iy1 = -(1 << 20), clip = 0, shown = 0;
@@ -374,8 +376,9 @@ static int32_t loom_text(int32_t x, int32_t y, const loom_font_t *f, const char 
 
 static int32_t loom_text_w(const loom_font_t *f, const char *s)
 {
+    char nm[TXT_MAX];
     int32_t w = 0;
-    for (; *s; s++)
+    for (s = txt(s, nm); *s; s++)
         w += loom_adv(f, (uint8_t)*s) - (s[1] ? loom_track : 0);
     return w;
 }
