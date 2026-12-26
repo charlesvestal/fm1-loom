@@ -10,13 +10,11 @@
   XS / S / B / M / L: Terminus 12, 16, 16 bold, 24 bold, 32 bold (BDF, SIL OFL 1.1); see SIZES. TTF fonts also work through render()
 (anti-aliased, tabular figures via the OpenType `tnum` feature).
 
-Glyph format: per glyph an advance width, an ink box {x, y, w, h} and a byte
-offset. The glyph's cell starts FONT_PAD pixels left of the pen position (room
-for side bearings) and is the face's height tall; only the ink box is stored:
-its pixels (alpha 0..15) row after row, Huffman-coded (huff_face below).
-app/gfx_loom.c loom_text decodes it as it draws (the main loop only). Large type's
-sizes are no faces here: loom_text draws them from L, by the two faces' letter sizes
-and baselines (loom_font_t px, base).
+Glyph format: a glyph's cell starts 2 pixels (PAD) left of the pen position (room for side bearings) and is the face's
+height tall; only its ink box is stored, its pixels (alpha 0..15) row after row, in as few bits as their neighbours'
+make likely (the coding, below: about 2.3 bits a pixel). app/gfx_loom.c loom_text decodes it as it draws (the main
+loop only). Large type's sizes are no faces here: loom_text draws them from L, by the two faces' letter sizes and
+baselines (loom_font_t px, base).
 """
 import sys
 from pathlib import Path
@@ -170,167 +168,221 @@ def render(ttf, px, scale, pixel, first, last):
 
 
 def ink_box(g, bw, h):
-    """the glyph's ink box (bx, by, w, h) inside its bw x h cell; (0, 0, 0, 0) for a blank one"""
+    """the glyph's ink box (bx, by, w, h) inside its bw x h cell; no rows for a blank one"""
     ys = [y for y in range(h) if any(g[y * bw:(y + 1) * bw])]
     xs = [x for x in range(bw) if any(g[y * bw + x] for y in range(h))]
     if not ys:
-        return 0, 0, 0, 0
-    return xs[0], ys[0], xs[-1] - xs[0] + 1, ys[-1] - ys[0] + 1
+        return PAD, 4, bw - 2 * PAD, 0                # (its place: any that choices can say)
+    x = min(xs[0], 7)                                # (as choices can say it: no further in, nor 6 narrower than the
+    return x, ys[0], max(xs[-1] - x + 1, bw - 2 * PAD - 5), ys[-1] - ys[0] + 1       # advance; blank columns else)
 
 
-# the coding: each pixel's alpha by one of three canonical
-# Huffman codes, the one for the alpha after a 0, after a 15, after anything else (a glyph starts after a 0),
-# bits from the high one down, each glyph padded to a byte. The data starts with the three codes (HUF_SZ bytes each: the
-# count of codes of each length 1..HUF_LEN, then the alphas in code order, padded to 16); the offsets count from the
-# data's start. fm1-base's font_pack (base/tools/gen_font.py) for its own faces; app/gfx_loom.c loom_alpha decodes it
-HUF_LEN = 12
-HUF_SZ = HUF_LEN + 16
+# The coding, one for all the faces. A face's data: a byte a glyph, its bits' length (0: the face has it not, drawn as
+# '?': DROPPED); the advances, ADV_BITS each from the low bit up; the glyphs' bits one after another, each from a byte's
+# start. A glyph's bits are yes/no choices by a range coder (glyph_bits; app/gfx_loom.c loom_num), each choice with its
+# chance in PROB, a table counted over the image's faces: first the ink box (its left edge, how much narrower than the
+# advance, its top row, its foot from the baseline), then the pixels row after row. A pixel: is it the one above it? if
+# not, is it 0? else 15? else its alpha's 4 bits. Which chances: by the kinds (0, between, 15) of the pixels at its left,
+# above it and above left; for the first choice by whether those at its left and above were the ones above them (an upright
+# edge goes on), for the others by whether the slope they make leads to a light place
+ADV_BITS = 5
+FOOT_LOW = 8                                        # (the lowest foot: 8 rows under the baseline)
+# where PROB has each choice's chances, each part from its place + 1 on: 27 kinds x 4; 27 x 2 (a dark place, a light one),
+# the first 9 of each 27 (above it a 0) never asked for; 27 x 2, nor the last 9 (above it a 15); the 4 bits, 15 x 2; the
+# box: 3 bits, 3, 5 and 5. The parts lie over each other's unused places (two that met there would only code worse)
+P_SAME, P_ZERO, P_FULL, P_MID = 0, 99, 153, 198
+P_X, P_SLIM, P_TOP, P_FOOT = 126, 171, 228, 254
+P_SZ = 286                                          # (less what the end has unused)
+DROPPED = {}                                        # {face: characters left out of it}, as {"M": "@"}
+OTHERS = 0.02                                       # how much the resource region's face counts in PROB
 
 
-def huff_lengths(freq):
-    """{alpha: code length} of a Huffman code for the counts freq (none longer than HUF_LEN)"""
-    import heapq
-    freq = {k: v for k, v in freq.items() if v}
-    while True:
-        if len(freq) == 1:
-            return {k: 1 for k in freq}
-        heap = [(v, i, [k]) for i, (k, v) in enumerate(sorted(freq.items()))]
-        heapq.heapify(heap)
-        depth = dict.fromkeys(freq, 0)
-        n = len(heap)
-        while len(heap) > 1:
-            x, y = heapq.heappop(heap), heapq.heappop(heap)
-            for k in x[2] + y[2]:
-                depth[k] += 1
-            heapq.heappush(heap, (x[0] + y[0], n, x[2] + y[2]))
-            n += 1
-        if max(depth.values()) <= HUF_LEN:
-            return depth
-        freq = {k: (v + 1) // 2 for k, v in freq.items()}
+def kind(a):
+    return (a > 0) + (a > 14)
 
 
-def huff_code(lengths):
-    """-> (the table's HUF_SZ bytes, {alpha: (code, length)}): the canonical code (by length, then alpha)"""
-    order = sorted(lengths, key=lambda k: (lengths[k], k))
-    counts = [sum(1 for k in order if lengths[k] == n) for n in range(1, HUF_LEN + 1)]
-    codes, code, at = {}, 0, 0
-    for n in range(1, HUF_LEN + 1):
-        for _ in range(counts[n - 1]):
-            codes[order[at]] = (code, n)
-            code += 1
-            at += 1
-        code <<= 1
-    return counts + order + [0] * (16 - len(order)), codes
-
-
-def ctx_of(prev):
-    return 0 if prev == 0 else 1 if prev == 15 else 2
-
-
-def huff_face(cells):
-    """the glyphs' pixels -> (data, offsets): the three codes, then each glyph's bits"""
-    freq = [dict.fromkeys(range(16), 0) for _ in range(3)]
-    for c in cells:
-        prev = 0
-        for a in c:
-            freq[ctx_of(prev)][a] += 1
-            prev = a
-    data, codes = [], []
-    for f in freq:
-        t, k = huff_code(huff_lengths(f) if any(f.values()) else {})
-        data += t
-        codes.append(k)
-    offs = []
-    for c in cells:
-        offs.append(len(data))
-        acc, nb, prev = 0, 0, 0
-        for a in c:
-            code, n = codes[ctx_of(prev)][a]
-            acc, nb, prev = (acc << n) | code, nb + n, a
-            while nb >= 8:
-                nb -= 8
-                data.append((acc >> nb) & 0xFF)
-        if nb:
-            data.append((acc << (8 - nb)) & 0xFF)
-    return data, offs
-
-
-def huff_unpack(data, off, n):
-    """loom_alpha's decoder, for the check: n pixels of the glyph at off"""
-    out, bit, prev = [], off * 8, 0
-    while len(out) < n:
-        t = data[HUF_SZ * ctx_of(prev):]
-        code = first = at = 0
-        for ln in range(HUF_LEN):
-            code |= (data[bit >> 3] >> (7 - (bit & 7))) & 1
-            bit += 1
-            if code - first < t[ln]:
-                prev = t[HUF_LEN + at + code - first]
-                break
-            at += t[ln]
-            first = (first + t[ln]) << 1
-            code <<= 1
-        else:
-            raise AssertionError("no code")
-        out.append(prev)
+def number(base, v, bits):
+    """a number's choices, the high bit first: [(its chance's place in PROB, the bit)]"""
+    out, n = [], 1
+    for i in range(bits - 1, -1, -1):
+        out.append((base + n, v >> i & 1))
+        n = 2 * n + (v >> i & 1)
     return out
+
+
+def choices(adv, box, cell, baseline):
+    """the glyph's choices, in the order loom_text reads them"""
+    (x, y, w, h), out = box, []
+    slim, foot = adv - w + 2, baseline + FOOT_LOW - y - h
+    assert 0 <= x < 8 and 0 <= slim < 8 and 0 <= y < 32 and 0 <= foot < 32, (adv, box)
+    out += number(P_X, x, 3) + number(P_SLIM, slim, 3) + number(P_TOP, y, 5) + number(P_FOOT, foot, 5)
+    up, stays = [0] * w, [0] * w                   # the row above, and which of its pixels were the ones above them
+    for r in range(h):
+        left = ul = was = 0
+        for i in range(w):
+            u, a = up[i], cell[r * w + i]
+            k, light = 1 + kind(left) + 3 * kind(ul) + 9 * kind(u), left + u > ul + 7
+            out.append((P_SAME + k + 27 * was + 54 * stays[i], int(a != u)))
+            if a != u:
+                if u:
+                    out.append((P_ZERO + k + 27 * light, int(a != 0)))
+                if a and u != 15:
+                    out.append((P_FULL + k + 27 * light, int(a != 15)))
+                if 0 < a < 15:
+                    out += number(P_MID + 15 * light, a, 4)
+            was = stays[i] = int(a == u)
+            left, ul, up[i] = a, u, a
+    return out
+
+
+def chances(faces, others=()):
+    """PROB: the chance in 256 of a 0 at each place, counted over the faces' choices; the others' (coded with it too, but
+    not in the image) count a little"""
+    n = [[0.0, 0.0] for _ in range(P_SZ)]
+    for fs, by in ((faces, 1.0), (others, OTHERS)):
+        for face_choices in fs:
+            for c in face_choices:
+                for at, bit in c:
+                    n[at][bit] += by
+    while not sum(n[-1]):
+        n.pop()
+    return [min(255, max(1, round(256 * a / (a + b)))) if a + b else 0 for a, b in n]
+
+
+def glyph_bits(cs, prob, after):
+    """the choices cs as bytes: the fewest whose value, the bytes `after` them read on, falls in the last range"""
+    low, rng, n = 0, 1, 0
+    for at, bit in cs:
+        while rng < 1 << 24:
+            low, rng, n = low << 8, rng << 8, n + 1
+        b = (rng >> 8) * prob[at]
+        assert b or bit, "a choice PROB says never comes"
+        low, rng = (low + b, rng - b) if bit else (low, b)
+    for m in range(1, n + 1):
+        k = n - m
+        tail = after[:k]
+        t = int.from_bytes(tail, "big") << 8 * (k - len(tail)) if k else 0
+        slack = (1 << 8 * (k - len(tail))) - 1 if k else 0        # (past the data's end: any bytes)
+        v = -((t - low) >> 8 * k)                                 # the least v with v << 8k | t >= low
+        if v >= 0 and (v << 8 * k) + t >= low and (v << 8 * k) + t + slack < low + rng:
+            return v.to_bytes(m, "big")
+    raise AssertionError("no bytes for a glyph")
+
+
+def unpack(prob, data, at, adv, baseline):
+    """loom_text's decoder, for the check: the glyph whose bits start at `at` -> (box, pixels)"""
+    s = [1, 0, at]                                 # the range, the value in it, the next byte
+
+    def num(base, bits):
+        n = 1
+        for _ in range(bits):
+            while s[0] < 1 << 24:
+                s[0], s[1], s[2] = s[0] << 8, s[1] << 8 | (data[s[2]] if s[2] < len(data) else 0xA5), s[2] + 1
+            b = (s[0] >> 8) * prob[base + n]
+            n *= 2
+            if s[1] < b:
+                s[0] = b
+            else:
+                s[0], s[1], n = s[0] - b, s[1] - b, n + 1
+        return n - (1 << bits)
+
+    x, w, y = num(P_X, 3), adv + 2 - num(P_SLIM, 3), num(P_TOP, 5)
+    h = baseline + FOOT_LOW - num(P_FOOT, 5) - y
+    up, stays, px = [0] * w, [0] * w, []
+    for _ in range(h):
+        left = ul = was = 0
+        for i in range(w):
+            u = up[i]
+            k, light = kind(left) + 3 * kind(ul) + 9 * kind(u), left + u > ul + 7
+            if not num(P_SAME + k + 27 * was + 54 * stays[i], 1):
+                a = u
+            elif u and not num(P_ZERO + k + 27 * light, 1):
+                a = 0
+            elif u != 15 and not num(P_FULL + k + 27 * light, 1):
+                a = 15
+            else:
+                a = num(P_MID + 15 * light, 4)
+            was = stays[i] = int(a == u)
+            left, ul, up[i] = a, u, a
+            px.append(a)
+    return (x, y, w, h), px
 
 
 GLYPH_W = 32                                        # the widest glyph loom_text draws (app/gfx_loom.c LOOM_GW)
 
 
 def face(name, ttf, px, scale, pixel, first, last):
-    """one face encoded: (h, pad, first, last, letter size, baseline, advances, boxes, offsets, data)"""
+    """one face: (h, last, letter size, baseline, advances, boxes, pixels)"""
     h, glyphs = render(ttf, px, scale, pixel, first, last)
-    # each glyph trimmed to its ink box, its pixels row after row, Huffman-coded; each glyph starts on a byte
+    assert first == 32 and PAD * scale == 2, "app/gfx_loom.c: a face starts at the space, 2 px left of the pen"
     boxes = [ink_box(g, bw, h) for _, bw, g in glyphs]
     cells = [[g[(by + y) * bw + bx + x] for y in range(bh) for x in range(w)]
              for (_, bw, g), (bx, by, w, bh) in zip(glyphs, boxes)]
     _, bw, cap = glyphs[ord("H") - first]
     base = 1 + max(y for y in range(h) if any(v > 7 for v in cap[y * bw:(y + 1) * bw]))   # (the row under an H)
-    data, offs = huff_face(cells)
-    for c, o in zip(cells, offs):
-        assert huff_unpack(data, o, len(c)) == c       # decodes to the glyph's pixels exactly
-    assert len(data) < 65536 and all(max(b) < 256 for b in boxes)
     assert max(b[2] for b in boxes) <= GLYPH_W, f"{name}: a glyph wider than loom_text's rows"
     if name == "B":                                  # (drawn at L's 31 px while L's letters are missing)
         assert (2 * px * scale - 2 + max(b[2] for b in boxes) * 31) // (px * scale) <= GLYPH_W, \
             "B: a glyph too wide for loom_text's rows at L's size"
-    return h, PAD * scale, first, last, px * scale, base, [a for a, _, _ in glyphs], boxes, offs, data
+    return h, last, px * scale, base, [a for a, _, _ in glyphs], boxes, cells
 
 
 REGION = "L"                                        # the face whose data the resource region has, not the image
 
 
+def packed():
+    """-> (PROB, {face: (h, last, letter size, baseline, advances, data)}), each face's data as above"""
+    faces = {e[0]: face(*e) for e in SIZES}
+    cs = {k: [choices(a, b, c, f[3]) if chr(32 + i) not in DROPPED.get(k, "") else [] for i, (a, b, c) in enumerate(zip(*f[4:]))]
+          for k, f in faces.items()}
+    prob = chances([c for k, c in cs.items() if k != REGION], [cs[REGION]])
+    out = {}
+    for k, (h, last, px, base, adv, boxes, cells) in faces.items():
+        bits, after = [], b""
+        for c in reversed(cs[k]):                    # (from the last: what comes after a glyph's bytes is known)
+            bits.insert(0, glyph_bits(c, prob, after) if c else b"")
+            after = bits[0] + after
+        assert bits[ord("?") - 32] and max(map(len, bits)) < 256 and max(adv) < 1 << ADV_BITS
+        advs = sum(a << ADV_BITS * i for i, a in enumerate(adv)).to_bytes(len(adv) * ADV_BITS // 8 + 2, "little")
+        data = bytes(map(len, bits)) + advs + after + bytes(3)       # (the decoder reads up to 3 bytes past the last)
+        at = len(bits) + len(advs)
+        for a, b, c, z in zip(adv, boxes, cells, bits):
+            assert not z or unpack(prob, data, at, a, base) == (b, c)     # decodes to the glyph's pixels exactly
+            at += len(z)
+        out[k] = h, last, px, base, adv, data
+    return prob, out
+
+
 def in_region():
-    """that face's data (tools/gen_res.py, section LFL1), its other tables in the image"""
-    return bytes(face(*next(e for e in SIZES if e[0] == REGION))[-1])
+    """that face's data (tools/gen_res.py, section LFL1)"""
+    return packed()[1][REGION][-1]
+
+
+def c_bytes(name, data):
+    return [f"static const uint8_t {name}[{len(data)}] = {{",
+            *("    " + ", ".join(f"0x{b:02x}" for b in data[i:i + 24]) + "," for i in range(0, len(data), 24)), "};"]
 
 
 def main(out):
+    prob, faces = packed()
     lines = [f"/* generated by tools/gen_font.py: font set {FONTSET} */",
-             "#pragma once", "#include <stdint.h>", ""]
-    total = 0
-    for name, ttf, px, scale, pixel, first, last in SIZES:
-        h, pad, first, last, size_px, base, adv, boxes, offs, data = face(name, ttf, px, scale, pixel, first, last)
+             "#pragma once", "#include <stdint.h>", "",
+             "enum { " + ", ".join(f"LF_{k} = {v}" for k, v in (
+                 ("ADV_BITS", ADV_BITS), ("FOOT_LOW", FOOT_LOW), ("SAME", P_SAME), ("ZERO", P_ZERO), ("FULL", P_FULL),
+                 ("MID", P_MID), ("X", P_X), ("SLIM", P_SLIM), ("TOP", P_TOP), ("FOOT", P_FOOT))) + " };",
+             *c_bytes("LFONT_PROB", prob)]
+    total = len(prob)
+    for name, (h, last, px, base, adv, data) in faces.items():
         here = name != REGION
         if here:
-            lines.append(f"static const uint8_t LFONT_{name}_DATA[{len(data)}] = {{")
-            for i in range(0, len(data), 24):
-                lines.append("    " + ", ".join(f"0x{b:02x}" for b in data[i:i + 24]) + ",")
-            lines.append("};")
+            lines += c_bytes(f"LFONT_{name}_DATA", data)
+            total += len(data)
         else:
             lines.append(f"#define LFONT_{name}_LEN {len(data)}u      /* (its data: the resource region) */")
-        lines.append(f"static const uint16_t LFONT_{name}_OFF[{len(offs)}] = {{" + ", ".join(map(str, offs)) + "};")
-        lines.append(f"static const uint8_t LFONT_{name}_ADV[{len(adv)}] = {{" + ", ".join(map(str, adv)) + "};")
-        lines.append(f"static const uint8_t LFONT_{name}_BOX[{len(adv)}][4] = {{" +
-                     ", ".join("{%d,%d,%d,%d}" % b for b in boxes) + "};")
-        lines.append(f"static const loom_font_t LFONT_{name} = {{ {h}, {pad}, {first}, {last}, {size_px}, {base}, "
-                     f"LFONT_{name}_ADV, LFONT_{name}_BOX, LFONT_{name}_OFF, {f'LFONT_{name}_DATA' if here else '0'} }};")
+        lines.append(f"static {'const ' if here else ''}loom_font_t LFONT_{name} = {{ {h}, {last}, {px}, {base}, "
+                     f"{f'LFONT_{name}_DATA' if here else '0'} }};")
         lines.append("")
-        size = (len(data) if here else 0) + 2 * len(offs) + 5 * len(adv)
-        total += size
-        print(f"font {name}: {ttf} {px}px h {h}, digit adv {adv[ord('0') - first]}, {size} B")
+        print(f"font {name}: {px}px h {h}, digit adv {adv[ord('0') - 32]}, {len(data)} B{'' if here else ' in the resource region'}")
     print(f"font set {FONTSET}: {total} B")
     Path(out).write_text("\n".join(lines))
 
