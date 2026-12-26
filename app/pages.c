@@ -12,7 +12,6 @@
  * playhead, the picture's line, the background's colour as text on it) and K_TINT (its ink thinned over the
  * background: the steps with notes). Red (K_REC) only for recording, locks and questions. */
 #include "cards.h"                                    /* the packed strings, names and help cards (tools/gen_cards.py) */
-#define BPE_PTR 0xFFFFu
 #define BPE_NULL 0xFFFEu
 static uint32_t bpe_num(uint32_t i)                  /* BPE_NUM's i-th number of 10 bits (always within two bytes) */
 {
@@ -76,20 +75,15 @@ static __attribute__((noinline)) char *bpe_cat_n(char *dst, uint16_t off, uint32
 }
 static __attribute__((noinline)) char *bpe_cat(char *dst, uint16_t off)
 {
-    return bpe_cat_n(dst, off, BPE_STR_MAX + 1u);
-}
-static const char *bpe_str(uint16_t off, char *buf)
-{
-    bpe_cat(buf, off);
-    return buf;
+    return bpe_cat_n(dst, off, TXT_MAX);
 }
 /* the names (names.h) */
+static int txt_packed(const char *s) { return (uintptr_t)s - TXT_BASE - 1u < 65535u; }   /* (not NULL, nor a plain text) */
 const char *txt(const char *s, char *b)
 {
-    const uintptr_t at = (uintptr_t)s - TXT_BASE;
-    if (at - 1u >= 65535u)                           /* a plain text, or none */
+    if (!txt_packed(s))
         return s;
-    bpe_cat_n(b, (uint16_t)at, TXT_MAX);
+    bpe_cat(b, NAME_OF(s));
     return b;
 }
 char txt0(const char *s)
@@ -109,8 +103,8 @@ const char *nm_at(names_t t, uint32_t i)
 }
 static __attribute__((noinline)) int bpe_has_prefix(const char *s, uint16_t off)   /* s starts with the pool's text off */
 {
-    char b[BPE_STR_MAX + 1];
-    const char *p = bpe_str(off, b);
+    char b[TXT_MAX];
+    const char *p = txt(TXT(off), b);
     while (*p && *p == *s)
         p++, s++;
     return !*p;
@@ -579,13 +573,12 @@ static const char *fb_dir_name(void)              /* the open folder's own name 
     return b;
 }
 #endif
-typedef union { const char *name; uint16_t off; } list_nm_t;
 static struct {
     uint8_t open, n, sel, top;
     uint8_t bt;                                      /* a Bluetooth list instead of the page's: 1 audio, 2 MIDI devices
                                                       * (BLUETOOTH's: HOME goes back there) */
     uint8_t sub;                                     /* the submenu open (SM_*), SM_TOP: the button's own list */
-    struct { list_nm_t u; char val[28]; uint8_t kind, id, off, bpe : 1, two : 2; } row[LIST_ROWS];   /* two: a
+    struct { const char *name; char val[28]; uint8_t kind, id, off, two; } row[LIST_ROWS];   /* two: a
                                                       * switch (1 off, 2 on): SEL changes it
                                                       * (#155); 0: not. off: shown dimmed, its
                                                       * place kept (PASTE before a copy); SEL says why */
@@ -690,8 +683,8 @@ static __attribute__((noinline)) uint32_t hash_bytes(uint32_t h, const uint8_t *
 }
 static uint32_t hash_s(uint32_t h, const char *s)
 {
-    char t[TXT_MAX];
-    s = txt(s, t);
+    if (txt_packed(s))                               /* (its place says which) */
+        return hash_u(h, (uint32_t)(uintptr_t)s);
     while (s && *s)
         h = hash_u(h, (uint8_t)*s++);
     return h;
@@ -940,11 +933,7 @@ static __attribute__((noinline)) int32_t ui_t(int32_t x, int32_t y, const char *
         x -= text_w(f, s);
     return cv_text(x, y, f, s, col);
 }
-static __attribute__((noinline)) int32_t ui_tb(int32_t x, int32_t y, uint16_t off, uint32_t fc)
-{
-    char b[BPE_STR_MAX + 1];
-    return ui_t(x, y, bpe_str(off, b), fc);
-}
+#define ui_tb(x, y, at, fc) ui_t(x, y, TXT(at), fc)
 static __attribute__((noinline)) int32_t ui_tf(int32_t x, int32_t y, const char *s, uint32_t wfc)
 {
     const felucca_font_t *f = ui_font(wfc >> 4);
@@ -959,16 +948,6 @@ static __attribute__((noinline)) int32_t ui_tf(int32_t x, int32_t y, const char 
     return text_fit(x, y, f, s, mw, ui_col(wfc));
 }
 static __attribute__((noinline)) int32_t ui_tw(uint32_t ft, const char *s) { return text_w(ui_font(ft), s); }
-static __attribute__((noinline)) void text_c_b(int32_t cx, int32_t y, const felucca_font_t *f, uint16_t off, uint16_t c)
-{
-    char b[BPE_STR_MAX + 1];
-    text_c(cx, y, f, bpe_str(off, b), c);
-}
-static __attribute__((noinline)) int32_t wrap_b(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, uint16_t off, uint16_t c)
-{
-    char b[BPE_STR_MAX + 1];
-    return wrap(x, y, w, f, bpe_str(off, b), c);
-}
 #define SEP_W 13
 static int32_t segs_w(const felucca_font_t *f, const char *s)
 {
@@ -2352,13 +2331,13 @@ static const char *comp_val_text(int comp, int v, char *t)
 {
     switch (comp) {
     case SC_VELOCITY: return nm_at(VEL_VAL, clampi(v, 0, 9));
-    case SC_RAMP_UP: case SC_RAMP_DOWN: case SC_RANDOM: return bpe_str(RAMP_VAL_OFF[clampi(v, 0, 9)], t);
+    case SC_RAMP_UP: case SC_RAMP_DOWN: case SC_RANDOM: return TXT(RAMP_VAL_OFF[clampi(v, 0, 9)]);
     case SC_PORTAMENTO: return nm_at(PORTA_VAL, clampi(v, 0, 9));
-    case SC_BEND: return bpe_str(BEND_VAL_OFF[clampi(v, 0, 9)], t);
-    case SC_TONALITY: return bpe_str(TON_VAL_OFF[clampi(v, 0, 9)], t);
+    case SC_BEND: return TXT(BEND_VAL_OFF[clampi(v, 0, 9)]);
+    case SC_TONALITY: return TXT(TON_VAL_OFF[clampi(v, 0, 9)]);
     case SC_JUMP:                                    /* "to 13", "to 49": a beat (0..3, then 10..21), or a move */
         if (v >= 4 && v <= 9)
-            return bpe_str(JUMP_MOVE_OFF[v - 4], t);
+            return TXT(JUMP_MOVE_OFF[v - 4]);
         s_num(t, "to ", (uint32_t)(v < 4 ? v * 4 : (clampi(v, 10, JUMP_LAST) - 6) * 4) + 1u);
         return t;
     case SC_SKIP_LOCK: case SC_SKIP_COMP: case SC_SKIP: {   /* "on 4", "not 4", "1st/4" of the cycle */
@@ -2586,7 +2565,7 @@ static void comp_knobs(knob_t *k)
     hit_view(sel_trk(), step_shown(ui.held_first), &h);
     for (int i = 0; i < 2; i++) {
         const uint8_t c = (uint8_t)SC_OF(i ? h.comp2 : h.comp), v = i ? h.cval2 : h.cval, tc = (uint8_t)TC_OF(i ? h.comp2 : h.comp);
-        kv(&k[i * 2], i ? "TRICK 2" : "TRICK 1", c ? bpe_str(COMP_NAME_OFF[c % NSC], t) : "-", c, NSC - 1);
+        kv(&k[i * 2], i ? "TRICK 2" : "TRICK 1", c ? TXT(COMP_NAME_OFF[c % NSC]) : "-", c, NSC - 1);
         k[i * 2].lst = 1;
         if (ui.trickpg == 2) {                       /* its chance (#75): as a step's */
             static char ct[2][16];
@@ -4216,40 +4195,25 @@ static int row_opens(int i)                       /* a row SEL opens a list from
     const int k = lst.row[i].kind, id = lst.row[i].id;
     return k == LK_MENU || (k == LK_ACTION && (id == A_BT_ADEV || id == A_BT_DEVICE));
 }
-static const char *row_name(int i, char *buf)
-{
-    return lst.row[i].bpe ? bpe_str(lst.row[i].u.off, buf) : txt(lst.row[i].u.name, buf);
-}
-/* 4-arg core row builder (fits r0..r3): offs = name_off | (val_off << 16) (BPE_PTR -> use ptr), ki = kind | (id << 8). */
-static __attribute__((noinline)) void list_add_raw(const char *name, const char *val, uint32_t offs, uint32_t ki)
+static __attribute__((noinline)) void list_add(const char *name, const char *val, int kind, int id)
 {
     char b[TXT_MAX];
-    uint16_t no = (uint16_t)offs, vo = (uint16_t)(offs >> 16);
     if (lst.n >= LIST_ROWS)
         return;
     val = txt(val, b);
-    if (no != BPE_PTR) {
-        lst.row[lst.n].u.off = no;
-        lst.row[lst.n].bpe = 1;
-    } else {
-        lst.row[lst.n].u.name = name;
-        lst.row[lst.n].bpe = 0;
-    }
+    lst.row[lst.n].name = name;
     lst.row[lst.n].val[0] = 0;
-    if (vo != BPE_PTR)
-        bpe_cat_n(lst.row[lst.n].val, vo, sizeof lst.row[0].val);
-    else if (val)
+    if (val)
         for (int i = 0; i < (int)sizeof lst.row[0].val - 1 && val[i]; i++)
             lst.row[lst.n].val[i] = val[i], lst.row[lst.n].val[i + 1] = 0;
-    lst.row[lst.n].kind = (uint8_t)ki;
-    lst.row[lst.n].id = (uint8_t)(ki >> 8);
+    lst.row[lst.n].kind = (uint8_t)kind;
+    lst.row[lst.n].id = (uint8_t)id;
     lst.row[lst.n].off = 0;
     lst.row[lst.n].two = 0;
     lst.n++;
 }
-static void list_add(const char *name, const char *val, int kind, int id) { list_add_raw(name, val, BPE_PTR | ((uint32_t)BPE_PTR << 16), (uint32_t)kind | ((uint32_t)id << 8)); }
-static void list_add_b(uint16_t off, const char *val, int kind, int id) { list_add_raw(0, val, (uint32_t)off | ((uint32_t)BPE_PTR << 16), (uint32_t)kind | ((uint32_t)id << 8)); }
-static void list_add_bb(uint16_t off, uint16_t voff, int kind, int id) { list_add_raw(0, 0, (uint32_t)off | ((uint32_t)voff << 16), (uint32_t)kind | ((uint32_t)id << 8)); }
+#define list_add_b(at, val, kind, id) list_add(TXT(at), val, kind, id)
+#define list_add_bb(at, vat, kind, id) list_add(TXT(at), TXT(vat), kind, id)
 static void list_off(void) { if (lst.n) lst.row[lst.n - 1].off = 1; }   /* the row just added: there, not usable now */
 static __attribute__((noinline)) void list_two(int on)   /* the row just added has two values: on or off, a switch
                                                           * (others, "standard" or "host": a setting's arrows) */
@@ -4260,15 +4224,15 @@ static __attribute__((noinline)) void list_two(int on)   /* the row just added h
 }
 static void list_menu(const char *name, const char *val, int sm) { list_add(name, val, LK_MENU, sm); }
 static __attribute__((noinline)) void list_act(int id, const char *val) { list_add_b(ACTION_NAME_OFF[id], val, LK_ACTION, id); }
-static __attribute__((noinline)) void list_act_b(int id, uint16_t voff) { list_add_bb(ACTION_NAME_OFF[id], voff, LK_ACTION, id); }
-static __attribute__((noinline)) void list_act0(int id) { list_act_b(id, BPE_PTR); }
+#define list_act_b(id, vat) list_act(id, TXT(vat))
+static __attribute__((noinline)) void list_act0(int id) { list_act(id, 0); }
 static __attribute__((noinline)) void list_acts(const uint8_t *ids, int n)
 {
     for (int i = 0; i < n; i++)
         list_act0(ids[i]);
 }
 static __attribute__((noinline)) void list_pick(int id, const char *val) { list_add_b(ACTION_NAME_OFF[id], val, LK_PICK, id); }
-static __attribute__((noinline)) void list_pick_b(int id, uint16_t voff) { list_add_bb(ACTION_NAME_OFF[id], voff, LK_PICK, id); }
+#define list_pick_b(id, vat) list_pick(id, TXT(vat))
 /* Single source of truth for bit-flag toggle settings (drives both list_settings/list_home and ui.c list_change_do). */
 typedef struct { uint8_t id, rsv, bit, inv; uint16_t off_s, on_s; } bit_set_t;
 static const bit_set_t BIT_SET[] = {
@@ -4374,12 +4338,6 @@ static void list_note(const char *t)
     s_cat(bt_note, t);
     list_add(bt_note, 0, LK_NOTE, 0);
 }
-static void list_note_b(uint16_t off)
-{
-    bt_note[0] = 0;
-    bpe_cat(bt_note, off);
-    list_add(bt_note, 0, LK_NOTE, 0);
-}
 static void list_bt_audio(void)
 {
     int st = BTA(state)(), n = 0, i, k, look = st == PLAT_BTA_SCANNING;
@@ -4413,7 +4371,7 @@ static void list_bt_dev(void)
 {
     int n;
     if (btdev_busy()) {
-        list_note_b(btdev_ready() ? S_PRESS_SEL_TO_DISCONNECT : S_CONNECTING_2);
+        list_note(TXT(btdev_ready() ? S_PRESS_SEL_TO_DISCONNECT : S_CONNECTING_2));
         list_act(A_BT_DISCONNECT, btdev_name());
         return;
     }
@@ -4487,7 +4445,7 @@ static void list_page_knobs(int p, uint32_t mask)  /* page P's knobs (bit i: kno
         for (int j = 0; j < lst.n; j++)          /* (a knob twice on a page, or on Steps and Bar: GROOVE; on two
                                                   * pages of one name, two things: the filter envelope's attack) */
             seen |= lst.row[j].kind == LK_KNOB && ((lst.row[j].id >> 2) == p || (steps_page(lst.row[j].id >> 2) &&
-                    steps_page(p))) && !lst.row[j].bpe && s_eq(lst.row[j].u.name, k[i].name) && s_eq(lst.row[j].val, k[i].val);
+                    steps_page(p))) && s_eq(lst.row[j].name, k[i].name) && s_eq(lst.row[j].val, k[i].val);
         if (!seen) {
             list_add(k[i].name, k[i].val, LK_KNOB, p << 2 | i);
             if (k[i].max == 1)                       /* (on or off: a switch) */
@@ -4754,7 +4712,7 @@ static void list_sound(int trk)
         list_head(nm_at(DL_SOUND_NAME, k));
         list_sample_row(trk);                      /* (the drum's sample, on the sample model) */
         list_pick(A_PLAYMODE, nm_at(PM_NAME, proj.trk[trk].par[TP_DRUM(k, DP_MODE)] % NPM));
-        list_add_bb(ACTION_NAME_OFF[A_COPY_SOUND], BPE_PTR, LK_ACTION, A_COPY_KEY);
+        list_add_b(ACTION_NAME_OFF[A_COPY_SOUND], 0, LK_ACTION, A_COPY_KEY);
         if (key_clip && key_clip - 1 < NTRK && is_drum(key_clip - 1) && (key_clip - 1 != trk || key_clip_k != k)) {
             char *e = s_cat(t, "from ");
             if (key_clip - 1 != trk)
@@ -4776,8 +4734,8 @@ static void list_sound(int trk)
         list_pick(A_ENGINE, nm_at(EG_NAME, ui.pick_engine % NENGINE));
         kit_label(NFKITS + ui.pick_kslot % NUSER_KITS, t);
         list_pick(A_SAVE_KIT, t);
-        list_add_bb(S_RANDOMIZE_KIT, BPE_PTR, LK_ACTION, A_SCRAMBLE);
-        list_add_bb(ACTION_NAME_OFF[A_COPY_KEY], BPE_PTR, LK_ACTION, A_COPY_SOUND);   /* (A_COPY_KEY's name is COPY KIT: a
+        list_add_b(S_RANDOMIZE_KIT, 0, LK_ACTION, A_SCRAMBLE);
+        list_add_b(ACTION_NAME_OFF[A_COPY_KEY], 0, LK_ACTION, A_COPY_SOUND);   /* (A_COPY_KEY's name is COPY KIT: a
                                                     * kit's COPY SOUND, all eleven; the drum's own is COPY SOUND) */
         list_paste_sound(paste, sc, ACTION_NAME_OFF[A_PASTE_KEY]);   /* (PASTE KIT) */
         list_midi_out(trk);
@@ -5245,13 +5203,13 @@ static void list_paint(int32_t oy)
                                                   * with no memory there, a row not usable now: dimmed, SEL refuses it) */
         uint16_t fg = on ? K_BG : no ? K_DIM : K_TEXT;
         if (k == LK_HEAD) {                          /* a section's name: small, a rule after it */
-            int32_t e = ui_t(4, cap_y(y, LIST_HH, &FONT_XS) - 1, lst.row[i].u.name, FSPEC(FT_XS, AL_L, CK_DIM));
+            int32_t e = ui_t(4, cap_y(y, LIST_HH, &FONT_XS) - 1, lst.row[i].name, FSPEC(FT_XS, AL_L, CK_DIM));
             if (e + 6 < 232)
                 ui_r(e + 6, y + LIST_HH / 2, 232 - (e + 6), HRC(1, 0, CK_FAINT));
             continue;
         }
         if (k == LK_NOTE) {
-            { char nb[BPE_STR_MAX + 1]; ui_t(8, ty, row_name(i, nb), FSPEC(FT_S, AL_L, CK_DIM)); }
+            ui_t(8, ty, lst.row[i].name, FSPEC(FT_S, AL_L, CK_DIM));
             continue;
         }
         ui_r(0, y, 232, HRC(LIST_RH - 1, 5, on ? CK_TEXT : CK_PANEL));
@@ -5264,8 +5222,8 @@ static void list_paint(int32_t oy)
             const int32_t gy = y + (LIST_RH - 1 - 9) / 2;   /* the glyphs, 9 high, in the row's middle */
             int32_t ne, room, w;
             {
-                char nb[BPE_STR_MAX + 1];
-                const char *rn = row_name(i, nb);
+                char nb[TXT_MAX];
+                const char *rn = txt(lst.row[i].name, nb);
                 for (j = 0; rn[j] && j < sizeof nm - 1u; j++)
                     nm[j] = (char)(rn[j] >= 'a' && rn[j] <= 'z' ? rn[j] - 32 : rn[j]);
             }
@@ -5489,7 +5447,7 @@ static __attribute__((noinline)) void draw_list(void)
     h = hash_u(h, lst.n);
     for (i = 0; i < lst.n; i++) {
         h = hash_u(h, lst.row[i].kind | (uint32_t)lst.row[i].id << 4);
-        { char nb[BPE_STR_MAX + 1]; h = hash_s(h, row_name(i, nb)); }
+        h = hash_s(h, lst.row[i].name);
         h = hash_s(h, lst.row[i].val);
     }
     ui.sig[2] = ui.sig[3] = 0;
@@ -6751,12 +6709,12 @@ static const char *smp_missing(int idx, char *b)
     if (lcard_fact_loading(idx))                 /* (its file on the card, loading in the background) */
         return "loading";
     if (plat_sd_state() != 1)
-        return bpe_str(S_NO_CARD_IN_THE_FM_1, b);
-    return idx >= smp_factory() ? bpe_str(S_PUT_WAVS_IN_SAMPLES_ON_THE_CARD, b)
+        return TXT(S_NO_CARD_IN_THE_FM_1);
+    return idx >= smp_factory() ? TXT(S_PUT_WAVS_IN_SAMPLES_ON_THE_CARD)
                                 : GET_SOUNDS;   /* (our installer copies them to the card) */
 #endif
-    return idx >= smp_factory() ? bpe_str(S_LOAD_A_SAMPLE_ON_THE_SAMPLES_PAGE, b)
-         : idx >= SMP_BREAK && idx < SMP_BREAK + SMP_NBREAK ? bpe_str(S_ADD_THE_BREAKS_ON_THE_SAMPLES_PAGE, b)
+    return idx >= smp_factory() ? TXT(S_LOAD_A_SAMPLE_ON_THE_SAMPLES_PAGE)
+         : idx >= SMP_BREAK && idx < SMP_BREAK + SMP_NBREAK ? TXT(S_ADD_THE_BREAKS_ON_THE_SAMPLES_PAGE)
          : GET_SOUNDS;
 }
 static __attribute__((noinline)) void smp_col(int32_t x0, int32_t x, int32_t cy, int32_t wh, uint16_t c)
@@ -6767,7 +6725,7 @@ static __attribute__((noinline)) void smp_col(int32_t x0, int32_t x, int32_t cy,
 static __attribute__((noinline)) void smp_none(int32_t xm, int32_t cy, int idx)   /* (the three sample pictures') */
 {
     ui_t(xm, cy - 16, smp_name(idx), FSPEC(FT_S, AL_C, CK_DIM));
-    char mb[BPE_STR_MAX + 1];
+    char mb[TXT_MAX];
     const char *m = smp_missing(idx, mb);            /* (large type without its faces: the widest reaches the edges) */
     text_c(xm, cy + 4, ui_tw(FT_XS, m) > 2 * (xm - 4) ? &LFONT_XS : &FONT_XS, m, K_DIM);
 }
@@ -7582,11 +7540,7 @@ static int32_t title_sub(const char *title, const char *sub, uint16_t sc)
     cv_text(1, 25, F_CAP, sub, sc);
     return 40;
 }
-static __attribute__((noinline)) int32_t title_sub_b(const char *title, uint16_t sub_off, uint16_t sc)
-{
-    char b[BPE_STR_MAX + 1];
-    return title_sub(title, bpe_str(sub_off, b), sc);
-}
+#define title_sub_b(title, at, sc) title_sub(title, TXT(at), sc)
 static void draw_brain(void)
 {
     const uint8_t *p = proj.trk[AUX_BRAIN].par;
@@ -9188,11 +9142,7 @@ static void setup_row(int32_t y, const char *name, const char *val)
     cv_text(1, y, f, name, K_DIM);
     text_r(239, y, f, val, K_TEXT);
 }
-static __attribute__((noinline)) void setup_row_b(int32_t y, uint16_t off, const char *val)
-{
-    char b[BPE_STR_MAX + 1];
-    setup_row(y, bpe_str(off, b), val);
-}
+#define setup_row_b(y, at, val) setup_row(y, TXT(at), val)
 /* the shared LFO: its shape across a cycle, a dot where it is now; the tracks it moves, lit */
 static void draw_nofx(void)                         /* FX on the conductor or WEAVE: they play the other tracks */
 {

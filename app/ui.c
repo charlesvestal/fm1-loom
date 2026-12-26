@@ -77,28 +77,17 @@ static void say_no(const char *a, const char *b)
     ui.msg_no = 1;
     ui.msg_until = plat_ms() + 2000u;
 }
-/* 3-arg BPE alert unpacker (fits r0..r2): offs = oa | (ob << 16); BPE_PTR -> use s, BPE_NULL -> NULL. */
-static __attribute__((noinline)) void say_b_as(uint32_t offs, const char *s, int as)
-{
-    char ba[32], bb[48];
-    uint16_t oa = (uint16_t)offs, ob = (uint16_t)(offs >> 16);
-    const char *a = oa == BPE_PTR ? s : bpe_str(oa, ba);
-    const char *b = ob == BPE_PTR ? s : ob == BPE_NULL ? 0 : bpe_str(ob, bb);
-    if (as)
-        say_no(a, b);
-    else
-        say(a, b);
-}
-static __attribute__((noinline)) void say_bb_(uint32_t ab) { say_b_as(ab, 0, 0); }
-static __attribute__((noinline)) void say_no_bb_(uint32_t ab) { say_b_as(ab, 0, 1); }
-static __attribute__((noinline)) void say_b(uint16_t a) { say_b_as((uint32_t)a | ((uint32_t)BPE_NULL << 16), 0, 0); }
-static __attribute__((noinline)) void say_no_b(uint16_t a) { say_b_as((uint32_t)a | ((uint32_t)BPE_NULL << 16), 0, 1); }
+/* the pool's strings said, by their places (_b), with a text (_s) */
+static __attribute__((noinline)) void say_bb_(uint32_t ab) { say(TXT(ab & 0xFFFFu), TXT(ab >> 16)); }
+static __attribute__((noinline)) void say_no_bb_(uint32_t ab) { say_no(TXT(ab & 0xFFFFu), TXT(ab >> 16)); }
 #define say_bb(a, b) say_bb_((uint32_t)(a) | ((uint32_t)(b) << 16))
 #define say_no_bb(a, b) say_no_bb_((uint32_t)(a) | ((uint32_t)(b) << 16))
-static __attribute__((noinline)) void say_bs(uint16_t a, const char *b) { say_b_as((uint32_t)a | ((uint32_t)BPE_PTR << 16), b, 0); }
-static __attribute__((noinline)) void say_no_bs(uint16_t a, const char *b) { say_b_as((uint32_t)a | ((uint32_t)BPE_PTR << 16), b, 1); }
-static __attribute__((noinline)) void say_sb(const char *a, uint16_t b) { say_b_as((uint32_t)BPE_PTR | ((uint32_t)b << 16), a, 0); }
-static __attribute__((noinline)) void say_no_sb(const char *a, uint16_t b) { say_b_as((uint32_t)BPE_PTR | ((uint32_t)b << 16), a, 1); }
+#define say_b(a) say(TXT(a), 0)
+#define say_no_b(a) say_no(TXT(a), 0)
+#define say_bs(a, b) say(TXT(a), b)
+#define say_no_bs(a, b) say_no(TXT(a), b)
+#define say_sb(a, b) say(a, TXT(b))
+#define say_no_sb(a, b) say_no(a, TXT(b))
 static void say_not_saved(void)                 /* "flash error 7": the number says why (project.c store_err) */
 {
     char t[24];
@@ -2172,7 +2161,7 @@ static void scene_key(int k, int w, int when)    /* a white key on Arrange; agai
         when = SCENE_NOW;
     else if (playing() && w != cur_scene()) {
         s_num(t, "S", (uint32_t)w + 1u);
-        { char wb[16]; sp_msg(t, bpe_str(scene_at_name(when), wb), 0); }
+        { char wb[TXT_MAX]; sp_msg(t, txt(TXT(scene_at_name(when)), wb), 0); }
     }
     scene_go(w, when);
 }
@@ -4780,7 +4769,7 @@ static void ask_end(int yes)
 }
 /* each button's list (GLO's Setup its own) opens on the row used last: the row itself, found again by what it is
  * (rows come and go: PASTE after a COPY), until the FM-1 is switched off */
-static struct { list_nm_t u; uint8_t kind, id, ok, bpe; } lst_mem[NPAGE_BTN + 1];
+static struct { const char *name; uint8_t kind, id, ok; } lst_mem[NPAGE_BTN + 1];
 static uint8_t held_act;                          /* a held step's list: the action run last (not a REMOVE row: those
                                                    * name the step's own notes); 0: none yet */
 static const char *list_sec;                    /* the reader: the section it named last (said again on entering
@@ -4796,7 +4785,7 @@ static void list_mark(void)
     int k = list_key();
     if (k < 0 || !lst.n)
         return;
-    lst_mem[k].u = lst.row[lst.sel].u; lst_mem[k].bpe = lst.row[lst.sel].bpe;
+    lst_mem[k].name = lst.row[lst.sel].name;
     lst_mem[k].kind = lst.row[lst.sel].kind;
     lst_mem[k].id = lst.row[lst.sel].id;
     lst_mem[k].ok = 1;
@@ -4885,7 +4874,7 @@ static void list_open(void)
     if (k >= 0 && lst_mem[k].ok && lst_mem[k].id != A_EFFECT)   /* the row used last (a slot's effects: the one in use) */
         for (int r = 0; r < lst.n && a < 0; r++)
             if (lst.row[r].kind == lst_mem[k].kind && lst.row[r].id == lst_mem[k].id &&
-                (lst.row[r].bpe == lst_mem[k].bpe && (lst.row[r].bpe ? lst.row[r].u.off == lst_mem[k].u.off : (lst.row[r].u.name == lst_mem[k].u.name || s_eq(lst.row[r].u.name, lst_mem[k].u.name)))))
+                (lst.row[r].name == lst_mem[k].name || s_eq(lst.row[r].name, lst_mem[k].name)))
                 a = r;
     if (k < 0 && !lst.bt && held_act)            /* a held step's list: the action used last (CLEAR STEP, ...) */
         for (int r = 0; r < lst.n && a < 0; r++)
@@ -4921,16 +4910,16 @@ static void list_move(int d)
 }
 static int list_follow_trk(void)
 {
-    char nb[BPE_STR_MAX + 1];
-    const char *nm = row_name(lst.sel, nb);
+    char nb[TXT_MAX];
+    const char *nm = txt(lst.row[lst.sel].name, nb);
     if (nm[0] == 'T' && nm[1] >= '1' && nm[1] <= '8' && nm[2] == ' ')
         return nm[1] - '1';
     return sel_trk();
 }
 static int list_cc_knob(void)                    /* A_MIDI_CC's row ("KNOB 3 CC"): its knob, 0..7 */
 {
-    char nb[BPE_STR_MAX + 1];
-    return (row_name(lst.sel, nb)[5] - '1') & 7;
+    char nb[TXT_MAX];
+    return (txt(lst.row[lst.sel].name, nb)[5] - '1') & 7;
 }
 /* HOME + ALGORITHM on a SEL list row that holds a sound's or the master's value: its default, as a knob's (#99).
  * 0: not such a row (a choice, a setting: it turns as without HOME) */
@@ -6511,12 +6500,10 @@ static void do_bt_forget(void)
 }
 static void bt_row(void)                         /* a device's row, SEL (or SAVE): connect it */
 {
-    if (lst.row[lst.sel].bpe)
-        return;
-    const char *nm = lst.row[lst.sel].u.name;
-    int j = (int)((nm - bt_nm[0]) / (int)sizeof bt_nm[0]);
-    if (j < 0 || j >= BT_ROWS)
-        return;
+    int j = 0;
+    while (lst.row[lst.sel].name != bt_nm[j])
+        if (++j == BT_ROWS)
+            return;
     if (lst.bt == 2) {
         btdev_choose(j);
         if (btdev_save() == BTDEV_CONNECTING)
@@ -6823,7 +6810,7 @@ static void action_run(int a)
     }
     case A_EFFECT: {                             /* a slot list's effect: its row's (no memory there: refused) */
         int ef = 0;
-        while (ef < NEF - 1 && (lst.row[lst.sel].bpe || lst.row[lst.sel].u.name != nm_at(EF_N, ef)))
+        while (ef < NEF - 1 && lst.row[lst.sel].name != nm_at(EF_N, ef))
             ef++;
         if (lst.row[lst.sel].val[0] == 'n') {
             say_no_bs(S_NO_MEMORY_2, nm_at(EF_N, ef));
@@ -6925,7 +6912,7 @@ static void list_sel(void)
     }
 #endif
     if (lst.row[lst.sel].off) {                      /* (there, but not now: why) */
-        if (lst.row[lst.sel].bpe) say_no_bs(lst.row[lst.sel].u.off, lst.row[lst.sel].val); else say_no(lst.row[lst.sel].u.name, lst.row[lst.sel].val);
+        say_no(lst.row[lst.sel].name, lst.row[lst.sel].val);
         return;
     }
     if (lst.row[lst.sel].kind == LK_MENU) {
@@ -7434,10 +7421,7 @@ static void sp_cat(const char *s)
         sp_buf[sp_n++] = *s++;
     sp_buf[sp_n] = 0;
 }
-static __attribute__((noinline)) void sp_cat_b(uint16_t off)
-{
-    sp_n = (uint32_t)(bpe_cat_n(sp_buf + sp_n, off, ANN_MAX + 1u - sp_n) - sp_buf);
-}
+#define sp_cat_b(at) sp_cat(TXT(at))
 static void sp_int(int v)
 {
     char b[12];
@@ -7496,8 +7480,7 @@ static void sp_text(const char *s)
 }
 static __attribute__((noinline)) void sp_row_name(int r)
 {
-    char nb[BPE_STR_MAX + 1];
-    sp_text(row_name(r, nb));
+    sp_text(lst.row[r].name);
 }
 static void sp_note(const char *s)
 {
@@ -7602,8 +7585,8 @@ static void sp_parts(const char *s)
 }
 static __attribute__((noinline)) void sp_parts_b(uint16_t off)
 {
-    char b[BPE_STR_MAX + 1];
-    sp_parts(bpe_str(off, b));
+    char b[TXT_MAX];
+    sp_parts(txt(TXT(off), b));
 }
 static void sp_page(void)
 {
@@ -7762,7 +7745,7 @@ static void sp_main(void)
             sp_text(v.s->name);
             sp_cat_b(v.from == CUTS_TRK ? S_EDITED : S_EMPTY_5);
         } else if (!smp_get(smp_index(proj.trk[trk].par)))
-            { char mb[BPE_STR_MAX + 1]; sp_text(smp_missing(smp_index(proj.trk[trk].par), mb)); }
+            { char mb[TXT_MAX]; sp_text(smp_missing(smp_index(proj.trk[trk].par), mb)); }
     } else if (ui.page == P_ENGINE && !is_aux(trk)) {
         sp_cat_b(S_ENGINE_2);
         sp_cat(nm_at(EG_NAME, proj.trk[trk].par[TP_ENGINE] % NENGINE));
@@ -7819,7 +7802,7 @@ static void sp_row(void)
             n++;
             at += r <= i;
         } else if (r < i)
-            sec = lst.row[r].u.name;
+            sec = lst.row[r].name;
     if (sec && sec != list_sec) {                /* a section entered: its name first */
         sp_text(sec);
         sp_end(". ");
@@ -7828,7 +7811,7 @@ static void sp_row(void)
     if (lst.row[i].kind == LK_KNOB) {
         knob_t kb;
         memset(&kb, 0, sizeof kb);
-        kb.name = lst.row[i].u.name;
+        kb.name = lst.row[i].name;
         s_cat(kb.val, v);
         sp_knob(&kb);
     } else {
@@ -7945,11 +7928,11 @@ static uint32_t sp_row_sig(void)
 #endif
     if (!sp_list())
         return 0;
-    { char nb[BPE_STR_MAX + 1]; return hash_s(hash_s(hash_u(2166136261u, lst.sel), row_name(lst.sel, nb)), lst.row[lst.sel].val); }
+    return hash_s(hash_s(hash_u(2166136261u, lst.sel), lst.row[lst.sel].name), lst.row[lst.sel].val);
 }
 static uint32_t sp_note_sig(void)                /* a Bluetooth list's first line (it changes as the scan goes) */
 {
-    { char nb[BPE_STR_MAX + 1]; return lst.open && lst.bt && lst.n && lst.row[0].kind == LK_NOTE ? hash_s(2166136261u, row_name(0, nb)) : 0u; }
+    return lst.open && lst.bt && lst.n && lst.row[0].kind == LK_NOTE ? hash_s(2166136261u, lst.row[0].name) : 0u;
 }
 static void sp_snap(void)
 {
@@ -8188,18 +8171,17 @@ static void speak_dump(void)
     }
     for (int c = 1; c < NSC; c++) {                  /* the components and every value */
         sp_n = 0;
-        { char cb[16]; sp_text(bpe_str(COMP_NAME_OFF[c], cb)); }
+        sp_text(TXT(COMP_NAME_OFF[c]));
         sp_cat_b(S_ON_THE_STEP);
         sp_print("MSG", sp_buf);
         for (int v = 0; v < 10; v++) {
             char vt[16];
             sp_n = 0;
             const char *val = comp_val_text(c, sc_is_skip(c) ? (int)SK_VAL((uint32_t)v, 0) : v, vt);
-            char cb[16];
-            bpe_str(COMP_NAME_OFF[c], cb);
-            sp_text(cb);
+            const char *cn = TXT(COMP_NAME_OFF[c]);
+            sp_text(cn);
             sp_cat(" ");
-            sp_text(s_eq(val, cb) ? "any" : val);
+            sp_text(s_eq(val, cn) ? "any" : val);
             sp_print("MSG", sp_buf);
         }
     }
@@ -8207,7 +8189,7 @@ static void speak_dump(void)
         for (int m = 1; m < 3; m++) {
             char vt[16];
             sp_n = 0;
-            { char cb[16]; sp_text(bpe_str(COMP_NAME_OFF[c], cb)); }
+            sp_text(TXT(COMP_NAME_OFF[c]));
             sp_cat(" ");
             sp_text(comp_val_text(c, (int)SK_VAL(3u, (uint32_t)m), vt));
             sp_print("MSG", sp_buf);
