@@ -386,10 +386,10 @@ static void aux_defaults(void)
         p[TP_BRAIN] = 0;
     }
     glfo_defaults(proj.trk[AUX_BRAIN].par);
-    set_name(&proj.trk[AUX_BRAIN], "conductor");
-    set_name(&proj.trk[AUX_PUNCH], "throws");
-    set_name(&proj.trk[AUX_FX1], "delay");
-    set_name(&proj.trk[AUX_FX2], "reverb");
+    set_name(&proj.trk[AUX_BRAIN], T(conductor));
+    set_name(&proj.trk[AUX_PUNCH], T(throws));
+    set_name(&proj.trk[AUX_FX1], T(delay));
+    set_name(&proj.trk[AUX_FX2], T(reverb));
     /* the notebook's default project: FX 1 a delay at its defaults (1/8, ~4 repeats, 4 kHz, the bounce full), FX 2
      * the lush S reverb (size 64, decay 64, a little darker, damp 48: the user's choice 2026-11-27; lush until then),
      * returns at unity; the FX 1 track's second send feeds its return into FX 2 */
@@ -530,7 +530,7 @@ void project_defaults(void)
             tr->par[TP_D] = 0;                            /* funk 0, attack 0, random 0, length 64 */
             tr->par[TP_S] = 0;
             tr->par[TP_R] = 64;
-            set_name(tr, "kit");
+            set_name(tr, T(kit));
         } else if (t == 1) {
             apply_preset(tr, preset_named(EG_KNIT, "sub"));     /* knit's round sub under everything */
         } else {

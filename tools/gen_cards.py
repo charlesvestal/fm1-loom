@@ -163,6 +163,12 @@ STRS_CORE = [
     ('S_AFTER', 'after '),
     ('S_AFTER_A_RESTART', 'after a restart'),
     ('S_IS_STOPPED_IN_THIS_SCENE', ' is stopped in this scene. Turn KNOB 1 to choose.'),
+    ('S_NO_FILTER', ': no filter. Choose one on Filter'),
+    ('S_TURN_ENV', ': turn env up or down to sweep'),
+    ('S_TURN_DECAY', ': turn decay down to sweep'),
+    ('S_OPENS', ': opens the filter'),
+    ('S_CLOSES', ': closes the filter'),
+    ('S_KITS', 'kits: '),
     ('S_NO_PATTERN', 'NO PATTERN'),
     ('S_NO_PATTERN_DOT', 'No pattern. '),
     ('S_ALL_SOUNDS', 'all sounds'),
@@ -953,11 +959,11 @@ C_TEXT = r'"(?:[^"\\]|\\.)*"'
 
 
 def names_tables(gen):
-    """every NAMES(table, count, "a", "b", ...) and NM(id) of app/'s C files and of the generated presets.h and kits.h:
-    {table: its texts}, {id: its text}"""
+    """every NAMES(table, count, "a", "b", ...), NM(id) and T(id) of app/'s C files and of the generated samples.h,
+    presets.h and kits.h: {table: its texts}, {id: its text}"""
     tables, names = {}, {"NONE": "-", "BLANK": ""}
     files = sorted(p for d in ("", "dsp", "seq") for p in (APP / d).glob("*.[ch]") if p.name != "names.h")
-    for p in files + [gen / "presets.h", gen / "kits.h"]:
+    for p in files + [gen / "samples.h", gen / "presets.h", gen / "kits.h"]:
         if not p.exists():
             continue
         src = re.sub(rf"({C_TEXT})|/\*.*?\*/|//[^\n]*", lambda m: m[1] or " ", p.read_text(), flags=re.S)
@@ -968,7 +974,7 @@ def names_tables(gen):
             assert texts and not any("\\" in x for x in texts), f"{p.name}: {m[1]}'s texts"
             assert m[1] not in tables, f"{p.name}: two tables named {m[1]}"
             tables[m[1]] = texts
-        names.update((x, x.replace("_", " ")) for x in re.findall(r"\bNM\((\w+)\)", src))
+        names.update((x, x.replace("_", " ")) for x in re.findall(r"\b(?:NM|T)\((\w+)\)", src))
     return tables, names
 
 

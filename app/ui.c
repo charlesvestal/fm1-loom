@@ -525,7 +525,7 @@ static void preset_step(int trk, int d)
     preset_apply(trk, i);
     ui.preset_i = (uint16_t)i;
     ui.pick_preset = (uint16_t)(i < NPRESETS ? i : 0);
-    s_num(s_num(s_cat(a, i < NPRESETS ? nm_at(RL_NAME, PRESETS[i].role % NRL) : "PRESET"), " ", (uint32_t)to + 1u), "/", (uint32_t)all);
+    s_num(s_num(s_cat(a, i < NPRESETS ? nm_at(RL_NAME, PRESETS[i].role % NRL) : T(PRESET)), " ", (uint32_t)to + 1u), "/", (uint32_t)all);
     say(a, preset_name(i, b));
 }
 static void preset_apply_u(int trk, const user_preset_t *up)   /* a user preset's sound on track trk */
@@ -929,15 +929,15 @@ static __attribute__((noinline)) void do_undo(int redo)
         if (grp_index(ui.page) < 0)              /* (a kit has a page more under ENV: off it, back to the first) */
             ui.page = (uint8_t)grp_page(page_group(ui.page), 0);
         if (undo.n > 1)
-            s_cat2(s_cat(t, nm_at(TRACK_NAME, undo.trk)), " to ", nm_at(TRACK_NAME, undo.trk + undo.n - 1));
+            s_cat2(s_cat(t, nm_at(TRACK_NAME, undo.trk)), T(_to_), nm_at(TRACK_NAME, undo.trk + undo.n - 1));
         else
-            s_cat2(t, nm_at(TRACK_NAME, undo.trk), " sound");
+            s_cat2(t, nm_at(TRACK_NAME, undo.trk), T(_sound));
         break;
     case U_MASTER:
         swap_bytes(proj.master, undo.u.master, NMS);
         for (int m = 0; m < NMS; m++)
             engine_master(m, proj.master[m]);
-        s_cat(t, "master");
+        s_cat(t, T(master));
         break;
     default: {
         scene_t live = pats.scene[cur_scene()];
@@ -972,7 +972,7 @@ static __attribute__((noinline)) void do_undo(int redo)
     undo.redo = (uint8_t)!redo;
     undo.t = 0;
     mark_dirty();
-    say(redo ? "REDO" : "UNDO", t);
+    say(redo ? T(REDO) : T(UNDO), t);
 }
 
 /* -------------------------------------------------------- transport --- */
@@ -1145,8 +1145,8 @@ static void rec_knob(int k, int32_t e)
 static void step_say(int s, int on)
 {
     char t[24];
-    s_num(t, "step ", (uint32_t)s + 1u);
-    s_cat(t + s_len(t), on ? " on" : " off");
+    s_num(t, T(step_), (uint32_t)s + 1u);
+    s_cat(t + s_len(t), on ? T(_on) : T(_off));
     if (ann_on()) {
         ann_say(t, 0, ANN_NOW);
         sp_said = 1;
@@ -1219,7 +1219,7 @@ static void step_length_to(int j)
     undo_keep();
     st->len = (uint8_t)step_len_code((e - s + 1) * 4);
     ui.held_used = 1;
-    s_num_s(t, (uint32_t)(e - s + 1), " steps");
+    s_num_s(t, (uint32_t)(e - s + 1), T(_steps));
     say_bs(S_LENGTH, t);
     mark_dirty();
 }
@@ -1713,8 +1713,8 @@ static void step_move(int d)                         /* a step held + OCT-/OCT+:
     ui.held_first = (uint8_t)(s % 16);
     ui.len_key = 0;
     ui.touched = -1;
-    s_num(t, "step ", (uint32_t)s + 1u);
-    mv_said(r, "MOVED", t);
+    s_num(t, T(step_), (uint32_t)s + 1u);
+    mv_said(r, T(MOVED), t);
 }
 /* Euclid's hits turned with the steps (ROTATE, the Bar page's rotate knob): every entry of the pattern's, or a kit's
  * sound alone (snd 0..), d steps, round its length (its own, else the pattern's loop) */
@@ -1935,7 +1935,7 @@ static void step_rec_move(int d)                  /* the cursor a step on (a res
     ui.cursor = (uint8_t)((ui.cursor + d + len) % len);
     ui.bar = (uint8_t)(ui.cursor / 16);
     if (ann_on()) {
-        s_num(t, "step ", (uint32_t)ui.cursor + 1u);
+        s_num(t, T(step_), (uint32_t)ui.cursor + 1u);
         ann_later(t, 0, 150u, plat_ms());
     }
 }
@@ -1953,8 +1953,8 @@ static int step_rec_tie(int trk)
         ui.srec_span = (uint16_t)span;
         mark_dirty();
     }
-    s_num_s(t, span, " steps");
-    say("TIE", t);
+    s_num_s(t, span, T(_steps));
+    say(T(TIE), t);
     return 1;
 }
 static void step_rec_clear(void)                  /* REC held + OCT: the cursor's step emptied (a kit's: its sounds' own settings too) */
@@ -2074,7 +2074,7 @@ static void punch_key(int k, int on)
         } else {
             if (!(ui.px_mode & PXB_USED) && plat_ms() - ui.px_ms < 400u) {
                 ui.px_mode ^= PXB_ON;
-                say("BOTH GROUPS", ui.px_mode & PXB_ON ? "on" : "off");
+                say(T(BOTH_GROUPS), ui.px_mode & PXB_ON ? T(on) : T(off));
             }
             ui.px_mode &= PXB_ON;
         }
@@ -2181,7 +2181,7 @@ static int scene_hold(int w)
     }
     pats.scene[w].used = 0;
     s_num(t, "S", (uint32_t)w + 1u);
-    say("EMPTY", t);
+    say(T(EMPTY), t);
     return 1;
 }
 static void track_select(int t)
@@ -2262,7 +2262,7 @@ static void track_step(int e)
             char t[24], a[8];
             ui.mod_lane = (uint8_t)(at + d);
             mod_tgt_name(lane_mod_tgt(&pats.lane[ix[ui.mod_lane]]), pats.lane[ix[ui.mod_lane]].param, t);
-            s_num(a, "LANE ", (uint32_t)ui.mod_lane + 1u);
+            s_num(a, T(LANE_), (uint32_t)ui.mod_lane + 1u);
             say(a, t);
             return;
         }
@@ -2344,7 +2344,7 @@ static void keyboard_down(int k)
                                                   * sound (as on Steps; alone it picks and plays it, playing too) */
         ui.btn_used |= 1u << B_SEQ;              /* (SEQ's release then stays on this page) */
         ui.dsound = (uint8_t)(key_sound(k) - 1);
-        say("KEY", nm_at(DL_SOUND_NAME, ui.dsound));
+        say(T(KEY), nm_at(DL_SOUND_NAME, ui.dsound));
         return;
     }
     {
@@ -2360,7 +2360,7 @@ static void keyboard_down(int k)
                                                   * the key it edits and plays it, playing too: as on Steps, 2026-12-04) */
                 ui.dsound = (uint8_t)(note - 1);
                 if (!steps_page(ui.page) || !playing())
-                    say("KEY", nm_at(DL_SOUND_NAME, ui.dsound));
+                    say(T(KEY), nm_at(DL_SOUND_NAME, ui.dsound));
             }
         } else if (!is_aux(sel_trk())) {
             chord_remember(note);
@@ -2487,7 +2487,7 @@ static int mix_key(int k, int b, int w)
             ui.solo ^= (uint16_t)(1u << T[b]);
             ui.solo_lat = ui.solo;
             if (ui.solo >> T[b] & 1u)
-                say("SOLO", nm_at(TRACK_NAME, T[b]));
+                say(T(SOLO), nm_at(TRACK_NAME, T[b]));
             else
                 say_b(S_SOLO_OFF);
             return 1;
@@ -2578,7 +2578,7 @@ static void key_down(int k)
     }
     if (p == P_GLFO && w >= 0 && w < NDRUM + 1) {   /* the shared LFO on a kit: white keys 1-11 its sound, 12 every one */
         set_tp(AUX_BRAIN, TP_P1, w == NDRUM ? 0 : w + 1);
-        say_bs(S_KIT_SOUND, w == NDRUM ? "all" : nm_at(DL_SOUND_NAME, w));
+        say_bs(S_KIT_SOUND, w == NDRUM ? T(all) : nm_at(DL_SOUND_NAME, w));
         return;
     }
     if (p == P_GLFO && b >= 0 && b < NTRK) {     /* the shared LFO: black keys 1-8 the tracks it moves */
@@ -2697,7 +2697,7 @@ static void key_down(int k)
             ui.kmode[k] = KM_IDLE;               /* a kit, SEQ held: a black key picks its sound without a sound (the
                                                   * keys' other way round: below, a black key alone plays it) */
             ui.dsound = (uint8_t)b;
-            say("SOUND", nm_at(DL_SOUND_NAME, ui.dsound));
+            say(T(SOUND), nm_at(DL_SOUND_NAME, ui.dsound));
             return;
         }
         if ((ui.btn >> B_SEQ & 1u) || ui.rec_armed || seq.rec || seq.rec_wait) {   /* a keyboard: SEQ held, recording */
@@ -2807,7 +2807,7 @@ static void key_down(int k)
             int src = proj.trk[AUX_BRAIN].par[TP_E1] % 9u == (unsigned)b + 1u ? 0 : b + 1;
             ui.kmode[k] = KM_ROUTE;
             set_tp(AUX_BRAIN, TP_E1, src);
-            say_bs(S_FOLLOW, src ? nm_at(TRACK_NAME, b) : "off");
+            say_bs(S_FOLLOW, src ? nm_at(TRACK_NAME, b) : T(off));
         }
         return;
     }
@@ -3140,7 +3140,7 @@ static void button_up(int b)
                     ui.btn_used |= 1u << B_REC;
                     if (d < 0)
                         step_rec_move(-1);
-                    s_num(t, "step ", (uint32_t)ui.cursor + 1u);
+                    s_num(t, T(step_), (uint32_t)ui.cursor + 1u);
                     step_rec_clear();
                     if (d > 0)
                         step_rec_move(1);
@@ -3151,7 +3151,7 @@ static void button_up(int b)
                     break;
                 step_rec_move(d);
                 num_s((uint32_t)ui.cursor + 1u, t);
-                say(d > 0 ? "SKIP" : "BACK", t);
+                say(d > 0 ? T(SKIP) : T(BACK), t);
                 break;
             }
             if (steps_page(ui.page) && (ui.btn >> B_SEQ & 1u) && !home_held()) {
@@ -3171,7 +3171,7 @@ static void button_up(int b)
                 if (steps_page(ui.page))
                     bar_loop_follow();
                 num_s((uint32_t)ui.bar + 1u, t);
-                say("BAR", t);
+                say(T(BAR), t);
                 break;
             }
         }
@@ -3298,7 +3298,7 @@ static __attribute__((noinline)) void pattern_step(int trk, int d)
     ui.bar = 0;
     {
         char pn[4] = {'P', (char)('1' + (to < 0 ? 0 : to)), 0, 0};
-        say_bs(S_PATTERN, to < 0 ? "none" : pn);
+        say_bs(S_PATTERN, to < 0 ? T(none) : pn);
     }
     mark_dirty();
 }
@@ -3644,7 +3644,7 @@ static void slot_turn(int pg, int j, int32_t e)
             say_no_bs(S_NO_MEMORY_2, nm_at(RV_NAME, passed));
     }
     if (j == SL_X2 && ef == EF_PHASER && n > 0 && v == 0 && !slot_fits(pg, EF_PHASER, n)) {
-        say_no_bs(S_NO_MEMORY_2, n == 1 ? "jet" : "deep");   /* (jet and deep take a block of the pool) */
+        say_no_bs(S_NO_MEMORY_2, n == 1 ? T(jet) : T(deep));   /* (jet and deep take a block of the pool) */
         return;
     }
     if (n == v)
@@ -3883,7 +3883,7 @@ static void mod_step_tap(int w)
     L = &pats.lane[l];
     ui.mod_tap = (uint16_t)(st + 1);             /* (KNOB 4 sets its value from here: mod_knob) */
     ui.mod_tap_l = (uint8_t)(l + 1);
-    s_num(a, "STEP ", (uint32_t)st + 1u);
+    s_num(a, T(STEP_), (uint32_t)st + 1u);
     if (mval(l, st) != LOCK_NONE) {
         pats.lane[mlpg(l, st)].val[LV(st)] = LOCK_NONE;
         say_sb(a, S_VALUE_CLEARED);
@@ -4500,7 +4500,7 @@ static __attribute__((noinline)) int knob_reset(int k)
         return 0;
     memset(kk, 0, sizeof kk);
     page_knobs(kk);
-    say(kk[k].name ? kk[k].name : "RESET", kk[k].val);
+    say(kk[k].name ? kk[k].name : T(RESET), kk[k].val);
     return 1;
 }
 static void knob_do(int k, int32_t e)
@@ -4677,7 +4677,7 @@ static void presets(int32_t e)
     case P_EUC:                                  /* a kit: the key whose Euclid the page shows */
         if (is_drum(trk)) {
             ui.dsound = (uint8_t)((ui.dsound + d + DL_NSOUND) % DL_NSOUND);
-            say("SOUND", nm_at(DL_SOUND_NAME, ui.dsound));
+            say(T(SOUND), nm_at(DL_SOUND_NAME, ui.dsound));
         }
         break;
     case P_STEPS: case P_BAR:
@@ -4690,10 +4690,10 @@ static void presets(int32_t e)
             while (!(m >> n & 1u));
             ui.dsound = (uint8_t)n;
             ui.held_used = 1;
-            say("SOUND", nm_at(DL_SOUND_NAME, ui.dsound));
+            say(T(SOUND), nm_at(DL_SOUND_NAME, ui.dsound));
         } else if (is_drum(trk)) {
             ui.dsound = (uint8_t)((ui.dsound + d + DL_NSOUND) % DL_NSOUND);
-            say("SOUND", nm_at(DL_SOUND_NAME, ui.dsound));
+            say(T(SOUND), nm_at(DL_SOUND_NAME, ui.dsound));
         } else if ((ui.btn >> B_SEQ & 1u) && !is_aux(trk))   /* SEQ held (the keys a keyboard): the track's sound */
             preset_step(trk, d);
         else if (is_seqt(trk))
@@ -5369,7 +5369,7 @@ static void act_paste(int locks_only)
     }
     if (clip_kind == CK_STEP && !locks_only && mv_begin(1, 0xFF)) {   /* added to what is there; OCT-/OCT+ then
                                                   * moves what was pasted alone */
-        mv_said(mv_put(0), "PASTED", "step");
+        mv_said(mv_put(0), T(PASTED), T(step));
         return;
     }
     undo_keep();
@@ -5493,7 +5493,7 @@ static void act_clear_bar(void)
             for (int i = b * 16; i < b * 16 + 16; i++)
                 pats.lane[k].val[LV(i)] = LOCK_NONE;
     mark_dirty();
-    s_num(t, "bar ", (uint32_t)b + 1u);
+    s_num(t, T(bar_), (uint32_t)b + 1u);
     say_bs(S_CLEARED, t);
 }
 static void kit_pack(const uint8_t *par, const char *name, uint8_t *img);
@@ -5595,8 +5595,8 @@ static void act_loop_bar(void)
         return;
     }
     bar_loop_set(trk, on);
-    s_num(t, "bar ", (uint32_t)ui.bar + 1u);
-    say_bs(on ? S_LOOPING : S_LOOP_BAR, on ? t : "off");
+    s_num(t, T(bar_), (uint32_t)ui.bar + 1u);
+    say_bs(on ? S_LOOPING : S_LOOP_BAR, on ? t : T(off));
 }
 static void act_dup_bar(void)
 {
@@ -5668,7 +5668,7 @@ static void act_del_bar(void)
         ui.bar = (uint8_t)((len - n - 1) / 16);
     bar_loop_follow();
     mark_dirty();
-    s_num(t, "bar ", (uint32_t)from / 16u + 1u);
+    s_num(t, T(bar_), (uint32_t)from / 16u + 1u);
     say_bs(S_DELETED, t);
 }
 static void act_double(void)                     /* the pattern twice as long, played twice (its locks too) */
@@ -5694,7 +5694,7 @@ static void act_double(void)                     /* the pattern twice as long, p
     mark_dirty();
     {
         char t[16];
-        s_num_s(t, (uint32_t)n * 2u, " steps");
+        s_num_s(t, (uint32_t)n * 2u, T(_steps));
         say_bs(S_DOUBLED, t);
     }
 }
@@ -5895,7 +5895,7 @@ static __attribute__((noinline)) void act_kit(int k)
 #endif
     if (!(kit_quiet & 2u)) {                   /* (2: PRESETS's kit_step says it, with its place) */
         kit_label(k, t);
-        say("KIT", t);
+        say(T(KIT), t);
     }
 }
 /* PRESETS on a kit's sound pages (#102): the next kit there is (the factory kits, then the user's saved ones), loaded
@@ -5948,7 +5948,7 @@ static void kit_step(int trk, int d)
     kit_step_t = plat_ms();
     ui.pick_kit = (uint8_t)k;
     kit_label(k, t);
-    s_num(s_num(a, "KIT ", (uint32_t)to + 1u), "/", (uint32_t)all);
+    s_num(s_num(a, T(KIT_), (uint32_t)to + 1u), "/", (uint32_t)all);
     say(a, t);
 }
 static void kit_custom(void)                      /* custom back (the visit's undo step: the kit as it was), the step kept */
@@ -5959,7 +5959,7 @@ static void kit_custom(void)                      /* custom back (the visit's un
         engine_set_all(t);
         mark_dirty();
     }
-    say("KIT", "custom");
+    say(T(KIT), T(custom));
 }
 static int kaud_here(void)                        /* the KIT row of the list, on the track a kit was heard on */
 {
@@ -5998,7 +5998,7 @@ static void do_save_kit(void)
     memcpy(nm, proj.trk[trk].name, NAME_LEN);
     nm[NAME_LEN - 1] = 0;
     if (!nm[0])
-        s_num(nm, "kit ", (uint32_t)slot + 1u);
+        s_num(nm, T(kit_), (uint32_t)slot + 1u);
     kit_pack(proj.trk[trk].par, nm, img);
     if (kit_save(slot, img) != 0) {
         say_not_saved();
@@ -6070,7 +6070,7 @@ static void act_clear_scene(void)
     }
     mark_dirty();
     s_num(t, "S", (uint32_t)n + 1u);
-    say("CLEARED", t);
+    say(T(CLEARED), t);
 }
 static void act_clear_scene_ask(void)
 {
@@ -6102,8 +6102,8 @@ static void do_save_slot(void)
 {
     char t[16];
     if (save_project(ui.ask_arg) == 0) {
-        s_num(t, "slot ", (uint32_t)ui.ask_arg + 1u);
-        say("SAVED", t);
+        s_num(t, T(slot_), (uint32_t)ui.ask_arg + 1u);
+        say(T(SAVED), t);
     }
 }
 static void say_card_needed(void) { say_no_bb(S_CARD_NEEDED, S_RESTART_WITH_IT_IN); }
@@ -6182,7 +6182,7 @@ static void do_load_proj(void)
         say_no_bb(proj_slot >= NPROJ ? S_OLD_FORMAT : S_EMPTY_SLOT, S_DEFAULTS_LOADED);
     } else {
         project_device_put();
-        s_num(t, "slot ", (uint32_t)slot + 1u);
+        s_num(t, T(slot_), (uint32_t)slot + 1u);
         say_bs(S_LOADED, t);
         project_touch(slot);                     /* (the slot loaded last opens at power-on) */
     }
@@ -6228,7 +6228,7 @@ static char *hex4_s(uint32_t v, char *e)
 }
 static void sampler_open(void)
 {
-    char url[MAPP_BACK], tag[8], look[9 * 5], *e;
+    char url[MAPP_BACK], tag[8], look[9 * 5], what[TXT_MAX], *e;
     const int trk = sel_trk(), p = tp_page_param(P_ENGINE, 0, trk);
     if (p < 0 || is_aux(trk))
         return;
@@ -6249,7 +6249,7 @@ static void sampler_open(void)
         e = hex4_s(colours[k], e);
     e[-1] = 0;
     const mapp_call_t call = {.from = APP_NAME, .tag = tag, .page = "EDIT", .look = look, .back = url,
-        .what = is_drum(trk) ? nm_at(DL_SOUND_NAME, ui.dsound % DL_NSOUND) : nm_at(EG_NAME, proj.trk[trk].par[TP_ENGINE] % NENGINE)};
+        .what = txt(is_drum(trk) ? nm_at(DL_SOUND_NAME, ui.dsound % DL_NSOUND) : nm_at(EG_NAME, proj.trk[trk].par[TP_ENGINE] % NENGINE), what)};
     if (mapp_call(SAMPLER_APP, &call) < 0) {
         project_away_drop();
         say_no_bb(S_NO_SAMPLER, S_PUT_THE_SAMPLER_ON_THE_CARD);
@@ -6287,7 +6287,7 @@ static void sampler_back(void)                     /* at the start, the card rea
     ui.page = P_ENGINE;
     if (got == MAPP_SILENT)
         say_no_bb(S_SAMPLER, S_IT_DIDN_T_START);
-    if (!s_eq(r.result, "saved") || memcmp(r.file, CS_SAMPLES "/", sizeof CS_SAMPLES))
+    if (!s_eq(r.result, T(saved)) || memcmp(r.file, CS_SAMPLES "/", sizeof CS_SAMPLES))
         return;
     const char *const file = r.file + sizeof CS_SAMPLES;
     const int at = clib_find(file);
@@ -6319,7 +6319,7 @@ static void sampler_take(void)                     /* (ui_frame) */
     }
     set_tp(sback.trk, sback.p, v);
     name_from(sback.trk, sback.p, nm);
-    say("SAMPLE", nm);
+    say(T(SAMPLE), nm);
 }
 #endif
 static uint32_t proj_seed = 1;
@@ -6352,7 +6352,7 @@ static void new_proj(int slot)                   /* slot < 0: the first free one
                 proj_slot = (uint8_t)s;
     if (proj_slot < NPROJ) {
         char t[16];
-        s_num(t, "slot ", (uint32_t)proj_slot + 1u);
+        s_num(t, T(slot_), (uint32_t)proj_slot + 1u);
         say_bs(S_NEW_PROJECT, t);
     } else
         say_bb(S_NEW_PROJECT, S_NO_FREE_SLOT);
@@ -6369,7 +6369,7 @@ static void do_del_proj(void)
         engine_transport(0);
         engine_panic();
     }
-    s_num(t, "project ", (uint32_t)slot + 1u);
+    s_num(t, T(project_), (uint32_t)slot + 1u);
     lst.open = 1;                                /* (the list stays) */
     if (project_delete(slot)) {
         say_no_bs(S_NOT_DELETED, t);
@@ -6661,7 +6661,7 @@ static void action_run(int a)
             break;
         ui.mod_lane = (uint8_t)i;
         mod_tgt_name(lane_mod_tgt(&pats.lane[ix[i]]), pats.lane[ix[i]].param, t);
-        s_num(w, "LANE ", (uint32_t)i + 1u);
+        s_num(w, T(LANE_), (uint32_t)i + 1u);
         say(w, t);
         return;                                  /* (the list stays: this lane's actions under its name) */
     }
@@ -6746,7 +6746,7 @@ static void action_run(int a)
         char t[12];
         mv_end();                                /* (a stage of its own) */
         pat_rotate(r, 0xFF);
-        s_num(t, r < 0 ? "left " : "right ", (uint32_t)(r < 0 ? -r : r));
+        s_num(t, r < 0 ? T(left_) : T(right_), (uint32_t)(r < 0 ? -r : r));
         say_bs(S_ROTATED, t);
         break;
     }
@@ -6846,7 +6846,7 @@ static void action_run(int a)
         memset(proj.trk[sel_trk()].name, 0, NAME_LEN);
         engine_set_all(sel_trk());
         mark_dirty();
-        say("RESET", nm_at(EG_NAME, proj.trk[sel_trk()].par[TP_ENGINE] % NENGINE));
+        say(T(RESET), nm_at(EG_NAME, proj.trk[sel_trk()].par[TP_ENGINE] % NENGINE));
         break;
     case A_REMOVE_NOTE: act_remove_note(lst.sel); break;
     case A_CLEAR_SONG: ask_b(S_CLEAR_THE_SONG, do_clear_song); return;
@@ -7441,7 +7441,7 @@ static __attribute__((noinline)) void sp_bi(uint16_t off, int v)
 static __attribute__((noinline)) void sp_of(int a, int b)
 {
     sp_int(a);
-    sp_cat(" of ");
+    sp_cat(T(_of_));
     sp_int(b);
 }
 static __attribute__((noinline)) void sp_item(int *n, const char *s)
@@ -7524,10 +7524,10 @@ static void sp_value(const knob_t *k)
 {
     const char *v = k->val;
     if (s_eq(v, "-")) {
-        sp_cat("none");
+        sp_cat(T(none));
         return;
     }
-    if (k->name && s_eq(k->name, "pan")) {
+    if (k->name && s_eq(k->name, T(pan))) {
         if (v[0] == 'C' && !v[1])
             sp_cat_b(S_CENTER);
         else if (v[0] == 'L' || v[0] == 'R') {
@@ -7545,7 +7545,7 @@ static void sp_knob(const knob_t *k)
     sp_cat(" ");
     sp_value(k);
     if (k->name == SL_NAME && k->max) {          /* "slice 5 of 11" */
-        sp_cat(" of ");
+        sp_cat(T(_of_));
         sp_int((int)k->max + 1);
     }
 }
@@ -7567,8 +7567,8 @@ static void sp_parts(const char *s)
                     w[m] = 0;
                     if (a)
                         sp_cat_b(S_AND);
-                    sp_cat(s_eq(w, "KEYS") ? "keys" : s_eq(w, "WHITE") ? "white keys" : s_eq(w, "BLACK") ? "black keys"
-                           : s_eq(w, "KNOBS") ? "knobs" : w);
+                    sp_cat(s_eq(w, T(KEYS)) ? T(keys) : s_eq(w, T(WHITE)) ? T(white_keys) : s_eq(w, T(BLACK)) ? T(black_keys)
+                           : s_eq(w, T(KNOBS)) ? T(knobs) : w);
                     a = j + 1;
                 }
             if (!colon)
@@ -7632,7 +7632,7 @@ static void sp_page(void)
             char nm[16];
             s_cat(s_cat(nm, nm_at(NOTE_NAME, root)), nm_at(CH_SUF, sh - 1));
             sp_cat(nm);
-            sp_cat(" in ");
+            sp_cat(T(_in_));
         }
         sp_cat(nm_at(NOTE_NAME, key));
         sp_cat(" ");
@@ -7679,7 +7679,7 @@ static void sp_main(void)
             if (step_on(pst(tp, s), trk) && n < 16)
                 sp_item_i(&n, s + 1);
         if (!n)
-            sp_cat("none");
+            sp_cat(T(none));
     } else if (ui.page == P_MOD) {               /* the lane picked: which, glide or step, its values' steps */
         const int l = mod_lane_now();
         char t[24];
@@ -7697,7 +7697,7 @@ static void sp_main(void)
             if (n < 16 && mval(l, s) != LOCK_NONE)
                 sp_item_i(&n, s + 1);
         if (!n)
-            sp_cat("none");
+            sp_cat(T(none));
     } else if (ui.page == P_MIX) {               /* the mixer's: muted, wet only, the solo */
         NAMES(MIXM_SAY, 3, "solo: ", "muted at the mixer: ", "wet only: ");
         for (int st = 0; st < 3; st++) {
@@ -7724,13 +7724,13 @@ static void sp_main(void)
         sp_cat_b(S_MUTED_2);
         for (int t = 0; t <= MOD_BIT; t++)
             if (seq.mute >> t & 1u)
-                sp_item(&n, t == MOD_BIT ? "MOD" : nm_at(TRACK_NAME, t));
+                sp_item(&n, t == MOD_BIT ? T(MOD) : nm_at(TRACK_NAME, t));
         if (!n)
-            sp_cat("none");
+            sp_cat(T(none));
     } else if (ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3 && sel_trk() < NTRK && !is_drum(sel_trk())) {
         int n = 0;                               /* on request: the pitches held now, not every arp tick */
         if (is_midi(sel_trk()))
-            sp_cat("sent ");
+            sp_cat(T(sent_));
         for (int i = 0; i < 128; i++)
             if (play_m[i >> 5] >> (i & 31) & 1u) {
                 char b[8];
@@ -7738,7 +7738,7 @@ static void sp_main(void)
                 sp_item(&n, b);
             }
         if (!n)
-            sp_cat("none");
+            sp_cat(T(none));
     } else if (sl_page()) {
         sl_t v;
         if (sl_now(&v)) {
@@ -7764,7 +7764,7 @@ static void sp_main(void)
         sp_bi(S_AUDIO_LOAD_2, (int)plat_cpu_pct());
         sp_bi(S_PERCENT_VOICES, eng_voices);
         if (eng_voices_max < NVOICE) {           /* the rest of the page: the guard's limits, the peak since last said */
-            sp_cat(" of ");
+            sp_cat(T(_of_));
             sp_int(eng_voices_max);
         }
         sp_bi(S_PEAK_2, (int)status_peak);
@@ -7778,7 +7778,7 @@ static int sp_list(void) { return lst.open && lst.n && !ui.card; }
 static void sp_fb_row(void)                       /* the card's files: the row, a folder said so, N of M */
 {
     fb_names();
-    sp_text(cfb.sel < cfb.up ? "up a folder" : cfb.full);
+    sp_text(cfb.sel < cfb.up ? T(up_a_folder) : cfb.full);
     if (cfb.sel >= cfb.up && cfb.sel < cfb.n && cfb.fold[cfb.sel])
         sp_cat_b(S_FOLDER);
     if (fb_in_use(cfb.sel))
@@ -7859,7 +7859,7 @@ static void sp_front(int all)
 #if LOOM_CARD
     } else if (cfb.on) {
         sp_cat_b(S_CARD_FILES);
-        sp_text(cfb.dir[0] ? fb_dir_name() : "samples");
+        sp_text(cfb.dir[0] ? fb_dir_name() : T(samples));
         sp_end(". ");
         sp_fb_row();
         return;

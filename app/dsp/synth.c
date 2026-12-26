@@ -6773,6 +6773,7 @@ static void eknob_init(void)
  * at fixed places (insert 1's three, insert 2's three) whatever the effects are (in .bss: the card build's .spare
  * is full) */
 static char amp_nm[6][16];                       /* ("chorus feedback") */
+static uint8_t amp_ef[6];                         /* the effect each was made of, + 1 (made again only when it changes) */
 static const char *amp_names[9];
 static tp_info_t amp_p;
 static const tp_info_t *lparam_amp(const uint8_t *par, int e)
@@ -6783,6 +6784,9 @@ static const tp_info_t *lparam_amp(const uint8_t *par, int e)
         amp_names[i] = nm_at(AMPP_N, i);
     for (int j = 0; j < 6; j++) {
         const int ef = par[j < 3 ? TP_S1TYPE : TP_ITYPE] % NEF;
+        if (amp_ef[j] == ef + 1)
+            continue;
+        amp_ef[j] = (uint8_t)(ef + 1);
         const char *kn = ef ? efx_knob_name(ef, j % 3) : "-", *en = nm_at(EF_N, ef);
         char *o = amp_nm[j], kb[TXT_MAX], eb[TXT_MAX];
         int n = 0;
@@ -7141,7 +7145,7 @@ static void ms_text(float secs, char *num, char *unit)
 {
     if (secs < 1.0f) {
         put_i(num, (int)(secs * 1000.0f + 0.5f));
-        put_s(unit, "ms");
+        put_s(unit, T(ms));
     } else {
         put_f1(num, secs);
         put_s(unit, "s");
@@ -7151,10 +7155,10 @@ static void hz_text(float hz, char *num, char *unit)
 {
     if (hz < 1000.0f) {
         put_i(num, (int)(hz + 0.5f));
-        put_s(unit, "Hz");
+        put_s(unit, T(Hz));
     } else {
         put_f1(num, hz * 0.001f);
-        put_s(unit, "kHz");
+        put_s(unit, T(kHz));
     }
 }
 
@@ -7162,15 +7166,15 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
 {
     unit[0] = 0;
     if (p == TP_X2 && engine == EG_SAMPLE && v == 0) {   /* (the loop's length: the sample's own, or the rest) */
-        put_s(num, "auto");
+        put_s(num, T(auto));
         return;
     }
     if (p == TP_PORTA && v == 0 && engine != EG_ACID) {
-        put_s(num, "off");
+        put_s(num, T(off));
         return;
     }
     if (p == TP_E2 && engine == EG_MULTI && v == 0) {   /* (the velocity: the note's own) */
-        put_s(num, "note");
+        put_s(num, T(note));
         return;
     }
     if (engine == EG_ACID && (p == TP_CUT || p == TP_KTRK || (p >= TP_A && p <= TP_R) || p == TP_E3 || p == TP_E4)) {
@@ -7184,14 +7188,14 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
             if (c > 0)
                 *num++ = '+';
             put_i(num, c);
-            put_s(unit, "ct");
+            put_s(unit, T(ct));
             return;
         }
         ms = p == TP_A ? 0.3f * fm_exp2f(n * 13.28771238f) : p == TP_D ? 200.0f * fm_exp2f(n * 3.321928095f)
            : p == TP_E3 ? 2.0f + 358.0f * n : 30.0f + 2970.0f * n;
         if (ms < 1.0f) {                         /* (the attack's tenths) */
             put_f1(num, ms);
-            put_s(unit, "ms");
+            put_s(unit, T(ms));
         } else
             ms_text(0.001f * ms, num, unit);
         return;
@@ -7243,9 +7247,9 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
         break;
     case PK_SEMI:
         put_i(num, v);
-        put_s(unit, "st");
+        put_s(unit, T(st));
         break;
-    case PK_SWITCH: put_s(num, v ? "on" : "off"); break;
+    case PK_SWITCH: put_s(num, v ? T(on) : T(off)); break;
     case PK_MS: ms_text(env_seconds((float)v * (1.0f / 127.0f)), num, unit); break;
     case PK_HZ_SYNC:
         if (v < LS_SYNC_N) {
@@ -7259,7 +7263,7 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
                 put_i(e, c % 10);
             } else
                 put_f1(num, hz);
-            put_s(unit, "Hz");
+            put_s(unit, T(Hz));
         }
         break;
     case PK_NN: {                                /* two digits, 00..99 */
@@ -7272,13 +7276,13 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
     case PK_HZ: hz_text(50.0f * fm_exp2f((float)v * (8.64385619f / 127.0f)), num, unit); break;
     case PK_LOWCUT:
         if (v == 0)
-            put_s(num, "off");
+            put_s(num, T(off));
         else
             hz_text(20.0f * fm_exp2f((float)v * (6.64f / 127.0f)), num, unit);
         break;
     case PK_FADE:
         if (v == 64) {
-            put_s(num, "off");
+            put_s(num, T(off));
         } else if (v < 64) {
             put_i(put_s(num, "in "), (64 - v) * 100 / 64);
             put_s(unit, "%");
@@ -7292,13 +7296,13 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
         if (d > 0)
             *num++ = '+';
         put_i(num, d);
-        put_s(unit, "dB");
+        put_s(unit, T(dB));
         break;
     }
     case PK_FADER: {                             /* tp_level_gain in dB: 60 log10(v / 100), tenths below 10 */
         int d;
         if (v <= 0) {
-            put_s(num, "off");
+            put_s(num, T(off));
             break;
         }
         d = (int)(fm_log2f((float)v * 0.01f) * 180.617997f + (v >= 100 ? 0.5f : -0.5f));   /* tenths */
@@ -7312,7 +7316,7 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
             *num++ = '.';
             put_i(num, d % 10);
         }
-        put_s(unit, "dB");
+        put_s(unit, T(dB));
         break;
     }
     case PK_SAMPLE: put_s(num, smp_name(v)); break;
@@ -7325,20 +7329,20 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
         if (v - 64 > 0)
             *num++ = '+';
         put_i(num, v - 64);
-        put_s(unit, i->kind == PK_CENT ? "ct" : "st");
+        put_s(unit, i->kind == PK_CENT ? T(ct) : T(st));
         break;
     case PK_DMS: case PK_DECAY:
         if (i->kind == PK_DECAY && v >= 127)
-            put_s(num, "off");
+            put_s(num, T(off));
         else if (v <= 0 && i->kind == PK_DMS) {
             put_s(num, "0");
-            put_s(unit, "ms");
+            put_s(unit, T(ms));
         } else
             ms_text(env_seconds((float)v * (1.0f / 127.0f)), num, unit);
         break;
     case PK_LAGMS:
         put_i(num, (v * 60 + 63) / 127);
-        put_s(unit, "ms");
+        put_s(unit, T(ms));
         break;
     default: put_i(num, v); break;
     }
@@ -7378,7 +7382,7 @@ void tp_text_par(int p, int v, const uint8_t *par, char *num, char *unit)
     }
     if (p == TP_RUP && !v && par[TP_PLAYER] == PL_ARP) {   /* no hits: every step plays */
         unit[0] = 0;
-        put_s(num, "off");
+        put_s(num, T(off));
         return;
     }
     if (tp_is_dfe(p) && (p - TP_DFE0) % DFE_N == DFE_D && v >= 127) {
@@ -7389,7 +7393,7 @@ void tp_text_par(int p, int v, const uint8_t *par, char *num, char *unit)
     if (p >= TP_ME0 && p < TP_DFE0 && (p - TP_ME0) % ME_N == ME_TGT) {   /* a mod envelope's target: its name ("-": not this
                                                   * engine's) */
         const int t = menv_target_par(v - 1), e = par[TP_ENGINE];
-        const char *nm = !v ? "off" : !menv_target_ok(e, v - 1) ? "-" : t == LD_PITCH ? "pitch" : TXT(tp_info_par(t, par)->name);
+        const char *nm = !v ? T(off) : !menv_target_ok(e, v - 1) ? "-" : t == LD_PITCH ? T(pitch) : TXT(tp_info_par(t, par)->name);
         if (v && txt0(nm) == '-' && menv_target_ok(e, v - 1))   /* a knob idle for now (knit's osc 2 shape on "same"):
                                                   * still its name */
             nm = TXT(tp_info(t, e)->name);

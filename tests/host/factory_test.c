@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "sample.h"
+#include "../names.h"
 #define SMP_FACT_BUILTIN 1
 #include "samples.h"
 
@@ -56,7 +57,7 @@ int main(void)
     for (int i = 0; i < SMP_FACT_NSET; i++) {
         const smp_t *s = smp_get(i);
         all &= s && s->n == SMP_FACT[i].n && s->rate == SMP_FACT[i].rate && s->root == SMP_FACT[i].root &&
-               s->ls == SMP_FACT[i].ls && s->le == SMP_FACT[i].le && !strcmp(s->name, SMP_FACT[i].name) &&
+               s->ls == SMP_FACT[i].ls && s->le == SMP_FACT[i].le && !strcmp(s->name, nm_at(SMP_FACT_NAME, i)) &&
                same_bytes(s, i);
     }
     check("each factory row plays its entry: the image's bytes until 0.8", all);
@@ -66,7 +67,7 @@ int main(void)
     check("the breaks' rows: still empty (their pack not installed)", !smp_get(SMP_BREAK));
     n = attach("build/gen/user_bank_nofactory.bin");
     for (int i = 0; i < SMP_FACT_NSET; i++)
-        named &= !smp_get(i) && !strcmp(smp_name(i), SMP_FACT[i].name);
+        named &= !smp_get(i) && !strcmp(smp_name(i), nm_at(SMP_FACT_NAME, i));
     check("a bank without the factory set: its rows silent, still named", n == 2 && named);
     puts(bad ? "FACTORY FAILED" : "factory: the bank's entries play the factory rows");
     return bad;
