@@ -825,6 +825,17 @@ static uint8_t store_held;
  * 10 the patterns do not fit, 11 no room in the pool, 12 the settings, 13 held by a backup */
 static int store_err;
 int project_store_err(void) { return -store_err; }
+/* the projects' objects this save has written (bit: past OBJ_PROJ0), taken back if it fails before the patterns are whole:
+ * the flash holds the last whole save again, whatever cuts off the next one (project_write, project_load) */
+static uint32_t save_wrote;
+static void save_back(void)
+{
+    for (uint32_t k = 0; k < 32u; k++)
+        if (save_wrote >> k & 1u) {
+            stored_known[OBJ_PROJ0 + k] = 0;
+            plat_store_revert(OBJ_PROJ0 + k);
+        }
+}
 static int save_buf(uint32_t obj, uint32_t n)
 {
     uint32_t h = hash_of(io_buf, n);
@@ -836,6 +847,8 @@ static int save_buf(uint32_t obj, uint32_t n)
     rc = loom_store_save(obj, io_buf, n);
     if (rc)
         store_err = rc;
+    else if (obj - OBJ_PROJ0 < 32u)
+        save_wrote |= 1u << (obj - OBJ_PROJ0);
     slot_known = 0;
     stored_known[obj] = rc == 0;
     stored_hash[obj] = h;
@@ -909,8 +922,10 @@ static int save_stream(void)
     put32(io_buf + 4, RAW_LEN);
     put32(io_buf + 8, crc);
     put32(io_buf + 12, packed_len);
-    if (lz_compress(raw, RAW_LEN, &sink) || o.err || st_flush(&o))
+    if (lz_compress(raw, RAW_LEN, &sink) || o.err || st_flush(&o)) {
+        save_back();
         return -3;
+    }
     while (o.k < NSTREAM)                             /* the objects past the stream: empty (none: in a pooled store
                                                        * they take no sector; nothing reads past the packed length) */
         if (save_buf(stream_obj[o.k++], 0))
@@ -1313,6 +1328,10 @@ int project_load(int slot)
                         continue;
                     n = stream_obj_load(0, prev);
                     ok = n >= 4 && get32(io_buf) == PROJ_STREAM && load_stream(n, prev) == 0;
+                    for (int k = 0; ok && !store_held && k < NSTREAM; k++)   /* the torn save's parts away: these
+                                                       * copies are the current ones, safe from the next save */
+                        if (prev >> k & 1u)
+                            plat_store_revert(stream_obj[k]);
                 }
             if (!ok) {                                /* nothing checks out: the defaults, not garbage */
                 patterns_init(&pats);
@@ -1425,6 +1444,7 @@ static int project_write(int slot)
         if (room >= 0 && room < save_objects())
             return store_err = -11, -7;
     }
+    save_wrote = 0;
     if ((rc = save_buf(OBJ_SLOT(slot, 0), (uint32_t)n)) != 0)
         return rc < 0 ? -1 : rc;
     rc = save_stream();
