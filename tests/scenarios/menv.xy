@@ -27,7 +27,7 @@ turn SELECT -1
 expect page Mod_env_1
 # the list: TARGET steps through knit's targets (rayon's depth skipped), SUSTAIN, LOOP
 tap SEL
-row target
+row TARGET
 wait 50
 turn ALGO 1
 expect par3.m1tgt 1
@@ -36,7 +36,7 @@ turn ALGO 1
 expect par3.m1tgt 2
 wait 100
 shot menv_list.png
-row loop
+row LOOP
 turn ALGO 1
 expect par3.m1loop 1
 # LOOP is on or off: SEL switches it (#155); HOME leaves the list

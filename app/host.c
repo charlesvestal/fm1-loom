@@ -1485,7 +1485,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
                bad ? ", expected " : "", bad ? b : "");
         host_fails += bad;
         lst.sub = (uint8_t)keep;
-    } else if (!strcmp(what, "label")) {           /* expect label NAME SHOWN: a knob's or a row's name as the screen has it
+    } else if (!strcmp(what, "label")) {           /* expect label NAME SHOWN: a knob's name as the screen has it
                                                      * ('_' for a space in both) */
         char in[LABEL_MAX], nm[LABEL_MAX];
         snprintf(in, sizeof in, "%s", a);
