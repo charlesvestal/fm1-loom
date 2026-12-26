@@ -110,6 +110,7 @@ run chordline sh tests/host/chordline.sh
 run bank-too-big sh -c "mkdir -p $OUT/big && head -c 221185 /dev/zero > $OUT/big.bin && \
     printf 'samples $OUT/big.bin\n' > $OUT/big.xy && ! $B/host/loom_host $OUT/big.xy $OUT/big > $OUT/big.out 2>&1 && \
     grep -q 'larger than' $OUT/big.out"
+run changelog "$PY" tests/host/changelog_test.py
 # the browser build's compiler: zig cc (base/tools/setup_toolchain.sh --only zig)
 have_web() { { [ -x "${ZIG:-}" ] || [ -x base/.toolchain/zig/zig ] || command -v zig >/dev/null 2>&1; } && command -v node >/dev/null 2>&1; }
 if have_web; then   # the browser build, when it can be built

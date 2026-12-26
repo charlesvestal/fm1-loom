@@ -37,6 +37,7 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SRC / "base" / "tools"))
+import changelog  # noqa: E402  (what's new: the releases' notes)
 import make_site as base_site  # noqa: E402  (fm1-base's: the installer, the backup page, the package format)
 from make_site import product_of, strip_module  # noqa: E402
 
@@ -86,7 +87,32 @@ SITE_CSS = """<style>
 </style>""" % (tokens(PALETTE["light"]), tokens(PALETTE["dark"]), tokens(PALETTE["dark"]))
 
 SECTIONS = [("emu/", "Try it"), ("manual/", "Manual"), ("install/", "Install"), ("samples/", "Samples"), ("presets/", "Presets"),
-            ("backup/", "Backup"), ("export/", "Export")]   # (no Mirror since 0.19: the firmware has no mirroring)
+            ("backup/", "Backup"), ("export/", "Export"), ("changes/", "What's new")]   # (no Mirror since 0.19: the firmware has no mirroring)
+
+
+# what's new: the notes on the installers' pages and on changes/ (tools/changelog.py)
+NOTES_CSS = """
+  .changes h3 { font-size: 16px; font-weight: 600; margin: 24px 0 8px; }
+  .changes h4 { font-size: 14px; font-weight: 600; color: var(--dim); margin: 16px 0 6px; }
+  .changes ul { margin: 0 0 14px; padding-left: 20px; }
+  .changes li { margin: 0 0 6px; }
+  .changes a, .which a { color: var(--accent); }
+  .changes { overflow-wrap: anywhere; }
+"""
+CHANGES_STYLE = """<style>
+  body { background: var(--bg); color: var(--fg); margin: 0; padding: 0 16px;
+         font: 16px/1.6 "Barlow", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 42rem; margin: 0 auto; padding: 16px 0 64px; }
+  h1 { font: 700 2.2rem/1.1 "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0 0 12px; }
+  p { margin: 0 0 14px; }
+  a { color: var(--accent); }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  details { border-top: 1px solid var(--rule); padding: 0 0 4px; }
+  details:last-child { border-bottom: 1px solid var(--rule); }
+  summary { cursor: pointer; padding: 12px 0; }
+  summary h2 { display: inline; font-size: 19px; font-weight: 600; margin: 0 10px 0 4px; }
+  summary time { color: var(--dim); font-size: 14px; }
+""" + NOTES_CSS + "</style>"
 
 
 def dress(page, here):
@@ -432,11 +458,19 @@ def main(pkg, version, out, card=None):
                      ("NAME", "LOOM-8"), ("REPO", REPO), ("REPO_SHORT", REPO.replace("https://", "")),
                      ("LICENSE", conf.get("licence", "MPL-2.0")), ("CREDITS", " " + credits if credits else "")):
         page = page.replace("{{" + key + "}}", val)
+    # what's new: this version's notes under the installer, a line at its top; every version's on changes/
+    rel = changelog.releases(REPO)
+    intro, stock = '<p data-t="intro">', '<h2 data-t="stockh">'
+    for mark in (intro, stock):
+        if page.count(mark) != 1:
+            raise SystemExit(f"base/web/installer.html must contain {mark} once")
+    page = page.replace(intro, changelog.line(rel, version) + "\n  " + intro)
+    page = page.replace(stock, changelog.latest(rel, version, REPO) + "\n  " + stock)
     # since 0.7 the breaks are a pack for the user bank: say so where the firmware is installed
     warn = '<p data-t="warn">'
     if page.count(warn) != 1:
         raise SystemExit(f"base/web/installer.html must contain {warn} once")
-    page = page.replace("</style>", "  .note { border-left: 4px solid var(--accent); padding: 4px 0 4px 12px; }\n</style>", 1)
+    page = page.replace("</style>", "  .note { border-left: 4px solid var(--accent); padding: 4px 0 4px 12px; }\n" + NOTES_CSS + "</style>", 1)
     # the installer's own steps for LOOM-8 (base/web/installer.html APP): the factory set into the sample bank
     app_js = ("(() => {\n" + strip_module((SRC / "app" / "web" / "samples" / "loom_samples.js").read_text(encoding="utf-8"))
               + "\n" + (SRC / "app" / "web" / "install_app.js").read_text(encoding="utf-8") + "\nreturn { before, after };\n})()")
@@ -530,9 +564,11 @@ def main(pkg, version, out, card=None):
         (SRC / "app" / "web" / "backup" / "extras.js").read_text(encoding="utf-8") + "};\n", encoding="utf-8")
     # the screen reader's words files (fm1-reader): every one ever made, for the devices that point at them
     shutil.copytree(SRC / "app" / "web" / "words", out / "words")
+    (out / "changes").mkdir()
+    (out / "changes" / "index.html").write_text(changelog.page(rel, REPO, CHANGES_STYLE), encoding="utf-8")
     pages = [("index.html", ""), ("manual/index.html", "manual/"), ("install/index.html", "install/"),
              ("backup/index.html", "backup/"), ("samples/index.html", "samples/"),
-             ("export/index.html", "export/"), ("emu/index.html", "emu/")]
+             ("export/index.html", "export/"), ("emu/index.html", "emu/"), ("changes/index.html", "changes/")]
     if card:
         pages += [("install/card/index.html", "install/card/"), ("samples/card/index.html", "samples/card/")]
     for path, here in pages:
