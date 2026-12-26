@@ -165,7 +165,7 @@ static void synth_cases(void)
             sound_default(par[t], EG_KNIT);
         preset_sound(par[0], &PRESETS[k]);
         preset_sound(par[1], &PRESETS[j]);
-        snprintf(name, sizeof name, "preset %s", PRESETS[k].name);
+        snprintf(name, sizeof name, "preset %s", preset_nm(k));
         synth_case(name);
     }
 }

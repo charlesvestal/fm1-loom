@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* LOOM-8 effects: the two send-effect tracks (FX I, FX II: each a slot of the one effects list, dsp/efx.h) and the
+/* LOOM-8 effects: the two send-effect tracks (FX 1, FX 2: each a slot of the one effects list, dsp/efx.h) and the
  * master section (3-band EQ, its effect slot, compressor, limiter, group levels).
  *
  * All run in the audio interrupt (the sends' delay, reverb and chorus on the second core, a block late). Float,
@@ -115,7 +115,7 @@ void master_group_filter(master_t *m, int k, float *l, float *r, float *s1, floa
 void master_filters_block(master_t *m, uint32_t n);
 enum { PB_KICK, PB_T1, PB_METRO = PB_T1 + 8, NPB };
 #define MS_PUMP_REL_DEF 60
-extern const char *const MS_NAME[NMS];
+NAMES_EXT(MS_NAME, NMS);
 #ifdef PLAT_HOST
 #define MASTER_BYTES 1280             /* (the host's pointers are wider) */
 #else

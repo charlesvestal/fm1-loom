@@ -26,7 +26,7 @@ said drum LP 5.8 kHz
 spin K2 16
 expect mst.melf 80
 wait 400
-said mel HP 73 Hz
+said melodic HP 73 Hz
 spin K4 90
 expect mst.fres 90
 # KNOB 3: the mix's a quarter right, a high-pass (80: 73 Hz)

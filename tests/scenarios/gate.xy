@@ -1,5 +1,5 @@
 # the gate on a track's insert: its place in the list (after tremolo: dsp/efx.c EFX_ORDER), its defaults, the pattern's and the rate's steps, its
-# list; on FX I and the master too (docs/MANUAL.md, Effects)
+# list; on FX 1 and the master too (docs/MANUAL.md, Effects)
 wait 300
 track 2
 tap FX

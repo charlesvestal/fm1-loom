@@ -829,8 +829,8 @@ void app_card_scanning(uint32_t files, int sorting)
     for (int32_t r0 = 0; r0 < 64; r0 += CV_ROWS) {   /* (taller than the canvas: in strips) */
         int32_t w;
         strip_begin(64, r0, t->bg);
-        text_c_b(120, 4, &FONT_B, S_READING_THE_CARD, t->text);
-        s_cat(num_s(files, bpe_cat(b, sorting ? S_SORTING : S_EMPTY_5)), files == 1 ? " file" : " files");
+        text_c(120, 4, &FONT_B, TXT(S_READING_THE_CARD), t->text);
+        s_cat(num_s(files, bpe_cat(b, sorting ? S_SORTING : S_EMPTY_5)), files == 1 ? T(_file) : T(_files));
         w = text_w(&FONT_S, b);
         cv_text((240 - w) / 2, 34, &FONT_S, b, t->dim);
         cv_blit(0, (uint32_t)(88 + r0));

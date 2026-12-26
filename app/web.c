@@ -72,12 +72,13 @@ WEB_EXPORT uint32_t loom_x_tap_shape(void) { return APP_BLOCK | (uint32_t)FM1B_U
 static char x_nm[2 * NAME_LEN + 8];
 WEB_EXPORT const char *loom_x_trk_name(int t)    /* track t's engine and sound, "knit round sub" ("" past the tracks) */
 {
+    char b[TXT_MAX];
     int e, n = 0;
     x_nm[0] = 0;
     if (t < 0 || t >= NTRK)
         return x_nm;
     e = proj.trk[t].par[TP_ENGINE];
-    for (const char *q = e < NENGINE ? EG_NAME[e] : ""; *q && n < NAME_LEN; q++)
+    for (const char *q = e < NENGINE ? txt(nm_at(EG_NAME, e), b) : ""; *q && n < NAME_LEN; q++)
         x_nm[n++] = *q;
     x_nm[n] = 0;
     if (strncmp(proj.trk[t].name, x_nm, NAME_LEN) == 0)   /* (a sound named for its engine: once) */

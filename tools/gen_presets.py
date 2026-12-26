@@ -149,8 +149,9 @@ def main(argv):
             f"static const uint8_t PRESET_DATA[{len(data)}] = {{\n" +
             "\n".join("    " + ", ".join(data[i:i + 24]) + "," for i in range(0, len(data), 24)) + "\n};\n"
             "const preset_t PRESETS[] = {\n" +
-            "\n".join(f'    {{"{p["name"]}", EG_{p["engine"].upper()}, RL_{p["role"].upper()}, {a}}},' for p, a in zip(ps, at)) +
-            "\n};\n")
+            "\n".join(f'    {{EG_{p["engine"].upper()}, RL_{p["role"].upper()}, {a}}},' for p, a in zip(ps, at)) +
+            f"\n}};\nNAMES(PRESET_NAME, {len(ps)},\n" +
+            ",\n".join("    " + ", ".join(f'"{p["name"]}"' for p in ps[i:i + 8]) for i in range(0, len(ps), 8)) + ");\n")
     out = Path(argv[0])
     if not out.exists() or out.read_text() != text:   # (unchanged: left alone, so nothing rebuilds for it)
         out.parent.mkdir(parents=True, exist_ok=True)

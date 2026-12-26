@@ -23,7 +23,7 @@ uint32_t engine_lookahead_most(void);            /* the most calls a block queue
 uint32_t engine_lookahead_lost(void);            /* calls that found the queue full */
 #endif                      /* the sequencer (its pattern pointer is the project's) */
 /* the profiler's stages (samples.c SB_PROF, tools/perf_read.py), in plat_cycles() units: the sequencer and the queue,
- * the synth's voices on the first core and the second core's job (timed where it ran), the drum tracks, FX I, FX II
+ * the synth's voices on the first core and the second core's job (timed where it ran), the drum tracks, FX 1, FX 2
  * (with the returns), the master, the first core waiting for the second, a stretch's set-up (the buffers, the
  * performance state, the synth's prepare, the split), the halves' sum and meters, the output's conversion, the whole
  * render; PR_SUBS counts the stretches; PR_NOTE: the notes, hits and locks the sequencer sends (inside PR_SEQ). eng_prof_worst: the stages of the slowest block since eng_prof_reset was set */
@@ -77,7 +77,7 @@ int32_t engine_delay_len(int trk, int q);              /* a delay's line a side 
 int engine_fits(int trk, int q, int need);               /* need blocks would find room in track trk's slot q (an FX
                                                           * track: its send; -1 the master) as the pool is now, its
                                                           * own counted free */
-void engine_pool_fresh(void);                            /* the pool starts over: FX I, FX II, Master FX, then the
+void engine_pool_fresh(void);                            /* the pool starts over: FX 1, FX 2, Master FX, then the
                                                           * tracks in order (a project loaded) */
 void engine_panic(void);
 /* the Mix page's audio mutes (the UI's, every frame): track trk's channel on (0), muted (1: its dry and sends off) or
@@ -101,8 +101,8 @@ void engine_scene(int scene, int when);                  /* a scene: now (seq_se
  * type is not dynamic), and sets perf_t.hp for the synth's sake. */
 #define PUNCH_HP 90
 
-/* MIDI's channels (from 0): each track on its own (TP_CHAN, tp_midi_ch: T1 on 0 ... T8 on 7 unless set); FX I and
- * FX II on 8 and 9, the master and the scenes on 10, while no track is set to them; any other channel no track is
+/* MIDI's channels (from 0): each track on its own (TP_CHAN, tp_midi_ch: T1 on 0 ... T8 on 7 unless set); FX 1 and
+ * FX 2 on 8 and 9, the master and the scenes on 10, while no track is set to them; any other channel no track is
  * set to plays the track playing (eng_midi_trk, the main loop's inst_trk()), or nothing with Setup's OTHER CHANNELS
  * on ignore (eng_midi_trk 0xFF) */
 enum { CH_FX1 = NTRK, CH_FX2, CH_MASTER };

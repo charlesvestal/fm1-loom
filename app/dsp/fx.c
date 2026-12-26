@@ -355,10 +355,10 @@ void fx_pick_slot(int pick, const uint8_t e[4], int width, int wobble, int smear
 /* ================================================================ master === */
 /* the master's knob names, short enough for the knob strip: percussion, melodic, compressor
  * and pump are perc, mel, comp, pump; then the out page's list */
-const char *const MS_NAME[NMS] = {"low", "mid", "high", "drive", "effect", "knob 1", "knob 2", "mix",
-                                  "drums", "melodic", "comp", "pump", "pump by", "release", "accent", "level",
-                                  "knob 3", "extra 1", "extra 2", "extra 3", "extra 4", "drums", "melodic", "mix",
-                                  "res"};
+NAMES(MS_NAME, NMS, "low", "mid", "high", "drive", "effect", "knob 1", "knob 2", "mix",
+                    "drums", "melodic", "comp", "pump", "pump by", "release", "accent", "level",
+                    "knob 3", "extra 1", "extra 2", "extra 3", "extra 4", "drums", "melodic", "mix",
+                    "reso");
 
 typedef struct { float b0, b1, b2, a1, a2; } biq_t;
 typedef struct { float x1, x2, y1, y2; } biqs_t;

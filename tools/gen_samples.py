@@ -241,12 +241,13 @@ def main():
         lines.append("    " + ", ".join(f"0x{c:08X}u" for c in ck_all[i:i + 8]) + ",")
     lines.append("};")
     lines.append("#endif")
-    lines.append("/* name, ADPCM offset, checkpoint index, samples, loop start, loop end (0: none), root, bars (0: "
+    lines.append("/* their names (names.h), then ADPCM offset, checkpoint index, samples, loop start, loop end (0: none), root, bars (0: "
                  "not a loop of bars), rate */")
-    lines.append("static const struct { const char *name; uint32_t adp, ck, n, ls, le; uint8_t root, bars; "
+    lines.append("NAMES_H(SMP_FACT_NAME, SMP_NFACT, " + ", ".join(f'"{r[0]}"' for r in rows) + ");")
+    lines.append("static const struct { uint32_t adp, ck, n, ls, le; uint8_t root, bars; "
                  "uint16_t rate; } SMP_FACT[SMP_NFACT] = {")
     for name, a, c, n, ls, le, root, bars, rate in rows:
-        lines.append(f'    {{"{name}", {a}u, {c}u, {n}u, {ls}u, {le}u, {root}, {bars}, {rate}}},')
+        lines.append(f"    {{{a}u, {c}u, {n}u, {ls}u, {le}u, {root}, {bars}, {rate}}},   /* {name} */")
     lines.append("};")
     # the emulator (PLAT_WEB, no flash to fit) keeps the breaks built in, as if the pack were installed
     wadp, wck, wrows = bytearray(), [], []

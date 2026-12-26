@@ -105,7 +105,7 @@ knob 7 brain no
 knob 7 pan 88
 knob 7 level 87
 knob 7 send2 20
-# FX I a dotted-eighth echo, darker repeats; FX II a long dark hall (its high-pass keeps the bass and kick dry)
+# FX 1 a dotted-eighth echo, darker repeats; FX 2 a long dark hall (its high-pass keeps the bass and kick dry)
 knob 11 engine delay
 knob 11 e1 85
 knob 11 e3 70

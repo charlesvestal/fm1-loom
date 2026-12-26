@@ -127,7 +127,7 @@ knob 7 cut 120
 knob 7 level 89
 knob 7 send1 36
 knob 7 send2 26
-# FX I a bright eighth-note ping-pong; FX II a small bright plate (short, open on top)
+# FX 1 a bright eighth-note ping-pong; FX 2 a small bright plate (short, open on top)
 knob 11 engine delay
 knob 11 e1 72
 knob 11 e3 54

@@ -109,6 +109,8 @@ static void rp_num(uint32_t v, uint32_t groups)      /* v in groups of seven bit
 }
 static void rp_text(const char *s, uint32_t max)     /* up to max characters, then a 0 */
 {
+    char b[TXT_MAX];
+    s = txt(s, b);
     while (s && *s && max--)
         rp_byte((uint8_t)*s++);
     rp_byte(0);
@@ -329,10 +331,10 @@ static int smp_frame(const uint8_t *p, uint32_t n)
             rp_byte(0);
             break;
         }
-        load_preset((int)t, &PRESETS[k]);
+        load_preset((int)t, (int)k);
         proj.trk_sel = (uint8_t)t;
         rp_byte(PRESETS[k].engine);
-        rp_text(PRESETS[k].name, SMP_NAME);
+        rp_text(preset_nm((int)k), SMP_NAME);
         break;
     }
 #endif
@@ -345,7 +347,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         rp_byte(rc);
         if (!rc) {
             char t[12] = "K";
-            s_cat(num_s(k + 1u, t + 1), " SAVED");
+            s_cat(num_s(k + 1u, t + 1), T(_SAVED));
             ui_say(t, user_kit_name[k]);
         }
         break;
@@ -539,7 +541,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         rp_byte(rc);
         if (!rc) {                               /* (said: where it went, its name) */
             char t[12] = "U";
-            s_cat(num_s(k + 1u, t + 1), " SAVED");
+            s_cat(num_s(k + 1u, t + 1), T(_SAVED));
             ui_say(t, user_name[k]);
         }
         break;
@@ -618,7 +620,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         }
         if (cmd == SB_ERASE) {
             sb_open = 0;
-            ui_say("SAMPLES", "user bank erased");
+            ui_say(T(SAMPLES), T(user_bank_erased));
         }
         rp_byte(rc);
         break;
@@ -691,7 +693,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
             for (const char *w = c == 1 ? " sample" : " samples"; *w; w++)
                 *e++ = *w;
             *e = 0;
-            ui_say("LOADED", t);
+            ui_say(T(LOADED), t);
         }
         break;
 #endif

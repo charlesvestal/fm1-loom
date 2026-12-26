@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* The factory presets for tools/render_presets.sh: for each preset a script for app/build/host/loom_host that
- * loads it onto track 2 of a new project (the default FX I delay and FX II reverb) and plays a short phrase: three notes, then a four-note chord held, then its
+ * loads it onto track 2 of a new project (the default FX 1 delay and FX 2 reverb) and plays a short phrase: three notes, then a four-note chord held, then its
  * tail; basses an octave down. And the same phrase through the voices alone (dsp/synth.c, dry, the
  * track's level at 100), its peak, RMS and loudest 100 ms in dBFS into OUTDIR/dry.txt: the levels to balance the presets
  * by, before the master's compressor and limiter even them out; the dry phrase itself (mono, 16 bit) into
@@ -212,7 +212,7 @@ int main(int argc, char **argv)
         char base[96], *c;
         double pk, rms, ld;
         FILE *f;
-        snprintf(base, sizeof base, "%02d-%s-%s", k + 1, EG_NAME[pr->par[TP_ENGINE]], pr->name);
+        snprintf(base, sizeof base, "%02d-%s-%s", k + 1, EG_NAME[pr->par[TP_ENGINE]], preset_nm(k));
         for (c = base; *c; c++)
             if (*c == ' ')
                 *c = '_';
@@ -220,7 +220,7 @@ int main(int argc, char **argv)
         f = fopen(path, "w");
         if (!f)
             return 1;
-        fprintf(f, "# preset %d: %s\nwait 200\nspin ALGO 1\nexpect trk 2\ntap EDIT\n", k + 1, pr->name);
+        fprintf(f, "# preset %d: %s\nwait 200\nspin ALGO 1\nexpect trk 2\ntap EDIT\n", k + 1, preset_nm(k));
         fprintf(f, "param 2 %d %d\n", TP_ENGINE, pr->par[TP_ENGINE]);
         fprintf(f, "param 2 %d %d\n", TP_LTYPE, pr->par[TP_LTYPE]);
         for (p = 0; p < NTP_SOUND; p++)
