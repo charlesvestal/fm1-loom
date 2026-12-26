@@ -2,7 +2,7 @@
 
 Before this, the help cards and the UI's longer strings were packed (128 byte pairs and back-references), and the names
 were not: tables of `const char *` (4 bytes of address each) with their texts plain in flash. Now all of them are in one
-pool, in a denser format. It frees 13 KB of flash and changes no pixel and no spoken word.
+pool, in a denser format. It frees 13.7 KB of flash and changes no pixel and no spoken word.
 
 Files: `app/names.h` (the macros, and the short version of this), `tools/gen_cards.py` (finds the texts, writes the
 headers), `tools/textpack.py` (the format), `app/pages.c` from `bpe_next()` to `nm_at()` (the reader).
@@ -40,22 +40,27 @@ The last one is the thing to look for in a review. A function that only hands a 
 
 ## How it works
 
-**A place is an address.** `T(low_cut)` is a `const char *` whose value is the text's place in the pool: a number under
-64 K. No memory is there on the FM-1, nor on a computer; for the browser's build, where it is, 2^31 is added. So
-`txt_packed(s)` is one comparison, a text function takes packed and plain texts alike, and a struct keeps a name in 2
-bytes. NULL stays NULL: the generator checks that no text is at place 0.
+**A place is an address.** `T(low_cut)` is a `const char *` whose value is the text's place in the pool, 16 signed bits:
+an address within 32 K of 0. No memory is there on the FM-1, nor on a computer; for the browser's build, where it is,
+2^31 is added. So `txt_packed(s)` is one comparison, a text function takes packed and plain texts alike, and a struct
+keeps a name in 2 bytes. NULL stays NULL: the generator checks that no text is at place 0.
+
+**A place costs what the CPU needs to load it**: 2 bytes up to 255, 4 for the rest of the signed 16 bits, 6 past those
+(why they are signed). So the 40 strings that the code says most lie first in the pool ("off", "on", " of " ...).
 
 **A table is a run.** Its texts lie one after another, so it needs no address but the first. `nm_at(t, i)` reads past `i`
 texts, and goes on from the last one asked for, so that a list costs one pass. Two equal tables are one run.
 
-**A text is pieces.** A piece is a character or two smaller pieces: `PATTERN`, `ING`, ` TO `. There are 908. Each is
+**A text is pieces.** A piece is a character or two smaller pieces: `PATTERN`, `ING`, ` TO `. There are 880. Each is
 written in a prefix code, the most used in the fewest digits, a digit being 2 bits. There are two codes: one for what
 comes after a letter or a digit, one for the rest, because what is likely differs. "attack" is two pieces, `ATTACK` and the end:
 6 digits, 1.5 bytes for 7.
 
-**A word is stored once, whatever its casing.** The pool has one alphabet. A code before a letter says "a capital",
-another "a word in capitals". Texts all in capitals need neither: they lie together, and the reader knows them by their
-place. All casing is exact: SEL lists keep names in capitals and values in lowercase.
+**A word is stored once, whatever its casing**, and what is all in capitals is set where it is used. `T(LOW_CUT)` and
+`T(low_cut)` are one text in the pool with two places: the second is `BPE_UP` further, past the pool's end, and the
+reader raises what it reads from there. Only a text that mixes casings has it inside: a code before a letter says "a
+capital", another "a word in capitals". The casing that shows is what the source says: SEL lists keep names in capitals
+and values in lowercase.
 
 **A string that ends another is that one's end**, when it starts a word there.
 
@@ -65,7 +70,7 @@ and diagnostic builds have. A build leaves out what it does not use.
 `textpack.py` picks the pieces greedily (the pair that saves the most bits, all texts written anew every 30), then for
 20 rounds drops those that do not pay for their place. The output depends only on the texts.
 
-The texts: 2,987 (29.3 KB with their ends), 2,185 of them different (24.8 KB). Packed: 8,986 B of text, 2,530 B of dictionary, 24 B of code
+The texts: 2,987 (29.3 KB with their ends), 2,185 of them different (24.8 KB). Packed: 8,940 B of text, 2,458 B of dictionary, 24 B of code
 lengths.
 
 ## What it saves
@@ -78,9 +83,12 @@ Exact, against `main` (`8abaf54`), release images:
 | Names packed with the help texts, new format | -10,508 B | -10,352 B |
 | One set of text functions | -740 B | -700 B |
 | Texts in the code | -2,020 B | -2,012 B |
-| **All** | **-13,268 B** | **-13,064 B** |
+| A place in 16 signed bits | -268 B | -348 B |
+| Casing where a text is used | -48 B | -44 B |
+| The texts said most first | -148 B | -144 B |
+| **All** | **-13,732 B** | **-13,600 B** |
 
-Inside those three commits, measured one at a time while building it (Standard, before the rebase onto this `main`, so
+Inside the first three, measured one at a time while building it (Standard, before the rebase onto this `main`, so
 the sum is 116 B off):
 
 | Step | Saves |
@@ -103,8 +111,10 @@ Casing, all in the final format (text and dictionary):
 | A code: the next letter is a capital | 13,148 B | worse: PATTERN needs seven |
 | + a code: a word in capitals | 11,816 B | |
 | + a code: the whole text in capitals | 11,810 B | |
-| **Word codes, texts all in capitals by their place** | **11,527 B** | **chosen** |
-| Capitals stored in lowercase, raised by who shows them | 11,344 B | 183 B less, but every caller has to know the casing, and the screen reader gets other text |
+| Word codes, texts all in capitals by their place | 11,527 B | the first step |
+| **Word codes, texts all in capitals from the lowercase ones** | **11,362 B** | **chosen**: a second place, which the source's casing picks |
+| + a text's first letter a capital by its place | 11,338 B | built: 12 B less in the image, as such a text can end no other |
+| + words in capitals inside a sentence free of cost | 11,215 B | a bound: nothing does that for free |
 | No casing at all | 10,989 B | the floor |
 
 The format, on the texts of this branch:
@@ -122,7 +132,12 @@ The format, on the texts of this branch:
 
 Left out:
 
+- **Texts cut into parts that point at other texts**, each part cased as a whole: 134 B at most with 16-bit places and an
+  8-bit code (102 parts), before the code to read them. A phrase said twice is a piece already, whose code is shorter
+  than a place. Only shared ends, with the pieces chosen again: 48 to 68 B, about what their code takes.
 - **Copies of earlier phrases on top of the pieces**: about 220 B by a model, before the code to read them.
+- **Texts in the resource region**, as the help cards' were for a while: 1,664 B are free in it on Standard, 560 B on SD
+  Card. A build without the region would have no texts.
 - **Arithmetic coding**: 128 B at most with these pieces (the text is 8,984 B, its entropy 8,856 B), before its code.
 - **A general compressor** (zlib 10,484 B, xz 9,791 B for all in one block): a text could not be read alone, and all of
   it unpacked is 25 KB of RAM.
@@ -146,9 +161,8 @@ Left out:
 - Each of the three commits builds and passes the same comparisons.
 
 - An FM-1, both versions with the same songs and tests: six screens the same to the pixel, every page and list opened,
-  no dropout, guard trip or crash. The CPU in eight songs, light to very dense: -3.6 to +0.7 points, 82.8 % in both at the
-  densest. In a sweep of 13 engines: +0.5 points on average, +0.9 at most. (Two of the songs' recordings were cut short by
-  the computer's recorder; they came whole with the next step's firmware.)
+  no dropout, guard trip or crash. The CPU in eight songs, light to very dense: -0.3 to +0.6 points, 82.6 % at the densest
+  (82.8 % before). In a sweep of 13 engines: +0.4 points on average, +1.0 at most.
 
 ## For a reviewer
 
