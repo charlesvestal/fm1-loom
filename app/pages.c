@@ -79,6 +79,7 @@ static __attribute__((noinline)) char *bpe_cat(char *dst, uint16_t off)
 {
     return bpe_cat_n(dst, off, TXT_MAX);
 }
+static char *bpe_cat_num(char *b, uint16_t off, uint32_t v);
 /* the names (names.h) */
 static int txt_packed(const char *s)                 /* (not NULL, nor a plain text) */
 {
@@ -86,9 +87,13 @@ static int txt_packed(const char *s)                 /* (not NULL, nor a plain t
 }
 const char *txt(const char *s, char *b)
 {
+    const uint16_t at = (uint16_t)NAME_OF(s);
     if (!txt_packed(s))
         return s;
-    bpe_cat(b, NAME_OF(s));
+    if (at >= NM_CC0)
+        bpe_cat_num(b, NM(cc_), at - NM_CC0);
+    else
+        bpe_cat(b, at);
     return b;
 }
 char txt0(const char *s)

@@ -6,6 +6,7 @@
  *                   s_eq, hash_s, kv, ui_t, say, sp_text ...) takes one as it takes any text
  *   NM(low_cut)     "low cut" (a '_' for a space; NM(late_pc) "late %"), as a name_t: a struct's name; NM_NONE "-",
  *                   NM_BLANK ""; NM_IS_NONE(n): it is NM_NONE, nothing unpacked (not for a table's own "-")
+ *   NM_CC(74)       "cc 74", a MIDI controller's name: txt() spells it
  *   TXT(n)          a name_t as nm_at() gives one; NAME_OF(s) the name_t of such a text
  *   T(low_cut)      "low cut" as nm_at() gives one: in place of the plain text, which would take its own bytes and a 4-byte
  *                   address in the code
@@ -37,6 +38,8 @@ typedef uint16_t names_t;                             /* one short instruction. 
 #define T(id) TXT(NM(id))
 #define NAME_OF(s) ((name_t)((uintptr_t)(s) - TXT_BASE))
 #define NAMES_RAM0 0xFF00u
+#define NM_CC0 0xFF00u                                /* (past every text's place) */
+#define NM_CC(cc) ((name_t)(NM_CC0 + (cc)))
 #define NAMES_RAM(k, t) ((names_t)(NAMES_RAM0 + (k)))
 #define NAMES(t, n, ...) _Static_assert(t##_COUNT == (n), #t ": a name for each")
 #define NAMES_H NAMES
@@ -52,6 +55,7 @@ typedef const char *const *names_t;
 #define NM_NONE "-"
 #define NM_IS_NONE(n) ((n)[0] == '-')
 #define NM_BLANK ""
+#define NM_CC(cc) ((void)(cc), "cc")
 #define TXT(n) (n)
 #define T(id) #id
 #define NAME_OF(s) (s)
