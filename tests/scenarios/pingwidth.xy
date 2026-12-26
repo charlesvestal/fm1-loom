@@ -10,7 +10,7 @@ turn SELECT 1
 wait 40
 expect page FX_I
 tap SEL
-row WIDTH
+row width
 turn ALGO -20
 wait 40
 shot pingwidth_list.png

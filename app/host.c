@@ -1485,6 +1485,17 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
                bad ? ", expected " : "", bad ? b : "");
         host_fails += bad;
         lst.sub = (uint8_t)keep;
+    } else if (!strcmp(what, "label")) {           /* expect label NAME SHOWN: a knob's or a row's name as the screen has it
+                                                     * ('_' for a space in both) */
+        char in[LABEL_MAX], nm[LABEL_MAX];
+        snprintf(in, sizeof in, "%s", a);
+        for (char *c = in; *c; c++)
+            *c = *c == '_' ? ' ' : *c;
+        label(in, nm);
+        for (char *c = nm; *c; c++)
+            *c = *c == ' ' ? '_' : *c;
+        printf("%s label %s: %s\n", strcmp(nm, b) ? "FAIL" : "  ok", a, nm);
+        host_fails += strcmp(nm, b) != 0;
     } else if (!strcmp(what, "modvals")) {         /* expect modvals PAT TARGET PARAM N: the steps a MOD lane has values on */
         char pt[16] = {0}, tw[16] = {0}, pn[24] = {0}, v[16] = {0};
         int tg, pm, ln, got = -1;

@@ -796,6 +796,32 @@ static uint32_t s_find_sp(const char *s)            /* the first space's place (
         i++;
     return i;
 }
+/* A knob's, a SEL row's or a section's name as it is shown, however its table spells it ("HIGH CUT", "high cut"): a capital
+ * first, the rest small ("High cut"), an abbreviation whole ("Send to FX II"), a word with a number as it is ("T1", "C#4") */
+#define LABEL_MAX 32
+static const char *label(const char *s, char *b)     /* b: LABEL_MAX */
+{
+    static const char ABBR[] = "FX I II LFO MIDI USB BT CC CPU EQ HP LP FM ";
+    uint32_t n = 0;
+    while (s[n] && n < LABEL_MAX - 1u) {
+        const uint32_t len = s_find_sp(s + n);
+        int up = 0, num = 0;
+        for (const char *a = ABBR; *a; a += s_find_sp(a) + 1u) {
+            uint32_t i = 0;
+            while (i < len && a[i] == (s[n + i] & ~32))
+                i++;
+            up |= i == len && a[i] == ' ';
+        }
+        for (uint32_t i = 0; i < len; i++)
+            num |= s[n + i] >= '0' && s[n + i] <= '9';
+        for (uint32_t e = n + len + 1u; s[n] && n < e && n < LABEL_MAX - 1u; n++) {
+            const char c = s[n];
+            b[n] = (char)((c | 32) < 'a' || (c | 32) > 'z' || num ? c : up || !n ? c & ~32 : c | 32);
+        }
+    }
+    b[n] = 0;
+    return b;
+}
 static uint32_t s_find_c(const char *s, char c)    /* the first c's place past the first letter (0: none) */
 {
     for (uint32_t i = 1; s[0] && s[i]; i++)
@@ -3164,13 +3190,10 @@ static __attribute__((noinline)) void knob_bar(const knob_t *k, int32_t cx, int3
 }
 static void knob_large(int32_t cx, const knob_t *k, int hot, uint32_t vc)
 {
-    char nm[24], a[24];
+    char nm[LABEL_MAX], a[24];
     const char *v = k->val;
-    uint32_t i, sp;
+    uint32_t i = s_len(label(k->name, nm)), sp;
     int32_t w;
-    for (i = 0; k->name[i] && i < sizeof nm - 1u; i++)
-        nm[i] = (char)(k->name[i] >= 'A' && k->name[i] <= 'Z' ? k->name[i] + 32 : k->name[i]);
-    nm[i] = 0;
     if (i > 2 && nm[i - 1] == '%' && nm[i - 2] == ' ' && ui_tw(FT_XS, nm) > KL_LW - 2)
         nm[i - 2] = 0;                               /* ("new beat": the value says the %) */
     if (ui_tw(FT_XS, nm) > KL_LW - 2 && s_len(nm) > 4) {   /* a few pixels too wide: the letters 1 px closer */
@@ -3239,8 +3262,9 @@ static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw
             knob_large(cx, &k[i], hot, vc);
             continue;
         }
-        ui_tf(cx, -1, k[i].name, FWCAP_C(FT_XS, 46, hot ? CK_TEXT : CK_DIM, 0));   /* (1 px up: "target" clear of a
-                                                  * two-line value's first) */
+        char nm[LABEL_MAX];
+        ui_tf(cx, -1, label(k[i].name, nm), FWCAP_C(FT_XS, 58, hot ? CK_TEXT : CK_DIM, 0));   /* (1 px up: "Target" clear of
+                                                  * a two-line value's first) */
         if (upper_only(k[i].val) && ui_tw(FT_M, k[i].val) <= 48)   /* (48 px: clear of the lines between) */
             ui_t(cx, 12, k[i].val, FCAP(FT_M, AL_C, vc, 28));
         else if (ui_tw(FT_B, k[i].val) <= 48)
@@ -4472,13 +4496,12 @@ static void list_page_section(int p)              /* a page's knobs under its na
         lst.n = (uint8_t)n;
 }
 static int pick_amount(int v) { return v ? v : 1; }   /* SHIFT NOTES', ROTATE's amount (never 0) */
-static void list_slot_row(const uint8_t *par, int pr, char *nm, int act);
+static void list_slot_row(const uint8_t *par, int pr, int act);
 static const uint8_t ME_ROW[3] = {ME_TGT, ME_S, ME_LOOP};   /* a mod envelope's SEL rows (A_ME_TGT1 ..: three each) */
 static void list_menv(int e)                     /* mod envelope e's rows: TARGET, SUSTAIN, LOOP */
 {
-    static char nm[2][3][12];
     for (int r = 0; r < 3; r++)
-        list_slot_row(proj.trk[sel_trk()].par, TP_ME(e, ME_ROW[r]), nm[e][r], A_ME_TGT1 + e * 3 + r);
+        list_slot_row(proj.trk[sel_trk()].par, TP_ME(e, ME_ROW[r]), A_ME_TGT1 + e * 3 + r);
 }
 /* the MOD page's list, in sections: "lanes" (each its target, glide or step; SEL picks it), "this lane: N, target"
  * (GLIDE / STEP; its target: TRACK, PAGE and KNOB, ALGORITHM moves the lane there at once, its steps and values kept;
@@ -4599,10 +4622,7 @@ static void list_steps(int trk)
     if (is_drum(trk)) {                              /* the key shown, alone: "CLEAR HAT" (a tester: the hats cleared
                                                       * at once, 2026-12-15) */
         static char cs_t[20];
-        char *e = s_cat(cs_t, "CLEAR ");
-        for (const char *n = DL_SOUND_NAME[ui.dsound % DL_NSOUND]; *n; n++)
-            *e++ = *n >= 'a' && *n <= 'z' ? (char)(*n - 32) : *n;
-        *e = 0;
+        s_cat(s_cat(cs_t, "CLEAR "), DL_SOUND_NAME[ui.dsound % DL_NSOUND]);
         list_add(cs_t, 0, LK_ACTION, A_CLEAR_SOUND);
     }
     {
@@ -4776,19 +4796,17 @@ static void list_sound(int trk)
             list_midi_out(trk);
     }
 }
-/* a slot's value pr past its page's knobs (a track's values par; none: "-"), its name in capitals: its list row */
-static void list_slot_row(const uint8_t *par, int pr, char *nm, int act)
+/* a slot's value pr past its page's knobs (a track's values par; none: "-"): its list row */
+static void list_slot_row(const uint8_t *par, int pr, int act)
 {
     const tp_info_t *in = tp_info_par(pr, par);
     char num[16], unit[6], vt[16];
     if (in->name[0] == '-')
         return;
-    for (int c = 0; c < 11 && in->name[c]; c++)
-        nm[c] = (char)(in->name[c] >= 'a' && in->name[c] <= 'z' ? in->name[c] - 32 : in->name[c]), nm[c + 1] = 0;
     tp_text_par(pr, par[pr], par, num, unit);
     vt[0] = 0;
     s_cat(unit[0] ? s_cat2(vt, num, unit[0] == '%' ? "" : " ") : s_cat(vt, num), unit);
-    list_add(nm, vt, LK_PICK, act);
+    list_add(in->name, vt, LK_PICK, act);
     if (in->hi - in->lo == 1)
         list_two(par[pr] != in->lo);
 }
@@ -4806,7 +4824,6 @@ static int slot_fits(int pg, int ef, int md)
  * would find none where the slot is: slot_fits), the effect's extras, a send's filter and FX I's feed into FX II */
 static void list_slot(int pg)
 {
-    static char nm[4][12];
     uint8_t mp[NTP];
     int st, q, g = EFG_NONE;
     const uint8_t *par = slot_vals(pg, mp, &st, &q);
@@ -4821,7 +4838,7 @@ static void list_slot(int pg)
     if (efx_knob_name(cur, 3))
         list_head("more knobs");
     for (int r = 0; r < 4; r++)
-        list_slot_row(par, TP_SLOT[q][SL_X1 + r], nm[r], A_SLOT_X1 + r);
+        list_slot_row(par, TP_SLOT[q][SL_X1 + r], A_SLOT_X1 + r);
     if (st >= 0 && is_fx(st)) {
         static const uint8_t FP[3] = {TP_FENV, TP_CUT, TP_SEND2};
         char v[8];
@@ -4888,7 +4905,7 @@ static void list_settings(int sm)
 #endif
         t[0] = 0;
         bpe_cat(s_cat2(t, "MIDI ", bt.midi ? "on" : "off"), bt.want ? S_AUDIO_ON : S_AUDIO_OFF);
-        list_menu(SM_NAME[SM_BT], t, SM_BT);         /* (a row's name is drawn in capitals) */
+        list_menu(SM_NAME[SM_BT], t, SM_BT);
         list_pick(A_USB_AUDIO, USBA_NAME[proj.usb_full < 3u ? proj.usb_full : 0u]);
         for (int i = 0; i < (DEBUG_BUILD ? 4 : 3); i++)
             list_menu(SM_NAME[SMS[i]], 0, SMS[i]);
@@ -5200,8 +5217,9 @@ static void list_paint(int32_t oy)
         const int no = (k == LK_ACTION && lst.row[i].id == A_EFFECT && v[0] == 'n') || lst.row[i].off;   /* (an effect
                                                   * with no memory there, a row not usable now: dimmed, SEL refuses it) */
         uint16_t fg = on ? K_BG : no ? K_DIM : K_TEXT;
+        char nm[LABEL_MAX];
         if (k == LK_HEAD) {                          /* a section's name: small, a rule after it */
-            int32_t e = ui_t(4, cap_y(y, LIST_HH, &FONT_XS) - 1, lst.row[i].u.name, FSPEC(FT_XS, AL_L, CK_DIM));
+            int32_t e = ui_t(4, cap_y(y, LIST_HH, &FONT_XS) - 1, label(lst.row[i].u.name, nm), FSPEC(FT_XS, AL_L, CK_DIM));
             if (e + 6 < 232)
                 ui_r(e + 6, y + LIST_HH / 2, 232 - (e + 6), HRC(1, 0, CK_FAINT));
             continue;
@@ -5211,22 +5229,17 @@ static void list_paint(int32_t oy)
             continue;
         }
         ui_r(0, y, 232, HRC(LIST_RH - 1, 5, on ? CK_TEXT : CK_PANEL));
-        {   /* every row alike: its name regular, in capitals; its value bold; at the right ↵ where SEL carries it out
+        {   /* every row alike: its name regular (label); its value bold; at the right ↵ where SEL carries it out
              * (an action, a choice), ◂▸ where ALGORITHM changes it at once (a setting, a knob), a switch
              * where it is on or off (SEL changes it too), → a submenu */
-            char nm[24];
-            uint32_t j;
             int now = k == LK_KNOB || (k == LK_PICK && pick_sets(lst.row[i].id));
             const int32_t gy = y + (LIST_RH - 1 - 9) / 2;   /* the glyphs, 9 high, in the row's middle */
             int32_t ne, room, w;
             {
                 char nb[BPE_STR_MAX + 1];
                 const char *rn = row_name(i, nb);
-                for (j = 0; rn[j] && j < sizeof nm - 1u; j++)
-                    nm[j] = (char)(rn[j] >= 'a' && rn[j] <= 'z' ? rn[j] - 32 : rn[j]);
-            }
-            nm[j] = 0;
-            ne = cv_text(8, ty, &FONT_S, nm, fg);
+                ne = cv_text(8, ty, &FONT_S, lst.row[i].id == A_BT_DEV && k == LK_ACTION ? rn : label(rn, nm), fg);
+            }                                        /* (a Bluetooth device's name: as it says) */
             room = 208 - (ne + 6);
             if (*v && room > 8) {                    /* (too long bold: regular, then 15 px, then cut) */
                 const felucca_font_t *vf = ui_tw(FT_B, v) <= room ? &FONT_B : ui_tw(FT_S, v) <= room ? &FONT_S
