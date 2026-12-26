@@ -1,4 +1,4 @@
-# a cut at a song slot's end (#126): CUT on the Song page's list for the slot picked. S1 2 bars, S2 2 bars, a kick on every
+# a cut at a song slot's end (#126): ENDING on the Song page's list for the slot picked. S1 2 bars, S2 2 bars, a kick on every
 # beat: slot 1's cut of 1 beat loses bar 2's last kick, and slot 2 starts on time. A slot has a riser or a cut
 wait 300
 master 0
@@ -14,8 +14,17 @@ tap HOME
 expect page Song
 wait 50
 tap SEL
-row CUT
-turn ALGO 1
+row ENDING
+turn ALGO 2
+wait 50
+expect rowval ENDING cut
+expect rowval LENGTH 1_beat
+row LENGTH
+turn ALGO -1
+expect rowval LENGTH 1_beat
+turn ALGO 5
+expect rowval LENGTH 1_bar
+turn ALGO -5
 wait 50
 shot songcut_list.png
 turn SELECT -4
@@ -57,17 +66,17 @@ expect songcut 1
 tap PLAY
 wait 50
 expect songcut 0
-# a riser takes the cut's place
+# a riser takes the cut's place, then none
 tap SEL
-row RISER
-turn ALGO 1
-row CUT
-turn ALGO 1
-turn ALGO 1
-row RISER
+row ENDING
 turn ALGO -1
+expect rowval ENDING riser
+expect rowval LENGTH 1_bar
+turn ALGO -1
+expect rowval ENDING none
 tap HOME
 tap PLAY
 wait 3700
 expect songcut 0
+expect rise 0
 tap PLAY

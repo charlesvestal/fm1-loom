@@ -627,6 +627,7 @@ static struct {
 enum { CK_PAT, CK_BAR, CK_STEP };
 static const char *const RISE_NAME[NRISE] = {"off", "1 bar", "2 bars", "4 bars"};   /* a song slot's riser (seq.c) */
 static const char *const TAIL_NAME[NTAIL] = {"cut", "1 beat", "1 bar", "2 bars"};
+static const char *const END_NAME[NENDING] = {"none", "riser", "cut"};   /* how a slot ends (slot_ending) */
 static const char *const CUT_NAME[NCUT] = {"off", "1 beat", "2 beats", "1 bar"};   /* the silence at a slot's end (slot_cut) */
 static uint8_t loop_lead = 4;                    /* LOOP LEAD-IN: the bars before the change a loop of it plays
                                                  * (SEQ + PLAY on Song; 2, 4 or 8; not saved) */
@@ -4624,15 +4625,18 @@ static void list_home(int keep)
                 list_head(slot_t);
                 list_acts(SA, 3);
                 list_head(end_t);
-                list_pick(A_RISE, sl ? RISE_NAME[sl->rise] : "-");
-                if (!sl)
-                    list_off();
-                list_pick(A_TAIL, sl && sl->rise ? TAIL_NAME[slot_tail(sl)] : "-");
-                if (!sl || !sl->rise)
-                    list_off();
-                list_pick(A_CUT, sl && !sl->rise ? CUT_NAME[slot_cut(sl)] : "-");   /* (or a silence) */
-                if (!sl || sl->rise)
-                    list_off();
+                {
+                    const int e = sl ? slot_ending(sl) : END_NONE;
+                    list_pick(A_RISE, sl ? END_NAME[e] : "-");
+                    if (!sl)
+                        list_off();
+                    list_pick(A_CUT, e == END_RISER ? RISE_NAME[sl->rise] : e ? CUT_NAME[slot_cut(sl)] : "-");
+                    if (!e)
+                        list_off();
+                    list_pick(A_TAIL, e == END_RISER ? TAIL_NAME[slot_tail(sl)] : "-");
+                    if (e != END_RISER)
+                        list_off();
+                }
             }
         } else {
             list_head("scenes");
@@ -5661,7 +5665,7 @@ static void draw_song(void)
     }
     const int32_t y0 = LY(6, 2), ch = LY(22, 20), cp = LY(27, 22);   /* (four rows in either band) */
     for (int i = top; i < top + 16 && i <= sg->len; i++) {
-        int32_t x = (i - top) % 4 * 61, y = y0 + (i - top) / 4 * cp;
+        int32_t x = (i - top) % 4 * 61, y = y0 + (i - top) / 4 * cp, nx;
         int on = seq.song_on && playing() && i == pp;
         if (i == sg->len) {
             ui_fr(x, y, 56, HFR(ch, 5, i == cur ? CK_SEL : CK_LINE, CK_BG));
@@ -5678,14 +5682,20 @@ static void draw_song(void)
         }
         s_num(t, "S", (uint32_t)sg->slot[i].scene + 1u);
         ui_t(x + 6, y, t, FCAP(FT_B, AL_L, CK_TEXT, ch));
+        nx = 6 + ui_tw(FT_B, t);
         if (sg->slot[i].rise)                        /* a riser at its end: a wedge at its right edge, inside */
             for (int c = 0; c < 5; c++)
                 ui_r(x + 47 + c, y + ch / 2 + 3 - c * 2, 1, HRC(c * 2 + 2, 0, CK_NOW));
         else if (slot_cut(&sg->slot[i]))             /* a cut there: two bars, a pause */
             for (int c = 0; c < 2; c++)
                 ui_r(x + 47 + c * 3, y + ch / 2 - 4, 2, HRC(8, 0, CK_NOW));
-        num_s((uint32_t)sg->slot[i].rep, t);         /* its bars (the BARS knob names them) */
-        ui_t(x + 44, y, t, FCAP(FT_XS, AL_R, on ? CK_TEXT : CK_DIM, ch));   /* (room at its right for the mark) */
+        {                                            /* its bars (the BARS knob names them), room at their right for the
+                                                      * mark; large type: left out where they don't fit beside the scene */
+            const int ex = LARGE && !slot_ending(&sg->slot[i]) ? 51 : 44;
+            num_s((uint32_t)sg->slot[i].rep, t);
+            if (!LARGE || nx + ui_tw(FT_XS, t) <= ex)
+                ui_t(x + ex, y, t, FCAP(FT_XS, AL_R, on ? CK_TEXT : CK_DIM, ch));
+        }
     }
     if (sg->len >= 16) {
         s_num(s_num(t, "slots ", (uint32_t)top + 1u), " to ", (uint32_t)sg->len);
