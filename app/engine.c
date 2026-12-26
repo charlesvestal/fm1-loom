@@ -1199,7 +1199,7 @@ volatile uint8_t eng_midi_trk;                      /* the unset channels' track
                                                     * CHANNELS ignore) (the main loop's inst_trk(), set once a
                                                     * frame before cc_in_drain): the keys' instrument, not trk_sel */
 int engine_ch_tracks(int ch)                        /* the tracks a channel plays (bit t): those set to it; else none
-                                                    * on FX I's, FX II's and the master's (9, 10, 11); else the one
+                                                    * on FX 1's, FX 2's and the master's (9, 10, 11); else the one
                                                     * playing (T1 until the first UI frame). The interrupt's and the
                                                     * main loop's (midicc.c) */
 {
@@ -1462,7 +1462,7 @@ __attribute__((noinline)) static void zerof(float *b, uint32_t n)
 /* the second core's job: the voices it takes (ws_take1, below) into its own buffers; arg: the frames, bit 8 not
  * timed (the cycle counter is the first core's). Nothing here is mixed: the first core does that afterwards, in one
  * core's order. The synth wants every voice rendered each stretch after its prepare (synth.h), sounding or not */
-/* the effects a block behind: the sends of each block (both cores' voices and the drums, FX I's return into FX II's
+/* the effects a block behind: the sends of each block (both cores' voices and the drums, FX 1's return into FX 2's
  * send included) gathered into snd_acc, and the next block's first job runs the chorus, the delay and the
  * reverb (fx_lags) on them, whole, into fx_ret, which that block's stretches mix in, at their place, as they would
  * have their own returns. The effects take the lag back in their lines (fx.h fx_process_lag: their output where it
@@ -1560,7 +1560,7 @@ static int fx_done(void)
     return failed;
 }
 /* the sends' memory from the one pool, each block before their job (their effects as set: drain's). Whoever holds
- * memory keeps it (a track's slot, the master's, a send: none takes another's). FX I first, then FX II, each where it
+ * memory keeps it (a track's slot, the master's, a send: none takes another's). FX 1 first, then FX 2, each where it
  * is while its effect needs as much, else the first free run beside the others (send_fit); a send left without
  * memory is silent ("memory full, so it's silent"). Then the master's slot (fx.h master_need: its effect, tape's wow a
  * block) the same (none: it passes dry); the tracks' slots after both (synth.c ins_alloc). A project loaded
@@ -1575,7 +1575,7 @@ static uint8_t mpl_nb;
 int engine_send_nb(int k) { return k == 2 ? mpl_nb : snd_nb[k & 1]; }   /* (host: expect sendnb1, sendnb2) */
 #endif
 /* where send k's need blocks go, the others (m: the tracks', the master's) and the other send (where it is, at no)
- * kept: the first free run; else -2 when the two fit at the pool's start, FX I then FX II, clear of the others (the
+ * kept: the first free run; else -2 when the two fit at the pool's start, FX 1 then FX 2, clear of the others (the
  * other's lines start over there: the sends' runs never split the pool); else -1 (the pages: engine_fits) */
 static int send_fit(int k, int need, int no, const efx_mask_t *m)
 {
@@ -1623,7 +1623,7 @@ static __attribute__((noinline)) void pool_sends(void)
     for (k = 0; k < 2; k++)
         if (need[k] && snd_at[k] < 0) {
             int at = send_fit(k, need[k], need[!k], &m);
-            if (at == -2) {                                /* (FX I at the start, FX II after it) */
+            if (at == -2) {                                /* (FX 1 at the start, FX 2 after it) */
                 snd_at[0] = 0;
                 snd_at[1] = (int8_t)need[0];
             } else
@@ -1779,7 +1779,7 @@ __attribute__((noinline)) static void add_in(float *dst, const float *src, uint3
 /* the FX returns of the stretch, for ret_after */
 typedef struct { const float *l, *r; float g; } ret_t;
 static ret_t ret_at[2];
-/* return k's meter, and FX I into FX II: the FX I track's second send */
+/* return k's meter, and FX 1 into FX 2: the FX 1 track's second send */
 static void ret_after(int k, uint32_t n)
 {
     const float *rl = ret_at[k].l, *rr = ret_at[k].r;
@@ -1980,10 +1980,10 @@ static void mst_finish(void)
 }
 /* the riser (a song slot's RISE and TAIL, seq.c riser_plan): noise through a band-pass, rising evenly in dB (-40 to 0)
  * and in pitch (250 Hz to 12 kHz) to the slot's start, then its tail falling to silence with the band closing; into the
- * melodic bus (after its filter) and, rising with it, FX II. Its place in the rise or tail runs on by the samples and
+ * melodic bus (after its filter) and, rising with it, FX 2. Its place in the rise or tail runs on by the samples and
  * is held to the sequencer's sixteenth; the band's coefficients every 16 samples. A tail only after a rise */
 #define RS_LEVEL 0.35f                                    /* its top, into the melodic bus */
-#define RS_SEND 0.5f                                      /* into FX II at its top */
+#define RS_SEND 0.5f                                      /* into FX 2 at its top */
 static struct { float p, ic1, ic2, gain; uint32_t rnd; uint8_t kind; } rs;
 static __attribute__((noinline)) void riser_run(float *l, float *r, float *snd, uint32_t n)
 {
@@ -2225,11 +2225,11 @@ static void render_sub(uint32_t n, uint32_t at)
         PD_LAP(PD_MELF, ps);
     }
     if (seq.rise_kind || rs.kind || rs.gain != 0.0f)
-        riser_run(mel_l, mel_r, s2, n);                   /* the riser: after the melodic filter, into FX II */
+        riser_run(mel_l, mel_r, s2, n);                   /* the riser: after the melodic filter, into FX 2 */
     PROF_DO(eng_prof[PR_MIX] += ps - pt);
     {
-        for (k = 0; k < 2; k++) {                         /* (timed apart: FX I, FX II) */
-            PROF_T(pf);                         /* FX I, then FX II (which hears FX I's return) */
+        for (k = 0; k < 2; k++) {                         /* (timed apart: FX 1, FX 2) */
+            PROF_T(pf);                         /* FX 1, then FX 2 (which hears FX 1's return) */
             float g = HOST_ON(8 + k) ? tp_level_gain(epar[AUX_FX1 + k][TP_CMIX]) : 0.0f;   /* (the return: its mix) */
             const float *rl = tl, *rr = tr;
             if (fx_lag_on[k]) {                           /* run a block behind (fx_job): its return for this stretch */
@@ -2245,13 +2245,13 @@ static void render_sub(uint32_t n, uint32_t at)
             add_glide(mel_l, rl, &ret_glide[k][0], n);
             add_glide(mel_r, rr, &ret_glide[k][1], n);
             ret_at[k] = (ret_t){rl, rr, g};
-            if (k == 0 && !fx_lag_on[1])                  /* (FX II in time: it hears FX I now, in the same buffers) */
+            if (k == 0 && !fx_lag_on[1])                  /* (FX 2 in time: it hears FX 1 now, in the same buffers) */
                 ret_after(0, n);
             PROF_ADD(k ? PR_FX2 : PR_FX, pf);
         }
     }
 }
-/* what the master doesn't need of a stretch, beside it (engine_render): the returns' meters and FX I into FX II, the
+/* what the master doesn't need of a stretch, beside it (engine_render): the returns' meters and FX 1 into FX 2, the
  * synth's meters, the sends kept for the next block's effects */
 static void render_after(uint32_t n, uint32_t at)
 {
@@ -2703,9 +2703,9 @@ void engine_init(patterns_t *P, uint8_t (*par)[NTP])
 int engine_fx_room(int slot) { return fx_room(FXS(slot & 1)); }
 int engine_master_room(void) { return master_room(MST); }
 /* the pages: need blocks would find room in a slot (its own memory counted free) as the allocator would place them
- * now: the others where they are, those waiting ahead of it (FX I, FX II, Master FX, the tracks' slots in order) each
+ * now: the others where they are, those waiting ahead of it (FX 1, FX 2, Master FX, the tracks' slots in order) each
  * in its first free run first. (A send: beside the other, or the two at the start: send_fit) */
-/* a delay's line a side (22.05 kHz samples) in slot q of track trk (FX I, FX II: theirs; -1: the master's): what its
+/* a delay's line a side (22.05 kHz samples) in slot q of track trk (FX 1, FX 2: theirs; -1: the master's): what its
  * memory gives, 0 none (the pages: what its time plays, efx_delay_secs) */
 int32_t engine_delay_len(int trk, int q)
 {

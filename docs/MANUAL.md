@@ -225,9 +225,9 @@ With no step held, the knobs change the whole pattern.
 | Knob | What it sets |
 | --- | --- |
 | **KNOB 1** PATTERN | Which of the track's eight patterns plays. While you're playing, the change waits for the next bar. Below 1 is "-", and the track is silent in this scene |
-| **KNOB 2** PAT LEN | The length, up to 256 steps. Hold **HOME** to change it one step per click, even above 64. This also works on MOD's Lanes page. |
+| **KNOB 2** PATTERN LEN | The length, up to 256 steps. Hold **HOME** to change it one step per click, even above 64. This also works on MOD's Lanes page. |
 | **KNOB 3** SCALE | How long a step lasts, in sixteenths. At 4, a step is a beat, and at 1/2 it's a 32nd |
-| **KNOB 4** PLAY DIR | Forward, reverse, ping-pong or random |
+| **KNOB 4** DIRECTION | Forward, reverse, ping-pong or random |
 
 Here is a four-step pattern in each direction:
 
@@ -393,7 +393,7 @@ kick   x... x... x... x... | x... x... x... x...
 hat    x... .x.. x... x... | .x.. x... x... .x..
 ```
 
-Turn it all the way up to PAT to follow the pattern's length again. A sound can't be longer than its pattern.
+Turn it all the way up to "pattern" to follow the pattern's length again. A sound can't be longer than its pattern.
 
 ## Recording
 
@@ -451,7 +451,7 @@ The picture on each engine's page moves with the knobs, and with the sound while
 
 After the engine's own pages, every synth has two more under **EDIT**.
 
-Notes sets how the keys behave. In poly, notes overlap. In mono there's one at a time. Legato lets a joined note continue without a new attack, and retrig starts every note from zero. The other knobs are portamento, the pitch bend range and the octave.
+Notes sets how the keys behave. In poly, notes overlap. In mono there's one at a time. Legato lets a joined note continue without a new attack, and retrig starts every note from zero. The other knobs are glide (portamento), the pitch bend range and the octave.
 
 Output has the track's volume and a low cut, which thins out a pad or a stab so it leaves room for the bass. GROUP puts the track with the drums or the melodic tracks. That decides which [throws](#throws) and which [master filter](#the-master) it goes through.
 
@@ -620,7 +620,7 @@ Press **EDIT**, then press the sound's black key. The knobs change that sound. T
 | --- | --- | --- |
 | **EDIT** | Engine | The sound's own knobs, such as pitch, length and punch. Some sounds have a second page |
 | | Sound | MODEL, a little RANDOM on every hit, pan and volume |
-| | Sends | How much goes to FX I and FX II |
+| | Sends | How much goes to FX 1 and FX 2 |
 | **ENV** | Amp Env | Attack, hold, decay and delay. Delay plays the sound late, for a lazy snare |
 | | Filter | The sound's own filter. Turn **PRESETS** to switch it on |
 | | Filter Env | Sweeps that filter on every hit |
@@ -667,9 +667,9 @@ Every key can use any of these 30 models. Choose one with MODEL on the Sound pag
 | tom | pitch, length, sweep, rate |
 | fm | pitch, length, mod, feedback |
 | sample | sample, pitch, start, reverse |
-| x kick | pitch, length, tone, sweep · click, harm, drive |
+| x kick | pitch, length, tone, sweep · click, harmonics, drive |
 | x snare | pitch, length, tone, snap · wire, body, drive |
-| x hat | pitch, length, tone, res · noise, metal, drive |
+| x hat | pitch, length, tone, reso · noise, metal, drive |
 | x clap | tone, length, drive |
 | x tom | pitch, length, tone, sweep · noise, fm, drive |
 | x rim | pitch, length, tone, sweep · noise, drive |
@@ -794,20 +794,20 @@ Every effect in LOOM-8 comes from one list, and you can use it in four places.
 
 ```flow
 A track     engine > filter > Insert 1 > Insert 2 > the mix
-Its sends   FX I and FX II > the mix
+Its sends   FX 1 and FX 2 > the mix
 The mix     Master EQ > Master FX > compressor > pump > Master Filter > limiter
 ```
 
 | Place | How to get there | What it's for |
 | --- | --- | --- |
 | Insert 1 and Insert 2 | Press **FX**, then turn **SELECT** once for the second | One track's own effects |
-| Sends | Press **FX** and turn **SELECT** twice | How much of the track goes to FX I and FX II |
-| FX I and FX II | Press **GLO** until you see Mix, then turn **SELECT** once or twice | Two effects that all the tracks share |
+| Sends | Press **FX** and turn **SELECT** twice | How much of the track goes to FX 1 and FX 2 |
+| FX 1 and FX 2 | Press **GLO** until you see Mix, then turn **SELECT** once or twice | Two effects that all the tracks share |
 | Master FX | Press **GLO** until you see Mix, then turn **SELECT** four times | One effect on everything |
 
-Turn **PRESETS** to choose an effect. **KNOB 1** to **KNOB 3** shape it, and **KNOB 4** sets how much you hear. On a track, the mix starts at 100 %, so turn it down on a delay or a reverb, or use the sends. A new project has a delay on FX I and a reverb on FX II.
+Turn **PRESETS** to choose an effect. **KNOB 1** to **KNOB 3** shape it, and **KNOB 4** sets how much you hear. On a track, the mix starts at 100 %, so turn it down on a delay or a reverb, or use the sends. A new project has a delay on FX 1 and a reverb on FX 2.
 
-Some effects have more settings than knobs. Press **SEL** and look under "more knobs". On FX I and FX II, the list also has a high-pass and a low-pass, and FX I can feed FX II, so the echoes get reverb.
+Some effects have more settings than knobs. Press **SEL** and look under "more knobs". On FX 1 and FX 2, the list also has a low cut and a high cut, and FX 1 can feed FX 2, so the echoes get reverb.
 
 ### The list of effects
 
@@ -824,7 +824,7 @@ Some effects have more settings than knobs. Press **SEL** and look under "more k
 | lofi | Worn and rough | rate, bits, smooth | width |
 | tremolo | Moves the volume, or pans it | rate, depth, pan | |
 | gate | Chops a held sound into a rhythm | pattern, rate, length | vary, smooth, swing |
-| phaser | Sweeping notches | freq, depth, rate | feedback, style, sync |
+| phaser | Sweeping notches | frequency, depth, rate | feedback, style, sync |
 | univibe | A slow, uneven swirl | rate, depth, vibrato | |
 | chorus | Thickens the sound | rate, depth, feedback | width |
 | juno | The Juno's chorus, I, II or both | mode, tone | |
@@ -934,7 +934,7 @@ Random makes up a phrase and repeats it. The steps you've written say when it ca
 - DENSITY is the chance that a step sounds.
 - NEW NOTE and NEW BEAT are the chances that the notes or the rhythm change when the phrase comes around. At 0 %, it repeats exactly.
 - LENGTH is how many steps the phrase has. It doesn't have to match the pattern.
-- LATE, VEL and GATE loosen the timing, the velocity and the note length.
+- LATE, VELOCITY and GATE loosen the timing, the velocity and the note length.
 - OCT DOWN and OCT UP set how far it can wander.
 
 To choose its notes, go to Steps, hold a step and press **SEQ**. The keys then switch notes on and off for this pattern. If you choose none, it uses all twelve.
@@ -1138,7 +1138,7 @@ Choose the slot you're changing to, then hold **SEQ** and press **PLAY**. LOOM-8
 
 A slot can end with a riser or a cut, to lead into the next one. Choose the slot, press **SEL** and set ENDING.
 
-- **riser** is rising noise that builds up to the next slot. Set LENGTH to 1, 2 or 4 bars. RISER TAIL decides whether it stops on the beat or fades out into the next slot. If FX II is a reverb, the riser washes into it.
+- **riser** is rising noise that builds up to the next slot. Set LENGTH to 1, 2 or 4 bars. RISER TAIL decides whether it stops on the beat or fades out into the next slot. If FX 2 is a reverb, the riser washes into it.
 - **cut** is a short silence, so the next slot hits harder. Set LENGTH to 1 beat, 2 beats or 1 bar. T1 to T8 stop and the echoes and reverb ring on. You can still play the keys.
 
 ### Time signatures
@@ -1194,7 +1194,7 @@ Press **GLO** for the mixer. If you see another page, press **GLO** again.
 
 <img src="img/screen-mix.png" width="240" alt="The mixer: a meter for each track, and knobs for the two sends, pan and level" title="Mix">
 
-Turn **ALGORITHM** to choose a track. The knobs set its sends to FX I and FX II, its pan and its level. On a drum track, each sound has its own sends, on the Sends page under **FX**.
+Turn **ALGORITHM** to choose a track. The knobs set its sends to FX 1 and FX 2, its pan and its level. On a drum track, each sound has its own sends, on the Sends page under **FX**.
 
 ### Mutes and solo
 
@@ -1213,7 +1213,7 @@ Turn **SELECT** past Mix for these pages:
 
 | Page | Knobs |
 | --- | --- |
-| FX I, FX II | [The two shared effects](#effects) |
+| FX 1, FX 2 | [The two shared effects](#effects) |
 | Master EQ | Low, mid, high and drive. Drive makes the mix louder and denser |
 | Master FX | One effect on the whole mix |
 | Master Filter | A DJ filter for the drums, one for the other tracks, one for the mix, and their resonance |
@@ -1398,7 +1398,7 @@ You're back in LOOM-8 with the new sample loaded. To leave without a sample, pre
 
 The multi engine plays instruments sampled note by note, such as a grand piano. On the card samples page, press Add an SFZ folder or Add an SF2 file and choose the instruments you want. If the samples are in a different folder from the SFZ files, choose the folder that holds both.
 
-Then set a track's engine to multi, press **SEL**, and choose the inst row. VEL at 0 plays at the velocity of your keys. TUNE moves it up to 50 cents, and MOD works as a mod wheel if the instrument uses one. A project can have eight instruments.
+Then set a track's engine to multi, press **SEL**, and choose the INSTRUMENT row. VELOCITY at 0 plays at the velocity of your keys. TUNE moves it up to 50 cents, and MOD works as a mod wheel if the instrument uses one. A project can have eight instruments.
 
 ### How many notes can play
 
@@ -1487,11 +1487,11 @@ Turn **SELECT** to go from one page to the next, in this order.
 | | Chances | a chance for each trick |
 | | Players | a player for this step (synth tracks) |
 | **EDIT** | Engine | the engine's own, on one to four pages |
-| | Notes | mode, portamento, bend, octave |
+| | Notes | mode, glide, bend, octave |
 | | Output | group, low cut, volume |
 | **EDIT**, kit | Engine | the sound's own, on one or two pages |
 | | Sound | model, random, pan, volume |
-| | Sends | to FX I, to FX II |
+| | Sends | to FX 1, to FX 2 |
 | **EDIT**, COND | Engine | key, scale, hear, snap |
 | | Routing | black keys choose which tracks follow |
 | | Follow | the track the chords come from |
@@ -1509,13 +1509,13 @@ Turn **SELECT** to go from one page to the next, in this order.
 | | Kit Filter | low cut, compression, drive, high cut |
 | **LFO** | LFO, LFO 2 | type, then the type's own |
 | **FX** | Insert 1, Insert 2 | the effect's three, mix |
-| | Sends | to FX I, to FX II, pan, level |
+| | Sends | to FX 1, to FX 2, pan, level |
 | | Throws | latch, drum filter, melodic filter, mix filter |
 | **ARP** | Players | player, then its own |
 | | Weave | from, pattern, keep, plays |
 | | Players 2 and up | the rest of the player's knobs |
-| **GLO** | Mix | to FX I, to FX II, pan, level |
-| | FX I, FX II | the effect's three, return |
+| **GLO** | Mix | to FX 1, to FX 2, pan, level |
+| | FX 1, FX 2 | the effect's three, return |
 | | Master EQ | low, mid, high, drive |
 | | Master FX | the effect's three, mix |
 | | Master Filter | drums, melodic, mix, resonance |
@@ -1576,11 +1576,11 @@ These work on the track's own channel. A value of 64 or more mutes.
 | --- | --- | --- |
 | 7 | Level | Level |
 | 10 | Pan | Pan |
-| 91, 93 | Sends to FX I, FX II | Every sound's sends, together |
+| 91, 93 | Sends to FX 1, FX 2 | Every sound's sends, together |
 | 9 | Mute | Mute |
 | 74, 71 | Cutoff, resonance | The kit filter's high cut, low cut |
 | 73, 75, 72 | Attack, decay, release | |
-| 5 | Portamento | |
+| 5 | Glide | |
 | 1, 76 | LFO amount, rate | |
 | 64 | Sustain pedal | |
 | 94, 95 | Mix of Insert 1, Insert 2 | Mix of Insert 1, Insert 2 |
@@ -1588,9 +1588,9 @@ These work on the track's own channel. A value of 64 or more mutes.
 | 80 to 90 | | Pan of sound 1 to 11 |
 | 102 to 112 | | Level of sound 1 to 11 |
 
-A MIDI track listens only to CC 9. FX I is on channel 9, FX II on channel 10 and the master on channel 11.
+A MIDI track listens only to CC 9. FX 1 is on channel 9, FX 2 on channel 10 and the master on channel 11.
 
-| CC | FX I and FX II | Master |
+| CC | FX 1 and FX 2 | Master |
 | --- | --- | --- |
 | 7 | Return | Level |
 | 16, 17, 18 | The effect's knobs | EQ low, mid, high |
@@ -1601,10 +1601,10 @@ A MIDI track listens only to CC 9. FX I is on channel 9, FX II on channel 10 and
 | 24, 25 | | Level of the drums, of the melodic tracks |
 | 26, 27, 28 | | Compressor, pump, pump release |
 | 30, 31 | | Master Filter: drums, melodic |
-| 74 | Low-pass | Master Filter: the mix |
-| 75 | High-pass | |
+| 74 | High cut | Master Filter: the mix |
+| 75 | Low cut | |
 | 71 | | Master Filter: resonance |
-| 93 | Send to FX II (FX I only) | |
+| 93 | Send to FX 2 (FX 1 only) | |
 
 CC 113 to 116, on any channel, turn **KNOB 1** to **KNOB 4** of the page on the screen.
 

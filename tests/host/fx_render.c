@@ -76,7 +76,7 @@ static void reverb_render(const char *name, int pick, const uint8_t kn[4], const
     fxo_init(fx);
     fx_tempo(fx, 120.0f);
     fxo_set(pick, kn);
-    fx_filter(fx, 20, 127);                                     /* the default project's FX II filter */
+    fx_filter(fx, 20, 127);                                     /* the default project's FX 2 filter */
     for (b = 0; b < 40; b++) {                                  /* an SPU mode clears its area first */
         memset(in, 0, sizeof in);
         fx_process(fx, in, ol, orr, BLK);
@@ -105,7 +105,7 @@ int main(void)
         return 1;
     }
     fprintf(idx, "LOOM-8 effect renders (tests/host/fx_render.c, tools/fx_renders.sh): 44.1 kHz, 16-bit stereo, 6 s each.\n");
-    fprintf(idx, "\nThe reverb's modes on FX II, on a dry phrase (8 plucked notes in 1.5 s, then the tail): the dry, and the\n"
+    fprintf(idx, "\nThe reverb's modes on FX 2, on a dry phrase (8 plucked notes in 1.5 s, then the tail): the dry, and the\n"
                  "return at 0.7 under it. The SPU modes at their defaults (size 127 = the console's delays, decay 64 = its own\n"
                  "feedback, tone flat, damp 0):\n");
     phrase();

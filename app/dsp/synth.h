@@ -165,7 +165,7 @@ enum {
     TP_FA, TP_FD, TP_FS, TP_FR,                     /* filter ADSR */
     TP_CUT, TP_RES, TP_FENV, TP_KTRK, TP_FTYPE,     /* Filter page (cutoff 50 Hz .. 20 kHz) and the type (FT_*); on a
                                                      * drumline track low cut / compression / drive / hi cut */
-    TP_SEND1, TP_SEND2,                             /* sends: fx I, fx II */
+    TP_SEND1, TP_SEND2,                             /* sends: fx 1, fx 2 */
     TP_LTYPE, TP_LSPEED, TP_LAMT, TP_LDEST, TP_LX,  /* LFO: type (off, wave, wobble, drift, pump), then its four
                                                      * knobs as the comment below the enum says */
     TP_LX2,                                         /* a fifth LFO value: shape (wave, wobble) or envelope (drift) */
@@ -372,7 +372,7 @@ enum { PL_OFF, PL_ARP, PL_STRUM, PL_HOLD, PL_RAND, NPL };
  * short / medium / long, 0..2: project.c arp_gate), style (off, pedal, thirds, double, skip, swap, hi pedal (pedal on the
  * last note): seq.c arp_style_pos), glide (off low high), stereo (mono narrow wide). strum: P1 roll 0..63 (63 = a note per sequencer step of the
  * track), P2 pattern (up down up-down random), P3 -, P4 hold. random: P1 note %, P2 pitch %, P3 rhythm %,
- * P4 octave span; page 2 is TP_AP1..AP4 = time %, length, vel %, gate % (seq.c rand_notes) */
+ * P4 octave span; page 2 is TP_AP1..AP4 = late, length, velocity, gate (seq.c rand_notes) */
 
 /* how a value is shown: a number, a percentage, bipolar (64 = 0), a name from the list, semitones, on / off,
  * milliseconds / seconds, the LFO speed (a division or Hz), 00..99 (the engine knobs),
@@ -388,7 +388,7 @@ enum { PK_NUM, PK_PCT, PK_BIP, PK_NAMES, PK_SEMI, PK_SWITCH, PK_MS, PK_HZ_SYNC, 
        PK_LOWCUT,                                  /* the low cut: 0 = "off", else 20 Hz .. 2 kHz */
        PK_INST };                                  /* a multisample's instrument: its name (ms_inst_name) */
 typedef struct {
-    const char *name;                 /* short, as on the knob row (<= 8 chars) */
+    const char *name;                 /* short, as on the knob row (<= 60 px) */
     uint8_t lo, hi, def;
     uint8_t kind;                     /* PK_* */
     const char *const *names;         /* PK_NAMES */
@@ -667,5 +667,5 @@ static inline int tp_midi_ch(const uint8_t *par, int t)
 }
 
 #ifdef PLAT_HOST
-extern uint16_t synth_host_solo;              /* the host's stems (host.c LOOM_SOLO): bits 0-7 tracks, 8 / 9 FX I / II */
+extern uint16_t synth_host_solo;              /* the host's stems (host.c LOOM_SOLO): bits 0-7 tracks, 8 / 9 FX 1 / 2 */
 #endif

@@ -139,8 +139,8 @@ expect par2.s2mix 35
 expect par1.lspeed 50
 expect par1.cmix 37
 expect par1.s2mix 38
-# FX I on 9, FX II on 10: 7 and 19 the return (its slot's mix: the last, 35), 16 .. 18 its knobs, 74 / 75 its filter, 93 FX
-# I's feed; its old level (TP_LEVEL) untouched
+# FX 1 on 9, FX 2 on 10: 7 and 19 the return (its slot's mix: the last, 35), 16 .. 18 its knobs, 74 / 75 its filter, 93 FX
+# 1's feed; its old level (TP_LEVEL) untouched
 midi B8 07 21
 midi B8 10 22
 midi B8 13 23
@@ -158,7 +158,7 @@ expect par11.fenv 37
 expect par11.send2 38
 expect par12.ctone 39
 expect par11.level 100
-# CC 93 on FX II's channel: nothing (FX II has no feed; only FX I's goes into FX II)
+# CC 93 on FX 2's channel: nothing (FX 2 has no feed; only FX 1's goes into FX 2)
 param 12 23 50
 midi B9 5D 7F
 wait 40
@@ -244,7 +244,7 @@ midi B0 67 5A
 wait 20
 expect par1.78 0
 expect par1.79 90
-# a kit's send I by an offset: sound 1's (par 70) and sound 2's (par 90) keep their gap
+# a kit's send 1 by an offset: sound 1's (par 70) and sound 2's (par 90) keep their gap
 param 1 70 10
 param 1 90 40
 midi B0 5B 4A
@@ -254,7 +254,7 @@ wait 20
 expect par1.70 30
 expect par1.90 60
 
-# a kit's send I clamps at the send's top (127, DP_SEND1's range): coming back down loses what the clamp ate
+# a kit's send 1 clamps at the send's top (127, DP_SEND1's range): coming back down loses what the clamp ate
 midi B0 5B 40
 wait 20
 param 1 70 120
@@ -377,12 +377,12 @@ row CC OUT
 turn ALGO 1
 tap GLO
 
-# FX I's and FX II's knobs by hand: on channels 9 and 10 (0xB8 = 184, 0xB9 = 185), the first knob CC 16
+# FX 1's and FX 2's knobs by hand: on channels 9 and 10 (0xB8 = 184, 0xB9 = 185), the first knob CC 16
 projnew
 tap GLO
 tap GLO
 turn SELECT 1
-expect page FX_I
+expect page FX_1
 ccreset
 turn K1 1
 wait 20
@@ -390,7 +390,7 @@ expect ccouts 1
 expect ccst 184
 expect ccd1 16
 turn SELECT 1
-expect page FX_II
+expect page FX_2
 ccreset
 turn K1 1
 wait 20

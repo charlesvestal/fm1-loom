@@ -404,7 +404,7 @@ static void set_mute(int trk, int on)            /* a track's note mute, in the 
     mark_dirty();
 }
 /* the Mix page's audio mutes (proj.mixm, mixk: the project's, never the scenes'): a track's channel on, muted (its dry
- * and its sends off: FX I and II ring out what they have) or wet only (its dry off, its sends on); a kit's keys one by
+ * and its sends off: FX 1 and 2 ring out what they have) or wet only (its dry off, its sends on); a kit's keys one by
  * one. The notes play on (the scenes' mutes, Arrange's, stop them). Into the engine every frame (mix_send), a solo's
  * others muted there */
 static int mix_keys(int t) { return proj.mixk[t][0] | proj.mixk[t][1] << 8; }
@@ -1600,7 +1600,7 @@ static void drum_len_put(int n)                      /* the drum shown's own len
     if (!step_val_put(sel_trk(), cur_pat(sel_trk()), LANE_DLEN, ui.dsound % NDRUM, n > 0 && n <= DLEN_MAX ? n : LOCK_NONE))
         say_no_bb(S_NO_LANE_LEFT, S_CLEAR_LOCKS_FIRST);
 }
-static void drum_len_turn(int e)                     /* 1 .. the pattern's length, then PAT */
+static void drum_len_turn(int e)                     /* 1 .. the pattern's length, then "pattern" */
 {
     const int own = shown_own(sel_trk()), top = tp_len(tpat(sel_trk())) + 1, n = clampi((own ? own : top) + e, 1, top);
     undo_keep();
@@ -2251,7 +2251,7 @@ static void track_select(int t)
     if (ui.dsound >= DL_NSOUND)
         ui.dsound = 0;
 }
-/* ALGORITHM (and PRESETS on Mix) through the tracks the page has: Mix its strips (T1-T8, FX I, FX II), every other
+/* ALGORITHM (and PRESETS on Mix) through the tracks the page has: Mix its strips (T1-T8, FX 1, FX 2), every other
  * page the tracks that play (T1-T8, the conductor, the throws, the weave) */
 static void track_step(int e)
 {
@@ -2380,7 +2380,7 @@ static void keyboard_down(int k)
         }
     }
 }
-/* PAT LEN: HOME uses raw detents throughout; the ordinary (accelerated) turn keeps bar snapping above 64. */
+/* PATTERN LEN: HOME uses raw detents throughout; the ordinary (accelerated) turn keeps bar snapping above 64. */
 static int len_turn(int n, int e, int clicks)
 {
     if (home_held())
@@ -2473,7 +2473,7 @@ static void tk_predict(void)
         tk_route[k] = key_plays(k, &t, &n) ? TK_PACK(t, n) : 0;
     }
 }
-/* Mix's keys, on Mix or with GLO held: 1 when k is one of them (FX I and II's, and the track picked, on Mix alone) */
+/* Mix's keys, on Mix or with GLO held: 1 when k is one of them (FX 1 and 2's, and the track picked, on Mix alone) */
 static int mix_key(int k, int b, int w)
 {
     static const uint8_t T[11] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_FX1, AUX_FX2, 0xFF};
@@ -2481,7 +2481,7 @@ static int mix_key(int k, int b, int w)
     if (b >= 0) {
         if (T[b] == 0xFF || (!on_mix && T[b] >= NTRK))
             return on_mix;
-        ui.kmode[k] = KM_SOLO;                   /* a tap mutes its audio, a hold solos it (holds()); FX I and II:
+        ui.kmode[k] = KM_SOLO;                   /* a tap mutes its audio, a hold solos it (holds()); FX 1 and 2:
                                                   * picked only (no mute) */
         ui.knote[k] = T[b];
         if (on_mix)
@@ -2981,7 +2981,7 @@ static void key_up(int k)
     case KM_SOLO: {                               /* Mix: a track's black key (the mixer's: audio): a press mutes it,
                                                   * or ends a solo (HOME + black key solos: mix_key) */
         int b = ui.knote[k];
-        if (b >= NTRK)                            /* (FX I and II, or a kit's keys were muted while it was held) */
+        if (b >= NTRK)                            /* (FX 1 and 2, or a kit's keys were muted while it was held) */
             break;
         if (ui.solo) {
             solo_end();
@@ -3026,7 +3026,7 @@ static void page_button(int b)
     }
     if (mod_sel() && (b == B_ENV || b == B_FX || b == B_LFO || b == B_ARP))
         track_select(ui.last_inst);              /* (as the conductor's: the track played last) */
-    if (b != B_GLO && is_fx(sel_trk()) && !mod_sel())   /* (FX I and FX II are Mix's strips: elsewhere the instrument
+    if (b != B_GLO && is_fx(sel_trk()) && !mod_sel())   /* (FX 1 and FX 2 are Mix's strips: elsewhere the instrument
                                                        * again) */
         track_select(ui.last_inst);
     if (is_aux(sel_trk()) && (b == B_ENV || b == B_LFO || (b == B_ARP && sel_trk() == AUX_WEAVE)))
@@ -6673,7 +6673,7 @@ static void action_run(int a)
             mod_add(mod_pick_tgt(), p);
         break;
     }
-    case A_GO_FX1: case A_GO_FX2:                /* Sends: FX I's or FX II's page, GLO's */
+    case A_GO_FX1: case A_GO_FX2:                /* Sends: FX 1's or FX 2's page, GLO's */
         lst.open = 0;
         ui.page = ui.pg_last[G_GLO] = (uint8_t)(a == A_GO_FX1 ? P_FX1 : P_FX2);
         ui.touched = -1;
@@ -7368,7 +7368,7 @@ static void leds(void)
                 k |= kit_held_keys(mix_keys(ui.knote[gkh] & 0x7F));
             }
         }
-        if (mixk && mkh < 0) {                   /* Mix's black keys: T1-T8 (and FX I/II on Mix) */
+        if (mixk && mkh < 0) {                   /* Mix's black keys: T1-T8 (and FX 1/2 on Mix) */
             static const uint8_t MT[10] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_FX1, AUX_FX2};
             for (i = 0; i < (ui.page == P_MIX ? 10u : NTRK); i++) {
                 const int st = MT[i] >= NTRK ? MIX_ON : eng_amix[MT[i]];   /* (as mix_send gave the engine) */
@@ -7561,15 +7561,15 @@ static void sp_parts(const char *s)
         if (c) {
             for (uint32_t a = 0, j = 0; j <= c; j++)
                 if (j == c || (s[j] == '+' && !(j == 3 && s[0] == 'O'))) {
-                    char w[8];
-                    uint32_t m = j - a < 7u ? j - a : 7u;
+                    char w[12];
+                    uint32_t m = j - a < sizeof w - 1u ? j - a : sizeof w - 1u;
                     for (uint32_t q = 0; q < m; q++)
                         w[q] = s[a + q];
                     w[m] = 0;
                     if (a)
                         sp_cat_b(S_AND);
                     sp_cat(s_eq(w, "KEYS") ? "keys" : s_eq(w, "WHITE") ? "white keys" : s_eq(w, "BLACK") ? "black keys"
-                           : s_eq(w, "PRESET") ? "PRESETS" : s_eq(w, "KNOBS") ? "knobs" : w);
+                           : s_eq(w, "KNOBS") ? "knobs" : w);
                     a = j + 1;
                 }
             if (!colon)

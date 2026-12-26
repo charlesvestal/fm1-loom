@@ -81,7 +81,7 @@ const char *const EG_KNOB[NENGINE][4] = {
     {"cc", "cc", "cc", "cc"},                    /* (midi: each knob named by its CC, tp_info_par) */
     {"wave", "accent", "slide", "tune"},  {"sample", "position", "spray", "scan"},
     {"material", "bright", "damp", "position"}, {"chord", "spread", "rotate", "detune"},
-    {"inst", "vel", "tune", "mod"}};
+    {"instrument", "velocity", "tune", "mod"}};
 /* each engine's plain sound (INIT), 0..127; bellows' four are discrete 1..8, knit's voices 1..7, the Braids engines'
  * models a name each (synth.h NCANE ...) */
 static const uint8_t EG_DEF[NENGINE][4] = {{0, 20, 1, 0},  {40, 25, 0, 0}, {0, 40, 0, 0},  {3, 4, 2, 5},
@@ -3530,7 +3530,7 @@ static void slc_retrigger(voice_t *v)            /* a mono retrigger: the playin
  * applies it): o[0] a note to start, o[1] the note, o[2] accented, o[3] a slide; o[4] the slot to be set up first (a
  * fresh voice: eng_init). The gate follows v->held. c.ex[0..NACIDP-1]: the 303's pots this chunk (voice_chunk: ACID_PAR
  * into ACID_POT), ex[NACIDP] the pitch's factor (bend, octave, an LFO). Its pages: Engine wave, accent, slide, tune;
- * Envelope attack, decay, acc dec, length; Filter cutoff, reso, env mod, low cut; Sub drive, its type, shaper. The voice's level is 1 while it sounds; it ends
+ * Envelope attack, decay, accent dec, length; Filter cutoff, reso, env mod, low cut; Sub drive, its type, shaper. The voice's level is 1 while it sounds; it ends
  * when its 303 has been silent BASS303_IDLE_HOLD samples (the 303 stays warm between notes, as X0X's) */
 #define ACID_NONE 0xFFu
 #define ACID_VOL 118                              /* the 303's volume pot (-4 dB): its plain note as loud as the engines' */
@@ -6481,7 +6481,7 @@ int synth_voices_used(const synth_t *s)
 static const tp_info_t FIXED[NTP_SOUND + 13] = {
     {"engine", 0, NENGINE - 1, 0, PK_NAMES, EG_NAME}, {"", 0, 127, 0, PK_NN, 0}, {"", 0, 127, 0, PK_NN, 0},
     {"", 0, 127, 0, PK_NN, 0},                          {"", 0, 127, 0, PK_NN, 0},
-    {"mode", 0, 3, VM_POLY, PK_NAMES, VMODE_N},         {"porta", 0, 127, 0, PK_NUM, 0},
+    {"mode", 0, 3, VM_POLY, PK_NAMES, VMODE_N},         {"glide", 0, 127, 0, PK_NUM, 0},
     {"bend", 0, 8, 2, PK_NAMES, BEND_N},                {"volume", 0, 127, 100, PK_PCT, 0},
     {"attack", 0, ENV_HI, 0, PK_MS, 0},                 {"decay", 0, ENV_HI, 60, PK_MS, 0},
     {"sustain", 0, 127, 100, PK_PCT, 0},                {"release", 0, ENV_HI, 40, PK_MS, 0},
@@ -6489,8 +6489,8 @@ static const tp_info_t FIXED[NTP_SOUND + 13] = {
     {"sustain", 0, 127, 0, PK_PCT, 0},                  {"release", 0, ENV_HI, 40, PK_MS, 0},
     {"cutoff", 0, 127, 110, PK_HZ, 0},                  {"reso", 0, 127, 20, PK_PCT, 0},
     {"env", 0, 127, 64, PK_BIP, 0},                     {"keytrack", 0, 127, 64, PK_PCT, 0},
-    {"type", 0, NFT - 1, FT_LP24, PK_NAMES, FTYPE_N},    {"fx I", 0, 127, 0, PK_PCT, 0},
-    {"fx II", 0, 127, 0, PK_PCT, 0},
+    {"type", 0, NFT - 1, FT_LP24, PK_NAMES, FTYPE_N},    {"fx 1", 0, 127, 0, PK_PCT, 0},
+    {"fx 2", 0, 127, 0, PK_PCT, 0},
     {"type", 0, NLT - 1, LT_OFF, PK_NAMES, LTYPE_N},    {"rate", 0, 127, 3, PK_HZ_SYNC, 0},
     {"amount", 0, 127, 64, PK_BIP, 0},                  {"target", 0, NLD - 1, LD_FILTER, PK_NAMES, LDEST_N},
     {"control", 0, 3, 0, PK_NUM, 0},                      {"shape", 0, 4, 1, PK_NAMES, VSHAPE_N},
@@ -6520,7 +6520,7 @@ static const tp_info_t DRUMP[DP_N] = {{"model", 0, NDM - 1, 0, PK_NAMES, DM_NAME
                                       {"cutoff", 0, 127, 127, PK_HZ, 0}, {"reso", 0, 127, 0, PK_PCT, 0},
                                       {"env", 0, 127, 64, PK_BIP, 0}, {"drive", 0, 127, 0, PK_PCT, 0},
                                       {"type", 0, NDF - 1, DF_OFF, PK_NAMES, DFTYPE_N},
-                                      {"fx I", 0, 127, 0, PK_PCT, 0}, {"fx II", 0, 127, 0, PK_PCT, 0}};
+                                      {"fx 1", 0, 127, 0, PK_PCT, 0}, {"fx 2", 0, 127, 0, PK_PCT, 0}};
 static const tp_info_t DFE_P[DFE_N] = {{"attack", 0, 127, 0, PK_DMS, 0}, {"decay", 0, 127, 127, PK_DECAY, 0}};
 /* a drumline track's kit values: TP_A..TP_R (the Kit env page until 2026-12-14: played as saved, no page) and Kit Filter
  * (the bus: TP_CUT..TP_KTRK) */
@@ -6536,11 +6536,11 @@ static const tp_info_t NONE_P = {"-", 0, 0, 0, PK_NUM, 0};
 static const tp_info_t ACID_F_P[4] = {{"cutoff", 0, 127, 64, PK_NUM, 0}, {"reso", 0, 127, 64, PK_PCT, 0},
                                       {"env mod", 0, 127, 64, PK_PCT, 0}, {"low cut", 0, 127, 86, PK_NUM, 0}};
 static const tp_info_t ACID_E_P[4] = {{"attack", 0, 127, 32, PK_NUM, 0}, {"decay", 0, 127, 64, PK_NUM, 0},
-                                      {"acc dec", 0, 127, 7, PK_NUM, 0}, {"length", 0, 127, 51, PK_NUM, 0}};
+                                      {"accent dec", 0, 127, 7, PK_NUM, 0}, {"length", 0, 127, 51, PK_NUM, 0}};
 static const tp_info_t ACID_X_P[4] = {{"drive", 0, 127, 0, PK_PCT, 0}, {"type", 0, 2, 1, PK_NAMES, ACIDD_N},
                                       {"shaper", 0, 127, 27, PK_PCT, 0}, {"-", 0, 0, 0, PK_NUM, 0}};
 static const char *const ACIDF_N[4] = {"cutoff", "reso", "env mod", "low cut"};
-static const char *const ACIDE_N[4] = {"attack", "decay", "acc dec", "length"};
+static const char *const ACIDE_N[4] = {"attack", "decay", "accent dec", "length"};
 static const tp_info_t LFO_PARAM_ACID = {"target", 0, 3, 0, PK_NAMES, ACIDF_N};
 static const tp_info_t LFO_PARAM_ACIDE = {"target", 0, 3, 0, PK_NAMES, ACIDE_N};
 /* its mode and filter type: one each, named (the pages read a type's name by its value, whatever it is) */
@@ -6655,10 +6655,10 @@ static const tp_info_t RAND_P[8] = {
     {"new note", 0, 127, 32, PK_PCT, 0},  /* P2: chance the pitch phrase re-rolls each cycle */
     {"new beat", 0, 127, 32, PK_PCT, 0}, /* P3: chance the rhythm phrase re-rolls each cycle */
     {"oct down", 0, 3, 0, PK_NUM, 0},     /* P4: octaves below the step's (synth.h rand_oct_lo) */
-    {"late %", 0, 127, 0, PK_PCT, 0},    /* AP1: chance the next step is pushed late */
+    {"late", 0, 127, 0, PK_PCT, 0},      /* AP1: chance the next step is pushed late */
     {"length", 1, 64, 16, PK_NUM, 0},    /* AP2: the generator cycle in grid steps */
-    {"vel %", 0, 127, 0, PK_PCT, 0},     /* AP3: chance the velocity is scaled */
-    {"gate %", 0, 127, 0, PK_PCT, 0}};   /* AP4: chance the gate is scaled */
+    {"velocity", 0, 127, 0, PK_PCT, 0},  /* AP3: chance the velocity is scaled */
+    {"gate", 0, 127, 0, PK_PCT, 0}};     /* AP4: chance the gate is scaled */
 /* the LFO's knobs per type (synth.h): speed / amount / dest / x / x2 */
 static const tp_info_t LFO_SPEED_DUCK = {"source", 0, DUCK_KICK, 0, PK_NAMES, DUCK_N};
 static const tp_info_t LFO_AMT[NLT] = {{"-", 0, 0, 0, PK_NUM, 0}, {"amount", 0, 127, 64, PK_BIP, 0},

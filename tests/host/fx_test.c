@@ -498,7 +498,7 @@ int main(void)
                                               {50, 90, 50, 80},  {100, 40, 44, 72}};
         static const char *const names[NFXT][4] = {
             {"rate", "depth", "feedback", "width"}, {"time", "fine", "repeats", "tone"},
-            {"rate", "bits", "smooth", "width"},    {"freq", "depth", "rate", "feedback"},
+            {"rate", "bits", "smooth", "width"},    {"frequency", "depth", "rate", "feedback"},
             {"size", "motion", "tone", "damp"}};
         static const char *const picks[NFXPICK] = {"chorus", "delay", "lofi", "phaser", "plate", "PSX room",
                                                    "PSX studio S", "PSX studio M", "PSX studio L", "PSX hall",
@@ -522,10 +522,10 @@ int main(void)
                 const char *w = efx_knob_word(ef, fx_pick_mode(t), AT[ty][k]);
                 ok &= w && !strcmp(w, t == FXT_REVERB + RV_SHIMMER && k == 3 ? "shimmer"
                                       : t > FXT_REVERB ? (const char *[]){"size", "decay", "tone", "damp"}[k]
-                                                      : names[ty][k]) && strlen(w) <= 8;
+                                                      : names[ty][k]) && strlen(w) <= 9;
             }
         }
-        check("picks: chorus .. phaser, plate .. shimmer; their knobs the catalog's, named as before (at most 8 letters)", ok);
+        check("picks: chorus .. phaser, plate .. shimmer; their knobs the catalog's, named as before (at most 9 letters)", ok);
     }
     {   /* the memory each needs of the pool on a send (2 KB blocks): the reverb's modes their own */
         static const uint8_t want[NFXPICK] = {2, 46, 2, 0, 12, 5, 4, 10, 14, 22, 4, 31, 32, 32, 26, 28, 11};

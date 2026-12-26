@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* LOOM-8's effects library (the one effects list: docs/superpowers/specs/2026-11-25-one-effects-list-design.md): the
- * catalog every slot picks from (a track's two, FX I / II, the master: one list, the same names, knobs and code) and
+ * catalog every slot picks from (a track's two, FX 1 / 2, the master: one list, the same names, knobs and code) and
  * each effect's DSP, once. Its users keep their own storage and pages for now (synth.c: a track's two slots, on its
  * voices or its bus; fx.c: the sends and the master's slot); they call in here.
  *
@@ -41,7 +41,7 @@ const char *efx_knob_word(int ef, int mode, int k);   /* the same, in the reverb
                                                        * shimmer's damp its shimmer) */
 float efx_lfo_hz(int v, float bpm);          /* an EK_SYNC knob (the LFO's rate): synced divisions 0..7, then 0.1 .. 30 Hz */
 
-/* ---- the one pool: every slot's memory (a track's two, FX I / II, the master's), in EFX_BLOCK blocks ----
+/* ---- the one pool: every slot's memory (a track's two, FX 1 / 2, the master's), in EFX_BLOCK blocks ----
  * A slot takes a contiguous run of blocks, first fit, when its effect needs memory (efx_need: by the effect, the
  * reverb's mode and the place: a send's chorus and lofi lines are longer, for its lag; a track's delay and reverb keep
  * their states at the start of theirs, efx_big_t), given back when the effect changes; a slot that finds none passes
@@ -49,7 +49,7 @@ float efx_lfo_hz(int v, float bpm);          /* an EK_SYNC knob (the LFO's rate)
  * (the pages offer only what would: engine_fits). Those waiting: the sends first, then the master's slot (the
  * engine's, each block: efx_send_used), then the tracks in order, slot 1 then 2 (synth.c); a project loaded starts the
  * pool over in that order. 78 blocks (61 until 2026-11-25, the SRAM won back since): the
- * default sends (FX I's delay 24, FX II's lush 26) leave 28, a track's delay (24) beside them; FX I's delay and FX II's
+ * default sends (FX 1's delay 24, FX 2's lush 26) leave 28, a track's delay (24) beside them; FX 1's delay and FX 2's
  * largest reverb (32) leave 22. A slot that finds none passes dry */
 #if FM1B_SD
 #include "../diag.h"
@@ -121,7 +121,7 @@ float efx_char_hz(int ef, int knob, float u);   /* a knob (0 amount, 1 tone; 0..
  * ring-modulated (its peak at 1); tilt the response in dB / 6 from 50 Hz (u 0) to 20 kHz (u 1). The mix is in it */
 float efx_char_picture(int ef, int amt, int tone, int mix, float u);
 
-/* ---- the sends' effects: chorus, delay, lofi, phaser, reverb (FX I / II's, fx.c) ----
+/* ---- the sends' effects: chorus, delay, lofi, phaser, reverb (FX 1 / 2's, fx.c) ----
  * Each takes a mono block x (filtered: the slot's) and adds its stereo return, wet only. Their numbers (pt: targets,
  * pc: gliding toward them, the slot's ~10 ms) from the knobs: efx_send_nums. The reverb in one of its modes: the
  * plate (9W9's combs), the PlayStation's SPU reverbs (psxrev.h, from schwung-psxverb: MIT), lush (Dattorro's plate at

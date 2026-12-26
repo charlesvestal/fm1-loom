@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
 # Audition the factory presets: each one plays a short phrase (three notes, then a chord held) on
-# track 2 of a new project in the host simulator, through the default FX I delay and FX II reverb
+# track 2 of a new project in the host simulator, through the default FX 1 delay and FX 2 reverb
 # and the master, into build/presets/NN-engine-name.wav; then their levels (peak, RMS, the loudest
 # 100 ms) into build/presets/levels.txt and a page to listen through, build/presets/index.html.
 # Silent: nothing is played. Exits 1 when a render clips or is silent. With --roles each preset plays as its role

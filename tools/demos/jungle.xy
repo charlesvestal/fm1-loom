@@ -82,7 +82,7 @@ knob 7 lx2 square
 knob 7 level 81
 knob 7 send1 80
 knob 7 send2 34
-# FX I a dotted-eighth echo with long repeats, dubby (dark repeats); FX II a hall
+# FX 1 a dotted-eighth echo with long repeats, dubby (dark repeats); FX 2 a hall
 knob 11 engine delay
 knob 11 e1 80
 knob 11 e3 84
