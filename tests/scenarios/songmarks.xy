@@ -1,0 +1,18 @@
+# the marks of a slot's riser and cut inside its tile, clear of its scene and bars (the layout check), in both type sizes
+wait 300
+master 0
+scenedef 1 1 1 1 1 1 1 1 1 1
+scenedef 32 1 1 1 1 1 1 1 1 1
+song 1:2 1:2 32:64 32:64 32:64
+riser 1 1 beat
+songcut 2 1
+riser 3 2 beat
+songcut 4 2
+tap HOME
+tap HOME
+expect page Song
+wait 50
+shot songmarks.png
+large 1
+wait 50
+shot songmarks_large.png

@@ -297,6 +297,8 @@ typedef struct {
  * tail's bits of a slot without a riser (a slot has one or the other) */
 #define NCUT 4
 static inline int slot_cut(const song_slot_t *sl) { return sl->rise ? 0 : slot_tail(sl); }
+enum { END_NONE, END_RISER, END_CUT, NENDING };   /* how a slot ends (the Song list's ENDING) */
+static inline int slot_ending(const song_slot_t *sl) { return sl->rise ? END_RISER : slot_tail(sl) ? END_CUT : END_NONE; }
 
 /* a kit hit's own condition and tricks (as a step's: cond, comp / cval, comp2 / cval2); the project keeps the distinct
  * ones (patterns_t hit[]), the LANE_HIT0 lanes point at them. All zero: a free entry (a hit as plain is no entry) */

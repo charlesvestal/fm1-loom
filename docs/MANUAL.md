@@ -1133,13 +1133,12 @@ On the **SEL** list, you can insert, duplicate and delete slots, or play the son
 
 Choose the slot you're changing to, then hold **SEQ** and press **PLAY**. LOOM-8 loops the last four bars before the change and the first two after it, so you can work on your [fills](#fills) and hear them in place. Press **PLAY** to stop. LOOP LEAD-IN on the **SEL** list makes the first part two or eight bars.
 
-### Risers
+### Risers and cuts
 
-A riser is rising noise at the end of a slot that leads into the next one. Choose the slot, press **SEL** and set RISER to 1, 2 or 4 bars. RISER TAIL decides whether it stops on the beat or fades out into the next slot. If FX II is a reverb, the riser washes into it.
+A slot can end with a riser or a cut, to lead into the next one. Choose the slot, press **SEL** and set ENDING.
 
-### Cuts
-
-A cut is a short silence at the end of a slot, so the next one hits harder. Choose the slot, press **SEL** and set CUT to 1 beat, 2 beats or 1 bar. T1 to T8 stop there and the echoes and reverb ring on. You can still play the keys. A slot can have a riser or a cut, not both.
+- **riser** is rising noise that builds up to the next slot. Set LENGTH to 1, 2 or 4 bars. RISER TAIL decides whether it stops on the beat or fades out into the next slot. If FX II is a reverb, the riser washes into it.
+- **cut** is a short silence, so the next slot hits harder. Set LENGTH to 1 beat, 2 beats or 1 bar. T1 to T8 stop and the echoes and reverb ring on. You can still play the keys.
 
 ### Time signatures
 

@@ -1,4 +1,4 @@
-# a riser at a song slot's end: RISER and RISER TAIL on HOME's list for the slot picked; the slot's tile marked. The song
+# a riser at a song slot's end: ENDING, LENGTH and RISER TAIL on HOME's list for the slot picked; the slot's tile marked. The song
 # S1 2 bars, S2 2 bars: slot 1's 1-bar riser rises through bar 2, its tail (a beat) at slot 2's start
 wait 300
 master 0
@@ -14,8 +14,10 @@ tap HOME
 expect page Song
 wait 50
 tap SEL
-row RISER
+row ENDING
 turn ALGO 1
+expect rowval ENDING riser
+expect rowval LENGTH 1_bar
 wait 50
 shot riser_list.png
 row RISER TAIL
