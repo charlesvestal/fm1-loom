@@ -33,6 +33,6 @@ static double run(int ef, int mix)
 int main(void)
 {
     for (int ef = 1; ef < NEF; ef++)
-        printf("%-10s %7.1f %7.1f\n", EFX[ef].name, run(ef, 127), run(ef, 90));
+        printf("%-10s %7.1f %7.1f\n", EF_N[ef], run(ef, 127), run(ef, 90));
     return 0;
 }

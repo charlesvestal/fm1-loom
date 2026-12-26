@@ -140,8 +140,8 @@ static inline int sl_slices(smp_pts_t pt, int v)   /* how many slices at this ch
 {
     return v != SL_CUSTOM ? sl_count(v) : pt.n ? (int)pt.n : SL_NONE;
 }
-extern const char *const EG_NAME[NENGINE];         /* "knit", "rayon", ... "slice", "kit" */
-extern const char *const EG_KNOB[NENGINE][4];      /* each engine's four knob names */
+NAMES_EXT(EG_NAME, NENGINE);                       /* "knit", "rayon", ... "slice", "kit" */
+NAMES_EXT(EG_KNOB, NENGINE * 4);                   /* engine e's knob k (0..3): e * 4 + k */
 
 /* a drumline key: its model (drumline.h DM_*), the model's four knobs (names per model: DM_KNOB), then
  * random / pan / volume (-30..+20 dB, 0..127, 76 = 0 dB) and the play mode (drumline.h PM_*); then its own
@@ -388,10 +388,10 @@ enum { PK_NUM, PK_PCT, PK_BIP, PK_NAMES, PK_SEMI, PK_SWITCH, PK_MS, PK_HZ_SYNC, 
        PK_LOWCUT,                                  /* the low cut: 0 = "off", else 20 Hz .. 2 kHz */
        PK_INST };                                  /* a multisample's instrument: its name (ms_inst_name) */
 typedef struct {
-    const char *name;                 /* short, as on the knob row (<= 60 px) */
+    name_t name;                      /* short, as on the knob row (<= 60 px) */
     uint8_t lo, hi, def;
     uint8_t kind;                     /* PK_* */
-    const char *const *names;         /* PK_NAMES */
+    names_t names;                    /* PK_NAMES */
 } tp_info_t;
 const tp_info_t *tp_info(int p, int engine);        /* engine: the track's (TP_E1..E4 names depend on it) */
 int tp_auto_hi(int p, int engine);                  /* the top an LFO's range, a MOD lane's and a leftover lock's value
@@ -436,7 +436,7 @@ static inline int tp_bend_semi(int v) { return v >= 8 ? 12 : v; }   /* TP_BEND a
  * and tools/render_presets.sh --roles plays each as it is used). Sixteen an engine, in their engine's order */
 enum { RL_BASS, RL_LEAD, RL_PAD, RL_KEYS, RL_PLUCK, RL_BELL, RL_STAB, RL_STRINGS, RL_BRASS, RL_VOICE, RL_CHORD, RL_FX,
        RL_DRUM, RL_LOOP, NRL };
-extern const char *const RL_NAME[NRL];            /* "bass", "lead", ... */
+NAMES_EXT(RL_NAME, NRL);                          /* "bass", "lead", ... */
 /* a preset's sound is its fields (PS_N: par[0..NTP_SOUND), then knit's Osc 2 and Mod pages, rayon's Ops page, knit's
  * analog), kept as its engine's template (the value most of the engine's presets have) and its own differences from it
  * (tools/gen_presets.py: 4.5 KB for the 8 KB the whole fields took, 2026-11-23): at its place in the table, a mask of
@@ -445,13 +445,13 @@ extern const char *const RL_NAME[NRL];            /* "bass", "lead", ... */
 #define PS_MASK ((PS_N + 7) / 8)
 _Static_assert(PS_MASK >= 3 && PS_MASK <= 11, "the presets' packed mask (synth.c preset_sound): 3 bytes, then a head of 8 bits");
 typedef struct {
-    const char *name;
     uint8_t engine;                               /* EG_* */
     uint8_t role;                                 /* RL_* */
     uint16_t at;                                  /* its differences' place (synth.c PRESET_DATA) */
 } preset_t;
 extern const preset_t PRESETS[];
 extern const int NPRESETS;
+const char *preset_nm(int k);                   /* preset k's name (names.h) */
 int preset_first(int engine);                       /* the first preset of an engine, -1 */
 void preset_sound(uint8_t *par, const preset_t *pr);   /* a preset's sound into a track's par[NTP]: par[0..NTP_SOUND)
                                                      * and the sound's fields past it (PS_X) */

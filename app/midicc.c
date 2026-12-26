@@ -79,7 +79,7 @@ static void cc_mute(int t, int on)            /* as Arrange's black key: the not
 {
     if ((int)(seq.mute >> t & 1u) != on) {
         set_mute(t, on);
-        say(on ? "MUTED" : "UNMUTED", TRACK_NAME[t]);
+        say(on ? "MUTED" : "UNMUTED", nm_at(TRACK_NAME, t));
     }
 }
 static void cc_kmute(int t, int snd, int on)  /* a kit's sound, as Arrange's (the first four kits) */

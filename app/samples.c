@@ -109,6 +109,8 @@ static void rp_num(uint32_t v, uint32_t groups)      /* v in groups of seven bit
 }
 static void rp_text(const char *s, uint32_t max)     /* up to max characters, then a 0 */
 {
+    char b[TXT_MAX];
+    s = txt(s, b);
     while (s && *s && max--)
         rp_byte((uint8_t)*s++);
     rp_byte(0);
@@ -329,10 +331,10 @@ static int smp_frame(const uint8_t *p, uint32_t n)
             rp_byte(0);
             break;
         }
-        load_preset((int)t, &PRESETS[k]);
+        load_preset((int)t, (int)k);
         proj.trk_sel = (uint8_t)t;
         rp_byte(PRESETS[k].engine);
-        rp_text(PRESETS[k].name, SMP_NAME);
+        rp_text(preset_nm((int)k), SMP_NAME);
         break;
     }
 #endif

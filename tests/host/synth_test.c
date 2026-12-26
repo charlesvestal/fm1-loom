@@ -1469,7 +1469,7 @@ static void acid_tests(void)
     check("acid's length defaults to the stock 1.2 s", !strcmp(tp_info(TP_R, EG_ACID)->name, "length") &&
                                                            tp_info(TP_R, EG_ACID)->def == 51 && !strcmp(num, "1.2"));
     tp_text(TP_KTRK, 86, EG_ACID, num, unit);
-    check("acid's low cut defaults to the stock 150 Hz", !strcmp(tp_info(TP_KTRK, EG_ACID)->name, "low cut") &&
+    check("acid's low cut defaults to the stock 150 Hz", !strcmp(tp_info(TP_KTRK, EG_ACID)->name, NM(low_cut)) &&
                                                              !strcmp(num, "150") && !strcmp(unit, "Hz"));
     tp_text(TP_E4, 64, EG_ACID, num, unit);
     check("acid's tune 64 is 0 cents", !strcmp(num, "0") && !strcmp(unit, "ct"));
@@ -2465,7 +2465,7 @@ static void preset_table_tests(void)
         for (int i = 0; i < PS_N; i++)
             if (p[i < NTP_SOUND ? i : X[i - NTP_SOUND]] != PRESET_FULL[k][i]) {
                 if (bad++ < 4)
-                    printf("    preset %s: field %d is %d, wants %d\n", PRESETS[k].name, i,
+                    printf("    preset %s: field %d is %d, wants %d\n", preset_nm(k), i,
                            p[i < NTP_SOUND ? i : X[i - NTP_SOUND]], PRESET_FULL[k][i]);
             }
         if (p[TP_ENGINE] != PRESETS[k].engine)
@@ -2594,7 +2594,7 @@ static void insert_tests(void)
                             dd += (double)(L[i] - flat[b * N + i]) * (double)(L[i] - flat[b * N + i]);
                     }
                 }
-                printf("    slot %d %s: peak %.2f, level %.1f dB, from off %.1f dB%s\n", q + 1, EFX[ty].name, (double)pk,
+                printf("    slot %d %s: peak %.2f, level %.1f dB, from off %.1f dB%s\n", q + 1, EF_N[ty], (double)pk,
                        10.0 * log10(e / (30.0 * N) + 1e-20), 10.0 * log10(d / (e + 1e-20) + 1e-20),
                        slot_room(S, 0, q) ? "" : " (no memory)");
                 if (ty == EF_DELAY)              /* (wet: its first echo comes after these blocks, below) */
@@ -2874,7 +2874,7 @@ static void insert_tests(void)
     {
         int same = 1;
         for (int k = 0; k < NEF; k++)
-            same &= !strcmp(EFX[k].name, tp_info(TP_ITYPE, EG_KNIT)->names[k]);
+            same &= !strcmp(EF_N[k], tp_info(TP_ITYPE, EG_KNIT)->names[k]);
         check("the slots' effects named as the catalog; their knobs by their effect", same &&
               !strcmp(tp_info(TP_ITYPE, EG_KNIT)->name, "effect") &&
               !strcmp(tp_info_par(TP_I1, (const uint8_t[NTP]){[TP_ITYPE] = EF_TREMOLO})->name, "rate") &&
@@ -3265,7 +3265,7 @@ int main(void)
         check("a drum key's default kit", p[TP_DRUM(0, DP_MODEL)] == DM_KICK && p[TP_DRUM(0, DP_VOLUME)] == 76);
         tp_text_par(TP_DRUM(0, DP_VOLUME), 76, p, num, unit);
         check("drum volume 76 is 0 dB", !strcmp(num, "0") && !strcmp(unit, "dB"));
-        check("a drum track's filter is dynamic", p[TP_FTYPE] == FT_DYNAMIC && !strcmp(tp_info(TP_CUT, EG_DRUMLINE)->name, "low cut"));
+        check("a drum track's filter is dynamic", p[TP_FTYPE] == FT_DYNAMIC && !strcmp(tp_info(TP_CUT, EG_DRUMLINE)->name, NM(low_cut)));
         check("a drum track's envelope is delay / attack / random / length", !strcmp(tp_info(TP_A, EG_DRUMLINE)->name, "delay"));
     }
     {
@@ -3286,7 +3286,7 @@ int main(void)
         p[TP_PLAYER] = PL_RAND;
         check("the random knobs follow the player",
               !strcmp(tp_info_par(TP_P1, p)->name, "density") && !strcmp(tp_info_par(TP_AP2, p)->name, "length") &&
-                  !strcmp(tp_info_par(TP_P4, p)->name, "oct down") && !strcmp(tp_info_par(TP_RUP, p)->name, "oct up"));
+                  !strcmp(tp_info_par(TP_P4, p)->name, NM(oct_down)) && !strcmp(tp_info_par(TP_RUP, p)->name, NM(oct_up)));
         check("the random octaves: down and up 0..3, 0 by default",
               tp_info_par(TP_P4, p)->lo == 0 && tp_info_par(TP_P4, p)->hi == 3 && tp_info_par(TP_P4, p)->def == 0 &&
                   tp_info_par(TP_RUP, p)->lo == 0 && tp_info_par(TP_RUP, p)->hi == 3 && tp_info_par(TP_RUP, p)->def == 0 &&
@@ -3387,7 +3387,7 @@ int main(void)
                     printf("    %s knob %d defaults to %d, not %d\n", EG_NAME[e], k + 1, p[TP_E1 + k], DEF[e][k]);
                     ok = 0;
                 }
-                names &= !strcmp(EG_KNOB[e][k], KNOBS[e][k]);
+                names &= !strcmp(EG_KNOB[e * 4 + k], KNOBS[e][k]);
             }
         }
         check("the engines' defaults are their plain sounds", ok);
@@ -3438,7 +3438,7 @@ int main(void)
     {   /* names: lower case words, at most 11 characters, each its own; stack's first is a bass */
         int ok = 1, j;
         for (k = 0; k < NPRESETS && ok; k++) {
-            const char *n = PRESETS[k].name;
+            const char *n = preset_nm(k);
             int len = (int)strlen(n);
             if (len < 1 || len > 11 || n[0] == ' ' || n[len - 1] == ' ')
                 ok = 0;
@@ -3446,7 +3446,7 @@ int main(void)
                 if (!((n[j] >= 'a' && n[j] <= 'z') || n[j] == ' '))
                     ok = 0;
             for (j = 0; j < k; j++)
-                if (!strcmp(PRESETS[j].name, n))
+                if (!strcmp(preset_nm(j), n))
                     ok = 0;
             if (!ok)
                 printf("    preset %d \"%s\"\n", k, n);
@@ -3455,7 +3455,7 @@ int main(void)
         {
             int sub = 0;                         /* (project.c: a new project's track 2 is knit's sub) */
             for (k = 0; k < NPRESETS; k++)
-                sub |= PRESETS[k].engine == EG_KNIT && strstr(PRESETS[k].name, "sub") != 0;
+                sub |= PRESETS[k].engine == EG_KNIT && strstr(preset_nm(k), "sub") != 0;
             check("knit has a sub (a new project's track 2)", sub);
         }
     }
@@ -3482,7 +3482,7 @@ int main(void)
         int ok = 1;
         for (k = 0; k < NPRESETS; k++)
             if (PRESETS[k].role >= NRL) {
-                printf("    preset %s: role %d\n", PRESETS[k].name, PRESETS[k].role);
+                printf("    preset %s: role %d\n", preset_nm(k), PRESETS[k].role);
                 ok = 0;
             }
         check("every preset has a role", ok);
@@ -3500,7 +3500,7 @@ int main(void)
                     continue;                            /* (past par[]: the Osc 2, Mod and Ops pages' only) */
                 i = tp_info_par(q, p);
                 if ((i->hi > i->lo || i->kind == PK_NAMES) && (p[q] < i->lo || p[q] > i->hi)) {
-                    printf("    preset %s: parameter %d = %d outside %d..%d\n", PRESETS[k].name, q, p[q], i->lo, i->hi);
+                    printf("    preset %s: parameter %d = %d outside %d..%d\n", preset_nm(k), q, p[q], i->lo, i->hi);
                     ok = 0;
                 }
             }
@@ -3599,7 +3599,7 @@ int main(void)
         float lo = 1.0f, hi = 0.0f;
         for (k = 0; k < NPRESETS; k++) {
             load_preset(0, k);
-            if (!note_test(PRESETS[k].name, 0, &pk, 1))
+            if (!note_test(preset_nm(k), 0, &pk, 1))
                 ok = 0;
             if (pk < lo)
                 lo = pk, klo = k;
@@ -3608,8 +3608,8 @@ int main(void)
         }
         check("every preset renders a 1 s note: finite, -30..0 dBFS, release ends", ok);
         check("the preset peaks sit within 18 dB of each other", db(hi) - db(lo) < 18.0f);
-        printf("    preset peaks %.1f (%s) .. %.1f (%s) dBFS\n", (double)db(lo), PRESETS[klo].name, (double)db(hi),
-               PRESETS[khi].name);
+        printf("    preset peaks %.1f (%s) .. %.1f (%s) dBFS\n", (double)db(lo), preset_nm(klo), (double)db(hi),
+               preset_nm(khi));
     }
 
     /* the organ's eight models and the nine tables each sound, and differently */

@@ -49,42 +49,41 @@
 #define NRESO 2                       /* strings: string sounds past two steal the older's line */
 _Static_assert((RESO_LEN & (RESO_LEN - 1)) == 0, "a string's line wraps by a mask");
 
-const char *const DM_NAME[NDM] = {"kick", "snare", "hat", "clap", "shaker", "tambourine", "string",
-                                  "conga", "tom", "fm", "sample", "x kick", "x snare", "x hat", "x clap", "x tom",
-                                  "x rim", "x fm", "x noise", "clang", "sophie", "909 kick", "909 snare", "909 tom",
-                                  "909 rim", "909 clap", "909 hat", "909 open", "909 ride", "909 crash"};
-const char *const DM_KNOB[NDM][4] = {
-    [DM_KICK] = {"pitch", "length", "punch", "tone"},    [DM_SNARE] = {"pitch", "length", "wires", "punch"},
-    [DM_HIHAT] = {"pitch", "length", "metal", "focus"},  [DM_CLAP] = {"tone", "length", "spread", "tail"},
-    [DM_SHAKER] = {"color", "length", "swell", "return"}, [DM_TAMB] = {"tone", "length", "jingle", "hiss"},
-    [DM_RESO] = {"pitch", "length", "bright", "pluck"},  [DM_CONGA] = {"pitch", "length", "slide", "drive"},
-    [DM_TOM] = {"pitch", "length", "sweep", "rate"},     [DM_FM] = {"pitch", "length", "mod", "feedback"},
-    [DM_SAMPLE] = {"sample", "pitch", "start", "reverse"},
-    [DM_XKICK] = {"pitch", "length", "tone", "sweep"},   [DM_XSNARE] = {"pitch", "length", "tone", "snap"},
-    [DM_XHAT] = {"pitch", "length", "tone", "reso"},     [DM_XCLAP] = {"tone", "length", "drive"},
-    [DM_XTOM] = {"pitch", "length", "tone", "sweep"},    [DM_XRIM] = {"pitch", "length", "tone", "sweep"},
-    [DM_XFM] = {"pitch", "length", "ratio", "mod decay"}, [DM_XNOISE] = {"tone", "length", "drive"},
-    [DM_CLANG] = {"pitch", "length", "color", "metal"},   [DM_SOPHIE] = {"pitch", "length", "color", "metal"},
-    /* 9W9's pots (d909.h): the kick's sweep is its Tune (the drop's time), the snare's tone its wires' decay */
-    [DM_909KICK] = {"pitch", "decay", "attack", "sweep"}, [DM_909SNARE] = {"pitch", "decay", "snappy", "tone"},
-    [DM_909TOM] = {"pitch", "decay", "attack", "size"},   [DM_909RIM] = {"pitch", "drive", "shape"},
-    [DM_909CLAP] = {"tone", "tail", "drive", "shape"},
-    [DM_909CH] = {"pitch", "decay", "drive", "shape"},    [DM_909OH] = {"pitch", "decay", "drive", "shape"},
-    [DM_909RIDE] = {"pitch", "decay", "drive", "shape"},  [DM_909CRASH] = {"pitch", "decay", "drive", "shape"},
-};
-/* knobs 5..8 (a model with more than four) */
-const char *const DM_KNOB2[NDM][4] = {
-    [DM_XKICK] = {"click", "harmonics", "drive"},   [DM_XSNARE] = {"wire", "body", "drive"},
-    [DM_XHAT] = {"noise", "metal", "drive"},
-    [DM_XTOM] = {"noise", "fm", "drive"},      [DM_XRIM] = {"noise", "drive"},
-    [DM_XFM] = {"click", "index", "drive"},
-    [DM_CLANG] = {"model", "sweep", "feedback", "fold"}, [DM_SOPHIE] = {"model", "feedback", "sweep", "crush"},
-    [DM_909KICK] = {"depth", "drive", "shape"}, [DM_909SNARE] = {"drive", "shape"}, [DM_909TOM] = {"drive", "shape"},
-};
-const char *const SPH_MODEL_N[7] = {"fuse", "stack", "split", "shard", "pipe", "boom", "kick"};
-const char *const CLANG_MODEL_N[4] = {"fuse", "boom", "pipe", "shard"};
-const char *const DM9_SHAPE_N[7] = {"diode", "clip", "sat", "fuzz", "pdist", "fold", "crush"};   /* (9W9's dists) */
-const char *const DM9_SIZE_N[3] = {"low", "mid", "high"};
+NAMES(DM_NAME, NDM, "kick", "snare", "hat", "clap", "shaker", "tambourine", "string",
+                    "conga", "tom", "fm", "sample", "x kick", "x snare", "x hat", "x clap", "x tom",
+                    "x rim", "x fm", "x noise", "clang", "sophie", "909 kick", "909 snare", "909 tom",
+                    "909 rim", "909 clap", "909 hat", "909 open", "909 ride", "909 crash");
+/* each model's knobs 1..4 (a model of three: no fourth, "").
+ * 9W9's pots (d909.h): the kick's sweep is its Tune (the drop's time), the snare's tone its wires' decay */
+NAMES(DM_KNOB, NDM * 4,
+    /* DM_KICK */ "pitch", "length", "punch", "tone",      /* DM_SNARE */ "pitch", "length", "wires", "punch",
+    /* DM_HIHAT */ "pitch", "length", "metal", "focus",    /* DM_CLAP */ "tone", "length", "spread", "tail",
+    /* DM_SHAKER */ "color", "length", "swell", "return",  /* DM_TAMB */ "tone", "length", "jingle", "hiss",
+    /* DM_RESO */ "pitch", "length", "bright", "pluck",    /* DM_CONGA */ "pitch", "length", "slide", "drive",
+    /* DM_TOM */ "pitch", "length", "sweep", "rate",       /* DM_FM */ "pitch", "length", "mod", "feedback",
+    /* DM_SAMPLE */ "sample", "pitch", "start", "reverse", /* DM_XKICK */ "pitch", "length", "tone", "sweep",
+    /* DM_XSNARE */ "pitch", "length", "tone", "snap",     /* DM_XHAT */ "pitch", "length", "tone", "reso",
+    /* DM_XCLAP */ "tone", "length", "drive", "",          /* DM_XTOM */ "pitch", "length", "tone", "sweep",
+    /* DM_XRIM */ "pitch", "length", "tone", "sweep",      /* DM_XFM */ "pitch", "length", "ratio", "mod decay",
+    /* DM_XNOISE */ "tone", "length", "drive", "",         /* DM_CLANG */ "pitch", "length", "color", "metal",
+    /* DM_SOPHIE */ "pitch", "length", "color", "metal",   /* DM_909KICK */ "pitch", "decay", "attack", "sweep",
+    /* DM_909SNARE */ "pitch", "decay", "snappy", "tone",  /* DM_909TOM */ "pitch", "decay", "attack", "size",
+    /* DM_909RIM */ "pitch", "drive", "shape", "",         /* DM_909CLAP */ "tone", "tail", "drive", "shape",
+    /* DM_909CH */ "pitch", "decay", "drive", "shape",     /* DM_909OH */ "pitch", "decay", "drive", "shape",
+    /* DM_909RIDE */ "pitch", "decay", "drive", "shape",   /* DM_909CRASH */ "pitch", "decay", "drive", "shape");
+/* knobs 5..8, of the models from DM_XKICK to DM_909TOM (the rest have four at most) */
+NAMES(DM_KNOB2, DM_KNOB2_N * 4,
+    /* DM_XKICK */ "click", "harmonics", "drive", "",    /* DM_XSNARE */ "wire", "body", "drive", "",
+    /* DM_XHAT */ "noise", "metal", "drive", "",         /* DM_XCLAP */ "", "", "", "",
+    /* DM_XTOM */ "noise", "fm", "drive", "",            /* DM_XRIM */ "noise", "drive", "", "",
+    /* DM_XFM */ "click", "index", "drive", "",          /* DM_XNOISE */ "", "", "", "",
+    /* DM_CLANG */ "model", "sweep", "feedback", "fold", /* DM_SOPHIE */ "model", "feedback", "sweep", "crush",
+    /* DM_909KICK */ "depth", "drive", "shape", "",      /* DM_909SNARE */ "drive", "shape", "", "",
+    /* DM_909TOM */ "drive", "shape", "", "");
+NAMES(SPH_MODEL_N, 7, "fuse", "stack", "split", "shard", "pipe", "boom", "kick");
+NAMES(CLANG_MODEL_N, 4, "fuse", "boom", "pipe", "shard");
+NAMES(DM9_SHAPE_N, 7, "diode", "clip", "sat", "fuzz", "pdist", "fold", "crush");   /* (9W9's dists) */
+NAMES(DM9_SIZE_N, 3, "low", "mid", "high");
 const uint8_t DM_NKNOB[] = {4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 7, 7, 7, 3, 7, 6, 7, 3, 8, 8, 7, 6, 6, 3, 4, 4, 4, 4, 4};
 _Static_assert(sizeof DM_NKNOB == NDM, "a knob count for each model");
 /* the kit tuned to C (the pitch knobs, from start()'s mappings; measured by tests/host/drumline_test.c):
@@ -122,9 +121,9 @@ const uint8_t DM_DEFAULT2[NDM][4] = {
     [DM_SOPHIE] = {3, 23, 82, 38},                  /* shard, feedback 18, sweep 28, crush 30 */
     [DM_909KICK] = {0, 0, 0}, [DM_909SNARE] = {36, 0}, [DM_909TOM] = {41, 0},
 };
-const char *const PM_NAME[NPM] = {"one-shot", "gated", "loop", "choke 1", "choke 2", "choke 3"};
-const char *const DL_SOUND_NAME[DL_NSOUND] = {"kick", "snare", "hat", "open", "clap", "ltom", "htom", "conga",
-                                              "shaker", "string", "fm"};
+NAMES(PM_NAME, NPM, "one-shot", "gated", "loop", "choke 1", "choke 2", "choke 3");
+NAMES(DL_SOUND_NAME, DL_NSOUND, "kick", "snare", "hat", "open", "clap", "ltom", "htom", "conga",
+                                "shaker", "string", "fm");
 /* the default kit up the eleven black keys: kick, snare, closed hat, open hat (the same model with a long
  * length, choke group 1 with the closed), clap, low tom, high tom, conga, shaker, string, fm. The
  * tambourine has no key of its own: turn any key's model knob to it.

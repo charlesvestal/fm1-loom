@@ -71,8 +71,8 @@ static int knob_par(int s, int k) { return k < 4 ? TP_DRUM(s, DP_K1 + k) : TP_DR
 static int knob_def(int m, int k) { return k < 4 ? DM_DEFAULT[m][k] : DM_DEFAULT2[m][k - 4]; }
 static const char *knob_name(int m, int k)
 {
-    const char *n = k < 4 ? DM_KNOB[m][k] : DM_KNOB2[m][k - 4];
-    return n ? n : "-";
+    const char *n = k < 4 ? DM_KNOB[m * 4 + k] : DM_KNOB2[(m - DM_XKICK) * 4 + k - 4];
+    return n[0] ? n : "-";
 }
 
 static int nan_seen;
