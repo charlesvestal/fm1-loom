@@ -1,0 +1,20 @@
+# a knob's name as the screen has it, however its table spells it (pages.c label): a capital on each word, an abbreviation
+# whole; a SEL list's names stay in capitals
+wait 300
+master 0
+expect label TEMPO Tempo
+expect label tempo Tempo
+expect label HIGH_CUT High_Cut
+expect label high_cut High_Cut
+expect label T1_PAT T1_Pat
+expect label osc_2 Osc_2
+expect label FX_II FX_II
+expect label fx_I FX_I
+expect label SEND_TO_FX_II Send_To_FX_II
+expect label drum_HP Drum_HP
+expect label drum_filt Drum_Filt
+expect label fm_decay FM_Decay
+expect label cc_71 CC_71
+expect label bits/rate Bits/Rate
+expect label vel_% Vel_%
+expect label STEP_- Step_-
