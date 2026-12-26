@@ -37,7 +37,7 @@ This takes about ten minutes and starts from an empty project.
 
 <!-- panel -->
 
-The manual counts the white keys 1 to 16 from the left and the black keys 1 to 11. On the Steps page, the white keys are the steps of the bar.
+The manual and the FM-1's screen name the keys as on a piano, whatever color yours are. The white keys are the 16 in the bottom row, and the black keys are the 11 in the top row. The manual counts both from the left, so white key 1 is the first key in the bottom row. On the Steps page, the white keys are the steps of the bar.
 
 ### 1. Write a beat
 
