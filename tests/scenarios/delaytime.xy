@@ -5,7 +5,7 @@ wait 300
 tap GLO
 turn SELECT 1
 wait 40
-expect page FX_I
+expect page FX_1
 expect par11.camt 83
 turn K1 1
 wait 40

@@ -15,7 +15,7 @@ What it does:
   4. for each group (tools/demos/device_projects.py's: A jungle garage hyperpop, B house pop hiphop, C stress ambient
      hiphop): uploads its
      sample bank (tools/loom_samples.py's upload, no question on the FM-1), restores its backup (fm1_backup.py),
-     then for each slot loads it (GLO, SEL: PROJ N), goes to the Song page (HOME, SELECT), PLAY,
+     then for each slot loads it (GLO, SEL: PROJECT N), goes to the Song page (HOME, SELECT), PLAY,
      and on Debug reads "audio load N percent, voices N[ of M][, saws N], peak N percent, guard trips N, dropouts
      N" every --every seconds (0.5) until it says "stopped"; the crash log after each song (a new record stops the
      run: the log is printed, --normal PKG flashed);
@@ -128,7 +128,7 @@ def release_all():
     time.sleep(0.2)
 
 
-GLO = ["Mix", "FX I", "FX II", "Master EQ", "Master FX", "Master Filter", "Master Out", "LFO", "Setup", "Debug"]   # (Debug: a debug build's, as the DEVTEST one)
+GLO = ["Mix", "FX 1", "FX 2", "Master EQ", "Master FX", "Master Filter", "Master Out", "LFO", "Setup", "Debug"]   # (Debug: a debug build's, as the DEVTEST one)
 
 
 def glo(page):
@@ -212,8 +212,8 @@ def new_project():
 
 
 def open_proj(n):
-    """GLO's SEL list: SELECT to its "PROJ n" row (the projects' rows come first), SEL (LOSE UNSAVED CHANGES?: yes);
-    back on the page when the load is done. The open one's row says "(OPEN)": nothing to do there (False)"""
+    """GLO's SEL list: SELECT to its "PROJECT n" row (the projects' rows come first), SEL (LOSE UNSAVED CHANGES?: yes);
+    back on the page when the load is done. The open one's row says "open": nothing to do there (False)"""
     glo("Mix")
     s = ""
     for _ in range(4):                       # (a tap can be missed: the list did not open)
@@ -229,13 +229,13 @@ def open_proj(n):
         run("turn", "SELECT", -5, "wait", 250)
         s = where()
     for _ in range(6):
-        if re.search(rf"\bPROJ {n}\b", s, re.I):
+        if re.search(rf"\bPROJECT {n}\b", s):
             break
         run("turn", "SELECT", 1, "wait", 200)
         s = where()
     else:
-        raise SystemExit(f"device_load: no PROJ {n} in GLO's list: {s!r}")
-    if "open" in s.lower().split(f"proj {n}")[1][:10]:
+        raise SystemExit(f"device_load: no PROJECT {n} in GLO's list: {s!r}")
+    if "open" in s.split(f"PROJECT {n}")[1][:10]:
         run("tap", "HOME", "wait", 300)
         return False
     run("tap", "SEL", "wait", 700)
@@ -250,7 +250,7 @@ def open_proj(n):
 
 
 def load_slot(slot, name):
-    """the project in slot (GLO's list: PROJ <slot>; the open one: another first, so the load is fresh), then HOME to
+    """the project in slot (GLO's list: PROJECT <slot>; the open one: another first, so the load is fresh), then HOME to
     Arrange and SELECT to the Song page. (Projects have no names: a project is its slot; name is the song's, for the
     log)"""
     if not open_proj(slot):
