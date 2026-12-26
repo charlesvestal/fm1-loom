@@ -5129,12 +5129,17 @@ static void list_change_do(int32_t e)
                                 (uint32_t)((clampi(audition() + d, 0, 2) + 2) % 3) * AUD_ALWAYS);
         mark_dirty();
         break;
-    case A_RISE: case A_TAIL:                    /* the slot picked's riser, its tail */
+    case A_RISE: case A_TAIL: case A_CUT:        /* the slot picked's riser, its tail, or the cut before it */
         if (ui.name_slot < pats.song.len) {
             song_slot_t *sl = &pats.song.slot[ui.name_slot];
             undo_arr();
-            if (id == A_RISE)
-                sl->rise = (uint8_t)clampi(sl->rise + d, 0, NRISE - 1);
+            if (id == A_RISE) {
+                const int r = clampi(sl->rise + d, 0, NRISE - 1);
+                if (!r != !sl->rise)             /* (the tail's bits: a cut's without a riser) */
+                    slot_tail_set(sl, 0);
+                sl->rise = (uint8_t)r;
+            } else if (id == A_CUT)
+                slot_cut_set(&pats.song, sl, clampi(slot_cut(&pats.song, sl) + d, 0, NCUT - 1));
             else
                 slot_tail_set(sl, clampi(slot_tail(sl) + d, 0, NTAIL - 1));
             mark_dirty();

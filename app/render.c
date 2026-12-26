@@ -106,7 +106,7 @@ static int render_midi(int t, int k)
     static const uint8_t HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};
     const song_t *sg = &pats.song;
     const int kit = t >= 0 && t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_DRUMLINE;
-    uint32_t from = 0, at = 0, to, step, len, km = 0;
+    uint32_t from = 0, at = 0, to, step, len, km = 0, cut;
     int n = 0, pat = -1, f, e, kn = 0;
     const scene_t *sc = 0;
     const tpat_t *p;
@@ -129,6 +129,9 @@ static int render_midi(int t, int k)
     if (kit && kn < NKITM)
         km = sc->kmute[kn];
     to = at + (sg->slot[k].rep ? sg->slot[k].rep : 1u) * seq_bar_six(&pats) * RM_SIX;
+    cut = k + 1 < sg->len || sg->loop ? (uint32_t)slot_cut(sg, &sg->slot[(k + 1) % sg->len]) : 0u;   /* the cut before the next slot */
+    if (cut)
+        to -= RM_SIX * (cut == 3 ? seq_bar_six(&pats) : cut * (uint32_t)meter_beat(meter_of(sg->meter)));
     p = &pats.pat[t][pat];
     step = RM_SIX / 2u * HALVES[TP_SC(p) < NTS ? TP_SC(p) : TS_1];
     pat_loop(p, &f, &e);
@@ -164,7 +167,7 @@ static int render_midi(int t, int k)
                     v = pats.lane[l].val[LV(q)];
             }
             rm_ev[n].at = on;
-            rm_ev[n].len = len ? len : 1u;
+            rm_ev[n].len = !len ? 1u : cut && on + len > to ? to - on : len;
             rm_ev[n].note = (uint8_t)note;
             rm_ev[n++].vel = (uint8_t)(v < 1 ? 1 : v > 127 ? 127 : v);
         }

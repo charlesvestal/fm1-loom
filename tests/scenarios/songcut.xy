@@ -1,0 +1,71 @@
+# a cut before a song slot (#126): CUT on the Song page's list for the slot picked. S1 2 bars, S2 2 bars, a kick on every
+# beat: 1 beat cut before slot 2 loses bar 2's last kick, and slot 2 starts on time. A slot has a riser or a cut
+wait 300
+master 0
+bpm 120
+wait 50
+hits 1 1 1 x...x...x...x...
+scenedef 1 1 1 1 1 1 1 1 1 1
+scenedef 2 1 1 1 1 1 1 1 1 1
+song 1:2 2:2
+songloop 0
+tap HOME
+tap HOME
+expect page Song
+turn K1 1
+wait 50
+tap SEL
+row CUT
+turn ALGO 1
+wait 50
+shot songcut_list.png
+# SEL does nothing on a setting; HOME goes back (#140)
+tap SEL
+expect listopen 1
+tap HOME
+expect listopen 0
+wait 50
+shot songcut_tile.png
+turn K1 -1
+tap PLAY
+wait 100
+expect songcut 0
+wait 3200
+expect songcut 0
+expect drumhits 7
+wait 400
+expect songcut 1
+expect drumhits 7
+wait 400
+expect songcut 0
+expect drumhits 8
+tap PLAY
+# saved with the project
+projsave 1 cut
+reboot
+wait 400
+tap HOME
+tap HOME
+expect page Song
+wait 50
+tap PLAY
+wait 3700
+expect songcut 1
+tap PLAY
+wait 50
+expect songcut 0
+# a riser takes the cut's place
+turn K1 1
+tap SEL
+row RISER
+turn ALGO 1
+row CUT
+turn ALGO 1
+turn ALGO 1
+row RISER
+turn ALGO -1
+tap HOME
+tap PLAY
+wait 3700
+expect songcut 0
+tap PLAY

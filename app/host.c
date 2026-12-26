@@ -718,6 +718,8 @@ int app_expect(const char *what, int *got)
         *got = seq.cl_on ? seq.cl_lead : 0;
     else if (!strcmp(what, "rise"))                 /* the riser now: 0 none, 1 rising, 2 its tail */
         *got = seq.rise_kind;
+    else if (!strcmp(what, "songcut"))              /* in the cut before a slot */
+        *got = seq.cut;
     else if (!strcmp(what, "chleft"))               /* (its bar lines to come before it jumps back) */
         *got = seq.cl_left;
     else if (!strcmp(what, "used"))                 /* the scenes that exist: bit s-1 for scene s */
@@ -2631,6 +2633,11 @@ static int song_cmd(const char *cmd)
             host_die("riser SLOT 0|1|2|4 [cut|beat|bar|2bars]", "");
         pats.song.slot[k].rise = (uint8_t)(b == 4 ? 3 : b);
         slot_tail_set(&pats.song.slot[k], tl < 0 ? 0 : tl);
+    } else if (!strcmp(cmd, "songcut")) {           /* songcut SLOT 0..3: the cut before song slot SLOT (from 1): off, 1, 2 beats, a bar */
+        int k = n > 2 ? atoi(w[1]) - 1 : -1;
+        if (k < 0 || k >= pats.song.len || pats.song.slot[k].rise || atoi(w[2]) < 0 || atoi(w[2]) >= NCUT)
+            host_die("songcut SLOT 0..3 (a slot without a riser)", "");
+        slot_cut_set(&pats.song, &pats.song.slot[k], atoi(w[2]));
     } else if (!strcmp(cmd, "songloop"))
         pats.song.loop = (uint8_t)(atoi(w[1]) != 0);
     else if (!strcmp(cmd, "mst")) {                 /* mst NAME VALUE (MN: the knobs, then pumpby, release, accent,

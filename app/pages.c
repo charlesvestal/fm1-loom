@@ -484,7 +484,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_DU
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
        A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, A_RISE, A_TAIL, A_DEL_BAR, A_CLEAR_STEP,
-       A_AUDITION, A_METER, A_CLEAR_SOUND, A_KNOTE, A_SYNC, A_LOOP_BAR,
+       A_AUDITION, A_METER, A_CLEAR_SOUND, A_KNOTE, A_SYNC, A_LOOP_BAR, A_CUT,
 #if FM1B_USB_DRIVE
        A_CARD,                                      /* (LOOM-8 SD: CARD, with USB PORT host) */
 #endif
@@ -521,6 +521,7 @@ static int pick_sets(int a)
     PS_BIT(A_AUDITION, w) | PS_BIT(A_SLOT_X1, w) | PS_BIT(A_SLOT_X2, w) | PS_BIT(A_SLOT_X3, w) | \
     PS_BIT(A_SLOT_X4, w) | PS_BIT(A_ME_TGT1, w) | PS_BIT(A_ME_SUS1, w) | PS_BIT(A_ME_LOOP1, w) | \
     PS_BIT(A_ME_TGT2, w) | PS_BIT(A_ME_SUS2, w) | PS_BIT(A_ME_LOOP2, w) | PS_BIT(A_KNOTE, w) | PS_BIT(A_SYNC, w) | \
+    PS_BIT(A_CUT, w) | \
     PS_CARD(w))
     static const uint32_t M[5] = {PS_WORD(0), PS_WORD(1), PS_WORD(2), PS_WORD(3), PS_WORD(4)};
 #undef PS_WORD
@@ -626,6 +627,7 @@ static struct {
 enum { CK_PAT, CK_BAR, CK_STEP };
 static const char *const RISE_NAME[NRISE] = {"off", "1 bar", "2 bars", "4 bars"};   /* a song slot's riser (seq.c) */
 static const char *const TAIL_NAME[NTAIL] = {"cut", "1 beat", "1 bar", "2 bars"};
+static const char *const CUT_NAME[NCUT] = {"off", "1 beat", "2 beats", "1 bar"};   /* the silence before a slot (slot_cut) */
 static uint8_t loop_lead = 4;                    /* LOOP LEAD-IN: the bars before the change a loop of it plays
                                                  * (SEQ + PLAY on Song; 2, 4 or 8; not saved) */
 static uint8_t clip_ok, clip_trk, clip_pat, clip_kind, clip_from;   /* COPY PATTERN / BAR / STEP: which (CK_*: the
@@ -4619,6 +4621,9 @@ static void list_home(int keep)
                 list_pick(A_TAIL, sl && sl->rise ? TAIL_NAME[slot_tail(sl)] : "-");
                 if (!sl || !sl->rise)
                     list_off();
+                list_pick(A_CUT, sl && !sl->rise ? CUT_NAME[slot_cut(&pats.song, sl)] : "-");   /* (or a silence) */
+                if (!sl || sl->rise)
+                    list_off();
             }
             list_acts(SA, 4);
         } else {
@@ -5637,7 +5642,7 @@ static void draw_song(void)
     h = hash_u(h, (uint32_t)fill | (uint32_t)ui.scene_pg << 16 | (uint32_t)(seq.cl_on && playing()) << 24 |
                       (uint32_t)seq.cl_slot << 25);
     for (int i = top; i < top + 16 && i < sg->len; i++)
-        h = hash_u(h, sg->slot[i].scene | (uint32_t)sg->slot[i].rep << 8 | (uint32_t)sg->slot[i].rise << 16);
+        h = hash_u(h, sg->slot[i].scene | (uint32_t)sg->slot[i].rep << 8 | (uint32_t)sg->slot[i].rise << 16 | (uint32_t)slot_cut(sg, &sg->slot[i]) << 18);
     if (!begin_main(h))
         return;
     if (!sg->len) {
@@ -5668,6 +5673,9 @@ static void draw_song(void)
         if (sg->slot[i].rise)                        /* a riser into it: a wedge rising to its left edge (the first column's: inside it) */
             for (int c = 0; c < 5; c++)
                 ui_r((x ? x - 5 : 1) + c, y + ch - 2 - (c * 2 + 2), 1, HRC(c * 2 + 2, 0, CK_NOW));
+        else if (slot_cut(sg, &sg->slot[i]))         /* a cut before it: two bars at its left edge, a pause */
+            for (int c = 0; c < 2; c++)
+                ui_r((x ? x - 5 : 1) + c * 3, y + ch / 2 - 4, 2, HRC(8, 0, CK_NOW));
         num_s((uint32_t)sg->slot[i].rep, t);         /* its bars (the BARS knob names them) */
         ui_t(x + 51, y, t, FCAP(FT_XS, AL_R, on ? CK_TEXT : CK_DIM, ch));
     }

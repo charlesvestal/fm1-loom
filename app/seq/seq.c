@@ -522,6 +522,8 @@ uint32_t seq_punch_mask(const seq_t *s, int trk)
 }
 
 static int punch_muted(const seq_t *s, int t) { return fx_on(s, t, PX_MUTE); }
+/* track t's steps make no sound now: the scene mutes it, the mute throw, or the song's cut before a slot */
+static int trk_quiet(const seq_t *s, int t) { return (s->mute >> t & 1u) || punch_muted(s, t) || (s->cut && t < NTRK); }
 
 /* the sixteenth of the bar a step of track t falls on (its scale), or -1 between sixteenths */
 static int step_six(const tpat_t *p, int step)
@@ -2093,15 +2095,27 @@ static uint32_t to_change(const seq_t *s)
     return 0;
 }
 
-/* the riser, once a sixteenth: rising into the nearest slot ahead with a RISE whose bars reach here, else the tail of
- * the slot playing (from its start, if it has a riser) */
-static void riser_plan(seq_t *s)
+static void step_arp_end(seq_t *s, int t, const seq_sink_t *o);
+static void cut_start(seq_t *s, const seq_sink_t *o)   /* the song's cut: the steps' notes, rolls and arps end */
 {
+    for (int t = 0; t < NTRK; t++) {
+        cancel_offs(s, t, o);
+        s->player[t].nsroll = 0;
+        if (s->player[t].nsq)
+            step_arp_end(s, t, o);
+    }
+}
+/* the song's cut and the riser, once a sixteenth: rising into the nearest slot ahead with a RISE whose bars reach here, else the tail of
+ * the slot playing (from its start, if it has a riser) */
+static void riser_plan(seq_t *s, const seq_sink_t *o)
+{
+    const uint8_t was = s->cut;
     static const uint8_t RISE_BARS[NRISE] = {0, 1, 2, 4};
     const song_t *sg = &s->P->song;
     int k, j, n;
     uint32_t left, rep, gone, bar = bar_now(s), tail;
     s->rise_kind = 0;
+    s->cut = 0;
     if (!song_plays(s))
         return;
     k = s->song_pos < sg->len ? s->song_pos : 0;
@@ -2114,6 +2128,14 @@ static void riser_plan(seq_t *s)
             if (!sg->loop)
                 break;
             j = 0;
+        }
+        if (!n) {                     /* the cut before the next slot: what the steps hold ends as it starts */
+            const int c = slot_cut(sg, &sg->slot[j]);
+            if (c && left <= (c == 3 ? bar : (uint32_t)c * (uint32_t)meter_beat(meter_of(sg->meter)))) {
+                s->cut = 1;
+                if (!was)
+                    cut_start(s, o);
+            }
         }
         len = RISE_BARS[sg->slot[j].rise] * bar;
         if (len && left <= len) {
@@ -2621,8 +2643,8 @@ static void kit_group(seq_t *s, int t, const step_t *st, int p, uint32_t L, uint
     }
     if (!m || tr->fill_on)
         return;
-    if ((s->mute >> t & 1u) || punch_muted(s, t)) {
-        if (o->ghost)
+    if (trk_quiet(s, t)) {
+        if (o->ghost && !s->cut)
             for (b = m; b; b &= b - 1u)
                 o->ghost(o->ctx, t, __builtin_ctz(b), st->vel ? st->vel : 100);
         return;
@@ -2731,7 +2753,7 @@ static void kit_step(seq_t *s, int t, const step_t *st, int p, uint32_t L, uint3
         tr->pass = pass;
     }
     tr->ramp_deg = 0;
-    quiet = (s->mute >> t & 1u) || punch_muted(s, t) || tr->fill_on;
+    quiet = trk_quiet(s, t) || tr->fill_on;
     if (!quiet)                       /* the pulses: their sounds again, on this step */
         for (b = cov; b; b &= b - 1u) {
             kit_rt_t *r = &R[i = __builtin_ctz(b)];
@@ -2839,7 +2861,7 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
      * (a jump works on an empty or muted step, which happens without playing) */
     if (retrig && trig_ok)
         happens = cond_plays(s, t, st->cond);
-    plays = happens && !(s->mute >> t & 1u) && !punch_muted(s, t) && !tr->fill_on &&
+    plays = happens && !trk_quiet(s, t) && !tr->fill_on &&
             (rnd ? step_slot_on(s->P, tp, cover ? lp : p) : !step_empty(st));
     if (happens && !plays && !drum && t == brain_src(s))
         brain_set_near_notes(s, st->note, SN);   /* (a FOLLOW track muted still sets the chords) */
@@ -2887,7 +2909,7 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
     } else {
         tr->ramp_deg = 0;
         if (happens && t < NTRK && o->ghost && !tr->fill_on && !step_empty(st) &&
-            ((s->mute >> t & 1u) || punch_muted(s, t)))
+            trk_quiet(s, t) && !s->cut)
             ghost_notes(s, t, st, o);
     }
 next:
@@ -3036,7 +3058,7 @@ static void fire_fills(seq_t *s, const seq_sink_t *o)
         seq_trk_t *tr = &s->t[t];
         uint32_t r;
         int note, vel;
-        if (!tr->fill_on || (s->mute >> t & 1u) || punch_muted(s, t))
+        if (!tr->fill_on || trk_quiet(s, t))
             continue;
         if (is_perc(s, t)) {
             if (fx_on(s, t, PX_BUILD)) {              /* snares: eighths, then sixteenths */
@@ -4367,6 +4389,7 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
     ext_trim(s);
     s->cl_on = 0;
     s->rise_kind = 0;
+    s->cut = 0;
     s->count_in = 0;
     s->rec_wait = 0;
     for (t = 0; t < NSEQT; t++) {
@@ -4547,7 +4570,7 @@ static void six_tick(seq_t *s, const seq_sink_t *o)
         uint32_t tc = to_change(s);
         s->to_change = (uint16_t)(tc > 0xFFFFu ? 0xFFFFu : tc);
     }
-    riser_plan(s);
+    riser_plan(s, o);
     mod_tick(s, line, o);
     s->bar_fresh = 0;
     s->bar16 = s->in_bar;

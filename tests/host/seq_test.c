@@ -5498,6 +5498,47 @@ static int midi_ev_note(int status, int k)
     return -1;
 }
 
+/* the cut before a song slot (#126): a held note ends as it starts, an arp stops, a key still plays, the next slot starts
+ * on time; an old tail without a riser (song_t cuts 0) is no cut */
+static void t_song_cut(void)
+{
+    cur = "song-cut";
+    for (int c = 0; c < 4; c++) {                 /* no cut with an old tail; 1 beat; a bar; 1 beat on an arp */
+        const int cut = c == 0 ? 0 : c == 2 ? 3 : 1, from = c == 0 ? 32 : c == 2 ? 16 : 28;
+        int late = 0;
+        reset();
+        P.scene[1] = P.scene[0];
+        P.scene[1].used = 1;
+        if (c == 3) {
+            par[0][TP_PLAYER] = PL_ARP;
+            par[0][TP_AP1] = 64;
+            par[0][TP_P1] = 7;
+            par[0][TP_P3] = 1;
+        }
+        note(0, 0, 60, 100);
+        pat_stw(&P, &P.pat[0][0], 0)->len = 60;   /* (held for the whole bar) */
+        P.song.len = 2;
+        P.song.slot[0].rep = 2;
+        P.song.slot[1].scene = 1;
+        P.song.slot[1].rep = 1;
+        slot_tail_set(&P.song.slot[1], 2);
+        if (cut)
+            slot_cut_set(&P.song, &P.song.slot[1], cut);
+        S.song_on = 1;
+        start();
+        run(33 * L16);
+        for (int i = 0; i < nev; i++)
+            if (ev[i].kind == E_ON && ev[i].t > ev[0].t + (uint32_t)from * L16 - 100 && ev[i].t < ev[0].t + 32u * L16 - 100)
+                late++;
+        CHECK(late == 0 || c == 0);
+        CHECK(count(E_ON, 0) >= (c == 2 ? 2 : 3));
+        CHECK(near(on_n(count(E_ON, 0) - 1)->t - on_n(0)->t, 32 * L16, 300));   /* the next slot, on time */
+        if (c == 1)                               /* the note held through the bar: off as the cut starts */
+            CHECK(near(nth(E_OFF, 0, 1)->t - on_n(0)->t, 28 * L16, 300));
+    }
+    printf("ok %s\n", cur);
+}
+
 static void t_heard_octave(void)
 {
     cur = "heard-octave";
@@ -5557,6 +5598,7 @@ static void t_heard_octave(void)
 int main(void)
 {
     t_heard_octave();
+    t_song_cut();
     t_mod_glide();
     t_groups();
     t_mod_pages();
