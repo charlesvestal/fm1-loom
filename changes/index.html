@@ -1,0 +1,1214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's new in LOOM-8</title>
+<meta name="description" content="What changed in each version of LOOM-8.">
+<style>
+  body { background: var(--bg); color: var(--fg); margin: 0; padding: 0 16px;
+         font: 16px/1.6 "Barlow", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 42rem; margin: 0 auto; padding: 16px 0 64px; }
+  h1 { font: 700 2.2rem/1.1 "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0 0 12px; }
+  p { margin: 0 0 14px; }
+  a { color: var(--accent); }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  details { border-top: 1px solid var(--rule); padding: 0 0 4px; }
+  details:last-child { border-bottom: 1px solid var(--rule); }
+  summary { cursor: pointer; padding: 12px 0; }
+  summary h2 { display: inline; font-size: 19px; font-weight: 600; margin: 0 10px 0 4px; }
+  summary time { color: var(--dim); font-size: 14px; }
+
+  .changes h3 { font-size: 16px; font-weight: 600; margin: 24px 0 8px; }
+  .changes h4 { font-size: 14px; font-weight: 600; color: var(--dim); margin: 16px 0 6px; }
+  .changes ul { margin: 0 0 14px; padding-left: 20px; }
+  .changes li { margin: 0 0 6px; }
+  .changes a, .which a { color: var(--accent); }
+  .changes { overflow-wrap: anywhere; }
+</style>
+<style>
+:root { --panel-lit: #e6b432; --panel-lit-ink: #18120e; --panel-lit-white: #f0d58a; --panel-lit-black: #46aaa0;
+        --panel-dim: #6b5a2e; --panel-dim-white: #e4d8b4; --panel-dim-black: #8fbdb7; }   /* (the FM-1's lights: fm1panel.js; as app/web/emu) */
+:root { --ground: #f4f3f1; --bg: #f4f3f1; --card: #ffffff; --panel: #ffffff; --now: #e8e7e4; --rule: #dcdbd8; --line: #dcdbd8; --muted: #5f5f67; --dim: #5f5f67; --ink: #1c1c20; --fg: #1c1c20; --accent: #b0285f; --on-accent: #ffffff; --keytext: #ffffff; --teal: #2a7a72; --bad: #b3261e; --red: #b3261e; --focus: #2f5f9a; --wave: #9a9aa2; --key: #1c1c20; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ground: #000000; --bg: #000000; --card: #141418; --panel: #141418; --now: #26262c; --rule: #2e2e34; --line: #2e2e34; --muted: #a2a2aa; --dim: #a2a2aa; --ink: #ebebee; --fg: #ebebee; --accent: #ff5caa; --on-accent: #1a0010; --keytext: #1a0010; --teal: #46aaa0; --bad: #ff8a80; --red: #ff8a80; --focus: #8fb4e0; --wave: #5a5a62; --key: #ebebee; color-scheme: dark; } }
+:root[data-theme="dark"] { --ground: #000000; --bg: #000000; --card: #141418; --panel: #141418; --now: #26262c; --rule: #2e2e34; --line: #2e2e34; --muted: #a2a2aa; --dim: #a2a2aa; --ink: #ebebee; --fg: #ebebee; --accent: #ff5caa; --on-accent: #1a0010; --keytext: #1a0010; --teal: #46aaa0; --bad: #ff8a80; --red: #ff8a80; --focus: #8fb4e0; --wave: #5a5a62; --key: #ebebee; color-scheme: dark; }
+.lm-top { max-width: 64rem; margin: 0 auto 28px; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.4rem;
+          padding: 14px 0 12px; border-bottom: 1px solid var(--rule); font: 600 1rem/1.4 "Barlow", "Helvetica Neue", Arial, sans-serif; }
+.lm-top .lm-brand { display: inline-flex; align-items: center; gap: .55rem; color: var(--ink); text-decoration: none;
+                    font: 700 1.35rem/1 "Barlow Semi Condensed", "Barlow", sans-serif; letter-spacing: .02em; }
+.lm-top .lm-threads { display: inline-flex; gap: 3px; }
+.lm-top .lm-threads i { width: 4px; height: 18px; border-radius: 2px; }
+.lm-top nav { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; margin-left: auto; }
+.lm-top nav a { color: var(--muted); text-decoration: none; padding: 2px 0; border-bottom: 2px solid transparent; }
+.lm-top nav a:hover, .lm-top nav a:focus-visible { color: var(--ink); }
+.lm-top nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+@media (max-width: 520px) { .lm-top nav { margin-left: 0; width: 100%; } }
+</style></head>
+<body><header class="lm-top"><a class="lm-brand" href="../"><span class="lm-threads" aria-hidden="true"><i style="background:#e6b432"></i><i style="background:#d66030"></i><i style="background:#a0aa46"></i><i style="background:#46aaa0"></i><i style="background:#6e96c8"></i><i style="background:#b46e96"></i><i style="background:#d2aa78"></i><i style="background:#96be96"></i></span>LOOM-8</a><nav aria-label="LOOM-8"><a href="../emu/">Try it</a><a href="../manual/">Manual</a><a href="../install/">Install</a><a href="../samples/">Samples</a><a href="../presets/">Presets</a><a href="../backup/">Backup</a><a href="../export/">Export</a><a href="../changes/" aria-current="page">What's new</a><a href="https://github.com/charlesvestal/fm1-loom">Source</a></nav></header>
+<main>
+<h1>What's new</h1>
+<p>Choose a version to see what changed. To get the latest one, <a href="../install/">install LOOM-8</a>.</p>
+<div class="changes">
+<details id="v0.44" open>
+<summary><h2>0.44</h2> <time datetime="2026-12-26">December 26, 2026</time></summary>
+<h3>For both</h3>
+<h4>New</h4>
+<ul>
+<li>Song: end a slot with a riser or a cut, a short silence before the next slot. On Song, press SEL and set ENDING and LENGTH (<a href="https://github.com/charlesvestal/fm1-loom/issues/126">#126</a>)</li>
+<li>Arp: HITS spreads the notes as a Euclidean rhythm (<a href="https://github.com/charlesvestal/fm1-loom/issues/147">#147</a>, thank you <a href="https://github.com/KarolGralewski">@KarolGralewski</a>!)</li>
+</ul>
+<h4>Changed</h4>
+<ul>
+<li>Every screen uses its full width, with more room for large type (<a href="https://github.com/charlesvestal/fm1-loom/issues/144">#144</a>, thank you <a href="https://github.com/gabrii">@gabrii</a>!)</li>
+<li>In SEL lists, turn ALGO to change a setting. SEL opens a submenu, and HOME goes back (<a href="https://github.com/charlesvestal/fm1-loom/issues/140">#140</a>)</li>
+<li>Settings and submenus have different icons (<a href="https://github.com/charlesvestal/fm1-loom/issues/141">#141</a>)</li>
+<li>A riser now belongs to the slot it plays in. Your songs are converted when you open them</li>
+<li>The LFO picture moves at the LFO&#x27;s rate (<a href="https://github.com/charlesvestal/fm1-loom/issues/153">#153</a>)</li>
+<li>A little less CPU load for the same sound</li>
+</ul>
+<h4>Fixed</h4>
+<ul>
+<li>A project could lose its patterns if the power was cut during two saves in a row</li>
+<li>A sampled drum could be cut off by another drum (<a href="https://github.com/charlesvestal/fm1-loom/issues/145">#145</a>, thank you <a href="https://github.com/kieranclancy">@kieranclancy</a>!)</li>
+<li>A note could keep playing after you changed octave (<a href="https://github.com/charlesvestal/fm1-loom/issues/138">#138</a>, thank you <a href="https://github.com/gabrii">@gabrii</a>!)</li>
+<li>Starting from the middle of a bar over MIDI could put scene changes and the metronome up to a bar late</li>
+<li>The mixer showed a peak for a muted drum (<a href="https://github.com/charlesvestal/fm1-loom/issues/142">#142</a>)</li>
+</ul>
+<h3>Please help test</h3>
+<ul>
+<li><strong>Headphones that said &quot;Refused&quot; (<a href="https://github.com/charlesvestal/fm1-loom/issues/33">#33</a>):</strong> LOOM-8 now tries every audio format they offer. Do yours connect? This comes from RESON-8, thank you <a href="https://github.com/curist">@curist</a>!</li>
+<li><strong>Battery always red (<a href="https://github.com/charlesvestal/fm1-loom/issues/123">#123</a>):</strong> &quot;Report a problem&quot; now includes the battery reading. Please send one fully charged and one nearly empty.</li>
+</ul>
+<p><strong>Going back to 0.43?</strong> Back up first. Songs saved in 0.44 play their risers one slot late there.</p>
+<p>Still open: Bluetooth sound on one side only (<a href="https://github.com/charlesvestal/fm1-loom/issues/80">#80</a>).</p>
+<p>Thanks to samfleury, RafTim and SybilVane for the reports.</p>
+</details>
+<details id="v0.43">
+<summary><h2>0.43</h2> <time datetime="2026-12-24">December 24, 2026</time></summary>
+<h3>For both</h3>
+<h4>New</h4>
+<ul>
+<li>Delete a project: choose it in PROJECTS, press REC, then SEL to confirm</li>
+<li>LOOP BAR on Steps&#x27; SEL list repeats the bar you&#x27;re editing (<a href="https://github.com/charlesvestal/fm1-loom/issues/135">#135</a>)</li>
+<li>Players shows the notes a track is playing, on the screen and the keys (<a href="https://github.com/charlesvestal/fm1-loom/issues/136">#136</a>, thank you <a href="https://github.com/gabrii">@gabrii</a>!)</li>
+<li>SWITCH SCENES AT can wait for every 2 or 4 bars</li>
+<li>Pick a sample and the track takes its name (<a href="https://github.com/charlesvestal/fm1-loom/issues/132">#132</a>)</li>
+<li>The version is on the startup screen (<a href="https://github.com/charlesvestal/fm1-loom/issues/131">#131</a>)</li>
+<li>The backup page can save or restore a single project (<a href="https://github.com/charlesvestal/fm1-loom/issues/125">#125</a>)</li>
+</ul>
+<h4>Changed</h4>
+<ul>
+<li>About 20% less CPU load for the same sound</li>
+<li>Voices are only cut when the sound is about to break up</li>
+<li>Chords have the same name everywhere: C minor in C major now says Cm, and 9ths have names (<a href="https://github.com/charlesvestal/fm1-loom/issues/136">#136</a>)</li>
+</ul>
+<h4>Fixed</h4>
+<ul>
+<li>Notes held over a scene change are recorded in the pattern you played them in</li>
+<li>MIDI out no longer drops a note when you let go of the same key just before it</li>
+<li>Some notes could start a moment late</li>
+</ul>
+<h3>Standard version</h3>
+<ul>
+<li>Plug in a USB MIDI keyboard: set USB PORT to host, and use a powered hub or OTG cable</li>
+</ul>
+<h3>LOOM-8 SD</h3>
+<ul>
+<li>Projects with long sliced samples are ready about 3x faster</li>
+<li>Slices start on time more evenly</li>
+<li>The card samples page can add LOOM-8&#x27;s own sounds again (<a href="https://github.com/charlesvestal/fm1-loom/issues/133">#133</a>)</li>
+<li>SFZ files can keep their samples in another folder (<a href="https://github.com/charlesvestal/fm1-loom/issues/134">#134</a>)</li>
+<li>SFZ transpose and tune play at the right pitch</li>
+<li>If the card can&#x27;t be read after installing, the installer says what to do (<a href="https://github.com/charlesvestal/fm1-loom/issues/133">#133</a>)</li>
+</ul>
+<p>Bluetooth uses less CPU (thank you <a href="https://github.com/curist">@curist</a>!) and less space (thank you <a href="https://github.com/gabrii">@gabrii</a>!). Several fixes and the scene change come from HeiaH-Shroom by HeiaH and Lucien Kreiser.</p>
+<p>Still open: sound on one side only (<a href="https://github.com/charlesvestal/fm1-loom/issues/80">#80</a>) and refused headphones (<a href="https://github.com/charlesvestal/fm1-loom/issues/33">#33</a>).</p>
+<p>Thanks to ForceConstant, KarolGralewski, mentalfloss and samfleury for the ideas and reports.</p>
+</details>
+<details id="v0.42.1">
+<summary><h2>0.42.1</h2> <time datetime="2026-12-22">December 22, 2026</time></summary>
+<h3>Fixed</h3>
+<ul>
+<li>Turning ALGORITHM on a track&#x27;s FX page no longer gets you stuck on Throws (<a href="https://github.com/charlesvestal/fm1-loom/issues/129">#129</a>)</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>The global pages show which track the keys play, in its color, next to the KEYS hint (<a href="https://github.com/charlesvestal/fm1-loom/issues/114">#114</a>, <a href="https://github.com/charlesvestal/fm1-loom/issues/127">#127</a>). Past T8 it says COND, THROW or WEAVE.</li>
+<li>FX on COND or WEAVE now says they take no effects, instead of showing the last track&#x27;s</li>
+<li>FX I and FX II show their name once at the top, not twice</li>
+</ul>
+<p>Thanks to samfleury for all three reports.</p>
+</details>
+<details id="v0.42">
+<summary><h2>0.42</h2> <time datetime="2026-12-22">December 22, 2026</time></summary>
+<h3>For LOOM-8 SD, running on the m-card</h3>
+<ul>
+<li>New Sampler m-app, installed alongside LOOM-8</li>
+<li>Lets you sample via USB-C, and saves samples to disk, opening back up in LOOM-8</li>
+<li>Adjust start/end, loop, and normalize. It&#x27;s simple.</li>
+</ul>
+<h3>For both</h3>
+<h4>New</h4>
+<ul>
+<li>White key 16 lets you toggle throws to affect melodic and drum tracks</li>
+<li>New view shows only one octave along with throw labels</li>
+<li>Throw page has the drum, melodic and master filters on it, making it a performance page (<a href="https://github.com/charlesvestal/fm1-loom/issues/85">#85</a>, <a href="https://github.com/charlesvestal/fm1-loom/issues/115">#115</a>, <a href="https://github.com/charlesvestal/fm1-loom/issues/86">#86</a>)</li>
+<li>LFO targets have been reworked so you can more easily find destinations (<a href="https://github.com/charlesvestal/fm1-loom/issues/116">#116</a>). TARGET now turns through every knob the LFO can reach, and the SEL menu has the full list.</li>
+<li>Each section now remembers the last page. Press again to go to its first.</li>
+<li>In step record, hold a key and press OCT+ to make it longer (<a href="https://github.com/charlesvestal/fm1-loom/issues/111">#111</a>)</li>
+<li>Pages that belong to the whole project now have their own color (lime green), instead of using the current track&#x27;s</li>
+<li>Arrange tracks have clearer labels</li>
+<li>Steps 1, 5, 9 and 13 are shown in white and bold</li>
+<li>Knobs with a center (pan, tuning, etc.) fill from the center (<a href="https://github.com/charlesvestal/fm1-loom/issues/110">#110</a>)</li>
+<li>FX pages are cleaned up, with better descriptions and showing where you are in the list (<a href="https://github.com/charlesvestal/fm1-loom/issues/113">#113</a>)</li>
+</ul>
+<h4>Fixed</h4>
+<ul>
+<li>HOME + KNOB 4 on Insert 1 sets MIX back to 100% (<a href="https://github.com/charlesvestal/fm1-loom/issues/112">#112</a>)</li>
+<li>Bluetooth audio now uses exactly the settings LOOM-8 agreed with your headphones (<a href="https://github.com/charlesvestal/fm1-loom/issues/118">#118</a>)</li>
+<li>&quot;Report a problem&quot; now says why Bluetooth headphones were refused, and what else they asked for. If yours still don&#x27;t connect, or play on one side only, those aren&#x27;t fixed yet: a new report from 0.42 will help me find out why (<a href="https://github.com/charlesvestal/fm1-loom/issues/33">#33</a>, <a href="https://github.com/charlesvestal/fm1-loom/issues/80">#80</a>).</li>
+</ul>
+<h4>Under the hood</h4>
+<ul>
+<li>Built with a newer compiler: the firmware is about 3 KB smaller. (Thank you <a href="https://github.com/jvitkauskas">@jvitkauskas</a>!)</li>
+</ul>
+<p>Thanks to jacobaclarke for the pull request, and to etyrnal, gabrii, Giwenensis, mxprsk, robo-cloud-4, samfleury and everyone else who sent ideas and reports.</p>
+</details>
+<details id="v0.41">
+<summary><h2>0.41</h2> <time datetime="2026-12-20">December 20, 2026</time></summary>
+<h3>New</h3>
+<ul>
+<li><strong>Knobs show where you are (<a href="https://github.com/charlesvestal/fm1-loom/issues/106">#106</a>).</strong> A knob that picks from a list shows your place in it: a pill for each option when there are 5 or fewer, and a pill sliding along a track when there are more. Knobs that set an amount keep their bars. This covers named choices, the pattern, scene, slot and weave pickers, a track&#x27;s MIDI channel, CHANCE, tricks and their values, and more.</li>
+<li><strong>Note lengths on Steps (<a href="https://github.com/charlesvestal/fm1-loom/issues/107">#107</a>).</strong> Overlapping long notes stack in their own lanes instead of merging into one line. Fractional lengths show their real width, so 1½ no longer looks like 2. The step you hold shows its length bar in white.</li>
+<li><strong>Count-only click (<a href="https://github.com/charlesvestal/fm1-loom/issues/95">#95</a>).</strong> Hold REC and set CLICK to &quot;count only&quot;: it clicks through the count-in and stops once recording starts.</li>
+<li><strong>Exact pattern length (<a href="https://github.com/charlesvestal/fm1-loom/issues/98">#98</a>).</strong> On Steps and on MOD&#x27;s Lanes page, hold HOME and turn KNOB 2 to change the length one step at a time, even above 64.</li>
+<li><strong>New arp patterns and style (<a href="https://github.com/charlesvestal/fm1-loom/issues/104">#104</a>).</strong> Converge plays from the outside notes in, diverge from the middle out, and the &quot;hi pedal&quot; style plays the highest note between each of the others.</li>
+<li><strong>Kit sounds light up (<a href="https://github.com/charlesvestal/fm1-loom/issues/88">#88</a>).</strong> Hold a kit&#x27;s black key on Arrange, on Mix or with GLO held, and its sounds&#x27; white keys light, going dark for a moment as each one plays.</li>
+<li><strong>The track&#x27;s engine on every page (<a href="https://github.com/charlesvestal/fm1-loom/issues/108">#108</a>).</strong> The line above the knobs on Arrange and on the FX pages now shows the track and its engine, such as &quot;T4 lace › P1 › S1&quot;, as the other pages already did.</li>
+<li><strong>Denser tulle clouds.</strong> A held tulle note can now have up to 16 grains at once (was 8), shared with the other notes on its core.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>After you stop, a track that follows the conductor plays its keys as written again, instead of in the last chord the conductor played (<a href="https://github.com/charlesvestal/fm1-loom/issues/103">#103</a>).</li>
+<li>The MOD track&#x27;s LEARN stays on when you turn ALGORITHM to another track, so you can learn a knob from that track&#x27;s pages (<a href="https://github.com/charlesvestal/fm1-loom/issues/105">#105</a>).</li>
+<li>Tulle on SD card samples uses much less of the CPU, and no longer overloads in the first minutes after loading a project. Under heavy load, tulle thins its clouds for a moment instead of letting the sound break up.</li>
+</ul>
+<h3>Under the hood</h3>
+<ul>
+<li>Built with a newer compiler: the firmware is about 2.6 KB smaller and the load is a little lower.</li>
+</ul>
+<p>Thanks to gabrii and jacobaclarke for their pull requests, and to kindofblues, Similly, Tomptez, mxprsk, samfleury and everyone else who sent ideas and reports.</p>
+</details>
+<details id="v0.40">
+<summary><h2>0.40</h2> <time datetime="2026-12-19">December 19, 2026</time></summary>
+<h3>New</h3>
+<ul>
+<li><strong>Steps lock to an incoming MIDI clock.</strong> LOOM-8 follows the clock with a loop that smooths out the sender&#x27;s jitter, instead of stepping on every tick as it arrives. On the FM-1, a clock from a computer over USB now lands within 0.1 ms on average (was 0.3 ms), and a clock with ±1.5 ms of jitter within 0.4 ms (was 1 ms).</li>
+<li><strong>SYNC setting</strong>, under MIDI in the settings. Plays ahead of the clock or behind it, from -20 to +150 ms (a plus value plays earlier), to line up with another instrument. On <strong>auto</strong>, LOOM-8 plays 75 ms early when the clock comes over Bluetooth, which arrives about that late, and on time otherwise.</li>
+<li><strong>PRESETS changes the kit (<a href="https://github.com/charlesvestal/fm1-loom/issues/102">#102</a>).</strong> On a kit&#x27;s sound pages, turn PRESETS to go through the kits, as it goes through presets on the other engines. The black keys still pick the sound. To pick a sound without playing it, hold SEQ and press its black key.</li>
+<li><strong>Reset a SEL list row (<a href="https://github.com/charlesvestal/fm1-loom/issues/99">#99</a>).</strong> On a SEL list, hold HOME and turn ALGORITHM to put the row you&#x27;re on back to its default.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>A Start with no clock running waits for the first tick, so the first steps are no longer early.</li>
+<li>On the KIT row, the kit you&#x27;re auditioning stays picked when a kit adds a row above it.</li>
+<li>LOOM-8 starts its audio before the screen comes on, which may remove a pop at power-on (<a href="https://github.com/charlesvestal/fm1-loom/issues/101">#101</a>). The pop at the moment you flip the switch comes from the FM-1&#x27;s hardware and stays.</li>
+<li>The 909 open hat&#x27;s pad label is no longer cut off.</li>
+</ul>
+<p>Thanks to everyone who sent feature requests and reports, and to JamesOS for the idea behind the power-on change.</p>
+</details>
+<details id="v0.39">
+<summary><h2>0.39</h2> <time datetime="2026-12-18">December 18, 2026</time></summary>
+<h3>New</h3>
+<ul>
+<li><strong>Strum plays the conductor&#x27;s chords.</strong> Turn strum&#x27;s KNOB 4 all the way to &quot;cond&quot;, and every key strums the conductor&#x27;s chord of the moment, sevenths and all. The key you press picks the voicing: on Am7, A plays A C E G and C plays C E G A.</li>
+<li><strong>LOOM-8 SD&#x27;s export plays the card&#x27;s samples.</strong> &quot;Read from the FM-1&quot; now also reads LOOM-8 SD&#x27;s projects and samples from the card, at about 520 KB/s, so an exported song has its sample and instrument tracks.</li>
+<li><strong>One backup page and one export page</strong> for both LOOM-8 and LOOM-8 SD. The page picks the right sections for the FM-1 it finds.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li><strong>The conductor&#x27;s headline names the chord.</strong> Hold Am7 on COND and it reads &quot;Am7 in C major&quot;. On the key&#x27;s own chord it still reads &quot;C major&quot;.</li>
+<li><strong>COND&#x27;s KNOB 3 &quot;keys to&quot; is now &quot;hear&quot;.</strong> It makes another track play the chords you set on the conductor, so you can hear them. The screen says &quot;heard on T3&quot;.</li>
+<li><strong>A strum step with one note plays KNOB 4&#x27;s shape.</strong> Before, it always played the held chord.</li>
+</ul>
+<h3>Better</h3>
+<ul>
+<li><strong>The delay costs less (<a href="https://github.com/charlesvestal/fm1-loom/issues/96">#96</a>).</strong> 0.38&#x27;s cleaner delay made heavy projects crackle. The delay now runs at half rate from end to end, with the same clean sound. On the project in <a href="https://github.com/charlesvestal/fm1-loom/issues/96">#96</a>, the load went from 98.9 % with over 100 dropouts to 92.7 % with none. Bright repeats also keep more of their top end.</li>
+<li><strong>The manual is rewritten:</strong> less than half as long, with a ten-minute quick start, worked examples and a cheat sheet.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>A held step&#x27;s ENV pages are the track&#x27;s own: all five for a synth, four for acid.</li>
+<li>A scene&#x27;s key while the song plays now brings the scene in at the bar line, as &quot;next S3&quot; says.</li>
+<li>RANDOMIZE KIT changes all eleven sounds, not just the one shown.</li>
+<li>PRESETS no longer runs a row in a SEL list (one click could run COPY TO EMPTY).</li>
+<li>The floor throw is called &quot;floor&quot; again.</li>
+<li>A delay too long for the tempo says RAISE TEMPO (it said lower).</li>
+<li>Words that were cut off or wrong: REMOVE AN FX, &quot;use keys 1 to 3&quot;, &quot;cond&quot; for tartan and the pump, MOD lane shapes, a mod envelope&#x27;s idle TARGET, acid&#x27;s &quot;out low cut&quot;.</li>
+<li>In large type, the conductor&#x27;s &quot;heard on&quot; label no longer overlaps &quot;tracks that follow&quot;.</li>
+<li>The samples pages show the right sizes and sample rates.</li>
+</ul>
+<p>Thanks to Tzagoy for the project that showed the delay&#x27;s cost, and to everyone who sent bugs.</p>
+</details>
+<details id="v0.38">
+<summary><h2>0.38</h2> <time datetime="2026-12-17">December 17, 2026</time></summary>
+<h3>New</h3>
+<ul>
+<li><strong>Play direction (<a href="https://github.com/charlesvestal/fm1-loom/issues/76">#76</a>).</strong> PLAY DIR on Steps&#x27; KNOB 4 plays a pattern forward, in reverse, ping-pong or at random. GROOVE stays on Feel.</li>
+<li><strong>Free play.</strong> Tap SEQ on Steps and the keys play the track while the steps stay on the screen. SEQ blinks while it&#x27;s on. REC records what you play, and OCT moves the keyboard. Tap SEQ again or leave Steps to end it. Holding SEQ works as before.</li>
+<li><strong>The player as a lock.</strong> Hold a step, press ARP and turn SELECT to lock that step&#x27;s player and any of its settings: rate, pattern, range, hold and the rest. Use it to switch to an arp for a few steps, or play faster on one.</li>
+<li><strong>A chance for each trick (<a href="https://github.com/charlesvestal/fm1-loom/issues/75">#75</a>).</strong> Hold a step, press ARP and turn SELECT to Chances. KNOB 2 and KNOB 4 give each trick its own chance, as a step has: a percentage, A:B cycles, FILL, LAST or NOT FILL. Kit sounds&#x27; tricks have them too.</li>
+<li><strong>Hear kits as you browse (<a href="https://github.com/charlesvestal/fm1-loom/issues/78">#78</a>).</strong> Turning the KIT row loads the kit the knob rests on, and you hear it on the pattern. SEL keeps it; HOME or another row puts back the kit you had. A kit you edited shows as custom, first on the row, and turning back to it brings your edits back.</li>
+<li><strong>The track LFO reaches the inserts (<a href="https://github.com/charlesvestal/fm1-loom/issues/61">#61</a>).</strong> After volume, pitch and pan, it can move Insert 1&#x27;s and Insert 2&#x27;s knobs, named by their effects (&quot;ins2 time&quot;).</li>
+<li><strong>LFOs on MIDI tracks (<a href="https://github.com/charlesvestal/fm1-loom/issues/83">#83</a>).</strong> The track LFO sends a knob&#x27;s CC or the pitch bend, vibrato, tremolo or a pump. The shared LFO moves MIDI tracks too.</li>
+<li><strong>A kit&#x27;s FIRST NOTE (<a href="https://github.com/charlesvestal/fm1-loom/issues/81">#81</a>).</strong> In EDIT&#x27;s SEL list, set the MIDI note a kit&#x27;s sounds start on, in and out and in the MIDI file. Use 60 for a Seqtrak.</li>
+<li><strong>MOD lanes</strong> name what each page holds, such as &quot;Engine (knit)&quot; or &quot;Insert 2 (phaser)&quot;, and can target the player and its settings.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li><strong>Solo is HOME + a black key on Mix</strong> (or with GLO held), not a held key: holding was too easy to do by accident. The solo stays on until you tap a key again. A black key alone mutes.</li>
+</ul>
+<h3>Better</h3>
+<ul>
+<li>The delay, lush, shimmer, lush S and the PSX reverbs no longer add grit to bright sounds (<a href="https://github.com/charlesvestal/fm1-loom/issues/91">#91</a>).</li>
+<li>The Engine page&#x27;s hint says how to change the engine: hold EDIT and press ALGO.</li>
+<li>Clearer help on the follow track, Envelopes, Mix and Save, and on a held step&#x27;s ARP pages.</li>
+<li>The manual explains that A:B cycles count the pattern&#x27;s loops, and that a note as long as the gap to the next one starts again.</li>
+<li>About 4 KB more room in the firmware, from a newer compiler and packed boot records (<a href="https://github.com/charlesvestal/fm1-loom/issues/93">#93</a>).</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>An arp note no longer hangs when you let go of its key just as a step starts (<a href="https://github.com/charlesvestal/fm1-loom/issues/92">#92</a>).</li>
+<li>Loop throws (stutter, repeat, echo) come back in step when LOOM-8 follows a MIDI clock. Before, the track stayed where the loop left it.</li>
+<li>The Bluetooth MIDI clock between two LOOM-8s no longer falls behind after one late tick, and no tick is dropped.</li>
+<li>An OXI ONE connects on the USB host.</li>
+<li>The reverb no longer stays silent after opening a project following one with a longer FX delay.</li>
+<li>The track pump&#x27;s caption says what it does.</li>
+</ul>
+<p>Thanks to HeiaH for finding and tracing the stuck arp note, to jvitkauskas for the packed boot records and the compiler, to everyone who asked for these features, and to Big Umami for playing two LOOM-8s on stream: the clock fixes, free play and the engine hint came from it.</p>
+</details>
+<details id="v0.37">
+<summary><h2>0.37</h2> <time datetime="2026-12-15">December 15, 2026</time></summary>
+<h3>New</h3>
+<ul>
+<li><strong>Euclid.</strong> SEQ has a third page that gives a track hits of its own, spread evenly over the pattern or over a length of their own. PULSES, LENGTH, OFFSET and VELOCITY set them. They play along with your steps and are never written into them, so you can change them any time. On a kit, each sound has its own.</li>
+<li><strong>Strum&#x27;s chord knob.</strong> KNOB 4 on Players dials in a chord without playing it. &quot;held&quot; plays the chord you last held and names it, such as m7. Then come shapes that follow the scale (triad, 7th, 9th, sus2, sus4) and fixed shapes (maj, m, 7, maj7, m7, m9 and more).</li>
+<li><strong>A pump on the shared LFO.</strong> Choose pump as the last shape on GLO &gt; LFO to duck the tracks you pick on each kick, or on another source. Use it to duck a pad and a bass and leave a drum loop alone. On a kit, it can duck just one sound.</li>
+<li><strong>Pumps show what they do.</strong> The track LFO&#x27;s and the shared LFO&#x27;s pump pages draw the last few seconds of ducking as it happens.</li>
+<li><strong>Jet and deep phaser styles,</strong> for 90s drum and bass sweeps, with a sweep that can follow 1 to 8 bars.</li>
+<li><strong>&quot;–&quot;, no pattern, in a scene.</strong> A track can stop in a scene, with nothing running under it (<a href="https://github.com/charlesvestal/fm1-loom/issues/62">#62</a>).</li>
+<li><strong>CLEAR HAT</strong> (CLEAR SNARE, CLEAR KICK...) in a kit&#x27;s Steps list clears one sound and keeps the rest.</li>
+<li><strong>Song Position Pointer</strong> over USB and the TRS jack. When your DAW continues from the middle of its song, LOOM-8 starts there too.</li>
+<li><strong>LOOM-8 SD:</strong> 16 projects, and the open project is copied to the card after each save.</li>
+</ul>
+<h3>Better</h3>
+<ul>
+<li>The plate&#x27;s tail fades out smoothly instead of stopping grainy.</li>
+<li>Clearer help text and page subtitles.</li>
+<li>The manual&#x27;s MIDI section has its own parts for clock, channels, CCs and Program Change, and says which channels FX I, FX II and the master listen on.</li>
+<li>About 20 KB more room in the firmware for what comes next, a little less CPU, and more headroom on the main stack.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>The breaks showed twice on the sample knob after loading them again.</li>
+<li>The large-type help card&#x27;s label fits.</li>
+</ul>
+<p>Thanks to Gabriel Gavilan (gabrii) for the size and speed work in <a href="https://github.com/charlesvestal/fm1-loom/issues/77">#77</a> and <a href="https://github.com/charlesvestal/fm1-loom/issues/82">#82</a>, which made room for all of this and more.</p>
+</details>
+<details id="v0.36">
+<summary><h2>0.36</h2> <time datetime="2026-12-14">December 14, 2026</time></summary>
+<p><strong>Trance gate</strong></p>
+<ul>
+<li>A new effect, <strong>gate</strong>, chops a held sound into a rhythm in time with your song. Put it on a pad or a chord: press <code>FX</code> and turn <code>PRESETS</code> to gate. <code>KNOB 1</code> picks one of 24 patterns, and <code>KNOB 2</code> sets the rate.</li>
+<li>Press <code>SEL</code> for vary, smooth and swing. The gate works on a track&#x27;s inserts, FX I, FX II and Master FX.</li>
+<li>The effects list is in a better order: gate is next to tremolo, and tilt is now with the color effects. Your songs keep their effects.</li>
+</ul>
+<p><strong>Bluetooth headphones</strong></p>
+<ul>
+<li>Sound over Bluetooth no longer skips every few minutes, or drops out when a song gets busy.</li>
+<li>If your headphones ask for shorter packets, as some do when they are connected to two devices, LOOM-8 now follows. Before, the sound could break up until you reconnected them.</li>
+<li>To make this possible, Bluetooth sound now comes about a tenth of a second later. To play in time, use the FM-1&#x27;s headphone jack.</li>
+</ul>
+<p><strong>Lighter, with the same sound</strong></p>
+<ul>
+<li>The lush reverbs, the delay and the RAT distortion use less processing power, so a busy song has fewer dropouts and shorter screen pauses.</li>
+<li>Light sounds can play up to eight notes on a track, and notes ring out longer before they&#x27;re cut off in a busy song.</li>
+</ul>
+<p><strong>Time signatures</strong></p>
+<ul>
+<li>Write in 3/4, 5/4, 6/4, 7/4, 6/8, 7/8 or 12/8. On Arrange, press <code>SEL</code> and set TIME SIGNATURE. Your one-bar patterns stay one bar long.</li>
+</ul>
+<p><strong>Mutes</strong></p>
+<ul>
+<li>Hold <code>GLO</code> on any page to use the mixer&#x27;s mutes. Tap a black key to mute a track, or hold it to solo. Hold a kit&#x27;s key and press white keys to mute single drums.</li>
+</ul>
+<p><strong>Drums and steps</strong></p>
+<ul>
+<li>Each drum has its own filter envelope. Press <code>ENV</code> and turn <code>SELECT</code> to Filter env. The Kit env page is gone, but songs that use it still sound the same.</li>
+<li>A kit&#x27;s black keys light up as its drums play.</li>
+<li>To write a long note, hold an empty step and press a later one.</li>
+<li>Weave is now page 2 of <code>ARP</code>, and the keys you can use there glow.</li>
+<li>In the MOD track&#x27;s lists, each track shows its engine and sound.</li>
+</ul>
+<p><strong>Fixes</strong></p>
+<ul>
+<li>Turning PAT LEN while playing no longer puts the track a step late.</li>
+<li>LOOM-8 now saves in smaller steps, so the lights shouldn&#x27;t blink when it saves by itself.</li>
+<li>The web installer now works on Linux and ChromeOS computers where it used to disconnect.</li>
+</ul>
+<p><strong>Before you update</strong></p>
+<ul>
+<li>Projects saved in 0.36 don&#x27;t open in older versions, so back up first if you might go back.</li>
+<li>If you choose effects or the master&#x27;s effect over MIDI, check your values: with one more effect in the list, some have shifted.</li>
+</ul>
+<p>Thanks to casperness, heeitis, RealmShifter11, TimWrong and gabrii for their reports, ideas and code. The gate comes from Open-XY&#x27;s Trance Gate.</p>
+<p><strong>As always, please only install LOOM-8 from its <a href="https://charlesvestal.github.io/fm1-loom/install/">web installer</a>.</strong></p>
+</details>
+<details id="v0.35">
+<summary><h2>0.35</h2> <time datetime="2026-12-13">December 13, 2026</time></summary>
+<p><strong>Steps</strong></p>
+<ul>
+<li>Hold a step and press <code>OCT−</code> or <code>OCT+</code> to move it. It keeps its velocity, length, tricks and locks. On a kit, only the chosen drum moves.</li>
+<li>Every drum can have its own length. On Steps, hold its black key and turn <code>KNOB 2</code>, and run a 12-step hat against a 16-step kick.</li>
+<li>New ROTATE knob: slide the whole pattern, or just one drum on a kit. On Steps, turn <code>SELECT</code> to Feel, then turn <code>KNOB 3</code>.</li>
+<li>PASTE STEP now adds to a step instead of replacing what&#x27;s there.</li>
+<li>Some controls have moved. Nudge: hold a step, turn <code>SELECT</code>, then turn <code>KNOB 1</code>. QUANT: hold <code>REC</code> while stopped and turn <code>KNOB 3</code>. SHAPE is now called RAMP.</li>
+</ul>
+<p><strong>Samples</strong></p>
+<ul>
+<li>Hear samples as you browse. Turn a sample knob and you hear the one you stop on, on its own without effects. On LOOM-8 SD this works in the card&#x27;s file list too, before anything is loaded.</li>
+<li>It plays only while stopped. To change that, go to <code>GLO</code> &gt; <code>SEL</code> &gt; SETTINGS &gt; PLAYING &gt; AUDITION.</li>
+<li>The card samples page shows the speed and time left while it copies.</li>
+</ul>
+<p><strong>MIDI and arp</strong></p>
+<ul>
+<li>Notes and clock from USB and the TRS jack now play with steady timing.</li>
+<li>With two MIDI clocks connected, LOOM-8 follows the first one instead of mixing them.</li>
+<li>Rolling a chord no longer restarts the arp with every key.</li>
+</ul>
+<p><strong>Fixes</strong></p>
+<ul>
+<li>In a song, the conductor&#x27;s chord now stays across bar lines. Thanks to Lucien Kreiser (<a href="https://github.com/HeiaH/HeiaH-Shroom">HeiaH-Shroom</a>) for finding this one.</li>
+<li>If LOOM-8&#x27;s sounds are missing, the screen now tells you where to get them.</li>
+</ul>
+<p><strong>As always, please only install LOOM-8 from its <a href="https://charlesvestal.github.io/fm1-loom/install/">web installer</a>.</strong></p>
+</details>
+<details id="v0.34">
+<summary><h2>0.34</h2> <time datetime="2026-12-12">December 12, 2026</time></summary>
+<p><strong>Loom-8 v0.34</strong></p>
+<p><strong>Both builds:</strong></p>
+<ul>
+<li>The slice engine has a PLAY MODE in its SEL list. Set it to gated and a slice stops when you let go of the key, or when its step&#x27;s note ends. One-shot plays as before.</li>
+<li>The slice engine&#x27;s gate knob is now called length, as in the sample engine. It works the same.</li>
+<li>Fixed an FM-1 sometimes ending up in download mode after installing twice without turning it off in between. If that happens with an older version, turn it off and on.</li>
+</ul>
+<p><strong>Loom-8 SD:</strong></p>
+<ul>
+<li><code>USB Port</code> and <code>Card</code> are saved as soon as you change them while LOOM-8 is stopped, so you can turn the FM-1 off straight away</li>
+</ul>
+<p><strong>As always please only install Loom-8 from its web installer</strong></p>
+</details>
+<details id="v0.33">
+<summary><h2>0.33</h2> <time datetime="2026-12-12">December 12, 2026</time></summary>
+<p><strong>Loom-8 v0.33</strong></p>
+<p><strong>Loom-8 SD:</strong></p>
+<ul>
+<li>Fixed clicks in samples played from a USB drive, most noticeable when played high. If you use a USB drive, please update.</li>
+<li>You can now back up without the card. The backup has the open project, your presets and your kits, and tells you the projects on the card were left out. Restoring it leaves your other projects as they are.</li>
+<li>Setting <code>USB Port</code> back to <code>Standard</code> brings the m-card back straight away, without a restart</li>
+<li>USB host mode supports MIDI devices with larger USB descriptions, and tries again when a device on a hub is slow to start (thanks to hdavid). It&#x27;s still one device at a time, also with a hub: a USB drive or a MIDI device.</li>
+</ul>
+<p><strong>Both builds:</strong></p>
+<ul>
+<li>Arps stay on the beat while LOOM-8 plays. Changing the arp&#x27;s rate used to leave it off the beat. Now the new rate starts on its next beat straight away, and you can sweep through the rates.</li>
+<li>An arp at a slow rate starts on the beat, and pressing a key slightly early no longer makes the notes after it early too</li>
+<li>In the sound pages&#x27; SEL list, saving, copying and resetting a sound now have their own section</li>
+<li>To restore a backup made without the card, you need 0.33 or later</li>
+</ul>
+<p><strong>As always please only install Loom-8 from its web installer</strong></p>
+</details>
+<details id="v0.31">
+<summary><h2>0.31</h2> <time datetime="2026-12-12">December 12, 2026</time></summary>
+<p><strong>Loom-8 v0.31</strong></p>
+<p><strong>Loom-8 SD:</strong></p>
+<ul>
+<li>Loom-8 SD now supports USB Drives (FAT32, &lt;32GB) via a powered OTG adapter (examples: <a href="https://www.amazon.de/dp/B0F8N12YQD?ref=ppx_yo2ov_dt_b_fed_asin_title&amp;th=1">one</a>, <a href="https://www.amazon.de/dp/B0D4D4P54H?ref=ppx_yo2ov_dt_b_fed_asin_title&amp;th=1">two</a>)</li>
+<li>When installing, after flashing, the web installer will ask where to copy LOOM-8&#x27;s sounds: the m-card or a USB drive</li>
+<li>In the settings, set <code>USB Port</code> to <code>Host</code> and <code>Card</code> to <code>USB Drive</code></li>
+<li>While the USB Port is in Host mode, it can&#x27;t be seen by a computer. Set it back to &quot;Standard&quot; to connect and flash, etc.</li>
+<li>Host mode also supports MIDI devices, but not drive + midi at the same time.</li>
+</ul>
+<p>Both builds:</p>
+<ul>
+<li>All SEL menus have been reworked with more sensible hierarchy</li>
+</ul>
+<p>Thanks to <a href="https://mdj.mlcmgmt.workers.dev">MDJ</a> by Midlife Crisis Management, whose USB drive code LOOM-8 SD&#x27;s drive support follows.</p>
+<p><strong>As always please only install Loom-8 from its web installer</strong></p>
+</details>
+<details id="v0.30">
+<summary><h2>0.30</h2> <time datetime="2026-12-10">December 10, 2026</time></summary>
+<p>[!WARNING]<br>
+<strong>Install LOOM-8 SD from its install page: <a href="https://charlesvestal.github.io/fm1-loom/install/card/">https://charlesvestal.github.io/fm1-loom/install/card/</a></strong><br>
+The page also copies LOOM-8&#x27;s own sounds and the 909 cymbals to the card. If you install <code>loom-card-0.30.fwsc</code> with M-Flasher or another tool, they are not copied, and those samples are missing. LOOM-8 SD needs the m-card. Without one, install the standard LOOM-8.</p>
+<h3>New: LOOM-8 SD</h3>
+<p>A second build for FM-1s with the <a href="https://github.com/jvitkauskas/m-card">m-card</a> mod, which adds a microSD card: your samples live on the SD card, with no size limit from the FM-1&#x27;s flash.</p>
+<ul>
+<li>The card samples page: drop files or whole folders; long sounds are packed in the browser, and Listen plays them as the FM-1 will.</li>
+<li>Card samples play in the sample engine, kits, slices and tulle, as samples in flash do.</li>
+<li>Multisampled instruments: the new <strong>multi</strong> engine plays SFZ instruments from the card, with velocity layers, round robins, release samples and loops. Choose one from <strong>SEL</strong> on the Engine page. The card samples page turns an SFZ folder or an SF2 SoundFont into instruments for the FM-1.</li>
+<li>The Voices page, the last page of <strong>GLO</strong>, shows the notes sounding, the card notes, and the notes cut and why.</li>
+<li>The factory samples and 909 cymbals come on the card.</li>
+</ul>
+<p>Install LOOM-8 SD from <a href="https://charlesvestal.github.io/fm1-loom/install/card/">its install page</a>, and the standard LOOM-8 from <a href="https://charlesvestal.github.io/fm1-loom/install/">the install page</a> or with <code>loom-0.30.fwsc</code>.</p>
+<h3>Both builds</h3>
+<ul>
+<li>Sustain pedal (MIDI CC 64) on the tracks of its channel. Notes recorded under the pedal last until it comes up.</li>
+<li>Tap REC while the song plays to latch recording (<a href="https://github.com/charlesvestal/fm1-loom/issues/56">#56</a>).</li>
+<li>Hold a step and press <strong>SEL</strong>: its list has CLEAR STEP (<a href="https://github.com/charlesvestal/fm1-loom/issues/60">#60</a>).</li>
+<li>On a kit track, MIDI notes 36 to 46 (C1 to A#1) play black keys 1 to 11, in and out.</li>
+<li>Hold SEL and press PLAY to stop every sound.</li>
+<li>The presets page shows free user slots, and you can rename presets and kits.</li>
+<li>Tulle: density holds with long grains (the grain size gives way). Patches with long grains at a high density sound different.</li>
+<li>Slice engine, poly: hitting a slice again cuts its own last hit.</li>
+<li>SWITCH SCENES AT&#x27;s &quot;pattern end&quot; is now &quot;T1 end&quot; (<a href="https://github.com/charlesvestal/fm1-loom/issues/54">#54</a>).</li>
+<li>ALGORITHM past the MOD track keeps the page it was turned on.</li>
+<li>The conductor&#x27;s Engine page: &quot;keys to&quot; no longer overlaps the chord when a Follow source is set (<a href="https://github.com/charlesvestal/fm1-loom/issues/58">#58</a>, thanks kallanreed).</li>
+</ul>
+<h3>Known limits</h3>
+<ul>
+<li>Card notes share memory with the delays and reverbs. In a project with several of them, a sixth held card note may cut the oldest.</li>
+<li>An SFZ copied to the card as it is plays one layer where it stacks several on a key. Add it through the card samples page to mix them.</li>
+<li>Right after you switch a sample to reverse, its first note may start a moment late.</li>
+<li>Long 16-bit files play forward only until their packed copy is made.</li>
+</ul>
+</details>
+<details id="v0.25">
+<summary><h2>0.25</h2> <time datetime="2026-12-05">December 5, 2026</time></summary>
+<p>LOOM-8 0.25 gives the arp a gate and chords, lets a track&#x27;s pump follow only the kicks, and lets the LFO move more of a sound.</p>
+<ul>
+<li><strong>Arp gate.</strong> The arp&#x27;s note length is now a knob. On the arp&#x27;s second page, turn <strong>gate</strong> to set how long each note lasts, from 1 % of the time to the next note up to 100 %. You can lock it on a step or move it with motion. (<a href="https://github.com/charlesvestal/fm1-loom/issues/50">#50</a>)</li>
+<li><strong>Arp chords.</strong> On the arp&#x27;s third page, turn <strong>KNOB 2</strong> (KEYS) to <strong>chords</strong>. Each key you hold then gives the arp a whole chord, built on that key in the conductor&#x27;s key and scale, the same chord strum plays. In C major, the D key arpeggiates D minor. (<a href="https://github.com/charlesvestal/fm1-loom/issues/50">#50</a>)</li>
+<li><strong>Pump on the kicks.</strong> A track&#x27;s pump LFO has a new source, <strong>kicks</strong>. It ducks the track on the kicks of every kit track (black key 1, or any key with the kick model) and leaves the hats and snares alone. Give the bass, the chords and the pad each their own amount and release. (<a href="https://github.com/charlesvestal/fm1-loom/issues/53">#53</a>)</li>
+<li><strong>More LFO controls.</strong> With the LFO&#x27;s target on synth, turn <strong>control</strong> past the engine&#x27;s four knobs to reach its other knobs. On knit that includes osc 2, the sub, the noise, and sync&#x27;s sweep and cross. With the target on filter, the fifth control is the low cut. (<a href="https://github.com/charlesvestal/fm1-loom/issues/52">#52</a>)</li>
+<li>On the LFO and ARP pages, a kit&#x27;s black keys pick and play their sound while the pattern plays, as on Steps.</li>
+</ul>
+<p>Your projects open in 0.25, with each arp&#x27;s short, medium and long set to a gate of 25, 50 and 90 %. Once 0.25 saves a project, 0.24 can&#x27;t open it, so back up first if you might go back.</p>
+</details>
+<details id="v0.24.1">
+<summary><h2>0.24.1</h2> <time datetime="2026-12-04">December 4, 2026</time></summary>
+<p>LOOM-8 0.24.1 makes a kit&#x27;s black keys work the same on every page.</p>
+<p>Wherever the black keys are a kit&#x27;s drum keys (Steps, and the EDIT, ENV, LFO, ARP and FX pages), a black key picks the key and plays it, while the pattern plays too. To pick a key without hearing it, hold SEQ and press its black key.</p>
+</details>
+<details id="v0.24">
+<summary><h2>0.24</h2> <time datetime="2026-12-04">December 4, 2026</time></summary>
+<p>LOOM-8 0.24 gives patterns room to grow: up to 256 steps, and live recording that finds a pattern&#x27;s length for you.</p>
+<p>A pattern can now hold up to 256 steps, 16 bars. Turn KNOB 2 on Steps to set the length: it goes a step at a time up to 64, then a bar at a time. Press OCT- and OCT+ to move through the bars. The bar numbers at the top show them four at a time. MOD patterns go up to 256 steps too. Jumps reach every beat of a long pattern, and a note can last up to 256 steps. All the patterns in a project share room for about 5,000 steps (320 bars), so long patterns take room from the others. When it&#x27;s full, the screen says NO ROOM.</p>
+<p>Live recording has a new mode, auto, and it&#x27;s the default. Record your first take on an empty pattern, and the pattern grows a bar at a time to hold what you play, starting from your first note. When you stop, it&#x27;s cut back to its last bar with notes. A take on a pattern that already has notes overdubs. Extend is another new mode: every take grows the pattern, then cuts it back. While you record, Steps follows the bar the playhead is in. To change the mode, hold REC and turn the knobs.</p>
+<p>To take a bar out of a pattern, press SEL on Steps and choose DELETE BAR. It removes the bar on screen and moves the bars after it up, with their locks. On a pattern of one bar, it clears the bar.</p>
+<p>The Bar page is gone. Its knobs (quantize, gate, groove and shape) are now a second page on Steps: turn SELECT. The bar jump and loop went with it.</p>
+<p>Each synth track now belongs to a group, drums or melodic. Set it with GROUP, KNOB 1 on the Play 2 page. The group decides which throws reach the track, how its fills play and which master filter it goes through. A slice track starts as drums, so the drums filter on the Master filter page now takes your breaks too. Set it to melodic for a sliced vocal or chord. A kit is always drums.</p>
+<p>Other changes:</p>
+<ul>
+<li>On Steps, a kit&#x27;s black keys play their sound as they pick it. Hold SEQ to pick without a sound.</li>
+<li>The samples page can build a kit: choose a drum model or a sample for each key and load it onto the FM-1.</li>
+<li>The slice engine and its presets play mono by default.</li>
+<li>When you change tracks on long patterns, you stay on the bar you were on.</li>
+<li>After an edit you can undo, the footer says HOME+REC undo for a few seconds.</li>
+<li>GLO&#x27;s Setup list has TEMPO. Holding EDIT tells you how to change the engine. Sends says where FX I and FX II are set up, and names the drum a kit&#x27;s lock reaches.</li>
+<li>Arrange shows the selected track and its pattern.</li>
+<li>Changing tracks no longer stops arps, and a mono track no longer gets a note stuck when it plays two-note chords.</li>
+<li>The manual has a new Questions section.</li>
+</ul>
+<p>Projects saved with earlier versions load as they were. Once you save a project with 0.24, earlier versions can&#x27;t open it.</p>
+</details>
+<details id="v0.23">
+<summary><h2>0.23</h2> <time datetime="2026-12-03">December 3, 2026</time></summary>
+<p>LOOM-8 0.23 helps you get from one part of a song to the next.</p>
+<p>Steps have three new conditions: FILL, LAST and NOT FILL. Hold a step and turn KNOB 3 past the A:B cycles to find them. A FILL step plays only in the bar before a scene change, and a LAST step only on the pattern&#x27;s last pass before it. A NOT FILL step plays in every bar but the fill. FILL and LAST also come at 75, 50 and 25 %, and each kit sound can have its own. A change is the song moving to a new scene, the end of a song that doesn&#x27;t loop, or a scene you cue on Arrange.</p>
+<p>You can loop a change to work on it. On Song, select the slot the change goes into, hold SEQ and press PLAY. LOOM-8 plays the 4 bars before that slot and its first 2 bars, again and again until you press PLAY, so you hear each edit the next time around. To loop 2 or 8 bars before the change instead, set LOOP LEAD-IN in the SEL list.</p>
+<p>A song slot can have a riser: noise that sweeps up in pitch and level into the slot&#x27;s first beat. Select the slot and set RISER in the SEL list to 1, 2 or 4 bars. RISER TAIL sets how it ends after the change: at once, or falling away over a beat, a bar or 2 bars. The riser also feeds FX II more and more as it rises, so set FX II to a reverb for it to wash out. A slot with a riser shows a small rising mark.</p>
+<p>Any track can play on any MIDI channel. Set MIDI CHANNEL in a track&#x27;s SEL list (EDIT) to 1-16, for its notes and CCs, out and in. Several tracks can share a channel.</p>
+<p>Projects saved with earlier versions load as they were. For details, see Arrange scenes and the song in the manual.</p>
+</details>
+<details id="v0.22.1">
+<summary><h2>0.22.1</h2> <time datetime="2026-12-02">December 2, 2026</time></summary>
+<p>A MOD lane, a step lock or the shared LFO now moves a kit track&#x27;s inserts, including their mix. Before, a kit&#x27;s Insert 1 and Insert 2 kept the knob values you&#x27;d set, whatever moved them.</p>
+<p>The export page can make a MIDI file of a song or a scene. Press Export MIDI to save the notes as you wrote them, with a track for each of T1 to T8 that has notes. The stems&#x27; zip also holds the notes, as notes.mid. For details, see Export a song in the manual.</p>
+</details>
+<details id="v0.22">
+<summary><h2>0.22</h2> <time datetime="2026-12-02">December 2, 2026</time></summary>
+<p><strong>Full Changelog</strong>: <a href="https://github.com/charlesvestal/fm1-loom/compare/v0.21...v0.22">https://github.com/charlesvestal/fm1-loom/compare/v0.21...v0.22</a></p>
+</details>
+<details id="v0.21">
+<summary><h2>0.21</h2> <time datetime="2026-12-01">December 1, 2026</time></summary>
+<p><strong>Custom slices</strong></p>
+<ul>
+<li>The slice engine can now cut a sample at points of your own. Turn <strong>slices</strong> to custom.</li>
+<li>To edit slices on the FM-1, press <strong>EDIT</strong> and turn <strong>SELECT</strong> to the new Slices page. Press a key to play a slice and select it, then use the knobs to move its start and zoom in. Hold the key and press <strong>OCT+</strong> to split the slice, or <strong>OCT-</strong> to remove its start. <strong>SEL</strong> has more, including even slices to start from. You can undo every edit. Your edits belong to the track and are saved with the project.</li>
+<li>You can also make slices on the <a href="https://charlesvestal.github.io/fm1-loom/samples/">samples page</a>: press <strong>Edit slices</strong> on a sample. Those points are saved with the sample, and you can hear each slice before you send it.</li>
+<li>LOOM-8 0.20.3 and earlier play these as 8 even slices. If you save a project there, the slices edited on the FM-1 are lost.</li>
+</ul>
+<p><strong>Export page</strong></p>
+<ul>
+<li>Exports now play custom slices.</li>
+<li>Exporting a scene now lasts as long as its longest track that plays, instead of always using track 1&#x27;s length.</li>
+</ul>
+<p><strong>Fixes</strong></p>
+<ul>
+<li>Some held keys could leave a note on: when the conductor&#x27;s chord changed, when you picked another player, or when a track changed between a kit and a synth. Letting go now always ends the note, and its MIDI note too.</li>
+<li>When another track takes over a voice playing even slices, it now fades out the slice you were hearing.</li>
+<li>The line above the knobs now names a weave that always plays.</li>
+<li>The installer and the samples page now protect your samples better when a connection fails.</li>
+</ul>
+<p><strong>Also changed</strong></p>
+<ul>
+<li>Large type is drawn in a new way to save space, so it looks a little different. Regular type is the same.</li>
+<li>Jacquard&#x27;s built-in wavetables are now in the resources, which the installer page writes after the firmware. If Jacquard says &quot;missing: reinstall&quot;, install LOOM-8 again from that page.</li>
+<li>The browser&#x27;s live mirror, which never worked, is gone. The MIDI screen mirror is still there.</li>
+</ul>
+<p>Your projects, user presets and samples carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.20.3">
+<summary><h2>0.20.3</h2> <time datetime="2026-11-29">November 29, 2026</time></summary>
+<p><strong>Mod envelopes</strong></p>
+<ul>
+<li>The release is now on the knobs: the Mod env pages read attack, decay, release, amount. Sustain moves to the <strong>SEL</strong> list, beside TARGET and LOOP. With sustain at 0, as it starts, the knobs are a simple attack, decay, release envelope.</li>
+<li>A new mod envelope&#x27;s release now starts at the same time as its decay, so the envelope falls after you let go of a note at the pace it falls while you hold it. Your saved projects and presets keep their own settings.</li>
+</ul>
+<p>Your projects, user presets and samples carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.20.2">
+<summary><h2>0.20.2</h2> <time datetime="2026-11-29">November 29, 2026</time></summary>
+<p><strong>Playing</strong></p>
+<ul>
+<li>Diatonic tracks now snap to the scale at degree 0 too, so a black key plays the nearest note of the conductor&#x27;s scale without moving the degree. Thanks to snugwarms for finding it (<a href="https://github.com/charlesvestal/fm1-loom/issues/49">#49</a>).</li>
+<li>When a note takes over a voice that&#x27;s still sounding, it now starts at once at full level. Before, with a long release, every note past a track&#x27;s sixth came in late and soft.</li>
+</ul>
+<p><strong>MIDI</strong></p>
+<ul>
+<li>New CCs on each track&#x27;s channel: CC 76 sets a synth track&#x27;s LFO speed, and CC 94 and CC 95 set the Insert 1 and Insert 2 mix on synth and kit tracks. LOOM-8 also sends them, and they record like the other track CCs (<a href="https://github.com/charlesvestal/fm1-loom/issues/37">#37</a>).</li>
+</ul>
+<p><strong>Screen and USB</strong></p>
+<ul>
+<li>LOOM-8 now gives the screen M-VAVE&#x27;s own setup at start-up. On newer FM-1s (with the FM-1 / M-VAVE logo under the screen) this fixes washed-out colors, missing reds or a blank screen. Older FM-1s look as before.</li>
+<li>LOOM-8 now has its own USB serial number, so Windows sees it as its own device instead of one it remembers from another firmware. Your computer finds LOOM-8 as a new device once. If your DAW loses its ports, pick LOOM-8 again.</li>
+</ul>
+<p><strong>Backup and restore</strong></p>
+<ul>
+<li>When a restore doesn&#x27;t go ahead, the tool and the backup page now say why: HOME was pressed, LOOM-8 is playing (stop it first), or nobody answered on the FM-1 within a minute. Before, all three said &quot;answered no&quot;.</li>
+</ul>
+<p><strong>On the site</strong></p>
+<ul>
+<li>The Export page makes stems: a zip with each track in its own WAV beside the master (<a href="https://github.com/charlesvestal/fm1-loom/issues/42">#42</a>).</li>
+</ul>
+<p>Your projects, user presets and samples carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.20.1">
+<summary><h2>0.20.1</h2> <time datetime="2026-11-29">November 29, 2026</time></summary>
+<p><strong>Restoring a backup</strong></p>
+<ul>
+<li>A restore no longer depends on the USB connection once you press <strong>SEL</strong>. LOOM-8 now takes the whole backup into its memory before it asks <strong>RESTORE FROM USB?</strong>, then finishes on its own. Before, some computers (Windows and Android among them) could drop the FM-1 just after SEL: the backup page said &quot;The FM-1 was disconnected&quot;, the FM-1 stopped at 95 %, and the projects could be lost.</li>
+<li>If you saw that error, update to 0.20.1 and restore your backup again.</li>
+<li>A backup from before 0.19 restores its projects and presets; its samples, which no longer fit the sample bank, stay out, and the backup page says so. To choose which of them to bring back, add the backup file on the Samples page.</li>
+</ul>
+<p>Your projects, user presets and samples carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.20">
+<summary><h2>0.20</h2> <time datetime="2026-11-28">November 28, 2026</time></summary>
+<p><strong>Mod envelopes</strong></p>
+<ul>
+<li>Every synth track has two more envelopes, <strong>Mod env 1</strong> and <strong>Mod env 2</strong>, on ENV after Filter env. Point each at a knob of the sound and every note moves it on its own: a wavetable scan on each note, a pitch blip at the start of a pluck, an FM index that falls, a filter that opens slowly on a pad.</li>
+<li>The knobs are attack, decay, sustain and amount. Amount is 0 at the middle: turn it right to push the knob up, left to pull it down.</li>
+<li>Press <strong>SEL</strong> for <strong>TARGET</strong> (pitch, the engine&#x27;s knobs, its second page, knit&#x27;s osc 2 and Mod pages, rayon&#x27;s Ops depth and feedback, cutoff, resonance, filter envelope, key tracking, pan or low cut), <strong>RELEASE</strong>, and <strong>LOOP</strong>, which runs the attack and decay again and again while you hold the key.</li>
+<li>An envelope adds to the knob and to a step&#x27;s lock, as the LFO does; the LFO and both envelopes can move one knob together. Steps can lock their settings, and the MOD track can move them.</li>
+<li>MOD VIEW shows them: a tick on the knob they move, the engine&#x27;s picture drawn where it sounds (jacquard&#x27;s scan moves through the table), and a dot on the Mod env pages.</li>
+</ul>
+<p><strong>Presets</strong></p>
+<ul>
+<li>Seven new presets made with the mod envelopes: jacquard <strong>scan pluck</strong>, <strong>morph pad</strong> and <strong>loop scan</strong>; knit <strong>zap bass</strong> and <strong>sync loop</strong>; rayon <strong>fm blip</strong> and <strong>loop bell</strong>. 176 factory presets in all.</li>
+</ul>
+<p><strong>Notes</strong></p>
+<ul>
+<li>Projects and user presets from 0.19 open as they were, with the mod envelopes off. A project or preset saved with 0.20 doesn&#x27;t open in 0.19.</li>
+<li>The 909&#x27;s drive curve is stored more compactly; the difference is below -90 dB.</li>
+</ul>
+</details>
+<details id="v0.19">
+<summary><h2>0.19</h2> <time datetime="2026-11-27">November 27, 2026</time></summary>
+<p><strong>New engines</strong></p>
+<ul>
+<li><strong>tulle</strong>: granular synthesis on the sample bank. Comes with a singing bowl to start from; its Grain page shapes the grains and plays them backwards.</li>
+<li><strong>lace</strong>: a modal resonator. Struck, blown and bowed bars, bells, bowls, glass, plates and gongs, with the thing that rings drawn on the screen.</li>
+<li><strong>tartan</strong>: a four-voice chord on every key, each voice with its own wave, level and place. It can build its chords in key or follow the conductor&#x27;s.</li>
+</ul>
+<p><strong>Engines</strong></p>
+<ul>
+<li><strong>knit</strong>: a Mod page (sync, sweep, cross and the sub&#x27;s wave), analog drift on the Levels page, and two extras on the Mod page&#x27;s SEL list: OSC 1 LEVEL and SWEEP TO (osc 2&#x27;s pitch or osc 1&#x27;s pulse width).</li>
+<li><strong>rayon</strong>: an Ops page with two more operators, stacked on the modulator or layered as a second pair.</li>
+<li><strong>jacquard</strong>: your own wavetables, up to 16 (Serum or Vital WAVs, or single cycles), added on the Samples page.</li>
+<li>Every synth: a low cut on Play 2, envelopes up to about 40 seconds, and a retrig play mode.</li>
+<li>A random LFO shape, and the arp at 1/4D.</li>
+</ul>
+<p><strong>Effects</strong></p>
+<ul>
+<li><strong>One effects list everywhere.</strong> Every track has two insert slots (synths and kits), and FX I, FX II and Master FX each take any effect. They share one pool of memory, and an effect that won&#x27;t fit says so.</li>
+<li>New effects: phaser, univibe, rat, autowah, chorus, juno chorus, rumble (a techno kick reverb), and the shimmer and lush S reverbs. The console reverbs are now named PSX.</li>
+<li><strong>Lush S</strong> is the new default reverb: smooth and wide, at about the scale of Clouds&#x27; and Rings&#x27; reverbs, in little memory.</li>
+<li>The delay goes to 1/4D and up to a second, with wobble, smear, and repeats up to hold.</li>
+<li>The effects are level-matched at their defaults, and every knob glides.</li>
+</ul>
+<p><strong>Mix and master</strong></p>
+<ul>
+<li><strong>Master filter</strong>: a page of DJ filters on the drums, the melodic tracks and the whole mix.</li>
+<li><strong>PUSH</strong>: a soft clipper on Master EQ&#x27;s fourth knob (CC 19).</li>
+<li>Mix mutes now mute the audio, with wet only, a kit&#x27;s sounds one by one, and solo.</li>
+<li><strong>The MOD track</strong>: automation lanes for each scene. Pick a target, or learn one by turning it.</li>
+</ul>
+<p><strong>Presets</strong></p>
+<ul>
+<li>169 factory presets, including Juno-style, deep house, techno and DnB sounds. A preset carries its inserts.</li>
+<li>64 user presets (was 16).</li>
+<li><strong>A Presets page on the site</strong>: open a preset pack, a backup, or a Juno-106 or Prophet-5 bank of your own (.syx, turned into knit sounds), drag the sounds onto the FM-1&#x27;s slots and send them. Save the FM-1&#x27;s presets as a pack, too.</li>
+</ul>
+<p><strong>Other</strong></p>
+<ul>
+<li>Hold HOME and turn a knob to put it back to its default.</li>
+<li>FX I and FX II are on GLO, after Mix.</li>
+<li>Setup shows the version, and has a 396 MHz CPU option.</li>
+<li>The emulator saves and loads backups.</li>
+<li>Mute CCs work as toggles.</li>
+<li>Screen mirroring is gone; its memory went to tulle.</li>
+</ul>
+<p><strong>Fixes</strong></p>
+<ul>
+<li>Keys play on time when you record on the Steps page.</li>
+<li>A kit step&#x27;s pitch moves only that sound.</li>
+<li>PRESETS steps through user presets properly.</li>
+<li>Striking a cane note again keeps its attack.</li>
+<li>The shaker is tighter and on time.</li>
+<li>The installer fits a sample bank that is too big for the new 200 KB bank.</li>
+</ul>
+<p>Your projects and user presets carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+<li>Presets: <a href="https://charlesvestal.github.io/fm1-loom/presets/">https://charlesvestal.github.io/fm1-loom/presets/</a></li>
+</ul>
+</details>
+<details id="v0.18.2">
+<summary><h2>0.18.2</h2> <time datetime="2026-11-22">November 22, 2026</time></summary>
+<ul>
+<li><strong>Knit&#x27;s Osc 1 and Osc 2 in one picture.</strong> The Engine and Osc 2 pages now show the same picture: both oscillators, with the page&#x27;s own bright and the other faint. The Engine page is marked &quot;osc 1&quot;, and the Osc 2 page shows osc 2&#x27;s tuning beside the engine&#x27;s name.</li>
+<li><strong>MOD VIEW through the sustain.</strong> While you hold a note, the envelope dot moves slowly along the sustain line, then waits where the release starts.</li>
+</ul>
+<p>Your projects and user presets carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.18.1">
+<summary><h2>0.18.1</h2> <time datetime="2026-11-22">November 22, 2026</time></summary>
+<ul>
+<li><strong>MOD VIEW&#x27;s envelope dot moves smoothly.</strong> On the Envelope pages, the dot now glides along the curve instead of jumping, and it&#x27;s a small dot in the curve&#x27;s colour.</li>
+<li><strong>Ring amount without clicks.</strong> Turning the character&#x27;s ring amount now glides instead of clicking.</li>
+<li><strong>midi is the last engine.</strong> In the engine picker, midi now comes after acid.</li>
+<li><strong>Export reads from the FM-1.</strong> The export page can read the backup straight from LOOM-8 over USB: press &quot;Read from the FM-1&quot; instead of opening a backup file. <a href="https://charlesvestal.github.io/fm1-loom/export/">https://charlesvestal.github.io/fm1-loom/export/</a></li>
+</ul>
+<p>Your projects and user presets carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.18">
+<summary><h2>0.18</h2> <time datetime="2026-11-22">November 22, 2026</time></summary>
+<ul>
+<li><strong>Projects on GLO.</strong> Press GLO and SEL: your three projects come first, each with its tempo and how many scenes it has. Press SEL on one to load it, or on an empty slot to start a new project there. HOME&#x27;s list no longer has the project rows.</li>
+<li><strong>Osc 2 page on knit.</strong> Knit&#x27;s second oscillator gets a page of its own: interval, fine, and its own wave (same as osc 1, saw, square, pulse, triangle or sine) with a shape sweep. Four new presets use it: fifth lead, pulse bass, chime keys and reed pad.</li>
+<li><strong>EDIT&#x27;s pages in a clearer order.</strong> On a synth track, EDIT now goes from the sound to how it plays. Play holds mode, glide, bend and octave on every synth engine. Knit&#x27;s pages are Engine, Osc 2, Levels and Play; on the other engines, volume is on Play 2.</li>
+<li><strong>MOD VIEW.</strong> The screen shows what the LFOs and envelopes are doing: the Filter page&#x27;s curve moves with the cutoff as it sounds, a knob an LFO is moving gets a small tick, and the Envelope pages show a dot following the note. A free-running LFO and the shared LFO show even between notes. Turn it off in Setup if you prefer; it pauses by itself when LOOM-8 is busy.</li>
+<li><strong>Export a song as a WAV.</strong> A new page on the site makes a WAV of a project&#x27;s song, or of a scene played a few times, from a backup file, in your browser: <a href="https://charlesvestal.github.io/fm1-loom/export/">https://charlesvestal.github.io/fm1-loom/export/</a> (an idea from gfcalvi&#x27;s Bloomy).</li>
+<li><strong>&quot;Flash error&quot; on NOT SAVED.</strong> When a save fails, LOOM-8 now says why, with a number (fm1-loom#38).</li>
+<li>A song with its loop off now stops at its last bar line; the next bar&#x27;s first hit no longer sounds.</li>
+<li>A track&#x27;s mute goes out as CC 9 on its channel, with CC OUT and the track&#x27;s MIDI OUT on.</li>
+<li>PRESETS steps through the scenes in use on Arrange (and with HOME held anywhere).</li>
+<li>A kit&#x27;s pads flash and fade smoothly on fast hits.</li>
+<li>With a step held, SELECT moves through its SEL list&#x27;s rows.</li>
+<li>The samples page finds the FM-1 the way the install page does, whatever its MIDI port is called.</li>
+</ul>
+<p>Your projects and user presets carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.17.1">
+<summary><h2>0.17.1</h2> <time datetime="2026-11-20">November 20, 2026</time></summary>
+<ul>
+<li>The jacquard engine&#x27;s picture now shows its real wavetable. The table&#x27;s sixteen frames are stacked from front to back, and the frame you hear is drawn bright at its place in the stack. Turn scan to move through the table; bend and ripple change the bright wave as they change the sound.</li>
+<li>The manual now tells you how to record LOOM-8 over USB on Windows.</li>
+</ul>
+<p>Your projects carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.17">
+<summary><h2>0.17</h2> <time datetime="2026-11-19">November 19, 2026</time></summary>
+<ul>
+<li>Recording LOOM-8 on a computer over USB no longer crackles on the FM-1&#x27;s speaker in busy songs, even with MASTER down. When the FM-1 runs out of time for a moment, it now repeats the last bit of sound instead of a broken one. The sound is 5.8 ms later than before, which you won&#x27;t notice when you play.</li>
+<li>USB AUDIO on Setup&#x27;s SEL list has a third choice, stereo. It records the master at full level and leaves channels 3 to 10 silent. Use it when you only record the mix: sending the eight tracks takes some of LOOM-8&#x27;s time, which a busy song may need.</li>
+<li>On the conductor, the lit key is the root of the chord now sounding, so you can see where a progression is and which key plays which chord. The same note in other octaves glows dimmer.</li>
+</ul>
+<p>Your projects carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.16.3">
+<summary><h2>0.16.3</h2> <time datetime="2026-11-19">November 19, 2026</time></summary>
+<ul>
+<li>Chord changes in busy songs no longer drop out. When the FM-1 is close to full, a new note takes over a note that&#x27;s already fading, instead of overloading the audio.</li>
+<li>Every voice costs less CPU, and the rayon engine costs about 5 % less, with no change to the sound.</li>
+<li>Following a MIDI clock, LOOM-8 now holds a steady tempo. Before, a DAW&#x27;s clock could make the tempo wobble a little, and the delay&#x27;s echoes bent in pitch with it.</li>
+<li>More USB MIDI keyboards work with LOOM-8&#x27;s USB host, such as ones that need a longer reset or report a high-speed MIDI port.</li>
+</ul>
+<p>Your projects carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.16.2">
+<summary><h2>0.16.2</h2> <time datetime="2026-11-14">November 14, 2026</time></summary>
+<ul>
+<li>Step record can clear steps. Hold REC and press OCT+ to clear the step under the cursor and move on, which leaves a rest. Hold REC and press OCT− to go back a step and clear it, like backspace. On a drum track, a clear removes every sound on the step.</li>
+<li>OCT+ alone in step record now says SKIP. It moves on and leaves the step as it was, as it always did, but it used to say REST.</li>
+</ul>
+<p>Your projects carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.16.1">
+<summary><h2>0.16.1</h2> <time datetime="2026-11-14">November 14, 2026</time></summary>
+<ul>
+<li>When you press PLAY on the Song page with no song yet, the message now fits the screen and tells you what to do (&quot;NO SONG: press a white key&quot;). The empty Song page says &quot;Press a white key to add scene 1-16&quot;.</li>
+</ul>
+<p>Your projects carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.16">
+<summary><h2>0.16</h2> <time datetime="2026-11-14">November 14, 2026</time></summary>
+<ul>
+<li>The delay&#x27;s time now shows as a note value (1/8, 1/8D, 1/4T …), and fine shows as a percentage. Each click of the knob moves one note value. The delay holds half a second, so at slow tempos a long time plays halved, and the knob shows what plays (&quot;1/4 as 1/8&quot; below 120 BPM).</li>
+<li>The delay&#x27;s times now include triplets: 1/32, 1/16T, 1/32D, 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4. 1/2 is gone, since it never fit.</li>
+<li>The arp has dotted speeds: 1/8D and 1/16D.</li>
+<li>The acid engine keeps its level when you turn up drive. Before, it could drop by as much as 18 dB.</li>
+<li>The Weave page now says which way the weave goes (&quot;T1 P1 woven into T2 P1&quot;): only the track you set it up on changes.</li>
+<li>The help cards and hints now tell you what to do (&quot;Hold a step and press ARP. Turn KNOB 1 and 3 for its tricks&quot;).</li>
+</ul>
+<p>Your projects carry over, with their arp speeds and delay times as they were.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.15.1">
+<summary><h2>0.15.1</h2> <time datetime="2026-11-13">November 13, 2026</time></summary>
+<ul>
+<li>The 909 cymbals and the large type now travel inside the firmware package, and the FM-1 writes them during the update. Before, only LOOM-8&#x27;s own installer wrote them, so an install from The Firmware Hub, M-UPGRADE or another tool left the cymbals silent (&quot;NO SAMPLES&quot;) and large type unavailable. If that happened to you, install 0.15.1 from any of them.</li>
+<li>Bluetooth MIDI keyboards that need pairing before they send notes, such as a Roland FP-30X, now connect.</li>
+<li>Recording the FM-1 over USB audio is steadier.</li>
+</ul>
+<p>Your projects carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.15">
+<summary><h2>0.15</h2> <time datetime="2026-11-11">November 11, 2026</time></summary>
+<ul>
+<li>Steps with a chord show its name, now for four-note chords too: dim7, m7b5, 6, m6, add9, madd9, 7sus4 and mMaj7, as well as major, minor, 7, maj7, m7, dim, aug and sus. The step&#x27;s chord editor and the strum player name the chord before its notes, such as &quot;chord: Bdim7  B3 D4 F4 Ab4&quot;. Thanks to <a href="https://github.com/leiserfg">@leiserfg</a> (<a href="https://github.com/charlesvestal/fm1-loom/issues/24">#24</a>).</li>
+<li>Step recording takes notes from a MIDI keyboard over USB, Bluetooth or the jack. Play on the track&#x27;s own channel, or on 12 to 16. Notes held together make a chord, and the first note&#x27;s velocity becomes the step&#x27;s. The notes you hold are also what a step tap writes next, and in chord mode they write the held step. Thanks to <a href="https://github.com/davidpryan">@davidpryan</a> (<a href="https://github.com/charlesvestal/fm1-loom/issues/22">#22</a>).</li>
+<li>Knit with 2, 4 or 6 voices and some width no longer leans right. Ribbon, brass swell, reese and dusty pad sound a little different. Thanks to <a href="https://github.com/darosh">@darosh</a> (<a href="https://github.com/charlesvestal/fm1-loom/issues/15">#15</a>).</li>
+<li>The key lights no longer flicker while HOME&#x27;s list shows LOAD PROJECT or SAVE TO. Thanks to <a href="https://github.com/curist">@curist</a> (<a href="https://github.com/charlesvestal/fm1-loom/issues/18">#18</a>).</li>
+<li>Two reads past the end of a buffer are fixed. Thanks to <a href="https://github.com/curist">@curist</a> (<a href="https://github.com/charlesvestal/fm1-loom/issues/19">#19</a>).</li>
+<li>When a host loops its timeline and sends Stop and then Continue at once, LOOM-8 keeps playing. Thanks to <a href="https://github.com/ngregorich">@ngregorich</a> (<a href="https://github.com/charlesvestal/fm1-loom/issues/16">#16</a>).</li>
+<li>The manual has a Troubleshooting section: update mode, the crash screen, safe mode, and recovering an FM-1 that won&#x27;t start (<a href="https://github.com/charlesvestal/fm1-loom/issues/21">#21</a>).</li>
+</ul>
+<p>Your projects carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.14">
+<summary><h2>0.14</h2> <time datetime="2026-11-06">November 6, 2026</time></summary>
+<ul>
+<li>USB audio now has ten channels. Channels 1 and 2 are the master, as before. Channels 3 to 10 are tracks 1 to 8, one each, so your computer can record every track on its own. A track&#x27;s channel has it at its level, before its pan, with its own filter and character; its sends&#x27; effects and the master&#x27;s EQ, color, compressor and pump are on 1 and 2 only. USB AUDIO on Setup&#x27;s SEL list sets the level of all ten. For details, see &quot;Recording on a computer&quot; in the manual.</li>
+<li>USB audio runs at 44.1 kHz. If your recording app is set to 48 kHz, set it to 44.1 kHz.</li>
+<li>The manual and the site talk to you in plain sentences.</li>
+</ul>
+<p>Your projects carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.13.1">
+<summary><h2>0.13.1</h2> <time datetime="2026-11-06">November 6, 2026</time></summary>
+<p>The Firmware Hub finds your FM-1 again. LOOM-8 0.13 (yesterday&#x27;s) answered the installer in a way the Hub didn&#x27;t recognise, so it said &quot;No FM-1 found&quot; and you couldn&#x27;t install another firmware from the Hub. LOOM-8 0.13.1 answers it as before. Nothing else has changed.</p>
+<p>If you&#x27;re stuck on 0.13 now, this firmware&#x27;s own install page still finds it: <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a>. Or hold REC while switching the FM-1 on to start update mode, which the Hub finds.</p>
+<p>Your projects carry over.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.13">
+<summary><h2>0.13</h2> <time datetime="2026-11-05">November 5, 2026</time></summary>
+<ul>
+<li>LOOM-8 now works on the newer FM-1s. Units sold since autumn 2026, mostly on AliExpress, have a different flash chip (UC25HQ80). Until this release, LOOM-8 couldn&#x27;t save projects on them, back them up or install another firmware. Now it can, and the rescue script takes them too. Thanks to Laurens (<a href="https://github.com/profikid">@profikid</a>) for the fix (fm1-base#35).</li>
+<li>M-VAVE&#x27;s updater, M-UPGRADE 3.11 (2026-11-03), didn&#x27;t find an FM-1 running LOOM-8. It said &quot;A USB MIDI device is present but did not answer&quot;. This version answers it, so M-UPGRADE can put M-VAVE&#x27;s firmware back. Older versions of LOOM-8 still aren&#x27;t found: for those, use &quot;Back to the stock firmware&quot; on the install page.</li>
+<li>Screen mirroring is in every build now. Open the mirror page on the site to see the FM-1&#x27;s screen and lights on your computer, dim lights and PLAY&#x27;s green glow included. Backup and restore work alongside it.</li>
+<li>Installing is much quicker from now on. Once LOOM-8 0.13 is on the FM-1, the next install writes only the parts that changed, and if the cable comes out halfway it carries on at the next power-on.</li>
+<li>The install page takes M-VAVE&#x27;s stock firmware V16 as well as V15.</li>
+<li>The emulator plays in tune and in time on computers whose audio runs at 48 kHz. Before, it played a little high and fast there.</li>
+</ul>
+<p>Each release now also carries an <code>.rfm1</code> for host apps (RemoteFM1) and <code>firmware.json</code> for firmware hubs.</p>
+<ul>
+<li>Try it in the browser: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a></li>
+<li>Mirror the screen: <a href="https://charlesvestal.github.io/fm1-loom/mirror/">https://charlesvestal.github.io/fm1-loom/mirror/</a></li>
+<li>Install (Chrome or Edge, FM-1 on USB): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a></li>
+</ul>
+</details>
+<details id="v0.12.1">
+<summary><h2>0.12.1</h2> <time datetime="2026-11-01">November 1, 2026</time></summary>
+<ul>
+<li>Acid&#x27;s filter goes much darker: the cutoff now reaches down to 60 Hz (a 303 stops at 314 Hz). The top half of the knob is the stock 303&#x27;s, unchanged; the bottom half is the new dark range. The factory acid presets and the house demo sound as before (their cutoffs moved to the new knob). In your own projects, an acid track with its cutoff below the middle will now sound darker: turn it up a little to get the old sound back.</li>
+<li>The delay&#x27;s ping width: on a delay, FX I&#x27;s or FX II&#x27;s SEL list has PING WIDTH, how far apart the echoes bounce, from hard left and right (127, as before) to the centre (0). Projects from earlier versions keep their full bounce. Projects saved by 0.12.1 don&#x27;t open in 0.12 or earlier.</li>
+<li>The manual says what acid&#x27;s shaper does: it shapes the square wave only (wave on square), most of it in the bottom third of the knob.</li>
+<li>Fixed: the install page stopped with &quot;PORT_NAMES is not defined&quot;.</li>
+</ul>
+</details>
+<details id="v0.12">
+<summary><h2>0.12</h2> <time datetime="2026-11-01">November 1, 2026</time></summary>
+<ul>
+<li>New engine: acid, a TB-303 (X0X&#x27;s, from Open303), with the Devilfish controls, Soft and RAT drive, and its own picture of the drive.</li>
+<li>New kit models: the 909 kick, snare, tom, rim and clap (9W9&#x27;s circuits), and the 909 closed hat, open hat, ride and crash, played from ER-99&#x27;s samples. The cymbals&#x27; samples come with the installer: install with the web installer so they are written too.</li>
+<li>Harmony: a track can follow the conductor&#x27;s chord, not just its scale (follow modes harmony and chord deg). Thanks to darosh.</li>
+<li>A new player, random: each step draws a note from a pool of pitches you pick (hold a step, SEQ), with chances for notes, pitch, rhythm, timing, velocity and gate, and octaves down and up. Thanks to darosh.</li>
+<li>Large type (Setup › SEL › LARGE TYPE): bigger labels, values and header on every page; the hints stay as they were.</li>
+<li>On a kit&#x27;s EDIT pages, the white keys now write steps: pick a sound with its black key, tap a white key to put it on that step. Hold a step and turn a knob to lock it. Hold EDIT to play the kit as before.</li>
+<li>CC IN (Setup › SEL): endless, for endless encoders sending relative values, such as a Launchkey&#x27;s. Absolute stays the default.</li>
+<li>Menus follow one rule: names in capitals, values in bold, ↵ where SEL confirms, ▸ where ALGO changes it at once.</li>
+<li>Fixed: USB audio on macOS 15.</li>
+<li>The acid engine and the 909 cymbals use less CPU (after Optimist).</li>
+<li>The samples page can leave LOOM-8&#x27;s own sounds out, to make room for yours.</li>
+<li>Projects are stored more compactly, so a small project takes less room. Projects and backups from 0.11 load as they were.</li>
+</ul>
+</details>
+<details id="v0.11">
+<summary><h2>0.11</h2> <time datetime="2026-10-29">October 29, 2026</time></summary>
+<ul>
+<li>Fixed: changing the sample on a looping sample track could silence everything until a restart.</li>
+<li>Mix: tap a track&#x27;s black key twice to keep it soloed. Tap again to end the solo.</li>
+<li>Mix: muted tracks still show their meter, in grey.</li>
+<li>REC&#x27;s COUNT has &quot;on note&quot;: recording waits for your first note, which lands on step 1.</li>
+<li>On Steps or Bar, SEQ + PLAY starts from the bar on screen.</li>
+<li>b/w is now the default theme.</li>
+</ul>
+<p>Thanks to Phyton, der_gegenwart and Maltese.</p>
+</details>
+<details id="v0.10">
+<summary><h2>0.10</h2> <time datetime="2026-10-29">October 29, 2026</time></summary>
+<ul>
+<li>Each drum sound on a step now has its own chance and tricks. Flam the snare while the kick on the same step hits once, put the hat at 50 % beside a kick that always plays, or multiply the hat in fours while the snare flams. Hold a kit step: KNOB 3 and ARP reach the sound shown, the header names it, and PRESETS steps through the sounds on the step.</li>
+<li>On a drum track, chance, A:B cycles, skip trigger, velocity, multiply, flam, pulse and hold are each sound&#x27;s own. A jump still moves the whole track and a bend the whole kit, when their sound plays.</li>
+<li>Projects from earlier versions load as they were: a drum step&#x27;s chance and tricks stay on all its sounds together until you give one of them its own.</li>
+<li>A sound taken off a step, or recorded back onto it, starts plain there.</li>
+<li>The browser emulator shows the dim lights (set steps, the buttons&#x27; glow), and Shift-click or right-click holds a key down (click again to let go). Esc is HOME.</li>
+</ul>
+</details>
+<details id="v0.9.3">
+<summary><h2>0.9.3</h2> <time datetime="2026-10-27">October 27, 2026</time></summary>
+<ul>
+<li>Edit several steps at once. On Steps, hold a step, then press others: turn a knob, press a black key on a kit, or open a lock page (EDIT, ENV, FX, LFO) or the tricks (ARP), and every held step changes. Each knob moves each step from its own value; the screen shows how many steps are held.</li>
+<li>Stretching a note still works as before: hold a step and tap a later one. The length is now set when you let go of the later step, so if you turn a knob while holding both, you edit the pair instead.</li>
+</ul>
+</details>
+<details id="v0.9.2">
+<summary><h2>0.9.2</h2> <time datetime="2026-10-27">October 27, 2026</time></summary>
+<ul>
+<li>On a kit, COPY KEY and PASTE KEY are now called COPY DRUM and PASTE DRUM.</li>
+</ul>
+</details>
+<details id="v0.9.1">
+<summary><h2>0.9.1</h2> <time datetime="2026-10-27">October 27, 2026</time></summary>
+<ul>
+<li>The SEL lists are easier to get around. Each list opens on the row you used last, the actions come first and the knobs after, and long lists are split into sections with a small heading.</li>
+<li>COPY TO EMPTY (Steps&#x27; list) copies the pattern into the track&#x27;s next empty pattern and switches to it. Make a new scene, use COPY TO EMPTY on the tracks you want to change, and the scene you started from keeps the original: variations and builds in a few presses.</li>
+<li>SHIFT NOTES moves a whole pattern up or down by semitones, and ROTATE moves its steps left or right. Turn ALGORITHM for how far (+4, L2), then press SEL.</li>
+<li>CLEAR BAR clears just the bar shown.</li>
+<li>COPY SOUND and PASTE SOUND put one track&#x27;s sound on another. On a kit, COPY KEY and PASTE KEY copy one drum sound onto another key.</li>
+<li>COPY SCENE and PASTE SCENE on HOME, and DUPLICATE SLOT on the Song page.</li>
+<li>Setup has its own list (Bluetooth, USB and MIDI, LOOM-8). Its settings and the theme now belong to the FM-1: loading a project or starting a new one keeps them.</li>
+<li>A kit&#x27;s ENV list has the key&#x27;s filter and the kit&#x27;s filter on every page.</li>
+</ul>
+</details>
+<details id="v0.9">
+<summary><h2>0.9</h2> <time datetime="2026-10-26">October 26, 2026</time></summary>
+<ul>
+<li>LOOM-8 plays through Bluetooth headphones and speakers. Yes, there&#x27;s a delay (150-300 ms). Yes, it&#x27;s still fun.</li>
+<li>Connect LOOM-8 to a Bluetooth MIDI keyboard, controller or app, or connect your computer or phone to LOOM-8. If a device asks for a code, LOOM-8 shows it.</li>
+<li>Setup has BT MIDI and BT AUDIO, each with its own on/off and device list.</li>
+<li>Updating from 0.8: if your phone or computer was paired with LOOM-8, forget it there and pair again. The same goes for a speaker or headphones that knew another FM-1 firmware.</li>
+<li>One Bluetooth MIDI connection at a time: a computer or a device, not both.</li>
+<li>Bluetooth now runs on Optimist&#x27;s open stack by Henri David, with no JieLi Bluetooth code inside, and LOOM-8 has about 20 KB more RAM to grow into.</li>
+<li>More macOS versions show LOOM-8 as a USB audio device (the audio interface is now listed first).</li>
+</ul>
+</details>
+<details id="v0.8.1">
+<summary><h2>0.8.1</h2> <time datetime="2026-10-26">October 26, 2026</time></summary>
+<p><strong>Fixed</strong></p>
+<ul>
+<li><strong>Two FM-1s on Bluetooth</strong>: each FM-1 now has a Bluetooth name of its own, &quot;FM-1&quot; plus four letters and digits (&quot;FM-1 5132&quot;), the same every time. Before, every FM-1 was just &quot;FM-1&quot;, so with two around, a computer or app could not tell which was which. (A Mac that already knew your FM-1 may keep showing &quot;FM-1&quot; until you remove it in Audio MIDI Setup&#x27;s Bluetooth window and connect again.)</li>
+<li><strong>Samples page</strong>: finds the FM-1 the way the installer and backup page do, including on Windows and when another app holds a MIDI port. A tester saw &quot;No FM-1 running LOOM-8 found&quot; with LOOM-8 running.</li>
+</ul>
+<p><strong>Install</strong> (Chrome or Edge, the FM-1 plugged in): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a> — or download <code>loom-0.8.1.fwsc</code> below.<br>
+<strong>Manual</strong>: <a href="https://charlesvestal.github.io/fm1-loom/manual/">https://charlesvestal.github.io/fm1-loom/manual/</a> · <strong>Your own samples</strong>: <a href="https://charlesvestal.github.io/fm1-loom/samples/">https://charlesvestal.github.io/fm1-loom/samples/</a></p>
+</details>
+<details id="v0.8">
+<summary><h2>0.8</h2> <time datetime="2026-10-25">October 25, 2026</time></summary>
+<p><strong>New</strong></p>
+<ul>
+<li><strong>Bluetooth MIDI</strong>: LOOM-8 shows up as a MIDI device (&quot;FM-1&quot;) for you to pair with your phone, tablet or computer. MIDI goes both ways, and a clock over Bluetooth plays steady (set your DAW&#x27;s clock delay to about 75 ms early to line it up).</li>
+<li><strong>USB MIDI host</strong>: set USB PORT to MIDI host (GLO&#x27;s SEL list on Setup) and plug a USB MIDI keyboard, controller or synth in through a powered USB hub. It plays LOOM-8, and LOOM-8&#x27;s MIDI out plays it, no computer needed. USB PORT goes back to computer at every start.</li>
+<li><strong>New engine: MIDI</strong>, a silent track for playing other gear over MIDI, with eight knobs you can assign to any CCs (KNOB 1..8 CC on its SEL list); they lock and move with motion like any knob.</li>
+<li><strong>New step trick: flam</strong>, a softer grace hit just before the step&#x27;s own.</li>
+<li><strong>Move a pattern an octave</strong>: on Steps, hold SEQ and press OCT- or OCT+.</li>
+<li><strong>Clock: internal, receive or send</strong> (Setup&#x27;s CLOCK). Receive follows a MIDI clock coming in (and its start and stop) and plays at its own tempo when none comes; send keeps time and sends the clock; internal does neither. New projects receive; your projects keep sending if they sent.</li>
+</ul>
+<p><strong>LOOM-8&#x27;s sounds</strong>: the installer now also puts LOOM-8&#x27;s own sounds (the kits&#x27; drums and the instruments) in the sample bank, after your samples. If they don&#x27;t fit, it asks first: make your samples smaller to fit, install without them, or stop.</p>
+<p><strong>Install</strong> (Chrome or Edge, the FM-1 plugged in): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a> — or download <code>loom-0.8.fwsc</code> below.<br>
+<strong>Manual</strong>: <a href="https://charlesvestal.github.io/fm1-loom/manual/">https://charlesvestal.github.io/fm1-loom/manual/</a> · <strong>Your own samples</strong>: <a href="https://charlesvestal.github.io/fm1-loom/samples/">https://charlesvestal.github.io/fm1-loom/samples/</a></p>
+</details>
+<details id="v0.7">
+<summary><h2>0.7</h2> <time datetime="2026-10-24">October 24, 2026</time></summary>
+<p><strong>New</strong></p>
+<ul>
+<li>Ten new drum models for the kit&#x27;s keys: the <strong>x</strong> models (x kick, x snare, x hat, x clap, x tom, x rim, x fm, x noise, after MACHINEDRUM), <strong>sophie</strong> (Sophie&#x27;s FM percussion: fuse, stack, split, shard, pipe, boom, kick) and <strong>clang</strong> (digisophie). Any key can use any model.</li>
+<li>Nine new factory kits after Loom, named for fibers like the engines: Nylon, Elastane, Wire, Burlap, Sequin, Frayed, Denim, Linen and Velvet. They all keep the default kit&#x27;s layout (kick, snare, closed and open hat, clap, two toms, conga, shaker, string, fm), so a pattern plays the same parts on every kit. A kit track&#x27;s SEL list on Engine: KIT.</li>
+<li>Eight user kits instead of four (SAVE KIT: K1 to K8).</li>
+<li>The battery level beside the tempo.</li>
+<li>knit&#x27;s oscillator 2 has a fine tune (hold HOME on the Sub page, ±50 cents).</li>
+<li>Hold a scene&#x27;s key to clear it.</li>
+<li>The backup page keeps your sample bank in the .loom8 file too, and puts it back on restore.</li>
+<li>Update mode from the keys on every FM-1: hold REC while switching on (also in safe mode).</li>
+<li>More headroom: the second core and the drums take less CPU, so busy songs play more smoothly.</li>
+</ul>
+<p><strong>The breaks have moved.</strong> The four factory breaks (classic, heat, choke, ecstasy) are no longer built into the firmware, which freed room for the new drums. Add them back in one click on the samples page (&quot;Add the breaks&quot;): <a href="https://charlesvestal.github.io/fm1-loom/samples/">https://charlesvestal.github.io/fm1-loom/samples/</a> — until then, projects that use them keep their names and play silence there.</p>
+<p><strong>Fixes</strong></p>
+<ul>
+<li>Arrange: KNOB 4 on the THROW track read &quot;THROW P&quot; (cut off); it now reads PATTERN.</li>
+</ul>
+<p><strong>Your projects</strong>: projects, user presets and user kits from 0.5-beta on open and are converted; your four user kits become K1 to K4. Projects, presets and kits saved by 0.7 don&#x27;t open in 0.6.1 or older.</p>
+<p><strong>Install</strong> (Chrome or Edge, the FM-1 plugged in): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a> — or download <code>loom-0.7.fwsc</code> below.<br>
+<strong>Manual</strong>: <a href="https://charlesvestal.github.io/fm1-loom/manual/">https://charlesvestal.github.io/fm1-loom/manual/</a> · <strong>Your own samples</strong>: <a href="https://charlesvestal.github.io/fm1-loom/samples/">https://charlesvestal.github.io/fm1-loom/samples/</a></p>
+</details>
+<details id="v0.6.1">
+<summary><h2>0.6.1</h2> <time datetime="2026-10-22">October 22, 2026</time></summary>
+<p><strong>New</strong></p>
+<ul>
+<li>Chord entry on Steps: hold a step, tap SEQ to write its chord with the keys instead of toggling steps. Changes only the notes — length, tricks and locks stay. Let go of the step and keep playing — chord mode stays on until SEQ is tapped again. OCT+/OCT- change the keyboard&#x27;s octave while it&#x27;s on.</li>
+<li>A third theme, b/w: the original black background, white text and red accents, with the same eight track inks.</li>
+</ul>
+<p><strong>Fixes</strong></p>
+<ul>
+<li>A drum pad on the Engine page&#x27;s drumline stayed lit after one hit; it now fades out again.</li>
+<li>The footer&#x27;s first-boot hint no longer covers up a held step&#x27;s own footer, or chord mode&#x27;s.</li>
+<li>Arrange and Mix: a track&#x27;s mute key now lights off when muted, full for the selected track, and dimmer for the rest — it used to be backwards (muted tracks lit, everyone else dark), and Mix had no mute lighting at all.</li>
+<li>A melodic track&#x27;s filter-type list had a confusing entry named &quot;dynamic&quot; (it meant &quot;no filter&quot;) sitting out of order in the middle of the list; it&#x27;s renamed to &quot;off&quot; and moved to the end, after bp12.</li>
+</ul>
+<p><strong>Your projects</strong>: projects and user presets from 0.5-beta on open and are converted. Projects and presets saved by 0.6.1 don&#x27;t open in 0.6-beta or older.</p>
+<p><strong>Install</strong> (Chrome or Edge, the FM-1 plugged in): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a> — or download <code>loom-0.6.1.fwsc</code> below.<br>
+<strong>Manual</strong>: <a href="https://charlesvestal.github.io/fm1-loom/manual/">https://charlesvestal.github.io/fm1-loom/manual/</a> · <strong>Your own samples</strong>: <a href="https://charlesvestal.github.io/fm1-loom/samples/">https://charlesvestal.github.io/fm1-loom/samples/</a></p>
+</details>
+<details id="v0.6-beta">
+<summary><h2>0.6-beta</h2> <time datetime="2026-10-21">October 21, 2026</time></summary>
+<p><strong>Your projects</strong>: projects from 0.5-beta to 0.5.4-beta open and are converted. Projects saved by 0.6 don&#x27;t open in older versions.</p>
+<p><strong>Changes</strong> (things that work differently now)</p>
+<ul>
+<li>MIDI channels are fixed: T1-T8 listen on channels 1-8. A keyboard on channel 1 now always plays T1. Set it to channel 12-16 to play whichever track is selected.</li>
+<li>A track&#x27;s MIDI CHANNEL row is now MIDI OUT: on or off.</li>
+<li>Notes that come in over MIDI are no longer sent back out.</li>
+<li>SAVE with a step held no longer clears that step&#x27;s locks. Hold the step, press SEL, pick CLEAR LOCKS.</li>
+<li>Arrange&#x27;s KNOB 4 now picks the selected track&#x27;s pattern. The metronome is still on REC&#x27;s knobs.</li>
+<li>When a kit track drives the pump, only the melodic tracks duck; the drums keep their punch.</li>
+</ul>
+<p><strong>Scenes and song</strong></p>
+<ul>
+<li>32 scenes instead of 16. On Arrange and Song, OCT switches the white keys between scenes 1-16 and 17-32.</li>
+<li>Arrange shows a level meter beside each track. COND and THROW light when one of their steps plays.</li>
+<li>Every page&#x27;s header shows the scene playing.</li>
+<li>Mute single drum sounds in a scene: on Arrange, hold a kit track&#x27;s black key and tap white keys 1-11.</li>
+<li>Jump or loop bars: on the Bar page, hold SEQ and press black keys 1-4 (the pattern&#x27;s bars). One key jumps to that bar at the next bar line; two held loop that range; one tapped twice loops that bar. The loop is saved with the pattern.</li>
+<li>DOUBLE PATTERN (Steps&#x27; SEL list) doubles the pattern&#x27;s length and copies it, locks included, into the new half.</li>
+</ul>
+<p><strong>Sound</strong></p>
+<ul>
+<li>Shared LFO, on GLO&#x27;s new LFO page: one LFO that moves several tracks at once, synced from 16 bars to 1/16, or free. Targets: cutoff, resonance, pitch, pan, volume, sends or character. Black keys 1-8 pick the tracks. On a kit, white keys 1-11 pick one sound, 12 all of them.</li>
+<li>Sample engine: a Loop page with loop start and loop length. The loop point is crossfaded, so it doesn&#x27;t click.</li>
+<li>Strum builds each key&#x27;s chord in the conductor&#x27;s scale: in C major the white keys give C, Dm, Em, F, G, Am, Bdim. Hold several keys to set your own chord; it then moves along the scale (a C7 gives Dm7 on D, G7 on G).</li>
+<li>Kits: each sound on a step has its own velocity. Hold the step and turn KNOB 1.</li>
+<li>knit&#x27;s detune now detunes oscillator 2 too (up to 20 cents).</li>
+<li>Weave shows every bar (OCT) and has a new rule, &quot;pitch&quot;.</li>
+</ul>
+<p><strong>Editing</strong></p>
+<ul>
+<li>Copy and paste a bar, a step, or only its locks. Steps&#x27; SEL list has COPY BAR, PASTE BAR and PASTE LOCKS ONLY. A held step&#x27;s SEL list has COPY STEP and PASTE STEP.</li>
+<li>Hold SEL and turn a knob to erase that knob&#x27;s automation in the pattern (or only on the steps you hold).</li>
+<li>Mix: hold several black keys to solo several tracks.</li>
+<li>On Steps, hold SEQ: OCT moves the keys&#x27; octave and PRESETS changes the track&#x27;s sound, so you can try notes before writing them.</li>
+<li>LOOP THROWS (GLO&#x27;s SEL list): &quot;drift&quot; leaves the pattern where the loop throw ended instead of jumping back in time.</li>
+<li>The drawings on the sound pages (envelopes, filter, waveform, LFO, the faders on Mix) now move with automation and locks while the pattern plays.</li>
+<li>On Steps, steps with notes light their LEDs brighter than empty steps.</li>
+<li>HOME&#x27;s SEL list opens LOAD PROJECT and SAVE TO on the project you have open, marked &quot;(open)&quot;.</li>
+</ul>
+<p><strong>MIDI</strong></p>
+<ul>
+<li>Channels: T1-T8 on 1-8, FX I on 9, FX II on 10, the master and the scenes on 11, the selected track on 12-16.</li>
+<li>CC control of each track&#x27;s level, pan, sends, cutoff, resonance, attack, decay, release, glide and LFO amount; a kit&#x27;s sounds (mute, pan, level); FX I and II; the master (EQ, color, pump, level). The full table is in the manual. While recording, incoming CCs are written into the pattern&#x27;s automation.</li>
+<li>CC OUT (GLO&#x27;s SEL list, on by default): turning a mapped knob sends its CC, so a DAW can record your moves. CCs that came in, locks and automation aren&#x27;t sent.</li>
+<li>Scenes: Program Change 0-31 or notes 36-67 on channel 11 select scenes 1-32, timed like Arrange&#x27;s white keys. SCENES OUT (GLO&#x27;s SEL list, off by default) sends a Program Change when you change scenes.</li>
+<li>Notes out are on by default (Setup&#x27;s NOTES) in new projects and in projects from 0.5-beta. Each track has MIDI OUT on its EDIT pages&#x27; SEL list.</li>
+<li>A kit hit&#x27;s MIDI note now ends when the hit does.</li>
+<li>No stuck notes: a note played again while it&#x27;s still sounding gets its own note-off, and ALL NOTES OFF ends every note LOOM-8 sent.</li>
+</ul>
+<p><strong>Fixes</strong></p>
+<ul>
+<li>Clearing the scene that&#x27;s playing hands over to the nearest scene.</li>
+<li>Inserting or deleting song slots while the song plays keeps its place.</li>
+<li>CLEAR LOCKS can be undone and keeps a kit&#x27;s tunings.</li>
+<li>PASTE brings the locks with the steps, and refuses to paste a kit pattern onto a synth track or the reverse.</li>
+<li>A refused paste no longer writes the held step when you let go.</li>
+<li>A mono sample retriggered no longer clicks.</li>
+<li>Slices play to the note&#x27;s gate, however short.</li>
+<li>The curves drawn on the pages no longer show notches.</li>
+<li>The REC strip on the kit pages shows the steps written.</li>
+<li>SAVE with no slot saves to the slot SAVE TO shows.</li>
+<li>No empty Players page when the player is off.</li>
+<li>A repeated MIDI note is no longer cut short.</li>
+<li>A removed step comes back plain when you write it again.</li>
+</ul>
+<p><strong>Built on GitHub</strong>: this release was built and tested from its source on GitHub and signed with build provenance. BUILDING.md shows how to check it.</p>
+<p><strong>Install</strong> (Chrome or Edge, FM-1 plugged in): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a> — or download <code>loom-0.6-beta.fwsc</code> below. Your projects, presets and samples stay.<br>
+<strong>Manual</strong>: <a href="https://charlesvestal.github.io/fm1-loom/manual/">https://charlesvestal.github.io/fm1-loom/manual/</a> · <strong>Your own samples</strong>: <a href="https://charlesvestal.github.io/fm1-loom/samples/">https://charlesvestal.github.io/fm1-loom/samples/</a></p>
+</details>
+<details id="v0.5.4-beta">
+<summary><h2>0.5.4-beta</h2> <time datetime="2026-10-20">October 20, 2026</time></summary>
+<p><strong>Undo covers everything.</strong> HOME + REC undoes and HOME + PLAY redoes: a track&#x27;s sound (knobs, PRESETS, Randomize presets, scramble, reset), the master, the song, scenes and weave, and a record take, as well as pattern edits and step locks.</p>
+<p><strong>Playing and editing</strong></p>
+<ul>
+<li>Jump (HOME) goes past step 16 on longer patterns, to the downbeat of every bar.</li>
+<li>Hold a page&#x27;s own button (EDIT, ENV, FX, LFO, ARP) while the sequencer plays and a kit&#x27;s black keys play the hits instead of only picking the key to edit.</li>
+<li>Hold <strong>EDIT</strong> and turn <strong>ALGORITHM</strong> to change the track&#x27;s engine.</li>
+<li>ARP is shown as disabled on a kit.</li>
+</ul>
+<p><strong>Fixes</strong></p>
+<ul>
+<li>Steps recorded during the count-in now land on step 1.</li>
+<li>Early steps in live recording no longer play twice (the live trigger, then the step).</li>
+<li>Letting go of a loop throw (stutter on a slice track, for example) puts the pattern back at the right step, in sync with the other tracks.</li>
+<li>The filter resonance display no longer squares off at high resonance; the peak rounds into the top.</li>
+<li>The help cards for ARP, FX, ENV, EDIT and GLO fit the screen.</li>
+</ul>
+<p>Known: a pan throw reported as about 20 times too loud is not reproduced yet.</p>
+<p><strong>Install</strong> (Chrome or Edge, the FM-1 plugged in): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a> — or download <code>loom-0.5.4-beta.fwsc</code> below. Your projects, presets and samples stay as they are.<br>
+<strong>Manual</strong>: <a href="https://charlesvestal.github.io/fm1-loom/manual/">https://charlesvestal.github.io/fm1-loom/manual/</a> · <strong>Your own samples</strong>: <a href="https://charlesvestal.github.io/fm1-loom/samples/">https://charlesvestal.github.io/fm1-loom/samples/</a></p>
+</details>
+<details id="v0.5.3-beta">
+<summary><h2>0.5.3-beta</h2> <time datetime="2026-10-19">October 19, 2026</time></summary>
+<p>Punch in knob motion: while it plays, on a sound page (Engine, Envelope, Filter, Character, Sends, LFO ...), hold <strong>REC</strong> and turn a knob. It is written onto the steps while you hold REC, as the keys punch in notes; let go and it plays back. The footer says &quot;KNOBS record motion · KEYS record notes&quot;. The record settings (click, count-in, quantise, mode) are still on REC held while stopped, and on Steps and Bar. The Sends page now records motion too.</p>
+<p><strong>Install</strong> (Chrome or Edge, the FM-1 plugged in): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a> — or download <code>loom-0.5.3-beta.fwsc</code> below. Your projects, presets and samples stay as they are.<br>
+<strong>Manual</strong>: <a href="https://charlesvestal.github.io/fm1-loom/manual/">https://charlesvestal.github.io/fm1-loom/manual/</a> · <strong>Your own samples</strong>: <a href="https://charlesvestal.github.io/fm1-loom/samples/">https://charlesvestal.github.io/fm1-loom/samples/</a></p>
+</details>
+<details id="v0.5.2-beta">
+<summary><h2>0.5.2-beta</h2> <time datetime="2026-10-19">October 19, 2026</time></summary>
+<p>A new kit is drier: only the clap and the fm key send to the reverb. The snare, toms, conga and string start dry (the kick and hats always did). Kits in projects you already have keep their sends as they are; send any key to the effects on <strong>FX</strong>, Sends.</p>
+<p><strong>Install</strong> (Chrome or Edge, the FM-1 plugged in): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a> — or download <code>loom-0.5.2-beta.fwsc</code> below. Your projects, presets and samples stay as they are.<br>
+<strong>Manual</strong>: <a href="https://charlesvestal.github.io/fm1-loom/manual/">https://charlesvestal.github.io/fm1-loom/manual/</a> · <strong>Your own samples</strong>: <a href="https://charlesvestal.github.io/fm1-loom/samples/">https://charlesvestal.github.io/fm1-loom/samples/</a></p>
+</details>
+<details id="v0.5.1-beta">
+<summary><h2>0.5.1-beta</h2> <time datetime="2026-10-19">October 19, 2026</time></summary>
+<p>A fix release: no text is cut off on the FM-1&#x27;s screen any more.</p>
+<ul>
+<li>The strum player&#x27;s description ran off the screen; now it fits.</li>
+<li>Messages in the header kept losing their ends (&quot;STEP RECORD keys write steps&quot;, &quot;NO EFFECT YET play a key on EDIT&quot;, &quot;NEW PROJECT no free slot: SAVE TO&quot; and others): a long one now steps down to a smaller font instead.</li>
+<li>The tricks on the knob strip: &quot;ramp down&quot; and the skips take two lines instead of being cut. The portamento trick is now called <strong>glide</strong>.</li>
+<li>Shorter lines for the throws page, an empty song, a track with no steps, and the conga&#x27;s pad.</li>
+</ul>
+<p><strong>Install</strong> (Chrome or Edge, the FM-1 plugged in): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a> — or download <code>loom-0.5.1-beta.fwsc</code> below. Your projects, presets and samples stay as they are.<br>
+<strong>Manual</strong>: <a href="https://charlesvestal.github.io/fm1-loom/manual/">https://charlesvestal.github.io/fm1-loom/manual/</a> · <strong>Your own samples</strong>: <a href="https://charlesvestal.github.io/fm1-loom/samples/">https://charlesvestal.github.io/fm1-loom/samples/</a></p>
+</details>
+<details id="v0.5-beta">
+<summary><h2>0.5-beta</h2> <time datetime="2026-10-19">October 19, 2026</time></summary>
+<p>LOOM-8&#x27;s first public release, a beta: a pocket groovebox for the M-VAVE FM-1, inspired by the OP-XY&#x27;s way of working.</p>
+<p><strong>Install</strong> (Chrome or Edge, the FM-1 plugged in): <a href="https://charlesvestal.github.io/fm1-loom/install/">https://charlesvestal.github.io/fm1-loom/install/</a> — or download <code>loom-0.5-beta.fwsc</code> below. The installer can always put M-VAVE&#x27;s firmware back.<br>
+<strong>Try it in your browser first</strong>: <a href="https://charlesvestal.github.io/fm1-loom/emu/">https://charlesvestal.github.io/fm1-loom/emu/</a><br>
+<strong>Manual</strong>: <a href="https://charlesvestal.github.io/fm1-loom/manual/">https://charlesvestal.github.io/fm1-loom/manual/</a><br>
+<strong>Your own samples</strong>: <a href="https://charlesvestal.github.io/fm1-loom/samples/">https://charlesvestal.github.io/fm1-loom/samples/</a></p>
+<h3>What&#x27;s in it</h3>
+<ul>
+<li><strong>Eight tracks, nine engines</strong>: knit (subtractive, with a supersaw unison), rayon (two-operator FM), jacquard (wavetables), bellows (organ), cane (physical models: pluck, bow, reed, flute, bell, drum) and voile (voices: vosim, vowel, choir, whisper), both from Mutable Instruments&#x27; Braids; a sample player, a break slicer and an eleven-key drum kit (kick, snare, hats, clap, toms, conga, shaker, string, fm, or any sample).</li>
+<li><strong>85 factory presets</strong>, plus 16 slots of your own. Real samples built in: 909 drums, four breaks, piano, pizzicato bass, strings, brass, flute and an orchestra hit; put up to 32 of your own on it from the samples page in the browser: add, replace, rename, reorder and remove them, the ones already there kept as they are.</li>
+<li><strong>A 64-step sequencer</strong>: chords on a step, fourteen step tricks (multiply, ramps, random, portamento, bend, jump, skips...), chances and A:B cycles, parameter locks on any knob, nudge, live and step recording, motion recording. The Bar page writes steps as well as Steps does.</li>
+<li><strong>Kits</strong>: each key its own envelope, filter, drive, pan, play mode and sends; the kit&#x27;s own bus filter (low cut, compressor, drive, hi cut) and a character stage on the whole kit.</li>
+<li><strong>Shaping every track</strong>: two envelopes, a filter (lp24, ladder, lp12, hp, bp), a character stage (drive, fold, crush, ring, tilt, tape, sampler) and an LFO (wave, wobble, drift, pump).</li>
+<li><strong>Players</strong>: arp (with styles, glide and stereo), strum and hold.</li>
+<li><strong>Weave</strong>: cross two patterns into a third, bar by bar, step by step, or one&#x27;s rhythm with the other&#x27;s notes.</li>
+<li><strong>The conductor</strong>: a track that moves the song through a progression, or follows one of your tracks&#x27; notes.</li>
+<li><strong>Throws</strong>: twelve momentary effects on the keys (stutter, repeat, echo, build, jumble, warble, chop, ring...), on the drums, the melodic tracks or one track.</li>
+<li><strong>Two send effects</strong>: chorus, delay, lofi, phaser or reverb (eleven modes, among them the PlayStation&#x27;s own).</li>
+<li><strong>Mix and master</strong>: per-track meters, mute and solo, a master EQ, master colour (tape, sampler...), compressor and a pump on the kick.</li>
+<li><strong>Sixteen scenes and a song</strong>; three project slots; backup and restore from the site.</li>
+<li><strong>USB</strong>: class-compliant MIDI in and out (clock and notes), and the FM-1 recordable as a USB audio input.</li>
+<li><strong>Screen reader support</strong> through fm1-reader.</li>
+<li>Runs on both of the FM-1&#x27;s cores.</li>
+</ul>
+<p>Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments). GPL-3.0-only; see LICENSING.md for every source and sample. Not affiliated with teenage engineering.</p>
+</details>
+</div>
+</main>
+<script>
+// a link to one version (changes/#v0.42) opens it
+const show = () => { const d = document.getElementById(location.hash.slice(1)); if (d && d.tagName === "DETAILS") { d.open = true; d.scrollIntoView(); } };
+addEventListener("hashchange", show); show();
+</script>
+</body>
+</html>
