@@ -22,13 +22,14 @@
 extern const char *const *const NAMES_OWN[];             /* synth.c: its tables made in RAM */
 
 #if __has_include("names_at.h")                       /* the app's builds: tools/gen_cards.py ran */
-typedef uint16_t name_t, names_t;                     /* a text's place in the pool, a table's (nm_at() alone reads it) */
+typedef int16_t name_t;                               /* a text's place in the pool; signed, as the CPU loads 16 bits in */
+typedef uint16_t names_t;                             /* one short instruction. A table's place (nm_at() alone reads it) */
 #ifdef PLAT_WEB                                       /* a packed text's address is its place in the pool: no memory of */
 #define TXT_BASE (1u << 31)                           /* the FM-1's or a computer's is there, but the browser's is */
 #else
 #define TXT_BASE 0u
 #endif
-#define TXT_AT(at) ((const char *)(uintptr_t)(TXT_BASE + (at)))
+#define TXT_AT(at) ((const char *)((uintptr_t)TXT_BASE + (uintptr_t)(intptr_t)(int16_t)(at)))
 #include "names_at.h"
 #define NM(id) NM_##id
 #define NM_IS_NONE(n) ((n) == NM_NONE)

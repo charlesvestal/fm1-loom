@@ -78,7 +78,10 @@ static __attribute__((noinline)) char *bpe_cat(char *dst, uint16_t off)
     return bpe_cat_n(dst, off, TXT_MAX);
 }
 /* the names (names.h) */
-static int txt_packed(const char *s) { return (uintptr_t)s - TXT_BASE - 1u < 65535u; }   /* (not NULL, nor a plain text) */
+static int txt_packed(const char *s)                 /* (not NULL, nor a plain text) */
+{
+    return s && (uintptr_t)s - TXT_BASE + 32768u < 65536u;
+}
 const char *txt(const char *s, char *b)
 {
     if (!txt_packed(s))
