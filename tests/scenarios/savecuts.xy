@@ -1,0 +1,168 @@
+# saves cut off by the power: the project is always its last whole save, or the one cut off if it was whole. The patterns pack
+# badly (patnoise), so a save writes several parts; every place in two saves in a row is cut (2026-12-26: the second
+# cut lost the patterns)
+wait 300
+master 0
+patnoise 41
+projsave 1 cuts
+expect saveparts 4
+patnoise 41
+projsave 1 cuts
+patnoise 42
+storecut 1
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 43
+storecut 1
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 41
+projsave 1 cuts
+patnoise 42
+storecut 1
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 43
+storecut 2
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 41
+projsave 1 cuts
+patnoise 42
+storecut 1
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 43
+storecut 3
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 41
+projsave 1 cuts
+patnoise 42
+storecut 2
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 43
+storecut 1
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 41
+projsave 1 cuts
+patnoise 42
+storecut 2
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 43
+storecut 2
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 41
+projsave 1 cuts
+patnoise 42
+storecut 2
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 43
+storecut 3
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 41
+projsave 1 cuts
+patnoise 42
+storecut 3
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 43
+storecut 1
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 41
+projsave 1 cuts
+patnoise 42
+storecut 3
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 43
+storecut 2
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 41
+projsave 1 cuts
+patnoise 42
+storecut 3
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 43
+storecut 3
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+# a write that fails with the power on: the parts written are taken back, the next save cut off loses nothing either
+patnoise 44
+storecut 2 fail
+projsave 1
+patnoise 45
+storecut 2
+projsave 1
+storecut -1
+reboot
+wait 200
+expect note 4 1 1 41
+patnoise 46
+projsave 1
+reboot
+wait 200
+expect note 4 1 1 46

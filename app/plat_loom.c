@@ -39,6 +39,7 @@ int plat_last_crash(uint32_t v[5])                   /* fm1_crash (.noinit): a w
 /* the copy before the current one (storage.c keeps it while it can: the pool's next older): a stream torn across
  * objects falls back to the save before (project.c load_stream). fm1-base's storage.c, in the same unit */
 int plat_store_load_prev(uint32_t obj, void *dst, uint32_t max) { return flash_ok ? st_load_prev(obj, dst, max) : -1; }
+int plat_store_revert(uint32_t obj) { return flash_ok ? st_revert(obj) : -9; }
 int loom_store_save(uint32_t obj, const void *src, uint32_t len) { return plat_store_save(obj, src, len); }
 
 /* boot (app_init): the profiler's clock, the supplies */

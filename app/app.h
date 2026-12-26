@@ -251,6 +251,7 @@ void app_host_ms(void);
 uint32_t plat_cpu_peak_pct(void);       /* the render's peak load since the last call, % */
 uint32_t plat_cycles(void);             /* a cycle counter for the profiler (ISR) */
 int plat_store_load_prev(uint32_t obj, void *dst, uint32_t max);   /* the copy before the current one (a torn stream) */
+int plat_store_revert(uint32_t obj);    /* the current copy taken away, the one before it current again (none: nothing) */
 int loom_store_save(uint32_t obj, const void *src, uint32_t len);  /* plat_store_save, the host keeping the copy before */
 int plat_vdc14_mv(void);                /* VDC14 as set at start, mV (the Status page) */
 int plat_sysvdd_mv(void);
