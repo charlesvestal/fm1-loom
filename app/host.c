@@ -594,6 +594,8 @@ int app_expect(const char *what, int *got)
         *got = what[6] ? 0 : (int)((lfo_scroll - was) * 10.0f + 0.5f);
         was = lfo_scroll;
     }
+    else if (!strncmp(what, "mixbar", 6))           /* mixbarT: track T's meter on the Mix page, its height in pixels */
+        *got = (int)mix_y(mix_db[(atoi(what + 6) - 1) & 7]);
     else if (!strcmp(what, "sounding")) {           /* the selected track's lowest note on, as MIDI out has it (0: none) */
         const int trk = sel_trk();
         *got = 0;

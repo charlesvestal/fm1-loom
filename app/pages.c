@@ -8921,9 +8921,11 @@ static int lev_now(int t)                             /* a track's level now (a 
     const int p = is_fx(t) ? TP_CMIX : TP_LEVEL, lv = engine_live(t, p);
     return lv >= 0 ? lv : proj.trk[t].par[p];
 }
+static float mix_db[NALLTRK];                        /* the meters now, dB */
 static void draw_mix(void)
 {
-    static float m_db[NALLTRK], m_hold[NALLTRK];
+    static float m_hold[NALLTRK];
+    float *const m_db = mix_db;
     static uint32_t m_hold_ms[NALLTRK], m_last;
     static const char *const SHORT_NM[NALLTRK] = {"1", "2", "3", "4", "5", "6", "7", "8", "CO", "TH", "F1", "F2", "WV"};
     static const int8_t COL[NALLTRK] = {0, 1, 2, 3, 4, 5, 6, 7, -1, -1, 8, 9, -1};   /* the strips' places (the conductor and the
@@ -8936,8 +8938,9 @@ static void draw_mix(void)
     m_last = now;
     for (int t = 0; t < NALLTRK; t++) {          /* the engine's loudest since the last look, then the fall */
         float db = lin_db((float)ui_peak[t] * (1.0f / 16383.5f));   /* (meters_take's) */
-        if (t < NTRK && ui_ghost[t] && lev_now(t))   /* a muted track's steps: a meter in grey all the same (at its
-                                                      * fader, less for a softer step), an empty track's none */
+        if (t < NTRK && (seq.mute >> t & 1u) && ui_ghost[t] && lev_now(t))   /* a muted track's steps: a meter in grey
+                                                      * all the same (at its fader, less for a softer step), an empty
+                                                      * track's none, nor a kit's sound muted alone (#142) */
             db = fm_maxf(db, lin_db(tp_level_gain(lev_now(t)) * (float)ui_ghost[t] * (1.0f / 127.0f)) - 6.0f);
         if (dt > 250u)                           /* (back on the page: what piled up meanwhile is old) */
             m_db[t] = m_hold[t] = MIX_DB_LO - 1.0f;

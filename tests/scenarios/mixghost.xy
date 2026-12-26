@@ -1,0 +1,44 @@
+# Mix's meters and the scene's mutes: a muted track's steps show (in grey), a kit's sound muted alone shows nothing: it
+# looked as if it sounded (#142: "a peak in the mixer, no tone")
+wait 300
+expect trk 1
+step 1 1 1 1 100
+step 1 1 5 1 100
+step 1 1 9 1 100
+step 1 1 13 1 100
+tap GLO
+expect page Mix
+tap PLAY
+wait 1560
+expect mixbar1 >20
+tap PLAY
+wait 3000
+# the kick alone muted, on Arrange: hold the kit's black key, white key 1
+tap HOME
+wait 200
+key b0 down
+tapkey w0
+key b0 up
+wait 100
+expect mute 0
+tap GLO
+wait 200
+wav muted.wav
+tap PLAY
+wait 1560
+shot mixghost_sound.png
+expect mixbar1 0
+tap PLAY
+wavstop
+wait 3000
+# the track muted: its steps in grey
+tap HOME
+wait 200
+tapkey b0
+wait 100
+expect mute 1
+tap GLO
+tap PLAY
+wait 1560
+expect mixbar1 >20
+shot mixghost_track.png
