@@ -4597,7 +4597,8 @@ float synth_duck_now(const synth_t *s, int trk)
 void synth_midi_lfo(const synth_t *s, int trk, synth_mlfo_t *o)
 {
     const trk_t *t = &s->t[trk];
-    const int k = s->nck - 1;                    /* (the block's last chunk) */
+    const int k = s->nck ? s->nck - 1 : 0;       /* (the block's last chunk; none yet before the first block: the start
+                                                  * values, no offset and a gain of 1) */
     o->type = (int16_t)P(s, trk, TP_LTYPE);
     o->dest = t->ldest;
     o->off = t->loff[k];

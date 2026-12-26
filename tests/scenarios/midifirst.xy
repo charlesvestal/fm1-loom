@@ -1,0 +1,19 @@
+# a MIDI track with the pump on its LFO, after a power-on and before PLAY: no CC 7 at 0 (its LFO is read before the
+# synth's first block has made any value: the gain is 1 then)
+wait 300
+projnew
+knob 3 engine midi
+param 3 volume 100
+param 3 ltype 4
+param 3 lspeed 0
+param 3 lamt 127
+param 3 ldest 54
+wait 300
+projsave 1
+wait 1000
+out
+power
+wait 400
+expect par3.engine 9
+expect par3.ltype 4
+expect_no_out USB B2 07 00
