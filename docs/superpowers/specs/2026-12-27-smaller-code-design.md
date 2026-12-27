@@ -1,18 +1,19 @@
 # Smaller code and data from the same source (2026-12-27)
 
 What is left of the image after the texts and the letters (`2026-12-26-text-packing-design.md`) is code and tables. These
-steps make it 23.2 KB smaller on Standard and 28.5 KB on SD Card (45.7 KB and 51.0 KB with the packed texts and fonts),
-and free 2.1 KB of SRAM. The first wave (checkpoint 7) does not need the packed texts; the second and third waves
-(checkpoints 8 and 9) build on both where they touch packed text offsets and preset/kit names, while the compiler passes,
-struct layouts, tables, cold `o2/` annotations, and UI/DSP helpers stand on their own. The code gives the same results:
-the same pixels, speech and sound to the bit.
+steps make it 23.2 KB smaller on Standard and 28.7 KB on SD Card (45.7 KB and 51.2 KB with the packed texts and fonts).
+The SRAM they free, 5.9 KB, went to running more of the sound from RAM (Speed, below): the sound takes less time than on
+`main`, and the free SRAM is 0.2 KB more than there. The first wave (checkpoint 7) and the faster sound (checkpoint 10) do
+not need the packed texts; the second and third waves (checkpoints 8 and 9) build on both where they touch packed text
+offsets and preset/kit names, while the compiler passes, struct layouts, tables, cold `o2/` annotations, and UI/DSP
+helpers stand on their own. The code gives the same results: the same pixels, speech and sound to the bit.
 
 | Step | Standard | SD Card | Where |
 | --- | ---: | ---: | --- |
 | Main-loop functions kept apart from their callers | 3,148 B | 3,448 B | `NOINLINE`, `tools/size_fns.py` |
 | Cold functions of the sound and the sequencer inlined into each other | 1,304 B | 1,320 B | `main()`, `tools/size_fns.py` |
 | KNIT: its outer loop once for mono and stereo | 800 B | 800 B | `knit_run()`, `app/dsp/synth.c` |
-| LLVM's own settings | 6,660 B | 9,212 B | `llvm`, `build.sh` |
+| LLVM's own settings | 5,512 B | 8,200 B | `llvm`, `build.sh` |
 | The functions kept apart, found again under these settings | 964 B | 644 B | `NOINLINE` |
 | Hot scalars first in `ui`, `seq_t`, `cfb`; UI statics folded into `ui` in `.cache_ram` | 3,100 B | 3,264 B | `app/pages.c`, `app/ui.c`, `app/seq/seq.h` |
 | Link-time offset aliases for large RAM globals | 1,252 B | 1,280 B | `alias_offsets()`, `tools/size_fns.py` |
@@ -32,14 +33,16 @@ the same pixels, speech and sound to the bit.
 | Repeated `sel_trk()` hoisted in `action_run`, `list_change_do`, `list_sel`, and `input` | 88 B | 116 B | `app/ui.c` |
 | `NOINLINE` refresh (+21 cold functions, -6 stale, excluding `always_inline` and hot seq helpers) | ~408 B | ~788 B | `tools/size_fns.py` |
 | Audit hardening (`fwcap_w()` width clamp, `FT_XS_LS` Large Type wrap font, `WHR` `h >= 128` guard) | -104 B | -96 B | `app/pages.c` |
-| **All (rebased onto `main` `66297831`)** | **23,200 B** | **28,508 B** | |
+| A voice's outputs and the organ in fewer passes | 408 B | 328 B | `out_voice()`, `organ_pair()`, `app/dsp/synth.c` |
+| What runs from RAM chosen again; the code for `synth_note_on` there gone | 748 B | 864 B | `tools/ram_far.py`, `tools/size_fns.py` |
+| **All (rebased onto `main` `66297831`)** | **23,200 B** | **28,696 B** | |
 
 *(Per-step figures above were measured incrementally pre-rebase on `8abaf54`; final totals below are measured after
 rebasing onto `upstream/main` `66297831`, where `main` itself is `582,116 B` Standard / `670,720 B` SD Card.)*
 
 Image, free SRAM and `.cache_ram` app free with all of it (vs `main` `66297831`):
-- **Standard (`--release 0.44`):** 536,392 B (`-45,724 B` / `-7.85%`), 6,056 B free SRAM (`+2,080 B`), 1,672 B `.cache_ram` app free (`-432 B`).
-- **SD Card (`--card --release 0.44`):** 619,728 B (`-50,992 B` / `-7.60%`), 5,360 B free SRAM (`+2,096 B`), 1,668 B `.cache_ram` app free (`-432 B`).
+- **Standard (`--release 0.44`):** 536,392 B (`-45,724 B` / `-7.85%`), 4,168 B free SRAM (`+192 B`), 532 B `.cache_ram` app free (`-1,572 B`).
+- **SD Card (`--card --release 0.44`):** 619,540 B (`-51,180 B` / `-7.63%`), 3,504 B free SRAM (`+240 B`), 528 B `.cache_ram` app free (`-1,572 B`).
 
 ## LLVM's settings
 
@@ -53,7 +56,7 @@ two lists:
   faster. That is the pages, the stores and the drivers, but also the sound's way out (`out_conv`, `copyf`) and the
   Bluetooth encoder, whose loops are 1 to 14 instructions longer. The other four (`split-spill-mode=size`,
   `aggressive-machine-cse`, `two-entry-phi-node-folding-threshold=2`, `optsize-jump-table-density=80`) were for every unit
-  up to checkpoint 9. In the sound they saved 1.2 KB and cost 0.4 points of load on an FM-1 (mean of the three densest
+  up to checkpoint 9. In the sound they saved 1.1 KB and cost 0.4 points of load on an FM-1 (mean of the three densest
   songs), so the sound no longer has them.
 
 `fm1-base` needs no change: its `FM1B_OPEN_CFLAGS` and `FM1B_OPEN_UNITY_CFLAGS` take them.
@@ -144,6 +147,32 @@ either; around them were two copies of the same code, run once a block. It is on
 two functions (`knit_osc_set_m`, `knit_osc_set_s`), as the others' were. `tests/host/dsp_hash.sh`: 1,603 cases, the same
 to the bit.
 
+## Speed
+
+Checkpoint 9 took 0.4 to 1.2 points more of a block's time than `main` in the densest songs. Where the time goes was looked
+up on an FM-1: the program counters of both cores, 10,000 times a second, and the cycles each function waits for code and
+for data (`tools/perf/cpu_lab/` on the fork's branch `chore/silent-hardware-tests`). Most of the first core's waiting is for
+code: the two cores share a 32 KB cache over the flash, and a line that is not in it takes 1.7 us.
+
+Each row has the ones above it too. Points of a block's time, less `main`'s, on an FM-1:
+
+| | `stress` | `stress_lace` | Free SRAM, Standard |
+| --- | ---: | ---: | ---: |
+| Checkpoint 9 | +1.2 | +0.4 | 6,056 B |
+| Four of LLVM's settings no longer in the sound | +0.5 | +0.3 | |
+| A voice's outputs in fewer passes: amplitude, pan and one send in a loop, not three or four | -0.5 | -0.1 | 6,920 B |
+| From RAM, what every voice runs each block: `voice_samples`, `voice_render`, `synth_render_on`, `bus_out` | -3.9 | -1.8 | 8,904 B |
+| `voice_chunk` too, without what only some engines need (`voice_pages`, apart now) | **-6.9** | **-3.4** | 4,168 B |
+
+- **What left the RAM for them:** `synth_note_on` (4.3 KB) and 14 functions that never came up in the samples. With
+  `synth_note_on` in the flash a block where notes start could take longer, which is why it had been put in RAM; the worst
+  blocks were looked at for that and are shorter than `main`'s (below).
+- **Where the RAM came from:** what the steps above freed, and three scratch tables of the pages and lists, which only the
+  main loop uses, in `.cache_ram` (1,140 B).
+- **The loops of `out_voice()` and the organ** do the same operations in the same order, so every sample is the same.
+- **More would gain, with no RAM left for it:** `flt_channel`, `out_voice`, `tap_voice` and `low_cut` from RAM took another
+  0.2 to 1.1 points off in a trial, for 2.5 KB.
+
 ## Tried, not worth it
 
 - **Whole-program optimization** (ThinLTO): 3.2 KB of code alone, 1.5 to 2 KB on top of the settings. It needs a change
@@ -190,42 +219,40 @@ to the bit.
 
 ## How it was checked
 
-The simulator does not see most of this: the settings, `alias_offsets()` and `NOINLINE` work on the FM-1's code alone.
-Rebased onto `upstream/main` (`66297831`), Checkpoint 9 (`pack-names-9-cold-code`) passed every host, simulator,
-Bluetooth, and independent audit check, with an **intermediate FM-1 CPU item queued for a dedicated optimization pass**:
+The simulator does not see most of this: the settings, `alias_offsets()`, `NOINLINE` and the RAM placement work on the
+FM-1's code alone. All of the following is on the final code, against `main` (`66297831`).
 
-- **Host & simulator parity (vs `main` `66297831`, all passing on final commit `f0ac2d91`):**
-  - `compare_trees.sh` (full run pre-audit-fix + `--quick` post-fix): 455/456 screens identical (`res/jacquard_missing.png`
-    is the intentional checkpoint 4 missing-resource-region font fallback), 11,440 screen-reader lines and 267 words
-    identical, `.noinit` 11/11 identical on both Standard and SD Card, `tests/run_tests.sh` passes (263/263 results,
-    including the two new upstream `66297831` tests), and `tests/card/run.sh` matches `main` identically (580 ok / 4 not,
-    same macOS `._` `bg.xy` test noise).
-  - `tests/host/dsp_hash.sh`: 1,603/1,603 bit-exact; `synth_test.sh`: all passed; `slew_test.sh`: 0 over limit;
-    `sfz_test.sh`: `sfz: ok`; `base/tests/boot_pack_test.sh`: passed.
-  - Zero new compiler warnings (exact same 3 Standard / 5 SD Card pre-existing warnings as `main`).
-- **Independent code/IR audits:**
-  - Checkpoint 8 audit caught `page_footer_str()` signed `int` `-1` cliff, `alias_offsets()` IR type bounds, and Huffman
-    guards (all fixed).
-  - Checkpoint 9 audit (`5d9a755b..6789a0c7`) caught a Large Type wrap font bug in `draw_steps_as`/`draw_euclid` (fixed
-    via `FT_XS_LS` in `ui_font()`), a latent `WHR(w, h >= 128, 0)` sign-extension cliff (guarded), and a dynamic negative
-    width overflow in `FWCAP` (clamped via `fwcap_w()`).
-- **Bluetooth (final `--release 0.44` build `f0ac2d91` on real FM-1, silent):** `BT: starting (own stack)`, advertises
-  `FM-1 01A1`, computer connects for MIDI (`MIDI on x2`), Classic audio scan lists `LG SH2(DB)`,
-  `cache ram ways 6 st 1 free 0x688 bad 0`, `late 0`, `BT irqs off max us 2`, zero crashes. **Not tried: sound to
-  headphones, pairing.**
-- **Real FM-1 CPU status (intermediate — dedicated CPU pass next to beat `main`):**
-  - Checkpoint 8 (`61c65d2f`) passed `--tier deep` against `main` (`8abaf54`): **+0.26% mean** across 8 songs (+0.69%
-    max on `stress`), **+0.26% mean** across 13 engines, worst block **+1.4% max**, 6/6 live LCD match, `main` stack
-    `+120 B`, 0 glitches/drops/crashes.
-  - Checkpoint 9 (`6789a0c7`) `--tier deep` passed 7/8 songs, beat `main` on the 13-engine sweep (**-0.04% mean**,
-    `cane -0.83%`, `slice -0.58%`, `lace -0.35%`, `tartan -0.24%`), matched **6/6 live LCD screens**, improved `main`
-    stack `+104 B`, and had 0 glitches/drops/crashes, **but `stress` regressed +1.75% (+3.8% worst block)**.
-  - Reverting per-block/`RAM_FAR` `COLD` additions and `clamp_note`/`scale_mask` `NOINLINE` (`f0ac2d91`) restored every
-    hot DSP function (`voice_chunk`, `knit_run`, `render_voice`, `vo_run`, `dl_full`, `d909_render`, `flt_channel`, etc.)
-    to 100% identical machine instructions vs Checkpoint 8 and passed worst-block (`+2.4%` max) on `--tier quick`, with
-    `stress` at `84.10%` (`+1.27%`) and `stress_new` at `81.60%` (`+1.12%`). Symbol/disassembly diffs prove the
-    remaining gap over `main` is from (a) the 4 non-outliner `-mllvm` flags (`split-spill-mode=size`,
-    `aggressive-machine-cse=true`, etc.) still applied to `o2/` DSP units in `build.sh`, and (b) XIP 32 KB 4-way icache
-    set collisions. The next pass will move those flags to unity and promote ultra-hot universal DSP loops (`flt_channel`,
-    `out_voice`, `voice_samples`, etc.) into `RAM_FAR` (and/or group hot XIP code via `--symbol-ordering-file`) to make
-    the branch **faster than `main`** while keeping both the flash and SRAM gains.
+- **On a computer:**
+  - `compare_trees.sh`, the full run: 455 of 456 screens the same (`res/jacquard_missing.png` is the intended one: big
+    letters while the resource region is missing), 11,440 screen-reader lines and 267 words the same, `.noinit` the same in
+    all 11 places on both builds, `tests/run_tests.sh` passes, `tests/card/run.sh` gives `main`'s results.
+  - `dsp_hash.sh`: 1,603 of 1,603 the same to the bit. 10 songs through the whole engine, two of them under load, are too.
+  - `synth_test.sh`, `slew_test.sh`, `sfz_test.sh`, `boot_pack_test.sh` (both builds) pass.
+- **On an FM-1, silent** (`verify_hw.py --tier deep`): no dropout, no crash, no repeated, missing or held block; 6 of 6
+  screens the same to the pixel; every page, list and help card opened. Never used of the main stack: 9,796 B (+104 B), of
+  the interrupts' 5,664 B (-32 B), of the second core's 2,072 B (-4 B).
+
+| Load, % of a block's time | `main` | Now | | Worst block, `main` | Now |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `stress` | 82.9 | 76.2 | **-6.8** | 110.7 | 105.1 |
+| `stress_new` | 80.6 | 84.2 | +3.6, see below | 111.4 | 107.9 |
+| `stress_lace` | 43.0 | 39.6 | **-3.5** | 62.1 | 62.8 |
+| `techno` | 47.6 | 43.9 | **-3.8** | 80.2 | 72.3 |
+| `ambient` | 44.2 | 40.0 | **-4.2** | 65.8 | 60.0 |
+| `weave_demo` | 22.2 | 20.0 | **-2.3** | 37.9 | 36.0 |
+| `weave_live` | 24.2 | 21.6 | **-2.6** | 46.0 | 41.8 |
+| `dense_v035` | 55.6 | 51.3 | **-4.4** | 73.8 | 71.7 |
+| Mean of the 13 engines (-3.7 to +0.1) | 27.1 | 24.6 | **-2.4** | | |
+
+- **`stress_new` is not the same work on both.** `main` runs late in its first bar, and the overload guard
+  (`app/engine.c`) then cuts the voices from 16 to 8 and gives them back two a second. So `main` drops held chords of
+  tracks 3 and 6 for most of the song. This build stays under the guard's limits and plays all of it: its recording is
+  1.5 dB louder. The simulator, with `main`'s code and the guard forced once in bar 1, gives `main`'s recording track by
+  track. With the three load guards off in both builds, for the same work: 91.2 % on `main` and 84.6 % on this
+  (**-6.6**), at the same loudness; `stress` -7.0, `stress_lace` -3.6.
+- **Bluetooth, the final release image, silent:** the radio starts, a computer connects for MIDI, both scans run and the
+  one for audio finds the devices nearby; nothing late, no crash. Not tried: sound to headphones, pairing.
+- **Independent reviews of the code, the IR and the ELF**, one for each checkpoint from 7 on. The one of checkpoint 8 found
+  that `page_footer_str()`'s -1 could be a real text; the one of checkpoint 9 a help text in large type drawn in the small
+  letters (`FT_XS_LS`), and two widths that could turn negative (`WHR`, `fwcap_w()`). All are corrected. The one of the
+  faster sound compared `out_voice()` and the organ with what they replace on 12,000 random songs: the same to the bit.
