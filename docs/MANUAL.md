@@ -208,7 +208,8 @@ Turn **SELECT** while you hold the step for NUDGE, which plays it up to half a s
 
 You can do more while you hold a step:
 
-- Press a later white key to stretch the note to that step. A line under the cells shows how far it reaches.
+- Tap a later white key to stretch the note to that step. A line under the cells shows how far it reaches. Hold the
+  later key for 700 ms or longer to release both steps without changing their length.
 - Press **OCT−** or **OCT+** to move the step left or right.
 - Press a black key on a drum track to add another sound, or take it off.
 - Tap **SEQ** to replace its notes. Play the new chord, then tap **SEQ** again.

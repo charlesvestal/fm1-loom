@@ -2779,8 +2779,7 @@ static void key_down(int k)
             }
             smv.keys = 0;
             if (ui.held) {                       /* another step: held with the others (an edit now is on them
-                                                  * all). The one held alone, a later key let go with nothing
-                                                  * edited meanwhile was its length instead (key_up): len_key */
+                                                  * all). A quick tap on a later key can set the first's length. */
                 int alone = !(ui.held & (ui.held - 1u));
                 ui.len_key = (uint8_t)(alone && !ui.len_key && w > ui.held_first ? w + 1 : 0);
                 if (ui.len_key)
@@ -2937,7 +2936,6 @@ static int key_plays(int k, int *tr, int *nt)
     *nt = is_drum(trk) ? key_sound(k) : key_note(k);
     return 1;
 }
-#define STEP_TAP_MS 700u                         /* a step's key let go sooner: a tap (toggles the step) */
 static void step_keys_up(uint16_t steps)
 {
     ui.held &= (uint16_t)~steps;
@@ -3020,9 +3018,8 @@ static void key_up(int k)
             }
             break;
         }
-        if (ui.len_key && (ui.held >> (ui.len_key - 1) & 1u) && (w == ui.len_key - 1 || w == ui.held_first)) {
-            if (!ui.held_used)                   /* a later step let go (or the first) with nothing edited: the
-                                                  * first's length to it; else both were edited, as a pair */
+        if (ui.len_key && (w == ui.len_key - 1 || w == ui.held_first)) {
+            if (step_length_pending())
                 step_length_to(ui.len_key - 1);
             ui.held_used = 1;
             ui.len_key = 0;

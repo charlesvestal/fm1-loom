@@ -224,7 +224,7 @@ static struct {
     uint8_t px_mode;                                 /* a throw at both groups: PXB_* */
     uint8_t pick_kit, pick_kslot;                    /* a kit track's KIT and SAVE KIT */
     uint8_t scene_pg;                                /* Arrange, Song: the white keys are scenes 1-16 (0) or 17-32 (1) */
-    uint8_t len_key;                                 /* a later step held with the first alone, + 1 */
+    uint8_t len_key;                                 /* a later step held with the first alone, + 1: a tap sets length */
     uint8_t mdr;
     uint8_t any_btn;
     uint8_t msg_kind, msg_no;
@@ -1155,6 +1155,13 @@ static int kit_edit_steps(void)
     return is_drum(t) && PAGE_BTN[page_group(ui.page)].btn == B_EDIT && !recording() && !page_btn_held(B_EDIT);
 }
 static int step_shown(int i) { return ui.bar * 16 + i; }
+#define STEP_TAP_MS 700u                         /* a step's key let go sooner: a tap */
+static int step_length_pending(void)
+{
+    const int end = ui.len_key - 1;
+    return end >= 0 && !ui.held_used && (ui.held >> end & 1u) &&
+           plat_ms() - ui.key_t[WHITE_K[end]] < STEP_TAP_MS;
+}
 /* LOOP BAR: the bar track trk loops, or will from the next bar line (seq_bar_go); -1 none */
 static int bar_loop(int trk)
 {
@@ -3782,7 +3789,7 @@ static uint16_t page_footer_str(int trk)
             return (uint16_t)(is_drum(sel_trk()) ? S_KNOB_1_3_TRICK_KNOB_2_4_VALUE_SELECT_CHANCE : S_KNOB_1_3_TRICK_KNOB_2_4_VALUE_SELECT_PLAYER);
         if (ui.chordmode && ui.page == P_STEPS)
             return (uint16_t)(ui.chord_pool ? S_KEYS_CHOOSE_NOTES_SEQ_EXIT : S_KEYS_CHOOSE_CHORD_SEQ_EXIT);
-        if (ui.len_key && (ui.held >> (ui.len_key - 1) & 1u))
+        if (step_length_pending())
             return (uint16_t)S_LET_GO_TO_SET_LENGTH_KNOBS_BOTH_STEPS;
         if (ui.held && is_drum(trk))
             return (uint16_t)S_OCT_MOVE_BLACK_ADD_SOUND_ARP_TRICKS_EDIT;

@@ -1,15 +1,14 @@
-# several steps held: an edit is on them all. A later step held with the first alone and let go with nothing
-# edited is the first's length (as before); turn a knob meanwhile and it was a pair instead, and no release
-# toggles a step. An earlier step, or a third, is always held with the others
+# A quick second-step tap sets the first step's length. A longer hold or an edit keeps both steps selected.
+# An earlier step or a third step always joins the selection.
 wait 300
 turn ALGO 1
 expect trk 2
 notes 2 1 1 1 100 60
 notes 2 1 5 1 100 62
 notes 2 1 9 1 100 64
-# the length gesture, unchanged: hold step 1, tap step 4
+# The tap is timed from step 4 even if step 1 has been held for a while.
 key w0 down
-wait 60
+wait 750
 tapkey w3
 key w0 up
 expect slen 2 1 16
@@ -74,6 +73,22 @@ key w0 up
 key w2 up
 expect slen 2 1 12
 expect note 2 1 3 0
+# A long overlap leaves both steps intact, whichever key is released first.
+key w0 down
+key w4 down
+wait 750
+key w4 up
+key w0 up
+expect slen 2 1 12
+key w0 down
+key w4 down
+wait 750
+key w0 up
+key w4 up
+expect slen 2 1 12
+expect slen 2 5 7
+expect note 2 1 1 61
+expect note 2 1 5 63
 # a kit: a black key with two steps held puts the sound on both
 turn ALGO -1
 expect trk 1
