@@ -626,6 +626,19 @@ static int lane_top(int trk, int p)
     return trk < NTRK && p == TP_E2 ? tp_auto_hi(p, par[TP_ENGINE])   /* (an FX track's TP_ENGINE is no engine) */
                                     : tp_info_par(p, par)->hi;
 }
+
+/* The saved value may be used by any Player that has this control. */
+static int player_control_top(int p)
+{
+    int hi = 0;
+    for (int player = PL_ARP; player < NPL; player++) {
+        const int top = tp_player_info(p, player)->hi;
+        if (top > hi)
+            hi = top;
+    }
+    return hi;
+}
+
 /* the patterns came from the flash whole (CRC): only the fields the sequencer indexes with are
  * clamped, so a stray value never reaches past an array */
 /* a song saved before 0.44: a slot's riser led into it; now it is at the end of the slot before. The first slot's (heard
@@ -717,6 +730,13 @@ static void patterns_clamp(void)
             for (int st = 0; st < PAGE_STEPS; st++)
                 if (l->val[st] >= NHIT)
                     l->val[st] = LOCK_NONE;
+        if (l->used && l->trk < NTRK && tp_is_player_control(l->param)) {
+            const int hi = player_control_top(l->param);
+            for (int st = 0; st < PAGE_STEPS; st++)
+                if (l->val[st] != LOCK_NONE && l->val[st] > hi)
+                    l->val[st] = (uint8_t)hi;
+            continue;
+        }
         if (l->used && !lane_is_note(l->param)) {                /* a value past the parameter's range would reach the voices unclamped */
             const tp_info_t *i = tp_info_par(l->param, proj.trk[l->trk].par);
             int st;

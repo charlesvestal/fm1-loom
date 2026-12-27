@@ -400,6 +400,12 @@ void tp_text(int p, int v, int engine, char *num, char *unit);   /* the value as
 /* the same, knowing the whole track: the player's knobs (TP_P1..P4) and the LFO's fields (TP_LAMT, TP_LDEST,
  * TP_LX) take their names, ranges and kinds from TP_PLAYER / TP_LTYPE */
 const tp_info_t *tp_info_par(int p, const uint8_t *par);
+static inline int tp_is_player_control(int p)
+{
+    return (p >= TP_P1 && p <= TP_AP4) || p == TP_RUP;
+}
+/* p is a Player control (see tp_is_player_control). player is the selected PL_* value. */
+const tp_info_t *tp_player_info(int p, int player);
 void tp_text_par(int p, int v, const uint8_t *par, char *num, char *unit);
 /* the LFO's targets (wave, drift) in the order KNOB 4 turns through them: place i's module and control (TP_LDEST's
  * LD_*, TP_LX) and its name, 0 when the track has none there */
