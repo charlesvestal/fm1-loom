@@ -747,14 +747,14 @@ static void rayon_chunk(voice_t *v)              /* the fall, the tine's decay *
 /* organ: six drawbars (16' 8' 4' 2 2/3' 2' 1 1/3') as rotating phasors (a complex multiply a sine:
  * no polynomial). stops picks one of eight registrations, transistor to church; pedal 1..8 is the 16'
  * bar; the rotor's amount and rate are 1..8 (1 = none / slowest) */
-static const float ORGAN_SET[8][5] = {{1.0f, 0.15f, 0.0f, 0.6f, 0.0f},    /* 1 transistor: reedy, hollow */
-                                      {1.0f, 0.6f, 0.0f, 0.4f, 0.2f},     /* 2 combo: bright, thin */
-                                      {1.0f, 0.7f, 0.5f, 0.1f, 0.0f},     /* 3 jazz */
-                                      {1.0f, 0.9f, 0.7f, 0.7f, 0.5f},     /* 4 gospel: all bars out */
-                                      {1.0f, 0.8f, 0.6f, 0.3f, 0.3f},     /* 5 rock */
-                                      {1.0f, 0.5f, 0.35f, 0.5f, 0.6f},    /* 6 theatre */
-                                      {1.0f, 0.4f, 0.1f, 0.2f, 0.05f},    /* 7 pipe: flutes */
-                                      {1.0f, 0.8f, 0.9f, 0.9f, 0.9f}};    /* 8 church: the full chorus */
+static const uint8_t ORGAN_SET[8][4] = {{3, 0, 12, 0},     /* 1 transistor: reedy, hollow */
+                                        {12, 0, 8, 4},     /* 2 combo: bright, thin */
+                                        {14, 10, 2, 0},    /* 3 jazz */
+                                        {18, 14, 14, 10},  /* 4 gospel: all bars out */
+                                        {16, 12, 6, 6},    /* 5 rock */
+                                        {10, 7, 10, 12},   /* 6 theatre */
+                                        {8, 2, 4, 1},      /* 7 pipe: flutes */
+                                        {16, 18, 18, 18}}; /* 8 church: the full chorus */
 static const float ORGAN_RATIO[6] = {0.5f, 1.0f, 2.0f, 3.0f, 4.0f, 6.0f};
 static inline int knob8(float raw) { int k = (int)(raw + 0.5f); return k < 1 ? 1 : k > 8 ? 8 : k; }
 /* the drawbars the stops and the pedal ask for (bars[0..5]) and the rotor's depth (*amt): organ_chunk glides the
@@ -765,8 +765,10 @@ static void organ_want(const cfg_t *c, float *bars, float *amt)
     float bass = (float)(knob8(c->ek[1]) - 1) * (1.0f / 7.0f), sum = bass;
     *amt = (float)(knob8(c->ek[2]) - 1) * (1.0f / 7.0f);
     bars[0] = bass * 0.8f;
-    for (j = 1; j < 6; j++) {
-        bars[j] = ORGAN_SET[k][j - 1];
+    bars[1] = 1.0f;
+    sum += 1.0f;
+    for (j = 2; j < 6; j++) {
+        bars[j] = (float)ORGAN_SET[k][j - 2] / 20.0f;
         sum += bars[j];
     }
     sum = 1.4f / (sum + 0.5f);                  /* the bars share a level near the other engines' */
@@ -809,8 +811,9 @@ void organ_bars(const uint8_t *par, float bars[6])
     int k = knob8((float)par[TP_E1]) - 1, j;
     float mx = 0.0f;
     bars[0] = (float)(knob8((float)par[TP_E2]) - 1) * (1.0f / 7.0f) * 0.8f;
-    for (j = 1; j < 6; j++)
-        bars[j] = ORGAN_SET[k][j - 1];
+    bars[1] = 1.0f;
+    for (j = 2; j < 6; j++)
+        bars[j] = (float)ORGAN_SET[k][j - 2] / 20.0f;
     for (j = 0; j < 6; j++)
         mx = fm_maxf(mx, bars[j]);
     for (j = 0; j < 6; j++)

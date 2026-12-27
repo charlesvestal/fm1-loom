@@ -1604,8 +1604,7 @@ static __attribute__((noinline)) void rv_tone(efx_reverb_t *f, const float *pc, 
 static __attribute__((noinline)) void do_reverb(efx_reverb_t *f, const float *pc, const float *x, float *ol, float *orr,
                                                 int m, int any, int lag)
 {
-    static const float none[SUB];             /* (a late send's combs: y is added after) */
-    float y[SUB], v[4][SUB], hp = f->hp;
+    float z[SUB], y[SUB], v[4][SUB], hp = f->hp;
     int16_t *b = f->line;
     int c, i;
     if (!any && f->quiet >= FX_RV_LEN)
@@ -1617,11 +1616,14 @@ static __attribute__((noinline)) void do_reverb(efx_reverb_t *f, const float *pc
         hp += 0.017f * (x[i] - hp);           /* ~120 Hz on the send */
         y[i] = x[i] - hp;
     }
+    if (lag)
+        for (i = 0; i < m; i++)
+            z[i] = 0.0f;                      /* (a late send's combs: y is added after) */
     for (c = 0; c < 4; b += RV_CAP[c++]) {    /* where each comb's tap wants to be: size, then the wander */
         const float d = pc[0] * (float)RV_COMB[c] + pc[1] * fm_sin_turns(f->ph + 0.25f * (float)c);
         const float dd = (fm_clampf(d, (float)RV_NEAR, (float)(RV_CAP[c] - 3)) - f->cd[c]) / (float)m;
         const int32_t p = f->cpos[c];
-        rv_comb(f, pc, c, b, fm_clampf(dd, -RV_WARP, RV_WARP), lag ? none : y, v[c], m);   /* (size turned: a warp, bounded) */
+        rv_comb(f, pc, c, b, fm_clampf(dd, -RV_WARP, RV_WARP), lag ? z : y, v[c], m);   /* (size turned: a warp, bounded) */
         if (lag)
             rv_late(b, RV_CAP[c], p, y, m, lag);
     }

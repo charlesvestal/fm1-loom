@@ -4093,7 +4093,7 @@ static int card_find(int btn)
 {
     const int pg = sl_page() ? 63 : ui.page;
     for (uint32_t i = 0; i < NCARDS; i++)
-        if (CARD[i].btn == btn && (CARD[i].pages >> pg & 1u))
+        if (CARD[i].btn == btn && (CARD_MASK[CARD[i].mask] >> pg & 1u))
             return (int)i;
     return -1;
 }

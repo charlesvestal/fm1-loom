@@ -63,31 +63,32 @@ static const uint8_t SC_VEL[9] = {4, 8, 16, 32, 64, 100, 112, 127, 0};
  * offset for each sixteenth of the bar (0-based: 0 = beat 1, 2 = its "and", 4 = beat 2 ...), at the full amount
  * (99). For the types in GROOVE_RND_T / GROOVE_RND_V the table entry is a range: the hit rolls a value in -x..x.
  * Swing at +50 puts the upbeats a quarter sixteenth late (the old swing 75 %); at +99 half a sixteenth. */
-static const int8_t GROOVE_T[NGROOVE][16] = {
-    {0, 12, 0, 12, 0, 12, 0, 12, 0, 12, 0, 12, 0, 12, 0, 12},     /* swing: every upbeat */
-    {0, 6, 0, 4, 0, 6, 0, 4, 0, 6, 0, 4, 0, 6, 0, 4},             /* lilt: lighter */
-    {0, 0, 8, 0, 0, 0, -4, 0, 0, 0, 8, 0, 0, 0, -4, 0},           /* weave: the "and" of 1 and 3 late, of 2 and 4 early */
-    {0, 0, 0, 0, -2, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0},            /* stretch: 2 a touch early, 4 later: an uneven lean */
-    {4, 6, 4, 6, 4, 6, 4, 6, 4, 6, 4, 6, 4, 6, 4, 6},             /* drunk: random, every beat */
-    {2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3},             /* jitter: a subtle random wobble */
-    {0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1},             /* accent: subtle off grid */
-    {0, 1, 0, 1, 2, 1, 0, 1, 0, 1, 0, 1, 2, 1, 0, 1},             /* lazy: 2 and 4 laid back */
-    {0, -2, 5, -2, 0, -2, 5, -2, 0, -2, 5, -2, 0, -2, 5, -2},     /* push pull: the "e" pushed, the "and" pulled */
-    {5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5},             /* sway: random push and pull */
-    {0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4},             /* swell: a subtle swing */
+/* every row repeats every 8 sixteenths (except stretch's timing: -2 on 4, +4 on 12) */
+static const int8_t GROOVE_T[NGROOVE][8] = {
+    {0, 12, 0, 12, 0, 12, 0, 12},        /* swing: every upbeat */
+    {0, 6, 0, 4, 0, 6, 0, 4},            /* lilt: lighter */
+    {0, 0, 8, 0, 0, 0, -4, 0},           /* weave: the "and" of 1 and 3 late, of 2 and 4 early */
+    {0, 0, 0, 0, -2, 0, 0, 0},           /* stretch: 2 a touch early, 4 (+4, six == 12) later */
+    {4, 6, 4, 6, 4, 6, 4, 6},            /* drunk: random, every beat */
+    {2, 3, 2, 3, 2, 3, 2, 3},            /* jitter: a subtle random wobble */
+    {0, 1, 1, 1, 0, 1, 1, 1},            /* accent: subtle off grid */
+    {0, 1, 0, 1, 2, 1, 0, 1},            /* lazy: 2 and 4 laid back */
+    {0, -2, 5, -2, 0, -2, 5, -2},        /* push pull: the "e" pushed, the "and" pulled */
+    {5, 5, 5, 5, 5, 5, 5, 5},            /* sway: random push and pull */
+    {0, 4, 0, 4, 0, 4, 0, 4},            /* swell: a subtle swing */
 };
-static const int8_t GROOVE_V[NGROOVE][16] = {
-    {0},                                                          /* swing: velocity unchanged */
-    {4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4},             /* lilt: variable */
-    {0, 0, 6, 0, 0, 0, -6, 0, 0, 0, 6, 0, 0, 0, -6, 0},           /* weave: the late ones over, the early ones under */
-    {0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0},           /* stretch: 2 and 4 louder */
-    {20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20},   /* drunk: aggressive random */
-    {24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24},   /* jitter: a wide random range */
-    {20, -6, -6, -6, 10, -6, -6, -6, 20, -6, -6, -6, 10, -6, -6, -6},   /* accent: the key beats */
-    {-10, -16, -10, -16, -10, -16, -10, -16, -10, -16, -10, -16, -10, -16, -10, -16},   /* lazy: low */
-    {16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16},   /* push pull: high random variation */
-    {8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8},             /* sway: some random variation */
-    {-20, -7, 7, 20, -20, -7, 7, 20, -20, -7, 7, 20, -20, -7, 7, 20},   /* swell: ramps across the beat */
+static const int8_t GROOVE_V[NGROOVE][8] = {
+    {0},                                 /* swing: velocity unchanged */
+    {4, 4, 4, 4, 4, 4, 4, 4},            /* lilt: variable */
+    {0, 0, 6, 0, 0, 0, -6, 0},           /* weave: the late ones over, the early ones under */
+    {0, 0, 0, 0, 10, 0, 0, 0},           /* stretch: 2 and 4 louder */
+    {20, 20, 20, 20, 20, 20, 20, 20},    /* drunk: aggressive random */
+    {24, 24, 24, 24, 24, 24, 24, 24},    /* jitter: a wide random range */
+    {20, -6, -6, -6, 10, -6, -6, -6},    /* accent: the key beats */
+    {-10, -16, -10, -16, -10, -16, -10, -16}, /* lazy: low */
+    {16, 16, 16, 16, 16, 16, 16, 16},    /* push pull: high random variation */
+    {8, 8, 8, 8, 8, 8, 8, 8},            /* sway: some random variation */
+    {-20, -7, 7, 20, -20, -7, 7, 20},    /* swell: ramps across the beat */
 };
 #define GROOVE_RND_T ((1u << GR_DRUNK) | (1u << GR_JITTER) | (1u << GR_SWAY))
 #define GROOVE_RND_V ((1u << GR_LILT) | (1u << GR_DRUNK) | (1u << GR_JITTER) | (1u << GR_PUSHPULL) | (1u << GR_SWAY))
@@ -559,7 +560,7 @@ static int32_t step_off(seq_t *s, int t, int p, uint32_t L)
     amt = groove_amount(tp);
     if (six < 0 || !amt)
         return off;
-    tk = GROOVE_T[g][six];
+    tk = g == GR_STRETCH && six == 12 ? 4 : GROOVE_T[g][six & 7];
     if (GROOVE_RND_T >> g & 1u)
         tk = groove_roll(s, t, tk);
     off += (int32_t)(six_q8(s) / PPS) * tk * amt / 99;
@@ -571,7 +572,7 @@ static int groove_vel(seq_t *s, int t, int p, int vel)
     const tpat_t *tp = tpat(s, t);
     int six = step_six(tp, p), amt = groove_amount(tp), g = s->groove_type < NGROOVE ? s->groove_type : 0, v;
     if (six >= 0 && amt) {
-        v = GROOVE_V[g][six];
+        v = GROOVE_V[g][six & 7];
         if (GROOVE_RND_V >> g & 1u)
             v = groove_roll(s, t, v);
         vel += v * (amt < 0 ? -amt : amt) / 99;

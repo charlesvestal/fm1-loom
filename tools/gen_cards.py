@@ -1211,13 +1211,15 @@ def header(tables, names, uses):
         for sym, r in opt_refs:
             lines.append(f"#define {sym} {ref_expr(r)}")
         lines.append("#endif")
+    card_masks = list(dict.fromkeys(pages for _, pages, _, _, _ in CARDS))
     lines += [
         "#endif /* LOOM_BPE_H */",
         "#ifdef LOOM_CARDS_TABLE",
-        "static const struct { uint64_t pages; uint16_t off; uint8_t btn; } CARD[] = {",
+        "static const uint64_t CARD_MASK[] = {" + ", ".join(card_masks) + "};",
+        "static const struct { uint16_t off; uint8_t btn, mask; } CARD[] = {",
     ]
     for i, (btn, pages, title, _, _) in enumerate(CARDS):
-        lines.append(f"    {{{pages}, {at((0, i, 0))[0]}u, {btn}}}, /* {title} */")
+        lines.append(f"    {{{at((0, i, 0))[0]}u, {btn}, {card_masks.index(pages)}u}}, /* {title} */")
     lines += [
         "};",
         "#endif /* LOOM_CARDS_TABLE */",
