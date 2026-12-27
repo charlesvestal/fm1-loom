@@ -24,7 +24,7 @@ extern const char *const *const NAMES_OWN[];             /* synth.c: its tables 
 
 #if __has_include("names_at.h")                       /* the app's builds: tools/gen_cards.py ran */
 typedef int16_t name_t;                               /* a text's place in the pool; signed, as the CPU loads 16 bits in */
-typedef uint16_t names_t;                             /* one short instruction. A table's place (nm_at() alone reads it) */
+typedef int16_t names_t;                              /* one short instruction. A table's place (nm_at() alone reads it) */
 #ifdef PLAT_WEB                                       /* a packed text's address is its place in the pool: no memory of */
 #define TXT_BASE (1u << 31)                           /* the FM-1's or a computer's is there, but the browser's is */
 #else

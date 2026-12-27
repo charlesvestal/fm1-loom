@@ -290,6 +290,8 @@ SHARED_INLINES = {
     "fx_delay_div", "smp_pts", "step_len_q", "step_len_code", "kit_has", "pat_loop",
     "lane_is_note", "lane_on", "hit_plain", "lane_curve", "pat_st", "mod_val_at",
     "step_slot_set", "cs_file_frame", "onepole_k",
+    "eu_hit", "lane_is_cuts", "lane_is_mod", "efx_is_char", "tp_level_gain",
+    "k127", "slot_mode",
 }
 
 

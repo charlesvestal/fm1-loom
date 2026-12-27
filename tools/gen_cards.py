@@ -1200,16 +1200,16 @@ def header(tables, names, uses):
         "};",
     ]
     for sym, r in core_refs:
-        lines.append(f"#define {sym} {ref_expr(r)}")
+        lines.append(f"#define {sym} ((int16_t)({ref_expr(r)}))")
     if card_refs:
         lines.append("#if LOOM_CARD || FM1B_SD")
         for sym, r in card_refs:
-            lines.append(f"#define {sym} {ref_expr(r)}")
+            lines.append(f"#define {sym} ((int16_t)({ref_expr(r)}))")
         lines.append("#endif")
     if opt_refs:
         lines.append("#if FM1B_USB_HOST || FM1B_USB_DRIVE || LOOM_DIAG || defined(PLAT_HOST)")
         for sym, r in opt_refs:
-            lines.append(f"#define {sym} {ref_expr(r)}")
+            lines.append(f"#define {sym} ((int16_t)({ref_expr(r)}))")
         lines.append("#endif")
     card_masks = list(dict.fromkeys(pages for _, pages, _, _, _ in CARDS))
     lines += [

@@ -84,16 +84,16 @@ static __attribute__((noinline)) char *bpe_next(char *dst, uint32_t lim, uint32_
         }
     }
 }
-static __attribute__((noinline)) char *bpe_cat_n(char *dst, uint16_t off, uint32_t lim)
+static __attribute__((noinline)) char *bpe_cat_n(char *dst, int16_t off, uint32_t lim)
 {
-    uint32_t at = off;
+    uint32_t at = (uint16_t)off;
     return bpe_next(dst, lim, &at);
 }
-static __attribute__((noinline)) char *bpe_cat(char *dst, uint16_t off)
+static __attribute__((noinline)) char *bpe_cat(char *dst, int16_t off)
 {
     return bpe_cat_n(dst, off, TXT_MAX);
 }
-static char *bpe_cat_num(char *b, uint16_t off, uint32_t v);
+static char *bpe_cat_num(char *b, int16_t off, uint32_t v);
 /* the names (names.h) */
 static int txt_packed(const char *s)                 /* (not NULL, nor a plain text) */
 {
@@ -119,18 +119,19 @@ const char *nm_at(names_t t, uint32_t i)
 {
     static uint16_t was[3];                          /* the last one asked for (its table, i, place): on from there, so a
                                                       * list gone through costs one pass */
-    uint32_t at = t, k = 0;
+    const uint16_t tu = (uint16_t)t;
+    uint32_t at = tu, k = 0;
     char b[1];
-    if (t >= NAMES_RAM0)                             /* (a table made in RAM: synth.c lparam_of) */
-        return NAMES_OWN[t - NAMES_RAM0][i];
-    if (t == was[0] && i >= was[1])
+    if (tu >= NAMES_RAM0)                            /* (a table made in RAM: synth.c lparam_of) */
+        return NAMES_OWN[tu - NAMES_RAM0][i];
+    if (tu == was[0] && i >= was[1])
         k = was[1], at = was[2];
     for (; k < i; k++)                               /* past the texts before it */
         bpe_next(b, 1, &at);
-    was[0] = t, was[1] = (uint16_t)i, was[2] = (uint16_t)at;
+    was[0] = tu, was[1] = (uint16_t)i, was[2] = (uint16_t)at;
     return TXT_AT(at);
 }
-static __attribute__((noinline)) int bpe_has_prefix(const char *s, uint16_t off)   /* s starts with the pool's text off */
+static __attribute__((noinline)) int bpe_has_prefix(const char *s, int16_t off)   /* s starts with the pool's text off */
 {
     char b[TXT_MAX];
     const char *p = txt(TXT(off), b);
@@ -661,7 +662,7 @@ static char *s_cat(char *b, const char *s)
 static __attribute__((noinline)) char *s_cat2(char *b, const char *a, const char *c) { return s_cat(s_cat(b, a), c); }
 static __attribute__((noinline)) char *s_num(char *b, const char *p, uint32_t v) { return num_s(v, s_cat(b, p)); }
 static __attribute__((noinline)) char *s_num_s(char *b, uint32_t v, const char *s) { return s_cat(num_s(v, b), s); }
-static __attribute__((noinline)) char *bpe_cat_num(char *b, uint16_t off, uint32_t v) { return num_s(v, bpe_cat(b, off)); }
+static __attribute__((noinline)) char *bpe_cat_num(char *b, int16_t off, uint32_t v) { return num_s(v, bpe_cat(b, off)); }
 static uint32_t hash_u(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
 static __attribute__((noinline)) uint32_t hash_tag(uint32_t tag) { return hash_u(2166136261u, tag); }
 static __attribute__((noinline)) uint32_t hash_tag2(uint32_t tag, uint32_t v) { return hash_u(hash_tag(tag), v); }

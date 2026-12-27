@@ -80,8 +80,8 @@ static void say_no(const char *a, const char *b)
 /* the pool's strings said, by their places (_b), with a text (_s) */
 static __attribute__((noinline)) void say_bb_(uint32_t ab) { say(TXT(ab & 0xFFFFu), TXT(ab >> 16)); }
 static __attribute__((noinline)) void say_no_bb_(uint32_t ab) { say_no(TXT(ab & 0xFFFFu), TXT(ab >> 16)); }
-#define say_bb(a, b) say_bb_((uint32_t)(a) | ((uint32_t)(b) << 16))
-#define say_no_bb(a, b) say_no_bb_((uint32_t)(a) | ((uint32_t)(b) << 16))
+#define say_bb(a, b) say_bb_((uint32_t)(uint16_t)(a) | ((uint32_t)(uint16_t)(b) << 16))
+#define say_no_bb(a, b) say_no_bb_((uint32_t)(uint16_t)(a) | ((uint32_t)(uint16_t)(b) << 16))
 #define say_b(a) say(TXT(a), 0)
 #define say_no_b(a) say_no(TXT(a), 0)
 #define say_bs(a, b) say(TXT(a), b)
@@ -2400,7 +2400,7 @@ static int bar_last(void)
     int n = (tp_len(tpat(sel_trk())) + 15) / 16;
     return n < NBAR ? NBAR - 1 : n < NSTEP / 16 ? n : NSTEP / 16 - 1;
 }
-static __attribute__((noinline)) void ask_b(uint16_t off, void (*yes)(void))
+static __attribute__((noinline)) void ask_b(int16_t off, void (*yes)(void))
 {
     bpe_cat_n(ui.ask_q, off, sizeof ui.ask_q);
     ui.ask = 1;
@@ -5777,7 +5777,7 @@ static void save_user_preset(int slot)
     s_num(t, "U", (uint32_t)slot + 1u);
     say_bs(S_PRESET_SAVED, t);
 }
-static __attribute__((noinline)) void ask_num(uint16_t off, int n1, void (*fn)(void))
+static __attribute__((noinline)) void ask_num(int16_t off, int n1, void (*fn)(void))
 {
     char q[32];
     s_num_s(bpe_cat(q, off), (uint32_t)n1, "?");
@@ -7437,7 +7437,7 @@ static void sp_int(int v)
     sp_cat(b);
 }
 static void sp_clear(void) { sp_n = 0; sp_buf[0] = 0; }
-static __attribute__((noinline)) void sp_bi(uint16_t off, int v)
+static __attribute__((noinline)) void sp_bi(int16_t off, int v)
 {
     sp_cat_b(off);
     sp_int(v);
@@ -7585,7 +7585,7 @@ static void sp_parts(const char *s)
             s++;
     }
 }
-static __attribute__((noinline)) void sp_parts_b(uint16_t off)
+static __attribute__((noinline)) void sp_parts_b(int16_t off)
 {
     char b[TXT_MAX];
     sp_parts(txt(TXT(off), b));
