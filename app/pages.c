@@ -883,8 +883,8 @@ static const felucca_font_t *ui_font(uint32_t f)
         return lt_on ? &LFONT_XS : lt_f[1];
     if (f == FT_B_LS)
         return lt_on ? &LFONT_S : lt_f[2];
-    if (f == FT_XS_LS)
-        return lt_on ? &LFONT_S : &LFONT_XS;
+    if (f == FT_XS_LS)                               /* (the setting, not lt_on: Steps draws with that off) */
+        return ui.lg ? &LFONT_S : &LFONT_XS;
     return FX[f < 9u ? f - 4u : 1u];
 }
 #define S16(x) (__builtin_constant_p(x) ? (int32_t)(int16_t)(x) : (int32_t)(x))
