@@ -1,0 +1,25 @@
+# An LFO destination lock can change the valid target range.
+wait 300
+knob 2 ltype 1
+knob 2 ldest 2
+lock 2 1 1 ldest 0
+lock 2 1 1 lx 11
+projsave 1
+reboot
+wait 300
+expect lock 2 1 1 ldest 0
+expect lock 2 1 1 lx 11
+
+# A step's Wave LFO keeps its rate and amount while the track LFO is off.
+projnew
+wait 300
+expect par2.ltype 0
+lock 2 1 1 ltype 1
+lock 2 1 1 lspeed 4
+lock 2 1 1 lamt 84
+projsave 2
+reboot
+wait 300
+expect lock 2 1 1 ltype 1
+expect lock 2 1 1 lspeed 4
+expect lock 2 1 1 lamt 84

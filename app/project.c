@@ -639,6 +639,16 @@ static int player_control_top(int p)
     return hi;
 }
 
+/* A lock or MOD lane can reach another Player, LFO type or destination. */
+static int player_lfo_control_top(int p)
+{
+    if (tp_is_player_control(p))
+        return player_control_top(p);
+    if (p >= TP_LSPEED && p <= TP_LX2)
+        return 127;
+    return -1;
+}
+
 /* the patterns came from the flash whole (CRC): only the fields the sequencer indexes with are
  * clamped, so a stray value never reaches past an array */
 /* a song saved before 0.44: a slot's riser led into it; now it is at the end of the slot before. The first slot's (heard
@@ -730,14 +740,15 @@ static void patterns_clamp(void)
             for (int st = 0; st < PAGE_STEPS; st++)
                 if (l->val[st] >= NHIT)
                     l->val[st] = LOCK_NONE;
-        if (l->used && l->trk < NTRK && tp_is_player_control(l->param)) {
-            const int hi = player_control_top(l->param);
-            for (int st = 0; st < PAGE_STEPS; st++)
-                if (l->val[st] != LOCK_NONE && l->val[st] > hi)
-                    l->val[st] = (uint8_t)hi;
-            continue;
-        }
-        if (l->used && !lane_is_note(l->param)) {                /* a value past the parameter's range would reach the voices unclamped */
+        if (l->used && !lane_is_note(l->param)) {
+            const int hi = l->trk < NTRK ? player_lfo_control_top(l->param) : -1;
+            if (hi >= 0) {
+                for (int st = 0; st < PAGE_STEPS; st++)
+                    if (l->val[st] != LOCK_NONE && l->val[st] > hi)
+                        l->val[st] = (uint8_t)hi;
+                continue;
+            }
+            /* a value past the parameter's range would reach the voices unclamped */
             const tp_info_t *i = tp_info_par(l->param, proj.trk[l->trk].par);
             int st;
             if (i)

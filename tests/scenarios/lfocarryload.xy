@@ -1,0 +1,40 @@
+# Shape carries the rate from an Off step into a Wave step.
+wait 300
+knob 2 ltype wave
+pat 2 1 16 1 50 0 50
+notes 2 1 1 1 100 60
+notes 2 1 2 1 100 60
+lock 2 1 1 lspeed 4
+lock 2 1 1 ltype 0
+lock 2 1 2 ltype 1
+
+# Shape also carries a target from a Filter step into a Synth step.
+knob 3 engine knit
+knob 3 ltype wave
+knob 3 ldest synth
+pat 3 1 16 1 50 0 50
+notes 3 1 1 1 100 60
+notes 3 1 2 1 100 60
+lock 3 1 1 lx 11
+lock 3 1 1 ldest filter
+lock 3 1 2 ldest synth
+
+# An empty Wave step holds the preceding amount even with Shape off.
+knob 4 ltype wave
+notes 4 1 1 4 100 60
+lock 4 1 1 lamt 84
+lock 4 1 1 ltype 0
+lock 4 1 2 ltype 1
+
+projsave 1
+reboot
+wait 300
+tap PLAY
+wait 180
+expect live2.ltype 1
+expect live2.lspeed 4
+expect live3.ldest 0
+expect live3.lx 11
+expect live4.ltype 1
+expect live4.lamt 84
+tap PLAY
