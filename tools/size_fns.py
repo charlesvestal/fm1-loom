@@ -57,16 +57,15 @@ COLD = {
     "dsp/drumline.c": ["start", "control", "knob", "drumline_filter", "drumline_hit", "reso_set", "drumline_init",
                        # (2026-11-26: the x models' and sophie's set-up at a hit, a choke: once a hit)
                        "x_start", "sophie_start", "drumline_choke",
-                       "drumline_release", "drumline_sounding", "drumline_voices", "drumline_cs", "drumline_amute"],
+                       "drumline_release", "drumline_cs"],
     "dsp/fx.c": ["fx_derive", "eq_coefs", "fx_filter", "master_set", "master_init", "comp_coefs",
                  "fx_set", "fx_init", "fx_delay_halves", "slot_set", "master_room", "biq_shelf",
                  "fx_clear", "master_clear", "coef_ms", "master_pump_ms", "fx_pick_slot",
                  "master_memory", "fx_lags", "master_filter_hz", "master_filter_db",
                  "biq_peak", "fx_need",   # (2026-12-13: an EQ band's numbers, as a knob moves; the memory an effect needs, once a block)
                  "mf_plan", "mf_coefs", "master_filters_block",
-                 "master_need", "master_key", "fx_tempo", "fx_room", "fx_memory", "fx_regrow",
-                 "master_regrow", "master_max", "master_tempo", "fx_effect", "master_group_on",
-                 "master_effect", "master_pump_db", "fx_awake", "master_gr_db"],
+                 "master_key", "fx_tempo", "fx_room", "fx_regrow",
+                 "master_regrow", "master_max", "master_tempo", "master_effect", "master_gr_db"],
     "dsp/sample.c": ["smp_user_scan", "fact_init", "smp_bank_crc", "smp_name",
                      "smp_entry", "smp_user_bytes", "smp_user_attach", "cuts_ok",
                      "cuts_edit", "smp_from", "cuts_valid", "smp_get", "smp_cut_at",
@@ -108,17 +107,12 @@ COLD = {
                     "voice_steal", "voice_start", "dknob_of", "synth_bus_reset", "slc_find",
                     # (voice_chunk rare/change-only helpers: pitch/prep refresh on moved!=0, env exp on knob move)
                     "voice_pitch", "env_seconds", "env_coef",
-                    # (UI/control-plane and once-per-block queries never called per-sample)
+                    # (UI/control-plane queries never called in the per-block audio render path)
                     "lfo_target_at", "lparam_mod", "lfo_ext", "lparam_midi",
-                    "synth_voices_used", "synth_idle", "synth_choke_all", "synth_slot_nb",
-                    "dfe_defaults", "tp_auto_hi", "wt_missing", "synth_sound_new", "preset_nm",
-                    "synth_load_hint", "synth_bus_joins", "synth_bus_join", "synth_order",
-                    "synth_voice_cost", "synth_conductor", "synth_midi_lfo", "synth_lock",
-                    "synth_lock_value", "synth_duck_now", "synth_tap_trk", "synth_tempo",
-                    "synth_share", "synth_kit_scratch", "synth_acid_lite", "synth_perf",
-                    "synth_split", "synth_voice_trk", "synth_limit", "synth_glfo_restart",
-                    "synth_glfo_now", "synth_drum_tracks", "synth_trk_held", "synth_bend",
-                    "synth_sounding"],
+                    "synth_voices_used", "synth_choke_all", "synth_slot_nb",
+                    "dfe_defaults", "wt_missing", "synth_sound_new", "preset_nm",
+                    "synth_lock", "synth_tempo", "synth_acid_lite", "synth_limit",
+                    "synth_trk_held", "synth_bend", "synth_sounding"],
     # (the effects' coefficients, when a knob moves; the pages' pictures and texts)
     "dsp/efx.c": ["efx_gate_levels", "lu_moving", "efx_char_coefs", "efx_char_picture", "efx_char_hz", "efx_knob_name", "efx_list_name", "ch_lp_hz",
                   "ch_pivot_hz", "ch_alpha", "ch_tape_hz", "ch_smp_hz", "ch_smp_rate", "efx_send_nums", "efx_nums",
@@ -128,9 +122,7 @@ COLD = {
                   "slot_moving", "efx_slot_run", "rb_gate",
                   # (and the memory's and the lines' bookkeeping, a block's or a change's at most)
                   "rv_reset", "efx_rumble_secs", "efx_meets", "efx_send_reset", "efx_delay_width", "efx_mark", "efx_need",
-                  "spu_top", "spu_derive", "efx_send_awake", "efx_big_awake",
-                  "efx_ring_norm", "efx_slot_want", "efx_delay_blocks", "efx_ring_from",
-                  "efx_fit", "efx_ring_glide", "efx_clear_step", "efx_delay_len", "dl_reset"],
+                  "spu_top", "spu_derive", "efx_send_awake", "efx_big_awake", "efx_fit"],
     "seq/pattern.c": ["pattern_init", "patterns_init", "lane_alloc", "lane_clear", "lane_count", "lane_pool_set",
                       "lane_pool_free", "step_clear_locks", "pattern_clear_locks", "step_set_notes",
                       "step_toggle_note", "kit_set", "kit_toggle", "kit_add", "pattern_woven", "weave_step",
@@ -140,8 +132,7 @@ COLD = {
                       # (2026-12-04: the step pages: taken, freed, copied, counted; a write, never a read)
                       "pat_stw", "pat_page_new", "pat_free", "pat_copy", "pat_pages_free", "pages_used",
                       "mod_lane_drop", "mod_lane_retarget",
-                      "meter_fit", "pat_hold", "lens_get", "mod_lane_pg", "mod_lane_pgw",
-                      "step_tune", "cond_ab", "step_tune_own", "step_empty"],   # (the pages', a pool's)   # (the UI's edits, a recording's lanes, a step's weave)
+                      "meter_fit", "mod_lane_pg", "mod_lane_pgw"],   # (the pages', a pool's)   # (the UI's edits, a recording's lanes, a step's weave)
     "seq/seq.c": ["fire_notes", "key_in", "seq_init", "bar_end", "do_start", "emit_drum", "rec_key_off",
                   "rec_key_on", "restart", "track_reset", "seq_rec_pos", "deg_to_note", "seq_cue_pattern",
                   "arp_stop", "keys_all_off", "seq_bar_go", "scene_read", "jump_set", "arp_fire", "kit_group",
@@ -176,13 +167,11 @@ COLD = {
                   "drum_at", "grid_go", "lock_step",
                   "fire_fills", "weave_tick", "riser_plan", "pedal_set", "cond_plays",
                   "cl_plan", "seq_keys_live", "arp_line", "note_to_deg",
-                  "seq_ext_clock", "seq_rec_knob", "seq_song_six", "scale_step",
-                  "seq_step_q8", "seq_cue_scene", "seq_mod_value", "seq_punch_key",
+                  "seq_ext_clock", "seq_rec_knob", "seq_cue_scene", "seq_mod_value", "seq_punch_key",
                   "seq_ext_start", "seq_loop_change", "seq_midi_notes_off", "seq_start",
-                  "seq_bar_six", "seq_continue", "seq_key", "seq_key_midi", "seq_pedal",
+                  "seq_continue", "seq_key", "seq_key_midi", "seq_pedal",
                   "seq_key_all_off", "seq_keys_let_go", "seq_brain_key", "seq_song_position",
-                  "seq_tempo", "seq_stop", "seq_is_perc", "seq_set_scene", "scale_snap",
-                  "punch_key_of", "seq_bar_step", "punch_group_of", "seq_maestro_record"],
+                  "seq_stop", "seq_set_scene", "punch_key_of", "seq_bar_step", "punch_group_of", "seq_maestro_record"],
 }
 # Optional build-variant (e.g. FM1B_SD card-only) non-per-sample functions marked cold when present
 COLD_OPT = {
@@ -198,7 +187,7 @@ NOINLINE = """
     act_keep_weave act_paste_key app_card_cuts arp_steps_set arp_style_pos ba_poll ba_sig_in bavr_in bl_record
     ble_ad_parse ble_init ble_midi_drain ble_scan_add bsd_answer bsd_head bt_audio_set bt_state_word bti_poll
     btp_iocap_spec bu_next bu_obj bu_wr32 button_up card_paint cc_on cc_track cdd_sector_block cdd_unit cf_sread
-    cfw_frame cl_at cl_plan clamp_note clampi comp_val_text crash_keep csc_fair cse_tick cut_put dm_knobs draw_glfo
+    cfw_frame cl_at cl_plan clampi comp_val_text crash_keep csc_fair cse_tick cut_put dm_knobs draw_glfo
     draw_mix draw_song draw_weave_play draw_weave_steps drum_fade fm1_ble_vco_scan fm1_cache_ram_init fm1_cache_test
     fm1_power_stock fm1_rfc_us_since fm1_time_init fx_ef fx_mode gen_numname hash_u hdr_meter is_fx jump_turn
     key_queue kit_note0 kit_step knob_clear knob_large lane_glide lane_is_cuts lane_is_hit lanes_set lc_quick
@@ -206,7 +195,7 @@ NOINLINE = """
     merge_pass midi_flush mod_curve_at mod_retarget_step mod_step_tap ms_choose ms_pick ms_tick old_slot_lane
     ota_boot_valid ota_stage ota_wr32 own_bta_poll panel_setup patterns_clamp pic_drumline pic_tartan pick_amount
     pot_exp preset_name preset_named put_c radio_boot_note rc_coeff rec_count_in res_rx rs_boot rv_defaults
-    safe_main sampler_open sampler_take scale_mask scene_hold sd_app_got segs_w settings_valid slv_make
+    safe_main sampler_open sampler_take scene_hold sd_app_got segs_w settings_valid slv_make
     smp_cache_reset smp_reg_off song_ends sp_clear st_pct step_length_to step_strum steps_page sz_header sz_opcode
     tk_settle tp_len uh_frames uh_parse_midi uh_parse_msc usb_cmd usb_host_message x_start
 """.split()
