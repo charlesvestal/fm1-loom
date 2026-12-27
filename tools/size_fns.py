@@ -454,7 +454,11 @@ def main(src, dst, unit=None):
     groups = dict(re.findall(r"^attributes #(\d+) = \{ (.*) \}$", ir, re.M))
     nxt = max(map(int, groups)) + 1 if groups else 0
     made, opt_made, kept, made_alone = {}, {}, {}, {}
-    alone = set() if unit else set(NOINLINE) & set(funcs) - protect    # (a build without the SD card or Bluetooth lacks some)
+    alone = set(NOINLINE) & set(funcs) - protect    # (a build without the SD card or Bluetooth lacks some)
+    if unit:                          # and what fast code or code in RAM calls: cold code is inlined into cold code only
+        fast = set(funcs) - pick | set(ram_far.RAM_FAR.get(unit, ())) | set(RAM_SETS.get(unit, ((),))[0])
+        called = {n for f in fast & set(funcs) for n in re.findall(r"@([\w.]+)", funcs[f][1])}
+        alone |= {n for n in pick if n in called or n in fast or not funcs[n][0].startswith("define internal ")}
 
     def mark(m):
         nonlocal nxt
@@ -483,7 +487,7 @@ def main(src, dst, unit=None):
         return m.group(0)
     ir = re.sub(r"^define [^\n]* #(\d+) [^\n]*\{$", mark, ir, flags=re.M)
     if unit in RAM_SETS:
-        ir = ram_place(ir, RAM_SETS[unit][0], RAM_SETS[unit][1], groups, made, kept, (opt_made,))
+        ir = ram_place(ir, RAM_SETS[unit][0], RAM_SETS[unit][1], groups, made, kept, (opt_made, made_alone))
     if unit:
         ir = share_math(ir, pick)
     else:
@@ -513,12 +517,11 @@ def main(src, dst, unit=None):
         ir = re.sub(r"^(define [^\n]*\{)\n(.*?)^\}", noinl_fm_body, ir, flags=re.M | re.S)
     for g, new in made.items():
         a = groups[g] if "optsize" in groups[g].split() else "optsize " + groups[g]
-        if unit and "noinline" not in a.split():
-            a = "noinline " + a           # (inlined, a cold function would take its hot caller's code with it)
         ir += f"\nattributes #{new} = {{ minsize {a} }}\n"
     for g, new in made_alone.items():
         a = groups[g] if "optsize" in groups[g].split() else "optsize " + groups[g]
-        ir += f"\nattributes #{new} = {{ minsize noinline {a} }}\n"
+        a = a if "noinline" in a.split() else "noinline " + a
+        ir += f"\nattributes #{new} = {{ minsize {a} }}\n"
     for g, new in opt_made.items():
         a = groups[g] if "optsize" in groups[g].split() else "optsize " + groups[g]
         ir += f"\nattributes #{new} = {{ nooutline {a} }}\n"
