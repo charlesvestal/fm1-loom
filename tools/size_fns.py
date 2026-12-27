@@ -87,7 +87,8 @@ COLD = {
                     "bus_prepare", "ins_alloc", "synth_slots_mark", "synth_slot_wait",
                     # (the pages' pictures, the presets' loading; tp_info: a knob's range, from synth_prepare a track's
                     # LFO's destination once a block)
-                    "wt_value", "tartan_voices", "tp_info", "preset_sound", "preset_first",
+                    "wt_value", "tartan_voices", "tp_info", "preset_sound", "preset_first", "preset_eng",
+                    "preset_role", "huf_get",
                     # (the engine's questions once a block: a kit's slots, a split's readiness; the pages' slice, grains)
                     "synth_kit_slots", "synth_split_ready", "synth_slice_now", "synth_slice_at", "slc_newest",
                     "synth_tulle_grains",

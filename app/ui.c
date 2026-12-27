@@ -444,7 +444,7 @@ static void load_preset(int trk, int k)
 {
     uint8_t *par = proj.trk[trk].par;
     undo_sound(trk);
-    preset_sound(par, &PRESETS[k]);              /* (knit's Osc 2 page too) */
+    preset_sound(par, k);                        /* (knit's Osc 2 page too) */
     {                                            /* (the name's string ends at its 0: nothing read past it) */
         char b[TXT_MAX];
         const char *n = txt(preset_nm(k), b);
@@ -478,7 +478,7 @@ static const char *preset_name(int i, char *t)
 static int preset_engine(int i)                  /* a preset's engine (a user slot never saved: -1) */
 {
     if (i < NPRESETS)
-        return PRESETS[i].engine;
+        return preset_eng(i);
     i -= NPRESETS;
     return user_name[i][0] ? user_engine[i] : -1;
 }
@@ -525,7 +525,7 @@ static void preset_step(int trk, int d)
     preset_apply(trk, i);
     ui.preset_i = (uint16_t)i;
     ui.pick_preset = (uint16_t)(i < NPRESETS ? i : 0);
-    s_num(s_num(s_cat(a, i < NPRESETS ? nm_at(RL_NAME, PRESETS[i].role % NRL) : T(PRESET)), " ", (uint32_t)to + 1u), "/", (uint32_t)all);
+    s_num(s_num(s_cat(a, i < NPRESETS ? nm_at(RL_NAME, preset_role(i) % NRL) : T(PRESET)), " ", (uint32_t)to + 1u), "/", (uint32_t)all);
     say(a, preset_name(i, b));
 }
 static void preset_apply_u(int trk, const user_preset_t *up)   /* a user preset's sound on track trk */
@@ -5813,26 +5813,29 @@ static void kit_pack(const uint8_t *par, const char *name, uint8_t *img)
         img[KIT_LEN16 + i] = par[KIT_SLOT[i]];
     memcpy(img + KIT_LEN17, par + TP_DFE0, DL_NSOUND * DFE_N);
 }
-/* the factory kits, from the default kit (Loom): the others tools/gen_kits.py's (kits.h GKIT_DATA: model, flags|nk,
- * active knobs 1..nk, volume, optional pan/mode/decay when different from 64/0/127) */
+/* the factory kits, from the default kit (Loom): the others tools/gen_kits.py's (kits.h GKIT_BITS: canonical Huffman
+ * model, hdr, active knobs 1..nk, volume, optional pan/mode/decay when different from 64/0/127) */
 static void kit_factory(int k, uint8_t *img)
 {
     uint8_t par[NTP];
     sound_default(par, EG_DRUMLINE);
     if (k >= 1) {
-        const uint8_t *g = GKIT_DATA + GKIT_AT[k - 1];
-        for (int key = 0; key < DL_NSOUND; key++) {
-            const uint8_t model = *g++, hdr = *g++, nk = hdr & 15u;
-            par[TP_DRUM(key, DP_MODEL)] = model;
-            for (int j = 0; j < 8; j++) {
-                uint8_t v = j < nk ? *g++ : 0u;
-                par[j < 4 ? TP_DRUM(key, DP_K1 + j) : TP_DRUMX(key, j - 4)] = v;
+        uint32_t pos = 0;
+        for (int i = 0; i < k; i++)
+            for (int key = 0; key < DL_NSOUND; key++) {
+                const uint8_t model = (uint8_t)huf_get(GKIT_BITS, &pos, GKIT_M_TAB);
+                const uint8_t hdr = (uint8_t)huf_get(GKIT_BITS, &pos, GKIT_H_TAB);
+                const uint8_t nk = hdr & 15u;
+                par[TP_DRUM(key, DP_MODEL)] = model;
+                for (int j = 0; j < 8; j++) {
+                    uint8_t v = j < nk ? (uint8_t)huf_get(GKIT_BITS, &pos, GKIT_V_TAB) : 0u;
+                    par[j < 4 ? TP_DRUM(key, DP_K1 + j) : TP_DRUMX(key, j - 4)] = v;
+                }
+                par[TP_DRUM(key, DP_VOLUME)] = (uint8_t)huf_get(GKIT_BITS, &pos, GKIT_V_TAB);
+                par[TP_DRUM(key, DP_PAN)] = hdr & 16u ? (uint8_t)huf_get(GKIT_BITS, &pos, GKIT_V_TAB) : 64u;
+                par[TP_DRUM(key, DP_MODE)] = hdr & 32u ? (uint8_t)huf_get(GKIT_BITS, &pos, GKIT_V_TAB) : 0u;
+                par[TP_DRUM(key, DP_DECAY)] = hdr & 64u ? (uint8_t)huf_get(GKIT_BITS, &pos, GKIT_V_TAB) : 127u;
             }
-            par[TP_DRUM(key, DP_VOLUME)] = *g++;
-            par[TP_DRUM(key, DP_PAN)] = hdr & 16u ? *g++ : 64u;
-            par[TP_DRUM(key, DP_MODE)] = hdr & 32u ? *g++ : 0u;
-            par[TP_DRUM(key, DP_DECAY)] = hdr & 64u ? *g++ : 127u;
-        }
     }
     kit_pack(par, kit_name(k), img);
 }

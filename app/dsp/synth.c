@@ -7459,7 +7459,7 @@ int menv_def(int f) { return ME_P[f % ME_N].def; }
  * table by tools/gen_presets.py (app/fm1.toml gen; the host tests run it). Each engine's first preset is its sound in
  * a new project (and what choosing the engine loads) */
 #include "presets.h"
-const int NPRESETS = (int)(sizeof PRESETS / sizeof PRESETS[0]);
+const int NPRESETS = NPRESETS_N;
 const char *preset_nm(int k) { return nm_at(PRESET_NAME, k); }
 
 const uint16_t PS_X[PS_N - NTP_SOUND] = {TP_O2FINE, TP_O2WAVE, TP_O2SHAPE, TP_KSYNC, TP_KSWEEP, TP_KCROSS, TP_KSUB,
@@ -7468,27 +7468,69 @@ const uint16_t PS_X[PS_N - NTP_SOUND] = {TP_O2FINE, TP_O2WAVE, TP_O2SHAPE, TP_KS
                                          TP_S2X1, TP_S2X2, TP_S2X3, TP_S2X4, TP_ME0, TP_ME0 + 1, TP_ME0 + 2,
                                          TP_ME0 + 3, TP_ME0 + 4, TP_ME0 + 5, TP_ME0 + 6, TP_ME0 + 7, TP_ME0 + 8,
                                          TP_ME0 + 9, TP_ME0 + 10, TP_ME0 + 11, TP_ME0 + 12, TP_ME0 + 13};
-void preset_sound(uint8_t *par, const preset_t *pr)
+int huf_get(const uint8_t *buf, uint32_t *pos, const uint8_t *tab)
 {
-    uint8_t t[PS_N];
-    const int eg = pr->engine % NENGINE;
-    const uint8_t *d = PRESET_DATA + pr->at, *v = d + 4;
-    uint8_t m[PS_MASK];                          /* (its mask unpacked: bytes 0..2, then the head's bit j: byte 3 + j
-                                                  * follows, else 0; gen_presets.py table) */
+    const uint8_t *syms = tab + 1 + tab[0];
+    int code = 0, first = 0, idx = 0;
+    for (int len = 1;; len++) {
+        int c = tab[len];
+        uint32_t p = *pos;
+        *pos = p + 1;
+        code = (code << 1) | ((buf[p >> 3] >> (p & 7)) & 1);
+        if (code - first < c)
+            return syms[idx + code - first];
+        idx += c;
+        first = (first + c) << 1;
+    }
+}
+static void ps_delta(uint32_t *pos, uint8_t *dst)
+{
+    int i = -1, g;
+    while ((g = huf_get(PRESET_BITS, pos, PS_GAP_TAB)) < PS_N) {
+        int v = huf_get(PRESET_BITS, pos, PS_VAL_TAB);
+        i += g + 1;
+        if (dst)
+            dst[i] = (uint8_t)v;
+    }
+}
+int preset_eng(int k)
+{
+    for (int e = 0; e < NENGINE; e++) {
+        if (k < PRESET_ENG_N[e])
+            return e;
+        k -= PRESET_ENG_N[e];
+    }
+    return 0;
+}
+int preset_role(int k) { return PRESET_ROLE[k >> 1] >> ((k & 1) << 2) & 15; }
+void preset_sound(uint8_t *par, int k)
+{
+    uint8_t t[PS_N] = {0};
+    uint32_t pos = 0;
+    int e = 0, skip = 0;
+    if ((unsigned)k >= (unsigned)NPRESETS_N)
+        return;
+    for (; e < NENGINE && k >= PRESET_ENG_N[e]; e++) {
+        if (PRESET_ENG_N[e])
+            skip += 1 + PRESET_ENG_N[e];
+        k -= PRESET_ENG_N[e];
+    }
+    ps_delta(&pos, t);                           /* global base */
+    while (skip--)
+        ps_delta(&pos, 0);
+    ps_delta(&pos, t);                           /* engine template */
+    while (k--)
+        ps_delta(&pos, 0);
+    ps_delta(&pos, t);                           /* preset k */
     for (int i = 0; i < PS_N; i++)
-        t[i] = PRESET_BASE[i];
-    for (int k = PRESET_TPL_AT[eg], end = k + PRESET_TPL_N[eg]; k < end; k += 2)
-        t[PRESET_TPL_DIFF[k]] = PRESET_TPL_DIFF[k + 1];
-    for (int j = 0; j < PS_MASK; j++)
-        m[j] = j < 3 ? d[j] : d[3] >> (j - 3) & 1u ? *v++ : 0u;
-    for (int i = 0; i < PS_N; i++)
-        par[i < NTP_SOUND ? i : PS_X[i - NTP_SOUND]] = m[i >> 3] >> (i & 7) & 1u ? *v++ : t[i];
+        par[i < NTP_SOUND ? i : PS_X[i - NTP_SOUND]] = t[i];
 }
 int preset_first(int engine)
 {
-    int i;
-    for (i = 0; i < NPRESETS; i++)
-        if (PRESETS[i].engine == engine)
-            return i;
-    return -1;
+    if (engine < 0 || engine >= NENGINE || !PRESET_ENG_N[engine])
+        return -1;
+    int first = 0;
+    for (int e = 0; e < engine; e++)
+        first += PRESET_ENG_N[e];
+    return first;
 }

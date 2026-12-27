@@ -11,6 +11,8 @@ The keys go as the default kit's: 1 kick, 2 snare, 3 closed hat, 4 open hat (3 a
 kit's kick on C or G, the toms on G and C, the bells on C or G). Volumes balance the keys by role: each key alone,
 its first 50 ms against Loom's kick (the kick level with it, the snare and clap 2-3 dB under, the toms 4, the
 percussion 8, the bells 9, the hats 10-12, the noise 14), measured in the host simulator."""
+import collections
+import heapq
 import math
 import sys
 
@@ -254,35 +256,132 @@ def key_bytes(k):
     return [k["model"], *knobs, vol(k.get("db", 0)), k.get("pan", 64), k.get("mode", PM_ONESHOT), k.get("decay", 127)]
 
 
+def huf_build(seq, max_len=14):
+    counts = collections.Counter(seq)
+    if len(counts) == 1:
+        s = next(iter(counts))
+        return {s: (0, 1)}, [1, 1, s]
+    heap = [(w, i, [s]) for i, (s, w) in enumerate(sorted(counts.items()))]
+    heapq.heapify(heap)
+    lens = {s: 0 for s in counts}
+    nxt = len(heap)
+    while len(heap) > 1:
+        w1, _, s1 = heapq.heappop(heap)
+        w2, _, s2 = heapq.heappop(heap)
+        for s in s1 + s2:
+            lens[s] += 1
+        heapq.heappush(heap, (w1 + w2, nxt, s1 + s2))
+        nxt += 1
+    while max(lens.values()) > max_len:
+        for s in lens:
+            if lens[s] > max_len:
+                lens[s] = max_len
+        while sum(1 << (max_len - l) for l in lens.values()) > (1 << max_len):
+            for s in sorted(lens, key=lambda x: (lens[x], counts[x], x)):
+                if lens[s] < max_len:
+                    lens[s] += 1
+                    break
+    ml = max(lens.values())
+    by_len = sorted(lens.items(), key=lambda kv: (kv[1], kv[0]))
+    cnt = [0] * (ml + 1)
+    for _, l in by_len:
+        cnt[l] += 1
+    codes, code, prev_l = {}, 0, 0
+    for s, l in by_len:
+        code <<= (l - prev_l)
+        codes[s] = (code, l)
+        code += 1
+        prev_l = l
+    return codes, [ml] + cnt[1:] + [s for s, _ in by_len]
+
+
+def huf_dec(buf, pos, tab):
+    syms = tab[1 + tab[0]:]
+    code = first = idx = 0
+    for ln in range(1, tab[0] + 1):
+        c = tab[ln]
+        bit = (buf[pos >> 3] >> (pos & 7)) & 1
+        pos += 1
+        code = (code << 1) | bit
+        if code - first < c:
+            return syms[idx + code - first], pos
+        idx += c
+        first = (first + c) << 1
+    raise AssertionError("corrupt Huffman stream")
+
+
+def fmt_arr(vals, per=24):
+    return ["    " + ", ".join(map(str, vals[i:i + per])) + "," for i in range(0, len(vals), per)]
+
+
 def header():
-    data, at = [], []
+    models, hdrs, vals, records = [], [], [], []
     for _, keys in KITS:
-        at.append(len(data))
         for k in keys:
             b = key_bytes(k)
-            # Pack each key: model, hdr (bits 0..3 = trailing-trimmed knob count 0..8,
-            # bit 4 = pan!=64, bit 5 = mode!=0, bit 6 = decay!=127), knobs[0..nk-1], vol, [pan], [mode], [decay].
             nk = 8
             while nk > 0 and b[nk] == 0:
                 nk -= 1
             hdr = nk | ((b[10] != 64) << 4) | ((b[11] != 0) << 5) | ((b[12] != 127) << 6)
-            data += [b[0], hdr, *b[1:1 + nk], b[9]]
+            kv = [*b[1:1 + nk], b[9]]
             if b[10] != 64:
-                data.append(b[10])
+                kv.append(b[10])
             if b[11] != 0:
-                data.append(b[11])
+                kv.append(b[11])
             if b[12] != 127:
-                data.append(b[12])
+                kv.append(b[12])
+            models.append(b[0])
+            hdrs.append(hdr)
+            vals.extend(kv)
+            records.append((b[0], hdr, kv, b))
+    m_codes, m_tab = huf_build(models)
+    h_codes, h_tab = huf_build(hdrs)
+    v_codes, v_tab = huf_build(vals)
+    bits, bit_pos = bytearray(), 0
+
+    def put(code, nbits):
+        nonlocal bit_pos
+        for shift in range(nbits - 1, -1, -1):
+            if (bit_pos >> 3) >= len(bits):
+                bits.append(0)
+            if (code >> shift) & 1:
+                bits[bit_pos >> 3] |= 1 << (bit_pos & 7)
+            bit_pos += 1
+
+    for m, h, kv, _ in records:
+        put(*m_codes[m])
+        put(*h_codes[h])
+        for x in kv:
+            put(*v_codes[x])
+
+    # self-test: round-trip every key
+    pos = 0
+    for _, _, _, orig in records:
+        m, pos = huf_dec(bits, pos, m_tab)
+        h, pos = huf_dec(bits, pos, h_tab)
+        nk = h & 15
+        kn = []
+        for j in range(8):
+            if j < nk:
+                v, pos = huf_dec(bits, pos, v_tab)
+                kn.append(v)
+            else:
+                kn.append(0)
+        vol_b, pos = huf_dec(bits, pos, v_tab)
+        pan_b, pos = huf_dec(bits, pos, v_tab) if (h & 16) else (64, pos)
+        mode_b, pos = huf_dec(bits, pos, v_tab) if (h & 32) else (0, pos)
+        dec_b, pos = huf_dec(bits, pos, v_tab) if (h & 64) else (127, pos)
+        assert [m, *kn, vol_b, pan_b, mode_b, dec_b] == orig
+
     out = ["/* SPDX-License-Identifier: MPL-2.0 */",
            "/* generated by tools/gen_kits.py: the factory kits after Loom (app/ui.c kit_factory) */",
            f"#define NGKITS {len(KITS)}",
            "NAMES(GKIT_NAME, NGKITS, " + ", ".join(f'"{n}"' for n, _ in KITS) + ");",
-           "/* each key: model, hdr (nk:4 | pan!=64:1 | mode!=0:1 | decay!=127:1), knobs[0..nk-1], volume, optional pan/mode/decay */",
-           "static const uint16_t GKIT_AT[NGKITS] = {" + ", ".join(map(str, at)) + "};",
-           f"static const uint8_t GKIT_DATA[{len(data)}] = {{"]
-    for i in range(0, len(data), 24):
-        out.append("    " + ", ".join(map(str, data[i:i + 24])) + ",")
-    out.append("};")
+           "/* canonical Huffman-coded kits (each key: model, hdr, knobs[0..nk-1], volume, optional pan/mode/decay) */",
+           f"static const uint8_t GKIT_M_TAB[{len(m_tab)}] = {{", *fmt_arr(m_tab), "};",
+           f"static const uint8_t GKIT_H_TAB[{len(h_tab)}] = {{", *fmt_arr(h_tab), "};",
+           f"static const uint8_t GKIT_V_TAB[{len(v_tab)}] = {{", *fmt_arr(v_tab), "};",
+           f"static const uint8_t GKIT_BITS[{len(bits)}] = {{", *fmt_arr(list(bits)), "};"]
     return "\n".join(out) + "\n"
 
 

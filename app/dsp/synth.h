@@ -438,23 +438,17 @@ enum { RL_BASS, RL_LEAD, RL_PAD, RL_KEYS, RL_PLUCK, RL_BELL, RL_STAB, RL_STRINGS
        RL_DRUM, RL_LOOP, NRL };
 NAMES_EXT(RL_NAME, NRL);                          /* "bass", "lead", ... */
 /* a preset's sound is its fields (PS_N: par[0..NTP_SOUND), then knit's Osc 2 and Mod pages, rayon's Ops page, knit's
- * analog), kept as its engine's template (the value most of the engine's presets have) and its own differences from it
- * (tools/gen_presets.py: 4.5 KB for the 8 KB the whole fields took, 2026-11-23): at its place in the table, a mask of
- * PS_MASK bytes (bit i: field i differs), then the values of the fields that do */
+ * analog), kept as canonical Huffman (gap, value) deltas from a global base and each engine's template
+ * (tools/gen_presets.py) */
 #define PS_N (NTP_SOUND + 41)
-#define PS_MASK ((PS_N + 7) / 8)
-_Static_assert(PS_MASK >= 3 && PS_MASK <= 11, "the presets' packed mask (synth.c preset_sound): 3 bytes, then a head of 8 bits");
-typedef struct {
-    uint8_t engine;                               /* EG_* */
-    uint8_t role;                                 /* RL_* */
-    uint16_t at;                                  /* its differences' place (synth.c PRESET_DATA) */
-} preset_t;
-extern const preset_t PRESETS[];
 extern const int NPRESETS;
 const char *preset_nm(int k);                   /* preset k's name (names.h) */
-int preset_first(int engine);                       /* the first preset of an engine, -1 */
-void preset_sound(uint8_t *par, const preset_t *pr);   /* a preset's sound into a track's par[NTP]: par[0..NTP_SOUND)
-                                                     * and the sound's fields past it (PS_X) */
+int preset_eng(int k);                          /* preset k's engine (EG_*) */
+int preset_role(int k);                         /* preset k's role (RL_*) */
+int preset_first(int engine);                   /* the first preset of an engine, -1 */
+void preset_sound(uint8_t *par, int k);         /* preset k's sound into a track's par[NTP]: par[0..NTP_SOUND)
+                                                 * and the sound's fields past it (PS_X) */
+int huf_get(const uint8_t *buf, uint32_t *pos, const uint8_t *tab);   /* canonical Huffman decoder (presets, kits) */
 extern const uint16_t PS_X[PS_N - NTP_SOUND];       /* the sound's fields past par[0..NTP_SOUND): knit's Osc 2 and Mod
                                                      * pages, rayon's Ops page, knit's analog, slot 2, the low cut, the
                                                      * slots' third knob, mix and extras (TP_O2FINE .. TP_S2X4) */

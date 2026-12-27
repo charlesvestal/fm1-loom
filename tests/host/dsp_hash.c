@@ -158,13 +158,13 @@ static void synth_cases(void)
         }
     for (k = 0; k < NPRESETS; k++) {   /* (by name, beside the next engine's first preset: a preset added keeps the
                                         * others' fingerprints) */
-        int t, e = PRESETS[k].engine, j = -1;
+        int t, e = preset_eng(k), j = -1;
         for (t = 1; t <= NENGINE && j < 0; t++)
             j = preset_first((e + t) % NENGINE);
         for (t = 0; t < NTRK; t++)
             sound_default(par[t], EG_KNIT);
-        preset_sound(par[0], &PRESETS[k]);
-        preset_sound(par[1], &PRESETS[j]);
+        preset_sound(par[0], k);
+        preset_sound(par[1], j);
         snprintf(name, sizeof name, "preset %s", preset_nm(k));
         synth_case(name);
     }

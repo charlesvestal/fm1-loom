@@ -317,7 +317,7 @@ static void apply_preset(trk_t *t, int k)
     int i;
     if (k < 0 || k >= NPRESETS)
         return;
-    preset_sound(t->par, &PRESETS[k]);
+    preset_sound(t->par, k);
     n = txt(preset_nm(k), b);
     for (i = 0; i < NAME_LEN - 1 && n[i]; i++)
         t->name[i] = n[i];
@@ -331,7 +331,7 @@ static int preset_named(int engine, const char *word)   /* the engine's first pr
         char b[TXT_MAX];
         const char *n, *w;
         int j;
-        if (PRESETS[k].engine != engine)
+        if (preset_eng(k) != engine)
             continue;
         n = txt(preset_nm(k), b);
         for (j = 0; n[j]; j++) {
@@ -421,7 +421,7 @@ void project_random_sounds(uint32_t seed)
         r ^= r << 13, r ^= r >> 17, r ^= r << 5;
         rl = ROLES[t - 1];
         for (k = 0; k < NPRESETS; k++) {                 /* reservoir: one of the matching presets, evenly */
-            int eg = PRESETS[k].engine, role = PRESETS[k].role;
+            int eg = preset_eng(k), role = preset_role(k);
             if (eg == EG_SAMPLE || eg == EG_SLICE || eg == EG_TULLE || eg == EG_DRUMLINE ||
                 (role != rl[0] && role != rl[1] && role != rl[2]))
                 continue;
@@ -433,7 +433,7 @@ void project_random_sounds(uint32_t seed)
         if (pick < 0)
             continue;
         apply_preset(&proj.trk[t], pick);
-        if (VMODE[t - 1] != 0xFF && PRESETS[pick].engine != EG_ACID)   /* (acid: its one mode) */
+        if (VMODE[t - 1] != 0xFF && preset_eng(pick) != EG_ACID)   /* (acid: its one mode) */
             proj.trk[t].par[TP_VMODE] = VMODE[t - 1];
     }
 }

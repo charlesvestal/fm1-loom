@@ -94,7 +94,7 @@ static void reset(void)
 
 static void load_preset(int t, int k)
 {
-    preset_sound(par[t], &PRESETS[k]);
+    preset_sound(par[t], k);
 }
 
 static float db(float x) { return x > 0.0f ? 20.0f * (float)log10((double)x) : -200.0f; }
@@ -2461,14 +2461,14 @@ static void preset_table_tests(void)
     for (int k = 0; k < NPRESETS; k++) {
         uint8_t p[NTP];
         memset(p, 0xEE, sizeof p);
-        preset_sound(p, &PRESETS[k]);
+        preset_sound(p, k);
         for (int i = 0; i < PS_N; i++)
             if (p[i < NTP_SOUND ? i : X[i - NTP_SOUND]] != PRESET_FULL[k][i]) {
                 if (bad++ < 4)
                     printf("    preset %s: field %d is %d, wants %d\n", preset_nm(k), i,
                            p[i < NTP_SOUND ? i : X[i - NTP_SOUND]], PRESET_FULL[k][i]);
             }
-        if (p[TP_ENGINE] != PRESETS[k].engine)
+        if (p[TP_ENGINE] != preset_eng(k))
             bad++;
     }
     check("the preset table decodes to every preset's fields whole (its engine too)", !bad &&
@@ -3455,7 +3455,7 @@ int main(void)
         {
             int sub = 0;                         /* (project.c: a new project's track 2 is knit's sub) */
             for (k = 0; k < NPRESETS; k++)
-                sub |= PRESETS[k].engine == EG_KNIT && strstr(preset_nm(k), "sub") != 0;
+                sub |= preset_eng(k) == EG_KNIT && strstr(preset_nm(k), "sub") != 0;
             check("knit has a sub (a new project's track 2)", sub);
         }
     }
@@ -3464,15 +3464,15 @@ int main(void)
             continue;
         int n = 0;
         for (k = 0; k < NPRESETS; k++)
-            n += PRESETS[k].engine == e;
+            n += preset_eng(k) == e;
         if (n < 1) {                             /* (the bank by role and genre: as many as each engine earns) */
             printf("    engine %s has no presets\n", EG_NAME[e]);
             check("every engine has presets", 0);
         }
-        if (preset_first(e) < 0 || PRESETS[preset_first(e)].engine != e)
+        if (preset_first(e) < 0 || preset_eng(preset_first(e)) != e)
             check("preset_first", 0);
         for (k = preset_first(e); k >= 0 && k < preset_first(e) + n; k++)   /* together: PRESETS steps through them */
-            if (k >= NPRESETS || PRESETS[k].engine != e) {
+            if (k >= NPRESETS || preset_eng(k) != e) {
                 printf("    engine %s's presets are not together\n", EG_NAME[e]);
                 check("an engine's presets together", 0);
                 break;
@@ -3481,8 +3481,8 @@ int main(void)
     {
         int ok = 1;
         for (k = 0; k < NPRESETS; k++)
-            if (PRESETS[k].role >= NRL) {
-                printf("    preset %s: role %d\n", preset_nm(k), PRESETS[k].role);
+            if (preset_role(k) >= NRL) {
+                printf("    preset %s: role %d\n", preset_nm(k), preset_role(k));
                 ok = 0;
             }
         check("every preset has a role", ok);
@@ -3493,7 +3493,7 @@ int main(void)
             uint8_t p[NTP];
             int q;
             memset(p, 0, sizeof p);
-            preset_sound(p, &PRESETS[k]);                /* (and knit's Osc 2 page) */
+            preset_sound(p, k);                          /* (and knit's Osc 2 page) */
             for (q = 0; q < NTP; q++) {
                 const tp_info_t *i;
                 if (q >= NTP_SOUND && q != TP_O2FINE && q != TP_O2WAVE && q != TP_O2SHAPE && (q < TP_KSYNC || q > TP_KANALOG))

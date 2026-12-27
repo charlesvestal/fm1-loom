@@ -333,7 +333,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         }
         load_preset((int)t, (int)k);
         proj.trk_sel = (uint8_t)t;
-        rp_byte(PRESETS[k].engine);
+        rp_byte(preset_eng((int)k));
         rp_text(preset_nm((int)k), SMP_NAME);
         break;
     }
