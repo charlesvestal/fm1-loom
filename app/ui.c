@@ -4960,7 +4960,7 @@ static int list_reset(int id)
 }
 static void list_change_do(int32_t e)
 {
-    int d = e > 0 ? 1 : -1, id;
+    int d = e > 0 ? 1 : -1, id, trk = sel_trk();
     list_build();
     if (!lst.n || lst.row[lst.sel].off)          /* (a row not usable now: nothing to change) */
         return;
@@ -5014,14 +5014,13 @@ static void list_change_do(int32_t e)
         };
         if (id == A_KIT) {                        /* KIT: the kits, custom first when edited; heard when the knob
                                                    * rests (#78) */
-            const int t = sel_trk();
             if (!kaud.on && !kaud.soon) {
                 kaud.from = ui.pick_kit;
-                kaud.cust = (uint8_t)(is_drum(t) && kit_stored(t) >= NKITS);
+                kaud.cust = (uint8_t)(is_drum(trk) && kit_stored(trk) >= NKITS);
             }
             const int n = NKITS + kaud.cust, v = ui.pick_kit < n ? ui.pick_kit : 0;
             ui.pick_kit = (uint8_t)((v + d % n + n) % n);
-            if (is_drum(t) && audition()) {
+            if (is_drum(trk) && audition()) {
                 kaud.soon = 1;
                 kaud.t = plat_ms();
             }
@@ -5166,21 +5165,21 @@ static void list_change_do(int32_t e)
         mark_dirty();
         break;
     case A_PLAYMODE: {
-        int t = sel_trk(), kit = is_drum(t), q = kit ? TP_DRUM(ui.dsound % DL_NSOUND, DP_MODE) : TP_SLGATED;
-        set_tp(t, q, clampi(proj.trk[t].par[q] + d, 0, kit ? NPM - 1 : PM_GATED));
+        int kit = is_drum(trk), q = kit ? TP_DRUM(ui.dsound % DL_NSOUND, DP_MODE) : TP_SLGATED;
+        set_tp(trk, q, clampi(proj.trk[trk].par[q] + d, 0, kit ? NPM - 1 : PM_GATED));
         break;
     }
     case A_FTYPE: {                              /* (a kit: the key's, KEY FILTER) */
-        int t = sel_trk(), q = is_drum(t) ? TP_DRUM(ui.dsound % DL_NSOUND, DP_FTYPE) : ftype_param(t, ui.page);
-        set_tp(t, q, clampi(proj.trk[t].par[q] + d, 0, tp_info_par(q, proj.trk[t].par)->hi));
+        int q = is_drum(trk) ? TP_DRUM(ui.dsound % DL_NSOUND, DP_FTYPE) : ftype_param(trk, ui.page);
+        set_tp(trk, q, clampi(proj.trk[trk].par[q] + d, 0, tp_info_par(q, proj.trk[trk].par)->hi));
         break;
     }
     case A_KIT_FILTER:                           /* the kit's bus: on (dynamic) / off */
-        set_tp(sel_trk(), TP_FTYPE, d > 0 ? FT_DYNAMIC : FT_LP24);
+        set_tp(trk, TP_FTYPE, d > 0 ? FT_DYNAMIC : FT_LP24);
         break;
     case A_ME_TGT1: case A_ME_SUS1: case A_ME_LOOP1: case A_ME_TGT2: case A_ME_SUS2: case A_ME_LOOP2: {
-        const int mi = id - A_ME_TGT1, t = sel_trk(), q = TP_ME(mi / 3, ME_ROW[mi % 3]);
-        int v = proj.trk[t].par[q];
+        const int mi = id - A_ME_TGT1, q = TP_ME(mi / 3, ME_ROW[mi % 3]);
+        int v = proj.trk[trk].par[q];
         if (mi % 3 == 1)                         /* RELEASE: as a knob */
             v += (int)accel(EN_ALGO, e);
         else if (mi % 3 == 2)                    /* LOOP: on, off */
@@ -5188,22 +5187,20 @@ static void list_change_do(int32_t e)
         else                                     /* TARGET: the next the engine has (off at either end) */
             do
                 v = clampi(v + d, 0, menv_targets());
-            while (v && v < menv_targets() && !menv_target_ok(proj.trk[t].par[TP_ENGINE], v - 1));
-        if (mi % 3 == 0 && v && !menv_target_ok(proj.trk[t].par[TP_ENGINE], v - 1))
-            v = proj.trk[t].par[q];              /* (none further that way) */
-        set_tp(t, q, v);
+            while (v && v < menv_targets() && !menv_target_ok(proj.trk[trk].par[TP_ENGINE], v - 1));
+        if (mi % 3 == 0 && v && !menv_target_ok(proj.trk[trk].par[TP_ENGINE], v - 1))
+            v = proj.trk[trk].par[q];              /* (none further that way) */
+        set_tp(trk, q, v);
         break;
     }
     case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
         slot_turn(list_slot_pg(), SL_X1 + id - A_SLOT_X1, accel(EN_ALGO, e));
         break;
-    case A_K1LEVEL: {                            /* knit's osc 1 level (stored as how far down: TP_K1CUT) */
-        const int t = sel_trk();
-        set_tp(t, TP_K1CUT, clampi(proj.trk[t].par[TP_K1CUT] - (int)accel(EN_ALGO, e), 0, 127));
+    case A_K1LEVEL:                              /* knit's osc 1 level (stored as how far down: TP_K1CUT) */
+        set_tp(trk, TP_K1CUT, clampi(proj.trk[trk].par[TP_K1CUT] - (int)accel(EN_ALGO, e), 0, 127));
         break;
-    }
     case A_KSWTO:                                /* knit's sweep: osc 2's pitch / osc 1's width */
-        set_tp(sel_trk(), TP_KSWTO, d > 0);
+        set_tp(trk, TP_KSWTO, d > 0);
         break;
     case A_FX_HP: case A_FX_LP: case A_FX_SEND: {
         static const uint8_t FXQ[3] = {TP_FENV, TP_CUT, TP_SEND2};
@@ -5212,21 +5209,21 @@ static void list_change_do(int32_t e)
         break;
     }
     case A_MIDI_OUT:
-        set_tp(sel_trk(), TP_CHAN, (proj.trk[sel_trk()].par[TP_CHAN] & ~1) | (d > 0));
+        set_tp(trk, TP_CHAN, (proj.trk[trk].par[TP_CHAN] & ~1) | (d > 0));
         break;
     case A_KNOTE: {                              /* a kit's first MIDI note (synth.h TP_KNOTE): C1 = 0 stored */
-        int t = sel_trk(), o = clampi((int8_t)proj.trk[t].par[TP_KNOTE] + (int)accel(EN_ALGO, e), KNOTE_LO, KNOTE_HI);
-        set_tp(t, TP_KNOTE, (uint8_t)(int8_t)o);
+        int o = clampi((int8_t)proj.trk[trk].par[TP_KNOTE] + (int)accel(EN_ALGO, e), KNOTE_LO, KNOTE_HI);
+        set_tp(trk, TP_KNOTE, (uint8_t)(int8_t)o);
         break;
     }
     case A_MIDI_CH: {                            /* the track's channel, 1..16 (its own: stored as 0) */
-        int t = sel_trk(), v = proj.trk[t].par[TP_CHAN], c = clampi(tp_midi_ch(proj.trk[t].par, t) + d, 0, 15);
-        set_tp(t, TP_CHAN, (v & 1) | (c == t ? 0 : (c + 1) << 1));
+        int v = proj.trk[trk].par[TP_CHAN], c = clampi(tp_midi_ch(proj.trk[trk].par, trk) + d, 0, 15);
+        set_tp(trk, TP_CHAN, (v & 1) | (c == trk ? 0 : (c + 1) << 1));
         break;
     }
     case A_MIDI_CC: {                            /* a MIDI track's knob's CC, 0..119 ("KNOB 3 CC") */
         int p = midi_cc_par(list_cc_knob());
-        set_tp(sel_trk(), p, clampi(proj.trk[sel_trk()].par[p] + (int)accel(EN_ALGO, e), 0, NMIDI_CC - 1));
+        set_tp(trk, p, clampi(proj.trk[trk].par[p] + (int)accel(EN_ALGO, e), 0, NMIDI_CC - 1));
         break;
     }
     case A_FOLLOW: {
@@ -6647,6 +6644,7 @@ static void action_run(int a)
         act_project(a - A_PROJ1);
         return;
     }
+    const int trk = sel_trk();
     switch (a) {
     case A_MOD_REMOVE: case A_MOD_CLEAR: {       /* the lane picked: gone, or its values */
         const int l = mod_lane_now();
@@ -6692,7 +6690,7 @@ static void action_run(int a)
         say_bb(S_LEARN, S_TURN_A_KNOB_ON_ANY_PAGE);
         break;
     case A_CLEAR_NOTES:
-        if (sel_trk() == AUX_WEAVE) {            /* WEAVE: the scene's weave pattern, empty */
+        if (trk == AUX_WEAVE) {                  /* WEAVE: the scene's weave pattern, empty */
             wvpat_t *wp = &pats.weave[pats.scene[cur_scene()].weave % NPATT];
             undo_arr();
             memset(wp->st, 0, sizeof wp->st);
@@ -6706,7 +6704,7 @@ static void action_run(int a)
     case A_CLEAR_LOCKS: act_clear_locks(); say_bb(S_CLEARED, S_LOCKS); break;
     case A_CLEAR_SOUND: {                        /* a kit: the key shown off every step of the pattern, its settings
                                                   * and pitch on them with it */
-        const int trk = sel_trk(), snd = ui.dsound % NDRUM;
+        const int snd = ui.dsound % NDRUM;
         tpat_t *tp = tpat(trk);
         int n = 0;
         if (!is_drum(trk))
@@ -6728,8 +6726,8 @@ static void action_run(int a)
     }
     case A_CLEAR_BOTH: act_clear_notes(); act_clear_locks(); say_bb(S_CLEARED, S_NOTES_AND_LOCKS); break;
     case A_COPY_PAT: case A_COPY_BAR: case A_COPY_STEP:
-        clip_trk = (uint8_t)sel_trk();
-        clip_pat = (uint8_t)cur_pat(sel_trk());
+        clip_trk = (uint8_t)trk;
+        clip_pat = (uint8_t)cur_pat(trk);
         clip_kind = a == A_COPY_PAT ? CK_PAT : a == A_COPY_BAR ? CK_BAR : CK_STEP;
         clip_from = (uint8_t)(a == A_COPY_BAR ? ui.bar * 16 : a == A_COPY_STEP ? step_shown(ui.held_first) : 0);
         clip_ok = 1;
@@ -6761,7 +6759,7 @@ static void action_run(int a)
     case A_SHIFT: {
         int v = pick_amount(ui.pick_shift);
         char t[12];
-        if (pattern_shift(sel_trk(), v, 0)) {
+        if (pattern_shift(trk, v, 0)) {
             s_num(t, v < 0 ? "-" : "+", (uint32_t)(v < 0 ? -v : v));
             say_bs(S_SHIFTED, t);
         }
@@ -6776,10 +6774,10 @@ static void action_run(int a)
             act_paste_pat();
         break;
     case A_COPY_EMPTY: act_copy_empty(); break;
-    case A_COPY_SOUND: snd_clip = (uint8_t)(sel_trk() + 1); say_bb(S_COPIED, is_drum(sel_trk()) ? S_KIT_2 : S_SOUND_2); break;
+    case A_COPY_SOUND: snd_clip = (uint8_t)(trk + 1); say_bb(S_COPIED, is_drum(trk) ? S_KIT_2 : S_SOUND_2); break;
     case A_PASTE_SOUND: act_paste_sound(); break;
     case A_COPY_KEY:
-        key_clip = (uint8_t)(sel_trk() + 1);
+        key_clip = (uint8_t)(trk + 1);
         key_clip_k = (uint8_t)(ui.dsound % DL_NSOUND);
         say_bs(S_COPIED, nm_at(DL_SOUND_NAME, key_clip_k));
         break;
@@ -6803,16 +6801,16 @@ static void action_run(int a)
     case A_DOUBLE: act_double(); break;
     case A_ENGINE: {                             /* another engine: its first sound */
         int f = preset_first(ui.pick_engine);
-        set_tp(sel_trk(), TP_ENGINE, ui.pick_engine);
+        set_tp(trk, TP_ENGINE, ui.pick_engine);
         if (f >= 0) {
-            preset_apply(sel_trk(), f);
+            preset_apply(trk, f);
             ui.preset_i = (uint16_t)f;
         } else                                   /* (multi: no presets, its sound a file on the card: its knobs' own
                                                   * defaults, no instrument) */
             for (int q = TP_E1; q <= TP_E4; q++)
-                set_tp(sel_trk(), q, tp_info(q, ui.pick_engine)->def);
+                set_tp(trk, q, tp_info(q, ui.pick_engine)->def);
         if (ui.pick_engine == EG_SLICE)          /* its notes pick slices: the conductor's chords would move them */
-            set_tp(sel_trk(), TP_BRAIN, 0);
+            set_tp(trk, TP_BRAIN, 0);
         say_bs(S_ENGINE, nm_at(EG_NAME, ui.pick_engine % NENGINE));
         break;
     }
@@ -6829,7 +6827,7 @@ static void action_run(int a)
     }
     case A_PRESET:
         if (NPRESETS) {
-            load_preset(sel_trk(), ui.pick_preset % NPRESETS);
+            load_preset(trk, ui.pick_preset % NPRESETS);
             ui.preset_i = ui.pick_preset;
             say_bs(S_PRESET_3, preset_nm(ui.pick_preset % NPRESETS));
         }
@@ -6849,12 +6847,12 @@ static void action_run(int a)
         break;
     case A_SAVE_KIT: act_save_kit(ui.pick_kslot % NUSER_KITS); return;
     case A_INIT:
-        undo_sound(sel_trk());
-        sound_reset(proj.trk[sel_trk()].par, proj.trk[sel_trk()].par[TP_ENGINE]);
-        memset(proj.trk[sel_trk()].name, 0, NAME_LEN);
-        engine_set_all(sel_trk());
+        undo_sound(trk);
+        sound_reset(proj.trk[trk].par, proj.trk[trk].par[TP_ENGINE]);
+        memset(proj.trk[trk].name, 0, NAME_LEN);
+        engine_set_all(trk);
         mark_dirty();
-        say(T(RESET), nm_at(EG_NAME, proj.trk[sel_trk()].par[TP_ENGINE] % NENGINE));
+        say(T(RESET), nm_at(EG_NAME, proj.trk[trk].par[TP_ENGINE] % NENGINE));
         break;
     case A_REMOVE_NOTE: act_remove_note(lst.sel); break;
     case A_CLEAR_SONG: ask_b(S_CLEAR_THE_SONG, do_clear_song); return;
@@ -6905,12 +6903,13 @@ static void action_run(int a)
 }
 static void list_sel(void)
 {
+    const int trk = sel_trk();
     list_build();
     if (!lst.n)
         return;
 #if LOOM_CARD
     if (lst.row[lst.sel].kind == LK_KNOB) {          /* a sample knob's row: the card's files to pick from */
-        const int pg = lst.row[lst.sel].id >> 2, k = lst.row[lst.sel].id & 3, trk = sel_trk();
+        const int pg = lst.row[lst.sel].id >> 2, k = lst.row[lst.sel].id & 3;
         const int p = tp_page_param(pg, k, trk);
         if (p >= 0 && !is_aux(trk) && (tp_info_par(p, proj.trk[trk].par)->kind == PK_SAMPLE ||
                                        tp_info_par(p, proj.trk[trk].par)->kind == PK_INST)) {
@@ -6927,7 +6926,7 @@ static void list_sel(void)
         list_enter(lst.row[lst.sel].id);
         return;
     }
-    if (lst.row[lst.sel].kind == LK_KNOB && lst.row[lst.sel].id == (P_LFO << 2 | 3) && lfo_aims(proj.trk[sel_trk()].par)) {
+    if (lst.row[lst.sel].kind == LK_KNOB && lst.row[lst.sel].id == (P_LFO << 2 | 3) && lfo_aims(proj.trk[trk].par)) {
         list_enter(SM_LFOT);                         /* the LFO's TARGET: all of them, on the one in use */
         for (int r = 0; r < lst.n; r++)
             if (lst.row[r].val[0] == 'i')
@@ -6936,7 +6935,7 @@ static void list_sel(void)
         return;
     }
     if (lst.sub == SM_LFOT) {                        /* one picked: the LFO moves it */
-        const uint8_t *par = proj.trk[sel_trk()].par;
+        const uint8_t *par = proj.trk[trk].par;
         int m, x, r = -1, nth = 0;
         for (int i = 0; i < lst.sel; i++)        /* (the row's place among them: two may have one name) */
             nth += lst.row[i].kind == LK_ACTION;
@@ -6946,7 +6945,7 @@ static void list_sel(void)
                 break;
             }
         if (r >= 0)
-            lfo_put(sel_trk(), is_midi(sel_trk()) ? par[TP_LDEST] : m | (par[TP_LDEST] & LD_FREE), x);
+            lfo_put(trk, is_midi(trk) ? par[TP_LDEST] : m | (par[TP_LDEST] & LD_FREE), x);
         list_back();
         return;
     }
@@ -7035,12 +7034,13 @@ static void input(void)
             }
             if (ui.held && steps_page(ui.page) && (i == B_EDIT || i == B_ENV || i == B_FX || i == B_LFO) &&
                 !is_aux(sel_trk())) {
+                const int trk = sel_trk();
                 ui.trickpg = 0;
                 ui.lockpg = (uint8_t)(1 + (i == B_EDIT ? P_ENGINE : i == B_ENV ? P_ENV
-                                           : i == B_FX ? (is_drum(sel_trk()) ? P_SENDS : P_CHARACTER) : P_LFO));
-                if (is_drum(sel_trk())) {           /* a kit's locks reach the key the step plays: the one shown
+                                           : i == B_FX ? (is_drum(trk) ? P_SENDS : P_CHARACTER) : P_LFO));
+                if (is_drum(trk)) {                 /* a kit's locks reach the key the step plays: the one shown
                                                      * if the step has it, else the step's first */
-                    const step_t *st = pst(tpat(sel_trk()), step_shown(ui.held_first));
+                    const step_t *st = pst(tpat(trk), step_shown(ui.held_first));
                     if (!kit_has(st, ui.dsound + 1) && kit_first(st))
                         ui.dsound = (uint8_t)(kit_first(st) - 1);
                 }
@@ -7052,11 +7052,12 @@ static void input(void)
             if (ui.page == P_STEPS && i == B_SEQ && is_seqt(sel_trk()) && !is_drum(sel_trk()) &&
                 (ui.held || ui.chordmode)) {   /* a tap toggles chord mode; on, it writes past the step's own
                                                * release too, until a tap turns it off again */
+                const int trk = sel_trk();
                 if (!ui.chordmode) {
                     ui.chord_held = ui.held;
                     ui.chord_bar = ui.bar;
-                    ui.chord_pat = (uint8_t)cur_pat(sel_trk());
-                    ui.chord_pool = (uint8_t)(pl_type(sel_trk()) == PL_RAND);
+                    ui.chord_pat = (uint8_t)cur_pat(trk);
+                    ui.chord_pool = (uint8_t)(pl_type(trk) == PL_RAND);
                 }
                 ui.chordmode = (uint8_t)!ui.chordmode;
                 if (!ui.chordmode)
@@ -7127,14 +7128,14 @@ static void input(void)
         /* held steps' ARP: tricks, their chances, then the steps' Players pages (locks: the player and its knobs), the
          * ones with knobs for the step's player; a kit's: tricks and chances */
         static const uint8_t RING[5] = {0, 0, P_PLAYERS + 1, P_PLAYERS2 + 1, P_PLAYERS3 + 1};
-        const int nr = is_drum(sel_trk()) ? 2 : 5;
+        const int trk = sel_trk(), nr = is_drum(trk) ? 2 : 5;
         int i = ui.trickpg ? ui.trickpg - 1 : ui.lockpg - 1 - P_PLAYERS + 2;
         for (int n = 0; n < nr; n++) {
             i = ((i + (e > 0 ? 1 : -1)) % nr + nr) % nr;
             if (i < 2)
                 break;
             ui.lockpg = RING[i];                 /* (pl_type: the step's player decides which have knobs) */
-            if (tp_page_param(RING[i] - 1, 0, sel_trk()) >= 0)
+            if (tp_page_param(RING[i] - 1, 0, trk) >= 0)
                 break;
         }
         ui.lockpg = RING[i];
@@ -7182,8 +7183,9 @@ static void input(void)
         if (lst.open)
             list_change(e);
         else if (page_btn_held(B_EDIT) && !is_aux(sel_trk())) {   /* EDIT held: ALGORITHM picks the engine */
-            ui.pick_engine = (uint8_t)eg_step(proj.trk[sel_trk()].par[TP_ENGINE], e > 0 ? 1 : -1);
-            if (ui.pick_engine != proj.trk[sel_trk()].par[TP_ENGINE])
+            const int trk = sel_trk();
+            ui.pick_engine = (uint8_t)eg_step(proj.trk[trk].par[TP_ENGINE], e > 0 ? 1 : -1);
+            if (ui.pick_engine != proj.trk[trk].par[TP_ENGINE])
                 action_run(A_ENGINE);
         } else
             track_step((int)e);
