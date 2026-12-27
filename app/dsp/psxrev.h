@@ -36,7 +36,7 @@
 enum { R_DAPF1, R_DAPF2, R_VIIR, R_VCOMB1, R_VCOMB2, R_VCOMB3, R_VCOMB4, R_VWALL, R_VAPF1, R_VAPF2,
        R_MLSAME, R_MRSAME, R_MLCOMB1, R_MRCOMB1, R_MLCOMB2, R_MRCOMB2, R_DLSAME, R_DRSAME, R_MLDIFF, R_MRDIFF,
        R_MLCOMB3, R_MRCOMB3, R_MLCOMB4, R_MRCOMB4, R_DLDIFF, R_DRDIFF, R_MLAPF1, R_MRAPF1, R_MLAPF2, R_MRAPF2, NREG };
-static const uint16_t SPU_REG[NSPU][NREG] = {
+static const uint16_t SPU_REG[NSPU - 1][NREG] = {
     {0x007D, 0x005B, 0x6D80, 0x54B8, 0xBED0, 0x0000, 0x0000, 0xBA80, 0x5800, 0x5300, 0x04D6, 0x0333, 0x03F0, 0x0227,
      0x0374, 0x01EF, 0x0334, 0x01B5, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x01B4, 0x0136,
      0x00B8, 0x005C},                                                               /* room        26C0h bytes */
@@ -60,15 +60,13 @@ static const uint16_t SPU_REG[NSPU][NREG] = {
      0x0464, 0x0232},                                                               /* space echo  F6C0h */
     {0x0001, 0x0001, 0x7FFF, 0x7FFF, 0x0000, 0x0000, 0x0000, 0x8100, 0x0000, 0x0000, 0x1FFF, 0x0FFF, 0x1005, 0x0005,
      0x0000, 0x0000, 0x1005, 0x0005, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x1004, 0x1002,
-     0x0004, 0x0002},                                                               /* chaos echo  18040h */
-    {0x0001, 0x0001, 0x7FFF, 0x7FFF, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x1FFF, 0x0FFF, 0x1005, 0x0005,
-     0x0000, 0x0000, 0x1005, 0x0005, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x1004, 0x1002,
-     0x0004, 0x0002},                                                               /* one echo    18040h */
+     0x0004, 0x0002},                                                               /* chaos echo / one echo (vWALL 0) */
 };
+static inline const uint16_t *spu_reg(int mode) { return SPU_REG[mode >= NSPU ? NSPU - 2 : mode - 1]; }
 _Static_assert(0x1FFF * 4 + 1 < FX_RV_LEN, "the SPU modes at x4 do not fit FX_RV_LEN");
 static int32_t spu_top(int mode)              /* the mode's largest address at x4 (efx_rv_ring) */
 {
-    const uint16_t *R = SPU_REG[mode - 1];
+    const uint16_t *R = spu_reg(mode);
     int32_t m = 0;
     for (int i = R_MLSAME; i < NREG; i++)
         m = R[i] > m ? R[i] : m;
@@ -91,8 +89,8 @@ _Static_assert(NREG == EFX_SPU_NREG, "efx.h EFX_SPU_NREG: the SPU's registers");
 /* the registers at a size (x1 .. x4) and the volumes at decay / damp */
 static void spu_derive(spu_t *s, int mode, float size, float decay, float damp)
 {
-    const uint16_t *R = SPU_REG[mode - 1];
-    float w = (float)(int16_t)R[R_VWALL] * (1.0f / 32768.0f), aw = fm_fabsf(w), mx, sc;
+    const uint16_t *R = spu_reg(mode);
+    float w = mode >= NSPU ? 0.0f : (float)(int16_t)R[R_VWALL] * (1.0f / 32768.0f), aw = fm_fabsf(w), mx, sc;
     int i;
     for (i = 0; i < NREG; i++)
         if (i >= R_MLSAME || i == R_DAPF1 || i == R_DAPF2)

@@ -1664,7 +1664,7 @@ static __attribute__((noinline)) float lu_rdm(const int16_t *w, uint32_t n, uint
 static __attribute__((noinline)) int32_t spu_tick_m(spu_t *s, int16_t *w, uint32_t n, float x, float sz, float szp,
                                                     float *lo, float *ro)
 {
-    const uint16_t *R = SPU_REG[s->mode - 1];
+    const uint16_t *R = spu_reg(s->mode);
     const uint32_t b = s->base;
     const float vw = s->vwall, vi = s->viir;
     float iir, l, r, d, a[NREG];

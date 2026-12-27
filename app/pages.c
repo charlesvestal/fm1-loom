@@ -6264,8 +6264,10 @@ static float weft_pic_v(float ph, float d, float kd, float kd2, float mo, float 
  * pic_lvl is the track's level (eng_peak, held and falling: a plucked string rings and settles with its note) */
 static uint32_t pic_f;
 static float pic_lvl;
-static void pic_wave(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p, uint32_t f)
+static void pic_wave(const uint8_t *p)
 {
+    const int32_t x0 = 0, y0 = 24, w = 240, h = PIC_H;
+    const uint32_t f = pic_f;
     /* the table's sixteen frames stacked front (scan 0) to back, faint; the frame scan reads drawn bright at its place
      * in the stack, bent as bend bends the phase (synth.c wt_run) and pushed by ripple's second cycle, which slides
      * while the track sounds */
@@ -6298,8 +6300,10 @@ static void pic_wave(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t
         }
     }
 }
-static void pic_rayon(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p, uint32_t f)
+static void pic_rayon(const uint8_t *p)
 {
+    const int32_t x0 = 0, y0 = 24, w = 240, h = PIC_H;
+    const uint32_t f = pic_f;
     /* bright: the ring's size; ratio: the modulator's orbit; edge: its dots; wobble: its speed */
     float cx = (float)(x0 + w / 2), cy = (float)(y0 + h / 2), r1 = 14.0f + p[TP_E1] * (float)(h / 2 - 20) / 127.0f;
     float r2 = 4.0f + p[TP_E2] * 16.0f / 127.0f, k = (float)f * (1.0f + (float)(p[TP_E4] / 32)) / 64.0f;
@@ -6314,8 +6318,10 @@ static void pic_rayon(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
         }
     }
 }
-static void pic_organ(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p, uint32_t f)
+static void pic_organ(const uint8_t *p)
 {
+    const int32_t x0 = 0, y0 = 24, w = 240, h = PIC_H;
+    const uint32_t f = pic_f;
     /* the six drawbars stops and pedal pull out (synth.c organ_bars), each from the top as far as its level, its
      * footage under it; the rotor at the right: a horn turning at rate, as wide as its amount (still at 1) */
     NAMES(ORGAN_FEET, 6, "16", "8", "4", "2 2/3", "2", "1 1/3");
@@ -6344,8 +6350,10 @@ static float knit_y(float fr, const uint8_t *p, int osc2);
  * as detune opens (one voice: its slow drift) and fanned up and down as width opens; osc 2 at its interval and fine
  * tune, its own wave (when heard: its level on Levels). The page's oscillator bright and on top (o2: Osc 2's), the
  * other faint */
-static void pic_knit(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p, uint32_t f, int o2)
+static void pic_knit(const uint8_t *p, int o2)
 {
+    const int32_t x0 = 0, y0 = 24, w = 240, h = PIC_H;
+    const uint32_t f = pic_f;
     static const float OFF[7] = {0.0f, 0.3f, -0.3f, 0.6f, -0.6f, 1.0f, -1.0f};
     int n = p[TP_E3] < 1 ? 1 : p[TP_E3] > 7 ? 7 : p[TP_E3], on = p[TP_X2] > 0;
     float det = (float)p[TP_E2] / 127.0f, amp = (float)h / 6.0f, fan = (float)p[TP_E4] / 127.0f * ((float)h / 2.0f - amp - 2.0f);
@@ -6375,8 +6383,9 @@ static void pic_knit(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t
 }
 /* acid: three cycles of its wave (saw, or the 303's square) through a resonant low-pass at its cutoff, opened by its env
  * mod as a note's start does: the resonance rings at each edge; the decay's curve dim behind */
-static void pic_acid(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p)
+static void pic_acid(const uint8_t *p)
 {
+    const int32_t x0 = 0, y0 = 24, w = 240, h = PIC_H;
     const int sq = p[TP_E1] & 1;
     const float cut = (float)p[TP_CUT] / 127.0f, res = (float)p[TP_RES] / 127.0f, env = (float)p[TP_FENV] / 127.0f;
     const float dec = (float)p[TP_D] / 127.0f, amp = (float)h * 0.28f, cy = (float)(y0 + h / 2);
@@ -6405,8 +6414,9 @@ static void pic_acid(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t
 /* multi: the instrument's name, its regions loading (or how many; the velocity the second knob fixes), its range on a
  * bar of all 128 notes with the four octaves the keyboard shows marked, and the keyboard: four octaves from the C below
  * the keys' octave (OCT), a mark under each region's root key (where its own sample is), the keys the track sounds lit */
-static void pic_multi(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p, int trk)
+static void pic_multi(const uint8_t *p, int trk)
 {
+    const int32_t x0 = 0, y0 = 24, w = 240, h = PIC_H;
     const int in = p[TP_E1];
     int n = 0, got = 0, lo = 127, hi = 0;
     uint32_t root[4] = {0, 0, 0, 0}, on[4];
@@ -6480,8 +6490,10 @@ static void pic_multi(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
  * holes, the breath's specks at the mouth (fewer as timbre steadies it), the flute's embouchure at color; bell:
  * the bell and its rings (more as timbre lengthens them); drum: the head, its ripples; damp dims the ink */
 static inline float pic_wrap(float x) { return x - fm_floorf(x); }
-static void pic_cane(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p, uint32_t f)
+static void pic_cane(const uint8_t *p)
 {
+    const int32_t x0 = 0, y0 = 24, w = 240, h = PIC_H;
+    const uint32_t f = pic_f;
     int md = p[TP_E1] < NCANE ? p[TP_E1] : 0;
     float tb = (float)p[TP_E2] / 127.0f, co = (float)p[TP_E3] / 127.0f, cy = (float)(y0 + h / 2);
     float xl = (float)(x0 + 8), xr = (float)(x0 + w - 8), xp = xl + (0.1f + 0.8f * co) * (xr - xl);
@@ -6548,8 +6560,10 @@ static void pic_cane(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t
 /* voile: the voice's spectrum: its formants as peaks over the note's harmonics (vosim: timbre's and color's;
  * vowel and choir: the vowel's along timbre, color moving them; whisper: two, sharper with timbre, apart by
  * color), the breath as specks under them */
-static void pic_voile(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p, uint32_t f)
+static void pic_voile(const uint8_t *p)
 {
+    const int32_t x0 = 0, y0 = 24, w = 240, h = PIC_H;
+    const uint32_t f = pic_f;
     int md = p[TP_E1] < NVOILE ? p[TP_E1] : 0, np = md == 0 || md == 3 ? 2 : md == 1 ? 3 : 5;
     float tb = (float)p[TP_E2] / 127.0f, co = (float)p[TP_E3] / 127.0f, cx[5], wd, base = (float)(y0 + h - 4);
     uint32_t r = 31u ^ (f / 3);
@@ -6716,8 +6730,9 @@ static __attribute__((noinline)) void smp_none(int32_t xm, int32_t cy, int idx) 
     const char *m = smp_missing(idx, mb);            /* (large type without its faces: the widest reaches the edges) */
     ui_t(xm, cy + 4, m, FSPEC(ui_tw(FT_XS, m) > 2 * (xm - 4) ? FT_LXS : FT_XS, AL_C, CK_DIM));
 }
-static void pic_sample(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p)
+static void pic_sample(const uint8_t *p)
 {
+    const int32_t x0 = 8, y0 = 24, w = SLV_W, h = PIC_H;
     int idx = smp_index(p), mode = p[TP_E4] % NSM;
     const smp_t *sm = smp_get(idx);
     int32_t wy = y0 + 20 + LARGE, wh = h - 22, cy = wy + wh / 2;
@@ -6796,8 +6811,10 @@ static int tl_ng;
  * sounds (pic_lvl), and what sets it ringing at the struck place (position): a mallet that falls as a note strikes (its
  * head soft and fuzzy or small and hard by hardness), a breath of noise, a bow sawing. bright: sparks off the struck
  * place as it sounds, more and longer; damp: a felt pad pressed on it, wider */
-static void pic_lace(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p, uint32_t f)
+static void pic_lace(const uint8_t *p)
 {
+    const int32_t x0 = 0, y0 = 24, w = 240, h = PIC_H;
+    const uint32_t f = pic_f;
     int m = p[TP_E1] < NLACE ? p[TP_E1] : NLACE - 1, ex = p[TP_X1] % 3;
     float lv = pic_lvl, pos = 0.03f + 0.47f * (float)p[TP_E4] / 127.0f, cx = (float)(x0 + w / 2);
     float cy = (float)(y0 + h / 2), sh = lv * fm_sin_turns((float)f * 0.37f), sx = cx, sy = cy, k8 = (float)h / 88.0f;
@@ -6983,8 +7000,10 @@ static void tt_curtain(float cx, float half, float foot0, float level, uint16_t 
         cv_blend(x + 1, foot, K_TEXT, (uint32_t)(80.0f * env * level));
     }
 }
-static void pic_tartan(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p, uint32_t f)
+static void pic_tartan(const uint8_t *p)
 {
+    const int32_t x0 = 0, y0 = 24, w = 240, h = PIC_H;
+    const uint32_t f = pic_f;
     float semis[4], lvl[4], pan[4], top = 12.0f, t = (float)f * (0.03f + 0.05f * (float)p[TP_KSUB] / 127.0f);
     float life = 0.35f + 0.65f * pic_lvl;
     const uint16_t ink[4] = {K_NOW, K_NOW, K_NOW, K_NOW};   /* (the track's own ink, every voice: its place, height and
@@ -7003,8 +7022,9 @@ static void pic_tartan(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8
         tt_curtain(cx, 40.0f, foot, lvl[k] * life, ink[k], t, (float)k * 0.37f, y0 + 2);
     }
 }
-static void pic_tulle(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p)
+static void pic_tulle(const uint8_t *p)
 {
+    const int32_t x0 = 8, y0 = 24, w = SLV_W, h = PIC_H;
     int idx = smp_index(p);
     const smp_t *sm = smp_get(idx);
     int32_t wy = y0 + 20 + LARGE, wh = h - 30, cy = wy + wh / 2;
@@ -7123,8 +7143,9 @@ static void slv_tint(int32_t x0, int32_t y, int32_t h, int32_t a, int32_t b, uin
     if (b > a)
         cv_rect(x0 + a, y, b - a, h, c);
 }
-static void pic_slice(int32_t x0, int32_t y0, int32_t h, const uint8_t *p, const slv_t *v)
+static void pic_slice(const uint8_t *p, const slv_t *v)
 {
+    const int32_t x0 = 8, y0 = 24, h = PIC_H;
     const int page = ui.page == P_SUB;
     const smp_t *sm = v->sm;
     const int16_t *cx = v->cx;
@@ -7215,14 +7236,13 @@ static void drum_fade(void)
         pad_lvl[k] = eng_drum_hit[k];                /* (what the pads draw: the engine may hit again meanwhile) */
     }
 }
-#define PIC_VEILED 0xFFFFFFFFu                      /* pic_drumline's f: a silent kit's faint pads */
-static void pic_drumline(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p, uint32_t f)
+static void pic_drumline(const uint8_t *p, int silent)
 {
+    const int32_t x0 = 0, y0 = 28, w = 240, h = MAIN_H - 34;
     const int32_t pw = (w + 4) / 6, ph = (h + 4) / 2;   /* (4 px between the pads, none at the sides) */
-    (void)f;
     for (int k = 0; k < DL_NSOUND; k++) {
         int32_t x = x0 + (k % 6) * (w + 4) / 6, y = y0 + (k / 6) * ph;
-        if (f == PIC_VEILED) {                       /* a silent kit: the pads faint and bare, under kit_silent_veil */
+        if (silent) {                                /* a silent kit: the pads faint and bare, under kit_silent_veil */
             cv_rect(x, y, pw - 4, ph - 4, col_mix(K_PANEL, K_BG, 10));
             continue;
         }
@@ -7303,8 +7323,9 @@ static const uint8_t *par_now(int trk)
 }
 /* the MIDI engine: a MIDI port in the middle, lit as a note goes out; its eight knobs' values as thin bars either
  * side, four and four, each with its CC under it, the page's four bright */
-static void pic_midi(int32_t x0, int32_t y0, const uint8_t *p, int second, int hit)
+static void pic_midi(const uint8_t *p, int second, int hit)
 {
+    const int32_t x0 = 8, y0 = 30;
     static const int8_t PIN[5][2] = {{-13, 0}, {-9, -9}, {0, -13}, {9, -9}, {13, 0}};   /* DIN-5, 180 degrees */
     int32_t cx = 120, cy = y0 + 30;
     char t[8];
@@ -7323,8 +7344,9 @@ static void pic_midi(int32_t x0, int32_t y0, const uint8_t *p, int second, int h
         ui_r(cx + PIN[i][0] - 2, cy + PIN[i][1] - 2, 5, HRC(5, 2, hit > 40 ? CK_BG : CK_TEXT));
 }
 /* a silent kit (three kits sound at once): over its faint pads (pic_drumline PIC_VEILED), a box saying why */
-static void kit_silent_veil(int32_t x0, int32_t y0, int32_t w, int32_t h)
+static void kit_silent_veil(void)
 {
+    const int32_t x0 = 0, y0 = 28, w = 240, h = MAIN_H - 34;
     int32_t bw = w - 40, bh = LARGE ? 64 : 46, bx = x0 + (w - bw) / 2, by = y0 + (h - bh) / 2;
     ui_fr(bx, by, bw, HFR(bh, 6, CK_REC, CK_PANEL2));
     ui_t(bx + bw / 2, by + (LARGE ? 8 : 6), T(SILENT), FSPEC(FT_B, AL_C, CK_REC));
@@ -7446,28 +7468,28 @@ static void draw_engine(void)
             ui_t(239, 3, nm, FSPEC(FT_S, AL_R, CK_DIM));
     }
     switch (eg) {
-    case EG_JACQUARD: pic_wave(0, 24, 240, PIC_H, p, pic_f); break;
-    case EG_RAYON: pic_rayon(0, 24, 240, PIC_H, p, pic_f); break;
-    case EG_BELLOWS: pic_organ(0, 24, 240, PIC_H, p, pic_f); break;
-    case EG_SAMPLE: pic_sample(8, 24, SLV_W, PIC_H, p); break;
-    case EG_SLICE: pic_slice(8, 24, PIC_H, p, &slv); break;
-    case EG_TULLE: pic_tulle(8, 24, SLV_W, PIC_H, p); break;
-    case EG_CANE: pic_cane(0, 24, 240, PIC_H, p, pic_f); break;
-    case EG_LACE: pic_lace(0, 24, 240, PIC_H, p, pic_f); break;
-    case EG_TARTAN: pic_tartan(0, 24, 240, PIC_H, p, pic_f); break;
-    case EG_VOILE: pic_voile(0, 24, 240, PIC_H, p, pic_f); break;
-    case EG_KNIT: pic_knit(0, 24, 240, PIC_H, p, pic_f, ui.page == P_OSC2); break;
-    case EG_MIDI: pic_midi(8, 30, p, ui.page == P_SUB, eng_midi_hit[trk]); break;
-    case EG_ACID: pic_acid(0, 24, 240, PIC_H, p); break;
+    case EG_JACQUARD: pic_wave(p); break;
+    case EG_RAYON: pic_rayon(p); break;
+    case EG_BELLOWS: pic_organ(p); break;
+    case EG_SAMPLE: pic_sample(p); break;
+    case EG_SLICE: pic_slice(p, &slv); break;
+    case EG_TULLE: pic_tulle(p); break;
+    case EG_CANE: pic_cane(p); break;
+    case EG_LACE: pic_lace(p); break;
+    case EG_TARTAN: pic_tartan(p); break;
+    case EG_VOILE: pic_voile(p); break;
+    case EG_KNIT: pic_knit(p, ui.page == P_OSC2); break;
+    case EG_MIDI: pic_midi(p, ui.page == P_SUB, eng_midi_hit[trk]); break;
+    case EG_ACID: pic_acid(p); break;
 #if LOOM_CARD
-    case EG_MULTI: pic_multi(0, 24, 240, PIC_H, p, trk); break;
+    case EG_MULTI: pic_multi(p, trk); break;
 #endif
     default:                                         /* the kit: the pads fill the band */
     {
         int silent = eng_kit_silent >> trk & 1u;     /* a fourth kit: no drum unit for it (engine.c NDL) */
-        pic_drumline(0, 28, 240, MAIN_H - 34, p, silent ? PIC_VEILED : pic_f);
+        pic_drumline(p, silent);
         if (silent)
-            kit_silent_veil(0, 28, 240, MAIN_H - 34);
+            kit_silent_veil();
     }
         break;
     }
