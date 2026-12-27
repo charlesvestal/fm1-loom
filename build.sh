@@ -13,14 +13,14 @@ case $0 in */*) cd -- "${0%/*}";; esac      # (the repository: this script's fol
 # are kept once (--icf=safe: never one whose address is taken, -faddrsig's tables). 3.7 KB of flash (2026-12-04)
 # FM_COPEX: sines, exp, log and square roots by the CPU's copex instruction (base/include/fastmath.h): 10 KB of flash,
 # 800 B of RAM and 1 point of load less (2026-12-22, the SD build)
-# llvm: LLVM's own settings, 7 KB of flash (9 on SD Card) and 1.4 KB of RAM less, the code's results the same (2026-12-27).
+# llvm: LLVM's own settings, 5 KB of flash (8 on SD Card) less, the code's results the same (2026-12-27).
 # For every unit, the machine outliner alone (runs of instructions repeated by cold/main-loop code kept once across unity.o
 # and o2/*.o; tools/size_fns.py marks ISR-reachable, RAM, and hot -O2 DSP functions nooutline), again on its own result, and
 # for 3 bytes too. For the unity build (the pages, the stores, the drivers; the sound's way out and Bluetooth's encoder too):
 # no loop or branch made twice to run faster (rotation, jump threading, the blocks' order, a load moved ahead), tables only
-# for switches of 8 cases, an address or a constant computed once, registers saved where that is smallest, not where it runs
-# least (in the sound's units that cost an FM-1 0.4 points of load). Not global-merge-on-external: it moves the records that
-# .noinit keeps across resets (app_packed.ld)
+# for switches of 8 cases or more, an address or a constant computed once, registers saved where that is smallest, not where
+# it runs least (in the sound's units these last cost an FM-1 0.4 points of load). Not global-merge-on-external: it moves the
+# records that .noinit keeps across resets (app_packed.ld)
 llvm() { for o in "$@"; do printf ' -mllvm -%s' "$o"; done; }
 : "${FM1B_OPEN_LDFLAGS=-O2 --icf=safe}" "${FM1B_OPEN_CFLAGS=-faddrsig -DFM_COPEX=1$(llvm enable-machine-outliner \
     machine-outliner-reruns=2 outliner-benefit-threshold=3)}" \

@@ -47,14 +47,14 @@ LLVM has some 1,900 numbers and switches of its own (`clang -mllvm --help-hidden
 Each was tried alone on the finished code, the good ones then together, one added or changed at a time. `build.sh` has
 two lists:
 
-- **For every unit, the sound's too:** six beside the machine outliner, which was there, that cost the sound next to
-  nothing. As a first guess, every function's instructions were counted, ten times for each loop round them: from 2.7 %
-  fewer (`fx.c`) to 0.04 % more (`synth.c`) in a file; digisophie's voice 1.6 % more. Of 495 fast functions 33 have a
-  longer loop or more code in loops, such as the reverb's (56 instructions, now 61). The guess is blind to jumps, so an
-  FM-1 had the last word (below).
-- **For the unity build alone:** eleven that stop the compiler from making loops and
-  branches twice so that they run faster. That is the pages, the stores and the drivers, but also the sound's way out
-  (`out_conv`, `copyf`) and the Bluetooth encoder, whose loops are 1 to 14 instructions longer.
+- **For every unit:** the machine outliner, which was there, and two settings of its own. `size_fns.py` keeps it out of
+  the sound's fast functions.
+- **For the unity build alone:** fifteen. Eleven stop the compiler from making loops and branches twice so that they run
+  faster. That is the pages, the stores and the drivers, but also the sound's way out (`out_conv`, `copyf`) and the
+  Bluetooth encoder, whose loops are 1 to 14 instructions longer. The other four (`split-spill-mode=size`,
+  `aggressive-machine-cse`, `two-entry-phi-node-folding-threshold=2`, `optsize-jump-table-density=80`) were for every unit
+  up to checkpoint 9. In the sound they saved 1.2 KB and cost 0.4 points of load on an FM-1 (mean of the three densest
+  songs), so the sound no longer has them.
 
 `fm1-base` needs no change: its `FM1B_OPEN_CFLAGS` and `FM1B_OPEN_UNITY_CFLAGS` take them.
 
