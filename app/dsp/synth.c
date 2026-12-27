@@ -3532,9 +3532,8 @@ static void slc_retrigger(voice_t *v)            /* a mono retrigger: the playin
 }
 
 /* acid: X0X's 303 (dsp/bass303.c) in one of NACID slots (v->as; ACID_NONE: none, then it plays nothing). A note reaches
- * it as a request in o[] (synth_note_on runs from RAM and cannot call bass303.c's code in the flash; the render
- * applies it): o[0] a note to start, o[1] the note, o[2] accented, o[3] a slide; o[4] the slot to be set up first (a
- * fresh voice: eng_init). The gate follows v->held. c.ex[0..NACIDP-1]: the 303's pots this chunk (voice_chunk: ACID_PAR
+ * it as a request in o[], which the render applies: o[0] a note to start, o[1] the note, o[2] accented, o[3] a slide;
+ * o[4] the slot to be set up first (a fresh voice: eng_init). The gate follows v->held. c.ex[0..NACIDP-1]: the 303's pots this chunk (voice_chunk: ACID_PAR
  * into ACID_POT), ex[NACIDP] the pitch's factor (bend, octave, an LFO). Its pages: Engine wave, accent, slide, tune;
  * Envelope attack, decay, acc dec, length; Filter cutoff, reso, env mod, low cut; Sub drive, its type, shaper. The voice's level is 1 while it sounds; it ends
  * when its 303 has been silent BASS303_IDLE_HOLD samples (the 303 stays warm between notes, as X0X's) */
@@ -3550,7 +3549,7 @@ static const uint8_t ACID_POT[NACIDP] = {BASS303_CUTOFF, BASS303_RESO, BASS303_E
                                          BASS303_DECAY, BASS303_ACCDEC, BASS303_AMPDEC, BASS303_WAVE, BASS303_ACCENT,
                                          BASS303_SLIDE, BASS303_TUNE, BASS303_DRIVE, BASS303_DRVTYPE, BASS303_SHAPER};
 static const uint8_t ACID_MAX[NACIDP] = {127, 127, 127, 127, 127, 127, 127, 127, 1, 127, 127, 127, 127, 2, 127};
-static inline void acid_note(voice_t *v, int note, int vel, int slide)   /* (from synth_note_on: RAM) */
+static inline void acid_note(voice_t *v, int note, int vel, int slide)   /* (from synth_note_on) */
 {
     v->o[1] = (float)note;
     v->o[2] = vel >= ACID_ACCENT ? 1.0f : 0.0f;
@@ -4328,10 +4327,8 @@ void synth_note_off(synth_t *s, int trk, uint32_t tag)
             v->pend_held = 0;                    /* let go before its steal finished: just its release */
     }
 #if FM1B_SD
-    if (rn >= 0 && ms_has_rel(ri, rn)) {
-        void (*volatile fn)(synth_t *, int, int, int, int, uint32_t) = synth_note_on;
-        fn(s, trk, rn, rv, 0, MS_REL_TAG | tag);   /* (via RAM synth_note_on so alwaysinline voice_take stays out of flash) */
-    }
+    if (rn >= 0 && ms_has_rel(ri, rn))
+        synth_note_on(s, trk, rn, rv, 0, MS_REL_TAG | tag);
 #else
     (void)rv;
     (void)ri;                                    /* (the standard build: no multi engine) */

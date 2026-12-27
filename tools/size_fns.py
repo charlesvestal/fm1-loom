@@ -103,7 +103,7 @@ COLD = {
                     "menv_defaults",
                     # (once a block: MOD VIEW's values, the shared LFO's chunks; tartan's intervals, once a note)
                     "mod_publish", "glfo_prepare", "tt_iv",
-                    # (once a note/steal/block/knob lookup: never per-sample; synth_note_on keeps its -O2 .ram clone)
+                    # (once a note/steal/block/knob lookup: never per-sample)
                     "voice_steal", "voice_start", "dknob_of", "synth_bus_reset", "slc_find",
                     # (voice_chunk rare/change-only helpers: pitch/prep refresh on moved!=0, env exp on knob move)
                     "voice_pitch", "env_seconds", "env_coef",
@@ -216,10 +216,9 @@ NOINLINE_FM = re.compile(
 # kit's voices below, the first core's)
 RAM_DSP = ["master_process", "master_clip", "master_line"]
 RAM_INLINE = ["fx_states", "zero16"]
-# and a synth note's start (a drum hit's, with every model's set-up inlined, came to ~15 KB: left out): the code a chord change runs once, cold in the XIP cache when
-# it does (on the FM-1, 2026-10-19: the blocks where notes start took twice the others). RAMTEXT is 32 KB for them
-# (and some of the kit's voices, until 2026-10-23)
-RAM_SETS = {"dsp/fx.c": (RAM_DSP, RAM_INLINE), "dsp/synth.c": (["synth_note_on"], [])}
+# (a synth note's start was here too, 4.3 KB, until 2026-12-27. voice_chunk, which every voice runs each block, has that
+# room now, tools/ram_far.py: on an FM-1 1.7 to 2.3 points less load in the three densest songs)
+RAM_SETS = {"dsp/fx.c": (RAM_DSP, RAM_INLINE)}
 RAM_UNITS = list(RAM_SETS)
 RAM_SECTION = ".c1_text.dsp"
 ROOTS = re.compile(r"^(?:\w+_irq|fm1_fault_c|fm1_fatal_common|core2_job|plat_bta_job|plat_cpu2_run|plat_cpu2_wait|plat_cycles|boot_lzma|boot_upkr|boot_image)$")
@@ -359,26 +358,6 @@ def ram_place(ir, names, inl, groups, made, kept=None, extra_maps=()):
     shared = inl & xip_seen
     ram_only = inl - shared
 
-    # synth_note_on runs once per note-on (not per sample), so placing it and its multi-called heavy
-    # helpers (eng_init, cn_strike, vo_strike, fm_expf, ...) in .app_ram (verified by fm1-base's
-    # ramcode.py to call only RAM code) avoids duplicating them in permanent SRAM.
-    note_on_ram = "synth_note_on" in name_set
-    sec = ".app_ram" if note_on_ram else RAM_SECTION
-    ram_call_n = {}
-    if note_on_ram:
-        for rn in ram_all:
-            if rn in funcs:
-                for c in re.findall(r"call [^\n@(]*@\"?([\w.]+)\"?\(", funcs[rn][1]):
-                    if c in inl:
-                        ram_call_n[c] = ram_call_n.get(c, 0) + 1
-    out_ram = {fn for fn in inl if note_on_ram and ram_call_n.get(fn, 0) >= 2 and len(funcs[fn][1]) > 300}
-
-    def alloc_sz(g, noinl=False):
-        key = ("sz", g, noinl)
-        if key not in extra:
-            extra[key] = 1 + max([int(x) for x in groups] + all_new + list(extra.values()))
-        return extra[key]
-
     def alloc_ai(g):
         if g not in extra:
             extra[g] = 1 + max([int(x) for x in groups] + all_new + list(extra.values()))
@@ -398,12 +377,7 @@ def ram_place(ir, names, inl, groups, made, kept=None, extra_maps=()):
         g = re.search(r" #(\d+) ", hdr).group(1)
         chdr = re.sub(r"^define (?:dso_local |internal )?", "define internal ", hdr, count=1)
         chdr = re.sub(r'@\"?' + re.escape(fn) + r'\"?\(', f'@"{fn}.ram"(', chdr, count=1)
-        if fn in out_ram:
-            chdr = chdr.replace(f" #{g} ", f" #{alloc_sz(g, True)} ", 1)
-            if " section " not in chdr:
-                chdr = chdr[:-1].rstrip() + ' section "' + sec + '" {'
-        else:
-            chdr = chdr.replace(f" #{g} ", f" #{alloc_ai(g)} ", 1)
+        chdr = chdr.replace(f" #{g} ", f" #{alloc_ai(g)} ", 1)
         clones.append(f"{chdr}\n{rewrite_calls(body)}}}\n")
 
     def place(m):
@@ -411,19 +385,11 @@ def ram_place(ir, names, inl, groups, made, kept=None, extra_maps=()):
         n = IR_DEF.match(hdr).group(1)
         if n in ram_only:
             g = re.search(r" #(\d+) ", hdr).group(1)
-            if n in out_ram:
-                hdr = hdr.replace(f" #{g} ", f" #{alloc_sz(g, True)} ", 1)
-                if " section " not in hdr:
-                    hdr = hdr[:-1].rstrip() + ' section "' + sec + '" {'
-            else:
-                hdr = hdr.replace(f" #{g} ", f" #{alloc_ai(g)} ", 1)
+            hdr = hdr.replace(f" #{g} ", f" #{alloc_ai(g)} ", 1)
             body = rewrite_calls(body)
         elif n in name_set:
-            if note_on_ram and n == "synth_note_on":
-                g = re.search(r" #(\d+) ", hdr).group(1)
-                hdr = hdr.replace(f" #{g} ", f" #{alloc_sz(g, False)} ", 1)
             if " section " not in hdr:
-                hdr = hdr[:-1].rstrip() + ' section "' + sec + '" {'
+                hdr = hdr[:-1].rstrip() + ' section "' + RAM_SECTION + '" {'
             body = rewrite_calls(body)
         return f"{hdr}\n{body}}}"
 
@@ -432,18 +398,9 @@ def ram_place(ir, names, inl, groups, made, kept=None, extra_maps=()):
         ir += "\n" + "".join(clones)
     back = {str(v): k for d in maps for k, v in d.items()}  # (new group -> original group)
     for g, new in extra.items():
-        if isinstance(g, tuple):
-            _, og, noinl = g
-            src = groups[back.get(og, og)]
-            src = " ".join(a for a in src.split()
-                           if a not in ("noinline", "alwaysinline", "minsize", "optsize", "optnone", "inlinehint", "nooutline"))
-            pref = 'noinline optsize nooutline "no-jump-tables"="true"' if noinl else 'optsize nooutline "no-jump-tables"="true"'
-            ir += f"\nattributes #{new} = {{ {pref} {src} }}\n"
-        else:
-            src = groups[back.get(g, g)]
-            src = " ".join(a for a in src.split()
-                           if a not in ("noinline", "minsize", "optnone", "inlinehint", "nooutline"))
-            ir += f"\nattributes #{new} = {{ alwaysinline nooutline {src} }}\n"
+        src = groups[back.get(g, g)]
+        src = " ".join(a for a in src.split() if a not in ("noinline", "minsize", "optnone", "inlinehint", "nooutline"))
+        ir += f"\nattributes #{new} = {{ alwaysinline nooutline {src} }}\n"
     return ir
 
 
