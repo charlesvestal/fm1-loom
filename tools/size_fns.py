@@ -427,6 +427,109 @@ def ram_place(ir, names, inl, groups, made, kept=None, extra_maps=()):
 
 GEP_EXPR = re.compile(r"getelementptr inbounds(?: nuw)? \(i8, ptr @(\"?[\w.]+\"?), i32 (\d+)\)")
 GEP_INST = re.compile(r"getelementptr inbounds(?: nuw)? i8, ptr @(\"?[\w.]+\"?), i32 (\d+)(?!\s*,)\b")
+GLOBAL_HDR = re.compile(
+    r"^(?:(?:internal|private|dso_local|hidden|unnamed_addr|local_unnamed_addr|thread_local|externally_initialized)\s+)*global\s+(.*)"
+)
+
+
+def _ir_type_sizes(ir):
+    """Conservative byte sizes for LLVM IR global types on 32-bit pi32v2 (e-p:32:32-i64:32-f64:32)."""
+    structs = {m[1]: (bool(m[2]), m[3].strip())
+               for m in re.finditer(r"^(%[\w.\"]+)\s*=\s*type\s*(<)?\{(.*)\}(>)?$", ir, re.M)}
+    cache = {}
+
+    def split_top(s):
+        out, cur, d = [], [], 0
+        for ch in s:
+            if ch in "([{<":
+                d += 1
+            elif ch in ")]}>":
+                d -= 1
+            if ch == "," and d == 0:
+                out.append("".join(cur).strip())
+                cur = []
+            else:
+                cur.append(ch)
+        if cur:
+            out.append("".join(cur).strip())
+        return [x for x in out if x]
+
+    def sizeof_align(ty):
+        ty = ty.strip()
+        if ty in cache:
+            return cache[ty]
+        if ty in ("ptr", "float", "i32"):
+            res = (4, 4)
+        elif ty in ("i64", "double"):
+            res = (8, 4)
+        elif ty == "i16":
+            res = (2, 2)
+        elif ty in ("i8", "i1"):
+            res = (1, 1)
+        elif ty.startswith("[") and ty.endswith("]"):
+            m = re.match(r"^\[(\d+)\s+x\s+(.+)\]$", ty)
+            sub = sizeof_align(m[2]) if m else None
+            res = (int(m[1]) * sub[0], sub[1]) if sub else None
+        elif ty.startswith("<") and ty.endswith(">") and not ty.startswith("<{"):
+            m = re.match(r"^<(\d+)\s+x\s+(.+)>$", ty)
+            sub = sizeof_align(m[2]) if m else None
+            if sub:
+                n = int(m[1]) * sub[0]
+                res = (n, min(n, 4))
+            else:
+                res = None
+        elif ty.startswith(("{", "<{")) or ty in structs:
+            if ty in structs:
+                packed, inner = structs[ty]
+            else:
+                packed = ty.startswith("<{")
+                inner = ty[2:-2] if packed else ty[1:-1]
+            off, ma = 0, 1
+            res = None
+            for f in split_top(inner):
+                sub = sizeof_align(f)
+                if not sub:
+                    break
+                sz, al = sub
+                if not packed:
+                    off = (off + al - 1) & ~(al - 1)
+                    ma = max(ma, al)
+                off += sz
+            else:
+                if not packed:
+                    off = (off + ma - 1) & ~(ma - 1)
+                res = (off, ma)
+        else:
+            res = None
+        cache[ty] = res
+        return res
+
+    def leading_type(tail):
+        if tail.startswith("["):
+            d = 0
+            for i, c in enumerate(tail):
+                if c == "[":
+                    d += 1
+                elif c == "]":
+                    d -= 1
+                    if d == 0:
+                        return tail[:i + 1]
+        if tail.startswith(("{", "<{")):
+            d = 0
+            for i, c in enumerate(tail):
+                if c == "{":
+                    d += 1
+                elif c == "}":
+                    d -= 1
+                    if d == 0:
+                        return tail[:i + (2 if tail.startswith("<{") else 1)]
+        return tail.split()[0]
+
+    def size_of_tail(tail):
+        sa = sizeof_align(leading_type(tail))
+        return sa[0] if sa else 0
+
+    return size_of_tail
 
 
 def alias_offsets(ir, protect=(), fn_min=16):
@@ -435,14 +538,18 @@ def alias_offsets(ir, protect=(), fn_min=16):
       (eliminates 6-byte offset loads + adds for pats.lane/scene/song/hit/mod and bp_mq).
     - In any non-ISR/non-RAM function that only touches a RAM global at constant offsets >= fn_min
       (never at 0), rebase to its lowest offset so short [r+N] displacements replace 4-byte adds."""
+    size_of_tail = _ir_type_sizes(ir)
     defined = {}
     for m in re.finditer(r'^@"?([\w.]+)"? = ([^\n]+)$', ir, re.M):
         nm, rest = m[1], m[2]
-        if 'section ".noinit' in rest or "alias " in rest or rest.startswith("external "):
+        if 'section ".noinit' in rest or 'section "llvm.metadata"' in rest:
             continue
-        if " global " not in rest:
+        hm = GLOBAL_HDR.match(rest)
+        if not hm:
             continue
-        defined[nm] = not rest.startswith(("internal ", "private "))
+        sz = size_of_tail(hm[1])
+        if sz > 0:
+            defined[nm] = (not rest.startswith(("internal ", "private ")), sz)
     if not defined:
         return ir
 
@@ -453,7 +560,7 @@ def alias_offsets(ir, protect=(), fn_min=16):
         for pat in (GEP_EXPR, GEP_INST):
             for m in pat.finditer(body):
                 sym, off = m[1].strip('"'), int(m[2])
-                if sym in defined and off >= 8192:
+                if sym in defined and 8192 <= off < defined[sym][1]:
                     occ8.setdefault(sym, set()).add(off)
     anc8 = {}
     for sym, offs in occ8.items():
@@ -486,7 +593,7 @@ def alias_offsets(ir, protect=(), fn_min=16):
             for pat in (GEP_EXPR, GEP_INST):
                 for m in pat.finditer(body):
                     sym, off = m[1].strip('"'), int(m[2])
-                    if sym in defined:
+                    if sym in defined and 0 < off < defined[sym][1]:
                         gep_spans.append((m.start(), m.end(), sym))
                         sym_offs.setdefault(sym, []).append(off)
             if sym_offs:
@@ -505,6 +612,8 @@ def alias_offsets(ir, protect=(), fn_min=16):
                             fn_anc[sym] = lo
 
         def get_anc(sym, off):
+            if off >= defined[sym][1]:
+                return None
             if off >= 8192:
                 return pick8(sym, off)
             a = fn_anc.get(sym)
@@ -540,7 +649,7 @@ def alias_offsets(ir, protect=(), fn_min=16):
     ir = re.sub(r"^(define [^\n]*\{)(.*?)^\}", rewrite_fn, ir, flags=re.M | re.S)
     if aliases:
         ir += "\n" + "\n".join(
-            f'@"{an}" = {"hidden" if defined[sym] else "internal"} alias i8, '
+            f'@"{an}" = {"hidden" if defined[sym][0] else "internal"} alias i8, '
             f'getelementptr inbounds (i8, ptr @"{sym}", i32 {a})'
             for (sym, a), an in sorted(aliases.items())
         ) + "\n"
@@ -584,7 +693,7 @@ def main(src, dst, unit=None):
     groups = dict(re.findall(r"^attributes #(\d+) = \{ (.*) \}$", ir, re.M))
     nxt = max(map(int, groups)) + 1 if groups else 0
     made, opt_made, kept, made_alone = {}, {}, {}, {}
-    alone = set(NOINLINE) & set(funcs) - protect    # (a build without the SD card or Bluetooth lacks some)
+    alone = set(NOINLINE) & set(funcs) - protect - opt_pick    # (a build without the SD card or Bluetooth lacks some)
     if unit:                          # and what fast code or code in RAM calls: cold code is inlined into cold code only
         fast = set(funcs) - pick | set(ram_far.RAM_FAR.get(unit, ())) | set(RAM_SETS.get(unit, ((),))[0])
         called = {n for f in fast & set(funcs) for n in re.findall(r"@([\w.]+)", funcs[f][1])}

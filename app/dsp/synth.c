@@ -7472,7 +7472,7 @@ int huf_get(const uint8_t *buf, uint32_t *pos, const uint8_t *tab)
 {
     const uint8_t *syms = tab + 1 + tab[0];
     int code = 0, first = 0, idx = 0;
-    for (int len = 1;; len++) {
+    for (int len = 1; len <= tab[0]; len++) {
         int c = tab[len];
         uint32_t p = *pos;
         *pos = p + 1;
@@ -7482,6 +7482,7 @@ int huf_get(const uint8_t *buf, uint32_t *pos, const uint8_t *tab)
         idx += c;
         first = (first + c) << 1;
     }
+    return 0;
 }
 static void ps_delta(uint32_t *pos, uint8_t *dst)
 {
@@ -7502,7 +7503,10 @@ int preset_eng(int k)
     }
     return 0;
 }
-int preset_role(int k) { return PRESET_ROLE[k >> 1] >> ((k & 1) << 2) & 15; }
+int preset_role(int k)
+{
+    return (unsigned)k < (unsigned)NPRESETS_N ? (PRESET_ROLE[k >> 1] >> ((k & 1) << 2) & 15) : 0;
+}
 void preset_sound(uint8_t *par, int k)
 {
     uint8_t t[PS_N] = {0};

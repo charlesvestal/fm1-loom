@@ -3612,64 +3612,65 @@ static int list_proj(void)                           /* the saved project the li
     const int s = lst.open && lst.n && lst.row[lst.sel].kind == LK_ACTION ? lst.row[lst.sel].id - A_PROJ1 : -1;
     return s >= 0 && s < NPROJ && !project_away(s) && project_exists(s) ? s : -1;
 }
-static int page_footer_str(int trk)
+static uint16_t page_footer_str(int trk)
 {
     if (list_proj() >= 0)                            /* (PROJECTS, a saved one) */
-        return (int)S_SEL_LOAD_REC_DELETE_HOME_BACK;
+        return (uint16_t)S_SEL_LOAD_REC_DELETE_HOME_BACK;
     if (rec_settings())                              /* REC held: its knobs, and step record */
-        return playing() ? (int)S_KNOBS_SET_UP_RECORDING_KEYS_RECORD_PLAY
-                         : (int)S_KNOBS_SET_UP_RECORDING_PLAY_RECORD;
+        return (uint16_t)(playing() ? S_KNOBS_SET_UP_RECORDING_KEYS_RECORD_PLAY
+                                    : S_KNOBS_SET_UP_RECORDING_PLAY_RECORD);
     if ((ui.btn >> B_REC & 1u) && !home_held())      /* (playing, a sound page: the knobs record) */
-        return (int)S_KNOBS_RECORD_MOTION_KEYS_NOTES_PLAY_KEEP;
+        return (uint16_t)S_KNOBS_RECORD_MOTION_KEYS_NOTES_PLAY_KEEP;
     if (ui.card)
-        return (int)S_LET_GO_TO_CLOSE_THE_HELP;
+        return (uint16_t)S_LET_GO_TO_CLOSE_THE_HELP;
 #if LOOM_CARD
     if (cfb.on)                                      /* the card's files: open a folder, take a file */
-        return cfb.sel < cfb.n && (cfb.fold[cfb.sel] || (cfb.up && cfb.sel == 0)) ? (int)S_SEL_OPEN_HOME_UP
-               : cfb.dir[0] ? (int)S_SEL_TAKE_HOME_UP : (int)S_SEL_TAKE_HOME_BACK;
+        return (uint16_t)(cfb.sel < cfb.n && (cfb.fold[cfb.sel] || (cfb.up && cfb.sel == 0)) ? S_SEL_OPEN_HOME_UP
+                          : cfb.dir[0] ? S_SEL_TAKE_HOME_UP : S_SEL_TAKE_HOME_BACK);
 #endif
     if (lst.open && lst.n) {
         int k = lst.row[lst.sel].kind;
 #if LOOM_CARD
         if (k == LK_KNOB && list_row_sample(lst.sel))   /* (a sample knob's row: SEL browses the card) */
-            return (int)S_ALGO_CHANGE_SEL_BROWSE;
+            return (uint16_t)S_ALGO_CHANGE_SEL_BROWSE;
 #endif
         if (k == LK_KNOB && lst.row[lst.sel].id == (P_LFO << 2 | 3) && lfo_aims(proj.trk[sel_trk()].par))
-            return (int)S_ALGO_CHANGE_SEL_TARGETS;    /* (the LFO's target: SEL lists them) */
+            return (uint16_t)S_ALGO_CHANGE_SEL_TARGETS;    /* (the LFO's target: SEL lists them) */
         if (lst.bt && k == LK_ACTION && lst.row[lst.sel].id == A_BT_DEV)
-            return (int)S_SEL_CONNECT_HOME_BACK;
+            return (uint16_t)S_SEL_CONNECT_HOME_BACK;
         if (k == LK_NOTE || lst.row[lst.sel].off)
-            return (int)S_HOME_BACK;
+            return (uint16_t)S_HOME_BACK;
         if (row_opens(lst.sel))
-            return (int)S_SEL_OPEN_HOME_BACK;
+            return (uint16_t)S_SEL_OPEN_HOME_BACK;
         if (lst.row[lst.sel].id == A_MOD_LANE)       /* (a MOD lane's row: SEL picks it) */
-            return (int)S_SEL_CHOOSE_LANE_HOME_BACK;
-        return k == LK_ACTION ? (int)S_SEL_CONFIRM_HOME_BACK
-               : lst.row[lst.sel].two ? (int)S_SEL_SWITCH_HOME_BACK
-               : k == LK_PICK && !pick_sets(lst.row[lst.sel].id) ? (int)S_ALGO_SET_SEL_CONFIRM_HOME_BACK
-               : (int)S_ALGO_CHANGE_HOME_BACK;
+            return (uint16_t)S_SEL_CHOOSE_LANE_HOME_BACK;
+        return (uint16_t)(k == LK_ACTION ? S_SEL_CONFIRM_HOME_BACK
+                          : lst.row[lst.sel].two ? S_SEL_SWITCH_HOME_BACK
+                          : k == LK_PICK && !pick_sets(lst.row[lst.sel].id) ? S_ALGO_SET_SEL_CONFIRM_HOME_BACK
+                          : S_ALGO_CHANGE_HOME_BACK);
     }
     if (ui.undo_tip && (int32_t)(ui.undo_tip - plat_ms()) > 0 && !ui.btn && !ui.held && !lst.open)
-        return (int)S_HOME_REC_UNDO;
+        return (uint16_t)S_HOME_REC_UNDO;
     if (ui.freeplay && ui.page == P_STEPS && !ui.btn)
-        return (int)S_KEYS_PLAY_SEQ_EDIT_STEPS;
+        return (uint16_t)S_KEYS_PLAY_SEQ_EDIT_STEPS;
     if (!ui.any_btn && ui.page == P_STEPS && !ui.held && !ui.chordmode)
-        return (int)S_WHITE_STEPS_PLAY_PLAY_HOLD_A_BUTTON_FOR;
+        return (uint16_t)S_WHITE_STEPS_PLAY_PLAY_HOLD_A_BUTTON_FOR;
     if (home_held())
-        return pat_len_hint() ? (int)S_REC_UNDO_PLAY_REDO_KNOB_2_FINE_LEN
-               : ui.page == P_ARRANGE ? (int)S_REC_UNDO_PLAY_REDO_KNOB_1_FINE_TEMPO : (int)S_REC_UNDO_PLAY_REDO_KNOBS_RESET;
+        return (uint16_t)(pat_len_hint() ? S_REC_UNDO_PLAY_REDO_KNOB_2_FINE_LEN
+                          : ui.page == P_ARRANGE ? S_REC_UNDO_PLAY_REDO_KNOB_1_FINE_TEMPO : S_REC_UNDO_PLAY_REDO_KNOBS_RESET);
     if ((ui.btn >> B_EDIT & 1u) && PAGE_BTN[page_group(ui.page)].btn == B_EDIT && !is_aux(trk))
-        return (int)S_KEYS_PLAY;
+        return (uint16_t)S_KEYS_PLAY;
     {
-        static const struct { uint8_t pg; int16_t sid; } PF_DIRECT[] = {
-            {P_SONG, (int16_t)S_WHITE_ADD_SCENE_PLAY_SONG_OCT_1_16_17_32},
-            {P_THROWS, (int16_t)S_KEYS_HOLD_TO_THROW_REC_HOLD_TO_RECORD},
-            {P_WEAVE, (int16_t)S_BLACK_CHOOSE_TRACK_TO_WEAVE_IN_WHITE_CHO},
-            {P_MASTER3, (int16_t)S_SEL_SET_PUMP_AND_LEVEL_KEYS_PLAY},
-            {P_GLFO, (int16_t)S_BLACK_CHOOSE_TRACKS_WHITE_KIT_SOUND_12_F},
-            {P_NOFX, (int16_t)S_KEYS_PLAY}, {P_MASTER, (int16_t)S_KEYS_PLAY}, {P_MFILT, (int16_t)S_KEYS_PLAY},
-            {P_VOICES, (int16_t)S_KEYS_PLAY}, {P_STATUS, (int16_t)S_KEYS_PLAY}, {P_SENDS, (int16_t)S_KEYS_PLAY},
-            {P_ARRANGE, -1}, {P_CHARACTER, -1}, {P_INSERT, -1}, {P_FX1, -1}, {P_FX2, -1}, {P_MASTER2, -1},
+        static const struct { uint8_t pg; uint16_t sid; } PF_DIRECT[] = {
+            {P_SONG, (uint16_t)S_WHITE_ADD_SCENE_PLAY_SONG_OCT_1_16_17_32},
+            {P_THROWS, (uint16_t)S_KEYS_HOLD_TO_THROW_REC_HOLD_TO_RECORD},
+            {P_WEAVE, (uint16_t)S_BLACK_CHOOSE_TRACK_TO_WEAVE_IN_WHITE_CHO},
+            {P_MASTER3, (uint16_t)S_SEL_SET_PUMP_AND_LEVEL_KEYS_PLAY},
+            {P_GLFO, (uint16_t)S_BLACK_CHOOSE_TRACKS_WHITE_KIT_SOUND_12_F},
+            {P_NOFX, (uint16_t)S_KEYS_PLAY}, {P_MASTER, (uint16_t)S_KEYS_PLAY}, {P_MFILT, (uint16_t)S_KEYS_PLAY},
+            {P_VOICES, (uint16_t)S_KEYS_PLAY}, {P_STATUS, (uint16_t)S_KEYS_PLAY}, {P_SENDS, (uint16_t)S_KEYS_PLAY},
+            {P_ARRANGE, BPE_NULL}, {P_CHARACTER, BPE_NULL}, {P_INSERT, BPE_NULL},
+            {P_FX1, BPE_NULL}, {P_FX2, BPE_NULL}, {P_MASTER2, BPE_NULL},
         };
         for (uint32_t i = 0; i < sizeof PF_DIRECT / sizeof PF_DIRECT[0]; i++)
             if (PF_DIRECT[i].pg == ui.page && !(ui.page == P_THROWS && trk == AUX_PUNCH && ui.rec_armed))   /* (step record: below) */
@@ -3678,87 +3679,87 @@ static int page_footer_str(int trk)
     switch (ui.page) {
     case P_EUC:
         if (!is_seqt(trk) || is_aux(trk))
-            return (int)S_ALGO_CHOOSE_ANOTHER_TRACK;
-        return is_drum(trk) ? (int)S_KEYS_CHOOSE_SOUND : (int)S_KEYS_SET_THE_NOTE;
+            return (uint16_t)S_ALGO_CHOOSE_ANOTHER_TRACK;
+        return (uint16_t)(is_drum(trk) ? S_KEYS_CHOOSE_SOUND : S_KEYS_SET_THE_NOTE);
     case P_STEPS: case P_BAR:
         if (trk == AUX_WEAVE && steps_page(ui.page))
-            return ui.wv_step < WV_NSTEP ? (int)S_BLACK_1_10_CHOOSE_TRACKS_WHITE_SET_END : (int)S_WHITE_TAP_TO_ADD_AGAIN_TO_CLEAR;
+            return (uint16_t)(ui.wv_step < WV_NSTEP ? S_BLACK_1_10_CHOOSE_TRACKS_WHITE_SET_END : S_WHITE_TAP_TO_ADD_AGAIN_TO_CLEAR);
         if (!is_seqt(trk))
-            return (int)S_ALGO_CHOOSE_ANOTHER_TRACK;
+            return (uint16_t)S_ALGO_CHOOSE_ANOTHER_TRACK;
         if (ui.lockpg)
-            return (int)S_KNOBS_LOCK_SELECT_PAGE_SEL_HOLD_AND_TURN;
+            return (uint16_t)S_KNOBS_LOCK_SELECT_PAGE_SEL_HOLD_AND_TURN;
         if (ui.trickpg == 2)
-            return (int)S_KNOB_2_4_EACH_TRICK_S_CHANCE_SELECT_PAGE;
+            return (uint16_t)S_KNOB_2_4_EACH_TRICK_S_CHANCE_SELECT_PAGE;
         if (ui.trickpg)
-            return (int)(is_drum(sel_trk()) ? S_KNOB_1_3_TRICK_KNOB_2_4_VALUE_SELECT_CHANCE : S_KNOB_1_3_TRICK_KNOB_2_4_VALUE_SELECT_PLAYER);
+            return (uint16_t)(is_drum(sel_trk()) ? S_KNOB_1_3_TRICK_KNOB_2_4_VALUE_SELECT_CHANCE : S_KNOB_1_3_TRICK_KNOB_2_4_VALUE_SELECT_PLAYER);
         if (ui.chordmode && ui.page == P_STEPS)
-            return ui.chord_pool ? (int)S_KEYS_CHOOSE_NOTES_SEQ_EXIT : (int)S_KEYS_CHOOSE_CHORD_SEQ_EXIT;
+            return (uint16_t)(ui.chord_pool ? S_KEYS_CHOOSE_NOTES_SEQ_EXIT : S_KEYS_CHOOSE_CHORD_SEQ_EXIT);
         if (ui.len_key && (ui.held >> (ui.len_key - 1) & 1u))
-            return (int)S_LET_GO_TO_SET_LENGTH_KNOBS_BOTH_STEPS;
+            return (uint16_t)S_LET_GO_TO_SET_LENGTH_KNOBS_BOTH_STEPS;
         if (ui.held && is_drum(trk))
-            return (int)S_OCT_MOVE_BLACK_ADD_SOUND_ARP_TRICKS_EDIT;
+            return (uint16_t)S_OCT_MOVE_BLACK_ADD_SOUND_ARP_TRICKS_EDIT;
         if (ui.held & (ui.held - 1u))
-            return (int)S_WHITE_ADD_STEPS_ARP_TRICKS_EDIT_ENV_FX_L;
+            return (uint16_t)S_WHITE_ADD_STEPS_ARP_TRICKS_EDIT_ENV_FX_L;
         if (ui.held)
-            return (int)S_OCT_MOVE_WHITE_LENGTH_ARP_TRICKS_EDIT_EN;
+            return (uint16_t)S_OCT_MOVE_WHITE_LENGTH_ARP_TRICKS_EDIT_EN;
         if (ui.rec_armed)
-            return (int)S_KEYS_WRITE_OCT_MOVE_REC_OCT_CLEAR_REC_DO;
+            return (uint16_t)S_KEYS_WRITE_OCT_MOVE_REC_OCT_CLEAR_REC_DO;
         if (seq.rec || seq.rec_wait)
-            return (int)S_KEYS_RECORD_REC_STOP;
+            return (uint16_t)S_KEYS_RECORD_REC_STOP;
         if (ui.btn >> B_SEQ & 1u)
-            return is_drum(trk) ? (int)S_KEYS_CHOOSE_SOUND : (int)S_KEYS_CHOOSE_NOTES_OCT_SHIFT_OCTAVE;
+            return (uint16_t)(is_drum(trk) ? S_KEYS_CHOOSE_SOUND : S_KEYS_CHOOSE_NOTES_OCT_SHIFT_OCTAVE);
         if (steps_page(ui.page) && tp_len(tpat(trk)) > 16)
-            return is_drum(trk) ? (int)S_WHITE_STEPS_BLACK_SOUND_OCT_BARS_SEQ_HOL
-                                : (int)S_WHITE_STEPS_OCT_BARS_SEQ_HOLD_TO_CHOOSE;
-        return is_drum(trk) ? (int)S_WHITE_STEPS_BLACK_SOUND_SEQ_HOLD_TO_CHOO
-                            : (int)S_WHITE_STEPS_SEQ_HOLD_TO_CHOOSE_NOTES;
+            return (uint16_t)(is_drum(trk) ? S_WHITE_STEPS_BLACK_SOUND_OCT_BARS_SEQ_HOL
+                                           : S_WHITE_STEPS_OCT_BARS_SEQ_HOLD_TO_CHOOSE);
+        return (uint16_t)(is_drum(trk) ? S_WHITE_STEPS_BLACK_SOUND_SEQ_HOLD_TO_CHOO
+                                       : S_WHITE_STEPS_SEQ_HOLD_TO_CHOOSE_NOTES);
     case P_MIX:
         for (int i = 0; i < NKEYS; i++)             /* a kit's black key held: its keys' audio on the white keys */
             if (ui.kmode[i] == KM_SOLO && (ui.keys >> i & 1u) && (ui.knote[i] & 0x7F) < NTRK &&
                 is_drum(ui.knote[i] & 0x7F))
-                return (int)S_WHITE_MUTE_A_SOUND_LET_GO_WHEN_DONE;
-        return (int)S_BLACK_MUTE_SEL_BLACK_WET_ONLY_HOLD_TO_SO;
+                return (uint16_t)S_WHITE_MUTE_A_SOUND_LET_GO_WHEN_DONE;
+        return (uint16_t)S_BLACK_MUTE_SEL_BLACK_WET_ONLY_HOLD_TO_SO;
     case P_MOD:
-        return ui.mod_learn ? (int)S_TURN_ANY_KNOB_TO_LEARN_IT_SEL_LANES
-               : mod_none() ? (int)S_KNOB_1_CHOOSE_A_MOD_PATTERN
-               : mod_lane_now() < 0 ? (int)S_SEL_ADD_A_LANE_SEL_THEN_TURN_A_KNOB_TO_L
-               : ui.held ? (int)S_KNOB_4_SET_STEP_VALUE_SEL_CLEAR_IT
-               : (int)S_WHITE_ADD_A_VALUE_HOLD_TO_SET_IT_PRESET;
+        return (uint16_t)(ui.mod_learn ? S_TURN_ANY_KNOB_TO_LEARN_IT_SEL_LANES
+                          : mod_none() ? S_KNOB_1_CHOOSE_A_MOD_PATTERN
+                          : mod_lane_now() < 0 ? S_SEL_ADD_A_LANE_SEL_THEN_TURN_A_KNOB_TO_L
+                          : ui.held ? S_KNOB_4_SET_STEP_VALUE_SEL_CLEAR_IT
+                          : S_WHITE_ADD_A_VALUE_HOLD_TO_SET_IT_PRESET);
     default:
         if (ui.rec_armed)
-            return (int)S_KEYS_WRITE_OCT_MOVE_REC_OCT_CLEAR_REC_DO;
+            return (uint16_t)S_KEYS_WRITE_OCT_MOVE_REC_OCT_CLEAR_REC_DO;
         if (sl_page())
-            return (int)S_HOLD_A_KEY_OCT_SPLITS_OCT_MERGES;
+            return (uint16_t)S_HOLD_A_KEY_OCT_SPLITS_OCT_MERGES;
         if (trk == AUX_BRAIN)
-            return ui.page == P_PLAY ? (int)S_BLACK_ROUTE_TRACK : ui.page == P_SUB ? (int)S_BLACK_CHOOSE_SOURCE : (int)S_KEYS_CHORD;
+            return (uint16_t)(ui.page == P_PLAY ? S_BLACK_ROUTE_TRACK : ui.page == P_SUB ? S_BLACK_CHOOSE_SOURCE : S_KEYS_CHORD);
         if (trk == AUX_WEAVE)
-            return (int)S_WHITE_1_10_WEAVE_A_TRACK_REC_RECORD;
+            return (uint16_t)S_WHITE_1_10_WEAVE_A_TRACK_REC_RECORD;
         if (is_aux(trk))
-            return -1;
+            return BPE_NULL;
         if (ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3) {
             const int pt = pl_type(trk);
-            if (pt == PL_STRUM) return (int)S_KEY_STRUM_THE_CHORD_KEYS_TOGETHER_SET_CH;
-            if (pt == PL_ARP)   return (int)S_KEYS_HOLD_NOTES_TO_ARPEGGIATE;
-            if (pt == PL_RAND)  return (int)S_HOLD_A_STEP_SEQ_FOR_THE_POOL_WHITE_STEPS;
+            if (pt == PL_STRUM) return (uint16_t)S_KEY_STRUM_THE_CHORD_KEYS_TOGETHER_SET_CH;
+            if (pt == PL_ARP)   return (uint16_t)S_KEYS_HOLD_NOTES_TO_ARPEGGIATE;
+            if (pt == PL_RAND)  return (uint16_t)S_HOLD_A_STEP_SEQ_FOR_THE_POOL_WHITE_STEPS;
         }
         if (is_drum(trk) && ui.page == P_FILTER)
-            return (int)S_PRESET_TYPE_BLACK_CHOOSE_SOUND;
+            return (uint16_t)S_PRESET_TYPE_BLACK_CHOOSE_SOUND;
         if (is_drum(trk) && ui.page == P_KITF)
-            return (int)S_PRESET_TURN_ON_OR_OFF_KEYS_PLAY;
+            return (uint16_t)S_PRESET_TURN_ON_OR_OFF_KEYS_PLAY;
         if (is_drum(trk) && ui.page <= P_LFO2)
-            return !kit_edit_steps() ? (int)S_BLACK_CHOOSE_SOUND_KEYS_PLAY
-                   : ui.held ? (int)S_KNOBS_SET_LOCKS_SEL_HOLD_AND_TURN_TO_CLE : (int)S_BLACK_CHOOSE_SOUND_WHITE_SET_ITS_STEPS;
+            return (uint16_t)(!kit_edit_steps() ? S_BLACK_CHOOSE_SOUND_KEYS_PLAY
+                              : ui.held ? S_KNOBS_SET_LOCKS_SEL_HOLD_AND_TURN_TO_CLE : S_BLACK_CHOOSE_SOUND_WHITE_SET_ITS_STEPS);
         if (ui.page == P_ENGINE)
-            return (int)S_PRESET_NEXT_SOUND_EDIT_ALGO_ENGINE;
+            return (uint16_t)S_PRESET_NEXT_SOUND_EDIT_ALGO_ENGINE;
         if (ui.page == P_FILTER && !is_acid(trk))
-            return (int)S_PRESET_FILTER_TYPE_KEYS_PLAY;
-        return (int)S_KEYS_PLAY_REC_HOLD_TO_RECORD;
+            return (uint16_t)S_PRESET_FILTER_TYPE_KEYS_PLAY;
+        return (uint16_t)S_KEYS_PLAY_REC_HOLD_TO_RECORD;
     }
 }
 static void page_footer(char *t)
 {
     int trk = sel_trk();
-    int sid;
+    uint16_t sid;
     *t = 0;
     if (ui.ask) {
         if (plat_ms() < ui.msg_until) {
@@ -3769,8 +3770,8 @@ static void page_footer(char *t)
         return;
     }
     sid = page_footer_str(trk);
-    if (sid >= 0) {
-        bpe_cat(t, (uint16_t)sid);
+    if (sid != BPE_NULL) {
+        bpe_cat(t, (int16_t)sid);
         foot_trk(t);
         return;
     }

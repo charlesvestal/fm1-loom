@@ -5819,7 +5819,7 @@ static void kit_factory(int k, uint8_t *img)
 {
     uint8_t par[NTP];
     sound_default(par, EG_DRUMLINE);
-    if (k >= 1) {
+    if (k >= 1 && k <= NGKITS) {
         uint32_t pos = 0;
         for (int i = 0; i < k; i++)
             for (int key = 0; key < DL_NSOUND; key++) {
