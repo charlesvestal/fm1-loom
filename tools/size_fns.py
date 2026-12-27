@@ -56,17 +56,22 @@ SIZE_FILES = ["app/ui.c", "app/pages.c", "app/project.c", "app/lz.c", "app/sampl
 COLD = {
     "dsp/drumline.c": ["start", "control", "knob", "drumline_filter", "drumline_hit", "reso_set", "drumline_init",
                        # (2026-11-26: the x models' and sophie's set-up at a hit, a choke: once a hit)
-                       "x_start", "sophie_start", "drumline_choke"],
+                       "x_start", "sophie_start", "drumline_choke",
+                       "drumline_release", "drumline_sounding", "drumline_voices", "drumline_cs", "drumline_amute"],
     "dsp/fx.c": ["fx_derive", "eq_coefs", "fx_filter", "master_set", "master_init", "comp_coefs",
                  "fx_set", "fx_init", "fx_delay_halves", "slot_set", "master_room", "biq_shelf",
                  "fx_clear", "master_clear", "coef_ms", "master_pump_ms", "fx_pick_slot",
                  "master_memory", "fx_lags", "master_filter_hz", "master_filter_db",
                  "biq_peak", "fx_need",   # (2026-12-13: an EQ band's numbers, as a knob moves; the memory an effect needs, once a block)
-                 "mf_plan", "mf_coefs", "master_filters_block"],
+                 "mf_plan", "mf_coefs", "master_filters_block",
+                 "master_need", "master_key", "fx_tempo", "fx_room", "fx_memory", "fx_regrow",
+                 "master_regrow", "master_max", "master_tempo", "fx_effect", "master_group_on",
+                 "master_effect", "master_pump_db", "fx_awake", "master_gr_db"],
     "dsp/sample.c": ["smp_user_scan", "fact_init", "smp_bank_crc", "smp_name",
                      "smp_entry", "smp_user_bytes", "smp_user_attach", "cuts_ok",
                      "cuts_edit", "smp_from", "cuts_valid", "smp_get", "smp_cut_at",
-                     "smp_check", "smp_wt", "smp_reg_of", "smp_crc32"],   # (the samples page's, the boot's)
+                     "smp_check", "smp_wt", "smp_reg_of", "smp_crc32",
+                     "smp_dup", "smp_user_count", "smp_wt_count", "smp_factory", "smp_user_slots"],   # (the samples page's, the boot's)
     "dsp/digisophie.c": ["ds_voice_init"],
     "../base/lib/cards/cstream.c": ["cs_stop", "cs_start", "cs_loop_exit", "cs_head_win"],
     "../base/lib/cards/dd4enc.c": ["cs_dd_put"],   # (offline SD card WAV->DD4 packing on main loop; never audio render)
@@ -74,7 +79,9 @@ COLD = {
                    "d9s_find", "d9_len", "d9_exp_small"],
     "dsp/bass303.c": ["bass303_init", "rat_coeffs", "bq_low_shelf", "bq_lowpass", "bass303_set", "env_tables",
                       "bass303_note_on", "bass303_cutoff_hz", "fixed_init",
-                      "c_powf", "calc_envmod", "square_set", "clear_audio_state"],
+                      "c_powf", "calc_envmod", "square_set", "clear_audio_state",
+                      "bass303_get", "bass303_set_lite", "bass303_note_off", "bass303_pitch",
+                      "bass303_max", "bass303_all_off"],
     "dsp/bench.c": [],
     "dsp/synth.c": ["tp_text_i", "tp_text_par", "tp_info_par", "tp_text", "slot_picture", "slot_info", "tp_slot_of",
                     "synth_note_off", "synth_duck_trigger", "synth_all_off",
@@ -100,7 +107,18 @@ COLD = {
                     # (once a note/steal/block/knob lookup: never per-sample; synth_note_on keeps its -O2 .ram clone)
                     "voice_steal", "voice_start", "dknob_of", "synth_bus_reset", "slc_find",
                     # (voice_chunk rare/change-only helpers: pitch/prep refresh on moved!=0, env exp on knob move)
-                    "voice_pitch", "env_seconds", "env_coef"],
+                    "voice_pitch", "env_seconds", "env_coef",
+                    # (UI/control-plane and once-per-block queries never called per-sample)
+                    "lfo_target_at", "lparam_mod", "lfo_ext", "lparam_midi",
+                    "synth_voices_used", "synth_idle", "synth_choke_all", "synth_slot_nb",
+                    "dfe_defaults", "tp_auto_hi", "wt_missing", "synth_sound_new", "preset_nm",
+                    "synth_load_hint", "synth_bus_joins", "synth_bus_join", "synth_order",
+                    "synth_voice_cost", "synth_conductor", "synth_midi_lfo", "synth_lock",
+                    "synth_lock_value", "synth_duck_now", "synth_tap_trk", "synth_tempo",
+                    "synth_share", "synth_kit_scratch", "synth_acid_lite", "synth_perf",
+                    "synth_split", "synth_voice_trk", "synth_limit", "synth_glfo_restart",
+                    "synth_glfo_now", "synth_drum_tracks", "synth_trk_held", "synth_bend",
+                    "synth_sounding"],
     # (the effects' coefficients, when a knob moves; the pages' pictures and texts)
     "dsp/efx.c": ["efx_gate_levels", "lu_moving", "efx_char_coefs", "efx_char_picture", "efx_char_hz", "efx_knob_name", "efx_list_name", "ch_lp_hz",
                   "ch_pivot_hz", "ch_alpha", "ch_tape_hz", "ch_smp_hz", "ch_smp_rate", "efx_send_nums", "efx_nums",
@@ -110,7 +128,9 @@ COLD = {
                   "slot_moving", "efx_slot_run", "rb_gate",
                   # (and the memory's and the lines' bookkeeping, a block's or a change's at most)
                   "rv_reset", "efx_rumble_secs", "efx_meets", "efx_send_reset", "efx_delay_width", "efx_mark", "efx_need",
-                  "spu_top", "spu_derive", "efx_send_awake", "efx_big_awake"],
+                  "spu_top", "spu_derive", "efx_send_awake", "efx_big_awake",
+                  "efx_ring_norm", "efx_slot_want", "efx_delay_blocks", "efx_ring_from",
+                  "efx_fit", "efx_ring_glide", "efx_clear_step", "efx_delay_len", "dl_reset"],
     "seq/pattern.c": ["pattern_init", "patterns_init", "lane_alloc", "lane_clear", "lane_count", "lane_pool_set",
                       "lane_pool_free", "step_clear_locks", "pattern_clear_locks", "step_set_notes",
                       "step_toggle_note", "kit_set", "kit_toggle", "kit_add", "pattern_woven", "weave_step",
@@ -119,7 +139,9 @@ COLD = {
                       "modpats_init", "mod_lanes", "mod_lane_find", "mod_lane_add",
                       # (2026-12-04: the step pages: taken, freed, copied, counted; a write, never a read)
                       "pat_stw", "pat_page_new", "pat_free", "pat_copy", "pat_pages_free", "pages_used",
-                      "mod_lane_drop", "mod_lane_retarget"],   # (the pages', a pool's)   # (the UI's edits, a recording's lanes, a step's weave)
+                      "mod_lane_drop", "mod_lane_retarget",
+                      "meter_fit", "pat_hold", "lens_get", "mod_lane_pg", "mod_lane_pgw",
+                      "step_tune", "cond_ab", "step_tune_own", "step_empty"],   # (the pages', a pool's)   # (the UI's edits, a recording's lanes, a step's weave)
     "seq/seq.c": ["fire_notes", "key_in", "seq_init", "bar_end", "do_start", "emit_drum", "rec_key_off",
                   "rec_key_on", "restart", "track_reset", "seq_rec_pos", "deg_to_note", "seq_cue_pattern",
                   "arp_stop", "keys_all_off", "seq_bar_go", "scene_read", "jump_set", "arp_fire", "kit_group",
@@ -153,12 +175,21 @@ COLD = {
                   # (2026-12-13: a drum's own length: a step's)
                   "drum_at", "grid_go", "lock_step",
                   "fire_fills", "weave_tick", "riser_plan", "pedal_set", "cond_plays",
-                  "cl_plan", "seq_keys_live", "arp_line", "note_to_deg"],
+                  "cl_plan", "seq_keys_live", "arp_line", "note_to_deg",
+                  "seq_ext_clock", "seq_rec_knob", "seq_song_six", "scale_step",
+                  "seq_step_q8", "seq_cue_scene", "seq_mod_value", "seq_punch_key",
+                  "seq_ext_start", "seq_loop_change", "seq_midi_notes_off", "seq_start",
+                  "seq_bar_six", "seq_continue", "seq_key", "seq_key_midi", "seq_pedal",
+                  "seq_key_all_off", "seq_keys_let_go", "seq_brain_key", "seq_song_position",
+                  "seq_tempo", "seq_stop", "seq_is_perc", "seq_set_scene", "scale_snap",
+                  "punch_key_of", "seq_bar_step", "punch_group_of", "seq_maestro_record"],
 }
 # Optional build-variant (e.g. FM1B_SD card-only) non-per-sample functions marked cold when present
 COLD_OPT = {
-    "dsp/synth.c": ["ms_prep", "cs_rings", "cs_ring_steal", "cs_start_from", "synth_cs_rings", "synth_slots_ring"],
-    "dsp/sample.c": ["smp_card_put"],
+    "dsp/synth.c": ["ms_prep", "cs_rings", "cs_ring_steal", "cs_start_from", "synth_cs_rings", "synth_slots_ring",
+                    "synth_cs_kit", "synth_trk_mask", "synth_cs_lend", "synth_card_load",
+                    "synth_cs_unlend", "synth_cs_mark", "synth_cs_rings_new", "synth_trk_notes"],
+    "dsp/sample.c": ["smp_card_put", "smp_crc32_more", "smp_user_drop", "smp_card_mips_of", "smp_card_cuts"],
 }
 # Cold functions that stay functions of their own, the unity build's and (the second list) the sequencer's. The compiler
 # would copy each into its callers (most have one only), which makes them larger together: a large function runs out of
