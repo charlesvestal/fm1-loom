@@ -7907,9 +7907,15 @@ static uint32_t sp_page_sig(void)
     return ui.ask ? hash_s(h, ui.ask_q) : h;
 }
 static uint32_t sp_trk_sig(void) { return ui.page >= P_STEPS && ui.page <= P_MIX ? hash_u(2166136261u, (uint32_t)sel_trk()) : 0u; }
+static uint32_t sp_hash(uint32_t h, const char *s)   /* by its letters: hash_s takes a packed text's place, and the same
+                                                  * word from two tables would be said again */
+{
+    char t[TXT_MAX];
+    return hash_s(h, txt(s, t));
+}
 static uint32_t sp_knob_sig(const knob_t *k)
 {
-    return k->name ? hash_s(hash_s(hash_u(2166136261u, k->name == SL_NAME ? (uint32_t)k->max : 0u), k->name), k->val) : 0u;
+    return k->name ? sp_hash(sp_hash(hash_u(2166136261u, k->name == SL_NAME ? (uint32_t)k->max : 0u), k->name), k->val) : 0u;
 }
 static uint32_t sp_row_sig(void)
 {
@@ -7919,11 +7925,11 @@ static uint32_t sp_row_sig(void)
 #endif
     if (!sp_list())
         return 0;
-    return hash_s(hash_s(hash_u(2166136261u, lst.sel), lst.row[lst.sel].name), lst.row[lst.sel].val);
+    return sp_hash(sp_hash(hash_u(2166136261u, lst.sel), lst.row[lst.sel].name), lst.row[lst.sel].val);
 }
 static uint32_t sp_note_sig(void)                /* a Bluetooth list's first line (it changes as the scan goes) */
 {
-    return lst.open && lst.bt && lst.n && lst.row[0].kind == LK_NOTE ? hash_s(2166136261u, lst.row[0].name) : 0u;
+    return lst.open && lst.bt && lst.n && lst.row[0].kind == LK_NOTE ? sp_hash(2166136261u, lst.row[0].name) : 0u;
 }
 static void sp_snap(void)
 {

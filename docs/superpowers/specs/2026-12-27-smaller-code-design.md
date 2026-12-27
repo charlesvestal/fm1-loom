@@ -1,7 +1,7 @@
 # Smaller code and data from the same source (2026-12-27)
 
 What is left of the image after the texts and the letters (`2026-12-26-text-packing-design.md`) is code and tables. These
-steps make it 23.2 KB smaller on Standard and 28.7 KB on SD Card (45.7 KB and 51.2 KB with the packed texts and fonts).
+steps make it 23.2 KB smaller on Standard and 28.7 KB on SD Card (45.7 KB and 51.1 KB with the packed texts and fonts).
 The SRAM they free, 5.9 KB, went to running more of the sound from RAM (Speed, below): the sound takes less time than on
 `main`, and the free SRAM is 0.2 KB more than there. The first wave (checkpoint 7) and the faster sound (checkpoint 10) do
 not need the packed texts; the second and third waves (checkpoints 8 and 9) build on both where they touch packed text
@@ -35,14 +35,15 @@ helpers stand on their own. The code gives the same results: the same pixels, sp
 | Audit hardening (`fwcap_w()` width clamp, `FT_XS_LS` Large Type wrap font, `WHR` `h >= 128` guard) | -104 B | -96 B | `app/pages.c` |
 | A voice's outputs and the organ in fewer passes | 408 B | 328 B | `out_voice()`, `organ_pair()`, `app/dsp/synth.c` |
 | What runs from RAM chosen again; the code for `synth_note_on` there gone | 748 B | 864 B | `tools/ram_far.py`, `tools/size_fns.py` |
-| **All (rebased onto `main` `66297831`)** | **23,200 B** | **28,696 B** | |
+| Two corrections: the screen reader compares a knob's letters, `FT_XS_LS` by the setting | -36 B | -40 B | `app/ui.c`, `app/pages.c` |
+| **All (rebased onto `main` `66297831`)** | **23,164 B** | **28,656 B** | |
 
 *(Per-step figures above were measured incrementally pre-rebase on `8abaf54`; final totals below are measured after
 rebasing onto `upstream/main` `66297831`, where `main` itself is `582,116 B` Standard / `670,720 B` SD Card.)*
 
 Image, free SRAM and `.cache_ram` app free with all of it (vs `main` `66297831`):
-- **Standard (`--release 0.44`):** 536,392 B (`-45,724 B` / `-7.85%`), 4,168 B free SRAM (`+192 B`), 532 B `.cache_ram` app free (`-1,572 B`).
-- **SD Card (`--card --release 0.44`):** 619,540 B (`-51,180 B` / `-7.63%`), 3,504 B free SRAM (`+240 B`), 528 B `.cache_ram` app free (`-1,572 B`).
+- **Standard (`--release 0.44`):** 536,428 B (`-45,688 B` / `-7.85%`), 4,168 B free SRAM (`+192 B`), 532 B `.cache_ram` app free (`-1,572 B`).
+- **SD Card (`--card --release 0.44`):** 619,580 B (`-51,140 B` / `-7.62%`), 3,504 B free SRAM (`+240 B`), 528 B `.cache_ram` app free (`-1,572 B`).
 
 ## LLVM's settings
 
@@ -256,3 +257,9 @@ FM-1's code alone. All of the following is on the final code, against `main` (`6
   that `page_footer_str()`'s -1 could be a real text; the one of checkpoint 9 a help text in large type drawn in the small
   letters (`FT_XS_LS`), and two widths that could turn negative (`WHR`, `fwcap_w()`). All are corrected. The one of the
   faster sound compared `out_voice()` and the organ with what they replace on 12,000 random songs: the same to the bit.
+- **Random use of both builds** (about 1,700 sessions in the simulator: screens, lights, speech, MIDI out, sound, saved
+  data) found two differences from `main`, both corrected. The line under "No pattern" was still in the small letters in
+  large type: Steps draws with `lt_on` off, so `FT_XS_LS` goes by the setting. And the screen reader could say a knob
+  again that had not changed ("pitch none"): `hash_s()` takes a packed text by its place, and two drum sounds have a
+  "pitch" each, so `sp_hash()` takes the letters. The sessions that differed, and 240 new ones, are now the same, but for
+  a glitch of `main`'s own: a kit's pads drawn black for a moment after two restarts of the simulator.
