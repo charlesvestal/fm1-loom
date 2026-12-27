@@ -422,6 +422,128 @@ def ram_place(ir, names, inl, groups, made, kept=None, extra_maps=()):
     return ir
 
 
+GEP_EXPR = re.compile(r"getelementptr inbounds(?: nuw)? \(i8, ptr @(\"?[\w.]+\"?), i32 (\d+)\)")
+GEP_INST = re.compile(r"getelementptr inbounds(?: nuw)? i8, ptr @(\"?[\w.]+\"?), i32 (\d+)(?!\s*,)\b")
+
+
+def alias_offsets(ir, protect=(), fn_min=16):
+    """Work around pi32v2-llvm not folding constant offsets into R_PI32V2_MOV_ABS32 relocations:
+    - Any RAM global (never .noinit*) accessed at byte offset >= 8192 gets clustered link-time aliases
+      (eliminates 6-byte offset loads + adds for pats.lane/scene/song/hit/mod and bp_mq).
+    - In any non-ISR/non-RAM function that only touches a RAM global at constant offsets >= fn_min
+      (never at 0), rebase to its lowest offset so short [r+N] displacements replace 4-byte adds."""
+    defined = {}
+    for m in re.finditer(r'^@"?([\w.]+)"? = ([^\n]+)$', ir, re.M):
+        nm, rest = m[1], m[2]
+        if 'section ".noinit' in rest or "alias " in rest or rest.startswith("external "):
+            continue
+        if " global " not in rest:
+            continue
+        defined[nm] = not rest.startswith(("internal ", "private "))
+    if not defined:
+        return ir
+
+    # Global anchors for offsets >= 8192 (clustered into 255-byte windows for 4-byte b[r+N])
+    occ8 = {}
+    for fm in re.finditer(r"^define [^\n]*\{(.*?)^\}", ir, re.M | re.S):
+        body = fm[1]
+        for pat in (GEP_EXPR, GEP_INST):
+            for m in pat.finditer(body):
+                sym, off = m[1].strip('"'), int(m[2])
+                if sym in defined and off >= 8192:
+                    occ8.setdefault(sym, set()).add(off)
+    anc8 = {}
+    for sym, offs in occ8.items():
+        s = sorted(offs)
+        chs, i = [], 0
+        while i < len(s):
+            b = s[i]
+            j = i
+            while j < len(s) and s[j] - b <= 255:
+                j += 1
+            chs.append(b)
+            i = j
+        anc8[sym] = chs
+
+    def pick8(sym, off):
+        for a in anc8.get(sym, ()):
+            if a <= off <= a + 255:
+                return a
+        return None
+
+    aliases = {}
+
+    def rewrite_fn(fm):
+        hdr, body = fm[1], fm[2]
+        fn_nm = IR_DEF.match(hdr).group(1)
+        fn_anc = {}
+        if fn_min and fn_nm not in protect and ' section "' not in hdr:
+            gep_spans = []
+            sym_offs = {}
+            for pat in (GEP_EXPR, GEP_INST):
+                for m in pat.finditer(body):
+                    sym, off = m[1].strip('"'), int(m[2])
+                    if sym in defined:
+                        gep_spans.append((m.start(), m.end(), sym))
+                        sym_offs.setdefault(sym, []).append(off)
+            if sym_offs:
+                bare = set()
+                for m in re.finditer(r'@"?([\w.]+)"?', body):
+                    sym = m[1]
+                    if sym not in sym_offs:
+                        continue
+                    pos = m.start()
+                    if not any(s <= pos < e and gs == sym for s, e, gs in gep_spans):
+                        bare.add(sym)
+                for sym, offs in sym_offs.items():
+                    if sym not in bare:
+                        lo = min(offs)
+                        if fn_min <= lo < 8192:
+                            fn_anc[sym] = lo
+
+        def get_anc(sym, off):
+            if off >= 8192:
+                return pick8(sym, off)
+            a = fn_anc.get(sym)
+            return a if a is not None and off >= a else None
+
+        def sub_expr(m):
+            sym, off = m[1].strip('"'), int(m[2])
+            if sym not in defined:
+                return m[0]
+            a = get_anc(sym, off)
+            if a is None:
+                return m[0]
+            an = f"{sym}.__a{a}"
+            aliases[(sym, a)] = an
+            rem = off - a
+            return f'@"{an}"' if rem == 0 else f'getelementptr inbounds (i8, ptr @"{an}", i32 {rem})'
+
+        def sub_inst(m):
+            sym, off = m[1].strip('"'), int(m[2])
+            if sym not in defined:
+                return m[0]
+            a = get_anc(sym, off)
+            if a is None:
+                return m[0]
+            an = f"{sym}.__a{a}"
+            aliases[(sym, a)] = an
+            return f'getelementptr inbounds i8, ptr @"{an}", i32 {off - a}'
+
+        body = GEP_EXPR.sub(sub_expr, body)
+        body = GEP_INST.sub(sub_inst, body)
+        return f"{hdr}{body}}}"
+
+    ir = re.sub(r"^(define [^\n]*\{)(.*?)^\}", rewrite_fn, ir, flags=re.M | re.S)
+    if aliases:
+        ir += "\n" + "\n".join(
+            f'@"{an}" = {"hidden" if defined[sym] else "internal"} alias i8, '
+            f'getelementptr inbounds (i8, ptr @"{sym}", i32 {a})'
+            for (sym, a), an in sorted(aliases.items())
+        ) + "\n"
+    return ir
+
+
 def main(src, dst, unit=None):
     ir = Path(src).read_text()
     if os.environ.get("XY_SIZE") == "0":
@@ -536,6 +658,7 @@ def main(src, dst, unit=None):
         a = groups[g] if g in groups else 'nounwind "no-builtins"'
         ir += f"\nattributes #{new} = {{ noinline {a} }}\n"
     ir = ram_far.place(ir, unit)       # (the functions run from RAM, and the calls to and from them)
+    ir = alias_offsets(ir, protect)
     Path(dst).write_text(ir)
     if unit:
         opt_note = f", {len(opt_pick)} at -Os" if opt_pick else ""
