@@ -7161,6 +7161,12 @@ static void hz_text(float hz, char *num, char *unit)
     }
 }
 
+static char *put_signed(char *p, int d)
+{
+    if (d > 0)
+        *p++ = '+';
+    return put_i(p, d);
+}
 static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, char *unit)
 {
     unit[0] = 0;
@@ -7184,9 +7190,7 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
         }
         if (p == TP_E4) {                        /* the tuning (A4 400 .. 479 Hz) in cents */
             int c = (int)(1200.0f * fm_log2f((440.0f + (float)(v - 64) * 0.625f) * (1.0f / 440.0f)) + (v >= 64 ? 0.5f : -0.5f));
-            if (c > 0)
-                *num++ = '+';
-            put_i(num, c);
+            put_signed(num, c);
             put_s(unit, T(ct));
             return;
         }
@@ -7234,9 +7238,7 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
         put_s(unit, "%");
         break;
     case PK_BIP:
-        if (v - 64 > 0)
-            *num++ = '+';
-        put_i(num, v - 64);
+        put_signed(num, v - 64);
         break;
     case PK_NAMES:
         if (i->names && v >= i->lo && v <= i->hi)
@@ -7290,14 +7292,10 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
             put_s(unit, "%");
         }
         break;
-    case PK_DB: {                                /* -30 .. +20 dB, 76 = 0 */
-        int d = ((v - 76) * 50 + (v >= 76 ? 63 : -63)) / 127;
-        if (d > 0)
-            *num++ = '+';
-        put_i(num, d);
+    case PK_DB:                                  /* -30 .. +20 dB, 76 = 0 */
+        put_signed(num, ((v - 76) * 50 + (v >= 76 ? 63 : -63)) / 127);
         put_s(unit, T(dB));
         break;
-    }
     case PK_FADER: {                             /* tp_level_gain in dB: 60 log10(v / 100), tenths below 10 */
         int d;
         if (v <= 0) {
@@ -7325,9 +7323,7 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
     case PK_INST: put_s(num, "-"); break;
 #endif
     case PK_BIPST: case PK_CENT:
-        if (v - 64 > 0)
-            *num++ = '+';
-        put_i(num, v - 64);
+        put_signed(num, v - 64);
         put_s(unit, i->kind == PK_CENT ? T(ct) : T(st));
         break;
     case PK_DMS: case PK_DECAY:

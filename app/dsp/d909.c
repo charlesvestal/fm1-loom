@@ -388,6 +388,13 @@ static inline void d9v_pair(d909_t *v, uint32_t i, uint32_t len, float *a, float
 #endif
 
 /* ---- the hits (drum909.c drum909_trigger and the voices' *_trigger, with drum909_init's panels) ---- */
+static void d9_env_decay(d9_env_t *e, float v0, float ms)
+{
+    d9_env_set(e, v0);
+    d9_env_exp(e, 0.00001f, ms * D9_MS);
+}
+static void d9_hp(d9_biquad_t *b, float hz) { d9_biquad_set(b, D9_HP, hz, 0.7071f); }
+static void d9_shape_k(d9_shape_t *s, const float *k) { d9_shape_prep(s, drive_of(k[0]), pot_list(k[1], 7)); }
 void d909_start(d909_t *v, int which, const float *k, float semi, float lscale, int flags, uint32_t seed)
 {
     const float tr = fm_exp2f(semi * (1.0f / 12.0f));
@@ -402,8 +409,8 @@ void d909_start(d909_t *v, int which, const float *k, float semi, float lscale, 
         const float tau = pot_lin(6.0f, 32.0f, k[3]), m = k[4], pm = pot_exp(0.43f, 4.7f, k[0]);
         v->bt.decay = d9_len(pot_exp(100.0f, 4000.0f, k[1]), lscale, flags);
         v->bt.attack = k[2];
-        d9_shape_prep(&v->shape, drive_of(k[5]), pot_list(k[6], 7));
-        d9_biquad_set(&v->bt.dc_block, D9_HP, 20.0f, 0.7071f);
+        d9_shape_k(&v->shape, k + 5);
+        d9_hp(&v->bt.dc_block, 20.0f);
         d9_biquad_set(&v->bt.click_lp, D9_LP, 2500.0f, 0.7071f);
         v->bt.ph = v->bt.ph2 = D9_PH_QUARTER;
         v->bt.bd_base = D9_BD_BASE_HZ * (1.0f + m * (pm - 1.0f)) * tr;
@@ -412,8 +419,7 @@ void d909_start(d909_t *v, int which, const float *k, float semi, float lscale, 
         v->bt.bd_phold = (int32_t)(D9_BD_PHOLD_MS * D9_MS);
         d9_env_set(&v->bt.amp, 1.0f);
         v->bt.amp_hold_left = (int32_t)(40.0f * D9_MS);
-        d9_env_set(&v->bt.click_env, 1.0f);
-        d9_env_exp(&v->bt.click_env, 0.00001f, 3.0f * D9_MS);
+        d9_env_decay(&v->bt.click_env, 1.0f, 3.0f);
         v->bt.impulse = 2;
         v->out_gain = 0.999f * D9_ACCENT;             /* (Level pot 94) */
         v->mute = d9_ceil((v->bt.decay + 20.0f) * D9_MS);   /* (9W9: the hold not counted) */
@@ -424,9 +430,9 @@ void d909_start(d909_t *v, int which, const float *k, float semi, float lscale, 
         v->bt.decay = d9_len(pot_lin(120.0f, 800.0f, k[1]), lscale, flags);
         v->bt.snappy = k[2];
         v->bt.noise_decay = d9_len(pot_exp(300.0f, 4000.0f, k[3]), lscale, flags);
-        d9_shape_prep(&v->shape, drive_of(k[4]), pot_list(k[5], 7));
-        d9_biquad_set(&v->bt.dc_block, D9_HP, 20.0f, 0.7071f);
-        d9_biquad_set(&v->bt.noise_hpf, D9_HP, 1000.0f, 0.7071f);
+        d9_shape_k(&v->shape, k + 4);
+        d9_hp(&v->bt.dc_block, 20.0f);
+        d9_hp(&v->bt.noise_hpf, 1000.0f);
         d9_biquad_set(&v->bt.noise_lpf, D9_LP, 6500.0f, 0.7071f);
         v->bt.ph = v->bt.ph2 = D9_PH_QUARTER;
         v->bt.ratio = 1.585f;
@@ -434,8 +440,7 @@ void d909_start(d909_t *v, int which, const float *k, float semi, float lscale, 
         v->bt.inv_mix = 1.0f / 1.40f;
         d9_env_set(&v->bt.pitch, tune * 1.045f);
         d9_env_exp(&v->bt.pitch, tune, 30.0f * D9_MS);
-        d9_env_set(&v->bt.amp, 1.0f);
-        d9_env_exp(&v->bt.amp, 0.00001f, v->bt.decay * D9_MS);
+        d9_env_decay(&v->bt.amp, 1.0f, v->bt.decay);
         if (v->bt.snappy > 0.0f) {
             d9_env_set(&v->bt.noise_env, 1.0f);
             v->bt.noise_hold = (int32_t)(24.0f * D9_MS);
@@ -452,36 +457,31 @@ void d909_start(d909_t *v, int which, const float *k, float semi, float lscale, 
         const float tune = pot_exp(TUNE[s][0], TUNE[s][1], k[0]) * tr;
         const float d1 = d9_len(pot_exp(DECAY[s][0], DECAY[s][1], k[1]), lscale, flags);
         int j;
-        d9_shape_prep(&v->shape, drive_of(k[4]), pot_list(k[5], 7));
+        d9_shape_k(&v->shape, k + 4);
         for (j = 0; j < 3; ++j)
             v->tom.ph[j] = D9_PH_QUARTER;
         d9_biquad_set(&v->tom.noise_bp, D9_BP, 1200.0f, 1.2f);
-        d9_biquad_set(&v->tom.dc_block, D9_HP, 20.0f, 0.7071f);
+        d9_hp(&v->tom.dc_block, 20.0f);
         d9_env_set(&v->tom.pitch, tune * 1.12f);
         d9_env_exp(&v->tom.pitch, tune, SWEEP[s] * D9_MS);
-        d9_env_set(&v->tom.env[0], 1.0f);
-        d9_env_exp(&v->tom.env[0], 0.00001f, d1 * D9_MS);
-        d9_env_set(&v->tom.env[1], 0.55f);
-        d9_env_exp(&v->tom.env[1], 0.00001f, 110.0f * D9_MS);
-        d9_env_set(&v->tom.env[2], 0.45f);
-        d9_env_exp(&v->tom.env[2], 0.00001f, 70.0f * D9_MS);
+        d9_env_decay(&v->tom.env[0], 1.0f, d1);
+        d9_env_decay(&v->tom.env[1], 0.55f, 110.0f);
+        d9_env_decay(&v->tom.env[2], 0.45f, 70.0f);
         v->tom.noise_level = k[2];
-        d9_env_set(&v->tom.noise_env, 1.0f);
-        d9_env_exp(&v->tom.noise_env, 0.00001f, 8.0f * D9_MS);
+        d9_env_decay(&v->tom.noise_env, 1.0f, 8.0f);
         v->out_gain = (52.0f / 127.0f * 1.35f) * D9_ACCENT;   /* (Level pot 52) */
         v->mute = d9_ceil((d1 + 60.0f) * D9_MS);
         break;
     }
     case D9_RIM: {
         const float tune = pot_exp(150.0f, 300.0f, k[0]) * tr, dec = d9_len(200.0f, lscale, flags);
-        d9_shape_prep(&v->shape, drive_of(k[1]), pot_list(k[2], 7));
+        d9_shape_k(&v->shape, k + 1);
         d9_biquad_set(&v->rim.bp1, D9_BP, tune, 10.0f);
         d9_biquad_set(&v->rim.bp2, D9_BP, tune * 2.286f, 11.0f);
-        d9_biquad_set(&v->rim.hp, D9_HP, 120.0f, 0.7071f);
+        d9_hp(&v->rim.hp, 120.0f);
         v->rim.noise_mix = 0.35f;
         v->rim.level = 103.0f / 127.0f * 1.35f;       /* (Level pot 103) */
-        d9_env_set(&v->rim.amp, 1.0f);
-        d9_env_exp(&v->rim.amp, 0.00001f, dec * D9_MS);
+        d9_env_decay(&v->rim.amp, 1.0f, dec);
         v->rim.impulse = 2;
         v->out_gain = D9_ACCENT;
         v->mute = d9_ceil((dec + 20.0f) * D9_MS);
@@ -501,17 +501,16 @@ void d909_start(d909_t *v, int which, const float *k, float semi, float lscale, 
         v->smp.dk = 0xFFFFFFFFu;                      /* (the decoder starts afresh) */
         v->smp.inc = (uint32_t)rate;
         v->smp.incf = (uint32_t)((rate - (float)v->smp.inc) * 4294967296.0f);
-        d9_env_set(&v->smp.out, LEVEL[c] / 127.0f * 1.35f);
-        d9_env_exp(&v->smp.out, 0.00001f, dec * D9_MS);
+        d9_env_decay(&v->smp.out, LEVEL[c] / 127.0f * 1.35f, dec);
         v->out_gain = D9_ACCENT;
         v->mute = v->smp.blk ? d9_ceil(dec * D9_MS) : 0;   /* (no samples: silent) */
         break;
     }
     default: {                                        /* the clap: four bursts, then the tail */
         const float tune = pot_exp(650.0f, 1400.0f, k[0]) * tr;
-        d9_shape_prep(&v->shape, drive_of(k[2]), pot_list(k[3], 7));
+        d9_shape_k(&v->shape, k + 2);
         d9_biquad_set(&v->clap.bp, D9_BP, tune, 2.0f);
-        d9_biquad_set(&v->clap.hp, D9_HP, 400.0f, 0.7071f);
+        d9_hp(&v->clap.hp, 400.0f);
         d9_env_set(&v->clap.burst, 0.0f);
         d9_env_set(&v->clap.tail, 0.0f);
         v->clap.spread = 12.0f;

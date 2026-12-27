@@ -918,6 +918,19 @@ static void clang_start(dvoice_t *v, float note, const float *kn, const uint8_t 
     ds_voice_init(&v->ds);
 }
 
+static void dl_partials(dvoice_t *v, const float *hz, float ratio, uint32_t bias)
+{
+    for (int i = 0; i < 6; i++) {
+        v->mi[i] = (uint32_t)(hz[i] * ratio * (4294967296.0f / SR));
+        v->mp[i] = v->rng * ((uint32_t)i * 0x3C6EF372u + bias);
+    }
+}
+static void dl_drop(dvoice_t *v, float pda, float pdk_sec)
+{
+    v->pda = pda;
+    v->pd = 1.0f;
+    v->pdk = dec_k(pdk_sec);
+}
 /* the hit itself, on a voice already chosen: with_lag = the envelope's delay applies (not on a loop's
  * restart) */
 static void start(drumline_t *d, dvoice_t *v, int sound, int vel, int pitch_semi, int flags, int with_lag)
@@ -1011,9 +1024,7 @@ static void start(drumline_t *d, dvoice_t *v, int sound, int vel, int pitch_semi
                                                        * band-passed after the low-pass, so a dark kick still
                                                        * has its attack) */
         hz = dl_pitch_hz(16.0f, k1 * 2.5f, semi);
-        v->pda = 1.0f + 5.0f * k3;
-        v->pd = 1.0f;
-        v->pdk = dec_k(0.025f + 0.03f * k3);
+        dl_drop(v, 1.0f + 5.0f * k3, 0.025f + 0.03f * k3);
         v->k2 = dec_k(0.004f);                        /* the click: a 4 ms noise burst */
         v->a = 1.0f + 2.0f * k3;                      /* drive */
         v->b = 1.0f * k3;                             /* click level */
@@ -1025,9 +1036,7 @@ static void start(drumline_t *d, dvoice_t *v, int sound, int vel, int pitch_semi
                                                        * the wires' share, punch = the drop and the drive */
         hz = dl_pitch_hz(90.0f, k1 * 1.8f, semi);
         v->inc2 = hz * 1.58f / SR;
-        v->pda = 0.2f + 1.0f * k4;
-        v->pd = 1.0f;
-        v->pdk = dec_k(0.012f);
+        dl_drop(v, 0.2f + 1.0f * k4, 0.012f);
         v->k2 = dec_k(dec * 0.5f);                    /* the body falls faster than the wires */
         v->a = (1.0f - 0.6f * k3) * (1.0f + 1.5f * k4);   /* body drive */
         v->b = 0.15f + 1.1f * k3;                     /* the wires */
@@ -1037,10 +1046,7 @@ static void start(drumline_t *d, dvoice_t *v, int sound, int vel, int pitch_semi
                                                        * ring-mod (right); focus: the high-passed shimmer (left)
                                                        * to a bandpass focus (right) */
         float ratio = fm_exp2f((k1 - 0.73f) * 2.0f + semi * (1.0f / 12.0f));
-        for (i = 0; i < 6; i++) {
-            v->mi[i] = (uint32_t)(METAL_HZ[i] * ratio * (4294967296.0f / SR));
-            v->mp[i] = v->rng * (uint32_t)(i * 0x3C6EF372u);
-        }
+        dl_partials(v, METAL_HZ, ratio, 0u);
         v->pdk = lp_c(3000.0f * fm_sqrtf(ratio));    /* the high-passes' coefficient (no pitch drop here) */
         v->k2 = dec_k(0.003f);                        /* a touch of click at the start */
         v->a = k3;
@@ -1073,10 +1079,7 @@ static void start(drumline_t *d, dvoice_t *v, int sound, int vel, int pitch_semi
                                                        * ring, their share) and a high-passed noise (hiss = its share and
                                                        * its ring-out); tone = brightness */
         float ratio = fm_exp2f((k1 - 0.73f) * 0.8f + semi * (1.0f / 12.0f));
-        for (i = 0; i < 6; i++) {
-            v->mi[i] = (uint32_t)(JINGLE_HZ[i] * ratio * (4294967296.0f / SR));
-            v->mp[i] = v->rng * (uint32_t)(i * 0x3C6EF372u + 0x9E3779B9u);
-        }
+        dl_partials(v, JINGLE_HZ, ratio, 0x9E3779B9u);
         v->c1 = lp_c(2500.0f * fm_exp2f(1.5f * k1));
         v->k2 = dec_k(fm_maxf(0.01f, dec * (0.15f + 0.85f * k3)));   /* the partials */
         v->k = dec_k(fm_maxf(0.01f, dec * (0.1f + 0.9f * k4)));      /* the noise */
@@ -1110,9 +1113,7 @@ static void start(drumline_t *d, dvoice_t *v, int sound, int vel, int pitch_semi
                                                        * second partial, through a soft clip (drive) */
         hz = dl_pitch_hz(90.0f, k1 * 1.8f, semi);
         v->inc2 = hz * 2.4f / SR;
-        v->pda = 0.1f + 1.4f * k3;
-        v->pd = 1.0f;
-        v->pdk = dec_k(0.004f + 0.02f * k3);
+        dl_drop(v, 0.1f + 1.4f * k3, 0.004f + 0.02f * k3);
         v->k2 = dec_k(dec * 0.35f);
         v->a = 1.0f + 7.0f * k4;                      /* drive */
         v->b = 0.25f + 0.5f * k3;                     /* the partial's share */
@@ -1121,9 +1122,7 @@ static void start(drumline_t *d, dvoice_t *v, int sound, int vel, int pitch_semi
     case DM_TOM:                                      /* a sine sweeping down (sweep = how far, rate = how
                                                        * fast: the syndrum), a little filtered noise */
         hz = dl_pitch_hz(50.0f, k1 * 2.5f, semi);
-        v->pda = 3.0f * k3;
-        v->pd = 1.0f;
-        v->pdk = dec_k(0.5f * fm_exp2f(-4.6f * k4));
+        dl_drop(v, 3.0f * k3, 0.5f * fm_exp2f(-4.6f * k4));
         v->k2 = dec_k(0.03f);
         v->c1 = lp_c(1500.0f);
         break;
