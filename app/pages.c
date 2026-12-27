@@ -872,7 +872,7 @@ static uint16_t ui_col(uint32_t c)
         return (&theme->bg)[c];
     return c == CK_NOW ? k_now : c == CK_TINT ? k_tint : c == CK_AUX ? theme->aux : k_mid;
 }
-enum { FT_XS, FT_S, FT_B, FT_M, FT_L, FT_LXS, FT_LS, FT_LB, FT_LM, FT_S_CAP, FT_B_LS };
+enum { FT_XS, FT_S, FT_B, FT_M, FT_L, FT_LXS, FT_LS, FT_LB, FT_LM, FT_S_CAP, FT_B_LS, FT_XS_LS };
 static const felucca_font_t *ui_font(uint32_t f)
 {
     static const felucca_font_t *const FX[5] = {&LFONT_L, &LFONT_XS, &LFONT_S, &LFONT_B, &LFONT_M};
@@ -883,6 +883,8 @@ static const felucca_font_t *ui_font(uint32_t f)
         return lt_on ? &LFONT_XS : lt_f[1];
     if (f == FT_B_LS)
         return lt_on ? &LFONT_S : lt_f[2];
+    if (f == FT_XS_LS)
+        return lt_on ? &LFONT_S : &LFONT_XS;
     return FX[f < 9u ? f - 4u : 1u];
 }
 #define S16(x) (__builtin_constant_p(x) ? (int32_t)(int16_t)(x) : (int32_t)(x))
@@ -908,7 +910,7 @@ static __attribute__((noinline)) void ui_r(int32_t x, int32_t y, int32_t w, int3
         cv_rect(x, y, w, h, c);
 }
 static __attribute__((noinline)) void ui_hline(int32_t x, int32_t y, int32_t w) { ui_r(x, y, w, HRC(1, 0, CK_LINE)); }
-#define WHR(w, h, r) ((r) ? (int32_t)((uint32_t)(w) | ((uint32_t)(h) << 8) | ((uint32_t)(r) << 16)) : S16((uint32_t)(w) | ((uint32_t)(h) << 8)))
+#define WHR(w, h, r) (((r) || (h) >= 128) ? (int32_t)((uint32_t)(w) | ((uint32_t)(h) << 8) | ((uint32_t)(r) << 16)) : S16((uint32_t)(w) | ((uint32_t)(h) << 8)))
 static __attribute__((noinline)) void cv_box(int32_t x, int32_t y, int32_t whr, uint16_t c)
 {
     const uint32_t u = (uint32_t)whr;
@@ -6025,7 +6027,7 @@ static __attribute__((noinline)) void draw_steps_as(void)
         ui_t(1, LY(40, 6), T(No_pattern), FSPEC(FT_L, AL_L, CK_TEXT));   /* (large type: above the sound's row) */
         t[0] = 0;
         bpe_cat(s_cat(t, nm_at(TRACK_NAME, sel_trk())), S_IS_STOPPED_IN_THIS_SCENE);
-        ui_wrap(1, LY(80, 40), t, FWCAP(FT_LXS, 238, CK_DIM, 0));
+        ui_wrap(1, LY(80, 40), t, FWCAP(FT_XS_LS, 238, CK_DIM, 0));
         return;
     }
     {
@@ -9613,7 +9615,7 @@ static __attribute__((noinline)) void draw_euclid(int trk)
         return;
     if (!n) {
         bpe_cat(t, S_EUCLID_WORKS_ON_T1_TO_T8);
-        ui_wrap(1, LY(20, 10), t, FWCAP(FT_LXS, 238, CK_DIM, 0));
+        ui_wrap(1, LY(20, 10), t, FWCAP(FT_XS_LS, 238, CK_DIM, 0));
         return;
     }
     t[0] = 0;
