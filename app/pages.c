@@ -99,7 +99,7 @@ static int txt_packed(const char *s)                 /* (not NULL, nor a plain t
 {
     return s && (uintptr_t)s - TXT_BASE + 32768u < 65536u;
 }
-const char *txt(const char *s, char *b)
+const char *txt(const char *s, char b[static TXT_MAX])
 {
     const uint16_t at = (uint16_t)NAME_OF(s);
     if (!txt_packed(s))

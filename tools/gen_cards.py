@@ -959,6 +959,41 @@ C_TEXT = r'"(?:[^"\\]|\\.)*"'
 STR = dict(STRS_CORE + STRS_CARD + STRS_OPT)
 
 
+# Plain texts and tables that check() says nothing of: compared or read by the character, a file's name, a debug build's,
+# or only a few bytes to gain
+PLAIN = {"C909", "NAME", "CPU_TEXT", "LOOM-8 SD", "replaces projects, presets", "loading", "no sample", "as amp",
+         "out low cut", "NO CARD", "partial backup", "instruments", "samples", "slice", "KEYS play", "pattern", "SAMPLER",
+         "Play, count-in"}
+PACKED = r"\b(?:nm_at|TXT|T)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)"                 # a packed text, in the C
+READ = re.compile(rf"(?P<a>{PACKED})\s*\[|(?:[(,=!&|?:;{{}}]|\breturn)\s*\*\s*(?P<b>{PACKED})|"
+                  rf"\b(?:str|mem)\w+\((?:[^()]*,)?\s*(?P<c>{PACKED})")                 # ... read by the character
+NOT_SHOWN = re.compile(r"^[ \t]*#[ \t]*(?:ifdef|if defined)\W*(?:PLAT_HOST|GFX_AUDIT)\b.*?^[ \t]*#[ \t]*(?:else|endif)|"
+                       r"^[ \t]*#[ \t]*(?:include|error)[^\n]*|\bNAMES(?:_H)?\([^;]*;|\b_Static_assert\b[^;]*;|"
+                       r"\bvolatile\s*\([^;]*;", re.S | re.M)
+WORDS = re.compile(r"(?=(?:[^A-Za-z]*[A-Za-z]){5})[A-Za-z][A-Za-z0-9 ,.:;()'+>?!-]*[A-Za-z0-9.?!)]")   # (five letters or more)
+
+
+def check(p, src):
+    """What the compiler does not say of texts. Stops at a packed one read by the character: the FM-1 would show garbage.
+    Warns of a new plain one that would take less flash packed. It goes by how the code looks: s[0] on a name that a
+    function was given is still for a review to find"""
+    at = lambda s, i: f"app/{p.relative_to(APP)}:{s.count(chr(10), 0, i) + 1}"
+    m = READ.search(src)
+    if m:
+        k = m.lastgroup
+        sys.exit(f"{at(src, m.start(k))}: {m[k]} is packed: read its characters through txt() or txt0() (app/names.h)")
+    if p.name in ("host.c", "bench.c", "web.c"):
+        return
+    src = NOT_SHOWN.sub(lambda m: "\n" * m[0].count("\n"), src)
+    for m in re.finditer(rf"\bchar\s*\*\s*const\s+(\w+)\s*\[[^=;]*=\s*{{\s*{C_TEXT}[^;]*|{C_TEXT}", src):
+        t = m[1] or m[0][1:-1]
+        if t not in PLAIN and (m[1] or WORDS.fullmatch(t)):
+            use = (f"NAMES({t}, ...)" if m[1] else
+                   f"T({t.replace(' ', '_')})" if re.fullmatch("[A-Za-z0-9 ]+", t) else "an S_ text")
+            print(f'warning: {at(src, m.start())}: "{t}" is plain: {use} takes less flash '
+                  "(or add it to PLAIN, gen_cards.py)", flush=True)
+
+
 def names_tables(gen):
     """every NAMES(table, count, "a", "b", ...), NM(id) and T(id) of app/'s C files and of the generated samples.h,
     presets.h and kits.h: {table: its texts}, {id: its text}, and how often the code says each T(id) and S_... string"""
@@ -967,7 +1002,10 @@ def names_tables(gen):
     for p in files + [gen / "samples.h", gen / "presets.h", gen / "kits.h"]:
         if not p.exists():
             continue
-        src = re.sub(rf"({C_TEXT})|/\*.*?\*/|//[^\n]*", lambda m: m[1] or " ", p.read_text(), flags=re.S)
+        src = re.sub(rf"({C_TEXT})|/\*.*?\*/|//[^\n]*", lambda m: m[1] or " " + "\n" * m[0].count("\n"),
+                     p.read_text(), flags=re.S)
+        if p in files:
+            check(p, src)
         for m in re.finditer(r"\bNAMES(?:_H)?\((\w+),[^,\"]*,", src):
             t = re.compile(rf"(?:\s|,|{C_TEXT})*\)").match(src, m.end())
             assert t, f"{p.name}: {m[1]} has more than plain texts"

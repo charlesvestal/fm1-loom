@@ -22,7 +22,7 @@ There is nothing to maintain beside the C. A build reads the texts from the sour
 | A text with punctuation, or a long one | a line in `gen_cards.py`: `('S_NO_FILTER', ': no filter. Choose one on Filter')`, then `TXT(S_NO_FILTER)`. `STRS_CORE` is in every build, `STRS_CARD` in the SD Card one, `STRS_OPT` in those with a USB drive or host |
 | To change a text | change it where it is written |
 | A MIDI controller's name | `NM_CC(74)`, a `name_t` that reads "cc 74": spelled in code, no text of its own |
-| A one-off, a symbol, the simulator's own | `"plain"` still works everywhere. It costs its bytes, and its address in the code |
+| A one-off, a symbol, the simulator's own | `"plain"` still works everywhere. It costs its bytes, and its address in the code. The build warns of a new one of five letters or more; if it must stay plain, add it to `PLAIN` in `gen_cards.py` |
 
 `app/words.tsv` is as before: it holds words, not places, so it changes only when what is said does.
 
@@ -36,7 +36,10 @@ What stops a mistake:
 | One the fonts do not have in a plain text | the simulator's layout audit reports it where it is drawn, and the scenario fails |
 | `T(X)` where X is also a macro | the compiler: `undeclared identifier 'NM_8'`. Make it an `S_` string |
 | A text that would not read back exactly, in any build's pool | `gen_cards.py` stops: it reads every one back |
-| **A packed text read by the character without `txt()`** | **the simulator crashes at once; the FM-1 shows garbage. Nothing sees it at build time** |
+| A new plain text or table of names (not in the simulator's own code) | `gen_cards.py` warns at every build: `app/pages.c:4587: "a brand new label" is plain: T(a_brand_new_label) takes less flash` |
+| A buffer shorter than `TXT_MAX` | the compiler warns: `array argument is too small` |
+| A packed text read by the character where it is named: `nm_at(X, i)[0]`, `*T(on)`, `strcmp(s, T(on))` | `gen_cards.py` stops: `nm_at(X, i) is packed: read its characters through txt() or txt0()` |
+| **The same through a variable: `s = T(on)`, then `s[0]`** | **the simulator crashes at once; the FM-1 shows garbage. Nothing sees it at build time** |
 
 The last one is the thing to look for in a review. A function that only hands a text on (`s_cat`, `kv`, `ui_t`, `say`,
 `sp_text` ...) needs nothing. One that does `s[0]`, `*s++` or `strcmp`, and any call into `base/`, needs
@@ -272,7 +275,8 @@ Worth a hard look:
 
 1. Any read of a text by the character that lacks `txt()`, above all code only in the SD Card or USB host builds, and
    calls into `base/`. The one missed at first was `mapp_call()`, in the SD Card build only.
-2. Buffers: every `txt()` buffer is `TXT_MAX`; a shorter one is an overflow.
+2. Buffers: every `txt()` buffer is `TXT_MAX`; a shorter one is an overflow. The compiler warns where it sees the array,
+   not where a function was given a pointer to it.
 3. `nm_at()`'s memory of its last call is static: right only while the main loop alone calls it. The audio must not (it
    does not, see above); `txt()` and `txt0()` keep nothing between calls. Two tables that `synth_prepare()` and the audio
    may ask for are made with it when first needed (`eknob_init()`, `fact_init()`): `app_init()` has made both before the
@@ -284,6 +288,6 @@ Where more could be:
 
 - `gen_cards.py` splits texts between `S_` strings and `T()`. One way for both would be simpler; `T()` cannot hold
   punctuation.
-- A check at build time for `s[0]` on a `const char *` that may be packed (a type of its own for packed texts would do
+- A check at build time for `s[0]` on a variable that may be packed (a type of its own for packed texts would do
   it, and touch every text function).
 - The longer search (above), for releases alone: about 70 B, and a release that differs from the build that was tested.

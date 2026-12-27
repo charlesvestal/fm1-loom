@@ -45,7 +45,7 @@ typedef int16_t names_t;                              /* one short instruction. 
 #define NAMES_H NAMES
 #define NAMES_EXT(t, n) _Static_assert(t##_COUNT == (n), #t ": a name for each")
 const char *nm_at(names_t t, uint32_t i);
-const char *txt(const char *s, char *b);
+const char *txt(const char *s, char b[static TXT_MAX]);
 char txt0(const char *s);
 #else
 typedef const char *name_t;
