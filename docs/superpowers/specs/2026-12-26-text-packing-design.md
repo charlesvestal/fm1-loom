@@ -4,6 +4,7 @@ Before this, the help cards and the UI's longer strings were packed (128 byte pa
 were not: tables of `const char *` (4 bytes of address each) with their texts plain in flash. Now all of them are in one
 pool, in a denser format. With the letters, stored more densely too, it frees 22.5 KB of flash. No
 spoken word changes, and no pixel but those of 13 symbols that only a name from outside can have (The letters, below).
+The code itself was made smaller after it, by another 13 to 15 KB: `2026-12-27-smaller-code-design.md`.
 
 Files: `app/names.h` (the macros, and the short version of this), `tools/gen_cards.py` (finds the texts, writes the
 headers), `tools/textpack.py` (the format), `app/pages.c` from `bpe_next()` to `nm_at()` (the reader).
@@ -223,7 +224,7 @@ Left out:
 
 ## How it was checked
 
-The last version (checkpoint 5) against `main`:
+Checkpoint 5 against `main` (7: `2026-12-27-smaller-code-design.md`):
 
 - 456 screenshots of all scenarios and both layout sweeps: identical but for one, `res/jacquard_missing`, the picture of
   a missing resource region (its knob values are drawn from B enlarged there). 52 page shots in both type sizes:
@@ -247,7 +248,7 @@ FM-1's run; with the region the drawing is the same as in that run.
 ## Checkpoints
 
 Each is a branch of `gabrii/fm1-loom-control` on `main` (`8abaf54`), built and compared, to pick up and push further on
-its own. 1, 2, 3 and 5 had the full run on an FM-1. Sizes are those of the release images.
+its own. 1, 2, 3, 5 and 7 had the full run on an FM-1. Sizes are those of the release images.
 
 | Branch | What it adds | Standard | SD Card |
 | --- | --- | ---: | ---: |
@@ -256,7 +257,9 @@ its own. 1, 2, 3 and 5 had the full run on an FM-1. Sizes are those of the relea
 | `pack-names-2-casing-at-use` | signed places, casing chosen where a text is used, the most said texts first | 568,368 B | 657,100 B |
 | `pack-names-3-letters` | the controllers' names spelled in code; the fonts' letters in a denser format | 563,312 B | 652,032 B |
 | `pack-names-4-dictionary` | longer pieces in the texts' codes; the second biggest face in the resource region | 560,364 B | 649,028 B |
-| `pack-names-5-fewer-symbols` | 13 symbols left out of the small faces; what the pull request has | 559,592 B | 648,236 B |
+| `pack-names-5-fewer-symbols` | 13 symbols left out of the small faces; the texts and the fonts alone | 559,592 B | 648,236 B |
+| `pack-names-6-inlining` | main-loop functions kept apart from their callers (`2026-12-27-smaller-code-design.md`) | 556,444 B | 644,788 B |
+| `pack-names-7-smaller-code` | all of the smaller code; what the pull request has | 546,716 B | 632,812 B |
 | `fonts-packed` | on `main`, without any packed text: the letters' pixels and tables | 577,496 B | 666,100 B |
 | `fonts-packed-2-region` | the same, + the second biggest face in the resource region | 575,292 B | 663,904 B |
 
