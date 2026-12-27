@@ -8214,7 +8214,12 @@ static void speak_dump(void)
 
 void ui_init(void)
 {
+    const bands_t *bd = ui.bd ? ui.bd : &BANDS[0];
+    const uint8_t lg = ui.lg;
     memset(&ui, 0, sizeof ui);
+    ui.th = &THEMES[THEME_BW];
+    ui.bd = bd;
+    ui.lg = lg;
     ui.bar_cut = 0xFF;
     memset(&lst, 0, sizeof lst);
     ui.touched = -1;

@@ -180,7 +180,84 @@ static void large_type_set(int on)
 {
     proj.rsv[1] = (uint8_t)(THEME_SET | (on ? LARGE_TYPE : 0u) | (uint32_t)theme_ix());
 }
-static const theme_t *theme = &THEMES[THEME_BW];
+typedef struct { int16_t hdr_h, main_y, main_h, tag_y, tag_h, knb_y, knb_h, enc_y, foot_y; } bands_t;
+/* the input's and the screen's state (hottest scalars first for short pi32v2 [r+N] offsets; arrays last) */
+static struct {
+    /* 0..15: 16 hottest byte fields (2-byte b[r+N] loads/stores) */
+    uint8_t page;
+    uint8_t dsound;                                  /* a drum track: the key shown 0..10 */
+    uint8_t bar;                                     /* Steps: the bar shown 0..3 */
+    uint8_t lg;                                      /* the band is not BANDS[0] (large_on) */
+    uint8_t lockpg;                                  /* a step held + EDIT / ENV / FX / LFO: the lock editor's page + 1 */
+    uint8_t held_used;                               /* a held step was edited: its release toggles nothing */
+    uint8_t trickpg;                                 /* a step held + ARP: its tricks on the knobs */
+    uint8_t ask;                                     /* a question on screen (SEL yes, HOME no) */
+    uint8_t rec_armed;                               /* REC tapped while stopped: step record */
+    uint8_t held_first;                              /* the first held step (the one edited) */
+    uint8_t card;                                    /* a help card on screen: its button + 1 */
+    uint8_t name_slot;
+    uint8_t cursor;                                  /* step record: the step the keys write */
+    int8_t touched;
+    uint8_t ask_arg;
+    uint8_t mod_lane;                                /* the lane picked (ALGORITHM), of the pattern's */
+    /* 16..31: hottest 16-bit fields (2-byte h[r+N] offsets <= 30) */
+    uint16_t held;                                   /* Steps: the white keys down as steps (bit = cell) */
+    uint16_t solo;                                   /* the black keys held on Mix: the tracks soloed at the mixer (bit t) */
+    uint16_t k_n, k_t, k_m;                          /* current page's track ink, thinned, half thinned */
+    uint16_t chord_held;                             /* chord mode: the steps it writes to */
+    uint16_t wv_held, wv_latched;                    /* the WEAVE track's keys: the tracks woven now (seq.wv_live) */
+    /* 32..63: hottest 32-bit/pointer fields (2-byte [r+N] offsets <= 60) */
+    const theme_t *th;
+    const bands_t *bd;
+    uint32_t btn, keys, btn_used;
+    int32_t mr0;
+    uint32_t frame;
+    const theme_t *k_tp;                             /* the theme k_now .. were made in */
+    /* 64..255: remaining scalars (all within 4-byte [r+N] range) */
+    uint8_t wv_step;                                 /* WEAVE's Steps: the step held (0xFF none) */
+    uint8_t chordmode;                               /* a step held, SEQ tapped: the keys write its chord */
+    int8_t oct;                                      /* the keys' octave -4..4 */
+    uint8_t dirty;                                   /* the project changed since it was saved */
+    uint8_t px_mode;                                 /* a throw at both groups: PXB_* */
+    uint8_t pick_kit, pick_kslot;                    /* a kit track's KIT and SAVE KIT */
+    uint8_t scene_pg;                                /* Arrange, Song: the white keys are scenes 1-16 (0) or 17-32 (1) */
+    uint8_t len_key;                                 /* a later step held with the first alone, + 1 */
+    uint8_t mdr;
+    uint8_t any_btn;
+    uint8_t msg_kind, msg_no;
+    uint8_t bar_want, bar_cut;                       /* the bar chosen, which a shorter track shows its last bar for */
+    uint8_t nrem, rem_fx, nchord;
+    uint8_t held_pg, held_multi;
+    uint8_t freeplay;                                /* Steps, SEQ tapped: the keys play the track */
+    uint8_t chord_bar, chord_pat, chord_pool, chord_down;
+    uint8_t srec_origin, srec_trk, srec_pat, srec_down;
+    uint8_t rec_held, rec_latched;                   /* REC down while playing (momentary); REC + PLAY latched it */
+    uint8_t last_inst;                               /* the instrument track selected last (the FX pages audition it) */
+    uint8_t solo_tap_trk, solo_tap_mut;              /* Mix: the last tap's track, the state it changed + 1 */
+    uint8_t pick_engine, pick_slot, pick_weave, pick_save;
+    uint8_t pick_bt, pick_clear, pick_paste;
+    int8_t pick_shift, pick_rot;                     /* SHIFT NOTES' semitones and ROTATE's steps, never 0 */
+    uint8_t playing, scene_seen, scene_from, scene_made;
+    uint8_t mod_pat, alg_from, mod_from, mod_tap_l, mod_learn;
+    uint8_t mpick_t, mpick_p, mpick_k, thr_edit;
+    uint8_t sl_k, sl_zoom, sl_start, sl_new, sl_last, sl_on, sl_fixed;
+    uint8_t cat_k, cat_n;
+    uint16_t wv_last, srec_span, solo_lat;
+    uint16_t preset_i, pick_preset;                  /* (more than 255 presets and user slots) */
+    uint16_t mod_tap;
+    uint32_t act_t, msg_until, undo_tip, touch_until;
+    uint32_t play_t, punch_latched, px_held, px_ms, solo_tap_t, sl_keys;
+    void (*ask_yes)(void);
+    void (*ask_no)(void);
+    /* arrays last */
+    uint8_t rem[SN], chord[8], pg_last[8];
+    uint8_t kmode[NKEYS], knote[NKEYS];              /* each held key: KM_*, its note / scene / fx */
+    char msg[2][32];                                 /* (the second part up to 31: "set Weave on the ARP page") */
+    char ask_q[48];
+    uint32_t sig[5];
+    uint32_t btn_t[NB], enc_t[NE], key_t[NKEYS];
+} ui LOOM_CR;
+#define theme (ui.th)
 #define THEME_OF_PROJ() (&THEMES[theme_ix()])
 #define AUTOSAVE_OFF 4u                              /* proj.rsv[2]: LOOM-8 saves only when SAVE is pressed */
 #define LOOP_FREE 8u                                  /* proj.rsv[2]: a loop throw let go drifts (seq.loop_free) */
@@ -219,11 +296,13 @@ static __attribute__((noinline)) int audition(void)                             
 #define K_NOW_M theme->now_m
 #define K_REC theme->rec
 #define K_SEL K_TEXT                                  /* the cursor, a held step, the knob last turned */
-#define K_NOW k_now
-#define K_TINT k_tint
-#define K_NOW_T k_mid                                 /* the playhead on an empty step: the ink half thinned */
-static uint16_t k_now, k_tint, k_mid;
-static const theme_t *k_th;                           /* the theme k_now .. were made in */
+#define K_NOW (ui.k_n)
+#define K_TINT (ui.k_t)
+#define K_NOW_T (ui.k_m)                                 /* the playhead on an empty step: the ink half thinned */
+#define k_now (ui.k_n)
+#define k_tint (ui.k_t)
+#define k_mid (ui.k_m)
+#define k_th (ui.k_tp)
 static uint16_t trk_ink(int t) { return t >= 0 && t < NTRK ? theme->ink[t] : theme->aux; }
 static uint16_t ink_mix(uint16_t ink, uint32_t a)    /* the ink at a/16 over the background */
 {
@@ -371,124 +450,7 @@ enum { KM_NONE, KM_PLAY, KM_STEP, KM_SCENE, KM_MUTE, KM_PUNCH, KM_BRAIN, KM_SOUN
        KM_TRACK, KM_SAVE, KM_SOLO, KM_SCALE, KM_ROUTE, KM_STEPSOUND, KM_IDLE, KM_WEAVE, KM_BARK,
        KM_STEPCHORD };   /* KM_IDLE: does nothing */   /* what a held key does */
 
-/* the input's and the screen's state */
-static struct {
-    uint32_t btn, keys, btn_used, btn_t[NB];
-    uint32_t enc_t[NE];
-    uint32_t act_t;
-    char msg[2][32];                             /* (the second part up to 31: "set Weave on the ARP page") */
-    uint32_t msg_until;
-    uint32_t undo_tip;                               /* the footer says HOME+REC undo till then (an edit undo can take
-                                                      * back: ui.c say_as; a tester never found the undo, 2026-12-04) */
-    uint8_t msg_kind, msg_no;
-    int8_t touched;
-    uint32_t touch_until;
-    uint32_t frame;
-    uint8_t page;
-    uint8_t any_btn;
-    uint8_t card;                                    /* a help card on screen: its button + 1 */
-    uint8_t ask;                                     /* a question on screen (SEL yes, HOME no) */
-    char ask_q[48];
-    void (*ask_yes)(void);
-    void (*ask_no)(void);
-    uint8_t ask_arg;
-    uint8_t dirty;                                   /* the project changed since it was saved */
-    uint8_t bar;                                     /* Steps: the bar shown 0..3 */
-    uint8_t bar_want, bar_cut;                       /* the bar chosen, which a shorter track shows its last bar for
-                                                      * (bar_cut: that bar as shown, 0xFF none): ui.c track_select */
-    uint8_t dsound;                                  /* a drum track: the key shown 0..10 */
-    int8_t oct;                                      /* the keys' octave -4..4 */
-    uint8_t rem[SN], nrem;                           /* the remembered notes (the last keys held together) */
-    uint8_t rem_fx;                                  /* PUNCH: the remembered effect + 1 */
-    uint8_t chord[8], nchord;                        /* the keys held together now (notes) */
-    uint16_t held;                                   /* Steps: the white keys down as steps (bit = cell) */
-    uint8_t held_first;                              /* the first held step (the one edited) */
-    uint8_t held_used;                               /* a held step was edited: its release toggles nothing */
-    uint8_t held_pg;                                 /* the held step's page of knobs (SELECT): 0, or 1 its nudge */
-    uint8_t held_multi;                              /* more than one step has been held since the first: no release
-                                                      * toggles a step */
-    uint8_t len_key;                                 /* a later step held with the first alone, + 1: let go with
-                                                      * nothing edited, the first's length to it (0 none) */
-    uint8_t trickpg;                                 /* a step held + ARP: its tricks on the knobs */
-    uint8_t chordmode;                               /* a step held, SEQ tapped: the keys write its chord, and stay
-                                                      * doing so even if the step is let go (chord_held is who they
-                                                      * write to). SEQ tapped again turns it off */
-    uint8_t freeplay;                                /* Steps, SEQ tapped: the keys play the track (REC records them),
-                                                      * the steps still shown; SEQ tapped again, or leaving Steps, ends it */
-    uint16_t chord_held;                             /* chord mode: the steps it writes to (ui.held's snapshot when
-                                                      * it turned on), in chord_bar of pattern chord_pat: a scene
-                                                      * change while it is on moves neither */
-    uint8_t chord_bar, chord_pat;
-    uint8_t chord_pool;                              /* chord mode on a random track: the keys pick the pattern's
-                                                      * pool (pattern.h LANE_POOL), not a step's chord */
-    uint8_t chord_down;                              /* chord mode: the chord's keys still down (0: the next key
-                                                      * starts a fresh chord, replacing the held steps' notes) */
-    uint16_t wv_held, wv_latched;                    /* the WEAVE track's keys: the tracks woven now (seq.wv_live) */
-    uint16_t wv_last;                                /* the tracks last woven by a key: what a tapped WEAVE step takes */
-    uint8_t wv_step;                                 /* WEAVE's Steps: the step held (0xFF none) */
-    uint8_t lockpg;                                  /* a step held + EDIT / ENV / FX / LFO: the lock editor's page + 1 */
-    uint8_t cursor;                                  /* step record: the step the keys write */
-    uint8_t rec_armed;                               /* REC tapped while stopped: step record */
-    uint16_t srec_span;                              /* steps spanned by the held melodic chord; 0 after navigation */
-    uint8_t srec_origin, srec_trk, srec_pat;
-    uint8_t srec_down;                               /* step record: the keys of the chord being written still down */
-    uint8_t rec_held, rec_latched;                   /* REC down while playing (momentary); REC + PLAY latched it */
-    uint8_t kmode[NKEYS], knote[NKEYS];              /* each held key: KM_*, its note / scene / fx */
-    uint32_t key_t[NKEYS];
-    uint32_t play_t;
-    uint32_t punch_latched;
-    uint32_t px_held, px_ms;                         /* the throws the keys hold (ui.c punch_key), when white 16 went down */
-    uint8_t px_mode;                                 /* a throw at both groups: PXB_* */
-    uint8_t last_inst;                               /* the instrument track selected last (the FX pages audition it) */
-    uint16_t solo;                                   /* the black keys held on Mix: the tracks soloed at the mixer (bit t) */
-    uint16_t solo_lat;                               /* the tracks a double tap soloed: they stay soloed, let go */
-    uint8_t solo_tap_trk, solo_tap_mut;              /* Mix: the last tap's track, the state it changed + 1 (0: none),
-                                                      * and when it was let go (a double tap) */
-    uint32_t solo_tap_t;
-    uint16_t preset_i, pick_preset;               /* (more than 255 presets and user slots) */
-    uint8_t pick_engine, pick_slot, pick_weave, pick_save;   /* (pick_save: SAVE TO's slot) */
-    uint8_t pick_kit, pick_kslot;                    /* a kit track's KIT (0..3 factory, 4.. user; NKITS: custom) and
-                                                      * SAVE KIT */
-    uint8_t pick_bt;                                 /* Bluetooth audio's FORGET: the remembered device */
-    uint8_t pick_clear, pick_paste;
-    int8_t pick_shift, pick_rot;                     /* SHIFT NOTES' semitones (-24..24) and ROTATE's steps (-16 left ..
-                                                      * 16 right), never 0 (0: the first's, 1) */        /* Steps' CLEAR (notes, locks, both), ROTATE (forward, back),
-                                                      * PASTE (the copy, its locks only): kept from list to list */
-    uint8_t name_slot;
-    uint8_t playing;
-    uint8_t scene_seen;
-    uint8_t scene_pg;                                /* Arrange, Song: the white keys are scenes 1-16 (0) or 17-32 (1) */
-    uint8_t scene_from, scene_made;                  /* a scene key's press: the scene playing before it (0xFF none),
-                                                      * and whether the press made the scene (a copy) */
-    uint32_t sig[5];
-    uint8_t mod_pat;                                 /* the MOD page: the pattern it edits when the scene has none */
-    uint8_t mod_lane;                                /* the lane picked (ALGORITHM), of the pattern's */
-    uint8_t alg_from;                                /* the FX or EDIT page ALGORITHM turned from onto a track without it (THROW, a
-                                                      * MIDI track: Throws; COND, WEAVE: P_NOFX), for the next (0: none) */
-    uint8_t mod_from;                                /* the page the MOD track was reached from (ALGORITHM past it goes
-                                                      * back there; P_ARRANGE: none, Steps) (#54) */
-    uint16_t mod_tap;                                /* the step last tapped + 1 (KNOB 4 sets its value with no step
-                                                      * held: mod_tap_step) and its lane (a pool index + 1) */
-    uint8_t mod_tap_l;
-    uint8_t mod_learn;                               /* LEARN armed: the next knob turned by hand is a new lane's
-                                                      * target (1), the lane picked's new one (2) */
-    uint8_t mpick_t, mpick_p, mpick_k;               /* its SEL list's ADD LANE: the track (T1-T8, FX I, FX II, the
-                                                      * master), its page (of mod_pages), its knob */
-    uint8_t pg_last[8];                              /* the page last turned to under each button (by PAGE_BTN's groups;
-                                                      * 0: its first): the button opens it again (ui.c page_button) */
-    uint8_t thr_edit;                                /* the THROW track's Throws page reached from EDIT's pages: past the
-                                                      * track with ALGORITHM, EDIT's again (track_select) */
-    uint32_t sl_keys;                                /* Slices: the keys held that select (bit k) */
-    uint8_t sl_k, sl_zoom, sl_start;                 /* its slice selected (from 0: one for every track, as dsound; past
-                                                      * the last it is the last, sl_now), its picture x1 << sl_zoom,
-                                                      * START FROM's choice (4 << sl_start) */
-    uint8_t sl_new, sl_last;                         /* a key pressed, its slice to be selected once it has played (its
-                                                      * number + 1), and the key whose slice is selected (+ 1; 0: not a
-                                                      * key's) */
-    uint8_t sl_on, sl_fixed;                         /* the page was there the last time; slice 1's "fixed" said */
-    uint8_t cat_k, cat_n;                            /* the centre catch: the knob holding at the centre + 1, the
-                                                      * detents it still holds for (centre_catch) */
-} ui;
+/* ui defined above (with theme/band/inks in one struct) */
 
 /* SEL: the screen as a list: the page's knobs, then its actions */
 enum { LK_KNOB, LK_MORE, LK_ACTION, LK_PICK, LK_NOTE, LK_HEAD, LK_MENU };   /* LK_NOTE: a line that says what to do;
@@ -572,15 +534,13 @@ static struct {
     uint8_t on, trk, up;                             /* up: a ".." row first (a folder inside /samples) */
     uint8_t sfz;                                     /* 1: a multisample's instruments (the card's .sfz files), not WAVs */
     uint16_t p;                                      /* the knob's parameter */
-    int16_t n, sel, top, ctop;                       /* rows; the picked one; the first shown; ctop: names kept from */
+    int16_t n, sel, top, ctop, fsel, usev;           /* rows; picked; first shown; names from; full's row; value */
+    int32_t use;                                     /* the file in use's place in the list (-1 none), for value usev */
     char dir[CLIB_PATH];                             /* the folder: "" (/samples) or "a/b/" */
     uint32_t pos[FB_MAX];                            /* each row's place in the card's list */
     uint8_t fold[FB_MAX];                            /* 1: a folder */
     char name[LIST_SHOWN][FB_NAME];   /* the rows shown, top first */
     char full[CLIB_PATH];                            /* the picked row's whole name */
-    int16_t fsel;                                    /* (full's row) */
-    int32_t use;                                     /* the file in use's place in the list (-1 none), for value usev */
-    int16_t usev;
 } cfb;
 static int list_row_sample(int r);                /* (below: a SEL list's row, a sample knob's) */
 static int32_t fb_fit(int32_t x, int32_t y, const felucca_font_t *f, const char *s, int32_t w, uint16_t c);
@@ -1022,12 +982,11 @@ static int32_t segs(int32_t x, int32_t y, const felucca_font_t *f, const char *s
  * encoders' line, the footer). Large type (Setup > SEL > LARGE TYPE, gfx_loom.c loom_type) gives the header, the
  * tag and the knobs more room and the picture less; the hints stay where and as they are. No band keeps a margin at
  * the screen's edges: the glass has its own frame */
-typedef struct { int16_t hdr_h, main_y, main_h, tag_y, tag_h, knb_y, knb_h, enc_y, foot_y; } bands_t;
 static const bands_t BANDS[3] = {{20, 20, 124, 144, 14, 158, 50, 208, 224},
                                  {27, 27, 89, 116, 24, 140, 68, 208, 224},
                                  {27, 27, 105, 132, 24, 156, 68, 224, 224}};   /* (large, Steps: one hint row) */
-static const bands_t *band = &BANDS[0];
-static uint8_t large_on;                             /* the band is not BANDS[0] (a byte: 400 B smaller than comparing) */
+#define band (ui.bd)
+#define large_on (ui.lg)
 #define HDR_H (band->hdr_h)
 #define MAIN_Y (band->main_y)
 #define MAIN_H (band->main_h)
@@ -5496,8 +5455,8 @@ static __attribute__((noinline)) void draw_list(void)
 /* ------------------------------------------------------- the pages --- */
 /* the main band in strips (strip_begin): draw_page calls the page once a strip, main_r0 the strip's first row. The
  * first call decides (its hash), the later ones draw on: a page's own state moves on its first call only (main_r0 0) */
-static int32_t main_r0;
-static uint8_t main_drawn;
+#define main_r0 (ui.mr0)
+#define main_drawn (ui.mdr)
 static int begin_main(uint32_t h)
 {
     if (!main_r0) {
