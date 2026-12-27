@@ -100,7 +100,7 @@ read when loading a preset or kit.
 - **Signed 16-bit immediates:** on `pi32v2`, `r = N` takes 2 B for `[-32..255]`, 4 B for `[-32768..32767]`, and 6 B for
   `32768..65535`. Repacking `HRC`/`FCAP`/`HFR` with `S16(...)` and typing `S_*`, `names_t`, `bpe_cat*`, `sp_bi`, and
   `ask_b` offsets as signed `int16_t` (zero-extended back to `uint16_t` inside the readers) turns hundreds of 6-byte
-  loads into 4-byte loads. `page_footer_str()` returns `uint16_t` with `BPE_NULL` (`0`) so no footer offset `>= 32768`
+  loads into 4-byte loads. `page_footer_str()` returns `uint16_t` with `BPE_NULL` (`0xFFFEu`) so no footer offset `>= 32768`
   can ever sign-extend negative.
 - **Constant tables (0 ULP verified):** `d9_tanh_tab` drops 112 trailing `65535` saturation entries (`224 B`),
   `ORGAN_SET` stores `uint8_t` scaled by `1/20.0f` (`120 B`, exact float32 bit match), `GROOVE_T`/`GROOVE_V` fold symmetric
