@@ -1,10 +1,11 @@
 # Smaller code and data from the same source (2026-12-27)
 
 What is left of the image after the texts and the letters (`2026-12-26-text-packing-design.md`) is code and tables. These
-steps make it 21.3 KB smaller on Standard and 26.2 KB on SD Card (43.8 KB and 48.7 KB with the packed texts and fonts),
-and free 2.1 KB of SRAM. The first wave (checkpoint 7) does not need the packed texts; the second wave (checkpoint 8)
-builds on both where it touches packed text offsets and preset/kit names, while the compiler passes, struct layouts,
-tables and DSP helpers stand on their own. The code gives the same results: the same pixels, speech and sound to the bit.
+steps make it 23.2 KB smaller on Standard and 28.5 KB on SD Card (45.7 KB and 51.0 KB with the packed texts and fonts),
+and free 2.1 KB of SRAM. The first wave (checkpoint 7) does not need the packed texts; the second and third waves
+(checkpoints 8 and 9) build on both where they touch packed text offsets and preset/kit names, while the compiler passes,
+struct layouts, tables, cold `o2/` annotations, and UI/DSP helpers stand on their own. The code gives the same results:
+the same pixels, speech and sound to the bit.
 
 | Step | Standard | SD Card | Where |
 | --- | ---: | ---: | --- |
@@ -24,11 +25,21 @@ tables and DSP helpers stand on their own. The code gives the same results: the 
 | Constant `pic_*` arguments dropped; `SPU_REG` one-echo row shared | 12 B | 108 B | `app/pages.c`, `app/dsp/psxrev.h`, `app/dsp/efx.c` |
 | `NOINLINE` searched again across Standard, SD Card and `-O2` units; `bass303` wrappers | 1,264 B | 2,468 B | `tools/size_fns.py`, `app/dsp/bass303.c` |
 | Audit hardening (`page_footer_str` `uint16_t`/`BPE_NULL`, alias type bounds, Huffman guards) | 0 B | 4 B | `pages.c`, `ui.c`, `synth.c`, `size_fns.py` |
-| **All** | **21,320 B** | **26,204 B** | |
+| Missed UI/control-plane functions in `o2/` units added to `COLD` (keeping `RAM_FAR`/per-block at `-O2`) | ~820 B | ~844 B | `tools/size_fns.py` |
+| `main_blit()` hoisted into `draw_page()`, `trk` passed into 20 `draw_*` fns, `ui_hline`/`list_onoff` | 212 B | 148 B | `app/pages.c` |
+| Cold setup helpers factored (`d9_env_decay`/`d9_hp`/`d9_shape_k`, `dl_partials`/`dl_drop`, `put_signed`) | 260 B | 244 B | `d909.c`, `drumline.c`, `synth.c` |
+| 4-arg UI spill eliminations (`cv_box`/`WHR`, `ui_wrap`, `kname_raw`, `ui_tf`) and `ly_c()` | 196 B | 276 B | `app/pages.c` |
+| Repeated `sel_trk()` hoisted in `action_run`, `list_change_do`, `list_sel`, and `input` | 88 B | 116 B | `app/ui.c` |
+| `NOINLINE` refresh (+21 cold functions, -6 stale, excluding `always_inline` and hot seq helpers) | ~408 B | ~788 B | `tools/size_fns.py` |
+| Audit hardening (`fwcap_w()` width clamp, `FT_XS_LS` Large Type wrap font, `WHR` `h >= 128` guard) | -104 B | -96 B | `app/pages.c` |
+| **All (rebased onto `main` `66297831`)** | **23,200 B** | **28,508 B** | |
 
-Image, free SRAM and `.cache_ram` app free with all of it:
-- **Standard (`--release 0.44`):** 538,272 B (`-43,828 B` vs `main` `8abaf54`), 6,064 B free SRAM (`+2,088 B`), 1,672 B `.cache_ram` app free (`-432 B`).
-- **SD Card (`--card --release 0.44`):** 622,032 B (`-48,668 B` vs `main` `8abaf54`), 5,360 B free SRAM (`+2,096 B`), 1,668 B `.cache_ram` app free (`-432 B`).
+*(Per-step figures above were measured incrementally pre-rebase on `8abaf54`; final totals below are measured after
+rebasing onto `upstream/main` `66297831`, where `main` itself is `582,116 B` Standard / `670,720 B` SD Card.)*
+
+Image, free SRAM and `.cache_ram` app free with all of it (vs `main` `66297831`):
+- **Standard (`--release 0.44`):** 536,392 B (`-45,724 B` / `-7.85%`), 6,056 B free SRAM (`+2,080 B`), 1,672 B `.cache_ram` app free (`-432 B`).
+- **SD Card (`--card --release 0.44`):** 619,728 B (`-50,992 B` / `-7.60%`), 5,360 B free SRAM (`+2,096 B`), 1,668 B `.cache_ram` app free (`-432 B`).
 
 ## LLVM's settings
 
@@ -160,44 +171,61 @@ to the bit.
 - **Removing C-source `__attribute__((noinline))` on `draw_env`/`draw_steps_as`/`draw_tag`/`draw_knobs`:** skipped to
   preserve main stack depth.
 - **`GT_PAT` superstring packing (`-102 B` raw):** left readable in `efx.c`.
+- **Expanding `SIZE_FILES` in `tools/size_fns.py`** (adding `lmulti.c`, `sfz.c`, `base/bt/br/*.c`, etc.): **0 B** change,
+  because open clang already compiles `unity.c` with `-Oz` (`minsize`), and `size_fns.py` only adds `nooutline` to
+  `protect`.
+- **Moving `cs_win_on` (1,418 B in `cstream.c`) to `COLD`:** rejected because `smp_fill_h` (`app/dsp/sample.c:295`) calls
+  it during audio streaming.
+- **Cross-unit `o2/` external global aliases in `alias_offsets()`:** `o2/*.ll` have zero external global GEPs `>= 256`.
+- **`SHARED_INLINES` round 2:** remaining same-named functions across `.o` files are either distinct `static` functions
+  (`kit_step`, `tpat`, `is_drum`, `dl_drop`, `knob`, `chord_shape`, `keys_play`), intentionally separate (`cdd_block`),
+  or already merged by `--icf=safe`.
+- **`always_inline` helpers (`fm1_flash_region_ok`, `fm1_timer5_start`, `cfw_byte`, `cfw_wire`) and `fm1_rfc_tx_neutral`
+  in `NOINLINE`:** excluded (`noinline` conflicts with `alwaysinline`, `fm1_flash_region_ok` is called from flash-write
+  `.ram_text`, and `fm1_rfc_tx_neutral` is RF calibration).
+- **Per-block / `RAM_FAR` functions in `COLD` and `clamp_note`/`scale_mask` in `NOINLINE`:** initially saved another
+  `~508 B` (`535,884 B` Std / `619,216 B` Card), but real-FM-1 profiling showed `six_tick` grew `+7` instructions
+  (`+30 B`) and `stages.seq` regressed `+0.21..+0.30%` on every dense song; reverted in `f0ac2d91` so `RAM_FAR` and
+  per-block audio functions keep `-O2` and `six_tick` keeps its fast inlining.
 
 ## How it was checked
 
 The simulator does not see most of this: the settings, `alias_offsets()` and `NOINLINE` work on the FM-1's code alone.
-So an FM-1 had the full run, everything together with the packed texts, against `main` (`8abaf54`):
+Rebased onto `upstream/main` (`66297831`), Checkpoint 9 (`pack-names-9-cold-code`) passed every host, simulator,
+Bluetooth, and independent audit check, with an **intermediate FM-1 CPU item queued for a dedicated optimization pass**:
 
-- **CPU:** in eight songs, light to very dense, **+0.26 points on average and +0.69 at most** (83.52 % at the densest,
-  `main` 82.83 %; `techno` -0.10 % faster than `main`). In a sweep of 13 engines, **+0.26 more on average, +0.84 at most**
-  (`tartan` -0.41 %, `cane` -0.11 %, `rayon` -0.04 % faster than `main`). That is faster than checkpoint 7 (+0.40 % songs,
-  +0.6 % sweep).
-- **The worst single block** (2.9 ms) passed outright on the first run: **+1.4 points at most** across all eight songs
-  (`stress` 110.9 % vs `main` 110.5 %, `stress_new` 111.4 % vs 111.1 %, `stress_lace` -0.7 %, `weave_demo` -1.3 %,
-  `weave_live` -0.8 %).
-- No dropout, guard trip, voice steal delta, audio glitch, or crash. Six live FM-1 screens the same to the pixel
-  (`arrange`, `list_engine`, `help_card`, `env_curve`, `filter_curve`, `large_type`), every page and list opened.
-- **Stacks:** the main one's deepest use is **120 B less** than `main`'s (`9,812 B` unused vs `9,692 B`), interrupts'
-  36 B more (`5,660 B` unused), Core 2's 12 B more (`2,064 B` unused).
-- **Bluetooth** (the final `--release 0.44` build; `--dev` has none): `BT: starting (own stack)`, advertises `FM-1 01A1`,
-  computer connects for MIDI (`MIDI on x2`), scans BLE MIDI and Classic audio (`heard 24`, lists `LG SH2(DB)`),
-  `cache ram ways 6 st 1 free 0x688 bad 0`, zero late audio blocks, zero crashes. **Not tried: sound to headphones,
-  pairing.**
-
-In the simulator and host suites:
-- `tests/host/dsp_hash.sh`: 1,603 cases of all engines, filters and effects, the same to the bit.
-- `tests/host/synth_test.sh`: all synth and preset-table tests pass.
-- `tests/host/slew_test.sh`: 0 controls over their click limit.
-- `tests/host/sfz_test.sh` & `sfz_js_test.mjs`: `sfz: ok` (all 52 opcodes matched).
-- `base/tests/boot_pack_test.sh`: passed.
-- `compare_trees.sh` against `main` (`8abaf54`): 455 screens identical (`res/jacquard_missing.png` is the intentional
-  resource-region font fallback from checkpoint 4; 456/456 identical vs checkpoint 7), 11,440 screen-reader lines and
-  267 words identical, `.noinit` identical on both Standard and SD Card, `tests/run_tests.sh` passes, and
-  `tests/card/run.sh` gives 580 ok / 4 not (exact same macOS `._` `bg.xy` test noise as `main`).
-
-An independent review of all ten checkpoint 8 commits, the LLVM IR and both built ELFs checked `.noinit`, `.cache_ram`
-ISR/Core 2 reachability, serialized structs, Huffman decoding, signed `int16_t` BPE offsets, `HRC`/`FCAP`/`HFR`, `sfz.c`,
-DSP table exactness (0 ULP), and `SHARED_INLINES`/`NOINLINE`. It found one latent cliff (`page_footer_str()` returning
-signed `int` with `-1` sentinel, which would drop any footer string at offset `>= 32768`, 867 B away) plus IR parser
-hardening in `alias_offsets()` and bounds guards in `kit_factory()`/`preset_role()`/`huf_get()`. Those cold-code fixes
-went in right after the FM-1 deep CPU run (0 B change to Standard, -4 B on SD Card, zero change to `.ram_text` or any
-hot `-O2` DSP function), followed by the release build, full `compare_trees.sh --quick` (456/456 identical vs checkpoint
-7), `dsp_hash.sh`, `synth_test.sh`, `boot_pack_test.sh`, and the release Bluetooth scan on the FM-1 above.
+- **Host & simulator parity (vs `main` `66297831`, all passing on final commit `f0ac2d91`):**
+  - `compare_trees.sh` (full run pre-audit-fix + `--quick` post-fix): 455/456 screens identical (`res/jacquard_missing.png`
+    is the intentional checkpoint 4 missing-resource-region font fallback), 11,440 screen-reader lines and 267 words
+    identical, `.noinit` 11/11 identical on both Standard and SD Card, `tests/run_tests.sh` passes (263/263 results,
+    including the two new upstream `66297831` tests), and `tests/card/run.sh` matches `main` identically (580 ok / 4 not,
+    same macOS `._` `bg.xy` test noise).
+  - `tests/host/dsp_hash.sh`: 1,603/1,603 bit-exact; `synth_test.sh`: all passed; `slew_test.sh`: 0 over limit;
+    `sfz_test.sh`: `sfz: ok`; `base/tests/boot_pack_test.sh`: passed.
+  - Zero new compiler warnings (exact same 3 Standard / 5 SD Card pre-existing warnings as `main`).
+- **Independent code/IR audits:**
+  - Checkpoint 8 audit caught `page_footer_str()` signed `int` `-1` cliff, `alias_offsets()` IR type bounds, and Huffman
+    guards (all fixed).
+  - Checkpoint 9 audit (`5d9a755b..6789a0c7`) caught a Large Type wrap font bug in `draw_steps_as`/`draw_euclid` (fixed
+    via `FT_XS_LS` in `ui_font()`), a latent `WHR(w, h >= 128, 0)` sign-extension cliff (guarded), and a dynamic negative
+    width overflow in `FWCAP` (clamped via `fwcap_w()`).
+- **Bluetooth (final `--release 0.44` build `f0ac2d91` on real FM-1, silent):** `BT: starting (own stack)`, advertises
+  `FM-1 01A1`, computer connects for MIDI (`MIDI on x2`), Classic audio scan lists `LG SH2(DB)`,
+  `cache ram ways 6 st 1 free 0x688 bad 0`, `late 0`, `BT irqs off max us 2`, zero crashes. **Not tried: sound to
+  headphones, pairing.**
+- **Real FM-1 CPU status (intermediate — dedicated CPU pass next to beat `main`):**
+  - Checkpoint 8 (`61c65d2f`) passed `--tier deep` against `main` (`8abaf54`): **+0.26% mean** across 8 songs (+0.69%
+    max on `stress`), **+0.26% mean** across 13 engines, worst block **+1.4% max**, 6/6 live LCD match, `main` stack
+    `+120 B`, 0 glitches/drops/crashes.
+  - Checkpoint 9 (`6789a0c7`) `--tier deep` passed 7/8 songs, beat `main` on the 13-engine sweep (**-0.04% mean**,
+    `cane -0.83%`, `slice -0.58%`, `lace -0.35%`, `tartan -0.24%`), matched **6/6 live LCD screens**, improved `main`
+    stack `+104 B`, and had 0 glitches/drops/crashes, **but `stress` regressed +1.75% (+3.8% worst block)**.
+  - Reverting per-block/`RAM_FAR` `COLD` additions and `clamp_note`/`scale_mask` `NOINLINE` (`f0ac2d91`) restored every
+    hot DSP function (`voice_chunk`, `knit_run`, `render_voice`, `vo_run`, `dl_full`, `d909_render`, `flt_channel`, etc.)
+    to 100% identical machine instructions vs Checkpoint 8 and passed worst-block (`+2.4%` max) on `--tier quick`, with
+    `stress` at `84.10%` (`+1.27%`) and `stress_new` at `81.60%` (`+1.12%`). Symbol/disassembly diffs prove the
+    remaining gap over `main` is from (a) the 4 non-outliner `-mllvm` flags (`split-spill-mode=size`,
+    `aggressive-machine-cse=true`, etc.) still applied to `o2/` DSP units in `build.sh`, and (b) XIP 32 KB 4-way icache
+    set collisions. The next pass will move those flags to unity and promote ultra-hot universal DSP loops (`flt_channel`,
+    `out_voice`, `voice_samples`, etc.) into `RAM_FAR` (and/or group hot XIP code via `--symbol-ordering-file`) to make
+    the branch **faster than `main`** while keeping both the flash and SRAM gains.
