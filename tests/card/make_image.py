@@ -33,6 +33,30 @@ def wav(path, rate, ch, bits, frames, freqs, fmt=1, smpl=None, cues=()):
     with open(path, 'wb') as f:
         f.write(b'RIFF' + struct.pack('<I', 4 + len(chunks)) + b'WAVE' + chunks)
 
+def scatter(out, name, step=64):
+    """A file in the image (its 11-character FAT name), in one piece, put into pieces of `step` clusters, last first."""
+    b = bytearray(Path(out).read_bytes())
+    u16, u32 = (lambda o: struct.unpack_from('<H', b, o)[0]), (lambda o: struct.unpack_from('<I', b, o)[0])
+    spc, res, nfat, fatsz = b[13], u16(14), b[16], u32(36)
+    clb = spc * 512
+    data = lambda c: (res + nfat * fatsz) * 512 + (c - 2) * clb
+    e = next(i for i in range(data(2), len(b), 32) if b[i:i + 11] == name)
+    first, n = u16(e + 26) | u16(e + 20) << 16, -(-u32(e + 28) // clb)
+    assert all(u32(res * 512 + 4 * c) & 0xFFFFFFF == c + 1 for c in range(first, first + n - 1))
+    groups = [list(range(i, min(i + step, n))) for i in range(0, n, step)]
+    order = [first + k for g in reversed(groups) for k in g]          # (where each group's clusters go, by place)
+    at = dict(zip([k for g in reversed(groups) for k in g], range(first, first + n)))
+    assert len(order) == n
+    old = bytes(b[data(first):data(first) + n * clb])
+    for k in range(n):
+        b[data(at[k]):data(at[k]) + clb] = old[k * clb:(k + 1) * clb]
+        for f in range(nfat):
+            struct.pack_into('<I', b, (res + f * fatsz) * 512 + 4 * at[k], at[k + 1] if k + 1 < n else 0x0FFFFFFF)
+    struct.pack_into('<H', b, e + 26, at[0] & 0xFFFF)
+    struct.pack_into('<H', b, e + 20, at[0] >> 16)
+    Path(out).write_bytes(b)
+    return len(groups)
+
 def main(out, multi=False, multi2=False):
     with tempfile.TemporaryDirectory() as d:
         wav(os.path.join(d, 'pad.wav'), 44100, 2, 16, 3 * 44100, (440.0, 660.0))
