@@ -649,6 +649,14 @@ static int player_lfo_control_top(int p)
     return -1;
 }
 
+static int mod_lane_top(int trk, int p)
+{
+    if (trk == MODT_MST)
+        return master_max(p);
+    const int hi = trk < NTRK ? player_lfo_control_top(p) : -1;
+    return hi >= 0 ? hi : lane_top(trk, p);
+}
+
 /* the patterns came from the flash whole (CRC): only the fields the sequencer indexes with are
  * clamped, so a stray value never reaches past an array */
 /* a song saved before 0.44: a slot's riser led into it; now it is at the end of the slot before. The first slot's (heard
@@ -726,12 +734,13 @@ static void patterns_clamp(void)
             int tg = lane_mod_tgt(l), st;
             if ((tg == MODT_MST ? l->param >= NMS : l->param >= NTP) || (l->pat & ~(LANE_GLIDE | LANE_SHAPE | 7u)))
                 l->used = 0;
-            else
+            else {
+                const int hi = mod_lane_top(tg, l->param);
                 for (st = 0; st < PAGE_STEPS; st++) {
-                    int hi = tg == MODT_MST ? master_max(l->param) : lane_top(tg, l->param);
                     if (l->val[st] != LOCK_NONE && l->val[st] > hi)
                         l->val[st] = (uint8_t)hi;
                 }
+            }
             continue;
         }
         if (l->used && (l->trk >= NALLTRK || l->pat >= NPATT || (l->param >= NTP && !lane_is_note(l->param))))
