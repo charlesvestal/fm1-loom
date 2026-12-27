@@ -2604,7 +2604,7 @@ static void comp_knobs(knob_t *k)
 static void lock_knobs(knob_t *k)
 {
     int trk = sel_trk(), pg = ui.lockpg - 1, step = step_shown(ui.held_first);   /* (lock pages are the track's own) */
-    static uint8_t pp[NTP];
+    static uint8_t pp[NTP] LOOM_CR;
     for (int i = 0; i < 4; i++) {
         int p = tp_page_param(pg, i, trk), ln;
         if (p < 0)
@@ -3075,7 +3075,7 @@ static void page_knobs(knob_t *k)
         glfo_rate_text(g[TP_LSPEED], rt);
         kname(&k[0], T(SHAPE), GLFO_SHAPE, g[TP_LTYPE] % (NGS + 1), NGS + 1);
         if (g[TP_LTYPE] == 1 + GS_PUMP) {            /* a pump: its source, depth, release (as a track's pump) */
-            static uint8_t pp[NTP];                  /* (a track's pump, for its knobs' texts: release in TP_LX) */
+            static uint8_t pp[NTP] LOOM_CR;          /* (a track's pump, for its knobs' texts: release in TP_LX) */
             pp[TP_LTYPE] = LT_PUMP;
             kpar_val(&k[1], pp, TP_LSPEED, g[TP_LSPEED] > DUCK_KICK ? DUCK_KICK : g[TP_LSPEED]);
             kpar_val(&k[2], pp, TP_LAMT, g[TP_LAMT]);

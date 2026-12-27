@@ -1786,7 +1786,7 @@ static void lock_knob(int k, int32_t e)
     if (p < 0)
         return;
     {                                            /* (a held step's Players pages: the step's player's ranges) */
-        static uint8_t pp[NTP];
+        static uint8_t pp[NTP] LOOM_CR;
         memcpy(pp, proj.trk[trk].par, NTP);
         if (pl_lock_page())
             pp[TP_PLAYER] = (uint8_t)pl_type(trk);
