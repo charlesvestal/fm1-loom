@@ -1,0 +1,33 @@
+# a WAV in more pieces on the card than a stream follows (33: make_image.py scatter; before, "can't read"): taken,
+# silent until its packed copy, in one piece, is made, then it plays (tests/card/run.sh: as the same file in one piece)
+sd build/gen/card.img
+cardcheck
+wait 300
+cardload 1 /samples/pad.wav
+expect cardslot 1 0
+wait 6000
+expect cardpacked 1 1
+expect cardslot 1 132300
+spin ALGO 2
+expect trk 3
+tap EDIT
+param 3 0 6
+param 3 1 17
+param 3 2 0
+param 3 3 127
+param 3 4 0
+param 3 10 127
+param 3 11 127
+param 3 17 127
+wait 60
+wav scatter.wav
+key w0 down
+wait 3300
+key w0 up
+wait 200
+wavstop
+expect carddry 0
+# and after a restart
+cardscan
+cardcheck
+expect cardslot 1 132300
