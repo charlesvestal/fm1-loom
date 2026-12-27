@@ -891,7 +891,9 @@ static const felucca_font_t *ui_font(uint32_t f)
 #define AL_R (2u << 8)
 #define FSPEC(f, a, c) ((int32_t)((uint32_t)(c) | ((uint32_t)(f) << 4) | (uint32_t)(a)))
 #define FCAP(f, a, c, h) S16((uint32_t)FSPEC(f, a, c) | ((uint32_t)(h) << 10))
-#define FWCAP(f, w, c, h) ((uint32_t)(c) | ((uint32_t)(f) << 4) | ((uint32_t)(w) << 8) | ((uint32_t)(h) << 16))
+static inline uint32_t fwcap_w(int32_t w) { return (uint32_t)(w > 0 ? (w < 255 ? w : 255) : 0); }
+#define FWCAP(f, w, c, h) ((uint32_t)(c) | ((uint32_t)(f) << 4) | \
+    ((__builtin_constant_p(w) ? (uint32_t)(w) : fwcap_w(w)) << 8) | ((uint32_t)(h) << 16))
 #define FWCAP_C(f, w, c, h) (FWCAP(f, w, c, h) | (1u << 22))
 #define HRC(h, r, c) S16((uint32_t)(c) | ((uint32_t)(h) << 4) | ((uint32_t)(r) << 12))
 #define HFR(h, r, fg, bg) ((uint32_t)(fg) | ((uint32_t)(h) << 4) | ((uint32_t)(r) << 12) | ((uint32_t)(bg) << 16))
