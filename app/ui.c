@@ -7331,8 +7331,7 @@ static void leds(void)
                 }
                 if (ui.page == P_PLAY || ui.page == P_SUB) {   /* its black keys choose tracks: those that follow it, or
                                                   * the one it follows, lit; the others that can, the glow */
-                    for (i = 0; i < 11; i++)
-                        k &= ~(1u << BLACK_K[i]), mid &= ~(1u << BLACK_K[i]);
+                    k &= ~BLACK_MASK, mid &= ~BLACK_MASK;
                     for (i = 0; i < NTRK; i++)
                         if (ui.page == P_PLAY ? (int)(seq.brain_route >> i & 1u) : proj.trk[AUX_BRAIN].par[TP_E1] == i + 1u)
                             k |= 1u << BLACK_K[i];
@@ -7349,10 +7348,7 @@ static void leds(void)
                 else
                     dim |= 1u << WHITE_K[i];
         if (ui.page == P_WEAVE) {                /* ARP's Weave: the tracks and the patterns to weave in, the one woven lit */
-            for (i = 0; i < 11; i++)
-                k &= ~(1u << BLACK_K[i]), mid &= ~(1u << BLACK_K[i]);
-            for (i = 0; i < 16; i++)
-                k &= ~(1u << WHITE_K[i]), mid &= ~(1u << WHITE_K[i]);
+            k = mid = 0;
             for (i = 0; i < NSEQT; i++)
                 if (wv_from(trk) == (int)i + 1)
                     k |= 1u << BLACK_K[i];
@@ -7371,8 +7367,7 @@ static void leds(void)
             dim &= ~BLACK_MASK;
             mixk = 1;
             if (gkh >= 0) {                      /* a kit's held: its keys heard */
-                for (i = 0; i < 16; i++)
-                    k &= ~(1u << WHITE_K[i]), mid &= ~(1u << WHITE_K[i]), dim &= ~(1u << WHITE_K[i]);
+                k = mid = dim = 0;
                 k |= kit_held_keys(mix_keys(ui.knote[gkh] & 0x7F));
             }
         }
@@ -7430,6 +7425,7 @@ static void sp_cat(const char *s)
     sp_buf[sp_n] = 0;
 }
 #define sp_cat_b(at) sp_cat(TXT(at))
+static __attribute__((noinline)) void sp_cat2(const char *a, const char *b) { sp_cat(a); sp_cat(b); }
 static void sp_int(int v)
 {
     char b[12];
@@ -7505,8 +7501,7 @@ static void sp_note(const char *s)
     sp_buf[sp_n] = 0;
     if (k == 2)
         sp_cat_b(s[1] == '#' ? S_SHARP_2 : S_FLAT);
-    sp_cat_b(s[k] == '-' ? S_MINUS_2 : S_EMPTY_8);
-    sp_cat(s + k + (s[k] == '-'));
+    sp_cat2(TXT(s[k] == '-' ? S_MINUS_2 : S_EMPTY_8), s + k + (s[k] == '-'));
 }
 static void sp_msg(const char *a, const char *b, uint32_t flags)
 {
@@ -7539,8 +7534,7 @@ static void sp_value(const knob_t *k)
         if (v[0] == 'C' && !v[1])
             sp_cat_b(S_CENTER);
         else if (v[0] == 'L' || v[0] == 'R') {
-            sp_cat_b(v[0] == 'L' ? S_LEFT : S_RIGHT);
-            sp_cat(v + 1);
+            sp_cat2(TXT(v[0] == 'L' ? S_LEFT : S_RIGHT), v + 1);
         } else
             sp_text(v);
         return;
@@ -7639,16 +7633,12 @@ static void sp_page(void)
         if (sh) {
             char nm[16];
             s_cat(s_cat(nm, nm_at(NOTE_NAME, root)), nm_at(CH_SUF, sh - 1));
-            sp_cat(nm);
-            sp_cat(T(_in_));
+            sp_cat2(nm, T(_in_));
         }
-        sp_cat(nm_at(NOTE_NAME, key));
-        sp_cat(" ");
+        sp_cat2(nm_at(NOTE_NAME, key), " ");
         sp_cat(nm_at(BS_NAME, sc));
-        for (i = 0; i < n; i++) {
-            sp_cat(i ? " " : ", ");
-            sp_cat(nm_at(NOTE_NAME, nt[i] % 12));
-        }
+        for (i = 0; i < n; i++)
+            sp_cat2(i ? " " : ", ", nm_at(NOTE_NAME, nt[i] % 12));
     }
 }
 static void sp_state(void)
@@ -7666,18 +7656,15 @@ static void sp_main(void)
     int trk = sel_trk();
     if (ui.page == P_EUC && is_seqt(trk) && !is_aux(trk)) {   /* (as its page shows: how many over how many) */
         const int n = eu_len(trk), k = eu_get(trk, EU_PULSES) < n ? eu_get(trk, EU_PULSES) : n;
-        if (is_drum(trk)) {
-            sp_cat(nm_at(DL_SOUND_NAME, ui.dsound % DL_NSOUND));
-            sp_cat(": ");
-        }
+        if (is_drum(trk))
+            sp_cat2(nm_at(DL_SOUND_NAME, ui.dsound % DL_NSOUND), ": ");
         if (k) {
             sp_of(k, n);
             sp_cat_b(S_SPREAD_ACROSS_YOUR_PATTERN);
         } else
             sp_cat_b(S_OFF_TURN_PULSES_TO_ADD_HITS);
     } else if (steps_page(ui.page) && pat_none(trk)) {  /* (as its page says: "No pattern", why, what to do) */
-        sp_cat_b(S_NO_PATTERN_DOT);
-        sp_cat(nm_at(TRACK_NAME, trk));
+        sp_cat2(TXT(S_NO_PATTERN_DOT), nm_at(TRACK_NAME, trk));
         sp_cat_b(S_IS_STOPPED_IN_THIS_SCENE);
     } else if (steps_page(ui.page) && is_seqt(trk)) {
         const tpat_t *tp = tpat(trk);
@@ -7698,8 +7685,7 @@ static void sp_main(void)
         }
         mod_tgt_name(lane_mod_tgt(&pats.lane[l]), pats.lane[l].param, t);
         sp_text(t);
-        sp_cat(", ");
-        sp_cat(nm_at(LANE_SHAPE_NAME, lane_shape(&pats.lane[l])));
+        sp_cat2(", ", nm_at(LANE_SHAPE_NAME, lane_shape(&pats.lane[l])));
         sp_cat_b(S_VALUES_ON);
         for (int s = 0; s < md_len(&pats.mod[mod_pat_now()]); s++)
             if (n < 16 && mval(l, s) != LOCK_NONE)
@@ -7711,17 +7697,14 @@ static void sp_main(void)
         for (int st = 0; st < 3; st++) {
             int n = 0;
             for (int t = 0; t < NTRK; t++)
-                if (st ? proj.mixm[t] == st : ui.solo >> t & 1u) {
-                    sp_cat(n++ ? ", " : nm_at(MIXM_SAY, st));
-                    sp_cat(nm_at(TRACK_NAME, t));
-                }
+                if (st ? proj.mixm[t] == st : ui.solo >> t & 1u)
+                    sp_cat2(n++ ? ", " : nm_at(MIXM_SAY, st), nm_at(TRACK_NAME, t));
             if (n)
                 sp_cat(". ");
         }
         for (int t = 0; t < NTRK; t++)           /* a kit's keys muted there */
             if (is_drum(t) && mix_keys(t)) {
-                sp_cat(nm_at(TRACK_NAME, t));
-                sp_cat_b(S_KEYS_MUTED);
+                sp_cat2(nm_at(TRACK_NAME, t), TXT(S_KEYS_MUTED));
                 for (int i = 0, n = 0; i < NDRUM; i++)
                     if (mix_keys(t) >> i & 1)
                         sp_item(&n, nm_at(DL_SOUND_NAME, i));
@@ -7735,9 +7718,9 @@ static void sp_main(void)
                 sp_item(&n, t == MOD_BIT ? T(MOD) : nm_at(TRACK_NAME, t));
         if (!n)
             sp_cat(T(none));
-    } else if (ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3 && sel_trk() < NTRK && !is_drum(sel_trk())) {
+    } else if (ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3 && trk < NTRK && !is_drum(trk)) {
         int n = 0;                               /* on request: the pitches held now, not every arp tick */
-        if (is_midi(sel_trk()))
+        if (is_midi(trk))
             sp_cat(T(sent_));
         for (int i = 0; i < 128; i++)
             if (play_m[i >> 5] >> (i & 31) & 1u) {
@@ -7755,8 +7738,7 @@ static void sp_main(void)
         } else if (!smp_get(smp_index(proj.trk[trk].par)))
             { char mb[TXT_MAX]; sp_text(smp_missing(smp_index(proj.trk[trk].par), mb)); }
     } else if (ui.page == P_ENGINE && !is_aux(trk)) {
-        sp_cat_b(S_ENGINE_2);
-        sp_cat(nm_at(EG_NAME, proj.trk[trk].par[TP_ENGINE] % NENGINE));
+        sp_cat2(TXT(S_ENGINE_2), nm_at(EG_NAME, proj.trk[trk].par[TP_ENGINE] % NENGINE));
 #if FM1B_SD
     } else if (ui.page == P_VOICES) {           /* (draw_voices: its numbers) */
         static const uint16_t VO_OFF[4] = {S_NOTES_CUT_TRACK_2, S_ALL_2, S_CARD, S_RINGS};
@@ -7849,8 +7831,7 @@ static void sp_front(int all)
         sp_parts_b(S_SEL_YES_HOME_NO);
     } else if (ui.card) {
         int c = card_find(ui.card - 1);
-        sp_cat(nm_at(BTN_LABEL, (ui.card - 1) % NB));
-        sp_cat_b(S_BUTTON);
+        sp_cat2(nm_at(BTN_LABEL, (ui.card - 1) % NB), TXT(S_BUTTON));
         if (c >= 0) {
             char cbuf[CARD_BUF_MAX];
             const char *ct, *cl1, *cl2;

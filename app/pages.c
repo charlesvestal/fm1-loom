@@ -664,6 +664,7 @@ static __attribute__((noinline)) char *s_num_s(char *b, uint32_t v, const char *
 static __attribute__((noinline)) char *bpe_cat_num(char *b, uint16_t off, uint32_t v) { return num_s(v, bpe_cat(b, off)); }
 static uint32_t hash_u(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
 static __attribute__((noinline)) uint32_t hash_tag(uint32_t tag) { return hash_u(2166136261u, tag); }
+static __attribute__((noinline)) uint32_t hash_tag2(uint32_t tag, uint32_t v) { return hash_u(hash_tag(tag), v); }
 static __attribute__((noinline)) uint32_t hash_bytes(uint32_t h, const uint8_t *p, int n)
 {
     for (int i = 0; i < n; i++)
@@ -886,19 +887,21 @@ static const felucca_font_t *ui_font(uint32_t f)
         return lt_on ? &LFONT_S : lt_f[2];
     return FX[f < 9u ? f - 4u : 1u];
 }
+#define S16(x) (__builtin_constant_p(x) ? (int32_t)(int16_t)(x) : (int32_t)(x))
 #define AL_L 0u
 #define AL_C (1u << 8)
 #define AL_R (2u << 8)
-#define FSPEC(f, a, c) ((uint32_t)(c) | ((uint32_t)(f) << 4) | (uint32_t)(a))
-#define FCAP(f, a, c, h) (FSPEC(f, a, c) | ((uint32_t)(h) << 10))
+#define FSPEC(f, a, c) ((int32_t)((uint32_t)(c) | ((uint32_t)(f) << 4) | (uint32_t)(a)))
+#define FCAP(f, a, c, h) S16((uint32_t)FSPEC(f, a, c) | ((uint32_t)(h) << 10))
 #define FWCAP(f, w, c, h) ((uint32_t)(c) | ((uint32_t)(f) << 4) | ((uint32_t)(w) << 8) | ((uint32_t)(h) << 16))
 #define FWCAP_C(f, w, c, h) (FWCAP(f, w, c, h) | (1u << 22))
-#define HRC(h, r, c) ((uint32_t)(h) | ((uint32_t)(r) << 8) | ((uint32_t)(c) << 12))
-#define HFR(h, r, fg, bg) ((uint32_t)(h) | ((uint32_t)(r) << 8) | ((uint32_t)(fg) << 12) | ((uint32_t)(bg) << 16))
-static __attribute__((noinline)) void ui_r(int32_t x, int32_t y, int32_t w, uint32_t hrc)
+#define HRC(h, r, c) S16((uint32_t)(c) | ((uint32_t)(h) << 4) | ((uint32_t)(r) << 12))
+#define HFR(h, r, fg, bg) ((uint32_t)(fg) | ((uint32_t)(h) << 4) | ((uint32_t)(r) << 12) | ((uint32_t)(bg) << 16))
+static __attribute__((noinline)) void ui_r(int32_t x, int32_t y, int32_t w, int32_t hrc)
 {
-    const int32_t h = (int32_t)(hrc & 255u), r = (int32_t)((hrc >> 8) & 15u);
-    const uint16_t c = ui_col(hrc >> 12);
+    const uint32_t u = (uint32_t)hrc;
+    const int32_t h = (int32_t)((u >> 4) & 255u), r = (int32_t)((u >> 12) & 15u);
+    const uint16_t c = ui_col(u);
     if (r)
         cv_round(x, y, w, h, r, c);
     else
@@ -906,14 +909,15 @@ static __attribute__((noinline)) void ui_r(int32_t x, int32_t y, int32_t w, uint
 }
 static __attribute__((noinline)) void ui_fr(int32_t x, int32_t y, int32_t w, uint32_t hfr)
 {
-    cv_frame(x, y, w, (int32_t)(hfr & 255u), (int32_t)((hfr >> 8) & 15u),
-             ui_col(hfr >> 12), ui_col(hfr >> 16));
+    cv_frame(x, y, w, (int32_t)((hfr >> 4) & 255u), (int32_t)((hfr >> 12) & 15u),
+             ui_col(hfr), ui_col(hfr >> 16));
 }
-static __attribute__((noinline)) int32_t ui_t(int32_t x, int32_t y, const char *s, uint32_t fc)
+static __attribute__((noinline)) int32_t ui_t(int32_t x, int32_t y, const char *s, int32_t fc)
 {
-    const felucca_font_t *f = ui_font(fc >> 4);
-    const uint16_t col = ui_col(fc);
-    const uint32_t bh = (fc >> 10) & 63u, al = (fc >> 8) & 3u;
+    const uint32_t u = (uint32_t)fc;
+    const felucca_font_t *f = ui_font(u >> 4);
+    const uint16_t col = ui_col(u);
+    const uint32_t bh = (u >> 10) & 63u, al = (u >> 8) & 3u;
     if (bh)
         y = cap_y(y, (int32_t)bh, f);
     if (al == 1u)
@@ -1004,7 +1008,7 @@ static int32_t pill_o(int32_t x, int32_t y, int32_t w, const char *s, uint16_t c
     if (!w)
         w = text_w(&FONT_S, s) + 16;
     cv_round(x, y, w, h, 6, c);
-    cv_round(x + 1, y + 1, w - 2, h - 2, 5, K_BG);
+    ui_r(x + 1, y + 1, w - 2, HRC(h - 2, 5, CK_BG));
     text_c(x + w / 2, cap_y(y, h, &FONT_S), &FONT_S, s, fg);
     return x + w;
 }
@@ -3445,7 +3449,7 @@ static int rec_strip(void)
     if (!ui.rec_armed || playing() || !is_seqt(trk) || ui.page < P_ENGINE || ui.page > P_PLAYERS3)
         return 0;
     tp = tpat(trk);
-    h = hash_u(hash_tag(0x55u), (uint32_t)ui.cursor | (uint32_t)trk << 8 | (uint32_t)LARGE << 16);
+    h = hash_tag2(0x55u, (uint32_t)ui.cursor | (uint32_t)trk << 8 | (uint32_t)LARGE << 16);
     h = hash_u(h, (uint32_t)tp_len(tp));
     for (int i = 0; i < 16; i++)
         h = hash_u(h, !step_empty(pst(tp, b * 16 + i)));
@@ -4131,7 +4135,7 @@ static void card_paint(int i);
 static __attribute__((noinline)) void draw_card(void)
 {
     int i = card_find(ui.card - 1);
-    uint32_t h = hash_u(hash_tag(0xCAu), ui.card + ((uint32_t)ui.page << 8));
+    uint32_t h = hash_tag2(0xCAu, ui.card + ((uint32_t)ui.page << 8));
     if (h == ui.sig[1])
         return;
     ui.sig[1] = h;
@@ -5396,7 +5400,7 @@ static int list_row_sample(int r)
 }
 static __attribute__((noinline)) void draw_fb(void)
 {
-    uint32_t h = hash_u(hash_tag(0x46u), (uint32_t)cfb.sel | (uint32_t)cfb.top << 16);
+    uint32_t h = hash_tag2(0x46u, (uint32_t)cfb.sel | (uint32_t)cfb.top << 16);
     fb_names();
     h = hash_s(hash_u(h, (uint32_t)cfb.n), cfb.dir);
     h = hash_u(h, (uint32_t)proj.trk[cfb.trk].par[cfb.p] | (uint32_t)(cfb.usev < 0) << 8);   /* (a pick: drawn
@@ -5415,7 +5419,7 @@ static __attribute__((noinline)) void draw_fb(void)
 #endif
 static __attribute__((noinline)) void draw_list(void)
 {
-    uint32_t h = hash_u(hash_tag(0x4Cu), lst.sel | (uint32_t)lst.top << 8), i;
+    uint32_t h = hash_tag2(0x4Cu, lst.sel | (uint32_t)lst.top << 8), i;
     const int was = lst.sel < lst.n && !lst.bt, kind = lst.row[lst.sel].kind, id = lst.row[lst.sel].id;
     list_build();
     if (was && lst.sel < lst.n && (lst.row[lst.sel].kind != kind || lst.row[lst.sel].id != id))
@@ -5531,7 +5535,7 @@ static void draw_arrange(void)
     static uint32_t a_last;
     int sc = cur_scene(), cue = seq.cue, left = seq_cue_left(&seq), mh[NTRK];
     uint32_t now = plat_ms(), dt = now - a_last;
-    uint32_t h = hash_u(hash_tag(0xA0u), (uint32_t)sc | (uint32_t)cue << 8 | (uint32_t)playing() << 16 |
+    uint32_t h = hash_tag2(0xA0u, (uint32_t)sc | (uint32_t)cue << 8 | (uint32_t)playing() << 16 |
                                           (uint32_t)sel_trk() << 20 | (uint32_t)seq.cue_end << 26 |
                                           (uint32_t)ui.scene_pg << 25);
     h = hash_u(h, (uint32_t)(left + 1) | (uint32_t)meter_of(pats.song.meter) << 16);
@@ -5627,7 +5631,7 @@ static void draw_arrange(void)
         if (!mod && amh[i] > 0)
             cv_rect(x - 5, y + 5 - AR_MH, 3, AR_MH, tk);
         if (muted && !none)                          /* (no room for "mute": struck through) */
-            cv_rect(x + 2, y + 4, 35, 1, sel ? K_BG : K_DIM);
+            ui_r(x + 2, y + 4, 35, HRC(1, 0, sel ? CK_BG : CK_DIM));
         ui_r(x, y + 13, 39, HRC(2, 0, CK_PANEL2));
         if (len > 0) {                               /* the pattern across the cell, its loop bright, its step */
             int lf = 0, le = len, pos = mod ? seq.mod_pos : eng_step[tr];
@@ -5653,7 +5657,7 @@ static void draw_arrange(void)
             ui_r(188, 87, 48 * (left + 1) / (span > 0 ? span : 16), HRC(2, 0, CK_NOW));
         }
     } else if (meter_of(pats.song.meter) != MET_44)   /* (its time signature, 4/4 not said) */
-        text_c(212, 62, &FONT_XS, METER_NAME[meter_of(pats.song.meter)], K_DIM);
+        ui_t(212, 62, METER_NAME[meter_of(pats.song.meter)], FSPEC(FT_XS, AL_C, CK_DIM));
     for (int i = 0; i < NSCENE; i++) {               /* the 32 scenes, the white keys' page marked at its left */
         int32_t x = 185 + (i % 8) * 7, y = 92 + (i / 8) * 7;
         ui_r(x, y, 5, HRC(5, 1, pats.scene[i].used ? (i == sc ? CK_NOW : CK_DIM) : CK_LINE));
@@ -5668,7 +5672,7 @@ static void draw_song(void)
 {
     const song_t *sg = &pats.song;
     int cur = ui.name_slot <= sg->len ? ui.name_slot : sg->len, top = (cur / 16) * 16, pp = seq.song_pos;
-    uint32_t h = hash_u(hash_tag(0x50u), (uint32_t)cur | (uint32_t)sg->len << 8 | (uint32_t)sg->loop << 16 |
+    uint32_t h = hash_tag2(0x50u, (uint32_t)cur | (uint32_t)sg->len << 8 | (uint32_t)sg->loop << 16 |
                                           (uint32_t)(seq.song_on && playing() ? pp + 1 : 0) << 20);
     char t[24];
     int32_t fill = 0;                                /* the playing slot's way through, 0..48 px: its bars and the bar's sixteenths */
@@ -5908,7 +5912,7 @@ static void draw_weave_steps(void)
 {
     const wvpat_t *wp = &pats.weave[pats.scene[cur_scene()].weave % NPATT];
     int len = wp->len < 1 ? 16 : wp->len, pos = playing() ? (int)((seq.step_tick + (uint32_t)len - 1u) % (uint32_t)len) : -1;
-    uint32_t h = hash_u(hash_tag(0x5Bu), (uint32_t)ui.bar | (uint32_t)(pos + 1) << 4 | (uint32_t)ui.wv_step << 12 |
+    uint32_t h = hash_tag2(0x5Bu, (uint32_t)ui.bar | (uint32_t)(pos + 1) << 4 | (uint32_t)ui.wv_step << 12 |
                                           (uint32_t)len << 20);
     char t[24];
     for (int i = 0; i < WV_NSTEP; i++)
@@ -6004,11 +6008,11 @@ static __attribute__((noinline)) void draw_steps_as(void)
         return;
     }
     if (pat_none(sel_trk())) {                   /* "-": no pattern in this scene, so no steps to show */
-        const uint32_t h = hash_u(hash_tag(0x58u), (uint32_t)sel_trk() | (uint32_t)cur_scene() << 4);
+        const uint32_t h = hash_tag2(0x58u, (uint32_t)sel_trk() | (uint32_t)cur_scene() << 4);
         char t[64];                                  /* (a track's name and the 49 characters after it) */
         if (!begin_main(h))
             return;
-        cv_text(1, LY(40, 6), &FONT_L, T(No_pattern), K_TEXT);   /* (large type: above the sound's row) */
+        ui_t(1, LY(40, 6), T(No_pattern), FSPEC(FT_L, AL_L, CK_TEXT));   /* (large type: above the sound's row) */
         t[0] = 0;
         bpe_cat(s_cat(t, nm_at(TRACK_NAME, sel_trk())), S_IS_STOPPED_IN_THIS_SCENE);
         wrap(1, LY(80, 40), 238, LARGE ? &LFONT_S : &FONT_XS, t, K_DIM);
@@ -6019,7 +6023,7 @@ static __attribute__((noinline)) void draw_steps_as(void)
     int trk = sel_trk(), drum = is_drum(trk), pt = cur_pat(trk), ph = shown_pos(trk);
     const int slen = shown_len(trk);
     const tpat_t *tp = tpat(trk);
-    uint32_t h = hash_u(hash_tag(0x57u), (uint32_t)trk | (uint32_t)pt << 4 | (uint32_t)ui.bar << 8 |
+    uint32_t h = hash_tag2(0x57u, (uint32_t)trk | (uint32_t)pt << 4 | (uint32_t)ui.bar << 8 |
                                           (uint32_t)ui.held << 10 | (uint32_t)ui.dsound << 26);
     char t[40];
     h = hash_u(h, (uint32_t)ph | (uint32_t)playing() << 8 | (uint32_t)ui.rec_armed << 9 | (uint32_t)ui.cursor << 16 |
@@ -6709,7 +6713,7 @@ static __attribute__((noinline)) void smp_none(int32_t xm, int32_t cy, int idx) 
     ui_t(xm, cy - 16, smp_name(idx), FSPEC(FT_S, AL_C, CK_DIM));
     char mb[TXT_MAX];
     const char *m = smp_missing(idx, mb);            /* (large type without its faces: the widest reaches the edges) */
-    text_c(xm, cy + 4, ui_tw(FT_XS, m) > 2 * (xm - 4) ? &LFONT_XS : &FONT_XS, m, K_DIM);
+    ui_t(xm, cy + 4, m, FSPEC(ui_tw(FT_XS, m) > 2 * (xm - 4) ? FT_LXS : FT_XS, AL_C, CK_DIM));
 }
 static void pic_sample(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_t *p)
 {
@@ -7333,7 +7337,7 @@ static void draw_engine(void)
     uint32_t h;
     if (!main_r0)                                    /* (its clock moves once a frame, not once a strip) */
         pic_clock(trk);
-    h = hash_u(hash_tag(0xE0u), (uint32_t)trk | (uint32_t)eg << 4 | (uint32_t)ui.dsound << 8 |
+    h = hash_tag2(0xE0u, (uint32_t)trk | (uint32_t)eg << 4 | (uint32_t)ui.dsound << 8 |
                                           (eg == EG_SAMPLE || eg == EG_SLICE || eg == EG_TULLE ? 0u : (pic_f / 2) << 12));
     h = hash_bytes(hash_u(h, (uint32_t)(pic_lvl * 32.0f)), p + TP_E1, 4);
     switch (eg) {
@@ -7528,7 +7532,7 @@ static void draw_brain(void)
     const uint8_t *p = proj.trk[AUX_BRAIN].par;
     int key = seq.brain_key % 12, sc = seq.brain_scale % NBS, deg = (int8_t)seq.brain_deg, src = p[TP_E1] % 9u;
     uint32_t chord = seq.brain_chord;
-    uint32_t h = hash_u(hash_u(hash_tag(0xB0u), (uint32_t)key | (uint32_t)sc << 4 |
+    uint32_t h = hash_u(hash_tag2(0xB0u, (uint32_t)key | (uint32_t)sc << 4 |
                                           (uint32_t)(deg + 64) << 8 | (uint32_t)src << 16 | (uint32_t)ui.page << 20 |
                                           (uint32_t)p[TP_E4] << 26), chord);
     char t[48], *e;
@@ -7621,7 +7625,7 @@ static void draw_punch(void)
     const int both = (ui.px_mode & (PXB_ON | PXB_HELD)) != 0;
     const uint16_t ivory = col_mix(K_TEXT, K_BG, 3), down = col_mix(K_TEXT, K_BG, 9);   /* (a key that throws: darker, its
                                                       * lights clear on it) */
-    if (!begin_main(hash_u(hash_tag(0xD0u), dm ^ (mm << 12) ^ (uint32_t)both << 31)))
+    if (!begin_main(hash_tag2(0xD0u, dm ^ (mm << 12) ^ (uint32_t)both << 31)))
         return;
     punch_lights(9, LY(6, 3), 8, 1, both, CK_LINE);        /* which light is whose (white 16: a key throws at both) */
     ui_t(23, LY(1, 0), T(drums), FSPEC(FT_LXS, AL_L, CK_DIM));
@@ -7647,7 +7651,7 @@ static void draw_punch(void)
             const uint32_t c = d || m ? CK_TEXT : CK_DIM;
             if (b) {
                 const int32_t cx = 1 + w * WP;
-                cv_round(cx - 11, ky - 1, 22, bh + 1, 3, K_BG);
+                ui_r(cx - 11, ky - 1, 22, HRC(bh + 1, 3, CK_BG));
                 ui_fr(cx - 10, ky - 1, 20, HFR(bh, 3, d || m ? CK_TEXT : CK_LINE, d || m ? CK_LINE : CK_BG));
                 punch_lights(cx, ky + bh - LY(11, 9), 6, d, m, d || m ? CK_BG : CK_LINE);
                 ui_t(cx, ky - LY(16, 17), n, FSPEC(FT_LXS, AL_C, c));
@@ -7666,7 +7670,7 @@ static void draw_play(void)
 {
     int trk = sel_trk();
     const uint8_t *p = par_now(trk);
-    uint32_t h = hash_u(hash_tag(0x9Au), (uint32_t)trk | (uint32_t)p[TP_VMODE] << 4 | (uint32_t)eng_voices << 24);
+    uint32_t h = hash_tag2(0x9Au, (uint32_t)trk | (uint32_t)p[TP_VMODE] << 4 | (uint32_t)eng_voices << 24);
     char t[40];
     if (!begin_main(h))
         return;
@@ -7684,7 +7688,7 @@ static void draw_play(void)
 static void draw_volume(void)
 {
     int trk = sel_trk(), v = par_now(trk)[TP_VOLUME], lit = (v * 16 + 63) / 127;
-    uint32_t h = hash_u(hash_tag(0x0Du), (uint32_t)trk | (uint32_t)v << 4);
+    uint32_t h = hash_tag2(0x0Du, (uint32_t)trk | (uint32_t)v << 4);
     int32_t top, base;
     if (!begin_main(h))
         return;
@@ -7701,7 +7705,7 @@ static void draw_play2(void)
 {
     static const uint16_t WHAT[5] = {S_TWO_OCTAVES_DOWN_SUB, S_AN_OCTAVE_DOWN_BASS, S_AS_PLAYED, S_AN_OCTAVE_UP, S_TWO_OCTAVES_UP};
     int trk = sel_trk(), o = proj.trk[trk].par[TP_OCT] % 5;
-    uint32_t h = hash_u(hash_tag(0x0Cu), (uint32_t)trk | (uint32_t)o << 4);
+    uint32_t h = hash_tag2(0x0Cu, (uint32_t)trk | (uint32_t)o << 4);
     if (!begin_main(h))
         return;
     title_sub_b(T(octave), WHAT[o], K_DIM);
@@ -7719,7 +7723,7 @@ static void draw_rayon_fall(void)
     int trk = sel_trk();
     const uint8_t *p = par_now(trk);
     int fl = p[TP_X1], fo = p[TP_X2], ks = p[TP_X3];
-    uint32_t h = hash_u(hash_tag(0x0Fu), (uint32_t)trk | (uint32_t)fl << 4 | (uint32_t)fo << 12 |
+    uint32_t h = hash_tag2(0x0Fu, (uint32_t)trk | (uint32_t)fl << 4 | (uint32_t)fo << 12 |
                                                     (uint32_t)ks << 20);
     float tau = 0.02f * fm_exp2f((float)fl * (7.64f / 127.0f)), floor_ = (float)fo / 127.0f;
     float hi = fm_exp2f(-2.0f * (float)ks / 127.0f);
@@ -7757,7 +7761,7 @@ static void draw_knit_x(void)
     int trk = sel_trk();
     const uint8_t *p = par_now(trk);
     int st = clampi((int)p[TP_X1] - 64, -24, 24);
-    uint32_t h = hash_u(hash_tag(0xA4u), (uint32_t)trk | (uint32_t)p[TP_X1] << 4 | (uint32_t)p[TP_X2] << 12 |
+    uint32_t h = hash_tag2(0xA4u, (uint32_t)trk | (uint32_t)p[TP_X1] << 4 | (uint32_t)p[TP_X2] << 12 |
                                                     (uint32_t)p[TP_X3] << 20);
     float ratio = fm_exp2f((float)st * (1.0f / 12.0f)), lv[4] = {1.0f, (float)p[TP_X2] / 127.0f, (float)p[TP_X3] / 127.0f,
                                                                    (float)p[TP_X4] / 127.0f};
@@ -7799,7 +7803,7 @@ static void draw_knit_mod(void)
     const uint8_t *p = par_now(trk);
     int st = clampi((int)p[TP_X1] - 64, -24, 24), sync = p[TP_KSYNC] != 0, sw = p[TP_KSWEEP], cr = p[TP_KCROSS];
     int sub = p[TP_KSUB] % NKS;
-    uint32_t h = hash_u(hash_tag(0xA8u), (uint32_t)trk | (uint32_t)p[TP_X1] << 4 | (uint32_t)sync << 12 |
+    uint32_t h = hash_tag2(0xA8u, (uint32_t)trk | (uint32_t)p[TP_X1] << 4 | (uint32_t)sync << 12 |
                                                     (uint32_t)sw << 13 | (uint32_t)cr << 20);
     float ratio = fm_exp2f((float)st * (1.0f / 12.0f)), top = ratio * fm_exp2f((float)sw * (1.0f / 12.0f));
     float cy = (float)MY(32), amp = (float)MY(20), sy = (float)MY(84), samp = (float)MY(10);
@@ -7846,7 +7850,7 @@ static void draw_rayon_ops(void)
     int trk = sel_trk();
     const uint8_t *p = par_now(trk);
     int ro = p[TP_ROPS] % NRO, fb = p[TP_RFB];
-    uint32_t h = hash_u(hash_tag(0xA9u), (uint32_t)trk | (uint32_t)ro << 4 | (uint32_t)p[TP_RRATIO] << 8 |
+    uint32_t h = hash_tag2(0xA9u, (uint32_t)trk | (uint32_t)ro << 4 | (uint32_t)p[TP_RRATIO] << 8 |
                                                     (uint32_t)(fb > 0) << 16 | (uint32_t)p[TP_E2] << 20);
     int32_t bw = 40, bh = 16, rs = LY(20, 18), cs = LY(60, 44), ox = LY(50, 0), oy = LY(8, 6), bx[4], by[4];
     char rt[4][12], num[16], unit[6], cap[48];
@@ -7899,7 +7903,7 @@ static void draw_tulle_grain(void)
     int trk = sel_trk();
     const uint8_t *p = par_now(trk);
     int sh = p[TP_KSYNC], rv = p[TP_KSWEEP];
-    uint32_t h = hash_u(hash_tag(0xAAu), (uint32_t)trk | (uint32_t)sh << 4 | (uint32_t)rv << 12);
+    uint32_t h = hash_tag2(0xAAu, (uint32_t)trk | (uint32_t)sh << 4 | (uint32_t)rv << 12);
     float att = 0.5f - 0.47f * (float)sh / 127.0f, x0 = 0.0f, w = 240.0f, base = (float)MY(70), hh = (float)MY(56);
     pen_t pn = {0};
     char t[32];
@@ -7929,7 +7933,7 @@ static __attribute__((noinline)) void draw_acid_x(void)
     int ty = p[TP_X2] % 3;
     float d = (float)p[TP_X1] / 127.0f, g = ty == 1 ? fm_exp2f(d * 24.0f * 0.166096405f) : 1.0f + d * 40.0f;
     float cy = (float)MY(54), amp = (float)MY(34), y[193], top = 0.0f;
-    uint32_t h = hash_u(hash_tag(0xA7u), (uint32_t)trk | (uint32_t)p[TP_X1] << 4 | (uint32_t)ty << 12 |
+    uint32_t h = hash_tag2(0xA7u, (uint32_t)trk | (uint32_t)p[TP_X1] << 4 | (uint32_t)ty << 12 |
                                                     (uint32_t)p[TP_X3] << 16);
     pen_t a = {0}, b = {0};
     char t[32];
@@ -7997,7 +8001,7 @@ static __attribute__((noinline)) void draw_key_env(void)
 {
     int trk = sel_trk(), key = ui.dsound % DL_NSOUND;
     const uint8_t *p = par_now(trk) + TP_DRUM(key, 0);
-    uint32_t h = hash_u(hash_tag(0xE8u), (uint32_t)trk | (uint32_t)key << 4 | (uint32_t)p[DP_ATTACK] << 8 |
+    uint32_t h = hash_tag2(0xE8u, (uint32_t)trk | (uint32_t)key << 4 | (uint32_t)p[DP_ATTACK] << 8 |
                                           (uint32_t)p[DP_HOLD] << 16 | (uint32_t)p[DP_DECAY] << 24);
     const int32_t foot = PLOT_Y + PLOT_H;
     float x0 = 0.0f, w = 240.0f, base = (float)foot, hh = base - (float)PLOT_Y, x = x0, px[48], py[48];
@@ -8092,7 +8096,7 @@ static void draw_key_fenv(void)
     int trk = sel_trk(), key = ui.dsound % DL_NSOUND;
     const uint8_t *par = par_now(trk), *p = par + TP_DRUM(key, 0), *q = par + TP_DFE(key, 0);
     const int own = q[DFE_D] < 127, off = p[DP_FTYPE] % NDF == DF_OFF, amt = (int)p[DP_FENV] - 64, flat = !fenv_moves(par, key);
-    uint32_t h = hash_u(hash_tag(0xEAu), (uint32_t)trk | (uint32_t)key << 4 | (uint32_t)q[DFE_A] << 8 | (uint32_t)q[DFE_D] << 16 |
+    uint32_t h = hash_tag2(0xEAu, (uint32_t)trk | (uint32_t)key << 4 | (uint32_t)q[DFE_A] << 8 | (uint32_t)q[DFE_D] << 16 |
                                           (uint32_t)p[DP_FENV] << 24);
     float x0 = 0.0f, w = 240.0f, mid = (float)(PLOT_Y + PLOT_H / 2), hh = (float)(PLOT_H / 2 - 2) * (float)amt / 64.0f, x = x0, px[48], py[48], a, hd, d;
     int n = 0;
@@ -8100,7 +8104,7 @@ static void draw_key_fenv(void)
     h = hash_u(h, (uint32_t)p[DP_ATTACK] | (uint32_t)p[DP_HOLD] << 8 | (uint32_t)p[DP_DECAY] << 16 | (uint32_t)off << 24);
     if (!begin_main(h))
         return;
-    cv_rect(0, (int32_t)mid, 240, 1, K_LINE);
+    ui_r(0, (int32_t)mid, 240, HRC(1, 0, CK_LINE));
     a = (float)(q[DFE_A] ? q[DFE_A] : own ? 0 : p[DP_ATTACK]);
     a = a > 0.0f ? 2.0f + a * 69.0f / 127.0f : 0.0f;
     hd = own ? 0.0f : (float)p[DP_HOLD] * 41.0f / 127.0f;
@@ -8118,9 +8122,9 @@ static void draw_key_fenv(void)
     if (amt && !off)
         env_paint(px, py, n, mid);
     else
-        cv_rect(0, (int32_t)mid, 240, 2, K_DIM);
+        ui_r(0, (int32_t)mid, 240, HRC(2, 0, CK_DIM));
     bpe_cat(s_cat(t, nm_at(DL_SOUND_NAME, key)), off ? S_NO_FILTER : !amt ? S_TURN_ENV : flat ? S_TURN_DECAY : amt > 0 ? S_OPENS : S_CLOSES);
-    text_fit(1, PLOT_Y + PLOT_H + 3, F_CAP, t, 238, K_DIM);
+    ui_tf(1, PLOT_Y + PLOT_H + 3, t, FWCAP(FT_LXS, 238, CK_DIM, 0));
     main_blit();
 }
 /* a drum key's own filter: its response at the cutoff (bright), at where the envelope takes the cutoff
@@ -8130,7 +8134,7 @@ static void draw_key_filter(void)
     int trk = sel_trk(), key = ui.dsound % DL_NSOUND;
     const uint8_t *p = par_now(trk) + TP_DRUM(key, 0);
     int ft = p[DP_FTYPE] % NDF;
-    uint32_t h = hash_u(hash_tag(0xF2u), (uint32_t)trk | (uint32_t)key << 4 | (uint32_t)ft << 8 |
+    uint32_t h = hash_tag2(0xF2u, (uint32_t)trk | (uint32_t)key << 4 | (uint32_t)ft << 8 |
                                           (uint32_t)p[DP_CUT] << 12 | (uint32_t)p[DP_RES] << 20);
     const int32_t x0 = 0, y0 = PLOT_Y, w = 240, hh = PLOT_H, fc = x0 + 10 + p[DP_CUT] * (w - 20) / 127;
     char t[48];
@@ -8164,7 +8168,7 @@ static __attribute__((noinline)) void draw_env(int which)                      /
     int trk = sel_trk(), filter = which == 1, b = which == 0 ? TP_A : filter ? TP_FA : TP_ME(which - 2, ME_A);
     const uint8_t *p = par_now(trk);
     char cap[40], num[12], unit[6];
-    uint32_t h = hash_u(hash_tag(0xE7u), (uint32_t)trk | (uint32_t)which << 4 | (uint32_t)p[b] << 8 |
+    uint32_t h = hash_tag2(0xE7u, (uint32_t)trk | (uint32_t)which << 4 | (uint32_t)p[b] << 8 |
                                           (uint32_t)p[b + 1] << 16 | (uint32_t)p[b + 2] << 24);
     const int32_t foot = PLOT_Y + PLOT_H;
     float x0 = 0.0f, w = 240.0f, base = (float)foot, hh = base - (float)PLOT_Y, x = x0, a, d, r, s;
@@ -8200,7 +8204,7 @@ static __attribute__((noinline)) void draw_env(int which)                      /
             pen_to(&pl, x0 + (float)xi, base - hh * 0.9f * fm_expf(-ms / tl), K_LINE);
             pen_to(&pc, x0 + (float)xi, base - hh * ac * (1.0f - fm_expf(-ms / 15.0f)), K_DIM);
             if (xi)
-                cv_rect((int32_t)x0 + xi, (int32_t)(base - hh * fl + 1.5f), 1, (int32_t)(hh * fl), K_TINT);
+                ui_r((int32_t)x0 + xi, (int32_t)(base - hh * fl + 1.5f), 1, HRC((int32_t)(hh * fl), 0, CK_TINT));
             pen_to(&pa, x0 + (float)xi, base - hh * fl, K_NOW);
         }
         ui_tb(1, foot + 3, S_BRIGHT_FILTER_DIM_ACCENT_LINE_LEVEL, FSPEC(FT_LXS, AL_L, CK_DIM));
@@ -8264,7 +8268,7 @@ static void draw_filter(void)
     int trk = sel_trk();
     const uint8_t *p = par_now(trk);
     int ft = p[TP_FTYPE] % NFT, cut = p[TP_CUT], res = p[TP_RES], dyn = ft == FT_DYNAMIC;
-    uint32_t h = hash_u(hash_tag(0xF1u), (uint32_t)trk | (uint32_t)ft << 4 | (uint32_t)cut << 8 | (uint32_t)res << 16 |
+    uint32_t h = hash_tag2(0xF1u, (uint32_t)trk | (uint32_t)ft << 4 | (uint32_t)cut << 8 | (uint32_t)res << 16 |
                                           (uint32_t)p[TP_KTRK] << 24);
     const int32_t x0 = 0, y0 = PLOT_Y, w = 240, hh = PLOT_H;
     int32_t fc = x0 + 10 + cut * (w - 20) / 127, py = -1, fm = fc;
@@ -8341,7 +8345,7 @@ static void draw_slot(int pg)
     const int pe = TP_SLOT[q][SL_EF], ef = p[pe] < NEF ? p[pe] : EF_OFF;
     const float k0 = (float)p[TP_SLOT[q][SL_K1]] / 127.0f, k1 = (float)p[TP_SLOT[q][SL_K2]] / 127.0f;
     const float k2 = (float)p[TP_SLOT[q][SL_K3]] / 127.0f, mix = (float)p[TP_SLOT[q][SL_MIX]] / 127.0f;
-    uint32_t h = hash_u(hash_tag(0xC4u + (uint32_t)q),
+    uint32_t h = hash_tag2(0xC4u + (uint32_t)q,
                         (uint32_t)(trk + 1) | (uint32_t)ef << 5 | (uint32_t)drum << 10);
     int32_t x0 = 140, y0 = LY(8, 4), w = 100, hh = LY(96, 56), cy = y0 + hh / 2;   /* (large type: above the line that
                                                       * says what it does) */
@@ -8482,8 +8486,8 @@ static void draw_slot(int pg)
         for (int32_t i = 0; i < 16; i++) {
             const float hi = (float)(hh - 8);
             const int32_t sh = (int32_t)((1.0f - mix) * hi), op = (int32_t)((1.0f - mix + mix * (float)lv[i] / 255.0f) * hi);
-            cv_rect(x0 + 2 + i * 6, y0 + hh - 4 - sh, 5, sh + 1, K_LINE);
-            cv_rect(x0 + 2 + i * 6, y0 + hh - 4 - op, 1 + (int32_t)(k2 * 4.0f + 0.5f), op, i & 3 ? K_DIM : K_NOW);
+            ui_r(x0 + 2 + i * 6, y0 + hh - 4 - sh, 5, HRC(sh + 1, 0, CK_LINE));
+            ui_r(x0 + 2 + i * 6, y0 + hh - 4 - op, 1 + (int32_t)(k2 * 4.0f + 0.5f), HRC(op, 0, i & 3 ? CK_DIM : CK_NOW));
         }
     } else if (ef == EF_LOFI) {                      /* a sine held in steps, the rate's */
         const int32_t st = 4 + (int32_t)((1.0f - k0) * 12.0f);
@@ -8516,7 +8520,7 @@ static void draw_sends(void)                         /* the instrument's two sen
 {
     int trk = inst_trk(), key = ui.dsound % DL_NSOUND, drum = is_drum(trk);
     const uint8_t *p = par_now(trk), *sv = drum ? p + TP_DRUM(key, DP_SEND1) : p + TP_SEND1;
-    uint32_t h = hash_u(hash_tag(0x5Eu), (uint32_t)trk | (uint32_t)sv[0] << 4 | (uint32_t)sv[1] << 12 |
+    uint32_t h = hash_tag2(0x5Eu, (uint32_t)trk | (uint32_t)sv[0] << 4 | (uint32_t)sv[1] << 12 |
                                           (uint32_t)p[TP_LEVEL] << 28);
     char t[32];
     h = hash_u(h, (uint32_t)fx_ef(AUX_FX1) | (uint32_t)fx_ef(AUX_FX2) << 5 | (uint32_t)fx_mode(AUX_FX1) << 10 |
@@ -8563,10 +8567,10 @@ static void duck_trace(int key, float v, int32_t x0, int32_t top, int32_t w, int
         for (int32_t x = 0; x < w; x++)
             rec[x] = x + (int32_t)n < w ? rec[x + n] : q;
     }
-    cv_rect(x0, top, w, 1, K_LINE);
+    ui_r(x0, top, w, HRC(1, 0, CK_LINE));
     for (int32_t x = 0; x < w; x++)
         pen_to(&pn, (float)(x0 + x), (float)top + (float)rec[x] * (float)span * (1.0f / 255.0f), K_NOW);
-    cv_round(x0 + w - 6, top + rec[w - 1] * span / 255 - 3, 6, 6, 3, K_TEXT);
+    ui_r(x0 + w - 6, top + rec[w - 1] * span / 255 - 3, 6, HRC(6, 3, CK_TEXT));
 }
 /* an LFO shape at phase ph (0..1), -1..1: 0 sine, 1 saw (falling), 2 exponential, 3 square, 4 blip, 5 ramp (rising) */
 static float lfo_shape_v(int shape, float ph)
@@ -8586,7 +8590,7 @@ static void draw_lfo(void)
     int trk = sel_trk();
     const uint8_t *p = par_now(trk);
     int lt = p[TP_LTYPE] % NLT, sh = p[TP_LX2];
-    uint32_t h = hash_u(hash_tag(0x1Fu), (uint32_t)trk | (uint32_t)lt << 4 | (uint32_t)p[TP_LAMT] << 8 |
+    uint32_t h = hash_tag2(0x1Fu, (uint32_t)trk | (uint32_t)lt << 4 | (uint32_t)p[TP_LAMT] << 8 |
                                           (uint32_t)sh << 16 | (lt ? ui.frame / 2 : 0u) << 24);
     const int32_t x0 = 0, y0 = PLOT_Y, w = 240, hh = PLOT_H, cy = y0 + hh / 2, amp = 6 + p[TP_LAMT] * (hh / 2 - 8) / 127;
     if (!begin_main(h))
@@ -8720,7 +8724,7 @@ static void draw_players(void)
 {
     int trk = sel_trk(), pl = pl_type(trk);
     const player_t *pr = &seq.player[trk < NTRK ? trk : 0];
-    uint32_t h = hash_u(hash_tag(0x9Cu), (uint32_t)trk | (uint32_t)pl << 4 | (uint32_t)pr->nheld << 8 |
+    uint32_t h = hash_tag2(0x9Cu, (uint32_t)trk | (uint32_t)pl << 4 | (uint32_t)pr->nheld << 8 |
                                           (uint32_t)pr->nchord << 12 | (uint32_t)pr->arp_note << 16 | (uint32_t)pr->chord[0] << 24);
     char t[64], *e;
     uint8_t nt[16];
@@ -8845,7 +8849,7 @@ static void draw_step_pool(void)
 {
     int trk = sel_trk(), pat = ui.chord_pat % NPATT;
     uint16_t pool = lane_pool_get(pats.lane, trk, pat);
-    uint32_t h = step_chord_hash(hash_u(hash_u(hash_tag(0xC4u),
+    uint32_t h = step_chord_hash(hash_u(hash_tag2(0xC4u,
                                         (uint32_t)trk | (uint32_t)pat << 4 | (uint32_t)ui.oct << 12), pool));
     char t[48], *e;
     h = hash_u(hash_u(h, seq.brain_chord), (uint32_t)seq.brain_key | (uint32_t)seq.brain_scale << 8 |
@@ -8894,7 +8898,7 @@ static void draw_step_chord(void)
         }
     s = ui.chord_bar * 16 + first;
     st = chord_step(trk, first);
-    h = step_chord_hash(hash_bytes(hash_u(hash_tag(0xC2u), (uint32_t)trk | (uint32_t)s << 5 | (uint32_t)ui.oct << 13),
+    h = step_chord_hash(hash_bytes(hash_tag2(0xC2u, (uint32_t)trk | (uint32_t)s << 5 | (uint32_t)ui.oct << 13),
                                    st->note, SN));
     char t[48], *e;
     uint8_t nt[SN];
@@ -8953,7 +8957,7 @@ static void draw_mix(void)
                                                                               * throws make no sound: none) */
     uint32_t now = plat_ms(), dt = now - m_last;
     int sel = sel_trk();
-    uint32_t h = hash_bytes(hash_u(hash_u(hash_tag(0x3Cu), (uint32_t)sel | (uint32_t)seq.mute << 4),
+    uint32_t h = hash_bytes(hash_u(hash_tag2(0x3Cu, (uint32_t)sel | (uint32_t)seq.mute << 4),
                                    ui.solo | (uint32_t)ui.solo_lat << 16), proj.mixm, NTRK);
     float fall = (float)(dt > 1000u ? 1000u : dt) * 0.024f;
     m_last = now;
@@ -9047,7 +9051,7 @@ static void draw_master(void)
     int32_t w = 240, cy = y0 + hh / 2;
     int pv = pg == 2 ? (int)(eng_pump_db * (float)(hh - 10) / 24.0f)   /* the pump's duck, now (pixels) */
                      : (int)(eng_clip * (float)(hh - 10));   /* how deep CLIP is clipping, now (its ceiling: all) */
-    uint32_t h = hash_u(hash_bytes(hash_u(hash_tag(0x3Au), (uint32_t)pg), m, NMS), (uint32_t)pv);
+    uint32_t h = hash_u(hash_bytes(hash_tag2(0x3Au, (uint32_t)pg), m, NMS), (uint32_t)pv);
     if (!begin_main(h))
         return;
     if (pg == 0)
@@ -9085,7 +9089,7 @@ static void draw_mfilt(void)
 {
     uint8_t ms[NMS];
     const uint8_t *m = mod_shown(MODT_MST, proj.master, ms, NMS);   /* (MOD VIEW: as the MOD lanes play them) */
-    uint32_t h = hash_u(hash_tag(0x3Bu), (uint32_t)m[MS_DFILT] | (uint32_t)m[MS_MELF] << 8 |
+    uint32_t h = hash_tag2(0x3Bu, (uint32_t)m[MS_DFILT] | (uint32_t)m[MS_MELF] << 8 |
                                                      (uint32_t)m[MS_MFILT] << 16 | (uint32_t)m[MS_FRES] << 24);
     const int32_t x0 = 0, w = 240, y0 = LY(10, 2), gap = 4;
     const int32_t ph = (MAIN_H - y0 - 2 * gap - 11) / 3;
@@ -9128,7 +9132,7 @@ static void setup_row(int32_t y, const char *name, const char *val)
 static void draw_nofx(void)                         /* FX on the conductor or WEAVE: they play the other tracks */
 {
     char t[40];
-    if (!begin_main(hash_u(hash_tag(0x7F1u), (uint32_t)sel_trk())))
+    if (!begin_main(hash_tag2(0x7F1u, (uint32_t)sel_trk())))
         return;
     const int32_t up = LY(0, 27);
     ui_t(120, 30 - up / 2, (bpe_cat(s_cat(t, nm_at(TRACK_NAME, sel_trk())), S_TAKES_NO_EFFECTS), t), FSPEC(FT_B, AL_C, CK_TEXT));
@@ -9139,7 +9143,7 @@ static void draw_glfo(void)
 {
     const uint8_t *g = proj.trk[AUX_BRAIN].par;
     int sh = g[TP_LTYPE] % (NGS + 1), now = (int)(engine_glfo_now() * (float)LY(24, 18)), route = (int)glfo_route();
-    uint32_t h = hash_u(hash_tag(0x6F0u), (uint32_t)sh | (uint32_t)route << 4 | (uint32_t)g[TP_LDEST] << 12 |
+    uint32_t h = hash_tag2(0x6F0u, (uint32_t)sh | (uint32_t)route << 4 | (uint32_t)g[TP_LDEST] << 12 |
                                            (uint32_t)(now + 32) << 16 | (uint32_t)g[TP_LAMT] << 24);
     h = hash_u(h, g[TP_P1] | (uint32_t)proj.tempo_x10 << 8);
     if (sh - 1 == GS_PUMP)                       /* (its record scrolls) */
@@ -9215,8 +9219,8 @@ static void draw_voices(void)
     const int cch = (int)(synth_card_load() + 0.5f);
     const uint32_t c0 = synth_notes_cut[SC_TRACK], c1 = synth_notes_cut[SC_ALL], c2 = synth_notes_cut[SC_CARD],
                    c3 = synth_notes_cut[SC_RING];
-    uint32_t h = hash_u(hash_tag(0x7C1Eu ^ (uint32_t)eng_voices << 8 ^ (uint32_t)eng_voices_max << 16 ^
-                                            (uint32_t)cch << 24), c0 | c1 << 11 | c2 << 22 ^ c3 << 5);
+    uint32_t h = hash_tag2(0x7C1Eu ^ (uint32_t)eng_voices << 8 ^ (uint32_t)eng_voices_max << 16 ^
+                                            (uint32_t)cch << 24, c0 | c1 << 11 | c2 << 22 ^ c3 << 5);
     if (!begin_main(h))
         return;
     const int32_t ty = LARGE ? title_sub(T(voices), "", K_DIM) : (ui_t(1, 4, T(voices), FSPEC(FT_B, AL_L, CK_TEXT)), 27),
@@ -9321,7 +9325,7 @@ static void weave_row(int32_t y, const char *label, uint16_t lc, const tpat_t *p
 static void draw_weave(void)
 {
     int trk = sel_trk(), f = wv_from(trk), r = wv_rule(trk);
-    uint32_t h = hash_u(hash_tag(0x57u), (uint32_t)trk | (uint32_t)f << 4 | (uint32_t)wv_pat(trk) << 8 |
+    uint32_t h = hash_tag2(0x57u, (uint32_t)trk | (uint32_t)f << 4 | (uint32_t)wv_pat(trk) << 8 |
                                           (uint32_t)r << 12 | (uint32_t)cur_pat(trk) << 16 |
                                           (uint32_t)((seq.wv_live | seq.wv_rec) >> trk & 1u) << 24 |
                                           (uint32_t)wv_cued(trk) << 25 | (uint32_t)ui.bar << 26);
@@ -9332,7 +9336,7 @@ static void draw_weave(void)
         return;
     if (!f) {
         s_cat2(bpe_cat(t, S_NOTHING_WOVEN_INTO), nm_at(TRACK_NAME, trk), T(_yet));
-        text_c(120, LY(40, 26), ui_tw(FT_B, t) <= 228 ? &FONT_B : &LFONT_B, t, K_TEXT);   /* ("COND ...": a size down;
+        ui_t(120, LY(40, 26), t, FSPEC(ui_tw(FT_B, t) <= 228 ? FT_B : FT_LB, AL_C, CK_TEXT));   /* ("COND ...": a size down;
                                                        * the keys' hints below, at the foot) */
         main_blit();
         return;
@@ -9379,7 +9383,7 @@ static void draw_weave(void)
 static void draw_weave_play(void)
 {
     uint32_t on = (uint32_t)(seq.wv_live | seq.wv_rec | seq.wv_always);
-    uint32_t h = hash_u(hash_tag(0x5Au), on | (uint32_t)proj.trk[AUX_WEAVE].par[TP_E1] << 16);
+    uint32_t h = hash_tag2(0x5Au, on | (uint32_t)proj.trk[AUX_WEAVE].par[TP_E1] << 16);
     int any = 0;
     for (int t = 0; t < NSEQT; t++)
         h = hash_u(h, (uint32_t)wv_from(t) | (uint32_t)wv_pat(t) << 8 | (uint32_t)wv_rule(t) << 12);
@@ -9483,7 +9487,7 @@ static __attribute__((noinline)) void draw_mod(void)
     const lane_t *L = l >= 0 ? &pats.lane[l] : 0;
     const int tg = L ? lane_mod_tgt(L) : 0, v0 = L ? mod_val(tg, L->param) : 0;
     const int32_t gx = 0, gw = 240, gy = LY(20, 18), fy = MAIN_H - F_CAP->h - 1, gh = fy - gy - 7;
-    uint32_t h = hash_u(hash_tag(0x4Du), (uint32_t)pt | (uint32_t)(l + 1) << 4 | (uint32_t)len << 12 |
+    uint32_t h = hash_tag2(0x4Du, (uint32_t)pt | (uint32_t)(l + 1) << 4 | (uint32_t)len << 12 |
                                           (uint32_t)(pos + 1) << 20 | (uint32_t)ui.bar << 28);
     int16_t cv[MOD_STEPS];
     uint8_t mv[MOD_STEPS];                           /* (the lane's values, its pages' lanes together) */
@@ -9618,7 +9622,7 @@ static __attribute__((noinline)) void draw_euclid(int trk)
 {
     const int n = is_seqt(trk) && !is_aux(trk) ? eu_len(trk) : 0, k0 = n ? eu_get(trk, EU_PULSES) : 0, k = k0 < n ? k0 : n;
     const int r = n ? eu_get(trk, EU_ROT) % n : 0, cs = LARGE ? 10 : 13, rows = (n + 15) / 16 > 4 ? 4 : (n + 15) / 16;
-    const uint32_t h = hash_u(hash_u(hash_u(hash_tag(0x45u), (uint32_t)trk | (uint32_t)ui.dsound << 8 | (uint32_t)n << 16),
+    const uint32_t h = hash_u(hash_u(hash_tag2(0x45u, (uint32_t)trk | (uint32_t)ui.dsound << 8 | (uint32_t)n << 16),
                                      (uint32_t)k | (uint32_t)r << 8), (uint32_t)cur_pat(trk));
     char t[48];
     if (!begin_main(h))
