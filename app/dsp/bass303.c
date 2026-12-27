@@ -18,12 +18,12 @@
  * per call site (the same code, so the same values: no fused multiply-add across a call either way). The
  * render keeps its inline calls. */
 #define BASS303_COLD __attribute__((noinline))
-static BASS303_COLD float c_expf(float x) { return fm_expf(x); }
-static BASS303_COLD float c_exp2f(float x) { return fm_exp2f(x); }
-static BASS303_COLD float c_log2f(float x) { return fm_log2f(x); }
+static inline float c_expf(float x) { return fm_expf(x); }
+static inline float c_exp2f(float x) { return fm_exp2f(x); }
+static inline float c_log2f(float x) { return fm_log2f(x); }
 static BASS303_COLD float c_powf(float x, float y) { return fm_powf(x, y); }
-static BASS303_COLD float c_sinf(float x) { return fm_sinf(x); }
-static BASS303_COLD float c_cosf(float x) { return fm_cosf(x); }
+static inline float c_sinf(float x) { return fm_sinf(x); }
+static inline float c_cosf(float x) { return fm_cosf(x); }
 static float c_db2lin(float db) { return c_exp2f(db * 0.166096405f); }      /* fm_db2lin */
 /* The render's passes (one call a sub-block): each register-allocated on its own, so a change elsewhere in the
  * render does not reshuffle (and spill) the hot loops */
