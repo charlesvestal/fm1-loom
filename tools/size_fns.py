@@ -195,18 +195,20 @@ COLD_OPT = {
 # would copy each into its callers (most have one only), which makes them larger together: a large function runs out of
 # registers and near addresses. Found by trying, each on top of the ones before; the code does the same either way.
 NOINLINE = """
-    act_double act_keep_weave act_paste_key app_card_cuts arp_steps_set arp_style_pos ba_poll ba_sig_in bar_last
-    bavr_in bl_record ble_ad_parse ble_init ble_midi_drain ble_scan_add bsd_answer bsd_head bt_audio_set bt_state_word
-    bu_next bu_obj bu_wr32 button_up card_paint cc_on cc_track cdd_sector_block cdd_unit cf_sread cfw_frame cl_at
-    cl_plan clampi comp_val_text crash_keep csc_fair cse_tick cut_put draw_mix draw_song draw_weave draw_weave_play
-    draw_weave_steps drum_fade fm1_ble_vco_scan fm1_cache_ram_init fm1_cache_test fm1_rfc_us_since fm1_time_init fx_ef
-    fx_mode gen_numname hash_u hdr_meter jump_turn kit_note0 kit_step knob_clear knob_large lane_glide lane_is_cuts
-    lanes_set lc_quick leds list_bt_dev list_home list_open list_paint list_sound llc_cind lock_knob mapp_load
-    merge_pass meter_of midi_flush mod_curve_at mod_retarget_step mod_step_tap ms_choose ms_pick ms_tick old_slot_lane
-    ota_boot_valid ota_stage ota_wr32 own_bta_poll patterns_clamp pic_tartan pick_amount pot_exp preset_name
-    preset_named put_c radio_boot_note rc_coeff rec_count_in res_rx rv_defaults scene_hold settings_valid slot_info
-    slv_make smp_cache_reset smp_reg_off sp_clear st_pct step_length_to step_strum steps_page sz_opcode tk_settle
-    tp_len uh_frames uh_parse_midi uh_parse_msc usb_cmd usb_host_message x_start
+    act_keep_weave act_paste_key app_card_cuts arp_steps_set arp_style_pos ba_poll ba_sig_in bavr_in bl_record
+    ble_ad_parse ble_init ble_midi_drain ble_scan_add bsd_answer bsd_head bt_audio_set bt_state_word bti_poll
+    btp_iocap_spec bu_next bu_obj bu_wr32 button_up card_paint cc_on cc_track cdd_sector_block cdd_unit cf_sread
+    cfw_frame cl_at cl_plan clamp_note clampi comp_val_text crash_keep csc_fair cse_tick cut_put dm_knobs draw_glfo
+    draw_mix draw_song draw_weave_play draw_weave_steps drum_fade fm1_ble_vco_scan fm1_cache_ram_init fm1_cache_test
+    fm1_power_stock fm1_rfc_us_since fm1_time_init fx_ef fx_mode gen_numname hash_u hdr_meter is_fx jump_turn
+    key_queue kit_note0 kit_step knob_clear knob_large lane_glide lane_is_cuts lane_is_hit lanes_set lc_quick
+    lcd_init leds list_bt_dev list_home list_open list_paint list_sound llc_cind lock_knob mapp_boot md_len
+    merge_pass midi_flush mod_curve_at mod_retarget_step mod_step_tap ms_choose ms_pick ms_tick old_slot_lane
+    ota_boot_valid ota_stage ota_wr32 own_bta_poll panel_setup patterns_clamp pic_drumline pic_tartan pick_amount
+    pot_exp preset_name preset_named put_c radio_boot_note rc_coeff rec_count_in res_rx rs_boot rv_defaults
+    safe_main sampler_open sampler_take scale_mask scene_hold sd_app_got segs_w settings_valid slv_make
+    smp_cache_reset smp_reg_off song_ends sp_clear st_pct step_length_to step_strum steps_page sz_header sz_opcode
+    tk_settle tp_len uh_frames uh_parse_midi uh_parse_msc usb_cmd usb_host_message x_start
 """.split()
 
 # Per-chunk functions compiled at -Os (optsize + nooutline, NOT minsize): keeps tiny hot helpers
