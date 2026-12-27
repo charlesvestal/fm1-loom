@@ -4,7 +4,8 @@
  * none with Setup's OTHER CHANNELS on ignore)
  * sets a parameter as its knob would, scaled onto the parameter's range (CC 113-116 on any channel: KNOB 1-4 of the
  * page shown, cc_page_knob); a track's CC
- * is also recorded into its own lane while recording. Channel 11's Program Change and notes 36-67 pick scenes 1-32.
+ * is also recorded into its own lane while recording. Channel 11's Program Change and notes 36-67 pick scenes 1-32,
+ * its notes 72-95 hold throws (cc_throw).
  * The other way: a mapped value changed by hand (a knob, a SEL list row) goes out as its CC, with CC OUT on; a scene
  * change as its Program Change, with SCENES OUT on. The packets come from engine.c's ring (raw, from the interrupt),
  * looked up here in the main loop. Part of app.c's unity build, after ui.c: is_aux, is_drum, inst_trk, set_tp. */
@@ -151,6 +152,15 @@ static void cc_scene(int n)                   /* as a white key on Arrange: made
     cc_scene_quiet = (uint8_t)n;               /* quiet for whichever scene lands next, even this one again */
     scene_go(n, scene_when());
 }
+/* the master's channel's notes 72-83 the drums' throws, 84-95 the melodic tracks': an octave's white and black notes in
+ * the order of the throw keys' (seq.h PX_*). Held as those keys are: LATCH, white 16's both groups and REC too */
+static void cc_throw(int n, int on)
+{
+    static const uint8_t PX[NPUNCH] = {PX_MUTE, PX_WARBLE, PX_STUTTER, PX_PAN, PX_REPEAT, PX_ECHO, PX_OCTAVE, PX_BUILD,
+                                       PX_CHOP, PX_FLOOR, PX_RING, PX_JUMBLE};
+    if (n >= 0 && n < 2 * NPUNCH)
+        punch_fx(PX[n % NPUNCH] + (n >= NPUNCH ? PX_MEL : 0), on);
+}
 /* ---- the keys from MIDI in ---- */
 /* A note for the track on the screen (its own channel, or 12 to 16) does here, in the main loop, what a key on the
  * FM-1's keyboard does beside playing it (engine.c midi_in has played it, and queues it while eng_midi_trk is its
@@ -248,6 +258,7 @@ static void cc_in(uint32_t pkt)
         if (!m && ch == CH_MASTER) {                /* the master's channel's notes 36-67: scenes 1-32 */
             if (ty == 0x90 && v && d1 >= 36 && d1 <= 67)
                 cc_scene(d1 - 36);
+            cc_throw(d1 - CC_THROW0, ty == 0x90 && v);
         } else                                /* a track's note: the main loop's key (step record, chord mode, the
                                                * notes a step writes) */
             key_midi(ch, d1, ty == 0x90 && v, v);

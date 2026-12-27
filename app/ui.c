@@ -2068,9 +2068,9 @@ static void punch_sync(uint32_t was)             /* the keys' throws from WAS to
         if (d >> fx & 1u)
             engine_punch(fx, now >> fx & 1u, -1);
 }
+static void punch_fx(int fx, int on);
 static void punch_key(int k, int on)
 {
-    const int fx = punch_of_key(k);
     const uint32_t was = px_both(ui.px_held);
     if (k == PXB_KEY) {
         if (on) {
@@ -2086,6 +2086,11 @@ static void punch_key(int k, int on)
         punch_sync(was);
         return;
     }
+    punch_fx(punch_of_key(k), on);
+}
+static void punch_fx(int fx, int on)             /* a throw's key, or its note from MIDI in (midicc.c): down or up */
+{
+    const uint32_t was = px_both(ui.px_held);
     if (fx < 0)
         return;
     if (!on) {

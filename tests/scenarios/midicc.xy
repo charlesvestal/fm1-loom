@@ -54,7 +54,7 @@ wait 3000
 param 3 51 1
 
 # channel 12: the track selected (T2 after ALGO 1), played and not sent back out either; channels 9, 10 and 11:
-# no notes (0x50, note 80: outside the master's scene notes 36-67, so it picks no scene either)
+# no notes (on 11 note 71: outside its scene notes 36-67 and its throws 72-95)
 turn ALGO 1
 expect trk 2
 wait 3000
@@ -71,7 +71,7 @@ wait 3000
 expect voices 0
 midi 98 50 64
 midi 99 50 64
-midi 9A 50 64
+midi 9A 47 64
 wait 20
 expect voices 0
 expect scene 1

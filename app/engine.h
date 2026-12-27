@@ -106,6 +106,7 @@ void engine_scene(int scene, int when);                  /* a scene: now (seq_se
  * set to plays the track playing (eng_midi_trk, the main loop's inst_trk()), or nothing with Setup's OTHER CHANNELS
  * on ignore (eng_midi_trk 0xFF) */
 enum { CH_FX1 = NTRK, CH_FX2, CH_MASTER };
+#define CC_THROW0 72                  /* CH_MASTER: notes 72-83 hold the drums' throws, 84-95 the melodic tracks' */
 int engine_ch_tracks(int ch);                            /* the tracks a channel plays (bit t), 0 none */
 extern volatile uint8_t eng_midi_trk;                    /* the unset channels' track: set once a frame (ui_frame,
                                                           * before cc_in_drain) from inst_trk() */

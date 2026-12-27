@@ -1082,6 +1082,8 @@ Turn **KNOB 1** (LATCH) on, and one press starts a throw and the next stops it. 
 
 To make throws part of the song, hold **REC** while you play them. They're written on the THROW track, which has patterns and steps like any other. On that track, **EDIT** opens this same page.
 
+You can also play throws from a MIDI controller. See [Throws over MIDI](#throws-over-midi).
+
 You can move a track between the two groups with GROUP on its Output page. Slice tracks start with the drums.
 
 ## Scenes and the song
@@ -1312,6 +1314,27 @@ Each track has its own MIDI channel. T1 to T8 start on channels 1 to 8, and you 
 A kit's eleven sounds are notes 36 to 46, starting at C2 on LOOM-8's screen. If your drum machine starts somewhere else, change FIRST NOTE on the kit's **SEL** list.
 
 To choose scenes, send Program Change 0 to 31 on channel 11.
+
+### Throws over MIDI
+
+Use notes on channel 11 to play [throws](#throws) from a pad controller or a keyboard. Notes 72 to 83 throw on the drums, and 84 to 95 on the melodic tracks. Hold the note to hold the throw. To throw on both, play both notes.
+
+| Throw | Drums | Melodic tracks |
+| --- | --- | --- |
+| mute | 72 | 84 |
+| warble | 73 | 85 |
+| stutter | 74 | 86 |
+| pan | 75 | 87 |
+| repeat | 76 | 88 |
+| echo | 77 | 89 |
+| octave | 78 | 90 |
+| build | 79 | 91 |
+| chop | 80 | 92 |
+| floor | 81 | 93 |
+| ring | 82 | 94 |
+| jumble | 83 | 95 |
+
+The notes work on any page. LATCH on the Throws page applies to them too, and if you're recording while LOOM-8 plays, they're written on the THROW track. If you set a track to channel 11, the notes play that track instead.
 
 ### Clock
 

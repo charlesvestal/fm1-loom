@@ -1,0 +1,98 @@
+# throws from MIDI in: channel 11's notes 72-83 (the drums) and 84-95 (the melodic tracks), held as the keys on Throws
+wait 300
+turn ALGO 9
+expect trk 10
+tap EDIT
+tap PLAY
+wait 200
+# 74 (D, the second white key): stutter, on the drums while held; velocity 0 is an off too
+midi 9A 4A 64
+wait 100
+expect punch_drum 2
+expect punch_mel 0
+midi 8A 4A 00
+wait 100
+expect punch_drum 0
+midi 9A 4A 64
+wait 100
+expect punch_drum 2
+midi 9A 4A 00
+wait 100
+expect punch_drum 0
+# two at once: 72 mute (bit 0) and 73 warble (bit 7); 86 stutter on the melodic tracks
+midi 9A 48 64
+midi 9A 49 64
+midi 9A 56 64
+wait 100
+expect punch_drum 129
+expect punch_mel 2
+midi 8A 48 00
+midi 8A 56 00
+wait 100
+expect punch_drum 128
+expect punch_mel 0
+midi 8A 49 00
+wait 100
+expect punch_drum 0
+# the last of each octave: 83 and 95 jumble (bit 6)
+midi 9A 53 64
+midi 9A 5F 64
+wait 100
+expect punch_drum 64
+expect punch_mel 64
+midi 8A 53 00
+midi 8A 5F 00
+wait 100
+expect punch_drum 0
+expect punch_mel 0
+# outside them, and on another channel: nothing
+midi 9A 47 64
+midi 9A 60 64
+midi 9B 4A 64
+wait 100
+expect punch_drum 0
+expect punch_mel 0
+expect scene 1
+midi 8B 4A 00
+# from another page
+tap HOME
+expect page Arrange
+midi 9A 4A 64
+wait 100
+expect punch_drum 2
+midi 8A 4A 00
+wait 100
+expect punch_drum 0
+# LATCH: a note starts it, the next ends it
+tap EDIT
+expect page Throws
+turn K1 1
+midi 9A 4A 64
+midi 8A 4A 00
+wait 100
+expect punch_drum 2
+midi 9A 4A 64
+midi 8A 4A 00
+wait 100
+expect punch_drum 0
+turn K1 -1
+# a track set to channel 11: its notes are the track's, no throws
+param 1 51 23
+wait 50
+midi 9A 4A 64
+wait 100
+expect punch_drum 0
+midi 8A 4A 00
+param 1 51 1
+# recorded: REC + PLAY from step 1, a note held lands on the THROW track where a key at that moment does (stutter: 2)
+press REC
+tap PLAY
+release REC
+expect playing 1
+wait 240
+midi 9A 4A 64
+wait 200
+midi 8A 4A 00
+wait 200
+tap PLAY
+expect note 10 1 5 2
