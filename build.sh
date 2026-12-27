@@ -14,21 +14,21 @@ case $0 in */*) cd -- "${0%/*}";; esac      # (the repository: this script's fol
 # FM_COPEX: sines, exp, log and square roots by the CPU's copex instruction (base/include/fastmath.h): 10 KB of flash,
 # 800 B of RAM and 1 point of load less (2026-12-22, the SD build)
 # llvm: LLVM's own settings, 7 KB of flash (9 on SD Card) and 1.4 KB of RAM less, the code's results the same (2026-12-27).
-# For every unit, those that cost the sound next to nothing: the machine outliner (runs of instructions repeated by
-# cold/main-loop code kept once across unity.o and o2/*.o; tools/size_fns.py marks ISR-reachable, RAM, and hot -O2 DSP
-# functions nooutline), again on its own result, and for 3 bytes too; an address or a constant computed once, not once a
-# block; registers saved where that is smallest, not where it runs least
-# for the unity build alone (the pages, the stores, the drivers; the sound's way out and Bluetooth's encoder too): no loop or
-# branch made twice to run faster (rotation, jump threading, the blocks' order, a load moved ahead), tables only for switches
-# of 8 cases. Not global-merge-on-external: it moves the records that .noinit keeps across resets (app_packed.ld)
+# For every unit, the machine outliner alone (runs of instructions repeated by cold/main-loop code kept once across unity.o
+# and o2/*.o; tools/size_fns.py marks ISR-reachable, RAM, and hot -O2 DSP functions nooutline), again on its own result, and
+# for 3 bytes too. For the unity build (the pages, the stores, the drivers; the sound's way out and Bluetooth's encoder too):
+# no loop or branch made twice to run faster (rotation, jump threading, the blocks' order, a load moved ahead), tables only
+# for switches of 8 cases, an address or a constant computed once, registers saved where that is smallest, not where it runs
+# least (in the sound's units that cost an FM-1 0.4 points of load). Not global-merge-on-external: it moves the records that
+# .noinit keeps across resets (app_packed.ld)
 llvm() { for o in "$@"; do printf ' -mllvm -%s' "$o"; done; }
 : "${FM1B_OPEN_LDFLAGS=-O2 --icf=safe}" "${FM1B_OPEN_CFLAGS=-faddrsig -DFM_COPEX=1$(llvm enable-machine-outliner \
-    machine-outliner-reruns=2 outliner-benefit-threshold=3 aggressive-machine-cse=true split-spill-mode=size \
-    two-entry-phi-node-folding-threshold=2 optsize-jump-table-density=80)}" \
+    machine-outliner-reruns=2 outliner-benefit-threshold=3)}" \
   "${FM1B_OPEN_UNITY_CFLAGS=$(llvm rotation-max-header-size=4 jump-threading-threshold=1 disable-block-placement=true \
     enable-load-pre=false disable-lsr=true tail-merge-size=1 min-jump-table-entries=8 \
     bonus-inst-threshold=0 phi-node-folding-threshold=0 machine-sink-split-probability-threshold=20 \
-    scev-cheap-expansion-budget=0)}"
+    scev-cheap-expansion-budget=0 aggressive-machine-cse=true split-spill-mode=size \
+    two-entry-phi-node-folding-threshold=2 optsize-jump-table-density=80)}"
 export JIELI_TOOLCHAIN AC79_SDK FM1B_OPEN_LDFLAGS FM1B_OPEN_CFLAGS FM1B_OPEN_UNITY_CFLAGS
 PY="${PYTHON:-python3}"
 # a release leaves the diagnostics out (app/diag.h LOOM_DIAG; tools/gen_build.py), DEVTEST keeps them
