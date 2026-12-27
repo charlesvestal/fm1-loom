@@ -1152,7 +1152,7 @@ static __attribute__((noinline)) void knit_osc_fm(float *ph, float d, float pw, 
     }
     *ph = p;
 }
-/* knit's Mod page, out of line (knit_loop is made twice, mono and stereo): osc 2 alone into x2 (synced, swept), the
+/* knit's Mod page, out of line: osc 2 alone into x2 (synced, swept), the
  * FM depth cross asks for (0: none); osc 2 added at its level; the sub a square an octave or two down or a narrow pulse
  * two down (the SH-101's), with the noise */
 static __attribute__((noinline)) float knit_mod_osc2(voice_t *v, float d0, float mix, float pw, float dr, float *x2,
@@ -1231,6 +1231,16 @@ static __attribute__((noinline)) void knit_osc_add_s(float *ph, float d, float p
 {
     knit_osc_seg(ph, d, pw, mix, gl, gr, xl, xr, m, 1, 0);
 }
+static __attribute__((noinline)) void knit_osc_set_m(float *ph, float d, float pw, float mix, float gl,
+                                                     float *xl, int m)
+{
+    knit_osc_seg(ph, d, pw, mix, gl, gl, xl, xl, m, 0, 1);
+}
+static __attribute__((noinline)) void knit_osc_set_s(float *ph, float d, float pw, float mix, float gl, float gr,
+                                                     float *xl, float *xr, int m)
+{
+    knit_osc_seg(ph, d, pw, mix, gl, gr, xl, xr, m, 1, 1);
+}
 static __attribute__((noinline)) void knit_sub_sine(voice_t *v, float *xl, float *xr, int m, int stereo, float drs)
 {
     const cfg_t *c = &v->c;
@@ -1245,9 +1255,10 @@ static __attribute__((noinline)) void knit_sub_sine(voice_t *v, float *xl, float
     }
     v->o[8] = p;
 }
-SY_INLINE void knit_loop(voice_t *v, float *xl, float *xr, int m, const int stereo)
+static __attribute__((noinline)) void knit_run(voice_t *v, float *xl, float *xr, int m)
 {
     const cfg_t *c = &v->c;
+    const int stereo = c->stereo;                /* (once for both: the loops over the samples are their own functions) */
     const int n = (int)c->ex[2];
     const float *co = KNIT_COEF[n / 2], mix = c->ex[3], dr = c->ex[22];
     const float g = c->ex[12] * (1.0f - (float)v->k1cut * (1.0f / 127.0f));   /* (osc 1's level: its extra) */
@@ -1278,8 +1289,10 @@ SY_INLINE void knit_loop(voice_t *v, float *xl, float *xr, int m, const int ster
                 knit_osc_add_s(&v->o[k], d[k], pw, mix, gg[2 * k], gg[2 * k + 1], xl, xr, m);
             else
                 knit_osc_add_m(&v->o[k], d[k], pw, mix, gg[2 * k], xl, m);
-        } else
-            knit_osc_seg(&v->o[0], d[0], pw, mix, gg[0], gg[1], xl, xr, m, stereo, 1);
+        } else if (stereo)
+            knit_osc_set_s(&v->o[0], d[0], pw, mix, gg[0], gg[1], xl, xr, m);
+        else
+            knit_osc_set_m(&v->o[0], d[0], pw, mix, gg[0], xl, m);
     if (n > 1) {
         knit_hp(xl, &v->o[12], &v->o[13], c->ex[11], m);
         if (stereo)
@@ -1310,13 +1323,6 @@ SY_INLINE void knit_loop(voice_t *v, float *xl, float *xr, int m, const int ster
         knit_sub_sine(v, xl, xr, m, stereo, drs);
     if (v->kanalog)                              /* analog's softer edges and saturation, last */
         knit_analog(v, xl, xr, m, stereo);
-}
-static __attribute__((noinline)) void knit_run(voice_t *v, float *xl, float *xr, int m)
-{
-    if (v->c.stereo)
-        knit_loop(v, xl, xr, m, 1);
-    else
-        knit_loop(v, xl, xr, m, 0);
 }
 static void knit_init(voice_t *v)                  /* the voices from random phases */
 {
@@ -5247,12 +5253,12 @@ static void voice_chunk(synth_t *s, voice_t *v)
                 moved |= xv != c->ex[18 + i];
                 c->ex[18 + i] = xv;
             }
-            {   /* osc 2's wave (knit_loop reads it as it is: no increments move) */
+            {   /* osc 2's wave (knit_run reads it as it is: no increments move) */
                 int w = P2(s, trk, TP_O2WAVE);
                 v->o2w = (uint8_t)(w >= O2W_TRI && w < NO2W ? w - 2 : o2w_shaped(w));
                 v->o[9] = (float)P2(s, trk, TP_O2SHAPE) * (1.0f / 127.0f);
             }
-            {   /* the Mod page (knit_loop reads them as they are; cross also asks for osc 2's increment) */
+            {   /* the Mod page (knit_run reads them as they are; cross also asks for osc 2's increment) */
                 int sw = P2(s, trk, TP_KSWEEP), cr = P2(s, trk, TP_KCROSS);
                 moved |= (cr != 0) != (v->kcross != 0);
                 v->ksync = (uint8_t)(P2(s, trk, TP_KSYNC) != 0);
@@ -5262,7 +5268,7 @@ static void voice_chunk(synth_t *s, voice_t *v)
                 v->kswto = (uint8_t)(P2(s, trk, TP_KSWTO) != 0);
                 v->k1cut = (uint8_t)(P2(s, trk, TP_K1CUT) > 127 ? 127 : P2(s, trk, TP_K1CUT));
             }
-            {   /* analog (knit_loop, knit_chunk read it; its spread drawn at the note: voice_start) */
+            {   /* analog (knit_run, knit_chunk read it; its spread drawn at the note: voice_start) */
                 int an = P2(s, trk, TP_KANALOG);
                 v->kanalog = (uint8_t)(an > 127 ? 127 : an);
             }
