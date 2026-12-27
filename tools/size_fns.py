@@ -159,17 +159,22 @@ COLD_OPT = {
     "dsp/synth.c": ["ms_prep", "cs_rings", "cs_ring_steal", "cs_start_from", "synth_cs_rings", "synth_slots_ring"],
     "dsp/sample.c": ["smp_card_put"],
 }
-# Main-loop functions that stay functions of their own. The compiler would copy each into its caller (most have one only),
-# which makes the two larger together: a large function runs out of registers and near addresses. Found by trying, each on
-# top of the ones before; the code does the same either way.
+# Cold functions that stay functions of their own, the unity build's and (the second list) the sequencer's. The compiler
+# would copy each into its callers (most have one only), which makes them larger together: a large function runs out of
+# registers and near addresses. Found by trying, each on top of the ones before; the code does the same either way.
 NOINLINE = """
-    act_double act_paste_key ba_av_in ba_sig_in bavr_in ble_ad_parse ble_midi_drain ble_scan_add ble_sig_audio
-    bp_lmp_in bsd_answer bt_afh_classify bt_poll bti_own_addr bti_print_rx bts_ilt button_up card_paint crash_keep
-    cuts_change draw_arrange draw_brain draw_key_fenv draw_mix eu_knob fm1_ble_rf_lut2 fm1_ble_vco_scan
-    fm1_cache_ram_init holds key_down key_up knob_large lanes_set list_home list_open mod_curve_at mod_grid
-    mod_step_tap old_slot_lane own_bta_poll own_cal_log pic_acid pic_cane pic_knit pic_lace pic_sample pic_tartan
-    pic_tulle preset_named radio_boot_note res_rx restore_rx rs_rewrite settings_unpack slot_hint sp_page step_knobs
-    steps_knob tc_index trick_knob tt_curtain uh_parse_midi usb_host_task
+    act_double act_keep_weave act_paste_key act_remove_note arp_steps_set ba_av_in bar_knob bar_last bavr_in bl_attr
+    ble_init ble_scan_age bsd_head bt_afh_table bt_audio_set bt_dev_text bt_poll bt_state_word btp_i_eb bu_obj
+    bu_wr32 cc_on cc_track cl_at clampi comp_knobs comp_val_text crash_keep cuts_change dl_old dm_knobs draw_mix
+    draw_weave_play drum_fade fm1_cache_ram_init fm1_cache_test fm1_rfc_record fm1_rfc_tx_neutral fm1_rfc_us_since
+    fm1_time_init fx_ef fx_mode hash_u kit_silent_veil kit_step lane_glide lane_is_cuts lane_is_hit lanes_set leds
+    lfo_shape_v list_bt_dev list_home list_open list_sound llc_cind loom_begin md_len meter_of mod_curve_at
+    mod_scale_six mod_step_tap ota_boot_valid ota_stage ota_wr32 panel_setup patterns_clamp pic_tartan pick_amount
+    preset_name preset_named put_c radio_boot_note res_rx restore_rx rv_defaults scene_hold sp_clear st_load_prev
+    st_pool_boot st_pooled step_length_to step_rec_tie steps_page tc_index tk_settle tp_len tp_len_set uh_frames
+    uh_parse_midi usb_host_message
+
+    kit_note0 kit_step mod_tick pat_len rec_count_in st_pct weave_tick
 """.split()
 
 # Per-chunk functions compiled at -Os (optsize + nooutline, NOT minsize): keeps tiny hot helpers
