@@ -441,7 +441,7 @@ The **SEL** list on the sound pages has the rest:
 - COPY SOUND and PASTE SOUND put the same sound on another track.
 - RANDOMIZE SOUND changes the main knobs, the filter and the amp envelope at random.
 - RESET SOUND goes back to the engine's plain sound.
-- FOLLOWS CONDUCTOR sets [how the track follows the chords](#how-a-track-follows).
+- FOLLOWS COND sets [how the track follows the chords](#how-a-track-follows).
 
 <img src="img/screen-engine-knit.png" width="240" alt="Knit's page: the wave, drawn, and the knobs wave, detune, voices and width" title="Knit"> <img src="img/screen-engine-rayon.png" width="240" alt="Rayon's page: one operator circling another, and the knobs bright, ratio, edge and tine" title="Rayon"> <img src="img/screen-engine-lace.png" width="240" alt="Lace's page: the thing that rings and what strikes it, and the knobs material, bright, damp and position" title="Lace">
 
@@ -958,7 +958,7 @@ You can record the chords too. Turn **KNOB 3** (SCALE) to 16, and each step last
 
 ### How a track follows
 
-Each track follows in its own way. Set it with FOLLOWS CONDUCTOR on the track's **SEL** list under **EDIT**. This is one bar of C, E and G under the progression above:
+Each track follows in its own way. Set it with FOLLOWS COND on the track's **SEL** list under **EDIT**. This is one bar of C, E and G under the progression above:
 
 ```notes
             C         | Am         | F          | G
@@ -1580,9 +1580,9 @@ Press **GLO**, press **SEL** and choose SETTINGS. These belong to the FM-1, so t
 | NOTES OUT | **on**, off | Sends the tracks' notes |
 | SYNC | **auto**, -20 to +150 ms | How far ahead of the incoming clock LOOM-8 plays |
 | CC OUT | **on**, off | Sends a CC when you turn a knob |
-| PROGRAM CHANGE OUT | on, **off** | Sends a program change with each scene |
+| PROGRAM OUT | on, **off** | Sends a program change with each scene |
 | CC IN | **absolute**, relative | What your controller's knobs send |
-| OTHER CHANNELS | **play selected**, ignore | What channels without a track do |
+| OTHER CHANS | **play selected**, ignore | What channels without a track do |
 | LIGHTS | off, **on**, keys | Which keys and buttons glow |
 | THEME | tape deck, blueprint, **b/w** | The screen's colors |
 | LARGE TYPE | on, **off** | Bigger text |

@@ -172,7 +172,7 @@ static const theme_t *theme = &THEMES[THEME_BW];
 #define REC_EXTEND 32u                                 /* proj.rsv[3]: REC's MODE extend (rsv[2] bit 0 replace; seq.rec_extend) */
 #define REC_OVERDUB 64u                                /* proj.rsv[3]: REC's MODE overdub (none of the three: auto) */
 #define OTHER_CH_OFF 128u                              /* proj.rsv[3]: MIDI on channels no track, FX or master is
-                                                        * on is ignored (Setup's OTHER CHANNELS; issue #68) */
+                                                        * on is ignored (Setup's OTHER CHANS; issue #68) */
 static const char *const AUDITION_TEXT[3] = {"off", "when stopped", "on"};
 /* KIT's audition (ui.c kit_tick, #78): a visit to the KIT row; custom (pick_kit NKITS) the track's own kit when it is
  * none of the stored kits (ui.c kit_stored: the factory kits and the user's, by their sounds), first on the row while the

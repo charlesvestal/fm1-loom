@@ -16,6 +16,8 @@ R#	right #
 CO	conductor
 COND	conductor
 cond	conductor
+CHANS	channels
+PROGRAM OUT	program change out
 TH	throws
 THROW	throws
 F1	effects 1

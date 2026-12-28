@@ -9,7 +9,7 @@ expect par3.brain 4
 # a track's SEL list names the mode
 tap EDIT
 tap SEL
-row FOLLOWS CONDUCTOR
+row FOLLOWS COND
 wait 40
 shot harmony_list.png
 tap HOME

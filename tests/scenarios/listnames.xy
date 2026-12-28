@@ -1,0 +1,19 @@
+# SEL lists in large type: the longest names leave room for their longest values (#165: FOLLOWS COND, PROGRAM OUT,
+# OTHER CHANS; a value cut to fit fails the layout audit)
+wait 300
+large 1
+turn ALGO 1
+knob 2 brain transp
+tap EDIT
+tap SEL
+row FOLLOWS COND
+wait 40
+shot follows.png
+tap HOME
+tap GLO
+tap SEL
+row PROGRAM OUT
+wait 40
+row OTHER CHANS
+wait 40
+shot midi.png

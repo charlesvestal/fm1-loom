@@ -103,7 +103,7 @@ void engine_scene(int scene, int when);                  /* a scene: now (seq_se
 
 /* MIDI's channels (from 0): each track on its own (TP_CHAN, tp_midi_ch: T1 on 0 ... T8 on 7 unless set); FX I and
  * FX II on 8 and 9, the master and the scenes on 10, while no track is set to them; any other channel no track is
- * set to plays the track playing (eng_midi_trk, the main loop's inst_trk()), or nothing with Setup's OTHER CHANNELS
+ * set to plays the track playing (eng_midi_trk, the main loop's inst_trk()), or nothing with Setup's OTHER CHANS
  * on ignore (eng_midi_trk 0xFF) */
 enum { CH_FX1 = NTRK, CH_FX2, CH_MASTER };
 #define CC_THROW0 72                  /* CH_MASTER: notes 72-83 hold the drums' throws, 84-95 the melodic tracks' */

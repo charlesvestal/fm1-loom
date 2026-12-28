@@ -479,7 +479,7 @@ tap GLO
 tap GLO
 expect page Mix
 tap SEL
-row PROGRAM CHANGE OUT
+row PROGRAM OUT
 turn ALGO 1
 tap GLO
 expect page Mix
