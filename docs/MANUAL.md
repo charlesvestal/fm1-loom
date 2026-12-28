@@ -1366,9 +1366,11 @@ Choose the level with USB AUDIO in the settings:
 
 - With follows volume, the recording gets louder and quieter with **MASTER**.
 - With full level, the recording is always at full level.
-- With stereo, you record only the mix, at full level. Use it when a busy song needs all of the FM-1's power.
+- With stereo, the FM-1 is an ordinary stereo input: you record only the mix, at full level, at 44.1 or 48 kHz. Use it with a phone or an app that doesn't take ten channels, or when a busy song needs all of the FM-1's power.
 
-On Windows, set your speakers or headphones to 44100 Hz in the Sound settings, because most DAWs need both devices at the same rate.
+When you change to stereo or back, the FM-1 disconnects from USB for about a second, and your computer sees it as a different audio input. Choose it again in your DAW.
+
+With ten channels on Windows, set your speakers or headphones to 44100 Hz in the Sound settings, because most DAWs need both devices at the same rate.
 
 ## LOOM-8 SD
 

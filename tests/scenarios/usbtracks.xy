@@ -54,10 +54,26 @@ tap GLO
 tap SEL
 row USB AUDIO
 wait 50
+expect usb_audio_stereo 0
 turn ALGO 2
-wait 100
+wait 200
+expect usb_audio_stereo 0
+wait 900
+# (the knob at rest: the FM-1 is a two-channel input to the computer now)
+expect usb_audio_stereo 1
 tap HOME
 wait 300
 usbwav usb_stereo.wav
 wait 2200
 usbwavstop
+tap GLO
+tap SEL
+row USB AUDIO
+wait 50
+turn ALGO -1
+wait 900
+expect usb_audio_stereo 0
+turn ALGO 1
+wait 900
+expect usb_audio_stereo 1
+tap HOME

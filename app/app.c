@@ -116,6 +116,7 @@ void app_init(void)
     presets_load();
     engine_init(&pats, proj_par);
     project_apply();
+    plat_usb_audio_stereo(proj.usb_full == 2);      /* (before USB starts: what the computer first sees) */
 #ifndef PLAT_HOST
     if (!DEBUG_BUILD)                               /* a release: two cores, unless the second was given up */
         proj.one_core = (uint8_t)(plat_cpu2_barred() != 0);
@@ -749,6 +750,15 @@ void app_frame(void)
     plat_usb_audio_full(proj.usb_full != 0);        /* Setup's USB AUDIO: follows the knob, full, or stereo (full,
                                                      * the master alone) */
     eng_usb_stereo = proj.usb_full == 2;
+    {   /* stereo: the FM-1 a two-channel input to the computer (it leaves USB and comes back: once the knob rests) */
+        static uint8_t two;
+        static uint32_t two_t;
+        if (two != eng_usb_stereo) {
+            two = eng_usb_stereo;
+            two_t = plat_ms();
+        } else if (plat_ms() - two_t >= 600u)
+            plat_usb_audio_stereo(two);
+    }
 #if FM1B_USB_HOST && !FM1B_USB_DRIVE
     usb_host_poll();
 #endif

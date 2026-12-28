@@ -17,6 +17,7 @@ midi_stamp = true              # MIDI in from USB and the jack timed where it la
 usb_audio_in = true            # the master output recordable over USB (Setup's USB AUDIO: follows the knob, or full)
 usb_audio_first = true         # the audio streaming interface listed first (macOS shows the audio device: felucca-bsp #10)
 usb_audio_out = false
+usb_audio_stereo = true        # Setup's USB AUDIO stereo: a plain stereo input instead, 44.1 or 48 kHz as the host asks (phones: #168)
 usb_audio_channels = 10        # the master on 1 and 2, tracks 1..8 on 3..10 (each at its level, before its pan: engine.c TRK_TAP); 44.1 kHz
 sd_wake = true                 # an m-card in the FM-1 stays readable for LOOM-8 SD, installed after this one without a power-off
 usb_host = true                # the USB port as a MIDI host (SETTINGS' USB PORT): on again since 2026-12-23, copex freed its flash (off 0.19 to 0.42)
