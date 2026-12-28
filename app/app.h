@@ -227,6 +227,7 @@ int loom_render_open(int slot);         /* render.c: a slot loaded, its song's s
 uint32_t loom_render_scenes(void);      /* the scenes that exist, a bit each */
 int loom_render_start(int scene, int loops);   /* the song (scene < 0) or a scene loops times, from the top: its bars */
 int loom_render_playing(void);          /* 0 once it has ended */
+int16_t *engine_tap_block(void);        /* engine.c: the block's track taps, 2 * NTRK 16-bit channels a frame (stems) */
 #endif
 
 /* the host simulator's part (host.c): LOOM-8's checks and commands, the screen reader's dump */
