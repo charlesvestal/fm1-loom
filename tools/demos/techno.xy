@@ -85,7 +85,7 @@ knob 3 send2 24
 preset 4 noise_burst knit
 knob 4 brain no
 knob 4 level 66
-# FX I a dotted-eighth echo (346 ms at 130), dark, long; FX II a long dark hall
+# FX 1 a dotted-eighth echo (346 ms at 130), dark, long; FX 2 a long dark hall
 knob 11 engine delay
 knob 11 e1 85
 knob 11 e3 74

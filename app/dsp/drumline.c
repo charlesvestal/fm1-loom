@@ -62,7 +62,7 @@ NAMES(DM_KNOB, NDM * 4,
     /* DM_RESO */ "pitch", "length", "bright", "pluck",    /* DM_CONGA */ "pitch", "length", "slide", "drive",
     /* DM_TOM */ "pitch", "length", "sweep", "rate",       /* DM_FM */ "pitch", "length", "mod", "feedback",
     /* DM_SAMPLE */ "sample", "pitch", "start", "reverse", /* DM_XKICK */ "pitch", "length", "tone", "sweep",
-    /* DM_XSNARE */ "pitch", "length", "tone", "snap",     /* DM_XHAT */ "pitch", "length", "tone", "res",
+    /* DM_XSNARE */ "pitch", "length", "tone", "snap",     /* DM_XHAT */ "pitch", "length", "tone", "reso",
     /* DM_XCLAP */ "tone", "length", "drive", "",          /* DM_XTOM */ "pitch", "length", "tone", "sweep",
     /* DM_XRIM */ "pitch", "length", "tone", "sweep",      /* DM_XFM */ "pitch", "length", "ratio", "mod decay",
     /* DM_XNOISE */ "tone", "length", "drive", "",         /* DM_CLANG */ "pitch", "length", "color", "metal",
@@ -73,7 +73,7 @@ NAMES(DM_KNOB, NDM * 4,
     /* DM_909RIDE */ "pitch", "decay", "drive", "shape",   /* DM_909CRASH */ "pitch", "decay", "drive", "shape");
 /* knobs 5..8, of the models from DM_XKICK to DM_909TOM (the rest have four at most) */
 NAMES(DM_KNOB2, DM_KNOB2_N * 4,
-    /* DM_XKICK */ "click", "harm", "drive", "",    /* DM_XSNARE */ "wire", "body", "drive", "",
+    /* DM_XKICK */ "click", "harmonics", "drive", "",    /* DM_XSNARE */ "wire", "body", "drive", "",
     /* DM_XHAT */ "noise", "metal", "drive", "",         /* DM_XCLAP */ "", "", "", "",
     /* DM_XTOM */ "noise", "fm", "drive", "",            /* DM_XRIM */ "noise", "drive", "", "",
     /* DM_XFM */ "click", "index", "drive", "",          /* DM_XNOISE */ "", "", "", "",
@@ -129,7 +129,7 @@ NAMES(DL_SOUND_NAME, DL_NSOUND, "kick", "snare", "hat", "open", "clap", "ltom", 
  * tambourine has no key of its own: turn any key's model knob to it.
  * DP_MODEL, DP_K1..K4, DP_RANDOM, DP_PAN, DP_VOLUME (76 = 0 dB), DP_MODE, then the key's envelope and filter,
  * neutral (KEYN: attack 0, hold 0, decay off, lag 0; cutoff open, no resonance, no envelope, no drive, off), then
- * its sends to FX I and FX II (a little room on the clap and the fm key; the rest dry) */
+ * its sends to FX 1 and FX 2 (a little room on the clap and the fm key; the rest dry) */
 #define VOL0 76
 #define KEYN 0, 0, 127, 0, 127, 0, 64, 0, DF_OFF
 const uint8_t DL_DEFAULT_KIT[DL_NSOUND][DP_N] = {

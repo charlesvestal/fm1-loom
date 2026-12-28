@@ -512,7 +512,7 @@ int main(int argc, char **argv)
         static const char *const CN[7] = {"from off", "to off", "small", "small up", "across", "full up", "full down"};
         static const uint8_t RES[3][2] = {{0, 127}, {127, 0}, {32, 96}};
         static const char *const RN[3] = {"res up", "res down", "res half"};
-        static const char *const KN[4] = {"drums", "melodic", "mix", "res"};
+        static const char *const KN[4] = {"drums", "melodic", "mix", "reso"};
         for (int k = 0; k < 4; k++) {
             float w = -99.0f;
             const int cut = k < 3;

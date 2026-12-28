@@ -76,7 +76,7 @@ expect projat 16 3
 expect projat 5 2
 tap GLO
 tap SEL
-row PROJ 5
+row PROJECT 5
 tap REC
 wait 50
 expect ask 1
@@ -90,7 +90,7 @@ expect tempo 120
 cardout
 tap GLO
 tap SEL
-row PROJ 16 (OPEN)
+row PROJECT 16
 tap REC
 wait 50
 expect ask 0
@@ -103,7 +103,7 @@ projload 16
 wait 300
 tap GLO
 tap SEL
-row PROJ 16 (OPEN)
+row PROJECT 16
 tap REC
 wait 50
 tap SEL

@@ -8,7 +8,7 @@ expect dirty 0
 # GLO's list: PROJECTS, the slots (a project is its slot: no names)
 tap GLO
 tap SEL
-row PROJ 1 (OPEN)
+row PROJECT 1
 wait 100
 shot proj_list.png
 # HOME: back from PROJECTS, then the list closed, then the HOME page (the wait 80 ms shorter for the third tap: the

@@ -108,8 +108,8 @@ def model(song):
     return next((parse_stats(ln) for ln in log.read_text().splitlines() if ln.startswith("stats:")), None)
 
 
-# (GLO's list: the projects' rows first, PROJ 1..3; then HOME twice: Arrange, Song)
-# (after the restore PROJ 1 is open: another one first, then the slot, so its load is fresh)
+# (GLO's list: the projects' rows first, PROJECT 1..3; then HOME twice: Arrange, Song)
+# (after the restore PROJECT 1 is open: another one first, then the slot, so its load is fresh)
 PLAY_SONG = """master 4096
 samples {bank}
 restore {backup}
@@ -120,14 +120,14 @@ tap GLO
 wait 300
 tap SEL
 wait 300
-row PROJ {other}
+row PROJECT {other}
 wait 200
 tap SEL
 wait 500
 said LOADED slot {other}
 tap SEL
 wait 300
-row PROJ {slot}
+row PROJECT {slot}
 wait 200
 tap SEL
 wait 500

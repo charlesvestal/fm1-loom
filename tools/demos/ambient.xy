@@ -63,7 +63,7 @@ param 6 oct 2
 knob 6 brain no
 knob 6 level 90
 knob 6 send2 30
-# FX I a dotted-eighth echo, long and dark; FX II the hall: the largest, a long decay, its top damped
+# FX 1 a dotted-eighth echo, long and dark; FX 2 the hall: the largest, a long decay, its top damped
 knob 11 engine delay
 knob 11 e1 85
 knob 11 e3 88

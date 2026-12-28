@@ -1,5 +1,5 @@
 # a format 37 project (tests/fixtures/make_v37.xy: the arp's length short / medium / long) to the arp's gate (format
-# 38): short 25 %, medium 50 %, long 90 % and a lock the same way; a random player's late % as it was; a track's own slice points
+# 38): short 25 %, medium 50 %, long 90 % and a lock the same way; a random player's late as it was; a track's own slice points
 # (a lane without locks) as they were; a track with no player: the gate from its default when the arp is chosen; saved again as format 38 and loaded the same
 samples build/gen/cuts_bank.bin
 storeload tests/fixtures/store_v37.bin

@@ -1,7 +1,7 @@
 # a format 34 project and its presets (format 17), from before the delay's 1/4D (format 35: the TIME knob's 122..127,
 # 1/4 then, now 1/4D; project.c dl_old): saved by that build, for the migration's test (tests/scenarios/migrate.xy).
 # Track 2's slot 2 a delay at 127 with a lock at 125 on step 5, saved as user preset U1; track 3's delay at 110 (1/8D:
-# kept); FX I's delay at 124; Master FX a delay at 123.
+# kept); FX 1's delay at 124; Master FX a delay at 123.
 # Run by a format 34 build (354044e): its loom_host tests/fixtures/make_v34.xy
 wait 300
 bpm 100

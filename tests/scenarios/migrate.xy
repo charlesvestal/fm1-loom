@@ -7,7 +7,7 @@ wait 400
 expect note 3 1 9 57
 tap GLO
 tap SEL
-row PROJ 1
+row PROJECT 1
 tap SEL
 wait 400
 tap HOME
@@ -292,8 +292,8 @@ expect par3.i1 0
 expect par4.rops 2
 expect par4.rfb 30
 expect par4.itype 0
-# format 27: the delay's REPEATS converted (before: the feedback 0.95 x / 127; FX I's default 56 is 0.419, 56 now),
-# WOBBLE and SMEAR (FX I's x2, x3) 0
+# format 27: the delay's REPEATS converted (before: the feedback 0.95 x / 127; FX 1's default 56 is 0.419, 56 now),
+# WOBBLE and SMEAR (FX 1's x2, x3) 0
 expect par11.ctone 56
 expect par11.s1x3 0
 expect par11.s1x4 0
@@ -443,8 +443,8 @@ expect par1.i2 90
 expect par1.s1k3 33
 
 # format 29: the FX tracks are slots of the one effects list (project.c fx_old). The released format 22 project
-# (tests/fixtures/make_v22.xy): FX I the delay at its defaults (time 83, repeats 56, tone 64; fine 64, width 127, wobble
-# and smear 0), FX II lush (size 64, decay 64, tone 56; its mode lush, damp 48), returns at unity (100), their filters
+# (tests/fixtures/make_v22.xy): FX 1 the delay at its defaults (time 83, repeats 56, tone 64; fine 64, width 127, wobble
+# and smear 0), FX 2 lush (size 64, decay 64, tone 56; its mode lush, damp 48), returns at unity (100), their filters
 # and feed as they were
 storeload tests/fixtures/store_v22.bin
 reboot
@@ -468,8 +468,8 @@ expect par12.s1x1 10
 expect par12.s1x2 48
 expect par12.cmix 100
 expect par12.fenv 52
-# a format 28 project (tests/fixtures/make_v28.xy): FX I a delay with every value moved (time 70, fine 80, repeats 90,
-# tone 30, width 50, wobble 40, smear 20, level 90, its filter and feed), FX II the plate (size 90, motion 30, tone 50,
+# a format 28 project (tests/fixtures/make_v28.xy): FX 1 a delay with every value moved (time 70, fine 80, repeats 90,
+# tone 30, width 50, wobble 40, smear 20, level 90, its filter and feed), FX 2 the plate (size 90, motion 30, tone 50,
 # damp 100, level 80): each in its place in the slot, the old places cleared, kept by a save
 storeload tests/fixtures/store_v28.bin
 reboot
@@ -627,7 +627,7 @@ wait 400
 expect par2.p1 4
 expect lock 2 1 9 p1 11
 # a format 34 project and its presets (format 17), from before the delay's 1/4D (tests/fixtures/make_v34.xy): a delay's
-# TIME at 122..127 (1/4 then, 1/4D now) loads as 121, still 1/4: a track's slot, its lock, FX I, Master FX, the user
+# TIME at 122..127 (1/4 then, 1/4D now) loads as 121, still 1/4: a track's slot, its lock, FX 1, Master FX, the user
 # preset; a time below them as it was
 storeload tests/fixtures/store_v34.bin
 reboot

@@ -104,7 +104,7 @@ preset 7 flute sample
 knob 7 brain no
 knob 7 level 82
 knob 7 send2 30
-# FX II a short room
+# FX 2 a short room
 knob 12 engine room
 # the master: the low end up, narrow
 mst lo 74

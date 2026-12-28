@@ -20,24 +20,24 @@ expect projslot 2
 tap GLO
 tap SEL
 expect listopen 1
-rowval PROJ 1 = 122 bpm, 1 scene
-rowval PROJ 2 (OPEN) = 98.5 bpm, 2 scenes
-rowval PROJ 3 = empty
+rowval PROJECT 1 = 122 bpm, 1 scene
+rowval PROJECT 2 = open, 98.5 bpm, 2 scenes
+rowval PROJECT 3 = empty
 shot glo_projects.png
 # a saved slot, nothing unsaved: loaded at once
-row PROJ 1
+row PROJECT 1
 tap SEL
 wait 200
 expect ask 0
 expect projslot 1
 expect tempo 122
-# unsaved changes: a scene PROJ 1 never used, made new
+# unsaved changes: a scene PROJECT 1 never used, made new
 tap HOME
 tapkey w1
 expect dirty 1
 tap GLO
 tap SEL
-row PROJ 2
+row PROJECT 2
 tap SEL
 wait 50
 expect ask 1
@@ -48,7 +48,7 @@ expect projslot 2
 # an empty slot: a new project there, asked first
 tap GLO
 tap SEL
-row PROJ 3
+row PROJECT 3
 tap SEL
 wait 50
 expect ask 1

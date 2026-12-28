@@ -1,11 +1,11 @@
-# GLO's pages name the track the keys play in the hint (#114, #127): every effect on FX I and the master in both text
+# GLO's pages name the track the keys play in the hint (#114, #127): every effect on FX 1 and the master in both text
 # sizes, with room for it (the simulator fails a hint too wide)
 wait 300
 tap GLO
 wait 100
 turn SELECT 1
 wait 100
-expect page FX_I
+expect page FX_1
 expect foot play_T1
 turn ALGO 1
 wait 100

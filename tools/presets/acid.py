@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """acid's presets (2026-10-30): X0X's TB-303 (app/dsp/bass303.c). knobs: wave (0 saw, 1 square), accent, slide (time:
-2 .. 360 ms), tune (64 = A440, +-1.5 semitones). Its pages are the 303's: amp=(attack, decay, acc dec, length) is the
+2 .. 360 ms), tune (64 = A440, +-1.5 semitones). Its pages are the 303's: amp=(attack, decay, accent dec, length) is the
 Envelope page (attack: the filter's rise on a plain note, 0.3 ms .. 3 s, 32 the stock 3 ms; decay 200 .. 2000 ms; acc
 dec, the accented note's, 30 ms .. 3 s; length, a held note's fade, 30 ms .. 3 s, 51 the stock 1.2 s); filter=(type,
 cutoff 60 .. 2394 Hz: 64 up the stock 303's 874 .. 2394 Hz, below it stretched down from its 314 Hz (bass303_cutoff_hz;

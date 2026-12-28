@@ -1,4 +1,4 @@
-# a pattern's play direction (#76; Steps' KNOB 4, PLAY DIR, pattern.h DIR_*): forward, reverse, ping-pong, random,
+# a pattern's play direction (#76; Steps' KNOB 4, DIRECTION, pattern.h DIR_*): forward, reverse, ping-pong, random,
 # said as it turns; kept with the project. What each plays, and turned on halfway: seq_test's direction
 wait 300
 master 0
@@ -7,18 +7,18 @@ turn ALGO 1
 expect trk 2
 turn K4 1
 wait 200
-said PLAY DIR reverse
+said DIRECTION reverse
 turn K4 1
 wait 200
-said PLAY DIR ping-pong
+said DIRECTION ping-pong
 turn K4 1
 wait 200
-said PLAY DIR random
+said DIRECTION random
 turn K4 5
 wait 200
 turn K4 -2
 wait 200
-said PLAY DIR reverse
+said DIRECTION reverse
 projsave 1 direction
 reboot
 wait 600
@@ -28,4 +28,4 @@ tap EDIT
 wait 300
 tap SEQ
 wait 400
-said PLAY DIR reverse
+said DIRECTION reverse

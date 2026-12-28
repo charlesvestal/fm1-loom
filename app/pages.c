@@ -324,7 +324,7 @@ static uint16_t col_mix(uint16_t a, uint16_t b, uint32_t s)   /* a moved s/16 of
  * (a drum track: the shown key's knobs) and Play (a drum track: the key's model, random, pan, volume); ENV: the
  * envelope, the filter, the filter envelope (a drum track: the shown key's envelope and filter, then the kit's
  * envelope and the kit's bus filter: four pages); FX: the track's own: its two inserts (a kit's on the whole
- * kit, after its bus filter), its sends and the throws (FX I and FX II are GLO's since 2026-11-26, after Mix:
+ * kit, after its bus filter), its sends and the throws (FX 1 and FX 2 are GLO's since 2026-11-26, after Mix:
  * page_group, grp_page); ARP three with the arp (its page 2, then hold). EDIT on a synth
  * track: the sound first, then how it plays: Engine, Sub where the engine has a second page of knobs (TP_X1..X4:
  * rayon's fall, acid's drive), Play (mode, glide, bend, octave), Play 2 (volume); rayon: Engine, Sub, Ops (P_KMOD),
@@ -337,15 +337,15 @@ enum { P_ARRANGE, P_SONG, P_STEPS, P_BAR, P_EUC, P_ENGINE, P_PLAY, P_PLAY2, P_SU
                                                  * COND and WEAVE, which take no effects) */
 NAMES(PAGE_NAME, NPAGES, "Arrange", "Song", "Steps", "Feel", "Euclid", "Engine", "Notes", "Output", "Sub", "Osc 2", "Mod",
                          "Amp Env",
-                         "Filter", "Filter Env", "Kit Filter", "Mod Env 1", "Mod Env 2", "Insert 1", "Insert 2", "Sends", "FX I",
-                         "FX II", "Throws", "LFO", "LFO 2", "Players", "Players 2", "Hold", "Weave", "Mix",
+                         "Filter", "Filter Env", "Kit Filter", "Mod Env 1", "Mod Env 2", "Insert 1", "Insert 2", "Sends", "FX 1",
+                         "FX 2", "Throws", "LFO", "LFO 2", "Players", "Players 2", "Hold", "Weave", "Mix",
                          "Master EQ", "Master FX", "Master Filter", "Master Out", "LFO", "Setup",
                          "Voices", "Debug", "Lanes", "Effects");
 static char *s_cat(char *b, const char *s);
 static char *num_s(uint32_t v, char *b);
 NAMES(DIR_NAME, NDIR, "forward", "reverse", "ping-pong", "random");   /* (Steps' KNOB 4) */
 NAMES(GLFO_SHAPE, NGS + 1, "off", "sine", "triangle", "saw up", "saw down", "square", "random", "pump");
-NAMES(GLFO_DEST, NGD, "cutoff", "reso", "pitch", "pan", "volume", "FX I", "FX II", "insert 1");
+NAMES(GLFO_DEST, NGD, "cutoff", "reso", "pitch", "pan", "volume", "FX 1", "FX 2", "insert 1");
 static void glfo_rate_text(int v, char *t)       /* synth.c glfo_hz: 16 bars .. 1/16 synced, then 0.02 .. 10 Hz */
 {
     NAMES(GLFO_SYNC, GL_SYNC_N, "16 bars", "8 bars", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8",
@@ -384,7 +384,7 @@ static void mst_par(uint8_t *par)
 }
 static const struct { uint8_t btn, first, n; } PAGE_BTN[] = {
     {B_HOME, P_ARRANGE, 2}, {B_SEQ, P_STEPS, 3}, {B_EDIT, P_ENGINE, 6}, {B_ENV, P_ENV, 6}, {B_FX, P_CHARACTER, 6},
-    {B_LFO, P_LFO, 2}, {B_ARP, P_PLAYERS, 4}, {B_GLO, P_MIX, 9}, {B_SEQ, P_MOD, 1}};   /* (ranges; FX I and FX II
+    {B_LFO, P_LFO, 2}, {B_ARP, P_PLAYERS, 4}, {B_GLO, P_MIX, 9}, {B_SEQ, P_MOD, 1}};   /* (ranges; FX 1 and FX 2
                                                      * are GLO's: page_group) */   /* (the last: the MOD track's,
                                                      * page_button) */
 #define NPAGE_BTN (sizeof PAGE_BTN / sizeof PAGE_BTN[0])
@@ -393,7 +393,7 @@ static const struct { uint8_t btn, first, n; } PAGE_BTN[] = {
 #define G_FX 4
 static int page_group(int p)
 {
-    if (p == P_FX1 || p == P_FX2)                    /* (FX I and FX II: GLO's, after Mix) */
+    if (p == P_FX1 || p == P_FX2)                    /* (FX 1 and FX 2: GLO's, after Mix) */
         return G_GLO;
     if (p == P_NOFX)
         return G_FX;
@@ -411,7 +411,7 @@ NAMES(BTN_LABEL, NB, "FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "
 
 /* the tracks: 1-8, then the aux tracks (the tag's short names, the pages' long ones) */
 NAMES(TRACK_NAME, NALLTRK, "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "COND", "THROW",
-                           "FX I", "FX II", "WEAVE");
+                           "FX 1", "FX 2", "WEAVE");
 NAMES(NOTE_NAME, 12, "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B");
 /* the step components (SC_*: the OP-XY's 14, on the white keys with HOME and a step held), their letter on
  * the grid and their name */
@@ -480,7 +480,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_DU
 #endif
        NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
                                                      * set as A_SLOT_X* are) */   /* (A_SLOT_X*: a slot page's
-                                                     * extras; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
+                                                     * extras; A_GO_FX*: Sends' way to GLO's FX 1, FX 2) */
 static const char METER_NAME[NMETER][5] = {"4/4", "3/4", "5/4", "6/4", "7/4", "6/8", "7/8", "12/8"};   /* (MET_*) */
 _Static_assert(sizeof ACTION_NAME_OFF / sizeof ACTION_NAME_OFF[0] == NACTIONS, "ACTION_NAME_OFF matches NACTIONS");
 NAMES(CLEAR_WHAT, 3, "notes", "locks", "notes and locks");
@@ -791,11 +791,11 @@ static uint32_t s_find_sp(const char *s)            /* the first space's place (
     return i;
 }
 /* a knob's name as it is shown, however its table spells it ("TEMPO", "low cut"): a capital on each word ("Low Cut",
- * "Bits/Rate"), an abbreviation (ABBR: add a new one there) whole ("Send To FX II"). A SEL list's names stay in capitals */
+ * "Bits/Rate"), an abbreviation (ABBR: add a new one there) whole ("Send To FX 2"). A SEL list's names stay in capitals */
 #define LABEL_MAX 24
 static const char *label(const char *s, char *b)     /* b: LABEL_MAX */
 {
-    static const char ABBR[] = "FX I II CC HP LP FM ";
+    static const char ABBR[] = "FX  CC HP LP FM ";
     char t[TXT_MAX];
     uint32_t n = 0;
     s = txt(s, t);
@@ -1108,7 +1108,7 @@ static const char *page_name_of(int p, int trk)
     }
     return nm_at(PAGE_NAME, p % NPAGES);
 }
-/* the filter type the Filter pages' PRESET and their list turn: a drum track's key's own (its Envelope and
+/* the filter type the Filter pages' PRESETS and their list turn: a drum track's key's own (its Envelope and
  * Filter pages), the kit bus's (Kit env, Kit Filter), else the voice filter's */
 static int ftype_param(int trk, int page)
 {
@@ -1220,8 +1220,8 @@ static int page_trk(int p)
     return p == P_FX1 ? AUX_FX1 : p == P_FX2 ? AUX_FX2 : p == P_SENDS || p == P_CHARACTER || p == P_INSERT ? inst_trk()
                                                                                                   : sel_trk();
 }
-/* the slot pages (one layout, one code: Insert 1 and 2, FX I and II, Master FX): a page's slot (0, 1) and track, Insert
- * 1 slot 1 and Insert 2 slot 2 of the instrument, FX I / II their effect track's slot 1, Master FX the master's (trk
+/* the slot pages (one layout, one code: Insert 1 and 2, FX 1 and 2, Master FX): a page's slot (0, 1) and track, Insert
+ * 1 slot 1 and Insert 2 slot 2 of the instrument, FX 1 / 2 their effect track's slot 1, Master FX the master's (trk
  * -1); slot_vals its values (Master FX's into mp, mst_par) */
 static int slot_page(int p, int *trk)
 {
@@ -1404,7 +1404,7 @@ static int tp_page_param(int p, int k, int trk)
             return p == P_SUB ? (k ? -1 : TP_E1) : k < 3 ? TP_E2 + k : TP_BSNAP;
         if (p == P_ENGINE)
             return is_fx(trk) ? tp_page_param(P_FX1, k, trk) : (trk == AUX_PUNCH || trk == AUX_WEAVE) && k ? -1 : TP_E1 + k;
-        if (p == P_PLAY && is_fx(trk)) {             /* an FX track's page 2: high-pass, low-pass, the feed into FX II */
+        if (p == P_PLAY && is_fx(trk)) {             /* an FX track's page 2: high-pass, low-pass, the feed into FX 2 */
             static const int8_t F2[4] = {TP_FENV, TP_CUT, TP_SEND2, -1};
             return k == 2 && trk != AUX_FX1 ? -1 : F2[k];
         }
@@ -1735,7 +1735,7 @@ static __attribute__((noinline)) void draw_header(void)
         int32_t w = ui_tw(FT_XS, bn) + 6;
         if (((ui.page >= P_STEPS && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE || ui.page == P_MOD || ui.page == P_NOFX) &&
             (ui.page != P_THROWS || sel_trk() == AUX_PUNCH) && !fx_page(ui.page)) {   /* a track's page (the MOD track's:
-                                                      * its own pill; FX I and II: GLO's, named by their title) */
+                                                      * its own pill; FX 1 and 2: GLO's, named by their title) */
             int pt = ui.page == P_MOD ? AUX_BRAIN : page_trk(ui.page);
             const char *tn = ui.page == P_MOD ? T(MOD) : nm_at(TRACK_NAME, pt);
             int32_t tw = ui_tw(FT_XS, tn) + 10;
@@ -2003,7 +2003,7 @@ static const char *short_name(const char *n)        /* a knob name short enough 
 {
     char b[TXT_MAX];
     const char *s = txt(n, b);
-    return s_eq(s, T(frequency)) ? T(freq) : s_eq(s, T(modulation)) ? T(mod) : s_eq(s, T(envelope)) ? T(env) : n;
+    return s_eq(s, T(modulation)) ? T(mod) : s_eq(s, T(envelope)) ? T(env) : n;
 }
 /* a track parameter's knob: its name and value as synth.c prints them (the value v, or the track's); kpar_val: of a
  * track's values par */
@@ -2078,7 +2078,7 @@ static void ktp(knob_t *k, int trk, int p)
 }
 /* ---------------------------------------------------------- the MOD track --- */
 /* its page (P_MOD) edits the scene's MOD pattern (a scene with none, "-": the one edited last, ui.mod_pat); ALGORITHM
- * picks one of its lanes (ui.mod_lane). A lane's target: a parameter of T1-T8, FX I or FX II, or the master's
+ * picks one of its lanes (ui.mod_lane). A lane's target: a parameter of T1-T8, FX 1 or FX 2, or the master's
  * (MODT_MST: fx.h MS_*) */
 static int mod_pat_now(void)
 {
@@ -2151,7 +2151,7 @@ static void mod_knob_v(knob_t *k, int tgt, int p, int v)
     } else
         kn(k, nm_at(MS_NAME, p % NMS), v, master_max(p));
 }
-/* its name: "T2 cutoff", "T1 hat decay", "FX I time", "master mix" (the knob's name: drum LP / HP, mix LP / HP
+/* its name: "T2 cutoff", "T1 hat decay", "FX 1 time", "master mix" (the knob's name: drum LP / HP, mix LP / HP
  * name the filter's side now; the lane's is the knob's: "master melodic") */
 static void mod_tgt_name(int tgt, int p, char *t)
 {
@@ -2263,7 +2263,7 @@ static int mod_pages(int tgt, uint8_t *out)
     }
     return m;
 }
-static int mod_tgt_at(int i)                         /* a target's place in TRACK's choices: T1-T8, FX I, FX II, the
+static int mod_tgt_at(int i)                         /* a target's place in TRACK's choices: T1-T8, FX 1, FX 2, the
                                                       * master */
 {
     i %= NTRK + 3;
@@ -2823,7 +2823,7 @@ static void knob_drum_len(knob_t *k)                 /* a number, or past the hi
     char t[8];
     if (n)
         num_s((uint32_t)n, t);
-    kv(k, T(DRM_LEN), n ? t : T(PAT), n ? n : top, top);
+    kv(k, T(DRUM_LEN), n ? t : T(PAT), n ? n : top, top);
 }
 /* what ROTATE moves: a kit's sound shown alone, else (0xFF) the whole pattern */
 static int rot_snd(void) { return is_drum(sel_trk()) ? ui.dsound % NDRUM : 0xFF; }
@@ -2958,7 +2958,7 @@ static void page_knobs(knob_t *k)
         if (drum_held())
             knob_drum_len(&k[1]);
         kname(&k[2], T(SCALE), TS_NAME, TP_SC(tp), NTS);
-        kname(&k[3], T(PLAY_DIR), DIR_NAME, (int)TP_DIR(tp), NDIR);   /* (GROOVE: Feel's KNOB 1) */
+        kname(&k[3], T(DIRECTION), DIR_NAME, (int)TP_DIR(tp), NDIR);   /* (GROOVE: Feel's KNOB 1) */
         break;
     case P_BAR:
         if (!is_seqt(trk))
@@ -3005,14 +3005,14 @@ static void page_knobs(knob_t *k)
         break;
     case P_SENDS: {                                  /* the instrument's sends (a kit's: the key's), pan and level */
         ktp_page(k, inst_trk(), P_SENDS);
-        k[0].name = T(fx_I);
-        k[1].name = T(fx_II);
+        k[0].name = T(fx_1);
+        k[1].name = T(fx_2);
         break;
     }
     case P_PLAY:
         if (is_fx(trk)) {
             static const struct { name_t nm; uint8_t p; } FX2[3] = {
-                {NM(LOW_CUT), TP_FENV}, {NM(HIGH_CUT), TP_CUT}, {NM(SEND_TO_FX_II), TP_SEND2}
+                {NM(LOW_CUT), TP_FENV}, {NM(HIGH_CUT), TP_CUT}, {NM(SEND_TO_FX_2), TP_SEND2}
             };
             const uint8_t *par = proj.trk[trk].par;
             for (int i = 0; i < (trk == AUX_FX1 ? 3 : 2); i++)
@@ -3039,7 +3039,7 @@ static void page_knobs(knob_t *k)
         kname(&k[0], T(LATCH), ONOFF, proj.trk[AUX_PUNCH].par[TP_E1] & 1u, 2);
         for (int i = 1; i < 4; i++) {                /* the drums', the melodic tracks', the mix's filter ("drums" "off"
                                                       * here would read as muted) */
-            NAMES(MFILT_OFF, 3, "drum filt", "mel filt", "mix filt");
+            NAMES(MFILT_OFF, 3, "drum filter", "mel filter", "mix filter");
             const int m = mst_m(p, i);
             mfilt_knob(&k[i], m, proj.master[m]);
             if (master_filter_hz(proj.master[m]) == 0.0f)
@@ -3052,8 +3052,8 @@ static void page_knobs(knob_t *k)
         else if (!is_aux(trk)) {                     /* (the conductor and the throws: no sound, no knobs; a kit's
                                                       * sends are its keys': FX, Sends) */
             ktp_page(k, trk, P_MIX);
-            k[0].name = T(FX_I);
-            k[1].name = T(FX_II);
+            k[0].name = T(FX_1);
+            k[1].name = T(FX_2);
         }
         break;
     case P_MASTER: case P_MFILT: case P_MASTER3:
@@ -3197,10 +3197,9 @@ static void knob_large(int32_t cx, const knob_t *k, int hot, uint32_t vc)
 {
     char nm[LABEL_MAX], a[24];
     const char *v = k->val;
-    uint32_t i = s_len(label(k->name, nm)), sp;
+    uint32_t i, sp;
     int32_t w;
-    if (i > 2 && nm[i - 1] == '%' && nm[i - 2] == ' ' && ui_tw(FT_XS, nm) > KL_LW - 1)
-        nm[i - 2] = 0;                               /* ("new beat": the value says the %) */
+    label(k->name, nm);
     if (ui_tw(FT_XS, nm) > KL_LW - 1 && s_len(nm) > 4) {   /* a few pixels too wide: the letters 1 px closer */
         loom_track = 1;
         if (ui_tw(FT_XS, nm) > KL_LW - 1)
@@ -3416,7 +3415,7 @@ static void page_tag(char *t)
         if (is_drum(inst_trk()))                     /* a kit's sends are its keys': the one shown */
             s_cat2(e, ">", nm_at(DL_SOUND_NAME, ui.dsound % DL_NSOUND));
         break;
-    case P_CHARACTER: case P_INSERT: case P_FX1: case P_FX2: case P_MASTER2: {   /* T2>drive, FX II>reverb>hall */
+    case P_CHARACTER: case P_INSERT: case P_FX1: case P_FX2: case P_MASTER2: {   /* T2>drive, FX 2>reverb>hall */
         uint8_t mp[NTP];
         int st, q;
         const uint8_t *par = slot_vals(ui.page, mp, &st, &q);
@@ -3826,7 +3825,7 @@ static void enc_line(char *t)
         bpe_cat(t, n > 1 ? S_SELECT_PAGE_ALGO_CHANGE_ENGINE : S_ALGO_CHANGE_ENGINE);
         return;
     }
-    if (p == P_ARRANGE)                              /* (ALGO track: with its own hints, page_footer) */
+    if (p == P_ARRANGE)                              /* (ALGORITHM track: with its own hints, page_footer) */
         return;
     if (n > 1 && !rec_settings())     /* SELECT names what it turns to where that is the point of the page */
         e = bpe_cat(t, p == P_CHARACTER ? S_SELECT_INSERT_2 : p == P_INSERT ? S_SELECT_SENDS : p == P_SENDS || p == P_NOFX ? S_SELECT_THROWS : p == P_ENV ? S_SELECT_FILTER : p == P_LFO ? S_SELECT_MORE_KNOBS : S_SELECT_PAGE);
@@ -3855,7 +3854,7 @@ static void enc_line(char *t)
 #define BOT_GAP 10
 #define BOT_W 240
 #define BOT_PARTS 8
-static const char CTL_WORDS[] = "SELECT ALGO PRESET SEL HOME REC PLAY OCT KEYS WHITE BLACK SAVE EDIT SEQ ENV FX LFO ARP GLO KNOBS ";
+static const char CTL_WORDS[] = "SELECT ALGORITHM PRESETS SEL HOME REC PLAY OCT KEYS WHITE BLACK SAVE EDIT SEQ ENV FX LFO ARP GLO KNOBS ";
 static int ctl_is(const char *s, uint32_t n)
 {
     for (const char *w = CTL_WORDS; *w; w += s_find_sp(w) + 1u) {
@@ -3890,6 +3889,8 @@ static int s_has_q(const char *s)                   /* a label with a Q: its tai
             return 1;
     return 0;
 }
+static uint8_t bot_short;                            /* the hints don't fit with the keys' names as printed: ALGORITHM is
+                                                      * drawn ALGO (1), PRESETS PRESET (2), both (3) */
 static int32_t bot_part(int32_t x, int32_t y, const char *s, uint32_t n, const felucca_font_t *job, int draw)
 {
     char b[48];
@@ -3904,7 +3905,12 @@ static int32_t bot_part(int32_t x, int32_t y, const char *s, uint32_t n, const f
             for (k = 0; k < i - a && k < sizeof b - 1u; k++)
                 b[k] = s[a + k];
             b[k] = 0;
-            int enc = s_eq(b, T(SELECT)) || s_eq(b, T(ALGO)) || s_eq(b, T(PRESET)) || s_eq(b, T(KNOBS));
+            const int alg = s_eq(b, T(ALGORITHM)), prs = s_eq(b, T(PRESETS));
+            int enc = s_eq(b, T(SELECT)) || alg || prs || s_eq(b, T(KNOBS));
+            if (alg && (bot_short & 1))
+                b[4] = 0;
+            if (prs && (bot_short & 2))
+                b[6] = 0;
             int32_t pad = enc ? BOT_PAD_E : BOT_PAD;
             w = ui_tw(FT_XS, b) + 2 * pad;
             if (draw) {
@@ -4032,8 +4038,9 @@ static __attribute__((noinline)) void draw_footer_as(void)
             c = *e2 ? e2 + 1 : e2;
         }
         *o = 0;
-        for (int f = 0; f < 2; f++) {
-            job = f ? &FONT_XS : &FONT_S;
+        for (int f = 0; f < 8; f++) {
+            job = f > 3 ? &FONT_XS : &FONT_S;
+            bot_short = (uint8_t)(f & 3);
             memset(&p, 0, sizeof p);
             bot_split(&p, t, job);
             if (bot_w(&p, 0, p.cnt) <= BOT_W)
@@ -4047,7 +4054,9 @@ static __attribute__((noinline)) void draw_footer_as(void)
         return;
     }
     for (int f = 0; f < 2 && split < 0; f++)
-        for (int drop = 0; drop <= ne0(e) && split < 0; drop++) {
+        for (int i = 0; i < 4 * (ne0(e) + 1) && split < 0; i++) {
+            const int drop = i / 4;                  /* (the keys' short names before a hint less) */
+            bot_short = (uint8_t)(i & 3);
             job = f ? &FONT_XS : &FONT_S;
             memset(&p, 0, sizeof p);
             bot_split(&p, e, job);
@@ -4280,7 +4289,7 @@ static const char *list_title(void)               /* the header's name for the l
         return nm_at(SM_NAME, lst.sub);
     return page_name_of(ui.page, sel_trk());
 }
-static void proj_slot_text(int slot, char *t)     /* "Proj 2", "Proj 3 (open)", "Proj 1 (empty)": a project is its slot
+static void proj_slot_text(int slot, char *t)     /* "Project 2", "Project 3 (open)", "Project 1 (empty)": a project is its slot
                                                    * (no names) */
 {
     char *e = bpe_cat_num(t, S_PROJECT, (uint32_t)slot + 1u);
@@ -4425,13 +4434,12 @@ static void proj_summary(int slot, char *t)        /* "122 bpm, 4 scenes", "98.5
 }
 static void list_projects(void)
 {
-    static char row[NPROJ][16];
-    char v[28];                                    /* (list_add copies val) */
+    static char row[NPROJ][12];
+    char v[32];                                    /* (list_add copies val) */
     for (int s = 0; s < NPROJ; s++) {
-        char *e = slot_num(s_cat(row[s], T(PROJ_)), s);
-        if (s == proj_slot)
-            s_cat(e, " (OPEN)");
-        proj_summary(s, v);
+        slot_num(s_cat(row[s], T(PROJECT_)), s);
+        /* the open one's: "open, 98.5 bpm, 2 scenes" (after its name there is no room for both) */
+        proj_summary(s, s == proj_slot ? s_cat(v, "open, ") : v);
         list_add(row[s], v, LK_ACTION, A_PROJ1 + s);
     }
     proj_slot_text(ui.pick_save % NPROJ, v);
@@ -4546,7 +4554,7 @@ static void list_mod(void)
 {
     static char th[40];
     uint8_t ix[NMODL];
-    char t[24], at[24];
+    char t[40], at[24];                              /* ("T1 string frequency, slow start") */
     const int n = mod_lanes_now(ix), l = mod_lane_now();
     int pg, p;
     list_head(T(lanes));
@@ -4812,7 +4820,7 @@ static int slot_fits(int pg, int ef, int md)
     return engine_fits(st, q, efx_need(ef, md, send));
 }
 /* a slot page's list: the catalog in its groups (the one in use marked; "no memory", dimmed and refused, beside what
- * would find none where the slot is: slot_fits), the effect's extras, a send's filter and FX I's feed into FX II */
+ * would find none where the slot is: slot_fits), the effect's extras, a send's filter and FX 1's feed into FX 2 */
 static void list_slot(int pg)
 {
     static char nm[4][12];
@@ -8320,7 +8328,7 @@ static float pic_atan(float x)                       /* atan x, x >= 0 (a pictur
     y = x * (0.99997726f + x2 * (-0.33262347f + x2 * (0.19354346f + x2 * (-0.11643287f + x2 * (0.05265332f - x2 * 0.01172120f)))));
     return inv ? 1.57079633f - y : y;
 }
-/* a slot page (Insert 1: a track's slot 1, Insert 2: its slot 2; FX I / II: the effect track's; Master FX the
+/* a slot page (Insert 1: a track's slot 1, Insert 2: its slot 2; FX 1 / 2: the effect track's; Master FX the
  * master's): its effect (the reverb with its type), what it does, where it is, and a picture of it, from its knobs as
  * its effect names them: the dirt and the color their curves (synth.c slot_picture: the transfer, a crushed or
  * ring-modulated wave, the tilt's response, the dry dimmed behind); tremolo each side's level over two of its cycles
@@ -8534,14 +8542,14 @@ static void draw_sends(void)                         /* the instrument's two sen
     for (int i = 0; i < 2; i++) {
         int32_t y = LY(40, 28) + i * LY(32, 27);
         int32_t bx = LY(80, 0), by = y + LY(3, 19), bw = LY(160, 240), bh = LY(8, 6), v = sv[i] * bw / 127;
-        ui_t(1, y - 2, i == 0 ? T(FX_I) : T(FX_II), FSPEC(FT_S, AL_L, CK_TEXT));
+        ui_t(1, y - 2, i == 0 ? T(FX_1) : T(FX_2), FSPEC(FT_S, AL_L, CK_TEXT));
         ui_t(LY(1, 239), y + LY(11, 0), fx_label(AUX_FX1 + i), FSPEC(FT_XS, LARGE ? AL_R : AL_L, CK_DIM));
         ui_r(bx, by, bw, HRC(bh, bh / 2, CK_LINE));
         if (v > 0)
             ui_r(bx, by, v < bh ? bh : v, HRC(bh, bh / 2, CK_NOW));
     }
     if (!LARGE && MAIN_H - 17 >= 96)                 /* (the effects are shared: a tester looked for them here,
-                                                      * 2026-12-04; where there is room under FX II) */
+                                                      * 2026-12-04; where there is room under FX 2) */
         ui_tb(1, MAIN_H - 17, S_SET_UP_FX_I_AND_FX_II_ON_GLO, FSPEC(FT_XS, AL_L, CK_DIM));
 }
 /* a pump's record (the track LFO's and the shared LFO's pages): how far it ducked (0..1) over the last 240 frame
@@ -9500,7 +9508,7 @@ static __attribute__((noinline)) void draw_mod(void)
             ui_tb(120, LY(74, 60), S_OR_LEARN_ONE_FROM_A_KNOB, FSPEC(FT_S_CAP, AL_C, CK_DIM));
         return;
     }
-    const uint16_t ink = tg < NTRK ? trk_ink(tg) : theme->aux;   /* (a track's color; the master's, FX I's and II's: the project's) */
+    const uint16_t ink = tg < NTRK ? trk_ink(tg) : theme->aux;   /* (a track's color; the master's, FX 1's and 2's: the project's) */
     {                                                /* its name, which lane of how many; glide or step, the length */
         char *e;
         mod_tgt_name(tg, L->param, t);

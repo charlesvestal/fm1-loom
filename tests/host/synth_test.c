@@ -2669,7 +2669,7 @@ static void insert_tests(void)
         check("a chorus in a slot keeps its lows", finite && lo[1] > lo[0] * 0.25);
     }
     {   /* a delay in a slot: its memory from the pool, its echo on the beat after the note has ended (the bus rings on:
-         * slot_awake); a reverb in a slot rings on too. The pool: beside the default sends (FX I's delay, FX II's lush:
+         * slot_awake); a reverb in a slot rings on too. The pool: beside the default sends (FX 1's delay, FX 2's lush:
          * 50 of its blocks), six rumbles and a delay (at its time's size); the sends gone, all; the sends' mask over
          * them: they keep theirs */
         float late = 0.0f;
@@ -2856,7 +2856,7 @@ static void insert_tests(void)
             {
                 efx_mask_t m = {{0}};
                 int ok;
-                efx_mark(&m, 0, 50);             /* (the default sends: FX I's delay, FX II's lush) */
+                efx_mark(&m, 0, 50);             /* (the default sends: FX 1's delay, FX 2's lush) */
                 ok = efx_fit(&m, 24) == 50 && efx_meets(&m, 49, 1) && !efx_meets(&m, 50, EFX_NB - 50);
                 efx_mark(&m, 50, 24);            /* (a track's delay beside them, across the masks' words) */
                 ok = ok && m.w[0] == ~0u && m.w[1] == ~0u && m.w[2] == (1u << 10) - 1u && efx_fit(&m, 4) == 74 &&

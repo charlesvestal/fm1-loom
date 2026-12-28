@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 """The layout sweep: a simulator script (tests/run_tests.sh runs it) that turns through every page of every track,
-for each engine, every effect in a track's two slots, LFO type, player and filter type, and every effect of FX I, FX II
+for each engine, every effect in a track's two slots, LFO type, player and filter type, and every effect of FX 1, FX 2
 and Master FX, and the Slices page (its bank: run_tests.sh cuts-bank-sizes). The
 simulator's layout audit (app/gfx_loom.c) checks each screen drawn: no label clipped, cut to fit, past the
 screen's edge, overlapping another or crossing a box.
@@ -58,9 +58,9 @@ for p in range(NPL):
 for f in range(NFT):
     L.append(f"knob 2 ftype {f}")
     visit(["ENV"], 3)
-L += ["tap GLO", "tap GLO", "turn SELECT 1"]        # every effect on FX I, FX II and Master FX (PRESET: the next)
+L += ["tap GLO", "tap GLO", "turn SELECT 1"]        # every effect on FX 1, FX 2 and Master FX (PRESET: the next)
 L += ["turn PRESET 1", "wait 60"] * NEF
-L += ["expect page FX_I", "turn SELECT 1", "expect page FX_II"]
+L += ["expect page FX_1", "turn SELECT 1", "expect page FX_2"]
 L += ["turn PRESET 1", "wait 60"] * NEF
 L += ["tap SEL", "wait 60", "tap SEL", "wait 60"]   # (its list: the catalog, the extras, the send's)
 L += ["tap GLO", "expect page Mix", "turn SELECT 4", "expect page Master_FX"]

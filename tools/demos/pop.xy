@@ -120,7 +120,7 @@ knob 8 brain no
 knob 8 level 78
 knob 8 send1 30
 knob 8 send2 26
-# FX I a quarter-note echo, bright, few repeats; FX II a short bright plate
+# FX 1 a quarter-note echo, bright, few repeats; FX 2 a short bright plate
 knob 11 engine delay
 knob 11 e1 88
 knob 11 e3 44
