@@ -424,14 +424,9 @@ __attribute__((noinline)) static void add_glide(float *dst, const float *src, gl
  * a quarter cosine; the near side stays at 1 */
 static void pan_gains(int pan, float *gl, float *gr)
 {
-    float x = ((float)(pan < 0 ? 0 : pan > 127 ? 127 : pan) - 64.0f) / 63.0f;   /* -1 .. 1 */
-    if (x < 0.0f) {
-        *gl = 1.0f;
-        *gr = fm_cosf(-x * 1.5707963f);
-    } else {
-        *gr = 1.0f;
-        *gl = fm_cosf(x * 1.5707963f);
-    }
+    const float x = tp_pan_pos((float)pan - 64.0f), far = fm_maxf(fm_cosf(fm_fabsf(x) * 1.5707963f), 0.0f);
+    *gl = x > 0.0f ? far : 1.0f;
+    *gr = x < 0.0f ? far : 1.0f;
 }
 enum { GL_L, GL_R, GL_SEND, GL_N };
 static glide_t trk_glide[NTRK][GL_N];             /* the drum tracks' level and pan (the synth has its own) */

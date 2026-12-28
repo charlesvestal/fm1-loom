@@ -430,6 +430,12 @@ static inline float tp_level_gain(int v)
     float x = (float)v * 0.01f;
     return x * x * x;
 }
+/* a pan of -64 .. 63 (TP_PAN less its middle, and what moves it) as -1 .. 1: both ends all the way (#170) */
+static inline float tp_pan_pos(float p)
+{
+    p *= p < 0.0f ? 1.0f / 64.0f : 1.0f / 63.0f;
+    return p < -1.0f ? -1.0f : p > 1.0f ? 1.0f : p;
+}
 static inline int tp_bend_semi(int v) { return v >= 8 ? 12 : v; }   /* TP_BEND as semitones */
 
 /* factory presets: the sound part of par[], and its role (what it is for: the PRESETS message says it, "PAD 3/16",

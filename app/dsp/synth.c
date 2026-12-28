@@ -5244,8 +5244,7 @@ static void voice_chunk(synth_t *s, voice_t *v)
     }
     if (gd == GD_VOL)                            /* (a tremolo: down to silence, up to +6 dB) */
         vg *= fm_clampf(1.0f + g * (1.0f / 127.0f), 0.0f, 2.0f);
-    pan = fm_clampf((pf(s, trk, TP_PAN, dest, off) - 64.0f + (float)t->perf.pan + (gd == GD_PAN ? g : 0.0f)) *
-                    (1.0f / 64.0f), -1.0f, 1.0f);
+    pan = tp_pan_pos(pf(s, trk, TP_PAN, dest, off) - 64.0f + (float)t->perf.pan + (gd == GD_PAN ? g : 0.0f));
     if (pan != v->pan_in || v->fresh) {          /* the pan's cos / sin: only when it moved */
         v->pan_in = pan;
         v->pan_l = pan == 0.0f ? 0.70710678f : fm_cosf((pan + 1.0f) * 0.78539816f);   /* centre: exactly equal */
