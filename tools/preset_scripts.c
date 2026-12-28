@@ -27,7 +27,7 @@ static long frames, bad, nblk;
 static float dry_buf[DRY_MAX];                   /* the dry phrase, mono */
 static long dry_n;
 
-static int is_bass(int k) { return PRESETS[k].role == RL_BASS; }
+static int is_bass(int k) { return preset_role(k) == RL_BASS; }
 
 /* the role phrases (--roles): notes as key, start and length in ms (keys 0..26 = F3..G5; a bass sounds an octave
  * down by its own octave, TP_OCT) */
@@ -140,7 +140,7 @@ static void dry(int k, double *pk, double *rms, double *ld)
     int t, j, o = is_bass(k) ? -12 : 0;
     for (t = 0; t < NTRK; t++)
         sound_default(par[t], EG_KNIT);
-    preset_sound(par[1], &PRESETS[k]);
+    preset_sound(par[1], k);
     synth_init(s, par);
     synth_tempo(s, 120.0f);
     acc = peak = loud = 0.0;
@@ -208,11 +208,13 @@ int main(int argc, char **argv)
     snprintf(path, sizeof path, "%s/dry", dir);
     mkdir(path, 0755);
     for (k = 0; k < NPRESETS; k++) {
-        const preset_t *pr = &PRESETS[k];
+        uint8_t pp[NTP];
         char base[96], *c;
         double pk, rms, ld;
         FILE *f;
-        snprintf(base, sizeof base, "%02d-%s-%s", k + 1, EG_NAME[pr->par[TP_ENGINE]], pr->name);
+        sound_default(pp, EG_KNIT);
+        preset_sound(pp, k);
+        snprintf(base, sizeof base, "%02d-%s-%s", k + 1, EG_NAME[pp[TP_ENGINE]], preset_nm(k));
         for (c = base; *c; c++)
             if (*c == ' ')
                 *c = '_';
@@ -220,15 +222,15 @@ int main(int argc, char **argv)
         f = fopen(path, "w");
         if (!f)
             return 1;
-        fprintf(f, "# preset %d: %s\nwait 200\nspin ALGO 1\nexpect trk 2\ntap EDIT\n", k + 1, pr->name);
-        fprintf(f, "param 2 %d %d\n", TP_ENGINE, pr->par[TP_ENGINE]);
-        fprintf(f, "param 2 %d %d\n", TP_LTYPE, pr->par[TP_LTYPE]);
+        fprintf(f, "# preset %d: %s\nwait 200\nspin ALGO 1\nexpect trk 2\ntap EDIT\n", k + 1, preset_nm(k));
+        fprintf(f, "param 2 %d %d\n", TP_ENGINE, pp[TP_ENGINE]);
+        fprintf(f, "param 2 %d %d\n", TP_LTYPE, pp[TP_LTYPE]);
         for (p = 0; p < NTP_SOUND; p++)
             if (p != TP_ENGINE && p != TP_LTYPE)
-                fprintf(f, "param 2 %d %d\n", p, pr->par[p]);
+                fprintf(f, "param 2 %d %d\n", p, pp[p]);
         fprintf(f, "wait 100\nwav %s.wav\n", base);
         if (roles)
-            phrase(f, pr->role);
+            phrase(f, preset_role(k));
         else
             fprintf(f, "key 7 down\nwait 260\nkey 7 up\nwait 40\nkey 11 down\nwait 260\nkey 11 up\nwait 40\n"
                    "key 14 down\nwait 260\nkey 14 up\nwait 40\n"

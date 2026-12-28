@@ -23,6 +23,17 @@ static int sz_word(char c)                       /* an opcode's letters */
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
 }
 static int sz_eq(const char *a, uint32_t n, const char *b) { return sz_len(b) == n && !memcmp(a, b, n); }
+/* index of k[0..kn) in NUL-separated, double-NUL-terminated tab, or -1 */
+static int sz_find(const char *k, uint32_t kn, const char *tab)
+{
+    for (int i = 0; *tab; i++) {
+        const uint32_t n = sz_len(tab);
+        if (n == kn && !memcmp(k, tab, n))
+            return i;
+        tab += n + 1u;
+    }
+    return -1;
+}
 
 /* a number: [-+]digits[.digits] (no exponent: SFZ files don't use one) */
 static float sz_num(const char *s)
@@ -139,13 +150,14 @@ static void sz_emit(sfz_t *p)
 
 static void sz_header(sfz_t *p, const char *h, uint32_t n)
 {
-    int lv;
+    static const char HDR[] = "global\0master\0group\0region\0control\0";
+    int id, lv;
     if (p->level == 3)
         sz_emit(p);
-    lv = sz_eq(h, n, "global") ? 0 : sz_eq(h, n, "master") ? 1 : sz_eq(h, n, "group") ? 2
-       : sz_eq(h, n, "region") ? 3 : -1;           /* (<control>, <curve>, <effect>, <midi>: their opcodes left alone,
+    id = sz_find(h, n, HDR);
+    lv = id >= 0 && id <= 3 ? id : -1;             /* (<control>, <curve>, <effect>, <midi>: their opcodes left alone,
                                                      * but control's default_path and sw_default) */
-    p->level = (int8_t)(sz_eq(h, n, "control") ? -2 : lv < 0 ? -3 : lv);   /* (-3: a header of no use here, its
+    p->level = (int8_t)(id == 4 ? -2 : lv < 0 ? -3 : lv);   /* (-3: a header of no use here, its
                                                      * opcodes skipped) */
     if (lv < 0)
         return;
@@ -225,129 +237,98 @@ static void sz_opcode(sfz_t *p, const char *k, uint32_t kn, const char *v)
         return;
     r = &p->sc[p->level];
     if ((bn = sz_oncc(k, kn, &cc)) != 0 && cc != 1) {   /* (at the CC's value the file sets: its knob's default) */
+        static const char CC_N[] =
+            "cutoff\0volume\0amplitude\0ampeg_attack\0ampeg_decay\0ampeg_sustain\0ampeg_release\0pitch\0tune\0";
+        const int id = sz_find(k, bn, CC_N);
         const int set = p->cc_set[cc >> 3] >> (cc & 7) & 1;
         const float d = sz_num(v) * (float)p->cc[cc] * (1.0f / 127.0f);
-        if (sz_eq(k, bn, "cutoff"))              /* (a CC the file never sets: its filter open, as its knob's top) */
-            r->cutoff = (r->cutoff < 0.0f ? 0.0f : r->cutoff) + (set ? d : sz_num(v));
-        else if (sz_eq(k, bn, "volume"))
-            r->volume += d;
-        else if (sz_eq(k, bn, "amplitude"))
-            r->amp += d;
-        else if (sz_eq(k, bn, "ampeg_attack"))
-            r->amp_a = (r->amp_a < 0.0f ? 0.0f : r->amp_a) + d;
-        else if (sz_eq(k, bn, "ampeg_decay"))
-            r->amp_d = (r->amp_d < 0.0f ? 0.0f : r->amp_d) + d;
-        else if (sz_eq(k, bn, "ampeg_sustain"))
-            r->amp_s = (r->amp_s < 0.0f ? 100.0f : r->amp_s) + d;
-        else if (sz_eq(k, bn, "ampeg_release"))
-            r->amp_r = (r->amp_r < 0.0f ? 0.0f : r->amp_r) + d;
-        else if (sz_eq(k, bn, "pitch") || sz_eq(k, bn, "tune"))
-            r->cents = (int16_t)(r->cents + (int)d);
+        switch (id) {
+        case 0: r->cutoff = (r->cutoff < 0.0f ? 0.0f : r->cutoff) + (set ? d : sz_num(v)); break;
+        case 1: r->volume += d; break;
+        case 2: r->amp += d; break;
+        case 3: r->amp_a = (r->amp_a < 0.0f ? 0.0f : r->amp_a) + d; break;
+        case 4: r->amp_d = (r->amp_d < 0.0f ? 0.0f : r->amp_d) + d; break;
+        case 5: r->amp_s = (r->amp_s < 0.0f ? 100.0f : r->amp_s) + d; break;
+        case 6: r->amp_r = (r->amp_r < 0.0f ? 0.0f : r->amp_r) + d; break;
+        case 7: case 8: r->cents = (int16_t)(r->cents + (int)d); break;
+        default: break;
+        }
         return;
     }
-    if (sz_eq(k, kn, "sample")) {
-        char *d = p->smp[p->level >= 3 ? 1 : 0];
-        uint32_t n = sz_len(v);
-        if (n >= SFZ_SAMPLE)
-            n = SFZ_SAMPLE - 1u;
-        memcpy(d, v, n);
-        d[n] = 0;
-    } else if (sz_eq(k, kn, "lokey"))
-        r->lokey = sz_key(v, r->lokey);
-    else if (sz_eq(k, kn, "hikey"))
-        r->hikey = sz_key(v, r->hikey);
-    else if (sz_eq(k, kn, "key")) {
-        r->lokey = r->hikey = r->root = sz_key(v, r->root);
-    } else if (sz_eq(k, kn, "pitch_keycenter"))
-        r->root = sz_key(v, r->root);
-    else if (sz_eq(k, kn, "lovel"))
-        r->lovel = sz_vel(v);
-    else if (sz_eq(k, kn, "hivel"))
-        r->hivel = sz_vel(v);
-    else if (sz_eq(k, kn, "tune") || sz_eq(k, kn, "pitch"))
-        r->cents = (int16_t)(int)sz_num(v);
-    else if (sz_eq(k, kn, "transpose"))
-        r->transpose = (int16_t)(int)sz_num(v);
-    else if (sz_eq(k, kn, "volume"))
-        r->volume = sz_num(v);
-    else if (sz_eq(k, kn, "offset"))
-        r->offset = sz_u32(v);
-    else if (sz_eq(k, kn, "loop_start") || sz_eq(k, kn, "loopstart"))
-        r->ls = sz_u32(v);
-    else if (sz_eq(k, kn, "loop_end") || sz_eq(k, kn, "loopend"))
-        r->le = sz_u32(v);
-    else if (sz_eq(k, kn, "loop_mode") || sz_eq(k, kn, "loopmode")) {
-        const uint32_t n = sz_len(v);
-        r->loop = sz_eq(v, n, "no_loop") ? SFZ_LOOP_NONE : sz_eq(v, n, "one_shot") ? SFZ_LOOP_ONESHOT
-                : sz_eq(v, n, "loop_continuous") ? SFZ_LOOP_CONT : sz_eq(v, n, "loop_sustain") ? SFZ_LOOP_SUSTAIN
-                : r->loop;
-    } else if (sz_eq(k, kn, "trigger")) {
-        const uint32_t n = sz_len(v);
-        r->trigger = sz_eq(v, n, "release") || sz_eq(v, n, "release_key") ? SFZ_TRIG_RELEASE
-                   : sz_eq(v, n, "first") ? SFZ_TRIG_FIRST : sz_eq(v, n, "legato") ? SFZ_TRIG_LEGATO : SFZ_TRIG_ATTACK;
-    } else if (sz_eq(k, kn, "seq_length"))
-        r->seq_len = sz_vel(v);
-    else if (sz_eq(k, kn, "seq_position"))
-        r->seq_pos = sz_vel(v);
-    else if (sz_eq(k, kn, "sw_last"))
-        r->sw_last = (int8_t)sfz_note(v);
-    else if (sz_eq(k, kn, "sw_default"))
-        p->sw_default = (int8_t)sfz_note(v);
-    else if (sz_eq(k, kn, "ampeg_attack"))
-        r->amp_a = sz_num(v);
-    else if (sz_eq(k, kn, "ampeg_decay"))
-        r->amp_d = sz_num(v);
-    else if (sz_eq(k, kn, "ampeg_sustain"))
-        r->amp_s = sz_num(v);
-    else if (sz_eq(k, kn, "ampeg_release"))
-        r->amp_r = sz_num(v);
-    else if (sz_eq(k, kn, "fil_type") || sz_eq(k, kn, "filtype")) {
-        const char c0 = v[0] | 32;
-        const int poles = (sz_len(v) > 4 && v[4] >= '1' && v[4] <= '6') ? v[4] - '0' : 2;
-        r->fil = c0 == 'l' ? (poles >= 4 ? SFZ_FIL_LP24 : SFZ_FIL_LP12) : c0 == 'h' ? SFZ_FIL_HP
-               : c0 == 'b' ? SFZ_FIL_BP : r->fil;
-    } else if (sz_eq(k, kn, "cutoff"))
-        r->cutoff = sz_num(v);
-    else if (sz_eq(k, kn, "resonance"))
-        r->res = sz_num(v);
-    else if (sz_eq(k, kn, "fil_keytrack"))
-        r->fil_keytrack = sz_num(v);
-    else if (sz_eq(k, kn, "fileg_attack"))
-        r->fil_a = sz_num(v);
-    else if (sz_eq(k, kn, "fileg_decay"))
-        r->fil_d = sz_num(v);
-    else if (sz_eq(k, kn, "fileg_sustain"))
-        r->fil_s = sz_num(v);
-    else if (sz_eq(k, kn, "fileg_release"))
-        r->fil_r = sz_num(v);
-    else if (sz_eq(k, kn, "fileg_depth"))
-        r->fil_depth = sz_num(v);
-    else if (sz_eq(k, kn, "pitchlfo_freq"))
-        r->plfo_hz = sz_num(v);
-    else if (sz_eq(k, kn, "pitchlfo_depth"))
-        r->plfo_depth = sz_num(v);
-    else if (sz_eq(k, kn, "pitchlfo_delay"))
-        r->plfo_delay = sz_num(v);
-    else if (sz_eq(k, kn, "amplfo_freq"))
-        r->alfo_hz = sz_num(v);
-    else if (sz_eq(k, kn, "amplfo_depth"))
-        r->alfo_depth = sz_num(v);
-    else if (sz_eq(k, kn, "fillfo_freq"))
-        r->flfo_hz = sz_num(v);
-    else if (sz_eq(k, kn, "fillfo_depth"))
-        r->flfo_depth = sz_num(v);
-    else if (sz_eq(k, kn, "pan"))
-        r->pan = sz_num(v);
-    else if (sz_eq(k, kn, "amp_veltrack"))
-        r->veltrack = sz_num(v);
-    else if (sz_eq(k, kn, "amplitude"))
-        r->amp = sz_num(v);
-    else if (sz_eq(k, kn, "amplitude_oncc1") || sz_eq(k, kn, "amplitude_cc1"))
-        r->cc1_amp = sz_num(v);
-    else if (sz_eq(k, kn, "pitch_oncc1"))
-        r->cc1_pitch = sz_num(v);
-    else if (sz_eq(k, kn, "cutoff_oncc1") || sz_eq(k, kn, "cutoff_cc1"))
-        r->cc1_cut = sz_num(v);
+    {
+#define SFO(f) ((uint8_t)__builtin_offsetof(sfz_region_t, f))
+        _Static_assert(sizeof(sfz_region_t) <= 256u, "sfz_region_t offsets fit uint8_t");
+        static const char FL_N[] =
+            "volume\0ampeg_attack\0ampeg_decay\0ampeg_sustain\0ampeg_release\0"
+            "cutoff\0resonance\0fil_keytrack\0fileg_attack\0fileg_decay\0fileg_sustain\0fileg_release\0fileg_depth\0"
+            "pitchlfo_freq\0pitchlfo_depth\0pitchlfo_delay\0amplfo_freq\0amplfo_depth\0fillfo_freq\0fillfo_depth\0"
+            "pan\0amp_veltrack\0amplitude\0amplitude_oncc1\0amplitude_cc1\0pitch_oncc1\0cutoff_oncc1\0cutoff_cc1\0";
+        static const uint8_t FL_O[] = {
+            SFO(volume), SFO(amp_a), SFO(amp_d), SFO(amp_s), SFO(amp_r),
+            SFO(cutoff), SFO(res), SFO(fil_keytrack), SFO(fil_a), SFO(fil_d), SFO(fil_s), SFO(fil_r), SFO(fil_depth),
+            SFO(plfo_hz), SFO(plfo_depth), SFO(plfo_delay), SFO(alfo_hz), SFO(alfo_depth), SFO(flfo_hz), SFO(flfo_depth),
+            SFO(pan), SFO(veltrack), SFO(amp), SFO(cc1_amp), SFO(cc1_amp), SFO(cc1_pitch), SFO(cc1_cut), SFO(cc1_cut),
+        };
+#undef SFO
+        const int fid = sz_find(k, kn, FL_N);
+        if (fid >= 0) {
+            const float fv = sz_num(v);
+            memcpy((char *)r + FL_O[fid], &fv, sizeof fv);
+            return;
+        }
+    }
+    {
+        static const char OP_N[] =
+            "sample\0lokey\0hikey\0key\0pitch_keycenter\0lovel\0hivel\0tune\0pitch\0transpose\0"
+            "offset\0loop_start\0loopstart\0loop_end\0loopend\0loop_mode\0loopmode\0trigger\0"
+            "seq_length\0seq_position\0sw_last\0sw_default\0fil_type\0filtype\0";
+        switch (sz_find(k, kn, OP_N)) {
+        case 0: {
+            char *d = p->smp[p->level >= 3 ? 1 : 0];
+            uint32_t n = sz_len(v);
+            if (n >= SFZ_SAMPLE)
+                n = SFZ_SAMPLE - 1u;
+            memcpy(d, v, n);
+            d[n] = 0;
+            break;
+        }
+        case 1: r->lokey = sz_key(v, r->lokey); break;
+        case 2: r->hikey = sz_key(v, r->hikey); break;
+        case 3: r->lokey = r->hikey = r->root = sz_key(v, r->root); break;
+        case 4: r->root = sz_key(v, r->root); break;
+        case 5: r->lovel = sz_vel(v); break;
+        case 6: r->hivel = sz_vel(v); break;
+        case 7: case 8: r->cents = (int16_t)(int)sz_num(v); break;
+        case 9: r->transpose = (int16_t)(int)sz_num(v); break;
+        case 10: r->offset = sz_u32(v); break;
+        case 11: case 12: r->ls = sz_u32(v); break;
+        case 13: case 14: r->le = sz_u32(v); break;
+        case 15: case 16: {
+            const int lm = sz_find(v, sz_len(v), "no_loop\0one_shot\0loop_continuous\0loop_sustain\0");
+            if (lm >= 0)
+                r->loop = (uint8_t)(SFZ_LOOP_NONE + lm);
+            break;
+        }
+        case 17: {
+            const int tr = sz_find(v, sz_len(v), "release\0release_key\0first\0legato\0");
+            r->trigger = tr == 0 || tr == 1 ? SFZ_TRIG_RELEASE : tr == 2 ? SFZ_TRIG_FIRST
+                       : tr == 3 ? SFZ_TRIG_LEGATO : SFZ_TRIG_ATTACK;
+            break;
+        }
+        case 18: r->seq_len = sz_vel(v); break;
+        case 19: r->seq_pos = sz_vel(v); break;
+        case 20: r->sw_last = (int8_t)sfz_note(v); break;
+        case 21: p->sw_default = (int8_t)sfz_note(v); break;
+        case 22: case 23: {
+            const char c0 = v[0] | 32;
+            const int poles = (sz_len(v) > 4 && v[4] >= '1' && v[4] <= '6') ? v[4] - '0' : 2;
+            r->fil = c0 == 'l' ? (poles >= 4 ? SFZ_FIL_LP24 : SFZ_FIL_LP12) : c0 == 'h' ? SFZ_FIL_HP
+                   : c0 == 'b' ? SFZ_FIL_BP : r->fil;
+            break;
+        }
+        default: break;
+        }
+    }
 }
 
 /* one line: headers and opcodes, in order. An opcode's value runs to the next "name=" or "<" or the line's end (a

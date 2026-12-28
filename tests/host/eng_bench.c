@@ -35,9 +35,9 @@ static void full(int k, double *ins, double *ns)
     uint64_t i0, n0, ti = 0, tn = 0;
     for (t = 0; t < NTRK; t++)
         sound_default(par[t], EG_KNIT);
-    preset_sound(par[0], &PRESETS[k]);
+    preset_sound(par[0], k);
     par[0][TP_VMODE] = VM_POLY;                  /* (a chord of four even for the mono presets) */
-    if (getenv("BENCH_MONO") && PRESETS[k].engine == EG_KNIT)
+    if (getenv("BENCH_MONO") && preset_eng(k) == EG_KNIT)
         par[0][TP_E4] = 0;                       /* (BENCH_MONO: width 0, the voice path mono) */
     synth_init(S, par);
     synth_tempo(S, 120.0f);
@@ -108,12 +108,12 @@ int main(int argc, char **argv)
         int n = 0;
         for (k = 0; k < NPRESETS; k++) {
             double fi, fn, ei, en;
-            if (PRESETS[k].engine != engines[a])
+            if (preset_eng(k) != engines[a])
                 continue;
             full(k, &fi, &fn);
             alone(&ei, &en);
             printf("%-9s %-14s %6.1f (%5.1f) %6.1f (%5.1f) %6.1f (%5.1f) %6.1f (%5.1f)\n", EG_NAME[engines[a]],
-                   PRESETS[k].name, fi, fn, early_i, early_n, eng_ei, eng_en, ei, en);
+                   preset_nm(k), fi, fn, early_i, early_n, eng_ei, eng_en, ei, en);
             sfi += fi; sfn += fn; sei += ei; sen += en;
             s1 += early_i; s2 += early_n; s3 += eng_ei; s4 += eng_en;
             n++;

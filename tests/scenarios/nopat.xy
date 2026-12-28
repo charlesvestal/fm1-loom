@@ -52,3 +52,8 @@ turn K1 1
 expect spat2.2 1
 turn K1 -1
 expect spat2.2 256
+# large type: the line under "No pattern" is in the larger small face, as on the other pages
+large 1
+wait 2500
+shot nopat-large.png
+large 0

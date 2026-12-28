@@ -13,7 +13,11 @@ through the function's address in a register (one more instruction). Which calls
 has inlined what it inlines, so the unit is optimised here first, the calls left between the two sides are found, and
 those are rewritten in the IR that is then built. The linker refuses any call that was missed.
 
-The same code, moved: every sample is the same."""
+The same code, moved: every sample is the same.
+
+Which ones: what 10,000 samples a second of both cores' program counters found while the eight test songs played on an
+FM-1 (2026-12-27), by time for the bytes. What never came up there is not here. RAM is short: look at the free SRAM of
+both builds before adding one."""
 import os
 import re
 import subprocess
@@ -22,24 +26,23 @@ from pathlib import Path
 
 SECTION = ".c1_text.dsp"
 RAM_FAR = {
-    None: ["add_glide", "add_in", "app_render", "copyf", "out_conv", "zerof", "engine_core2_state", "engine_duck_now", "engine_render", "eu_entry",
-        "fm1_cpu1_wait", "meter", "midi_due", "mst_finish", "plat_bta_job_pending", "plat_cpu2_busy",
-        "plat_cpu2_run", "plat_cpu2_wait", "plat_sysex_send", "plat_usb_ch", "render_block",
+    None: ["add_glide", "add_in", "app_render", "copyf", "out_conv", "zerof", "engine_core2_state", "engine_duck_now",
+        "engine_render", "eu_entry", "fm1_cpu1_wait", "meter", "midi_due", "mst_finish", "plat_bta_job_pending",
+        "plat_cpu2_busy", "plat_cpu2_run", "plat_cpu2_wait", "plat_sysex_send", "plat_usb_ch", "render_block",
         "ua_clear_app"],
     'dsp/bass303.c': ["run_decim"],
     'dsp/drumline.c': ["control", "drumline_render", "drumline_render_kick", "volume_lin"],
-    'dsp/efx.c': ["efx_delay_blocks", "efx_delay_len", "efx_lfo_hz", "efx_mark", "efx_need", "efx_slot_run", "efx_slot_want",
-        "in_exp2"],
-    'dsp/fx.c': ["biq_shelf", "mf_pair", "fx_delay_ask", "fx_effect", "fx_lags", "fx_memory", "fx_need", "master_filters_block", "master_group_on",
-        "master_memory", "master_need", "master_pump_db", "master_room", "mf_k", "mf_on"],
-    'dsp/synth.c': ["mod_publish", "P", "P2", "PK", "bus_prepare", "cs_cost", "eng_prep", "eng_run", "ins_alloc", "ins_tail_set", "lfo_hz", "pf",
-        "pfs", "slot_awake", "slot_ef", "slot_need", "slot_run", "slots_clear", "synth_bus_join",
-        "synth_conductor", "synth_glfo_restart", "synth_idle", "synth_kit_scratch", "synth_kit_slots",
-        "synth_load_hint", "synth_order", "synth_perf", "synth_prepare", "synth_slots_mark", "synth_split",
-        "synth_tap_trk", "synth_voice_trk", "tp_auto_hi", "v_sounding", "voice_pitch"],
+    'dsp/efx.c': ["efx_delay_blocks", "efx_lfo_hz", "efx_mark", "efx_need", "efx_slot_run", "efx_slot_want", "in_exp2"],
+    'dsp/fx.c': ["fx_delay_ask", "fx_lags", "fx_memory", "fx_need", "master_filters_block", "master_memory",
+        "master_need", "master_room", "mf_on"],
+    'dsp/synth.c': ["mod_publish", "P", "P2", "PK", "bus_prepare", "cs_cost", "eng_prep", "eng_run", "ins_alloc",
+        "ins_tail_set", "pf", "pfs", "slot_awake", "slot_ef", "slot_need", "slot_run", "slots_clear", "synth_bus_join",
+        "synth_conductor", "synth_idle", "synth_kit_scratch", "synth_kit_slots", "synth_load_hint", "synth_order",
+        "synth_perf", "synth_prepare", "synth_slots_mark", "synth_tap_trk", "synth_voice_trk", "tp_auto_hi",
+        "v_sounding", "voice_pitch", "voice_samples", "voice_render", "synth_render_on", "bus_out", "voice_chunk"],
     'seq/seq.c': ["arp_speed", "bar_len_update", "bend_tick", "brain_follow_par", "brain_follows", "brain_src", "fx_on",
-        "grp_oct", "is_perc", "is_slice", "locks_tick", "midi", "players_follow_par", "plp_index", "s_pp",
-        "seq_advance", "seq_bar_six", "seq_song_six", "seq_step_q8", "ts_halves"],
+        "grp_oct", "is_perc", "locks_tick", "players_follow_par", "s_pp", "seq_advance", "seq_song_six", "seq_step_q8",
+        "ts_halves"],
 }
 CARD_ONLY = {"cs_cost"}                    # (the SD build's: the standard one has none)
 LEVEL = {None: "-Oz", "seq/pattern.c": "-Os", "seq/seq.c": "-Os"}   # (fm1.toml unity_opt, os; the others -O2)

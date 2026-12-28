@@ -1,14 +1,21 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""LOOM-8's BPE+LZ-packed help cards and cold UI / screen-reader strings:
-the human-readable entries live here, compressed together by 128-token byte-pair encoding
-(bytes 128..255) plus non-recursive 2-byte/3-byte LZ back-references (bytes 1..31) and suffix
-sharing into build/gen/cards.h which app/pages.c includes and unpacks on demand (zero static
-RAM, direct uint16_t byte offsets, and build-feature tier guards so STD/CARD omit unused pools).
-  tools/gen_cards.py OUT.h          (run by the build: app/fm1.toml gen)"""
+"""LOOM-8's help cards, UI and screen-reader strings and tables of names, in one packed pool:
+the human-readable entries live here, packed together (textpack.py: a dictionary of pieces, each in a
+prefix code; a string that another text ends in is that text's end) into build/gen/cards.h which
+app/pages.c includes and unpacks on demand (zero static RAM, direct uint16_t places in the pool, in digits
+of 2 bits, and build-feature tier guards so STD/CARD omit unused pools).
+The tables of names (the engines, the effects, a knob's values) stay in the C beside what they
+name, as NAMES(table, count, "a", "b", ...) (app/names.h): read from app/ here, a table's texts
+one after another in the pool, its place in names_at.h beside OUT.h.
+  tools/gen_cards.py OUT.h          (run by the build after gen_presets.py: app/fm1.toml gen)"""
 import collections
+import hashlib
+import re
 import sys
 from pathlib import Path
+
+import textpack
 
 # (btn macro, pages mask expression, title, line 1, line 2 or None)
 CARDS = [
@@ -156,6 +163,12 @@ STRS_CORE = [
     ('S_AFTER', 'after '),
     ('S_AFTER_A_RESTART', 'after a restart'),
     ('S_IS_STOPPED_IN_THIS_SCENE', ' is stopped in this scene. Turn KNOB 1 to choose.'),
+    ('S_NO_FILTER', ': no filter. Choose one on Filter'),
+    ('S_TURN_ENV', ': turn env up or down to sweep'),
+    ('S_TURN_DECAY', ': turn decay down to sweep'),
+    ('S_OPENS', ': opens the filter'),
+    ('S_CLOSES', ': closes the filter'),
+    ('S_KITS', 'kits: '),
     ('S_NO_PATTERN', 'NO PATTERN'),
     ('S_NO_PATTERN_DOT', 'No pattern. '),
     ('S_ALL_SOUNDS', 'all sounds'),
@@ -941,377 +954,266 @@ STRS_OPT = [
 ]
 
 
-def train_bpe(raw_chunks):
-    """Train 128-token BPE (codes 128..255) over printable 7-bit ASCII chunks, never crossing NUL."""
-    seqs = []
-    for ch in raw_chunks:
-        for b in ch:
-            assert b == 0 or 32 <= b < 127, f"BPE text must be printable 7-bit ASCII, got {b}"
-        seqs.append(list(ch))
-    pairs = []
-    for tok in range(128, 256):
-        cnt = collections.Counter()
-        for s in seqs:
-            for i in range(len(s) - 1):
-                a, b = s[i], s[i + 1]
-                if a != 0 and b != 0:
-                    cnt[(a, b)] += 1
-        if not cnt:
-            break
-        best_p, best_n = cnt.most_common(1)[0]
-        if best_n <= 3:
-            break
-        pairs.append(best_p)
-        a, b = best_p
-        for s in seqs:
-            nb, i, L = [], 0, len(s)
-            while i < L:
-                if i + 1 < L and s[i] == a and s[i + 1] == b:
-                    nb.append(tok)
-                    i += 2
-                else:
-                    nb.append(s[i])
-                    i += 1
-            s[:] = nb
-
-    depth = {b: 0 for b in range(32, 127)}
-    depth[0] = 0
-    for idx, (a, b) in enumerate(pairs):
-        depth[128 + idx] = 1 + max(depth[a], depth[b])
-    return pairs, seqs, (max(depth.values()) if pairs else 0)
+APP = Path(__file__).resolve().parent.parent / "app"
+C_TEXT = r'"(?:[^"\\]|\\.)*"'
+STR = dict(STRS_CORE + STRS_CARD + STRS_OPT)
 
 
-def lz_encode_segment(bpe_seqs, out, is_plain, search_floor, allow_suffix=True):
-    """Append bpe_seqs into out[] using optimal-DP non-recursive LZ2 (1..29: len 3..6, dist 1..1856)
-    and LZ3 (30..31: len 4..19, dist 1..8192), plus free suffix-sharing for single-NUL strings."""
-    offs = []
-    # Map plain-suffix tuple -> start index in out (for exact suffix reuse before a NUL!)
-    suffix_map = {}
-
-    def register_suffixes(start_idx, tok_starts):
-        # Register every token-boundary suffix of the just-emitted string (ends with 0 at len(out)-1)
-        end_idx = len(out) - 1
-        # Only register pure-plain suffix tails (fast & exact): walk back from end_idx - 1 while plain
-        p = end_idx - 1
-        tail = []
-        while p >= start_idx and is_plain[p]:
-            tail.append(out[p])
-            key = tuple(reversed(tail))
-            if key not in suffix_map:
-                suffix_map[key] = p
-            p -= 1
-
-    # Seed suffix_map from any prior contiguous plain tails in out[search_floor:]
-    if allow_suffix and search_floor < len(out):
-        for i in range(search_floor, len(out)):
-            if out[i] == 0:
-                p = i - 1
-                tail = []
-                while p >= search_floor and is_plain[p]:
-                    tail.append(out[p])
-                    key = tuple(reversed(tail))
-                    if key not in suffix_map:
-                        suffix_map[key] = p
-                    p -= 1
-
-    for seq in bpe_seqs:
-        # Check exact suffix share for single-NUL strings
-        if allow_suffix and seq.count(0) == 1 and seq[-1] == 0:
-            key = tuple(seq[:-1])
-            if key and key in suffix_map:
-                offs.append(suffix_map[key])
-                continue
-        start_pos = len(out)
-        offs.append(start_pos)
-        # Split on NUL (cards have 3 NUL-terminated fields)
-        parts = []
-        cur_p = []
-        for b in seq:
-            if b == 0:
-                parts.append(cur_p)
-                cur_p = []
-            else:
-                cur_p.append(b)
-        for part in parts:
-            L = len(part)
-            if L == 0:
-                out.append(0)
-                is_plain.append(False)
-                continue
-            # Optimal DP over positions 0..L; matches reference out[search_floor:cur] ONLY
-            # (within a single string, matches can also reference earlier plain bytes of the same string?
-            # Wait: DP needs fixed match positions; referencing out[search_floor:base] is exact & still optimal!)
-            base = len(out)
-            # Precompute best match ending/starting at each i against out[search_floor:base]
-            dp = [10**9] * (L + 1)
-            choice = [None] * L
-            dp[L] = 0
-            # Build 3-byte hash index on plain positions in out[search_floor:base]
-            idx3 = collections.defaultdict(list)
-            for pos in range(search_floor, base - 2):
-                if is_plain[pos] and is_plain[pos + 1] and is_plain[pos + 2]:
-                    idx3[(out[pos], out[pos + 1], out[pos + 2])].append(pos)
-            # Note: cur offset at step i depends on emitted bytes before i, so forward DP!
-            # Forward DP with exact emitted byte count = len(out) + dp_fwd[i] is 100% exact for distance!
-            dp_f = [10**9] * (L + 1)
-            prev = [None] * (L + 1)
-            dp_f[0] = 0
-            for i in range(L):
-                if dp_f[i] >= 10**9:
-                    continue
-                cur_abs = base + dp_f[i]
-                # Option 1: literal byte
-                if dp_f[i] + 1 < dp_f[i + 1]:
-                    dp_f[i + 1] = dp_f[i] + 1
-                    prev[i + 1] = (i, "lit", part[i])
-                # Option 2: LZ2 / LZ3 match in out[search_floor:base]
-                if i + 3 <= L:
-                    cands = idx3.get((part[i], part[i + 1], part[i + 2]))
-                    if cands:
-                        # Scan newest-first so distances are smallest (favors LZ2!)
-                        best_for_len = {}
-                        for pos in reversed(cands):
-                            d = cur_abs - pos
-                            if d < 1 or d > 8192:
-                                continue
-                            ml = 3
-                            max_ml = min(19, L - i, base - pos)
-                            while ml < max_ml and is_plain[pos + ml] and out[pos + ml] == part[i + ml]:
-                                ml += 1
-                            # Consider every usable match length 3..ml
-                            for l in range(3, ml + 1):
-                                if l <= 6 and d <= 1856:
-                                    cost = 2
-                                    if l not in best_for_len or cost < best_for_len[l][0]:
-                                        best_for_len[l] = (cost, "lz2", d, l)
-                                elif l >= 4 and d <= 8192:
-                                    cost = 3
-                                    if l not in best_for_len or cost < best_for_len[l][0]:
-                                        best_for_len[l] = (cost, "lz3", d, l)
-                        for l, (cost, kind, d, _) in best_for_len.items():
-                            if dp_f[i] + cost < dp_f[i + l]:
-                                dp_f[i + l] = dp_f[i] + cost
-                                prev[i + l] = (i, kind, d, l)
-            # Reconstruct forward DP path
-            ops = []
-            k = L
-            while k > 0:
-                p = prev[k]
-                ops.append(p)
-                k = p[0]
-            ops.reverse()
-            for op in ops:
-                if op[1] == "lit":
-                    out.append(op[2])
-                    is_plain.append(True)
-                elif op[1] == "lz2":
-                    d, l = op[2], op[3]
-                    code = ((d - 1) << 2) | (l - 3)
-                    c0 = 1 + (code >> 8)
-                    c1 = code & 0xFF
-                    assert 1 <= c0 <= 29
-                    out.extend([c0, c1])
-                    is_plain.extend([False, False])
-                else:
-                    d, l = op[2], op[3]
-                    dm = d - 1
-                    c0 = 30 + (dm >> 12)
-                    c1 = dm & 0xFF
-                    c2 = ((l - 4) << 4) | ((dm >> 8) & 0x0F)
-                    assert 30 <= c0 <= 31
-                    out.extend([c0, c1, c2])
-                    is_plain.extend([False, False, False])
-            out.append(0)
-            is_plain.append(False)
-            if allow_suffix:
-                register_suffixes(base, None)
-    return offs
+# Plain texts and tables that check() says nothing of: compared or read by the character, a file's name, a debug build's,
+# or only a few bytes to gain
+PLAIN = {"C909", "NAME", "CPU_TEXT", "LOOM-8 SD", "replaces projects, presets", "loading", "no sample", "as amp",
+         "out low cut", "NO CARD", "partial backup", "instruments", "samples", "slice", "KEYS play", "pattern", "SAMPLER",
+         "Play, count-in"}
+PACKED = r"\b(?:nm_at|TXT|T)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)"                 # a packed text, in the C
+READ = re.compile(rf"(?P<a>{PACKED})\s*\[|(?:[(,=!&|?:;{{}}]|\breturn)\s*\*\s*(?P<b>{PACKED})|"
+                  rf"\b(?:str|mem)\w+\((?:[^()]*,)?\s*(?P<c>{PACKED})")                 # ... read by the character
+NOT_SHOWN = re.compile(r"^[ \t]*#[ \t]*(?:ifdef|if defined)\W*(?:PLAT_HOST|GFX_AUDIT)\b.*?^[ \t]*#[ \t]*(?:else|endif)|"
+                       r"^[ \t]*#[ \t]*(?:include|error)[^\n]*|\bNAMES(?:_H)?\([^;]*;|\b_Static_assert\b[^;]*;|"
+                       r"\bvolatile\s*\([^;]*;", re.S | re.M)
+WORDS = re.compile(r"(?=(?:[^A-Za-z]*[A-Za-z]){5})[A-Za-z][A-Za-z0-9 ,.:;()'+>?!-]*[A-Za-z0-9.?!)]")   # (five letters or more)
 
 
-def decode_c_replica(data, pairs, pos, n_nuls=1):
-    """Exact replica of C bpe_next() for strict round-trip verification."""
-    out = bytearray()
-    for _ in range(n_nuls):
-        rp, rn = 0, 0
-        stk = []
-        while True:
-            if stk:
-                c = stk.pop()
-            elif rn:
-                c = data[rp]
-                rp += 1
-                rn -= 1
-            else:
-                c = data[pos]
-                pos += 1
-                if c == 0:
-                    out.append(0)
-                    break
-                if c < 32:
-                    b1 = data[pos]
-                    pos += 1
-                    if c < 30:
-                        k = ((c - 1) << 8) | b1
-                        rn = 3 + (k & 3)
-                        d = 1 + (k >> 2)
-                        rp = pos - 2 - d
-                    else:
-                        b2 = data[pos]
-                        pos += 1
-                        rn = 4 + (b2 >> 4)
-                        d = 1 + (b1 | ((b2 & 0x0F) << 8) | ((c - 30) << 12))
-                        rp = pos - 3 - d
-                    continue
-            if c >= 128:
-                a, b = pairs[c - 128]
-                stk.append(b)
-                stk.append(a)
-            else:
-                out.append(c)
-    return bytes(out)
+def check(p, src):
+    """What the compiler does not say of texts. Stops at a packed one read by the character: the FM-1 would show garbage.
+    Warns of a new plain one that would take less flash packed. It goes by how the code looks: s[0] on a name that a
+    function was given is still for a review to find"""
+    at = lambda s, i: f"app/{p.relative_to(APP)}:{s.count(chr(10), 0, i) + 1}"
+    m = READ.search(src)
+    if m:
+        k = m.lastgroup
+        sys.exit(f"{at(src, m.start(k))}: {m[k]} is packed: read its characters through txt() or txt0() (app/names.h)")
+    if p.name in ("host.c", "bench.c", "web.c"):
+        return
+    src = NOT_SHOWN.sub(lambda m: "\n" * m[0].count("\n"), src)
+    for m in re.finditer(rf"\bchar\s*\*\s*const\s+(\w+)\s*\[[^=;]*=\s*{{\s*{C_TEXT}[^;]*|{C_TEXT}", src):
+        t = m[1] or m[0][1:-1]
+        if t not in PLAIN and (m[1] or WORDS.fullmatch(t)):
+            use = (f"NAMES({t}, ...)" if m[1] else
+                   f"T({t.replace(' ', '_')})" if re.fullmatch("[A-Za-z0-9 ]+", t) else "an S_ text")
+            print(f'warning: {at(src, m.start())}: "{t}" is plain: {use} takes less flash '
+                  "(or add it to PLAIN, gen_cards.py)", flush=True)
 
 
-def header():
-    card_chunks = [
-        (title + "\0" + l1 + "\0" + (l2 or "") + "\0").encode("ascii")
-        for _, _, title, l1, l2 in CARDS
-    ]
+def names_tables(gen):
+    """every NAMES(table, count, "a", "b", ...), NM(id) and T(id) of app/'s C files and of the generated samples.h,
+    presets.h and kits.h: {table: its texts}, {id: its text}, and how often the code says each T(id) and S_... string"""
+    tables, names, uses = {}, {"NONE": "-", "BLANK": ""}, collections.Counter()
+    files = sorted(p for d in ("", "dsp", "seq") for p in (APP / d).glob("*.[ch]") if p.name != "names.h")
+    for p in files + [gen / "samples.h", gen / "presets.h", gen / "kits.h"]:
+        if not p.exists():
+            continue
+        src = re.sub(rf"({C_TEXT})|/\*.*?\*/|//[^\n]*", lambda m: m[1] or " " + "\n" * m[0].count("\n"),
+                     p.read_text(), flags=re.S)
+        if p in files:
+            check(p, src)
+        for m in re.finditer(r"\bNAMES(?:_H)?\((\w+),[^,\"]*,", src):
+            t = re.compile(rf"(?:\s|,|{C_TEXT})*\)").match(src, m.end())
+            assert t, f"{p.name}: {m[1]} has more than plain texts"
+            texts = [x[1:-1] for x in re.findall(C_TEXT, t[0])]
+            assert texts and not any("\\" in x for x in texts), f"{p.name}: {m[1]}'s texts"
+            assert m[1] not in tables, f"{p.name}: two tables named {m[1]}"
+            tables[m[1]] = texts
+        names.update((x, re.sub("_pc$", " %", x).replace("_", " ")) for x in re.findall(r"\b(?:NM|T)\((\w+)\)", src))
+        if p.name != "host.c":
+            uses.update(names[x] for x in re.findall(r"\bT\((\w+)\)", src))
+            uses.update(STR.get(x) for x in re.findall(r"\bS_\w+", src))
+    return tables, names, uses
 
-    # Deduplicate strings into 3 tiers: Tier 0 (CORE), Tier 1 (CARD-only), Tier 2 (OPT/HOST-only)
-    tier_uniq = [[], [], []]
-    seen = {}  # s -> (tier, idx_in_tier)
+
+# The pool's letters are lowercase, so "Project", "PROJECT" and "project" are one word to it (stored as the capitals'
+# codes, 65..90; '|' and '~' 32 less too). Before a letter: CAP, a capital; WORD, capitals up to the next character that
+# is no letter. A text all in capitals has neither: it is stored as the same text in lowercase, and the place given for it
+# is BPE_UP further, past the pool's end. So "LOW CUT" and "low cut" are one text, and which of them is in the reference.
+CAP, WORD = 95, 96
+
+
+def all_caps(s):
+    return s == s.upper() and s != s.lower()
+
+
+def cased(s, caps=False):
+    """the text s as the pool has it (caps: read in capitals, its place BPE_UP further), with its 0"""
+    # (what the pool's codes or the fonts, gen_font.py MARKS, lack: but for a hint's '|', which is not drawn)
+    assert all(32 <= ord(c) < 127 and c not in '"$&*=@[\\]_`{}' for c in s), f"not a character of the pool's: {s!r}"
+    out = []
+    for m in re.finditer(r"[A-Z]+(?![A-Za-z])|.", s):
+        run = m[0]
+        if caps or not run.isupper():
+            out += [ord(c) - 32 if c.islower() or c in "|~" else ord(c) for c in run]
+            if run == "^":
+                out.insert(-1, CAP)
+        else:
+            out += [CAP if len(run) == 1 else WORD, *run.encode()]
+    return bytes(out + [0])
+
+
+def uncased(b, caps):
+    """a text as the pool has it back to what it says, as bpe_next does"""
+    out, up = "", 4 * caps
+    for c in b[:-1]:
+        if c >= CAP:
+            up |= c - CAP + 1
+            continue
+        letter = 65 <= c <= 90
+        out += chr(c | 32 if c >= 65 and not up & (7 if letter else 1) else c)
+        up &= 6 if letter else 4
+    return out
+
+
+OFTEN = 40                              # how many strings go first in the pool
+
+
+def header(tables, names, uses):
+    """cards.h (the pool and what is in it) and names_at.h (the tables' places)"""
+    card_texts = [[title, l1, l2 or ""] for _, _, title, l1, l2 in CARDS]
+
+    # The strings, each once, in 3 tiers: Tier 0 (CORE), Tier 1 (CARD-only), Tier 2 (OPT/HOST-only)
+    tiers = [{}, {}, {}]
 
     def intern(s, tier):
-        if s in seen and not (tier == 2 and seen[s][0] == 1):
-            return seen[s]
-        ref = (tier, len(tier_uniq[tier]))
-        if s not in seen:
-            seen[s] = ref
-        tier_uniq[tier].append(s)
-        return ref
+        for t in (0, tier):
+            if s in tiers[t]:
+                return t, s
+        tiers[tier][s] = 1
+        return tier, s
 
     act_refs = [intern(s, 0) for s in ACTIONS]
     act_proj_extra = [intern(f"PROJ {n}", 1) for n in range(4, 17)]
     proj_split = ACTIONS.index("PROJ 3") + 1
     abt_refs = [intern(s, 0) for s in ABOUT]
     core_refs = [(sym, intern(s, 0)) for sym, s in STRS_CORE]
+    name_refs = [(x, intern(s, 0)) for x, s in names.items()]
     card_refs = [(sym, intern(s, 1)) for sym, s in STRS_CARD]
     opt_refs = [(sym, intern(s, 2)) for sym, s in STRS_OPT]
     act_drv_ref = intern(ACTION_USB_DRIVE, 2)
 
-    # Sort single strings longest-first within each tier to maximize suffix sharing & LZ match quality!
-    order = []
-    inv_map = [{}, {}, {}]
-    for t in range(3):
-        idxs = sorted(range(len(tier_uniq[t])), key=lambda k: (-len(tier_uniq[t][k]), tier_uniq[t][k]))
-        order.append(idxs)
-        for new_i, old_i in enumerate(idxs):
-            inv_map[t][old_i] = new_i
+    # The pool's parts in order (Tier 1's from T1 on, Tier 2's from T2): each entry's texts (a card, a table, a string)
+    # and whether read in capitals
+    T1, T2, STRINGS = 5, 7, (1, 4, 5, 6, 7)
+    runs = [(tuple(ts), all_caps("".join(ts)), 0) for ts in tables.values()]
+    ones = [((s,), all_caps(s), t) for t in range(3) for s in tiers[t]]
+    parts = [[(e, False, 0) for e in card_texts], [e for e in ones if e[1:] == (False, 0)], [e for e in runs if not e[1]],
+             [e for e in runs if e[1]], [e for e in ones if e[1:] == (True, 0)],
+             [e for e in ones if e[1:] == (True, 1)], [e for e in ones if e[1:] == (False, 1)], [e for e in ones if e[2] == 2]]
+    texts = {(p, i, j): (cased(s, e[1]), e[1]) for p, es in enumerate(parts) for i, e in enumerate(es) for j, s in enumerate(e[0])}
 
-    t0_chunks = [(tier_uniq[0][k] + "\0").encode("ascii") for k in order[0]]
-    t1_chunks = [(tier_uniq[1][k] + "\0").encode("ascii") for k in order[1]]
-    t2_chunks = [(tier_uniq[2][k] + "\0").encode("ascii") for k in order[2]]
+    # A string that another text ends in, from its start or past a space, is that text's end: one of its own tier's or of
+    # Tier 0's (a build with Tier 2 can be one without Tier 1). The longest first
+    def tier(x):
+        return (x[0] >= T1) + (x[0] >= T2)
 
-    all_raw = card_chunks + t0_chunks + t1_chunks + t2_chunks
-    pairs, all_bpe, max_depth = train_bpe(all_raw)
+    ends, cuts, same = ({}, {}, {}), collections.defaultdict(set), {}
+    # The strings the code says most are first: the CPU loads a place up to 255 in 2 bytes, any other in 4. What is read
+    # in capitals too (raised) is last of the strings: BPE_UP past a low place is still in the pool
+    often = {x: uses[parts[1][x[1]][0][0]] - 1 for x in texts if x[0] == 1}
+    often = sorted((x for x, n in often.items() if n > 0), key=lambda x: (-often[x] / len(texts[x][0]), x))[:OFTEN]
+    raised = {x for x in texts if texts[x][1]}
+    for x in sorted(texts, key=lambda x: (tier(x), x[0] in STRINGS, -len(texts[x][0]), x)):
+        t, caps = texts[x]
+        to = x[0] in STRINGS and x not in often and (ends[0].get((t, caps)) or ends[tier(x)].get((t, caps)))
+        if to:
+            same[x] = to
+            if caps:
+                raised.add(to[0])
+            cuts[to[0]].add(to[1])
+            continue
+        for i in range(len(t) - 1):
+            if not i or not textpack.past(t[i - 1:i]):
+                for c in (False, True)[:1 + (x[0] > 0 and x not in often)]:
+                    ends[tier(x)].setdefault((t[i:], c), (x, i))
+    order = often + sorted(set(texts) - {*often, *same}, key=lambda x: (x[0], x[0] == 1 and x in raised, x))
+    split = [(x, i, texts[x][0][i:n]) for x in order
+             for at in [sorted({0} | cuts[x])] for i, n in zip(at, [*at[1:], None])]
+    pack = textpack.Pack([t for _, _, t in split])
 
-    nc = len(card_chunks)
-    n0 = len(t0_chunks)
-    n1 = len(t1_chunks)
-    card_bpe = all_bpe[:nc]
-    t0_bpe = all_bpe[nc:nc + n0]
-    t1_bpe = all_bpe[nc + n0:nc + n0 + n1]
-    t2_bpe = all_bpe[nc + n0 + n1:]
+    # Each tier's digits (four to a byte) and where each text is: Tier 2's from its own start on
+    out, place = [[0], [], []], {}                    # (place 0 is NULL's)
+    for (x, i, _), d in zip(split, pack.digits):
+        t = tier(x)
+        while x[0] == T1 and len(out[0]) % 4:         # (Tier 0's last byte whole before Tier 1 starts)
+            out[0].append(0)
+        place[x, i] = len(out[t]) + (len(out[0]) if t == 1 else 0)
+        out[t] += d
+    blob = []
+    for d in (*out, pack.own):
+        d += [0] * (-len(d) % 4)
+        blob.append(bytes(d[i] << 6 | d[i + 1] << 4 | d[i + 2] << 2 | d[i + 3] for i in range(0, len(d), 4)))
+    n0, n1, n2 = map(len, out)
+    end = n0 + n1 + n2
+    assert end + len(pack.own) < 0xFF00, "the pool is past what 16 bits can say"
+    UP = 0xFF00 - end                                 # (up to names.h NAMES_RAM0)
 
-    # Encode Tier 0 (CARDS + CORE): LZ within Tier 0
-    out01, plain01 = [], []
-    card_offs = lz_encode_segment(card_bpe, out01, plain01, 0, allow_suffix=False)
-    t0_offs_ord = lz_encode_segment(t0_bpe, out01, plain01, 0, allow_suffix=True)
-    t0_size = len(out01)
+    def at(x):                                        # a text's place, and whether from Tier 2's start
+        caps = texts[x][1]
+        x, i = same.get(x, (x, 0))
+        n, two = place[x, i], tier(x) == 2
+        assert not caps or n + n0 * two + UP >= end, "too many texts for a second place each"
+        return n + UP * caps, two
 
-    # Encode Tier 1 (CARD-only): LZ across Tier 0 + Tier 1
-    t1_offs_ord = lz_encode_segment(t1_bpe, out01, plain01, 0, allow_suffix=True)
-    out0 = out01[:t0_size]
-    out1 = out01[t0_size:]
-    t1_size = len(out1)
+    # Every text read back as bpe_next does, in each build's pool
+    for has1, has2 in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        data = blob[0] + blob[1] * has1 + blob[2] * has2 + blob[3]
+        for p, es in enumerate(parts):
+            if (T1 <= p < T2 and not has1) or (p >= T2 and not has2):
+                continue
+            for i, e in enumerate(es):
+                n, two = at((p, i, 0))
+                n += (n0 + n1 * has1) * two
+                for s in e[0]:
+                    up = n >= end
+                    b, n = pack.read(data, n - UP * up, 4 * len(data) - len(pack.own))
+                    assert uncased(b, up) == s, f"{s!r} reads back as {b!r}"
+                    n += UP * up
 
-    # Encode Tier 2 (OPT/HOST-only): self-contained LZ within Tier 2 (independent of whether Tier 1 is compiled in!)
-    out2, plain2 = [], []
-    t2_offs_ord = lz_encode_segment(t2_bpe, out2, plain2, 0, allow_suffix=True)
-    t2_size = len(out2)
-
-    assert t0_size + t1_size + t2_size < 65534, "BPE_TEXT exceeds uint16_t offset limit"
-
-    # Strict round-trip verification across ALL build configurations (STD, CARD, T0+T2, ALL)!
-    for cfg_name, blob, has1, has2 in [
-        ("STD", out0, False, False),
-        ("CARD", out0 + out1, True, False),
-        ("T0+T2", out0 + out2, False, True),
-        ("ALL", out0 + out1 + out2, True, True),
-    ]:
-        for ch, off in zip(card_chunks, card_offs):
-            dec = decode_c_replica(blob, pairs, off, 3)
-            assert dec == ch, f"{cfg_name} card mismatch: {dec!r} != {ch!r}"
-        for ch, off in zip(t0_chunks, t0_offs_ord):
-            dec = decode_c_replica(blob, pairs, off, 1)
-            assert dec == ch, f"{cfg_name} t0 mismatch: {dec!r} != {ch!r}"
-        if has1:
-            for ch, off in zip(t1_chunks, t1_offs_ord):
-                dec = decode_c_replica(blob, pairs, off, 1)
-                assert dec == ch, f"{cfg_name} t1 mismatch: {dec!r} != {ch!r}"
-        if has2:
-            t2_base = t0_size + (t1_size if has1 else 0)
-            for ch, rel in zip(t2_chunks, t2_offs_ord):
-                dec = decode_c_replica(blob, pairs, t2_base + rel, 1)
-                assert dec == ch, f"{cfg_name} t2 mismatch: {dec!r} != {ch!r}"
+    where = {(e[2], e[0][0]): (p, i, 0) for p, es in enumerate(parts) if p in STRINGS for i, e in enumerate(es)}
 
     def ref_expr(ref):
-        t, old_i = ref
-        new_i = inv_map[t][old_i]
-        if t == 0:
-            return f"{t0_offs_ord[new_i]}u"
-        if t == 1:
-            return f"{t1_offs_ord[new_i]}u"
-        return f"(BPE_T2_BASE + {t2_offs_ord[new_i]}u)"
+        n, two = at(where[ref])
+        assert n or two, f"{ref[1]!r} at place 0"      # (that is NULL: names.h TXT_AT)
+        return f"(BPE_T2_BASE + {n}u)" if two else f"{n}u"
 
-    max_card_raw = max(len(ch) for ch in card_chunks)
-    max_str_raw = max((len(s) for t in range(3) for s in tier_uniq[t]), default=1)
+    max_card_raw = max(sum(len(s) + 1 for s in e) for e in card_texts)
     lines = [
         "/* SPDX-License-Identifier: MPL-2.0 */",
-        "/* generated by tools/gen_cards.py: unified BPE+LZ help cards & cold UI/speech strings */",
+        "/* generated by tools/gen_cards.py: the help cards, UI and speech strings and names, packed (tools/textpack.py) */",
         "#ifndef LOOM_BPE_H",
         "#define LOOM_BPE_H",
         f"#define CARD_BUF_MAX {max_card_raw + 1}",
-        f"#define BPE_STR_MAX {max_str_raw}",
-        f"#define BPE_STK_MAX {max_depth + 4}",
+        f"#define BPE_STK_MAX {pack.stack}",
+        f"#define BPE_CAP {CAP}u   /* the next letter a capital; {WORD}: the letters up to the next other character */",
+        f"#define BPE_END {end}u   /* a place from here on: the text BPE_UP before it, in capitals */",
+        f"#define BPE_UP {UP}u",
         "#if LOOM_CARD || FM1B_SD",
-        f"#define BPE_T2_BASE {t0_size + t1_size}u",
+        f"#define BPE_T2_BASE {n0 + n1}u",
         "#else",
-        f"#define BPE_T2_BASE {t0_size}u",
+        f"#define BPE_T2_BASE {n0}u",
         "#endif",
-        f"static const uint8_t BPE_PAIR[{len(pairs)}][2] = {{",
-    ]
-    for i in range(0, len(pairs), 8):
-        row = ", ".join(f"{{{a}, {b}}}" for a, b in pairs[i:i + 8])
-        lines.append(f"    {row},")
-    lines += [
+        "/* how many pieces have a code of 1, 2 ... digits: at a start or past a space; past a letter or a digit; past a",
+        " * longer piece that ends in one */",
+        f"static const uint16_t BPE_COUNT[3][{max(map(len, pack.count))}] = {{",
+        *("    {" + ", ".join(map(str, c)) + "}," for c in pack.count),
         "};",
-        "static const uint8_t BPE_TEXT[] = {",
     ]
-    for i in range(0, len(out0), 24):
-        lines.append("    " + ", ".join(str(b) for b in out0[i:i + 24]) + ",")
-    if out1:
-        lines.append("#if LOOM_CARD || FM1B_SD")
-        for i in range(0, len(out1), 24):
-            lines.append("    " + ", ".join(str(b) for b in out1[i:i + 24]) + ",")
-        lines.append("#endif")
-    if out2:
-        lines.append("#if FM1B_USB_HOST || FM1B_USB_DRIVE || LOOM_DIAG || defined(PLAT_HOST)")
-        for i in range(0, len(out2), 24):
-            lines.append("    " + ", ".join(str(b) for b in out2[i:i + 24]) + ",")
-        lines.append("#endif")
+
+    def rows(data):
+        return ["    " + ", ".join(map(str, data[i:i + 24])) + "," for i in range(0, len(data), 24)]
+
     lines += [
+        f"/* the {pack.pieces} pieces by the digits of their first code: where each length's are written, and its runs below */",
+        f"static const uint16_t BPE_PLACE[] = {{{', '.join(str(g[1]) for g in pack.groups)}}};",
+        f"static const uint8_t BPE_RUNS[] = {{{', '.join(str(g[2]) for g in pack.groups)}}};",
+        "/* a length's runs: how many characters, those; how many digits the shortest longer piece is written in, how many are",
+        " * in as many, in one more ... */",
+        "static const uint8_t BPE_RUN[] = {", *rows(pack.runs), "};",
+        "/* the pieces in the second code's order, then the third's: numbers of 10 bits */",
+        f"#define BPE_THIRD {sum(pack.count[1])}u",
+        "static const uint8_t BPE_NUM[] = {", *rows(pack.packed_numbers()), "};",
+        "static const uint8_t BPE_TEXT[] = {", *rows(blob[0]),
+              "#if LOOM_CARD || FM1B_SD", *rows(blob[1]), "#endif",
+              "#if FM1B_USB_HOST || FM1B_USB_DRIVE || LOOM_DIAG || defined(PLAT_HOST)", *rows(blob[2]), "#endif",
+              *rows(blob[3]), "    0, 0,   /* (bpe_next reads three bytes at a time) */",
         "};",
+        f"#define BPE_OWN (sizeof BPE_TEXT * 4u - {len(pack.own) + 8}u)   /* where the pieces are: past the texts */",
         "static const uint16_t ACTION_NAME_OFF[] = {",
     ]
     for i in range(0, proj_split, 16):
@@ -1336,37 +1238,53 @@ def header():
         "};",
     ]
     for sym, r in core_refs:
-        lines.append(f"#define {sym} {ref_expr(r)}")
+        lines.append(f"#define {sym} ((int16_t)({ref_expr(r)}))")
     if card_refs:
         lines.append("#if LOOM_CARD || FM1B_SD")
         for sym, r in card_refs:
-            lines.append(f"#define {sym} {ref_expr(r)}")
+            lines.append(f"#define {sym} ((int16_t)({ref_expr(r)}))")
         lines.append("#endif")
     if opt_refs:
         lines.append("#if FM1B_USB_HOST || FM1B_USB_DRIVE || LOOM_DIAG || defined(PLAT_HOST)")
         for sym, r in opt_refs:
-            lines.append(f"#define {sym} {ref_expr(r)}")
+            lines.append(f"#define {sym} ((int16_t)({ref_expr(r)}))")
         lines.append("#endif")
+    card_masks = list(dict.fromkeys(pages for _, pages, _, _, _ in CARDS))
     lines += [
         "#endif /* LOOM_BPE_H */",
         "#ifdef LOOM_CARDS_TABLE",
-        "static const struct { uint64_t pages; uint16_t off; uint8_t btn; } CARD[] = {",
+        "static const uint64_t CARD_MASK[] = {" + ", ".join(card_masks) + "};",
+        "static const struct { uint16_t off; uint8_t btn, mask; } CARD[] = {",
     ]
-    for (btn, pages, title, _, _), off in zip(CARDS, card_offs):
-        lines.append(f"    {{{pages}, {off}u, {btn}}}, /* {title} */")
+    for i, (btn, pages, title, _, _) in enumerate(CARDS):
+        lines.append(f"    {{{at((0, i, 0))[0]}u, {btn}, {card_masks.index(pages)}u}}, /* {title} */")
     lines += [
         "};",
         "#endif /* LOOM_CARDS_TABLE */",
     ]
-    return "\n".join(lines) + "\n"
+    run_at = {parts[p][i][0]: at((p, i, 0))[0] for p in (2, 3) for i in range(len(parts[p]))}
+    assert 0 not in run_at.values()
+    names_at = [
+        "/* SPDX-License-Identifier: MPL-2.0 */",
+        "/* generated by tools/gen_cards.py: where each table of names and each name (app/names.h NAMES, NM) starts in the pool */",
+        f"#define TXT_MAX {max(len(s) for ts in [*tables.values(), *tiers] for s in ts) + 1}   /* the longest's bytes, its 0 too */",
+    ]
+    for name, ts in tables.items():
+        names_at += [f"#define {name} ((names_t){run_at[tuple(ts)]}u)", f"#define {name}_COUNT {len(ts)}"]
+    names_at += [f"#define NM_{x} ((name_t){ref_expr(r)})" for x, r in name_refs]
+    return "\n".join(lines) + "\n", "\n".join(names_at) + "\n"
 
 
 def main(out):
     p = Path(out)
-    text = header()
-    if not p.exists() or p.read_text() != text:
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    files, texts = (p, p.parent / "names_at.h"), names_tables(p.parent)
+    of = hashlib.sha1(repr(texts).encode() + b"".join(Path(x).read_bytes() for x in (__file__, textpack.__file__)))
+    last = f"/* packed from {of.hexdigest()} */\n"        # (the same texts: packed already, a few seconds saved)
+    if all(f.exists() and f.read_text().endswith(last) for f in files):
+        return
+    for f, text in zip(files, header(*texts)):
+        f.write_text(text + last)
 
 
 if __name__ == "__main__":

@@ -9,12 +9,13 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include "../names.h"
 
 /* ---- the catalog: numbers fixed, a new effect only ever appended ---- */
 enum { EF_OFF, EF_DRIVE, EF_RAT, EF_FOLD, EF_CRUSH, EF_RING, EF_TILT, EF_TAPE, EF_SAMPLER, EF_LOFI, EF_TREMOLO,
        EF_PHASER, EF_UNIVIBE, EF_CHORUS, EF_JUNO, EF_AUTOWAH, EF_DELAY, EF_RUMBLE, EF_REVERB, EF_GATE, NEF };
 enum { EFG_NONE, EFG_DIRT, EFG_COLOR, EFG_MOVE, EFG_SPACE, NEFG };   /* the groups (PRESETS steps through them) */
-extern const char *const EFG_NAME[NEFG];
+NAMES_EXT(EFG_NAME, NEFG);
 /* how a knob's value reads: 00..99, a percentage, bipolar (64 = 0), the LFO's rate (synced divisions, then Hz), one of
  * a list (efx_list_name), the delay's time (a division of the tempo), a ratio (ring's) */
 enum { EK_NN, EK_PCT, EK_BIP, EK_SYNC, EK_LIST, EK_DIV, EK_RATIO };
@@ -24,7 +25,6 @@ enum { EK_NN, EK_PCT, EK_BIP, EK_SYNC, EK_LIST, EK_DIV, EK_RATIO };
                                                 * the wet alone, its memory's clear passes the dry so, it starts again at
                                                 * its mix: no swell), till it runs again (efx_slot_run) */
 typedef struct {
-    const char *name;
     uint8_t group;                           /* EFG_* */
     uint8_t voice;                           /* 1: on a synth track it runs on each voice (ring: the note's pitch; tape:
                                               * its wow bends the voices) */
@@ -34,6 +34,7 @@ typedef struct {
     uint8_t xdef[4];                         /* the extras' */
 } efx_info_t;
 extern const efx_info_t EFX[NEF];
+NAMES_EXT(EF_N, NEF);                       /* their names */
 extern const uint8_t EFX_ORDER[NEF];         /* the effects as the list shows them and PRESETS turns through them, their groups
                                               * together (their numbers are what is saved, a new one's always the last) */
 const char *efx_knob_name(int ef, int k);    /* k 0..2 a knob ("-": none), 3..6 an extra (0: none) */
@@ -137,7 +138,7 @@ static const uint8_t RV_ORDER[NRV] = {RV_LUSH_S, RV_ROOM, RV_STUDIO_S, RV_STUDIO
 static inline int rv_lush(int mode) { return mode == RV_LUSH || mode == RV_SHIMMER || mode == RV_LUSH_S; }   /* (shimmer
                                                                                 * and lush S are lush's) */
 #define NSPU RV_ECHO_ONE                           /* the SPU modes: RV_ROOM .. RV_ECHO_ONE */
-extern const char *const RV_NAME[NRV];         /* "plate", "room", "studio S", ... */
+NAMES_EXT(RV_NAME, NRV);                       /* "plate", "room", "studio S", ... */
 #define FX_DLY_LEN 22400              /* the delay's longest lines: int16 samples a side, at half rate (22.05 kHz): 1.01 s
                                        * plus a 128-sample margin (the second core's lag, 256 frames at most): 1/4D to 89 BPM,
                                        * 1/4 to 60 (2026-11-27; was 0.5 s). A delay takes what its time needs of the pool
@@ -295,7 +296,8 @@ void efx_insert(int ef, efx_ins_t *st, float *ph, int16_t *mem, int nb, const fl
  * of every rate's 16 steps */
 #define EFX_SONG 384
 extern volatile float efx_song;
-extern const char *const EFX_GATE_N[EFX_NGATE];
+NAMES_EXT(EFX_GATE_N, EFX_NGATE);
+NAMES_EXT(JUNO_N, 3);                        /* the chorus buttons: I, II, both */
 void efx_gate_levels(int pat, int vary, uint8_t lv[16]);
 /* the dirt and the color (efx_char_stage: drive, fold, crush, ring, tilt, tape, sampler), against the rest (efx_insert) */
 static inline int efx_is_char(int ef) { return ef == EF_DRIVE || (ef >= EF_FOLD && ef <= EF_SAMPLER); }

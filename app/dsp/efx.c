@@ -20,57 +20,60 @@ static __attribute__((noinline)) float ch_exp(float x);
 __attribute__((noinline)) float efx_sin(float ph);
 
 /* ------------------------------------------------------------ the catalog --- */
-const char *const EFG_NAME[NEFG] = {"", "dirt", "color", "movement", "space"};
+NAMES(EFG_NAME, NEFG, "", "dirt", "color", "movement", "space");
 /* the knobs' names, by number (efx_info_t word) */
 enum { W_NONE, W_AMOUNT, W_TONE, W_DISTORT, W_FILTER, W_LEVEL, W_BIAS, W_WHICH, W_DEPTH, W_RATIO, W_PIVOT, W_TILT, W_RATE,
        W_BITS, W_SMOOTH, W_WIDTH, W_PAN, W_FREQ, W_FEEDBACK, W_VIBRATO, W_MODE, W_SENSE, W_RESO, W_DECAY, W_TIME,
        W_REPEATS, W_FINE, W_WOBBLE, W_SMEAR, W_SIZE, W_DAMP, W_TYPE, W_PATTERN, W_LENGTH, W_VARY, W_SWING, W_STYLE, W_SYNC, NW };
-static const char *const WORD[NW] = {"-", "amount", "tone", "distort", "filter", "level", "bias", "bits/rate", "depth", "ratio",
-                                     "pivot", "tilt", "rate", "bits", "smooth", "width", "pan", "freq", "feedback",
-                                     "vibrato", "mode", "sense", "reso", "decay", "time", "repeats", "fine", "wobble",
-                                     "smear", "size", "damp", "type", "pattern", "length", "vary", "swing", "style", "sync"};
+NAMES(EFX_WORD, NW, "-", "amount", "tone", "distort", "filter", "level", "bias", "bits/rate", "depth", "ratio",
+                    "pivot", "tilt", "rate", "bits", "smooth", "width", "pan", "freq", "feedback",
+                    "vibrato", "mode", "sense", "reso", "decay", "time", "repeats", "fine", "wobble",
+                    "smear", "size", "damp", "type", "pattern", "length", "vary", "swing", "style", "sync");
 #define KN(a, b, c) {W_##a, W_##b, W_##c
 #define XS(a, b, c, d) W_##a, W_##b, W_##c, W_##d}
+NAMES(EF_N, NEF, "off", "drive", "rat", "fold", "crush", "ring", "tilt", "tape", "sampler", "lofi",
+                 "tremolo", "phaser", "univibe", "chorus", "juno", "autowah", "delay", "rumble",
+                 "reverb", "gate");
 const efx_info_t EFX[NEF] = {
-    {"off", EFG_NONE, 0, KN(NONE, NONE, NONE), XS(NONE, NONE, NONE, NONE), {0, 0, 0}, {EK_NN, EK_NN, EK_NN}, {0, 0, 0, 0}},
-    {"drive", EFG_DIRT, 0, KN(AMOUNT, TONE, NONE), XS(NONE, NONE, NONE, NONE), {64, 64, 0}, {EK_PCT, EK_BIP, EK_NN},
+    {EFG_NONE, 0, KN(NONE, NONE, NONE), XS(NONE, NONE, NONE, NONE), {0, 0, 0}, {EK_NN, EK_NN, EK_NN}, {0, 0, 0, 0}},
+    {EFG_DIRT, 0, KN(AMOUNT, TONE, NONE), XS(NONE, NONE, NONE, NONE), {64, 64, 0}, {EK_PCT, EK_BIP, EK_NN},
      {0, 0, 0, 0}},
-    {"rat", EFG_DIRT, 0, KN(DISTORT, FILTER, LEVEL), XS(NONE, NONE, NONE, NONE), {70, 50, 80}, {EK_NN, EK_NN, EK_NN},
+    {EFG_DIRT, 0, KN(DISTORT, FILTER, LEVEL), XS(NONE, NONE, NONE, NONE), {70, 50, 80}, {EK_NN, EK_NN, EK_NN},
      {0, 0, 0, 0}},
-    {"fold", EFG_DIRT, 0, KN(AMOUNT, BIAS, NONE), XS(NONE, NONE, NONE, NONE), {64, 64, 0}, {EK_PCT, EK_BIP, EK_NN},
+    {EFG_DIRT, 0, KN(AMOUNT, BIAS, NONE), XS(NONE, NONE, NONE, NONE), {64, 64, 0}, {EK_PCT, EK_BIP, EK_NN},
      {0, 0, 0, 0}},
-    {"crush", EFG_DIRT, 0, KN(AMOUNT, WHICH, NONE), XS(NONE, NONE, NONE, NONE), {64, 64, 0}, {EK_PCT, EK_BIP, EK_NN},
+    {EFG_DIRT, 0, KN(AMOUNT, WHICH, NONE), XS(NONE, NONE, NONE, NONE), {64, 64, 0}, {EK_PCT, EK_BIP, EK_NN},
      {0, 0, 0, 0}},
-    {"ring", EFG_DIRT, 1, KN(DEPTH, RATIO, NONE), XS(NONE, NONE, NONE, NONE), {64, 64, 0}, {EK_PCT, EK_RATIO, EK_NN},
+    {EFG_DIRT, 1, KN(DEPTH, RATIO, NONE), XS(NONE, NONE, NONE, NONE), {64, 64, 0}, {EK_PCT, EK_RATIO, EK_NN},
      {0, 0, 0, 0}},
-    {"tilt", EFG_COLOR, 0, KN(PIVOT, TILT, NONE), XS(NONE, NONE, NONE, NONE), {64, 64, 0}, {EK_NN, EK_BIP, EK_NN},
+    {EFG_COLOR, 0, KN(PIVOT, TILT, NONE), XS(NONE, NONE, NONE, NONE), {64, 64, 0}, {EK_NN, EK_BIP, EK_NN},
      {0, 0, 0, 0}},
-    {"tape", EFG_COLOR, 1, KN(AMOUNT, TONE, NONE), XS(NONE, NONE, NONE, NONE), {64, 64, 0}, {EK_PCT, EK_NN, EK_NN},
+    {EFG_COLOR, 1, KN(AMOUNT, TONE, NONE), XS(NONE, NONE, NONE, NONE), {64, 64, 0}, {EK_PCT, EK_NN, EK_NN},
      {0, 0, 0, 0}},
-    {"sampler", EFG_COLOR, 0, KN(AMOUNT, TONE, NONE), XS(NONE, NONE, NONE, NONE), {64, 64, 0}, {EK_PCT, EK_NN, EK_NN},
+    {EFG_COLOR, 0, KN(AMOUNT, TONE, NONE), XS(NONE, NONE, NONE, NONE), {64, 64, 0}, {EK_PCT, EK_NN, EK_NN},
      {0, 0, 0, 0}},
-    {"lofi", EFG_COLOR, 0, KN(RATE, BITS, SMOOTH), XS(WIDTH, NONE, NONE, NONE), {80, 80, 64}, {EK_NN, EK_NN, EK_PCT},
+    {EFG_COLOR, 0, KN(RATE, BITS, SMOOTH), XS(WIDTH, NONE, NONE, NONE), {80, 80, 64}, {EK_NN, EK_NN, EK_PCT},
      {40, 0, 0, 0}},                         /* (its width reads its output back from a short line) */
-    {"tremolo", EFG_MOVE, 0, KN(RATE, DEPTH, PAN), XS(NONE, NONE, NONE, NONE), {4, 80, 0}, {EK_SYNC, EK_PCT, EK_PCT},
+    {EFG_MOVE, 0, KN(RATE, DEPTH, PAN), XS(NONE, NONE, NONE, NONE), {4, 80, 0}, {EK_SYNC, EK_PCT, EK_PCT},
      {0, 0, 0, 0}},
-    {"phaser", EFG_MOVE, 0, KN(FREQ, DEPTH, RATE), XS(FEEDBACK, STYLE, SYNC, NONE), {50, 90, 50},
+    {EFG_MOVE, 0, KN(FREQ, DEPTH, RATE), XS(FEEDBACK, STYLE, SYNC, NONE), {50, 90, 50},
      {EK_NN, EK_PCT, EK_NN}, {80, 0, 0, 0}},
-    {"univibe", EFG_MOVE, 0, KN(RATE, DEPTH, VIBRATO), XS(NONE, NONE, NONE, NONE), {70, 90, 0},
+    {EFG_MOVE, 0, KN(RATE, DEPTH, VIBRATO), XS(NONE, NONE, NONE, NONE), {70, 90, 0},
      {EK_SYNC, EK_PCT, EK_PCT}, {0, 0, 0, 0}},
-    {"chorus", EFG_MOVE, 0, KN(RATE, DEPTH, FEEDBACK), XS(WIDTH, NONE, NONE, NONE), {50, 86, 20},
+    {EFG_MOVE, 0, KN(RATE, DEPTH, FEEDBACK), XS(WIDTH, NONE, NONE, NONE), {50, 86, 20},
      {EK_NN, EK_PCT, EK_PCT}, {127, 0, 0, 0}},
-    {"juno", EFG_MOVE, 0, KN(MODE, TONE, NONE), XS(NONE, NONE, NONE, NONE), {0, 70, 0}, {EK_LIST, EK_NN, EK_NN},
+    {EFG_MOVE, 0, KN(MODE, TONE, NONE), XS(NONE, NONE, NONE, NONE), {0, 70, 0}, {EK_LIST, EK_NN, EK_NN},
      {0, 0, 0, 0}},
-    {"autowah", EFG_MOVE, 0, KN(SENSE, RESO, DECAY), XS(NONE, NONE, NONE, NONE), {80, 70, 50}, {EK_NN, EK_NN, EK_NN},
+    {EFG_MOVE, 0, KN(SENSE, RESO, DECAY), XS(NONE, NONE, NONE, NONE), {80, 70, 50}, {EK_NN, EK_NN, EK_NN},
      {0, 0, 0, 0}},
-    {"delay", EFG_SPACE, 0, KN(TIME, REPEATS, TONE), XS(FINE, WIDTH, WOBBLE, SMEAR), {83, 56, 64},
+    {EFG_SPACE, 0, KN(TIME, REPEATS, TONE), XS(FINE, WIDTH, WOBBLE, SMEAR), {83, 56, 64},
      {EK_DIV, EK_NN, EK_NN}, {64, 127, 0, 0}},
-    {"rumble", EFG_SPACE, 0, KN(DECAY, TONE, NONE), XS(NONE, NONE, NONE, NONE), {55, 80, 0}, {EK_NN, EK_NN, EK_NN},
+    {EFG_SPACE, 0, KN(DECAY, TONE, NONE), XS(NONE, NONE, NONE, NONE), {55, 80, 0}, {EK_NN, EK_NN, EK_NN},
      {0, 0, 0, 0}},
-    {"reverb", EFG_SPACE, 0, KN(SIZE, DECAY, TONE), XS(TYPE, DAMP, NONE, NONE), {64, 64, 56}, {EK_NN, EK_NN, EK_BIP},
+    {EFG_SPACE, 0, KN(SIZE, DECAY, TONE), XS(TYPE, DAMP, NONE, NONE), {64, 64, 56}, {EK_NN, EK_NN, EK_BIP},
      {RV_LUSH_S, 48, 0, 0}},                 /* (lush S at its defaults: a reverb picked, 2026-11-27; the plate's
                                               * until then, 100 40 44, damp 72) */
-    {"gate", EFG_MOVE, 0, KN(PATTERN, RATE, LENGTH), XS(VARY, SMOOTH, SWING, NONE), {1, 45, 114},
+    {EFG_MOVE, 0, KN(PATTERN, RATE, LENGTH), XS(VARY, SMOOTH, SWING, NONE), {1, 45, 114},
      {EK_LIST, EK_DIV, EK_PCT}, {0, 19, 0, 0}},   /* (trance, 1/16, 90 % open; 1 ms) */
 };
 #undef KN
@@ -81,14 +84,14 @@ const uint8_t EFX_ORDER[NEF] = {EF_OFF, EF_DRIVE, EF_RAT, EF_FOLD, EF_CRUSH, EF_
 const char *efx_knob_name(int ef, int k)
 {
     int w = ef >= 0 && ef < NEF && k >= 0 && k < 7 ? EFX[ef].word[k] : W_NONE;
-    return k >= 3 && w == W_NONE ? 0 : WORD[w];
+    return k >= 3 && w == W_NONE ? 0 : nm_at(EFX_WORD, w);
 }
 const char *efx_knob_word(int ef, int mode, int k)
 {
     if (ef == EF_REVERB && mode == RV_PLATE && k == 1)
-        return "motion";
+        return TXT(NM(motion));
     if (ef == EF_REVERB && mode == RV_SHIMMER && k == 4)
-        return "shimmer";                    /* (its damping fixed: the octaves fed back) */
+        return TXT(NM(shimmer));               /* (its damping fixed: the octaves fed back) */
     return efx_knob_name(ef, k);
 }
 /* (synth.c's SYNC_BEATS: 2/1 .. 1/64) */
@@ -99,12 +102,12 @@ float efx_lfo_hz(int v, float bpm)
         return bpm * (1.0f / 60.0f) / SB[v < 0 ? 0 : v];
     return 0.1f * in_exp2((float)(v - 8) * (8.22881869f / 119.0f));   /* 0.1 .. 30 Hz */
 }
+NAMES(JUNO_N, 3, "I", "II", "I+II");
 const char *efx_list_name(int ef, int k, int v)
 {
-    static const char *const JUNO_MODE[3] = {"I", "II", "I+II"};
     if (ef == EF_GATE && k == 0)
-        return EFX_GATE_N[(v < 0 ? 0 : v) % EFX_NGATE];
-    return ef == EF_JUNO && k == 0 ? JUNO_MODE[(v < 0 ? 0 : v) % 3] : "";
+        return nm_at(EFX_GATE_N, (v < 0 ? 0 : v) % EFX_NGATE);
+    return ef == EF_JUNO && k == 0 ? nm_at(JUNO_N, (v < 0 ? 0 : v) % 3) : "";
 }
 
 /* -------------------------------------------- the dirt and the color: the character's types --- */
@@ -573,9 +576,9 @@ static void zero16(int16_t *b, int32_t n)
 }
 #include "psxrev.h"
 
-const char *const RV_NAME[NRV] = {"plate", "PSX room", "PSX studio S", "PSX studio M", "PSX studio L", "PSX hall",
-                                  "PSX half echo", "PSX space echo", "PSX chaos echo", "PSX one echo", "lush", "shimmer",
-                                  "lush S"};
+NAMES(RV_NAME, NRV, "plate", "PSX room", "PSX studio S", "PSX studio M", "PSX studio L", "PSX hall",
+                    "PSX half echo", "PSX space echo", "PSX chaos echo", "PSX one echo", "lush", "shimmer",
+                    "lush S");
                                   /* (the user's names: PSX, the original PlayStation's SPU presets, schwung-psxverb's) */
 /* the reverb's lines inside the int16 buffer: 9W9's comb lengths, each with room to grow 1.9x,
  * and its four allpasses (left 556 / 441, right 579 / 457) */
@@ -1601,8 +1604,7 @@ static __attribute__((noinline)) void rv_tone(efx_reverb_t *f, const float *pc, 
 static __attribute__((noinline)) void do_reverb(efx_reverb_t *f, const float *pc, const float *x, float *ol, float *orr,
                                                 int m, int any, int lag)
 {
-    static const float none[SUB];             /* (a late send's combs: y is added after) */
-    float y[SUB], v[4][SUB], hp = f->hp;
+    float z[SUB], y[SUB], v[4][SUB], hp = f->hp;
     int16_t *b = f->line;
     int c, i;
     if (!any && f->quiet >= FX_RV_LEN)
@@ -1614,11 +1616,14 @@ static __attribute__((noinline)) void do_reverb(efx_reverb_t *f, const float *pc
         hp += 0.017f * (x[i] - hp);           /* ~120 Hz on the send */
         y[i] = x[i] - hp;
     }
+    if (lag)
+        for (i = 0; i < m; i++)
+            z[i] = 0.0f;                      /* (a late send's combs: y is added after) */
     for (c = 0; c < 4; b += RV_CAP[c++]) {    /* where each comb's tap wants to be: size, then the wander */
         const float d = pc[0] * (float)RV_COMB[c] + pc[1] * fm_sin_turns(f->ph + 0.25f * (float)c);
         const float dd = (fm_clampf(d, (float)RV_NEAR, (float)(RV_CAP[c] - 3)) - f->cd[c]) / (float)m;
         const int32_t p = f->cpos[c];
-        rv_comb(f, pc, c, b, fm_clampf(dd, -RV_WARP, RV_WARP), lag ? none : y, v[c], m);   /* (size turned: a warp, bounded) */
+        rv_comb(f, pc, c, b, fm_clampf(dd, -RV_WARP, RV_WARP), lag ? z : y, v[c], m);   /* (size turned: a warp, bounded) */
         if (lag)
             rv_late(b, RV_CAP[c], p, y, m, lag);
     }
@@ -1659,7 +1664,7 @@ static __attribute__((noinline)) float lu_rdm(const int16_t *w, uint32_t n, uint
 static __attribute__((noinline)) int32_t spu_tick_m(spu_t *s, int16_t *w, uint32_t n, float x, float sz, float szp,
                                                     float *lo, float *ro)
 {
-    const uint16_t *R = SPU_REG[s->mode - 1];
+    const uint16_t *R = spu_reg(s->mode);
     const uint32_t b = s->base;
     const float vw = s->vwall, vi = s->viir;
     float iir, l, r, d, a[NREG];
@@ -2147,7 +2152,7 @@ static const uint8_t GT_PAT[EFX_NGATE][8] = {
     {0x0C, 0xC0, 0x00, 0x0C, 0xC0, 0xC0, 0x00, 0x0C}, {0x60, 0xCC, 0x60, 0xCC, 0x60, 0xCC, 0x60, 0xCC},
     {0x00, 0x00, 0xCC, 0xCC, 0x00, 0x00, 0xCC, 0xCC}, {0x0C, 0x0C, 0x0C, 0x00, 0x0C, 0x0C, 0x0C, 0x00},
     {0x61, 0xCA, 0x61, 0xCA, 0x61, 0xCA, 0x61, 0xCA}, {0xAC, 0x16, 0xAC, 0x16, 0xAC, 0x16, 0xAC, 0x16}};
-const char *const EFX_GATE_N[EFX_NGATE] = {"all", "trance", "chord", "hard", "offbeat", "odd 16s", "2 on 2", "3-3-2", "3-3-3-4", "dotted", "half", "quarter", "gallop", "gallop 2", "stutter", "build", "ghosts", "accent", "sync", "pump", "back", "skip", "ramp", "fall"};
+NAMES(EFX_GATE_N, EFX_NGATE, "all", "trance", "chord", "hard", "offbeat", "odd 16s", "2 on 2", "3-3-2", "3-3-3-4", "dotted", "half", "quarter", "gallop", "gallop 2", "stutter", "build", "ghosts", "accent", "sync", "pump", "back", "skip", "ramp", "fall");
 volatile float efx_song;
 /* vary: the open steps give way in an order of the pattern's own, the downbeat last, each to half and then to nothing */
 void efx_gate_levels(int pat, int vary, uint8_t lv[16])

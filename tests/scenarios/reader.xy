@@ -37,4 +37,22 @@ said Play
 tap PLAY
 wait 300
 said Stop
+# a held step's lock, then another drum sound: a knob whose words stay the same is not said again (the kick's "pitch"
+# and the hat's are two texts)
+track 1
+tap EDIT
+wait 400
+key w5 down
+tapkey b1
+wait 1500
+turn K1 2
+wait 100
+said pitch
+tapkey b0
+wait 100
+said pitch none
+tapkey b3
+wait 400
+unsaid pitch none
+key w5 up
 speakdump

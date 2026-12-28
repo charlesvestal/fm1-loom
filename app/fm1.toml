@@ -64,7 +64,7 @@ gen = ["../tools/gen_font.py {gen}/loom_font.h", "../tools/gen_wavetables.py {ge
        "../tools/gen_presets.py {gen}/presets.h", "../tools/gen_kits.py {gen}/kits.h",
        "../tools/gen_cards.py {gen}/cards.h", "../tools/gen_res.py {gen}/res.bin"]
 # the resource region (tools/gen_res.py: the 909 cymbals' samples, 71 KB, jacquard's wavetables, 9 KB, and the biggest
-# letters, 6.4 KB; large type is drawn from them), written after an update (fm1-base device/res.c: app.h
+# letters, two sizes, 6.5 KB; large type is drawn from them), written after an update (fm1-base device/res.c: app.h
 # APP_RES_BASE, the 88 KB the projects' pool freed)
 resources = "{gen}/res.bin"
 resources_what = "the 909 cymbals, the jacquard wavetables and the large text"   # (the installer's words: "Writing the 909 cymbals, ...")

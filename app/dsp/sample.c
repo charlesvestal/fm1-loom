@@ -3,6 +3,7 @@
  * standard IMA one (IMA Digital Audio Focus and Technical Working Groups, "Recommended Practices for Enhancing
  * Digital Audio Compatibility in Multimedia Systems", 1992), run a block at a time from the block's checkpoint. */
 #include "sample.h"
+#include "../names.h"
 #if FM1B_SD
 #include "cards/cstream.h"
 extern cs_stream_t smp_cs[];
@@ -60,6 +61,8 @@ static void fact_init(void)
     int i, k;
     for (i = 0; i < SMP_NFACT; i++) {
         smp_t *s = &fact[i];
+        char nb[TXT_MAX];
+        const char *nm = txt(nm_at(SMP_FACT_NAME, i), nb);
 #if SMP_FACT_BUILTIN
         s->adp = SMP_FACT_ADP + SMP_FACT[i].adp;
         s->ck = SMP_FACT_CK + SMP_FACT[i].ck;
@@ -76,8 +79,8 @@ static void fact_init(void)
         s->le = SMP_FACT[i].le;
         s->root = SMP_FACT[i].root;
         s->bars = SMP_FACT[i].bars;
-        for (k = 0; k < SMP_NAME - 1 && SMP_FACT[i].name[k]; k++)
-            s->name[k] = SMP_FACT[i].name[k];
+        for (k = 0; k < SMP_NAME - 1 && nm[k]; k++)
+            s->name[k] = nm[k];
         s->name[k] = 0;
         moved[i] = -1;
 #ifdef PLAT_WEB

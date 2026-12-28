@@ -250,7 +250,7 @@ static const char *efn(const setting_t *a, const setting_t *b)   /* a step's eff
 {
     static char nm[32];
     const int ef = b->ef ? b->ef : a->ef;
-    snprintf(nm, sizeof nm, "%s%s%s", EFX[ef].name, ef == EF_REVERB ? " " : "", ef == EF_REVERB ? RV_NAME[a->mode] : "");
+    snprintf(nm, sizeof nm, "%s%s%s", EF_N[ef], ef == EF_REVERB ? " " : "", ef == EF_REVERB ? RV_NAME[a->mode] : "");
     return nm;
 }
 static float step_db(int pl, const setting_t *a, const setting_t *b, const char *what, int c)
@@ -440,7 +440,7 @@ int main(int argc, char **argv)
     for (int ef = 1; ef < NEF; ef++)
         for (int mode = 0; mode < (ef == EF_REVERB ? NRV : 1); mode++) {
             char en[32];
-            snprintf(en, sizeof en, "%s%s%s", EFX[ef].name, ef == EF_REVERB ? " " : "", ef == EF_REVERB ? RV_NAME[mode] : "");
+            snprintf(en, sizeof en, "%s%s%s", EF_N[ef], ef == EF_REVERB ? " " : "", ef == EF_REVERB ? RV_NAME[mode] : "");
             for (int c = 0; c < NC; c++) {
                 float w[NWH];
                 if (!has(ef, c))

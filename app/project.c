@@ -312,12 +312,15 @@ int project_mem_pct(void) { return (int)((packed_len * 100u + STREAM_CAP - 1u) /
 
 static void apply_preset(trk_t *t, int k)
 {
+    char b[TXT_MAX];
+    const char *n;
     int i;
     if (k < 0 || k >= NPRESETS)
         return;
-    preset_sound(t->par, &PRESETS[k]);
-    for (i = 0; i < NAME_LEN - 1 && PRESETS[k].name[i]; i++)
-        t->name[i] = PRESETS[k].name[i];
+    preset_sound(t->par, k);
+    n = txt(preset_nm(k), b);
+    for (i = 0; i < NAME_LEN - 1 && n[i]; i++)
+        t->name[i] = n[i];
     t->name[i] = 0;
 }
 
@@ -325,10 +328,12 @@ static int preset_named(int engine, const char *word)   /* the engine's first pr
 {
     int k, first = preset_first(engine);
     for (k = 0; k < NPRESETS; k++) {
-        const char *n = PRESETS[k].name, *w;
+        char b[TXT_MAX];
+        const char *n, *w;
         int j;
-        if (PRESETS[k].engine != engine)
+        if (preset_eng(k) != engine)
             continue;
+        n = txt(preset_nm(k), b);
         for (j = 0; n[j]; j++) {
             int m = 0;
             for (w = word; w[m] && n[j + m]; m++) {
@@ -347,7 +352,9 @@ static int preset_named(int engine, const char *word)   /* the engine's first pr
 
 static void set_name(trk_t *t, const char *s)
 {
+    char b[TXT_MAX];
     int i;
+    s = txt(s, b);
     for (i = 0; i < NAME_LEN - 1 && s[i]; i++)
         t->name[i] = s[i];
     t->name[i] = 0;
@@ -379,10 +386,10 @@ static void aux_defaults(void)
         p[TP_BRAIN] = 0;
     }
     glfo_defaults(proj.trk[AUX_BRAIN].par);
-    set_name(&proj.trk[AUX_BRAIN], "conductor");
-    set_name(&proj.trk[AUX_PUNCH], "throws");
-    set_name(&proj.trk[AUX_FX1], "delay");
-    set_name(&proj.trk[AUX_FX2], "reverb");
+    set_name(&proj.trk[AUX_BRAIN], T(conductor));
+    set_name(&proj.trk[AUX_PUNCH], T(throws));
+    set_name(&proj.trk[AUX_FX1], T(delay));
+    set_name(&proj.trk[AUX_FX2], T(reverb));
     /* the notebook's default project: FX I a delay at its defaults (1/8, ~4 repeats, 4 kHz, the bounce full), FX II
      * the lush S reverb (size 64, decay 64, a little darker, damp 48: the user's choice 2026-11-27; lush until then),
      * returns at unity; the FX I track's second send feeds its return into FX II */
@@ -414,7 +421,7 @@ void project_random_sounds(uint32_t seed)
         r ^= r << 13, r ^= r >> 17, r ^= r << 5;
         rl = ROLES[t - 1];
         for (k = 0; k < NPRESETS; k++) {                 /* reservoir: one of the matching presets, evenly */
-            int eg = PRESETS[k].engine, role = PRESETS[k].role;
+            int eg = preset_eng(k), role = preset_role(k);
             if (eg == EG_SAMPLE || eg == EG_SLICE || eg == EG_TULLE || eg == EG_DRUMLINE ||
                 (role != rl[0] && role != rl[1] && role != rl[2]))
                 continue;
@@ -426,7 +433,7 @@ void project_random_sounds(uint32_t seed)
         if (pick < 0)
             continue;
         apply_preset(&proj.trk[t], pick);
-        if (VMODE[t - 1] != 0xFF && PRESETS[pick].engine != EG_ACID)   /* (acid: its one mode) */
+        if (VMODE[t - 1] != 0xFF && preset_eng(pick) != EG_ACID)   /* (acid: its one mode) */
             proj.trk[t].par[TP_VMODE] = VMODE[t - 1];
     }
 }
@@ -523,14 +530,14 @@ void project_defaults(void)
             tr->par[TP_D] = 0;                            /* funk 0, attack 0, random 0, length 64 */
             tr->par[TP_S] = 0;
             tr->par[TP_R] = 64;
-            set_name(tr, "kit");
+            set_name(tr, T(kit));
         } else if (t == 1) {
             apply_preset(tr, preset_named(EG_KNIT, "sub"));     /* knit's round sub under everything */
         } else {
             apply_preset(tr, preset_first(ORDER[t]));
         }
         if (!tr->name[0])
-            set_name(tr, EG_NAME[ORDER[t]]);
+            set_name(tr, nm_at(EG_NAME, ORDER[t]));
         tr->par[TP_ENGINE] = ORDER[t];                    /* (a preset carries its engine; the kit keeps its own) */
         tr->par[TP_BRAIN] = t ? 1 : 0;                    /* the melodic tracks follow the brain from the start
                                                            * (the notebook: "several tracks are routed by default") */

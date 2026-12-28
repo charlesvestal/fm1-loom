@@ -67,7 +67,7 @@ static int sim_bta_found(int i, char *name)
     if (i != 0 || !sb.found)
         return 0;
     if (name)
-        s_cat(name, "Speaker");
+        s_cat(name, T(Speaker));
     return 1;
 }
 static int sim_bta_known(int i, char *name)
@@ -82,11 +82,11 @@ static void sim_bta_pick(int i)
 {
     if (!sb.on || !sim_bta_found(i, 0))
         return;
-    if (!sb.nk || !s_eq(sb.k[0], "Speaker")) {
+    if (!sb.nk || !s_eq(sb.k[0], T(Speaker))) {
         for (int j = sb.nk < 4 ? sb.nk++ : 3; j > 0; j--)
             memcpy(sb.k[j], sb.k[j - 1], sizeof sb.k[0]);
         memset(sb.k[0], 0, sizeof sb.k[0]);
-        s_cat(sb.k[0], "Speaker");
+        s_cat(sb.k[0], T(Speaker));
     }
     sb.st = PLAT_BTA_PAGING;
     sb.t = plat_ms();
@@ -126,8 +126,8 @@ static int bt_linking(int st) { return st >= PLAT_BTA_PAGING && st <= PLAT_BTA_S
 /* the audio's state in a word: a row's value, the screen reader's too */
 static const char *bt_state_word(int st)
 {
-    return st == PLAT_BTA_STREAMING ? "playing" : bt_linking(st) ? "connecting" : st == PLAT_BTA_REFUSED ? "refused"
-         : st == PLAT_BTA_SCANNING ? "looking" : st == PLAT_BTA_OFF ? "off" : "not connected";
+    return st == PLAT_BTA_STREAMING ? T(playing) : bt_linking(st) ? T(connecting) : st == PLAT_BTA_REFUSED ? T(refused)
+         : st == PLAT_BTA_SCANNING ? T(looking) : st == PLAT_BTA_OFF ? T(off) : T(not_connected);
 }
 /* Setup's "BT audio": off, the device playing, connecting, not connected... */
 static void bt_audio_text(char *t)
@@ -140,7 +140,7 @@ static void bt_audio_text(char *t)
         bpe_cat(t, S_CONNECTING);
         return;
     }
-    s_cat(t, !bt.want && st != PLAT_BTA_OFF && !bt_linking(st) ? "off" : bt_state_word(st));
+    s_cat(t, !bt.want && st != PLAT_BTA_OFF && !bt_linking(st) ? T(off) : bt_state_word(st));
 }
 /* GLO's AUDIO DEVICE: the device playing, connecting, or "choose" (SEL opens the list) */
 static void bt_adev_text(char *t)

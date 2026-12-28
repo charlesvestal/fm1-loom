@@ -68,7 +68,8 @@ void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, i
  * written the region since: it stops the sound first, and starts the screen again after) */
 static void res_load(void)
 {
-    loom_l = res_data(RES_TAG('L', 'F', 'L', '1'), LFONT_L_LEN);
+    loom_l = res_data(RES_TAG('L', 'F', 'L', '1'), LFONT_L_LEN + LFONT_M_LEN);
+    LFONT_M.data = loom_l ? loom_l + LFONT_L_LEN : 0;
     synth_wt = (const int8_t *)res_data(RES_TAG('W', 'T', 'B', '1'), synth_wt_len);
 }
 
@@ -829,8 +830,8 @@ void app_card_scanning(uint32_t files, int sorting)
     for (int32_t r0 = 0; r0 < 64; r0 += CV_ROWS) {   /* (taller than the canvas: in strips) */
         int32_t w;
         strip_begin(64, r0, t->bg);
-        text_c_b(120, 4, &FONT_B, S_READING_THE_CARD, t->text);
-        s_cat(num_s(files, bpe_cat(b, sorting ? S_SORTING : S_EMPTY_5)), files == 1 ? " file" : " files");
+        text_c(120, 4, &FONT_B, TXT(S_READING_THE_CARD), t->text);
+        s_cat(num_s(files, bpe_cat(b, sorting ? S_SORTING : S_EMPTY_5)), files == 1 ? T(_file) : T(_files));
         w = text_w(&FONT_S, b);
         cv_text((240 - w) / 2, 34, &FONT_S, b, t->dim);
         cv_blit(0, (uint32_t)(88 + r0));

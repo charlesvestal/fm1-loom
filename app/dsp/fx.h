@@ -115,7 +115,7 @@ void master_group_filter(master_t *m, int k, float *l, float *r, float *s1, floa
 void master_filters_block(master_t *m, uint32_t n);
 enum { PB_KICK, PB_T1, PB_METRO = PB_T1 + 8, NPB };
 #define MS_PUMP_REL_DEF 60
-extern const char *const MS_NAME[NMS];
+NAMES_EXT(MS_NAME, NMS);
 #ifdef PLAT_HOST
 #define MASTER_BYTES 1280             /* (the host's pointers are wider) */
 #else
