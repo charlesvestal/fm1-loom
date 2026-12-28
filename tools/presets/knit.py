@@ -9,9 +9,9 @@ from lib import P
 P("knit", "keys", "knit", knobs=dict(wave=0, detune=20, voices=1, width=0), volume=87,
   amp=(2, 84, 90, 64), fenv=(0, 76, 20, 64), filter=("lp24", 66, 5, 76, 64), genres=("synthpop",))
 # the PWM string machine: a square whose width the LFO moves, two voices wide, tape on top
-P("ribbon", "strings", "knit", knobs=dict(wave=64, detune=25, voices=2, width=80), volume=71,
+P("ribbon", "strings", "knit", knobs=dict(wave=64, detune=25, voices=2, width=80), volume=60,
   amp=(75, 80, 120, 90), fenv=(0, 64, 0, 64), filter=("lp12", 84, 5, 64, 64), sends=(0, 35),
-  lfo=("wave", 40, 76, "synth free", 0, 1), fx1=("tape", 40, 60, 127), genres=("synthpop", "lofi"))
+  lfo=("wave", 40, 76, "synth free", 0, 1), fx1=("tape", 20, 60, 32), genres=("synthpop", "lofi"))
 # the poly brass: the filter's swell, a vibrato coming in late
 P("brass swell", "brass", "knit", knobs=dict(wave=0, detune=30, voices=2, width=40), volume=76,
   amp=(55, 80, 110, 64), fenv=(70, 85, 60, 70), filter=("lp24", 64, 20, 96, 64), sends=(0, 20),
@@ -47,9 +47,9 @@ P("soft lead", "lead", "knit", knobs=dict(wave=64, detune=15, voices=1, width=0)
   volume=96, amp=(30, 70, 115, 60), fenv=(0, 64, 0, 64), filter=("lp12", 90, 5, 64, 64), sends=(20, 15),
   lfo=("wobble", 92, 74, 64, 20, 0), x=(76, 40, 0, 0), genres=("lofi", "synthpop"))
 # a dusty pad: four saws wide, the filter breathing, tape
-P("dusty pad", "pad", "knit", knobs=dict(wave=0, detune=35, voices=4, width=100), volume=81,
+P("dusty pad", "pad", "knit", knobs=dict(wave=0, detune=35, voices=4, width=100), volume=75,
   amp=(85, 90, 120, 96), fenv=(0, 64, 0, 64), filter=("lp24", 70, 0, 64, 64), sends=(0, 45),
-  lfo=("wave", 20, 72, "filter free", 0, 1), fx1=("tape", 60, 50, 127), genres=("lofi",))
+  lfo=("wave", 20, 72, "filter free", 0, 1), fx1=("tape", 40, 50, 40), genres=("lofi",))
 # --- the Osc 2 page (2026-11-22): osc 2 on a wave of its own (lib.py osc2) ---
 # a fifth lead: a saw with a triangle a fifth up, a few cents sharp: softer than a saw stack, legato, a late vibrato
 P("fifth lead", "lead", "knit", knobs=dict(wave=0, detune=15, voices=1, width=0), mode="legato", glide=18,

@@ -29,7 +29,7 @@ P("wobble", "bass", "jacquard", knobs=dict(table=SHAPES, scan=20, bend=0, ripple
 # an octave pad: the octaves table near its sine end, slow, tape
 P("octave pad", "pad", "jacquard", knobs=dict(table=OCTAVES, scan=45, bend=0, ripple=0), volume=100,
   amp=(90, 90, 120, 100), fenv=(0, 64, 0, 64), filter=("lp12", 82, 0, 64, 64), sends=(0, 45),
-  lfo=("wave", 18, 76, "filter free", 0, 1), fx1=("tape", 40, 60, 127), genres=("lofi",))
+  lfo=("wave", 18, 76, "filter free", 0, 1), fx1=("tape", 30, 60, 40), genres=("lofi",))
 # a spiral pad: the Fibonacci partials coming and going on a slow drift
 P("spiral pad", "pad", "jacquard", knobs=dict(table=SPIRAL, scan=50, bend=10, ripple=20), volume=96,
   amp=(96, 96, 120, 104), fenv=(0, 64, 0, 64), filter=("lp12", 80, 0, 64, 64), sends=(15, 50),

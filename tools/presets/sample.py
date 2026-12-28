@@ -51,7 +51,7 @@ P("flute", "lead", "sample", knobs=dict(sample=smp("flute"), start=0, length=127
   genres=("lofi", "synthpop"))
 # the flute an octave down, slow: an airy pad for the lo-fi chords
 P("air flute", "pad", "sample", knobs=dict(sample=smp("flute"), start=0, length=127, mode=1), volume=104,
-  amp=(80, 80, 120, 90), filter=("lp12", 82, 0, 64, 64), sends=(0, 40), fx1=("tape", 50, 50, 127), octave=-1,
+  amp=(80, 80, 120, 90), filter=("lp12", 82, 0, 64, 64), sends=(0, 40), fx1=("tape", 35, 50, 48), octave=-1,
   genres=("lofi",))
 # the orchestra hit: the eighties' stab, strings, horn and timpani at once
 P("orch hit", "stab", "sample", knobs=dict(sample=smp("orch hit"), start=0, length=127, mode=0), volume=114,

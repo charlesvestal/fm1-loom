@@ -33,7 +33,7 @@ P("combo", "keys", "bellows", knobs=dict(stops=TRANSISTOR, pedal=1, rotor=3, rat
 # a dusty harmonium: theatre bars through worn tape, a slow wheeze
 P("harmonium", "chord", "bellows", knobs=dict(stops=THEATRE, pedal=2, rotor=2, rate=2), volume=96,
   amp=(30, 70, 120, 64), fenv=(0, 64, 0, 64), filter=("lp12", 88, 0, 64, 64), sends=(0, 25),
-  fx1=("tape", 70, 50, 127), genres=("lofi",))
+  fx1=("tape", 40, 50, 64), genres=("lofi",))
 # a slow rotor pad: jazz bars, the rotor deep and slow, swelling
 P("rotor pad", "pad", "bellows", knobs=dict(stops=JAZZ, pedal=2, rotor=8, rate=1), volume=96,
   amp=(80, 80, 127, 96), fenv=(0, 64, 0, 64), filter=("lp12", 94, 0, 64, 64), sends=(0, 40), genres=("lofi", "house"))
