@@ -79,6 +79,10 @@ Left out, though they save more:
 
 ## Struct layout, `.cache_ram`, and `alias_offsets()`
 
+*(2026-12-28: `alias_offsets()` was left out when this was merged: 1.2 KB for a rewrite of addresses that only an FM-1 would
+show wrong. It is in commit 02f8c91a. To bring it back, check in the build that undoing it gives the same IR and that each alias
+is at its global's address plus its offset.)*
+
 On `pi32v2`, `[r + N]` load/store instructions are 2 bytes for small offsets, 4 bytes up to 255/510/1020, and 6+ bytes
 beyond that; and LLVM does not fold constant byte offsets into `R_PI32V2_MOV_ABS32` symbol relocations, so accessing
 `pats.scene` or `bp_mq` at offsets `>= 8192` emitted a 6-byte base address plus a 4-to-6-byte add every time.

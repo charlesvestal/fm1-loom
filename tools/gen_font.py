@@ -193,8 +193,8 @@ FOOT_LOW = 8                                        # (the lowest foot: 8 rows u
 P_SAME, P_ZERO, P_FULL, P_MID = 0, 99, 153, 198
 P_X, P_SLIM, P_TOP, P_FOOT = 126, 171, 228, 254
 P_SZ = 286                                          # (less what the end has unused)
-MARKS = '"$&*=@[\\]`{|}'                              # no text of the firmware has them (gen_cards.py cased): only a
-DROPPED = dict.fromkeys(("XS", "S", "B"), MARKS)    # name from outside may (a preset "a&b" shows "a?b"). {face: those left out}
+MARKS = '"$*=@[\\]`{|}'                               # no text of the firmware has them (gen_cards.py cased): only a
+DROPPED = dict.fromkeys(("XS", "S", "B"), MARKS)    # name from outside may (a preset "a=b" shows "a?b"; "&" is kept for them). {face: those left out}
 OTHERS = 0.02                                       # how much the resource region's face counts in PROB
 
 

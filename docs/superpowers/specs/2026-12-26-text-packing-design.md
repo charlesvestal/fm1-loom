@@ -94,7 +94,7 @@ decodes them as it draws. No pixel differs.
 - The two biggest faces are in the resource region, where only the biggest was. It is as full as before: 88,400 of its
   90,112 B on Standard, 15,776 of 16,384 on SD Card. Without the region, both are drawn from B enlarged, as large type
   already was.
-- 13 symbols that no text has (`"$&*=@[\]`, the backtick and `{|}`) are left out of the three small faces: 772 B. Only a
+- 13 symbols that no text has (`"$&*=@[\]`, the backtick and `{|}`) are left out of the three small faces: 772 B (12 since 2026-12-28: `&` is back, for names from outside). Only a
   name from outside may have one, and shows a `?` there, as it does for `é`: a preset or kit named on the web page, a
   sample, a file on an SD card, a Bluetooth device. `_` stays, as file names often have it. `gen_cards.py` stops at a new
   text that has one (`MARKS` in `gen_font.py`).
