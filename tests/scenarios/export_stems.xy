@@ -1,0 +1,63 @@
+# the stems' fixture (tests/host/export_web.mjs): eight tracks, each at its own pan, some with a stereo sound, with no
+# sends and nothing on the master: the stems add up to the mix. Song: scene 1, once
+wait 300
+master 4096
+load 0
+projnew
+bpm 120
+wait 50
+mst comp 0
+mst pump 0
+# T1, a kit: its kick in the middle, its hat to one side, the track a little to the left
+hits 1 1 1 x...x...x...x...
+hits 1 1 3 ..x...x...x...x.
+knob 1 d1.send1 0
+knob 1 d1.send2 0
+knob 1 d3.send1 0
+knob 1 d3.send2 0
+knob 1 d3.pan 110
+knob 1 pan 50
+notes 2 1 1 4 100 A2
+notes 2 1 9 4 100 C3
+notes 3 1 1 8 90 A3 C4 E4
+notes 4 1 5 4 90 E4
+notes 5 1 3 8 90 A4
+notes 6 1 1 12 90 C4 G4
+notes 7 1 7 4 90 D4
+notes 8 1 9 8 90 A3 E4
+knob 2 pan 0
+knob 3 pan 127
+knob 4 pan 30
+knob 5 pan 64
+knob 6 pan 90
+knob 7 pan 100
+knob 8 pan 64
+# stereo sounds: Juno's chorus on T5 and T8
+knob 5 ctype 14
+knob 5 camt 90
+knob 5 cmix 100
+knob 8 ctype 14
+knob 8 camt 90
+knob 8 cmix 127
+knob 1 send1 0
+knob 1 send2 0
+knob 2 send1 0
+knob 2 send2 0
+knob 3 send1 0
+knob 3 send2 0
+knob 4 send1 0
+knob 4 send2 0
+knob 5 send1 0
+knob 5 send2 0
+knob 6 send1 0
+knob 6 send2 0
+knob 7 send1 0
+knob 7 send2 0
+knob 8 send1 0
+knob 8 send2 0
+scenedef 1 1 1 1 1 1 1 1 1 1
+song 1:2
+songloop 0
+wait 50
+projsave 1
+backup out:stems.bkp

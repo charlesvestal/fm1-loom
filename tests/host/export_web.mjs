@@ -125,6 +125,30 @@ check("level: the host's render within 1 dB", Math.abs(db) <= 1, `${db.toFixed(2
   check("stems: T2 panned hard left, silent on the right", side[1][0] > 1 && side[1][1] < side[1][0] * 0.01, side[1].map((x) => x.toFixed(0)).join(" / "));
 }
 
+// the stems add up to the master: eight tracks at their own pans, two with a stereo sound, no sends, nothing on the
+// master (tests/scenarios/export_stems.xy). The master is 64 frames later (its limiter's look-ahead), at its LEVEL
+{
+  await exportSetup(wasm, new Uint8Array(fs.readFileSync(path.join(dir, "../export_stems/stems.bkp"))));
+  const zip = await exportRender({ slot: 0, scene: -1, stems: true }), zv = new DataView(zip.buffer, zip.byteOffset), w = [];
+  for (let o = 0; zv.getUint32(o, true) === 0x04034B50;) {
+    const n = zv.getUint16(o + 26, true), size = zv.getUint32(o + 18, true), at = o + 30 + n;
+    if (new TextDecoder().decode(zip.subarray(o + 30, at)).endsWith(".wav")) w.push(pcm(zip.slice(at, at + size)));
+    o = at + size;
+  }
+  const LATE = 64, m = w[0], sum = new Float32Array(m.length);
+  for (const x of w.slice(1)) for (let i = 2 * LATE; i < m.length; i++) sum[i] += x[i - 2 * LATE];
+  let mx = 0, xx = 0, mm = 0, ee = 0;
+  for (let i = 0; i < m.length; i++) { mx += m[i] * sum[i]; xx += sum[i] ** 2; mm += m[i] ** 2; }
+  const g = mx / xx;
+  for (let i = 0; i < m.length; i++) ee += (m[i] - g * sum[i]) ** 2;
+  const db = 10 * Math.log10(ee / mm);
+  check("stems: they add up to the master (what is left under -50 dB)", w.length === 9 && db < -50, `${db.toFixed(1)} dB, gain ${g.toFixed(3)}`);
+  const lr = w.slice(1).map((x) => { let l = 0, r = 0, d = 0; for (let i = 0; i < x.length; i += 2) { l += x[i] ** 2; r += x[i + 1] ** 2; d += (x[i] - x[i + 1]) ** 2; } return { l, r, d }; });
+  check("stems: a stereo sound at the centre keeps its width", [4, 7].every((t) => lr[t].d > 0.001 * (lr[t].l + lr[t].r)),
+        [4, 7].map((t) => `T${t + 1} ${(lr[t].d / (lr[t].l + lr[t].r)).toFixed(3)}`).join(" "));
+  check("stems: hard left and hard right on one side alone", lr[1].l > 0 && lr[1].r < 1e-3 * lr[1].l && lr[2].r > 0 && lr[2].l < 1e-2 * lr[2].r, "");
+}
+
 // custom slices, the sample's own points and a track's (tests/scenarios/export_slices.xy, build/gen/cuts_bank.bin): the
 // render is the host's, sample for sample but for rounding (even slices in their place are not)
 {
