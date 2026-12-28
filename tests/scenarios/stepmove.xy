@@ -205,7 +205,7 @@ tapkey b1
 wait 40
 key w0 down
 wait 40
-turn K3 50
+turn K3 11
 expect kcond1.1.1.2 50
 expect smask 1 1 7
 tap OCT+

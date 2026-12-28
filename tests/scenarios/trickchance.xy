@@ -17,7 +17,7 @@ wait 100
 turn SELECT 1
 wait 200
 said CHANCE always, CHANCE none
-turn K2 100
+turn K2 22
 wait 300
 said CHANCE 1:2
 shot trickchance.png
@@ -52,7 +52,7 @@ tap ARP
 wait 100
 turn SELECT 1
 wait 200
-turn K2 100
+turn K2 22
 wait 300
 said CHANCE 1:2
 key w0 up

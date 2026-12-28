@@ -255,7 +255,7 @@ All the patterns in a project share room for 320 bars. If it runs out, the scree
 
 ### Chance and cycles
 
-Hold a step and turn **KNOB 3** to decide how often it plays. First come the percentages, from 1 to 99. Keep turning for the cycles, such as 1:2, which plays the first of every two times around.
+Hold a step and turn **KNOB 3** to decide how often it plays. First come the percentages, in steps of 5. Keep turning for the cycles, such as 1:2, which plays the first of every two times around.
 
 Here is the same step with five different settings, over eight times around the pattern:
 

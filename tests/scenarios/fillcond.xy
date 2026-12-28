@@ -8,7 +8,7 @@ tapkey b1
 wait 40
 key w0 down
 wait 40
-turn K3 135
+turn K3 57
 wait 20
 expect kcond1.1.1.2 135
 shot fill_knob.png

@@ -1240,17 +1240,18 @@ static int jump_turn(int v, int d, int len)
  * SC_*), KNOB 2 / 4 its value (0..8 = 1..9, 9 = random; the skips: their cycle 1..9 or random, in each of their
  * three modes). The interrupt reads comp then cval as two bytes: the kind goes off before its value changes and on
  * after, so it never pairs a kind with another's value */
-/* a chance turned by e: always, 1..99 %, the A:B cycles, FILL, LAST, NOT FILL (a held step's KNOB 3, a trick's chance) */
+/* a chance turned by e: always, 1 %, 5 .. 95 % by 5, 99 %, the A:B cycles, FILL, LAST, NOT FILL (a held step's KNOB 3, a trick's chance) */
 static int cond_step(int c, int e)
 {
-    c = c < COND_AB ? c + e : COND_AB + clampi(c - COND_AB + e, -1, COND_END - COND_AB);
-    if (c < 0)
-        c = 0;
-    if (c >= 100 && c < COND_AB)
-        c = COND_AB;
-    if (c == COND_AB - 1 && e < 0)
-        c = 99;
-    return c >= COND_END ? COND_END - 1 : c;
+    for (; e; e += e < 0 ? 1 : -1) {             /* (a chance moves to the next 5 %, 1 and 99 the ends) */
+        if (e > 0)
+            c = c >= COND_AB ? c + 1 : c >= 99 ? COND_AB : c >= 95 ? 99 : c ? c / 5 * 5 + 5 : 1;
+        else
+            c = c > COND_AB ? c - 1 : c == COND_AB ? 99 : c > 5 ? (c - 1) / 5 * 5 : c > 1 ? 1 : 0;
+        if (c >= COND_END)
+            return COND_END - 1;
+    }
+    return c;
 }
 /* a trick's chance c as an entry of the project's (pats.tcond, #75): 0 always, 1..NTCOND the entry holding c (a free
  * one taken, the ones no trick points at freed first when none is free), -1 none left */
