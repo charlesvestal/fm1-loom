@@ -4089,7 +4089,7 @@ static void mod_learned(int tg, int p)           /* LEARN armed, a knob turned b
 static void knob_clear(int k)
 {
     int trk = sel_trk(), pt, p, ln, n = 0;
-    const uint16_t held = ui.sel_steps ? ui.sel_steps : ui.held;
+    const uint16_t held = ui.held;
     if (!is_seqt(trk))
         return;
     pt = cur_pat(trk);
@@ -7182,8 +7182,8 @@ static void input(void)
             ui.btn_used |= btn & ~m;
             ui.btn_used &= ~m;
             ui.btn_t[i] = plat_ms();
-            if (i == B_SEL && ui.held && ui.lockpg && !lst.open && !ui.ask && !smv.keys)
-                step_sel_begin(ui.held);
+            if (i == B_SEL && ui.held && ui.lockpg && !lst.open && !ui.ask)
+                step_sel_begin(smv.keys ? smv.keys : ui.held);
             if (i == B_HOME && ui.ask) {
                 ask_end(0);
                 ui.btn_used |= m;
