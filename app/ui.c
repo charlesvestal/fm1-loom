@@ -1195,7 +1195,7 @@ static void step_toggle(int i)
                 return;
             }
             one = ui.rem_fx;
-        } else if (pl_type(trk) == PL_RAND)
+        } else if (!is_aux(trk) && step_player(trk, cur_pat(trk), s) == PL_RAND)
             one = ui.nrem ? ui.rem[0] : 60;      /* (a random slot's note only sets its register: the pitch is drawn) */
         two[0] = one;
         two[1] = (uint8_t)(((one - 1) ^ PX_MEL) + 1);   /* (the throw at both groups: white 16 on Throws) */

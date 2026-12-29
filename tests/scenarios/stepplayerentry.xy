@@ -1,0 +1,21 @@
+# Tap-to-enter uses the step's Player when stamping the remembered chord.
+wait 300
+track 2
+knob 2 player random
+lock 2 1 1 player 0
+press SEQ
+key 9 down
+key 11 down
+key 9 up
+key 11 up
+release SEQ
+tapkey w0
+expect noteat 2 1 1 1 62
+expect noteat 2 1 1 2 64
+
+# A Random step uses only the register note even on an Off track.
+knob 2 player off
+lock 2 1 2 player 4
+tapkey w1
+expect noteat 2 1 2 1 62
+expect noteat 2 1 2 2 0
