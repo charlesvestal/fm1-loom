@@ -567,20 +567,25 @@ static const char *fb_dir_name(void)              /* the open folder's own name 
 #endif
 static struct {
     uint8_t open, n, sel, top;
+    uint8_t step_sel;                                /* the step menu owns the SEL selection until it closes */
     uint8_t bt;                                      /* a Bluetooth list instead of the page's: 1 audio, 2 MIDI devices
                                                       * (BLUETOOTH's: HOME goes back there) */
     uint8_t sub;                                     /* the submenu open (SM_*), SM_TOP: the button's own list */
-    struct { const char *name; char val[28]; uint8_t kind, id, off, two; } row[LIST_ROWS];   /* two: a
-                                                      * switch (1 off, 2 on): SEL changes it
-                                                      * (#155); 0: not. off: shown dimmed, its
-                                                      * place kept (PASTE before a copy); SEL says why */
+    struct {
+        const char *name;
+        union {
+            char val[28];
+            struct { char label[27]; uint8_t note; } remove;
+        };
+        uint8_t kind, id, off, two;                  /* two: a switch (1 off, 2 on); off: dimmed, SEL says why */
+    } row[LIST_ROWS];
 } lst LOOM_CR;
 static int row_opens(int i);
 /* the submenus: GLO's PROJECTS and SETTINGS (BLUETOOTH, MIDI, SCREEN, PLAYING; ADVANCED in a debug build) and a
  * page's knobs (SM_PAGE + the page) under a list's actions. HOME goes up one */
-enum { SM_TOP, SM_PROJECTS, SM_SETTINGS, SM_BT, SM_MIDI, SM_SCREEN, SM_PLAYING, SM_ADVANCED, SM_LFOT, SM_PAGE = 64 };   /* (SM_LFOT: the LFO's targets) */
-NAMES(SM_NAME, SM_LFOT + 1, "", "Projects", "Settings", "Bluetooth", "MIDI", "Screen",
-                            "Playing", "Advanced", "LFO Target");
+enum { SM_TOP, SM_PROJECTS, SM_SETTINGS, SM_BT, SM_MIDI, SM_SCREEN, SM_PLAYING, SM_ADVANCED, SM_LFOT, SM_MORE_NOTES, SM_PAGE = 64 };   /* (SM_LFOT: the LFO's targets) */
+NAMES(SM_NAME, SM_MORE_NOTES + 1, "", "Projects", "Settings", "Bluetooth", "MIDI", "Screen",
+                            "Playing", "Advanced", "LFO Target", "More Notes");
 static int sm_parent(int s) { return s >= SM_BT && s <= SM_ADVANCED ? SM_SETTINGS : SM_TOP; }
 static const char *list_title(void);                /* (below: the list's name, in the header) */
 
@@ -4292,6 +4297,11 @@ static int row_opens(int i)                       /* a row SEL opens a list from
 #endif
     return k == LK_MENU || (k == LK_ACTION && (id == A_BT_ADEV || id == A_BT_DEVICE));
 }
+static const char *list_value(int i)
+{
+    return lst.row[i].kind == LK_ACTION && lst.row[i].id == A_REMOVE_NOTE ? "" : lst.row[i].val;
+}
+
 static __attribute__((noinline)) void list_add(const char *name, const char *val, int kind, int id)
 {
     char b[TXT_MAX];
@@ -4412,19 +4422,76 @@ static void list_midi_out(int trk)                 /* the track's notes out, on 
     list_onoff(A_MIDI_OUT, proj.trk[trk].par[TP_CHAN] & 1u);
     list_midi_ch(trk);
 }
-static void list_clip_step(void)                   /* a held step's list, after its notes: clear it, copy it, paste a
-                                                    * step, its locks cleared */
+static void list_clip_step(void)
 {
-    static const uint8_t A0[2] = {A_CLEAR_STEP, A_COPY_STEP};
-    static const uint8_t AP[2] = {A_PASTE_STEP, A_PASTE_LOCKS};
-    const int ok = clip_ok && clip_kind == CK_STEP;
-    list_acts(A0, 2);
-    for (int i = 0; i < 2; i++) {
-        list_act(AP[i], ok ? 0 : T(no_copy));
-        if (!ok)
-            list_off();
+    const int multi = (ui.held & (ui.held - 1u)) != 0, ok = clip_ok && clip_kind == CK_STEP;
+    const char *why = ok ? 0 : T(no_copy);
+    if (multi)
+        list_add(T(Clear_steps), 0, LK_ACTION, A_CLEAR_STEP);
+    else {
+        list_act0(A_CLEAR_STEP);
+        list_act0(A_COPY_STEP);
     }
-    list_act0(A_CLEAR_STEP_LOCKS);
+    if (multi)
+        list_add(T(Paste_to_steps), why, LK_ACTION, A_PASTE_STEP);
+    else
+        list_act(A_PASTE_STEP, why);
+    if (!ok)
+        list_off();
+    list_act(A_PASTE_LOCKS, why);
+    if (!ok)
+        list_off();
+    if (multi)
+        list_add(T(Clear_locks_on_steps), 0, LK_ACTION, A_CLEAR_STEP_LOCKS);
+    else
+        list_act0(A_CLEAR_STEP_LOCKS);
+}
+
+#define STEP_NOTE_ROWS (8 * SN)                    /* two pages fit the union of all 16 steps */
+static void list_step_notes(int trk, int from)
+{
+    const int kit = is_drum(trk);
+    const tpat_t *tp = tpat(trk);
+    const step_t *one = !kit && !(ui.held & (ui.held - 1u)) ? pst(tp, step_shown(ui.held_first)) : 0;
+    const int slots = one && pl_type(trk) == PL_RAND;
+    uint32_t notes[4] = {0, 0, 0, 0};
+    int seen = 0, row = 0;
+    for (int i = 0; !one && i < 16; i++) {
+        if (!(ui.held >> i & 1u))
+            continue;
+        const step_t *st = pst(tp, step_shown(i));
+        if (kit)
+            notes[0] |= kit_mask(st) << 1;          /* kit sounds are numbered from 1 */
+        else
+            for (int j = 0; j < SN && st->note[j]; j++) {
+                const uint8_t note = st->note[j];
+                if (note < 128)
+                    notes[note >> 5] |= 1u << (note & 31);
+            }
+    }
+    for (int i = 0; i < (one ? SN : 127); i++) {
+        const int note = one ? one->note[i] : i + 1;
+        if (!note || (!one && !(notes[note >> 5] >> (note & 31) & 1u)) || seen++ < from)
+            continue;
+        if (row == STEP_NOTE_ROWS) {
+            list_menu(nm_at(SM_NAME, SM_MORE_NOTES), 0, SM_MORE_NOTES);
+            break;
+        }
+        const int r = lst.n;
+        char *label = lst.row[r].remove.label;
+        list_add(label, 0, LK_ACTION, A_REMOVE_NOTE);
+        char *e = bpe_cat(label, S_REMOVE);
+        if (kit)
+            s_cat(e, nm_at(DL_SOUND_NAME, note - 1));
+        else if (trk == AUX_PUNCH)
+            s_cat(e, PX_VALID(note - 1) ? nm_at(PUNCH_NAME, (note - 1) & 15) : T(fx));
+        else if (slots)
+            s_cat(e, T(slot));
+        else
+            note_name(note, e);
+        lst.row[r].remove.note = (uint8_t)note;
+        row++;
+    }
 }
 /* the Bluetooth lists (GLO's AUDIO DEVICE and MIDI DEVICE, SEL): a first line that says what to do, then the
  * devices (audio: the remembered ones first), each labelled */
@@ -5062,7 +5129,6 @@ static void list_tidy(void);
 static void list_build(void)
 {
     int keep = ui.page, g = page_group(keep), trk = sel_trk(), b = PAGE_BTN[g].btn, knobs = 1;
-    static char rm[NDRUM][16];
     lst.n = 0;
     if (lst.bt) {
         if (lst.bt == 1)
@@ -5085,6 +5151,8 @@ static void list_build(void)
                 list_knit_extras();
         } else if (lst.sub == SM_LFOT)
             list_lfo_targets(trk);
+        else if (lst.sub == SM_MORE_NOTES)
+            list_step_notes(trk, STEP_NOTE_ROWS);
         else if (lst.sub == SM_PROJECTS)
             list_projects();
         else
@@ -5093,25 +5161,7 @@ static void list_build(void)
         return;
     }
     if (steps_page(keep) && ui.held && is_seqt(trk)) {   /* a step held + SEL: its notes, to remove */
-        const step_t *st = pst(tpat(trk), step_shown(ui.held_first));
-        if (is_drum(trk)) {                           /* each sound on the step, by key */
-            for (int i = 1, r = 0; i <= NDRUM; i++)
-                if (kit_has(st, i)) {
-                    s_cat(bpe_cat(rm[r], S_REMOVE), nm_at(DL_SOUND_NAME, i - 1));
-                    list_add(rm[r++], 0, LK_ACTION, A_REMOVE_NOTE);
-                }
-        } else {
-            for (int i = 0; i < SN && st->note[i]; i++) {
-                char *e = bpe_cat(rm[i], S_REMOVE);
-                if (trk == AUX_PUNCH)
-                    s_cat(e, PX_VALID(st->note[i] - 1) ? nm_at(PUNCH_NAME, (st->note[i] - 1) & 15) : T(fx));
-                else if (pl_type(trk) == PL_RAND)
-                    s_cat(e, T(slot));
-                else
-                    note_name(st->note[i], e);
-                list_add(rm[i], 0, LK_ACTION, A_REMOVE_NOTE);
-            }
-        }
+        list_step_notes(trk, 0);
         list_clip_step();
         return;
     }
@@ -5291,7 +5341,7 @@ static void list_paint(int32_t oy)
     for (int i = lst.top; i < lst.n && y + oy - 1 + list_rh(i) <= LIST_VIS; y += list_rh(i), i++) {
         int32_t ty = cap_y(y, LIST_RH - 1, &FONT_S) - 1;   /* (descenders clear the foot) */
         int on = i == lst.sel, k = lst.row[i].kind;
-        const char *v = lst.row[i].val;
+        const char *v = list_value(i);
         const int no = (k == LK_ACTION && lst.row[i].id == A_EFFECT && v[0] == 'n') || lst.row[i].off;   /* (an effect
                                                   * with no memory there, a row not usable now: dimmed, SEL refuses it) */
         uint16_t fg = on ? K_BG : no ? K_DIM : K_TEXT;
@@ -5541,7 +5591,7 @@ static __attribute__((noinline)) void draw_list(void)
     for (i = 0; i < lst.n; i++) {
         h = hash_u(h, lst.row[i].kind | (uint32_t)lst.row[i].id << 4);
         h = hash_s(h, lst.row[i].name);
-        h = hash_s(h, lst.row[i].val);
+        h = hash_s(h, list_value(i));
     }
     ui.sig[2] = ui.sig[3] = 0;
     if (h == ui.sig[1])

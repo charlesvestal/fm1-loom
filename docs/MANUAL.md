@@ -213,7 +213,9 @@ You can do more while you hold a step:
 - Press **OCT−** or **OCT+** to move the step left or right.
 - Press a black key on a drum track to add another sound, or take it off.
 - Tap **SEQ** to replace its notes. Play the new chord, then tap **SEQ** again.
-- Press **SEL** to see its notes, remove one, clear the step, or copy it. To paste, hold another step, press **SEL** and choose PASTE STEP.
+- Tap **SEL** to open the step menu. You may release the step keys while the menu is open. With several steps selected,
+  the menu lists each distinct note or drum sound. Removing one takes it off every selected step that contains it.
+  You can clear or paste to several steps at once. To copy, select one step.
 
 To edit several steps at once, hold the first one, press the others, and turn a knob.
 

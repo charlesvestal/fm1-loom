@@ -1486,8 +1486,8 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
     } else if (!strcmp(what, "rowval")) {          /* expect rowval NAME VALUE: the open list's row NAME shows VALUE ('_'
                                                      * for a space in both) */
         const int keep = lst.sub, r = host_row_find(a, strlen(a), 1, 0);   /* (in a submenu too) */
-        const int bad = r < 0 || !ieq(lst.row[r].val, b);
-        printf("%s rowval %s: \"%s\"%s%s\n", bad ? "FAIL" : "  ok", a, r >= 0 ? lst.row[r].val : "(no row)",
+        const int bad = r < 0 || !ieq(list_value(r), b);
+        printf("%s rowval %s: \"%s\"%s%s\n", bad ? "FAIL" : "  ok", a, r >= 0 ? list_value(r) : "(no row)",
                bad ? ", expected " : "", bad ? b : "");
         host_fails += bad;
         lst.sub = (uint8_t)keep;
@@ -2180,7 +2180,7 @@ static int song_cmd(const char *cmd)
             int k = lst.row[i].kind, set = k == LK_PICK && pick_sets(lst.row[i].id);
             char rnb[TXT_MAX];
             printf("LIST\t%s\t%s\t%s\t%s\t%s\n", plain(page_name_of(ui.page, sel_trk())), KIND[k % 6],
-                   k == LK_PICK ? (set ? "setting" : "choice") : "", txt(lst.row[i].name, rnb), lst.row[i].val);
+                   k == LK_PICK ? (set ? "setting" : "choice") : "", txt(lst.row[i].name, rnb), list_value(i));
         }
     } else if (!strcmp(cmd, "large")) {             /* large 0|1: large type (Setup > SEL > LARGE TYPE) off or on */
         large_type_set(n > 1 && atoi(w[1]) != 0);
@@ -2835,8 +2835,8 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         {
             const int keep = lst.sub, r = host_row_find(nm, l, 0, 0);   /* (in a submenu too; the list left as it was) */
             if (r >= 0) {
-                int bad = !val || strlen(lst.row[r].val) != vl || strncmp(lst.row[r].val, eq + 3, vl);
-                printf("%s %s %.*s: \"%s\"\n", bad ? "FAIL" : "  ok", cmd, (int)l, nm, lst.row[r].val);
+                int bad = !val || strlen(list_value(r)) != vl || strncmp(list_value(r), eq + 3, vl);
+                printf("%s %s %.*s: \"%s\"\n", bad ? "FAIL" : "  ok", cmd, (int)l, nm, list_value(r));
                 host_fails += bad;
                 lst.sub = (uint8_t)keep;
                 list_build();

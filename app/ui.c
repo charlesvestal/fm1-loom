@@ -2894,7 +2894,7 @@ static int key_plays(int k, int *tr, int *nt)
 {
     int trk = sel_trk(), w = ordinal(WHITE_K, 16, k), b = ordinal(BLACK_K, 11, k), p = ui.page;
     const int recording = (ui.btn >> B_SEQ & 1u) || ui.rec_armed || seq.rec || seq.rec_wait;
-    if (ui.ask || (ui.btn & (1u << B_SAVE | 1u << B_GLO)))   /* (GLO held: Mix's mutes, silent) */
+    if ((ui.sel_steps && w >= 0) || ui.ask || (ui.btn & (1u << B_SAVE | 1u << B_GLO)))   /* (GLO held: Mix's mutes, silent) */
         return 0;
     if (!lst.open) {
         if (home_held())
@@ -2948,6 +2948,30 @@ static void step_keys_up(uint16_t steps)
     ui.touched = -1;
 }
 
+static void step_sel_begin(uint16_t keys)
+{
+    ui.sel_steps = keys;
+    ui.sel_lock_trk = (uint8_t)sel_trk();
+    ui.sel_lock_pat = (uint8_t)cur_pat(sel_trk());
+    ui.sel_lock_bar = ui.bar;
+    ui.held_used = 1;
+    ui.len_key = 0;
+}
+
+static void step_sel_end(void)
+{
+    if (ui.sel_released) {
+        if (smv.keys) {                           /* the selected steps have moved away from their keys */
+            smv.keys &= (uint16_t)~ui.sel_released;
+            if (!smv.keys)
+                step_keys_up(ui.held);
+        } else
+            step_keys_up(ui.sel_released);
+    }
+    ui.sel_steps = ui.sel_released = 0;
+    lst.step_sel = 0;
+}
+
 static void key_up(int k)
 {
     int trk = sel_trk(), m = ui.kmode[k];
@@ -2979,7 +3003,8 @@ static void key_up(int k)
             break;
         if (ui.sel_steps >> w & 1u) {
             ui.sel_released |= (uint16_t)(1u << w);
-            ui.btn_used |= 1u << B_SEL;
+            if (!lst.step_sel)
+                ui.btn_used |= 1u << B_SEL;
             break;
         }
         if (ui.page == P_MOD) {                  /* the MOD page's step let go: a tap a value, or none */
@@ -3200,6 +3225,8 @@ static void button_up(int b)
             say_b(S_SAVED);
         break;
     case B_OCTDN: case B_OCTUP: {
+        if (lst.step_sel)
+            break;
         int d = b == B_OCTUP ? 1 : -1;
         char t[12];
         if (!(ui.chordmode && ui.page == P_STEPS)) {   /* chord mode: fall through to keyboard octave */
@@ -4947,6 +4974,10 @@ static void list_open(void)
     lst.open = 1;
     lst.bt = 0;
     lst.sub = SM_TOP;
+    if (steps_page(ui.page) && ui.held && is_seqt(sel_trk())) {
+        lst.step_sel = 1;
+        step_sel_begin(smv.keys ? smv.keys : ui.held);
+    }
     lst.sel = lst.top = 0;
     list_sec = 0;
     ui.pick_engine = proj.trk[sel_trk()].par[TP_ENGINE] % NENGINE;
@@ -6509,34 +6540,36 @@ static void act_project(int slot)
         lst.open = 0;                            /* (the other song: back to its page, as after the question) */
     }
 }
-static void act_remove_note(int row)             /* a step held: the row's note off the step */
+static void act_remove_note(int note)
 {
-    int trk = sel_trk();
-    step_t *st = pstw(tpat(trk), step_shown(ui.held_first));
-    if (is_drum(trk)) {                          /* the row-th sound on the step */
-        int snd = 0;
-        for (int i = 1, r = 0; i <= NDRUM && !snd; i++)
-            if (kit_has(st, i) && r++ == row)
-                snd = i;
-        if (!snd)
-            return;
-        undo_keep();
-        kit_toggle(st, snd);
-        hit_sound_off(trk, cur_pat(trk), step_shown(ui.held_first), snd - 1);
-        step_fresh_if_empty(st);
-        ui.held_used = 1;
-        mark_dirty();
-        say_bs(S_REMOVED, nm_at(DL_SOUND_NAME, snd - 1));
-        return;
-    }
-    if (row < 0 || row >= SN || !st->note[row])
-        return;
+    const int trk = sel_trk(), pt = cur_pat(trk), kit = is_drum(trk);
+    tpat_t *tp = tpat(trk);
     undo_keep();
-    step_toggle_note(st, st->note[row]);
-    step_fresh_if_empty(st);
+    for (int i = 0; i < 16; i++) {
+        if (!(ui.held >> i & 1u))
+            continue;
+        const int step = step_shown(i);
+        const step_t *st = pst(tp, step);
+        int j = 0;
+        if (!kit)
+            while (j < SN && st->note[j] != note)
+                j++;
+        if (kit ? !kit_has(st, note) : j == SN)
+            continue;
+        step_t *edit = pstw(tp, step);
+        if (kit) {
+            kit_toggle(edit, note);
+            hit_sound_off(trk, pt, step, note - 1);
+        } else
+            step_toggle_note(edit, note);
+        step_fresh_if_empty(edit);
+    }
     ui.held_used = 1;
     mark_dirty();
-    say_b(S_REMOVED);
+    if (kit)
+        say_bs(S_REMOVED, nm_at(DL_SOUND_NAME, note - 1));
+    else
+        say_b(S_REMOVED);
 }
 /* ---- Bluetooth (bt.c): audio on or off, the lists' rows, and every frame what changed */
 static void bt_audio_set(int on)                 /* GLO's BT AUDIO: on connects the last device */
@@ -6937,7 +6970,7 @@ static void action_run(int a)
         mark_dirty();
         say(T(RESET), nm_at(EG_NAME, proj.trk[trk].par[TP_ENGINE] % NENGINE));
         break;
-    case A_REMOVE_NOTE: act_remove_note(lst.sel); break;
+    case A_REMOVE_NOTE: act_remove_note(lst.row[lst.sel].remove.note); break;
     case A_CLEAR_SONG: ask_b(S_CLEAR_THE_SONG, do_clear_song); return;
     case A_PLAY_SONG:                            /* (from the top: slot 1) */
         ui.page = P_SONG;
@@ -7092,6 +7125,11 @@ static void input(void)
                                                   * them: app_tick) */
     uint32_t ch, i;
     int32_t e, ev[NE];
+    if (lst.step_sel && (!lst.open || sel_trk() != ui.sel_lock_trk || cur_pat(sel_trk()) != ui.sel_lock_pat ||
+                         ui.bar != ui.sel_lock_bar)) {
+        lst.open = 0;
+        step_sel_end();
+    }
     ch = btn ^ ui.btn;
     ui.btn = btn;
     if (ch || keys != ui.keys)
@@ -7107,13 +7145,8 @@ static void input(void)
             ui.btn_used |= btn & ~m;
             ui.btn_used &= ~m;
             ui.btn_t[i] = plat_ms();
-            if (i == B_SEL && ui.held && ui.lockpg && !lst.open && !ui.ask && !smv.keys) {
-                ui.sel_steps = ui.held;
-                ui.sel_lock_trk = (uint8_t)sel_trk();
-                ui.sel_lock_pat = (uint8_t)cur_pat(sel_trk());
-                ui.sel_lock_bar = ui.bar;
-                ui.held_used = 1;
-            }
+            if (i == B_SEL && ui.held && ui.lockpg && !lst.open && !ui.ask && !smv.keys)
+                step_sel_begin(ui.held);
             if (i == B_HOME && ui.ask) {
                 ask_end(0);
                 ui.btn_used |= m;
@@ -7138,7 +7171,7 @@ static void input(void)
                 continue;
             }
 
-            if (ui.held && steps_page(ui.page) && i == B_ARP && is_seqt(sel_trk())) {   /* the held steps' tricks */
+            if (!lst.step_sel && ui.held && steps_page(ui.page) && i == B_ARP && is_seqt(sel_trk())) {   /* the held steps' tricks */
                 ui.trickpg = 1;
                 ui.lockpg = 0;
                 ui.held_used = 1;
@@ -7146,7 +7179,7 @@ static void input(void)
                 ui.btn_used |= m;
                 continue;
             }
-            if (ui.held && steps_page(ui.page) && (i == B_EDIT || i == B_ENV || i == B_FX || i == B_LFO) &&
+            if (!lst.step_sel && ui.held && steps_page(ui.page) && (i == B_EDIT || i == B_ENV || i == B_FX || i == B_LFO) &&
                 !is_aux(sel_trk())) {
                 const int trk = sel_trk();
                 ui.trickpg = 0;
@@ -7163,7 +7196,7 @@ static void input(void)
                 ui.btn_used |= m;
                 continue;
             }
-            if (ui.page == P_STEPS && i == B_SEQ && is_seqt(sel_trk()) && !is_drum(sel_trk()) &&
+            if (!lst.step_sel && ui.page == P_STEPS && i == B_SEQ && is_seqt(sel_trk()) && !is_drum(sel_trk()) &&
                 (ui.held || ui.chordmode)) {   /* a tap toggles chord mode; on, it writes past the step's own
                                                * release too, until a tap turns it off again */
                 const int trk = sel_trk();
@@ -7196,11 +7229,8 @@ static void input(void)
             if (!hold)
                 button_down((int)i);
         } else {
-            if (i == B_SEL && ui.sel_steps) {
-                if (ui.sel_released)
-                    step_keys_up(ui.sel_released);
-                ui.sel_steps = ui.sel_released = 0;
-            }
+            if (i == B_SEL && ui.sel_steps && !lst.step_sel)
+                step_sel_end();
             if (ui.card == i + 1u)
                 ui.card = 0;
             if (i == B_REC)
@@ -7215,6 +7245,8 @@ static void input(void)
     }
     if ((btn & (1u << B_OCTDN | 1u << B_OCTUP)) == (1u << B_OCTDN | 1u << B_OCTUP))
         ui.btn_used |= 1u << B_OCTDN | 1u << B_OCTUP;
+    if (lst.step_sel && !lst.open)
+        step_sel_end();
     holds();
     ch = keys ^ ui.keys;
     ui.keys = keys;
@@ -7317,7 +7349,7 @@ static void input(void)
         } else
             track_step((int)e);
     }
-    if ((e = ev[EN_PRESET]) != 0) {
+    if ((e = ev[EN_PRESET]) != 0 && !lst.step_sel) {
         if (home_held())
             scene_go(scene_next(e > 0 ? 1 : -1), scene_when());
         else
@@ -7915,7 +7947,7 @@ static void sp_row(void)
     }
 #endif
     int i = lst.sel, n = 0, at = 0;
-    const char *v = lst.row[i].val, *sec = 0;
+    const char *v = list_value(i), *sec = 0;
     for (int r = 0; r < lst.n; r++)              /* N of M: the rows, not the sections' names */
         if (lst.row[r].kind != LK_HEAD) {
             n++;
@@ -8056,7 +8088,7 @@ static uint32_t sp_row_sig(void)
 #endif
     if (!sp_list())
         return 0;
-    return sp_hash(sp_hash(hash_u(2166136261u, lst.sel), lst.row[lst.sel].name), lst.row[lst.sel].val);
+    return sp_hash(sp_hash(hash_u(2166136261u, lst.sel), lst.row[lst.sel].name), list_value(lst.sel));
 }
 static uint32_t sp_note_sig(void)                /* a Bluetooth list's first line (it changes as the scan goes) */
 {
