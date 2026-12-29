@@ -402,6 +402,10 @@ enum { PK_NUM, PK_PCT, PK_BIP, PK_NAMES, PK_SEMI, PK_SWITCH, PK_MS, PK_HZ_SYNC, 
        PK_CENT,                                    /* cents about 64: "+12 ct" */
        PK_LOWCUT,                                  /* the low cut: 0 = "off", else 20 Hz .. 2 kHz */
        PK_INST };                                  /* a multisample's instrument: its name (ms_inst_name) */
+static inline int pk_is_choice(int kind)
+{
+    return kind == PK_NAMES || kind == PK_SWITCH || kind == PK_SAMPLE || kind == PK_INST;
+}
 typedef struct {
     name_t name;                      /* short, as on the knob row (<= 60 px) */
     uint8_t lo, hi, def;

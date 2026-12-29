@@ -1825,9 +1825,12 @@ static void lock_knob(int k, int32_t e)
     const tp_info_t *in = tp_info_par(p, pp);
     if (lfo && NM_IS_NONE(in->name))
         return;
+    const int choice = pk_is_choice(in->kind);
     const int aim = tp_lfo_aims(type) && (p == TP_LX || p == TP_LDEST);
-    undo_keep();
     ln = lfind(trk, pt, p, step_shown(0));   /* (the steps held: the bar shown's, one page) */
+    if (ln < 0 && choice && !aim && e < 0 && base <= in->lo)
+        return;
+    undo_keep();
     if (ln < 0)
         ln = lalloc(trk, pt, p, step_shown(0));
     if (ln < 0) {
@@ -1836,10 +1839,16 @@ static void lock_knob(int k, int32_t e)
     }
     for (int i = 0; i < 16; i++)
         if (ui.held >> i & 1u) {
-            int s = step_shown(i), v = pats.lane[ln].val[LV(s)];
+            int s = step_shown(i), v = pats.lane[ln].val[LV(s)], unlocked = v == LOCK_NONE;
             /* The same knob can control a different setting on steps with a different LFO. */
             if (lfo && p != TP_LTYPE && s != step && step_lfo_type(trk, pt, s) != type)
                 continue;
+            if (choice && !aim && unlocked && e < 0 && base <= in->lo)
+                continue;
+            if (choice && !aim && v == in->lo && e == -1) {
+                step_lock_clear(trk, pt, p, s, ln, type);
+                continue;
+            }
             if (is_drum(trk) && !steps_page(ui.page)) {   /* (a kit's EDIT pages: the key shown put on the step) */
                 step_t *st = pstw(tpat(trk), s);
                 if (!kit_has(st, ui.dsound + 1)) {
@@ -1863,6 +1872,10 @@ static void lock_knob(int k, int32_t e)
                 int lm = p == TP_LDEST ? ln : lfind(trk, pt, TP_LDEST, step_shown(0));
                 int m = step_lfo_dest(trk, pt, s, type), x = v, was = m;
                 lfo_turn(par, p, e, &m, &x);
+                if (!unlocked && e == -1 && m == was && (p == TP_LDEST || x == v)) {
+                    step_lock_clear(trk, pt, p, s, ln, type);
+                    continue;
+                }
                 if (lm < 0 && m != was && (lm = lalloc(trk, pt, TP_LDEST, step_shown(0))) < 0) {
                     say_no_bb(S_NO_LANE_LEFT, S_CLEAR_LOCKS_FIRST);
                     return;

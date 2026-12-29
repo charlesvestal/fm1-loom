@@ -1,0 +1,49 @@
+# A choice lock can be cleared one click left of its first value.
+wait 300
+turn ALGO 1
+notes 2 1 1 1 100 60
+notes 2 1 2 1 100 62
+notes 2 1 3 1 100 64
+# The same Player lock on all three steps.
+key w0 down
+key w1 down
+key w2 down
+wait 60
+tap ARP
+turn SELECT 2
+turn K1 1
+expect lock 2 1 1 player 1
+expect lock 2 1 2 player 1
+expect lock 2 1 3 player 1
+key w0 up
+key w1 up
+key w2 up
+wait 60
+# Off is still an explicit override. One more click clears it.
+key w0 down
+wait 60
+tap ARP
+turn SELECT 2
+turn K1 -1
+expect lock 2 1 1 player 0
+spin K1 -8
+expect lock 2 1 1 player 0
+wait 80
+turn K1 -1
+expect lock 2 1 1 player 255
+expect lock 2 1 2 player 1
+turn K1 1
+expect lock 2 1 1 player 1
+turn SELECT 1
+turn K1 1
+expect lock 2 1 1 ap1 65
+key w0 up
+wait 60
+# A numeric lock stays at its minimum on further left turns.
+key w0 down
+wait 60
+tap ENV
+spin K1 -127
+turn K1 -1
+expect lock 2 1 1 a 0
+key w0 up

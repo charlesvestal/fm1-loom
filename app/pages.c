@@ -2092,7 +2092,7 @@ static void kpar_val(knob_t *k, const uint8_t *par, int p, int v)
     k->file = in->kind == PK_SAMPLE || in->kind == PK_INST;
     k->ctr = in->kind == PK_BIP || in->kind == PK_BIPST || in->kind == PK_CENT;   /* (a value either side of a centre,
                                                   * an amount, semitones or cents: filled from it, #110) */
-    k->lst = in->kind == PK_NAMES || in->kind == PK_SWITCH || in->kind == PK_SAMPLE || in->kind == PK_INST ||
+    k->lst = pk_is_choice(in->kind) ||
              p == TP_CHAN || in->name == NM(target) || in->name == NM(control) ||
              (in->hi == NMIDI_CC - 1 && in->kind == PK_NUM);   /* (numbers that pick: a channel, a target, a way to
                                                   * play, the MIDI engine's CCs) */
