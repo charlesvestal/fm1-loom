@@ -181,7 +181,7 @@ static void large_type_set(int on)
 {
     proj.rsv[1] = (uint8_t)(THEME_SET | (on ? LARGE_TYPE : 0u) | (uint32_t)theme_ix());
 }
-typedef struct { int16_t hdr_h, main_y, main_h, tag_y, tag_h, knb_y, knb_h, enc_y, foot_y; } bands_t;
+typedef struct { int16_t hdr_h, main_y, main_h, tag_y, tag_h, knb_y, knb_h, enc_y, foot_y; uint8_t compact; } bands_t;
 /* the input's and the screen's state (hottest scalars first for short pi32v2 [r+N] offsets; arrays last) */
 static struct {
     /* 0..15: 16 hottest byte fields (2-byte b[r+N] loads/stores) */
@@ -879,13 +879,16 @@ static uint16_t ui_col(uint32_t c)
         return (&theme->bg)[c];
     return c == CK_NOW ? k_now : c == CK_TINT ? k_tint : c == CK_AUX ? theme->aux : k_mid;
 }
-enum { FT_XS, FT_S, FT_B, FT_M, FT_L, FT_LXS, FT_LS, FT_LB, FT_LM, FT_S_CAP, FT_B_LS, FT_XS_LS };
+static const felucca_font_t COMPACT_FONT = {.h = 11, .last = 126, .px = 10, .base = 9};
+enum { FT_XS, FT_S, FT_B, FT_M, FT_L, FT_LXS, FT_LS, FT_LB, FT_LM, FT_S_CAP, FT_B_LS, FT_XS_LS, FT_COMPACT };
 static const felucca_font_t *ui_font(uint32_t f)
 {
     static const felucca_font_t *const FX[5] = {&LFONT_L, &LFONT_XS, &LFONT_S, &LFONT_B, &LFONT_M};
     f &= 15u;
     if (f < 4u)
         return lt_f[f];
+    if (f == FT_COMPACT)
+        return &COMPACT_FONT;
     if (f == FT_S_CAP)
         return lt_on ? &LFONT_XS : lt_f[1];
     if (f == FT_B_LS)
@@ -1010,9 +1013,9 @@ static int32_t segs(int32_t x, int32_t y, const felucca_font_t *f, const char *s
  * encoders' line, the footer). Large type (Setup > SEL > LARGE TYPE, gfx_loom.c loom_type) gives the header, the
  * tag and the knobs more room and the picture less; the hints stay where and as they are. No band keeps a margin at
  * the screen's edges: the glass has its own frame */
-static const bands_t BANDS[3] = {{20, 20, 124, 144, 14, 158, 50, 208, 224},
-                                 {27, 27, 89, 116, 24, 140, 68, 208, 224},
-                                 {27, 27, 105, 132, 24, 156, 68, 224, 224}};   /* (large, Steps: one hint row) */
+static const bands_t BANDS[] = {{20, 20, 124, 144, 14, 158, 50, 208, 224, 0},
+                                {27, 27, 89, 116, 24, 140, 68, 208, 224, 0},
+                                {27, 27, 105, 132, 24, 156, 68, 224, 224, 0}};    /* (large, Steps: one hint row) */
 #define band (ui.bd)
 #define large_on (ui.lg)
 #define HDR_H (band->hdr_h)
@@ -3339,7 +3342,7 @@ static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw
     uint32_t i;
     if (!(k[0].name || k[1].name || k[2].name || k[3].name))
         return;
-    ui_r(0, 0, 240, HRC(KNB_H - 2, 6, CK_PANEL));
+    ui_r(0, 0, 240, HRC(KNB_H - (band->compact ? 1 : 2), 6, CK_PANEL));
     for (i = 0; i < 4; i++) {
         int32_t x = (int32_t)i * 60, cx = x + 30;
         int hot = now_touch && ui.touched == (int)i, lock = ui.lockpg && !s_eq(k[i].val, "-");
@@ -3348,6 +3351,16 @@ static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw
             ui_r(x, 10, 1, HRC(KNB_H - 22, 0, CK_LINE));
         if (!k[i].name)
             continue;
+        if (band->compact) {
+            const int roomy = KNB_H > 28;
+            const int label_font = roomy ? FT_LXS : FT_COMPACT;
+            /* Use the smaller value font for knob 4 so long direction names fit. */
+            const int value_font = roomy && i != 3 ? FT_LS : label_font;
+            char nm[LABEL_MAX];
+            ui_tf(cx, 1 + roomy, label(k[i].name, nm), FWCAP_C(label_font, 56, hot ? CK_TEXT : CK_DIM, 0));
+            ui_tf(cx, KNB_H / 2, k[i].val, FWCAP_C(value_font, 56, vc, 0));
+            continue;
+        }
         if (LARGE) {
             knob_large(cx, &k[i], hot, vc);
             continue;
@@ -3585,6 +3598,7 @@ static __attribute__((noinline)) void draw_tag(void)
         return;
     pages_now(&n, &d);
     int big = LARGE, st = big && steps_page(ui.page) && is_seqt(sel_trk()) && sel_trk() != AUX_WEAVE;
+    const int tall_tag = big && TAG_H >= 15;
     char nm[NAME_LEN + 2], hd[48];
     int nb = 0, pb = -1;
     page_tag(t);
@@ -3611,7 +3625,7 @@ static __attribute__((noinline)) void draw_tag(void)
     if (n > 1) {
         r -= n * 9 - 3;
         for (int i = 0; i < n; i++)
-            ui_r(r + i * 9, big ? 9 : 3, 6, HRC(6, 3, i == d ? CK_TEXT : CK_LINE));
+            ui_r(r + i * 9, tall_tag ? 9 : 3, 6, HRC(6, 3, i == d ? CK_TEXT : CK_LINE));
         r -= 8;
     }
     if (big && ui.page == P_ARRANGE) {
@@ -3673,9 +3687,9 @@ static __attribute__((noinline)) void draw_tag(void)
             v[s_len(v) - 1] = 0;
     }
     x = r - w;
-    segs(x, big ? 1 : -2, &FONT_XS, v, K_TEXT);
+    segs(x, tall_tag ? 1 : -2, &FONT_XS, v, K_TEXT);
     if (x >= 32)
-        ui_hline(0, big ? 12 : 6, x - 8);
+        ui_hline(0, tall_tag ? 12 : 6, x - 8);
     cv_blit(0, TAG_Y);
 }
 
@@ -4110,8 +4124,7 @@ static __attribute__((noinline)) void draw_footer_as(void)
     if (h == ui.sig[4])
         return;
     ui.sig[4] = h;
-    if (ENC_Y == FOOT_Y && !list) {                  /* one row (large type, Steps): the page's own hints, the
-                                                      * encoders' and "hold a button" in the cards */
+    if (ENC_Y == FOOT_Y && (!list || band->compact)) {     /* one row for page hints, with encoder and help hints in the cards */
         char *c, *o;
         for (c = o = t; *c; ) {                      /* (the footer's parts without "hold a button for help") */
             char *e2 = c;
@@ -4127,7 +4140,7 @@ static __attribute__((noinline)) void draw_footer_as(void)
         }
         *o = 0;
         for (int f = 0; f < 8; f++) {
-            job = f > 3 ? &FONT_XS : &FONT_S;
+            job = f > 3 || band->compact ? &FONT_XS : &FONT_S;
             bot_short = (uint8_t)(f & 3);
             memset(&p, 0, sizeof p);
             bot_split(&p, t, job);
@@ -4136,7 +4149,7 @@ static __attribute__((noinline)) void draw_footer_as(void)
         }
         while (p.cnt > 1 && bot_w(&p, 0, p.cnt) > BOT_W)
             p.cnt--;                                 /* (the rest: hold a button) */
-        cv_begin(240, BOT_LH, K_BG);
+        cv_begin(240, FOOT_Y + BOT_LH > 240 ? 240 - FOOT_Y : BOT_LH, K_BG);
         bot_line(&p, 0, p.cnt, 0, job);
         cv_blit(0, FOOT_Y);
         return;
@@ -4170,7 +4183,7 @@ static __attribute__((noinline)) void draw_footer_as(void)
     if (split < 0)
         split = p.cnt > 1 ? ne > 0 && ne < p.cnt ? ne : 1 : 0;
     if (list) {
-        cv_begin(240, BOT_LH, K_BG);
+        cv_begin(240, FOOT_Y + BOT_LH > 240 ? 240 - FOOT_Y : BOT_LH, K_BG);
         bot_line(&p, 0, p.cnt, 0, job);
         cv_blit(0, FOOT_Y);
         return;
@@ -6158,6 +6171,39 @@ static void steps_head(int trk, char *nm, char *t)
         e = note_name(ui.rem[i], e);
     }
 }
+static void seq_caption(const char *name, const char *summary)
+{
+    const int32_t lim = 175, tw = summary[0] ? text_w(&FONT_XS, summary) + 8 : 0;
+    int32_t x = 1;
+    if (name[0])
+        x = ui_tf(x, 0, name, FWCAP(FT_XS, clampi(lim - x - tw, 24, 96), CK_TEXT, 0)) + 8;
+    if (summary[0])
+        ui_tf(x, 0, summary, FWCAP(FT_XS, lim - x, CK_DIM, 0));
+}
+
+static __attribute__((noinline)) void seq_bars(int len, int play, int loop, int trk)
+{
+    const int first = ui.bar / NBAR * NBAR;
+    const int compact = band->compact;
+    const int height = compact ? 12 : 15, radius = compact ? 3 : 4;
+    for (int i = 0; i < NBAR; i++) {
+        const int b = first + i, x = 181 + i * 15;
+        const uint32_t c = b == play ? CK_NOW : b * 16 < len ? CK_DIM : CK_LINE;
+        const uint32_t ink = b == ui.bar || b == play ? CK_BG : CK_TEXT;
+        char text[4];
+        ui_r(x, 0, 14, HRC(height, radius, c));
+        if (b == ui.bar)
+            ui_fr(x, 0, 14, HFR(height, radius, CK_SEL, c));
+        num_s((uint32_t)b + 1u, text);
+        if (compact)
+            text_c(x + 7, 1, &COMPACT_FONT, text, ui_col(ink));
+        else
+            ui_t(x + 7, 0, text, FCAP(FT_XS, AL_C, ink, 15));
+        if (b == loop)
+            cv_rect(x + (compact ? 2 : 1), height + 2, 12, 2, trk_ink(trk));
+    }
+}
+
 static __attribute__((noinline)) void draw_steps_as(void);
 static void draw_steps(void)                         /* large type: the cells in today's faces (eight across) */
 {
@@ -6214,27 +6260,9 @@ static __attribute__((noinline)) void draw_steps_as(void)
         return;
     if (!LARGE) {                         /* the sound and what a step takes (large type: on the tag) */
         char nm[NAME_LEN + 2];
-        int32_t x = 1;
         steps_head(trk, nm, t);
-        const int32_t lim = 175, tw = t[0] ? text_w(&FONT_XS, t) + 8 : 0;   /* (the note whole,
-                                                      * the name in what is left: a long name cut C4 to C) */
-        if (nm[0])
-            x = ui_tf(x, 0, nm, FWCAP(FT_XS, clampi(lim - x - tw, 24, 96), CK_TEXT, 0)) + 8;
-        if (t[0])
-            ui_tf(x, 0, t, FWCAP(FT_XS, lim - x, CK_DIM, 0));
-        int nb = (tp_len(tp) + 15) / 16, pb = ph / 16;
-        const int g = ui.bar / NBAR * NBAR;
-        for (int b = g; b < g + NBAR; b++) {
-            int32_t x = 182 + (b - g) * 15;          /* (14 wide: two digits from bar 10) */
-            const uint32_t c = b == pb && playing() ? CK_NOW : b < nb ? CK_DIM : CK_LINE;
-            ui_r(x - 1, 0, 14, HRC(15, 4, c));
-            if (b == ui.bar)
-                ui_fr(x - 1, 0, 14, HFR(15, 4, CK_SEL, c));
-            if (b == bar_loop(trk))                  /* (LOOP BAR: this one over and over) */
-                cv_box(x, 17, WHR(12, 2, 0), trk_ink(trk));
-            num_s((uint32_t)b + 1u, t);
-            ui_t(x + 6, 0, t, FCAP(FT_XS, AL_C, b == ui.bar || (b == pb && playing()) ? CK_BG : CK_TEXT, 15));
-        }
+        seq_caption(nm, t);
+        seq_bars(tp_len(tp), playing() ? ph / 16 : -1, bar_loop(trk), trk);
     }
     enum { ST_MAX_LANE = 6 };
     int plen = tp_len(tp) < 1 ? 1 : tp_len(tp) > NSTEP ? NSTEP : tp_len(tp), b0 = ui.bar * 16;
