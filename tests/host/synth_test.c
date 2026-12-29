@@ -3742,6 +3742,66 @@ int main(void)
         }
         check("legato: a note on a held note does not retrigger", mn > before * 0.7f && synth_voices_used(S) == 1);
     }
+    /* PLAY MODE turned while keys are held: a key's note ends when it is let go, whatever the mode is by then */
+    for (k = 0; k < 3; k++) {
+        static const char *const W[3] = {"a poly chord let go in legato ends", "the same, the mono voice another track's since",
+                                         "the same, the mono voice still ringing from one of its keys"};
+        reset();
+        par[0][TP_R] = k == 2 ? 100 : 0;
+        par[0][TP_VMODE] = VM_MONO;                  /* (a note in mono first: the track has its mono voice) */
+        synth_note_on(S, 0, 60, 100, 0, 1);
+        block(N, &finite);
+        synth_note_off(S, 0, 1);
+        for (b = 0; k < 2 && b < 400 && synth_sounding(S, 0, NVOICE); b++)
+            block(N, &finite);
+        if (k == 1)
+            synth_note_on(S, 1, 72, 100, 0, 9);
+        par[0][TP_VMODE] = VM_POLY;
+        for (t = 0; t < 3; t++)
+            synth_note_on(S, 0, 60 + 4 * t, 100, 0, (uint32_t)(1 + t));
+        block(N, &finite);
+        t = synth_held_trk(S, 0);
+        par[0][TP_VMODE] = VM_LEGATO;
+        for (b = 0; b < 3; b++)
+            synth_note_off(S, 0, (uint32_t)(1 + b));
+        check(W[k], t == 3 && synth_held_trk(S, 0) == 0);
+    }
+    {   /* any keys and modes in any order, another track taking voices: with every key up no voice is held */
+        uint32_t r = 1;
+        int left = 0, rounds = 0;
+        reset();
+        for (k = 0; k < 200; k++) {
+            uint32_t on = 0;
+            for (b = 0; b < 60; b++) {
+                r = r * 1664525u + 1013904223u;
+                t = (int)(r >> 8 & 7u);
+                if (on >> t & 1u)
+                    synth_note_off(S, 0, (uint32_t)(1 + t));
+                else
+                    synth_note_on(S, 0, 48 + (int)(r >> 14 & 15u), 100, 0, (uint32_t)(1 + t));
+                on ^= 1u << t;
+                if ((r >> 18 & 7u) == 0)
+                    par[0][TP_VMODE] = (uint8_t)(r >> 28 & 3u);
+                if ((r >> 21 & 7u) == 0) {
+                    synth_note_on(S, 1, 60, 100, 0, 100);
+                    synth_note_off(S, 1, 100);
+                }
+                if (r >> 27 & 1u)
+                    block(N, &finite);
+            }
+            for (t = 0; t < 8; t++)
+                if (on >> t & 1u)
+                    synth_note_off(S, 0, (uint32_t)(1 + t));
+            t = synth_held_trk(S, 0);
+            left += t;
+            rounds += t > 0;
+            synth_all_off(S, -1);                    /* (each round on its own) */
+            for (b = 0; b < 8; b++)
+                block(N, &finite);
+        }
+        printf("    play mode turned as keys are played: %d voices left held, in %d of 200 rounds\n", left, rounds);
+        check("play mode turned at any time: no key's note stays on", finite && left == 0);
+    }
 
     /* the pool: 16 voices, stealing (jacquard: no cap of its own) */
     reset();

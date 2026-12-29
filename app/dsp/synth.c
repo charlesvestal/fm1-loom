@@ -4289,14 +4289,8 @@ void synth_note_off(synth_t *s, int trk, uint32_t tag)
         }
     if (trk_vmode(s, trk) != VM_POLY && t->mono_voice >= 0) {
         voice_t *v = &s->v[t->mono_voice];
-        if (v->trk != trk)
-            return;
-        if (v->steal_phase == 1 && v->pend_tag == tag) {
-            v->pend_held = 0;
-            return;
-        }
-        if (v->tag != tag)
-            return;
+        if (v->trk != trk || v->tag != tag || !v->held || v->steal_phase == 1)
+            goto poly;                           /* (a key held since the mode was poly: its own voice's) */
         if (t->mono_n > 0) {                     /* back to the note still held */
             int k = t->mono_n - 1;
             v->note = t->mono_note[k];
@@ -4310,6 +4304,7 @@ void synth_note_off(synth_t *s, int trk, uint32_t tag)
         }
         return;
     }
+poly:;
     int rn = -1, rv = 0, ri = 0;                 /* (a multi note let go: its release region, if it has one) */
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &s->v[i];
