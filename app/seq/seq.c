@@ -1727,6 +1727,7 @@ static void locks_release(seq_t *s, const seq_sink_t *o)
 
 /* ------------------------------------------------------- the MOD track --- */
 static uint32_t adv_k;                /* seq_advance's stretch (samples): a glide starting at its end counts from there */
+static uint8_t mod_deferred;           /* fresh glides waiting for the track's locks at this tick */
 /* (seq.h seq_mod_hand, pattern.h AUX_MOD) its lanes are pool lanes on the MOD pattern the scene picks; mod_tick steps
  * them on the sixteenths, mod_step applies a step, locks_tick runs their glides with the locks' ramps */
 static int mod_active(const seq_t *s, int k)       /* lane k's place among the lanes playing, -1 none */
@@ -1763,8 +1764,12 @@ static void mod_let_go(seq_t *s, int i, const seq_sink_t *o)
         lock_send(s, trk, param, u, o);
     }
 }
-/* the value lane i's target has now: the lane's own, the pattern's lock in force, the knob's */
-static int mod_now(const seq_t *s, int i)
+static int mod_selector(int param)
+{
+    return param == TP_O2SHAPE ? TP_O2WAVE : param >= TP_LSPEED && param <= TP_LX2 ? TP_LTYPE : -1;
+}
+/* the value lane i's target has now: its own, the pattern's lock, or the effective unlocked value */
+static int mod_now(const seq_t *s, int i, const seq_sink_t *o)
 {
     const lane_rt_t *r = &s->lrt[s->mod_lane[i]];
     int trk = s->mod_tgt[i] >> 9, param = s->mod_tgt[i] & 511, u;
@@ -1776,6 +1781,18 @@ static int mod_now(const seq_t *s, int i)
         return s->mst && param < 32 ? s->mst[param] : 64;
     if (trk < NTRK && tp_is_player_control(param))
         return s_pp(s, trk, param);
+    if (trk < NTRK && o->mod_base && !is_drum(s, trk)) {
+        const int p = mod_selector(param);
+        if (p >= 0) {
+            /* Lookahead can have queued the selector's lock ahead of the synth. */
+            int selector = seq_mod_value(s, trk, p);
+            if (selector < 0)
+                selector = mod_under(s, trk, p);
+            if (selector == LOCK_NONE)
+                selector = s->par[trk][p];
+            return o->mod_base(s->par[trk], param, selector);
+        }
+    }
     return trk < NALLTRK && param < NTP ? s->par[trk][param] : 0;
 }
 int seq_mod_value(const seq_t *s, int trk, int param)
@@ -1840,7 +1857,7 @@ static void mod_read(seq_t *s, int np, const seq_sink_t *o)
  * and its next (q). A glide with a next value ramps from the value now (at a value's own step, from it) to the next
  * over the time left; a step lane, or a glide past its last value, sets the last; before the first a glide ramps from
  * where the target is, a step lane lets go (none: the knob's). Its ramp's value is sent once a block (locks_tick) */
-static void mod_plan(seq_t *s, int i, uint32_t el, const seq_sink_t *o)
+static void mod_plan(seq_t *s, int i, uint32_t el, int defer, const seq_sink_t *o)
 {
     const modpat_t *mp = &s->P->mod[s->mod_pat % NPATT];
     const int p = s->mod_pos, len = md_len(mp) < 1 ? 1 : md_len(mp) > MOD_STEPS ? MOD_STEPS : md_len(mp), k = s->mod_lane[i];
@@ -1863,7 +1880,13 @@ static void mod_plan(seq_t *s, int i, uint32_t el, const seq_sink_t *o)
             mod_let_go(s, i, o);
         return;
     }
-    v = gl && (pv < p || el) ? mod_now(s, i) : MV(pv);
+    const int trk = s->mod_tgt[i] >> 9;
+    if (defer && gl && pv < 0 && r->applied == LOCK_NONE && trk < NTRK && !is_drum(s, trk) &&
+        (tp_is_player_control(l->param) || (o->mod_base && mod_selector(l->param) >= 0))) {
+        mod_deferred |= (uint8_t)(1u << i);
+        return;
+    }
+    v = gl && (pv < p || el) ? mod_now(s, i, o) : MV(pv);
     if (!(s->mod_own >> i & 1u)) {
         s->mod_own |= (uint8_t)(1u << i);   /* (it holds it from here: sent, whatever was there) */
         r->applied = LOCK_NONE;
@@ -1882,6 +1905,18 @@ static void mod_plan(seq_t *s, int i, uint32_t el, const seq_sink_t *o)
     r->age = 0u - adv_k;              /* (locks_tick adds this call's stretch, which ended here: from 0) */
     r->ramp = 1;
 }
+/* Start the glides after same-tick locks, before the track sounds its notes.
+ * t is -1 for any remaining lanes whose tracks did not step on this tick. */
+static void mod_finish(seq_t *s, int t, const seq_sink_t *o)
+{
+    for (unsigned pending = mod_deferred; pending; pending &= pending - 1u) {
+        const int i = __builtin_ctz(pending);
+        if (t >= 0 && (s->mod_tgt[i] >> 9) != t)
+            continue;
+        mod_deferred &= (uint8_t)~(1u << i);
+        mod_plan(s, i, 0, 0, o);
+    }
+}
 /* the step mod_pos begins: each lane with a value there (it takes its target back from a hand), and at step 1 a glide
  * to its first value from where the target is */
 static void mod_step(seq_t *s, const seq_sink_t *o)
@@ -1892,7 +1927,7 @@ static void mod_step(seq_t *s, const seq_sink_t *o)
             s->mod_held &= (uint8_t)~(1u << i);
         else if (s->mod_pos || !lane_glide(l) || (s->mod_held >> i & 1u))
             continue;
-        mod_plan(s, i, 0, o);
+        mod_plan(s, i, 0, 1, o);
     }
 }
 static int mod_want(const seq_t *s, int sc)          /* scene sc's MOD pattern, -1 none */
@@ -1948,7 +1983,7 @@ static void mod_update(seq_t *s, const seq_sink_t *o)
                  el = (uint32_t)s->mod_six * six + (to < six ? six - to : 0);
         for (i = 0; i < s->mod_n; i++)
             if (!(s->mod_held >> i & 1u))
-                mod_plan(s, i, el, o);
+                mod_plan(s, i, el, 0, o);
     }
     s->mod_edit = 0;
 }
@@ -2857,6 +2892,8 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
         SQ_T(qb);
         if (retrig && lock_ok)
             apply_locks(s, t, lp, L, o);
+        if (mod_deferred)
+            mod_finish(s, t, o);
         SQ_ADD(4, qb);
     }
     if (o->step)
@@ -4793,6 +4830,7 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
     int t, i, i2, guard;
     uint32_t m;
     adv_k = k;
+    mod_deferred = 0;
     lane_in_call = 1;                         /* (each track's lanes made at their first use in this call: lane_mask) */
     s->ext_since += k;
     s->pll_now += dq;
@@ -4934,6 +4972,8 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
                 fired = 1;
             }
         }
+        if (mod_deferred)
+            mod_finish(s, -1, o);
         for (t = 0; t < NTRK; t++) {
             player_t *pl = &s->player[t];
             if (pl->arp_to_off < SEQ_DUE) {

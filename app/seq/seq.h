@@ -107,6 +107,7 @@ typedef struct {
                                                                     * at the step's velocity. Nothing sounds: it keys the
                                                                     * master's pump (a silent kick can drive it) */
     void *ctx;
+    int (*mod_base)(const uint8_t *par, int param, int selector);   /* unlocked LFO or Osc 2 control for the active type or wave */
 } seq_sink_t;
 
 #define SEQ_PENDING 16                /* note-offs a track may have waiting */

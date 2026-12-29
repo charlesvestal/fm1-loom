@@ -58,7 +58,7 @@ static void s_pan(void *x, int trk, int pan) { (void)x; log_ev(E_PAN, trk, pan, 
 static void s_drum_off(void *x, int trk, int sound) { (void)x; log_ev(E_DOFF, trk, sound, 0, 0, 0); }
 static void s_ghost(void *x, int trk, int sound, int vel) { (void)x; log_ev(E_GHOST, trk, sound, vel, 0, 0); }
 static const seq_sink_t sink = {s_on, s_off, s_drum, s_lock, s_bend, s_punch, s_midi, s_step,
-                                s_scene, s_metro, s_pan, s_drum_off, s_ghost, 0};
+                                s_scene, s_metro, s_pan, s_drum_off, s_ghost, 0, 0};
 
 static void fail(const char *what)
 {
@@ -5320,6 +5320,19 @@ static void t_mod_before_first(void)
     CHECK(lock_val(0, TP_CUT, 10) == 40);
     CHECK(abs(lock_val(0, TP_CUT, BAR) - 70) <= 1);
     CHECK(lock_val(0, TP_CUT, 2 * BAR + 100) == 100);
+
+    /* The glide reads the Player selected on the same tick, and any explicit gate there. */
+    for (int gate = 0; gate < 2; gate++) {
+        reset();
+        note(0, 0, 60, 100);
+        P.lane[lane_alloc(P.lane, 0, 0, TP_PLAYER, 0)].val[0] = PL_ARP;
+        if (gate)
+            P.lane[lane_alloc(P.lane, 0, 0, TP_AP1, 0)].val[0] = 32;
+        k = mod_lane(0, 16, TS_1, 0, 0, TP_AP1, 1);
+        P.lane[k].val[8] = 96;
+        start();
+        CHECK(seq_mod_value(&S, 0, TP_AP1) == (gate ? 32 : ARP_GATE_DEF));
+    }
     printf("ok %s\n", cur);
 }
 static void t_mod_hand(void)

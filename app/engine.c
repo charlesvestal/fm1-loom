@@ -1062,10 +1062,14 @@ static void r_ghost(void *x, int trk, int sound, int vel)
     if (!e) { SINK.ghost(x, trk, sound, vel); return; }
     e->a = (int16_t)(sound | vel << 8);
 }
+static int s_mod_base(const uint8_t *par, int param, int selector)
+{
+    return param == TP_O2SHAPE ? o2_shape_base(par, selector) : tp_lfo_base(par, param, selector);
+}
 static const seq_sink_t REC = {
     .note_on = r_note_on, .note_off = r_note_off, .drum = r_drum, .lock = r_lock, .bend = r_bend, .punch = r_punch,
     .midi = r_midi, .step = r_step, .scene = r_scene, .metro = r_metro, .pan = r_pan, .drum_off = r_drum_off,
-    .ghost = r_ghost, .ctx = 0};
+    .ghost = r_ghost, .ctx = 0, .mod_base = s_mod_base};
 /* the queued calls at frame at, from *i on, through the sink */
 static void la_play(uint32_t at, uint32_t *i)
 {
@@ -1095,7 +1099,7 @@ static void la_play(uint32_t at, uint32_t *i)
 static const seq_sink_t SINK = {
     .note_on = s_note_on, .note_off = s_note_off, .drum = s_drum, .lock = s_lock, .bend = s_bend, .punch = s_punch,
     .midi = s_midi, .step = s_step, .scene = s_scene, .metro = s_metro, .pan = s_pan, .drum_off = s_drum_off,
-    .ghost = s_ghost, .ctx = 0};
+    .ghost = s_ghost, .ctx = 0, .mod_base = s_mod_base};
 
 /* The keys while the queue plays (seq_keys_live): a key let go ends its notes now, but the sequencer, a block ahead,
  * may already have queued the next note-on of the same note (an arp's next note, issue #92). Played after the off,
@@ -1142,7 +1146,7 @@ static void l_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 static const seq_sink_t LIVE = {
     .note_on = s_note_on, .note_off = l_note_off, .drum = s_drum, .lock = s_lock, .bend = s_bend, .punch = s_punch,
     .midi = l_midi, .step = s_step, .scene = s_scene, .metro = s_metro, .pan = s_pan, .drum_off = s_drum_off,
-    .ghost = s_ghost, .ctx = 0};
+    .ghost = s_ghost, .ctx = 0, .mod_base = s_mod_base};
 
 /* the performance state of every instrument track from the punch masks and the bends: once a stretch */
 #define PUNCH_VIB_DRUM 30.0f                               /* cents, the wobble under the drums' filter */
