@@ -2610,6 +2610,13 @@ static void key_down(int k)
     ui.kmode[k] = KM_NONE;
     ui.sl_keys &= ~(1u << k);
     ui.key_t[k] = plat_ms();
+    if (ui.sel_steps && w >= 0) {
+        if (ui.sel_steps >> w & 1u) {
+            ui.sel_released &= (uint16_t)~(1u << w);
+            ui.kmode[k] = KM_STEP;
+        }
+        return;
+    }
     if (ui.ask) {
         if (ui.ask_yes == act_clear_scene && w >= 0)   /* CLEAR SCENE?: a scene's key (that one again too) is no */
             ask_end(0);
@@ -2931,6 +2938,18 @@ static int key_plays(int k, int *tr, int *nt)
     return 1;
 }
 #define STEP_TAP_MS 700u                         /* a step's key let go sooner: a tap (toggles the step) */
+static void step_keys_up(uint16_t steps)
+{
+    ui.held &= (uint16_t)~steps;
+    if (!ui.held) {
+        smv.on &= smv.rot;
+        ui.lockpg = ui.trickpg = 0;
+        lst.open = 0;
+    } else
+        held_first_fix();
+    ui.touched = -1;
+}
+
 static void key_up(int k)
 {
     int trk = sel_trk(), m = ui.kmode[k];
@@ -2960,6 +2979,11 @@ static void key_up(int k)
         int w = ordinal(WHITE_K, 16, k);
         if (w < 0)
             break;
+        if (ui.sel_steps >> w & 1u) {
+            ui.sel_released |= (uint16_t)(1u << w);
+            ui.btn_used |= 1u << B_SEL;
+            break;
+        }
         if (ui.page == P_MOD) {                  /* the MOD page's step let go: a tap a value, or none */
             if (!ui.held_used && !ui.held_multi && plat_ms() - ui.key_t[k] < STEP_TAP_MS)
                 mod_step_tap(w);
@@ -3005,14 +3029,7 @@ static void key_up(int k)
         }
         if (!ui.held_used && !ui.held_multi && plat_ms() - ui.key_t[k] < STEP_TAP_MS)
             step_toggle(w);                      /* a tap; a longer hold only looked at the step */
-        ui.held &= (uint16_t)~(1u << w);
-        if (!ui.held) {                          /* (chord mode stays on past the step's own release) */
-            smv.on &= smv.rot;
-            ui.lockpg = ui.trickpg = 0;
-            lst.open = 0;                        /* its SEL list is the held step's: let go, and it goes */
-        } else
-            held_first_fix();
-        ui.touched = -1;
+        step_keys_up((uint16_t)(1u << w));         /* chord mode stays on after the step's own release */
         break;
     }
     case KM_WEAVE:
@@ -3190,7 +3207,8 @@ static void button_up(int b)
         char t[12];
         if (!(ui.chordmode && ui.page == P_STEPS)) {   /* chord mode: fall through to keyboard octave */
             if (ui.held && steps_page(ui.page) && is_seqt(sel_trk())) {   /* a step held: to the step before or after */
-                step_move(d);
+                if (!ui.sel_steps)
+                    step_move(d);
                 break;
             }
             if (ui.rec_armed && !playing() && is_seqt(sel_trk())) {
@@ -4021,17 +4039,20 @@ static void mod_learned(int tg, int p)           /* LEARN armed, a knob turned b
 static void knob_clear(int k)
 {
     int trk = sel_trk(), pt, p, ln, n = 0;
+    const uint16_t held = ui.sel_steps ? ui.sel_steps : ui.held;
     if (!is_seqt(trk))
         return;
     pt = cur_pat(trk);
-    const int page = ui.held && ui.lockpg ? ui.lockpg - 1 : ui.page;
+    if (ui.sel_steps && (!ui.lockpg || trk != ui.sel_lock_trk || pt != ui.sel_lock_pat || ui.bar != ui.sel_lock_bar))
+        return;                                   /* a new track, pattern or bar cannot receive this gesture */
+    const int page = held && ui.lockpg ? ui.lockpg - 1 : ui.page;
     const int st = step_shown(ui.held_first);
-    const int lfo = ui.held && step_lfo_page(page), type = lfo ? step_lfo_type(trk, pt, st) : proj.trk[trk].par[TP_LTYPE];
+    const int lfo = held && step_lfo_page(page), type = lfo ? step_lfo_type(trk, pt, st) : proj.trk[trk].par[TP_LTYPE];
     p = lfo ? lfo_page_param(page, k, type) : tp_page_param(page, k, trk);
     if (p < 0)
         return;
     const uint8_t *par = proj.trk[trk].par;
-    if (lfo || (ui.held && p == TP_O2SHAPE)) {
+    if (lfo || (held && p == TP_O2SHAPE)) {
         uint8_t *pp = lock_par;
         memcpy(pp, par, NTP);
         if (lfo)
@@ -4043,16 +4064,16 @@ static void knob_clear(int k)
     const char *name = TXT(tp_info_par(p, par)->name);
     const int lfo_control = p >= TP_LSPEED && p <= TP_LX2;
     ln = lfind(trk, pt, p, step_shown(0));
-    for (int q = 0; q < NQUART && ln < 0 && !ui.held; q++)
+    for (int q = 0; q < NQUART && ln < 0 && !held; q++)
         ln = lfind(trk, pt, p, q * PAGE_STEPS);   /* (none held: the lane on any page) */
     if (ln < 0) {
         say_no_bs(S_NO_AUTOMATION, name);
         return;
     }
     undo_keep();
-    if (ui.held) {
+    if (held) {
         for (int i = 0; i < 16; i++)
-            if (ui.held >> i & 1u) {
+            if (held >> i & 1u) {
                 const int s = step_shown(i);
                 if (lfo_control && step_lfo_type(trk, pt, s) != type)
                     continue;
@@ -4581,7 +4602,7 @@ static void knob_do(int k, int32_t e)
     touch(k);
     if (home_held())                             /* (HOME as shift: its release opens no page) */
         ui.btn_used |= 1u << B_HOME;
-    if ((ui.btn >> B_SEL & 1u) && !lst.open && !ui.ask && ui.page != P_MOD) {   /* SEL held: the knob's automation
+    if ((ui.btn >> B_SEL & 1u) && !lst.open && !ui.ask && (ui.page != P_MOD || ui.sel_steps)) {   /* SEL held: the knob's automation
                                                                                 * cleared */
         knob_clear(k);
         return;
@@ -7089,6 +7110,13 @@ static void input(void)
             ui.btn_used |= btn & ~m;
             ui.btn_used &= ~m;
             ui.btn_t[i] = plat_ms();
+            if (i == B_SEL && ui.held && ui.lockpg && !lst.open && !ui.ask && !smv.keys) {
+                ui.sel_steps = ui.held;
+                ui.sel_lock_trk = (uint8_t)sel_trk();
+                ui.sel_lock_pat = (uint8_t)cur_pat(sel_trk());
+                ui.sel_lock_bar = ui.bar;
+                ui.held_used = 1;
+            }
             if (i == B_HOME && ui.ask) {
                 ask_end(0);
                 ui.btn_used |= m;
@@ -7171,6 +7199,11 @@ static void input(void)
             if (!hold)
                 button_down((int)i);
         } else {
+            if (i == B_SEL && ui.sel_steps) {
+                if (ui.sel_released)
+                    step_keys_up(ui.sel_released);
+                ui.sel_steps = ui.sel_released = 0;
+            }
             if (ui.card == i + 1u)
                 ui.card = 0;
             if (i == B_REC)

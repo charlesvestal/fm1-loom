@@ -203,6 +203,8 @@ static struct {
     uint8_t mod_lane;                                /* the lane picked (ALGORITHM), of the pattern's */
     /* 16..31: hottest 16-bit fields (2-byte h[r+N] offsets <= 30) */
     uint16_t held;                                   /* Steps: the white keys down as steps (bit = cell) */
+    uint16_t sel_steps, sel_released;                 /* lock clearing: the held steps captured by SEL and those let go */
+    uint8_t sel_lock_trk, sel_lock_pat, sel_lock_bar;
     uint16_t solo;                                   /* the black keys held on Mix: the tracks soloed at the mixer (bit t) */
     uint16_t k_n, k_t, k_m;                          /* current page's track ink, thinned, half thinned */
     uint16_t chord_held;                             /* chord mode: the steps it writes to */

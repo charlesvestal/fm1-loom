@@ -344,7 +344,7 @@ T2      C . . C . . C . . . C . . A . .
 cutoff  20 . . 20 . . 85 . . . 20 . . 60 . .
 ```
 
-To clear a lock, hold the step, hold **SEL** and turn the knob. Without a step held, this clears the knob's locks in the whole pattern.
+To clear a lock, open the step's lock page. While holding **SEL**, you may release the step keys and turn the knob. The selected steps stay held until you release **SEL**. If you start with no steps held, **SEL** and a knob clear that knob's locks in the whole pattern.
 
 For a lock that selects an option, you can also turn one click left from its first option to `-`. For example, turning left from a step's Player set to Off clears the lock, so the step uses the track's player.
 
