@@ -1550,7 +1550,7 @@ static int step_add(int trk, int pt, int s, const step_t *a, const lane_t *L, in
     if (!is_drum(trk)) {
         if (step_empty(b))
             *b = *a;
-        else if (pl_type(trk) != PL_RAND)            /* (a random slot's note only sets its register) */
+        else
             for (int i = 0; i < SN && a->note[i]; i++) {
                 int j = 0;
                 while (j < SN && b->note[j] && b->note[j] != a->note[i])
