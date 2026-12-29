@@ -2611,7 +2611,7 @@ static void key_down(int k)
     ui.sl_keys &= ~(1u << k);
     ui.key_t[k] = plat_ms();
     if (ui.sel_steps && w >= 0) {
-        if (ui.sel_steps >> w & 1u) {
+        if (ui.sel_lock_pat != PAT_NONE && (ui.sel_steps >> w & 1u)) {
             ui.sel_released &= (uint16_t)~(1u << w);
             ui.kmode[k] = KM_STEP;
         }
@@ -2970,6 +2970,32 @@ static void step_sel_end(void)
     }
     ui.sel_steps = ui.sel_released = 0;
     lst.step_sel = 0;
+}
+
+static int step_sel_matches(void)
+{
+    const int trk = sel_trk();
+    return trk == ui.sel_lock_trk && cur_pat(trk) == ui.sel_lock_pat && ui.bar == ui.sel_lock_bar && !pat_none(trk);
+}
+
+static void step_selection_discard(uint16_t keys)
+{
+    for (int i = 0; i < 16; i++)
+        if ((keys >> i & 1u) && ui.kmode[WHITE_K[i]] == KM_STEP)
+            ui.kmode[WHITE_K[i]] = KM_NONE;          /* the key's eventual release belongs to the old selection */
+    smv.keys = 0;
+    step_keys_up(ui.held);
+}
+
+static void step_sel_cancel(void)
+{
+    step_selection_discard(ui.sel_steps);
+    if (lst.step_sel)
+        step_sel_end();
+    else {
+        ui.sel_lock_pat = PAT_NONE;               /* keep consuming the gesture until SEL is released */
+        ui.btn_used |= 1u << B_SEL;
+    }
 }
 
 static void key_up(int k)
@@ -4067,8 +4093,14 @@ static void knob_clear(int k)
     if (!is_seqt(trk))
         return;
     pt = cur_pat(trk);
-    if (ui.sel_steps && (!ui.lockpg || trk != ui.sel_lock_trk || pt != ui.sel_lock_pat || ui.bar != ui.sel_lock_bar))
-        return;                                   /* a new track, pattern or bar cannot receive this gesture */
+    if (ui.sel_steps) {
+        if (ui.sel_lock_pat == PAT_NONE || !ui.lockpg)
+            return;
+        if (!step_sel_matches()) {
+            step_sel_cancel();
+            return;
+        }
+    }
     const int page = held && ui.lockpg ? ui.lockpg - 1 : ui.page;
     const int st = step_shown(ui.held_first);
     const int lfo = held && step_lfo_page(page), type = lfo ? step_lfo_type(trk, pt, st) : proj.trk[trk].par[TP_LTYPE];
@@ -4971,6 +5003,8 @@ static void list_open(void)
 {
     met_from = 0xFF;
     int a = -1, k;
+    if (steps_page(ui.page) && ui.held && pat_none(sel_trk()))
+        step_selection_discard(smv.keys ? smv.keys : ui.held);
     lst.open = 1;
     lst.bt = 0;
     lst.sub = SM_TOP;
@@ -7020,6 +7054,10 @@ static void action_run(int a)
 static void list_sel(void)
 {
     const int trk = sel_trk();
+    if (lst.step_sel && !step_sel_matches()) {
+        step_sel_cancel();
+        return;
+    }
     list_build();
     if (!lst.n)
         return;
@@ -7125,11 +7163,10 @@ static void input(void)
                                                   * them: app_tick) */
     uint32_t ch, i;
     int32_t e, ev[NE];
-    if (lst.step_sel && (!lst.open || sel_trk() != ui.sel_lock_trk || cur_pat(sel_trk()) != ui.sel_lock_pat ||
-                         ui.bar != ui.sel_lock_bar)) {
-        lst.open = 0;
+    if (ui.sel_steps && ui.sel_lock_pat != PAT_NONE && !step_sel_matches())
+        step_sel_cancel();
+    else if (lst.step_sel && !lst.open)
         step_sel_end();
-    }
     ch = btn ^ ui.btn;
     ui.btn = btn;
     if (ch || keys != ui.keys)
