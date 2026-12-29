@@ -44,6 +44,13 @@ expect page Grid
 spin ALGO 2
 expect trk 3
 expect cutlane 3 6
+# Reclaiming unused Random pools preserves this track's own slice points.
+knob 3 player random
+expect par3.player 4
+knob 3 player off
+expect par3.player 0
+expect cutlane 3 6
+expect cut 3 6 12288
 # the keys play them: w2 is 4 semitones over the root (F3): slice 5
 tap EDIT
 key w2 down

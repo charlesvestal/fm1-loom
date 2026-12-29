@@ -1262,10 +1262,19 @@ static int kit_slot(int t)                           /* a kit track's place amon
     return k < NKITM ? k : -1;
 }
 static int pl_lock_page(void) { return ui.lockpg >= P_PLAYERS + 1 && ui.lockpg <= P_PLAYERS3 + 1; }   /* (a held step's) */
+static int step_player_from_lock(int trk, int lock)
+{
+    return lock < NPL ? lock : proj.trk[trk].par[TP_PLAYER] % NPL;
+}
 static int step_player(int trk, int pt, int step)
 {
-    const int lock = step_lock_value(trk, pt, TP_PLAYER, step);
-    return lock < NPL ? lock : proj.trk[trk].par[TP_PLAYER] % NPL;
+    return step_player_from_lock(trk, step_lock_value(trk, pt, TP_PLAYER, step));
+}
+static int remembered_step_notes(int player, const uint8_t **notes)
+{
+    static const uint8_t middle_c = 60;
+    *notes = player == PL_RAND && !ui.nrem ? &middle_c : ui.rem;
+    return player == PL_RAND || !ui.nrem ? 1 : ui.nrem;
 }
 /* a track's player (a kit has none); on a held step's Players pages, the step's own when it has a lock (the pages
  * follow it: an arp's second page on a step locked to arp) */
@@ -3822,7 +3831,7 @@ static uint16_t page_footer_str(int trk)
     }
     if (ui.undo_tip && (int32_t)(ui.undo_tip - plat_ms()) > 0 && !ui.btn && !ui.held && !lst.open)
         return (uint16_t)S_HOME_REC_UNDO;
-    if (ui.freeplay && ui.page == P_STEPS && !ui.btn)
+    if (ui.freeplay && step_note_page(ui.page) && !ui.btn)
         return (uint16_t)S_KEYS_PLAY_SEQ_EDIT_STEPS;
     if (!ui.any_btn && ui.page == P_STEPS && !ui.held && !ui.chordmode)
         return (uint16_t)S_WHITE_STEPS_PLAY_PLAY_HOLD_A_BUTTON_FOR;
@@ -3863,7 +3872,7 @@ static uint16_t page_footer_str(int trk)
             return (uint16_t)S_KNOB_2_4_EACH_TRICK_S_CHANCE_SELECT_PAGE;
         if (ui.trickpg)
             return (uint16_t)(is_drum(sel_trk()) ? S_KNOB_1_3_TRICK_KNOB_2_4_VALUE_SELECT_CHANCE : S_KNOB_1_3_TRICK_KNOB_2_4_VALUE_SELECT_PLAYER);
-        if (ui.chordmode && ui.page == P_STEPS)
+        if (ui.chordmode && step_note_page(ui.page))
             return (uint16_t)(ui.chord_pool ? S_KEYS_CHOOSE_NOTES_SEQ_EXIT : S_KEYS_CHOOSE_CHORD_SEQ_EXIT);
         if (step_length_pending())
             return (uint16_t)S_LET_GO_TO_SET_LENGTH_KNOBS_BOTH_STEPS;
@@ -6224,14 +6233,15 @@ static void steps_head(int trk, char *nm, char *t)
         e = note_name(ui.rem[i], e);
     }
 }
-static void seq_caption(const char *name, const char *summary)
+static void seq_caption(const char *name, const char *summary, int compact)
 {
-    const int32_t lim = 175, tw = summary[0] ? text_w(&FONT_XS, summary) + 8 : 0;
+    const felucca_font_t *font = compact ? &LFONT_XS : &FONT_XS;
+    const int32_t lim = 175, tw = summary[0] ? text_w(font, summary) + 8 : 0;
     int32_t x = 1;
     if (name[0])
-        x = ui_tf(x, 0, name, FWCAP(FT_XS, clampi(lim - x - tw, 24, 96), CK_TEXT, 0)) + 8;
+        x = ui_tf(x, 0, name, FWCAP(compact ? FT_LXS : FT_XS, clampi(lim - x - tw, 24, 96), CK_TEXT, 0)) + 8;
     if (summary[0])
-        ui_tf(x, 0, summary, FWCAP(FT_XS, lim - x, CK_DIM, 0));
+        ui_tf(x, 0, summary, FWCAP(compact ? FT_LXS : FT_XS, lim - x, CK_DIM, 0));
 }
 
 static __attribute__((noinline)) void seq_bars(int len, int play, int loop, int trk)
@@ -6314,7 +6324,7 @@ static __attribute__((noinline)) void draw_steps_as(void)
     if (!LARGE) {                         /* the sound and what a step takes (large type: on the tag) */
         char nm[NAME_LEN + 2];
         steps_head(trk, nm, t);
-        seq_caption(nm, t);
+        seq_caption(nm, t, 0);
         seq_bars(tp_len(tp), playing() ? ph / 16 : -1, bar_loop(trk), trk);
     }
     enum { ST_MAX_LANE = 6 };
@@ -9988,13 +9998,16 @@ typedef struct {
         };
         struct {
             grid_note_cell_t cells[GRID_PITCHES][GRID_COLS];
+            uint32_t dim_rows;
             uint16_t above, below;
+            uint8_t selected_above, selected_below;
         };
     };
     uint32_t selected_rows;
     uint16_t locks, step_modifiers;
+    uint8_t freeplay;
     uint8_t rec_col;  /* the recording cursor's column + 1 (0 when hidden) */
-    char name[NAME_LEN + 2];
+    char name[NAME_LEN + 2], summary[48];
 } grid_frame_t;
 
 static __attribute__((noinline)) void grid_prepare_drum(grid_frame_t *f, int trk, int first, int play)
@@ -10034,11 +10047,60 @@ static __attribute__((noinline)) void grid_prepare_drum(grid_frame_t *f, int trk
     f->locks = grid_drum_locks(trk, pt, first, len, f->ends, f->cell_locks);
 }
 
+/* The highlighted rows are shared by the empty steps in the bar. If any uses Random,
+ * only the register note is common to both Random and chord entry. */
+static int grid_entry_notes(int trk, int pt, const tpat_t *tp, int first, const uint8_t **notes)
+{
+    if (ui.freeplay || ui.chordmode || recording())
+        return 0;
+    if (ui.nrem == 1)
+        return remembered_step_notes(PL_OFF, notes);
+    int player = step_player_from_lock(trk, LOCK_NONE);
+    const int lane = lfind(trk, pt, TP_PLAYER, first);
+    if (lane >= 0)
+        for (int s = first; s < first + GRID_COLS; s++) {
+            if (!step_empty(pst(tp, s)))
+                continue;
+            player = step_player_from_lock(trk, pats.lane[lane].val[LV(s)]);
+            if (player == PL_RAND)
+                break;
+        }
+    return remembered_step_notes(player, notes);
+}
+
 static __attribute__((noinline)) void grid_prepare_melody(grid_frame_t *f, int trk, int first, int low)
 {
+    const uint8_t *notes = 0;
     const int pt = cur_pat(trk);
     const tpat_t *tp = tpat(trk);
+    const int count = grid_entry_notes(trk, pt, tp, first, &notes);
     const int len = tp_len(tp);
+    for (int i = 0; i < count; i++) {
+        const int pitch = notes[i] - low;
+        if (pitch < 0)
+            f->selected_below = 1;
+        else if (pitch >= GRID_PITCHES)
+            f->selected_above = 1;
+        else
+            f->selected_rows |= 1u << pitch;
+    }
+    if (ui.freeplay) {
+        f->freeplay = 1;
+        const uint32_t now = plat_ms();
+        for (int k = 0; k < NKEYS; k++) {
+            if (!(ui.keys >> k & 1u) || ui.kmode[k] != KM_PLAY)
+                continue;
+            const int pitch = ui.knote[k] - low;
+            if (pitch < 0)
+                f->selected_below = 1;
+            else if (pitch >= GRID_PITCHES)
+                f->selected_above = 1;
+            else if (now - ui.key_t[k] < 240)
+                f->selected_rows |= 1u << pitch;
+            else
+                f->dim_rows |= 1u << pitch;
+        }
+    }
     grid_notes(tp, first, low, f->cells, &f->above, &f->below);
     for (int i = 0; i < GRID_COLS && first + i < len; i++)
         f->locks |= (uint16_t)((unsigned)step_has_lock(pats.lane, trk, pt, first + i) << i);
@@ -10081,7 +10143,10 @@ static __attribute__((noinline)) void grid_paint(const grid_frame_t *f, int trk,
     const int left = 240 - GRID_COLS * cw - (GRID_COLS / GRID_GROUP - 1);
     const int end_y = GRID_Y + (drum ? NDRUM * GRID_DRUM_ROW_H : 2 * (7 * white + 5 * dark) + (BLACK_KEY(low) ? dark : white));
     if (!main_r0) {
-        ui_t(1, 0, f->name, FSPEC(FT_LXS, AL_L, CK_TEXT));
+        if (drum)
+            ui_t(1, 0, f->name, FSPEC(FT_LXS, AL_L, CK_TEXT));
+        else
+            seq_caption(f->name, f->summary, 1);
         seq_bars(len, play >= 0 ? play / GRID_COLS : -1, loop, trk);
     }
     for (int i = 0; i < GRID_COLS; i++) {
@@ -10102,8 +10167,9 @@ static __attribute__((noinline)) void grid_paint(const grid_frame_t *f, int trk,
         const int black = !drum && BLACK_KEY(note);
         const int rh = drum ? GRID_DRUM_ROW_H : black ? dark : white;
         const int cell_h = rh - 1;
-        const int selected = f->selected_rows >> pitch & 1u;
-        const uint32_t row_ink = selected ? CK_TINT : drum || black ? CK_PANEL : CK_PANEL2;
+        const int selected = f->selected_rows >> pitch & 1u, dim = !drum && (f->dim_rows >> pitch & 1u);
+        const uint32_t row_ink = selected ? (f->freeplay ? CK_NOW_T : CK_TINT) :
+            dim ? CK_TINT : drum || black ? CK_PANEL : CK_PANEL2;
         if (drum) {
             if (selected)
                 cv_rect(0, y, left - 2, cell_h, K_TINT);
@@ -10114,12 +10180,12 @@ static __attribute__((noinline)) void grid_paint(const grid_frame_t *f, int trk,
 #endif
                 cv_text(4, ly, &LFONT_XS, nm_at(DL_SOUND_NAME, pitch), selected ? K_SEL : K_TEXT);
         } else {
-            const uint16_t ink = black ? K_PANEL :
+            const uint16_t ink = selected ? K_NOW : dim ? K_NOW_M : black ? K_PANEL :
                 note >= key_low && note <= key_high ? K_DIM : K_FAINT;
             if (black) {
                 cv_rect(GRID_KEY_X, y - 1, GRID_BLACK_W - 1, rh + 1, ink);
                 cv_rect(GRID_KEY_X + GRID_BLACK_W - 1, y - 1, 1, rh + 1, K_BG);
-                if (!row || row + 1 == rows) {
+                if ((!row || row + 1 == rows) && !selected && !dim) {
                     const int edge = row ? y + rh - 1 : y - 1;
                     cv_rect(GRID_KEY_X, edge, GRID_BLACK_W - 1, 1, col_mix(K_PANEL, K_PANEL2, 8));
                 }
@@ -10186,6 +10252,10 @@ static __attribute__((noinline)) void grid_paint(const grid_frame_t *f, int trk,
             cv_rect(x + 1, GRID_Y + height - 1, cw - 3, 1, ink);
         }
     }
+    if (!drum && f->selected_above)
+        grid_chevron(4, GRID_Y - 4, 1, K_NOW_T);
+    if (!drum && f->selected_below)
+        grid_chevron(4, end_y + 1, 0, K_NOW_T);
 }
 
 static void draw_grid(int trk)
@@ -10196,8 +10266,7 @@ static void draw_grid(int trk)
     uint32_t h = 0;
     if (!main_r0) {
         memset(&f, 0, sizeof f);
-        char summary[48];
-        steps_head(trk, f.name, summary);
+        steps_head(trk, f.name, f.summary);
         if (drum)
             grid_prepare_drum(&f, trk, first, play);
         else

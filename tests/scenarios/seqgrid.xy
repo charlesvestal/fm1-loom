@@ -52,6 +52,20 @@ tap PLAY
 turn ALGO 1
 expect trk 2
 expect page Grid
+# Playing high C on an empty bar leaves the pitch window in place.
+expect knobnum4 53
+tap SEQ
+key w11 down
+wait 80
+expect knobnum4 53
+shot note_grid_freeplay_high_c.png
+key w11 up
+expect knobnum4 53
+tap SEQ
+tapkey w0
+expect note 2 1 1 72
+tapkey w0
+expect note 2 1 1 0
 pat 2 1 32
 expect knobnum2 32
 turn K2 1
@@ -91,6 +105,28 @@ large 1
 wait 350
 shot note_grid_large.png
 large 0
+# Free Play highlights the notes and leaves the chord ready to write.
+tap SEQ
+key w4 down
+key w6 down
+key w8 down
+wait 90
+shot note_grid_live.png
+key w8 up
+key w6 up
+key w4 up
+expect note 2 1 1 61
+tap SEQ
+expect page Grid
+wait 90
+shot note_grid_next.png
+spin K4 12
+shot note_grid_queued_below.png
+spin K4 -12
+tapkey w3
+expect note 2 1 4 60
+expect noteat 2 1 4 2 64
+expect noteat 2 1 4 3 67
 turn SELECT 1
 expect page Steps
 
@@ -233,3 +269,59 @@ wait 100
 shot grid_held_selection.png
 key w0 up
 tap PLAY
+
+# Player locks govern chord entry and the chord or pool editor on Grid.
+projnew
+track 2
+expect page Grid
+press SEQ
+key 9 down
+key 11 down
+key 9 up
+key 11 up
+release SEQ
+shot grid_chord_entry.png
+lock 2 1 1 player 4
+wait 80
+shot grid_mixed_player_entry.png
+tapkey w0
+expect noteat 2 1 1 1 62
+expect noteat 2 1 1 2 0
+key w0 down
+tap SEQ
+key w0 up
+tapkey w6
+expect pool 2 1 0x10
+expect note 2 1 1 62
+tap SEQ
+
+knob 2 player random
+lock 2 1 2 player 0
+tapkey w1
+expect noteat 2 1 2 1 62
+expect noteat 2 1 2 2 64
+key w1 down
+tap SEQ
+key w1 up
+tapkey w6
+expect noteat 2 1 2 1 64
+expect noteat 2 1 2 2 0
+expect pool 2 1 0x10
+tap SEQ
+knob 2 player off
+expect pool 2 1 0x10
+
+# MIDI pads edit steps while the panel keys play notes in Free Play.
+projnew
+track 2
+tap SEQ
+tapkey w8
+expect note 2 1 9 0
+midi 9A 63 64
+midi 8A 63 00
+wait 100
+expect note 2 1 4 67
+midi 9A 63 64
+midi 8A 63 00
+wait 100
+expect note 2 1 4 0

@@ -245,3 +245,24 @@ expect page Grid
 tapkey b1
 wait 1600
 shot grid_drums.png
+# ---- Grid: a piano roll with overlapping notes and a chord chosen for entry
+track 2
+expect page Grid
+pat 2 1 32
+notes 2 1 1 3.5 100 C4 E4 G4 C5
+notes 2 1 5 2 100 Bb4 F5 A5 E3
+notes 2 1 8 2.5 100 E4 G4
+notes 2 1 12 1.5 100 D4 F4
+notes 2 1 16 4 100 C4
+lock 2 1 5 e1 30
+press SEQ
+key w4 down
+key w6 down
+key w8 down
+wait 50
+key w4 up
+key w6 up
+key w8 up
+release SEQ
+wait 350
+shot grid_melody.png
