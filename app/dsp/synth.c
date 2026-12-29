@@ -4894,7 +4894,15 @@ static inline int PS(const synth_t *s, int trk, int p) { return p < NTP_LOCK ? P
 static inline int PL(const uint8_t *lk, const synth_t *s, int trk, int at, int p)   /* (at: p's lock's place) */
 {
     uint8_t l = lk[at];
-    return l != LOCK_NONE ? l : s->par[trk][p];
+    if (l != LOCK_NONE)
+        return l;
+    const uint8_t *par = s->par[trk];
+    if (p == TP_O2SHAPE) {
+        const uint8_t wave = lk[NTP_LOCK + TP_O2WAVE - TP_O2FINE];
+        if (wave != LOCK_NONE)
+            return o2_shape_base(par, wave);
+    }
+    return par[p];
 }
 static inline float pfl(const uint8_t *lk, const synth_t *s, int trk, int p, int dest, float off)
 {
@@ -4931,7 +4939,7 @@ static __attribute__((noinline)) float me_chunk(const synth_t *s, voice_t *v, ui
                 copied = 1;
                 *lk = ml;
             }
-            ml[at] = (uint8_t)(int)(fm_clampf((float)(ml[at] != LOCK_NONE ? ml[at] : s->par[v->trk][d]) +
+            ml[at] = (uint8_t)(int)(fm_clampf((float)PL(ml, s, v->trk, at, d) +
                                               e->level * t->me_amt[i], (float)t->me_lo[i], (float)t->me_hi[i]) + 0.5f);
         }
     }
@@ -4948,7 +4956,7 @@ static __attribute__((noinline)) void lfo_lock(const synth_t *s, const trk_t *t,
             ml[j] = t->lock[j];
         *lk = ml;
     }
-    ml[at] = (uint8_t)(int)(fm_clampf((float)(ml[at] != LOCK_NONE ? ml[at] : s->par[trk][t->ldest]) + off,
+    ml[at] = (uint8_t)(int)(fm_clampf((float)PL(ml, s, trk, at, t->ldest) + off,
                                       (float)lfo_x[trk][1], (float)lfo_x[trk][2]) + 0.5f);
 }
 static inline float pfs(const synth_t *s, int trk, int p, int dest, float off)   /* pf for any of a slot's */

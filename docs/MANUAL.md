@@ -509,6 +509,8 @@ Knit is the everyday synth, good for basses, brass, strings, stabs and pads. It 
 
 Osc 2 and the sub are silent until you turn them up on Levels. For a classic two-oscillator sound, turn up osc 2, leave its interval at 0 and add a little detune.
 
+If a step locks Osc 2 to a different wave, Shape starts at that wave's default. Lock Shape on the same step to override it.
+
 ### Rayon
 
 Rayon is an FM synth for electric pianos, bells, mallets and hard basses.

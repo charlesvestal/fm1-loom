@@ -3517,6 +3517,30 @@ int main(void)
         check("every preset value is inside its knob's range", ok);
     }
 
+    {
+        /* A Square lock sounds like track Square unless the step also overrides Shape. */
+        float square[N];
+        int matches = 0, overrides = 0;
+        for (int pass = 0; pass < 3; pass++) {
+            reset();
+            par[0][TP_X2] = 127;
+            par[0][TP_O2WAVE] = pass == 0 ? O2W_SQUARE : O2W_SAW;
+            par[0][TP_O2SHAPE] = pass == 0 ? 64 : 0;
+            if (pass > 0)
+                synth_lock(S, 0, TP_O2WAVE, O2W_SQUARE);
+            if (pass == 2)
+                synth_lock(S, 0, TP_O2SHAPE, 0);
+            synth_note_on(S, 0, 60, 100, 0, 1);
+            block(N, &finite);
+            if (pass == 0)
+                memcpy(square, L, sizeof square);
+            else if (pass == 1)
+                matches = memcmp(square, L, sizeof square) == 0;
+            else
+                overrides = memcmp(square, L, sizeof square) != 0;
+        }
+        check("Osc 2 wave locks use the selected wave's Shape unless it is locked", matches && overrides);
+    }
     /* every engine, default sound */
     reset();
     for (e = 0; e < NENGINE; e++) {

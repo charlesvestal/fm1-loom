@@ -333,8 +333,7 @@ static void set_tp(int trk, int p, int v)
         engine_set(trk, TP_LX, 0);
     }
     if (p == TP_O2WAVE && !is_aux(trk) && o2w_shaped(v)) {          /* knit's osc 2: its shape where the wave sits */
-        static const uint8_t AT[3] = {0, 64, 127};                   /* (saw, square, pulse) */
-        par[TP_O2SHAPE] = AT[v - O2W_SAW];
+        par[TP_O2SHAPE] = (uint8_t)o2_shape_default(v);
         engine_set(trk, TP_O2SHAPE, par[TP_O2SHAPE]);
     }
     if (was_rand && (is_drum(trk) || par[TP_PLAYER] % NPL != PL_RAND))
@@ -1818,6 +1817,11 @@ static void lock_knob(int k, int32_t e)
     pp[TP_PLAYER] = (uint8_t)player;
     if (lfo)
         step_lfo_context(pp, trk, pt, step);
+    if (p == TP_O2SHAPE) {
+        pp[TP_O2WAVE] = (uint8_t)step_o2_wave(trk, pt, step);
+        if (!o2w_shaped(pp[TP_O2WAVE]))
+            return;
+    }
     const tp_info_t *in = tp_info_par(p, pp);
     if (lfo && NM_IS_NONE(in->name))
         return;
@@ -1843,6 +1847,13 @@ static void lock_knob(int k, int32_t e)
                         memset(st, 0, sizeof *st);
                     kit_toggle(st, ui.dsound + 1);
                 }
+            }
+            if (p == TP_O2SHAPE) {
+                const int wave = s == step ? pp[TP_O2WAVE] : step_o2_wave(trk, pt, s);
+                if (!o2w_shaped(wave))
+                    continue;
+                if (v == LOCK_NONE)
+                    v = o2_shape_base(par, wave);
             }
             if (v == LOCK_NONE)
                 v = base;
@@ -4007,10 +4018,13 @@ static void knob_clear(int k)
     if (p < 0)
         return;
     const uint8_t *par = proj.trk[trk].par;
-    if (lfo) {
+    if (lfo || (ui.held && p == TP_O2SHAPE)) {
         uint8_t *pp = lock_par;
         memcpy(pp, par, NTP);
-        step_lfo_context(pp, trk, pt, st);
+        if (lfo)
+            step_lfo_context(pp, trk, pt, st);
+        else
+            pp[TP_O2WAVE] = (uint8_t)step_o2_wave(trk, pt, st);
         par = pp;
     }
     const char *name = TXT(tp_info_par(p, par)->name);

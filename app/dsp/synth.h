@@ -274,6 +274,14 @@ enum { RO_OFF, RO_STACK, RO_LAYER, NRO };
 #define RO_NRATIO 24
 extern const float RO_RATIO[RO_NRATIO];            /* op 3's ratios (op 4 at op 3's frequency) */
 static inline int o2w_shaped(int w) { return w >= O2W_SAW && w <= O2W_PULSE; }   /* the shape knob counts */
+static inline int o2_shape_default(int wave)
+{
+    return wave == O2W_SQUARE ? 64 : wave == O2W_PULSE ? 127 : 0;
+}
+static inline int o2_shape_base(const uint8_t *par, int wave)
+{
+    return wave == par[TP_O2WAVE] ? par[TP_O2SHAPE] : o2_shape_default(wave);
+}
 /* the random player's octave range: how many octaves below (TP_P4, "oct down") and above (TP_RUP, "oct up") the
  * step's own a note may land, each 0..3 (0 and 0: the step's own octave only) */
 static inline int rand_oct_lo(int v) { return v < 0 ? 0 : v > 3 ? 3 : v; }

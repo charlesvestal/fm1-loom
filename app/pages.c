@@ -1130,6 +1130,11 @@ static int step_lock_value(int trk, int pat, int param, int step)
     const int ln = lfind(trk, pat, param, step);
     return ln < 0 ? LOCK_NONE : pats.lane[ln].val[LV(step)];
 }
+static int step_o2_wave(int trk, int pt, int step)
+{
+    const int lock = step_lock_value(trk, pt, TP_O2WAVE, step);
+    return lock == LOCK_NONE ? proj.trk[trk].par[TP_O2WAVE] : lock;
+}
 static __attribute__((noinline)) int lalloc(int trk, int pat, int param, int step) { return lane_alloc(pats.lane, trk, pat, param, step); }
 static __attribute__((noinline)) void lclear(int k) { lane_clear(pats.lane, k); }
 static __attribute__((noinline)) int mval(int k, int step) { return mod_val_at(pats.lane, k, step); }
@@ -2662,6 +2667,17 @@ static void lock_knobs(knob_t *k)
         int p = tp_page_param(pg, i, trk), ln;
         if (p < 0)
             continue;
+        if (p == TP_O2SHAPE) {
+            const uint8_t *par = proj.trk[trk].par;
+            const int wave = step_o2_wave(trk, pt, step);
+            const int v = step_lock_value(trk, pt, p, step);
+            memcpy(pp, par, NTP);
+            pp[TP_O2WAVE] = (uint8_t)wave;
+            kpar_val(&k[i], pp, p, v == LOCK_NONE ? o2_shape_base(par, wave) : v);
+            if (k[i].name && v == LOCK_NONE)
+                kv0(&k[i], k[i].name, "-");
+            continue;
+        }
         if (pl_lock_page()) {                       /* (Players: the knobs as the step's player names them) */
             const uint8_t *par = proj.trk[trk].par;
             const int player = pl_type(trk);
