@@ -5218,7 +5218,7 @@ static void t_cuts_lanes(void)
             CHECK(!lane_pool_get(P.lane, t, pt) && lane_find(P.lane, t, pt, LANE_CUT, 0) < 0);
             pattern_clear_locks(P.lane, t, pt);
             lane_pool_set(P.lane, t, pt, 0);
-            lane_pool_free(P.lane, t);
+            lane_pool_free(P.lane, t, 0);
             CHECK(!mod_lanes(P.lane, pt, ix));
             for (int p = 0; p < NTP; p++)
                 CHECK(mod_lane_find(P.lane, pt, t, p) < 0);

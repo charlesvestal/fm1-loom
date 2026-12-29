@@ -449,7 +449,7 @@ int drum_len(const lane_t *L, int trk, int pat, int sound);
 static inline int drum_len_plays(int own, const tpat_t *tp) { return own > tp_len(tp) ? tp_len(tp) : own; }
 uint16_t lane_pool_get(const lane_t *L, int trk, int pat);              /* a random pattern's pool mask, 0 none */
 int lane_pool_set(lane_t *L, int trk, int pat, uint16_t mask);          /* -1 = no lane free */
-void lane_pool_free(lane_t *L, int trk);
+void lane_pool_free(lane_t *L, int trk, unsigned keep);       /* keep: bit per pattern */
 extern volatile uint16_t lane_epoch;     /* bumped when a lane is allocated or freed (the ISR's pool cache) */
 void pattern_clear_locks(lane_t *L, int trk, int pat);   /* (not the kit tune lane: that is notes) */
 void cond_ab(int k, int *a, int *b);  /* COND_AB + k -> A:B */

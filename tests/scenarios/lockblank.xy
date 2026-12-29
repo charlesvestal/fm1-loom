@@ -1,0 +1,43 @@
+# An inactive Player knob cannot create a lock or clear a saved value.
+wait 300
+track 2
+knob 2 player off
+notes 2 1 1 1 100 60
+tap EDIT
+tap SEQ
+key w0 down
+tap ARP
+turn SELECT 2
+expect lockpage Players
+turn K2 1
+expect lock 2 1 1 p1 -1
+lock 2 1 1 p1 4
+press SEL
+turn K2 1
+release SEL
+expect lock 2 1 1 p1 4
+key w0 up
+
+# The LFO Speed knob is blank when the step locks Type to Off.
+knob 2 ltype wave
+lock 2 1 1 ltype 0
+lock 2 1 1 lspeed 20
+key w0 down
+tap LFO
+press SEL
+turn K2 1
+release SEL
+expect lock 2 1 1 lspeed 20
+key w0 up
+
+# A track's blank Shape knob cannot clear a shaped wave's step lock.
+knob 2 engine knit
+knob 2 o2wave triangle
+lock 2 1 1 o2wave 2
+lock 2 1 1 o2shape 70
+tap EDIT
+turn SELECT 1
+press SEL
+turn K4 1
+release SEL
+expect lock 2 1 1 o2shape 70

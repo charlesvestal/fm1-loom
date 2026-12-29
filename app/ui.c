@@ -336,8 +336,21 @@ static void set_tp(int trk, int p, int v)
         par[TP_O2SHAPE] = (uint8_t)o2_shape_default(v);
         engine_set(trk, TP_O2SHAPE, par[TP_O2SHAPE]);
     }
-    if (was_rand && (is_drum(trk) || par[TP_PLAYER] % NPL != PL_RAND))
-        lane_pool_free(pats.lane, trk);              /* (another player, or an engine without one) */
+    if (was_rand && (is_drum(trk) || par[TP_PLAYER] % NPL != PL_RAND)) {
+        unsigned keep = 0;
+        if (!is_drum(trk))
+            for (int k = 0; k < NLANE; k++) {
+                const lane_t *l = &pats.lane[k];
+                if (!l->used || l->trk != trk || l->param != TP_PLAYER || l->pat >= NPATT)
+                    continue;
+                for (int i = 0; i < PAGE_STEPS; i++)
+                    if (l->val[i] == PL_RAND) {
+                        keep |= 1u << l->pat;
+                        break;
+                    }
+            }
+        lane_pool_free(pats.lane, trk, keep);
+    }
     if (is_aux(trk))
         apply_aux(trk);
     if (p == TP_BRAIN)
@@ -1823,7 +1836,7 @@ static void lock_knob(int k, int32_t e)
             return;
     }
     const tp_info_t *in = tp_info_par(p, pp);
-    if (lfo && NM_IS_NONE(in->name))
+    if (!knob_param_visible(in))
         return;
     const int choice = pk_is_choice(in->kind);
     const int aim = tp_lfo_aims(type) && (p == TP_LX || p == TP_LDEST);
@@ -2031,6 +2044,10 @@ static void step_rec_key_up(void)
 {
     if (ui.srec_down && !--ui.srec_down)
         step_rec_move(1);
+}
+static int chord_uses_pool(int trk)
+{
+    return !is_aux(trk) && step_player(trk, ui.chord_pat, ui.chord_anchor) == PL_RAND;
 }
 /* chord mode (a step held, SEQ tapped to turn it on): the keys write the chord onto chord_held's steps instead
  * of playing or picking a step (a drum track already toggles its sounds with the held step's black keys: this
@@ -4126,7 +4143,10 @@ static void knob_clear(int k)
             pp[TP_O2WAVE] = (uint8_t)step_o2_wave(trk, pt, st);
         par = pp;
     }
-    const char *name = TXT(tp_info_par(p, par)->name);
+    const tp_info_t *in = tp_info_par(p, par);
+    if (!knob_param_visible(in))
+        return;
+    const char *name = TXT(in->name);
     const int lfo_control = p >= TP_LSPEED && p <= TP_LX2;
     const int player_control = tp_is_player_control(p), osc_shape = p == TP_O2SHAPE;
     ln = lfind(trk, pt, p, step_shown(0));
@@ -7257,9 +7277,9 @@ static void input(void)
                 const int trk = sel_trk();
                 if (!ui.chordmode) {
                     ui.chord_held = ui.held;
-                    ui.chord_bar = ui.bar;
+                    ui.chord_anchor = (uint8_t)step_shown(ui.held_first);
                     ui.chord_pat = (uint8_t)cur_pat(trk);
-                    ui.chord_pool = (uint8_t)(pl_type(trk) == PL_RAND);
+                    ui.chord_pool = (uint8_t)chord_uses_pool(trk);
                 }
                 ui.chordmode = (uint8_t)!ui.chordmode;
                 if (!ui.chordmode)
@@ -8512,7 +8532,7 @@ void ui_frame(void)
     if (ui.freeplay && (ui.page != P_STEPS || !is_seqt(sel_trk()) || is_aux(sel_trk())))
         ui.freeplay = 0;                         /* (free play lives on Steps: any way off it ends it) */
     if (ui.chordmode && (ui.page != P_STEPS || !is_seqt(sel_trk()) || is_drum(sel_trk()) ||
-                         (pl_type(sel_trk()) == PL_RAND) != ui.chord_pool)) {
+                         chord_uses_pool(sel_trk()) != ui.chord_pool)) {
         ui.chordmode = 0;                        /* (chord mode lives on a melodic track's Steps page only: any way off
                                                   * it, SELECT to Bar, an engine turned kit, ends it) */
         ui.chord_pool = 0;

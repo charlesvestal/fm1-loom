@@ -232,7 +232,7 @@ static struct {
     uint8_t nrem, rem_fx, nchord;
     uint8_t held_pg, held_multi;
     uint8_t freeplay;                                /* Steps, SEQ tapped: the keys play the track */
-    uint8_t chord_bar, chord_pat, chord_pool, chord_down;
+    uint8_t chord_anchor, chord_pat, chord_pool, chord_down;   /* anchor: the first held step when the editor opened */
     uint8_t srec_origin, srec_trk, srec_pat, srec_down;
     uint8_t rec_held, rec_latched;                   /* REC down while playing (momentary); REC + PLAY latched it */
     uint8_t last_inst;                               /* the instrument track selected last (the FX pages audition it) */
@@ -1189,7 +1189,7 @@ static const char *page_title(void)
 }
 static step_t *chord_step(int t, int i)              /* chord mode's held cell i: in the bar and pattern it began in */
 {
-    return pstw(&pats.pat[is_seqt(t) ? t : 0][ui.chord_pat % NPATT], (ui.chord_bar * 16 + i) % NSTEP);
+    return pstw(&pats.pat[is_seqt(t) ? t : 0][ui.chord_pat % NPATT], (ui.chord_anchor & ~15) + i);
 }
 static int home_held(void) { return ui.btn >> B_HOME & 1u; }
 /* REC's MODE: 0 auto (no bit: a project saved before it was there opens in it), 1 overdub (proj.rsv[3] REC_OVERDUB),
@@ -2076,13 +2076,17 @@ static void ktp_val(knob_t *k, int trk, int p, int v)
 #endif
     kpar_val(k, proj.trk[trk].par, p, v);
 }
+static int knob_param_visible(const tp_info_t *in)
+{
+    const char c0 = txt0(TXT(in->name));
+    return c0 && c0 != '-';
+}
 static void kpar_val(knob_t *k, const uint8_t *par, int p, int v)
 {
     const tp_info_t *in;
     char num[16], unit[6], val[24], *e;
     in = tp_info_par(p, par);
-    const char c0 = txt0(TXT(in->name));
-    if (!c0 || c0 == '-')
+    if (!knob_param_visible(in))
         return;
     tp_text_par(p, v, par, num, unit);
     e = s_cat(val, num);
@@ -4454,8 +4458,9 @@ static void list_step_notes(int trk, int from)
 {
     const int kit = is_drum(trk);
     const tpat_t *tp = tpat(trk);
-    const step_t *one = !kit && !(ui.held & (ui.held - 1u)) ? pst(tp, step_shown(ui.held_first)) : 0;
-    const int slots = one && pl_type(trk) == PL_RAND;
+    const int step = step_shown(ui.held_first);
+    const step_t *one = !kit && !(ui.held & (ui.held - 1u)) ? pst(tp, step) : 0;
+    const int slots = one && !is_aux(trk) && step_player(trk, cur_pat(trk), step) == PL_RAND;
     uint32_t notes[4] = {0, 0, 0, 0};
     int seen = 0, row = 0;
     for (int i = 0; !one && i < 16; i++) {
@@ -9039,7 +9044,7 @@ static void draw_step_chord(int trk)
             first = i;
             break;
         }
-    s = ui.chord_bar * 16 + first;
+    s = (ui.chord_anchor & ~15) + first;
     st = chord_step(trk, first);
     h = step_chord_hash(hash_bytes(hash_tag2(0xC2u, (uint32_t)trk | (uint32_t)s << 5 | (uint32_t)ui.oct << 13),
                                    st->note, SN));

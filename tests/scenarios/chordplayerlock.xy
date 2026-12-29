@@ -1,0 +1,31 @@
+# An Off step on a Random track edits its chord after the step key is released.
+wait 300
+track 2
+knob 2 player random
+notes 2 1 1 1 100 60
+lock 2 1 1 player 0
+key w0 down
+tap SEQ
+key w0 up
+tapkey w6
+expect note 2 1 1 64
+expect pool 2 1 0
+tap SEQ
+
+# A Random step on an Off track edits the pattern's pitch pool.
+knob 2 player off
+notes 2 1 1 1 100 60
+lock 2 1 1 player 4
+key w0 down
+tap SEQ
+key w0 up
+tapkey w6
+expect note 2 1 1 60
+expect pool 2 1 0x10
+
+# Changing the anchor's Player away from Random ends the pool editor.
+lock 2 1 1 player 0
+wait 60
+tapkey w0
+expect note 2 1 1 0
+expect pool 2 1 0x10

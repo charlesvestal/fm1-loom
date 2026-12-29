@@ -40,3 +40,19 @@ row REMOVE snare
 tap SEL
 expect note 1 1 1 1
 expect note 1 1 2 1
+
+# A step's local Random player labels its stored pitch as a slot.
+projnew
+wait 300
+track 2
+knob 2 player off
+notes 2 1 1 1 100 60
+lock 2 1 1 player 4
+tap EDIT
+tap SEQ
+key w0 down
+tap SEL
+row REMOVE slot
+tap SEL
+expect note 2 1 1 0
+key w0 up
