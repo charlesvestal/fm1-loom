@@ -9943,11 +9943,47 @@ static void grid_chevron(int x, int y, int up, uint16_t color)
     grid_glyph(x, y, 5, up ? tip | arms | (ends << 10) : ends | arms | (tip << 10), color);
 }
 
+/* Mark sound locks in their cells and other parameter locks above the column. */
+static uint16_t grid_drum_locks(int trk, int pt, int first, int len, const uint16_t *ends, uint16_t *cell_locks)
+{
+    uint16_t columns = 0;
+    for (int k = 0; k < NLANE; k++) {
+        const lane_t *l = &pats.lane[k];
+        if (!lane_on(l, first) || l->trk != trk || l->pat != pt || lane_is_note(l->param))
+            continue;
+        const int key = tp_dkey(l->param);
+        for (int i = 0; i < GRID_COLS && first + i < len; i++) {
+            if (l->val[LV(first + i)] == LOCK_NONE)
+                continue;
+            const uint16_t bit = (uint16_t)(1u << i);
+            if (key >= 0 && key < NDRUM && first + i < ends[key])
+                cell_locks[key] |= bit;
+            else
+                columns |= bit;
+        }
+    }
+    return columns;
+}
+
+static char grid_hit_symbol(const hit_t *hit)
+{
+    const unsigned first = SC_OF(hit->comp), second = SC_OF(hit->comp2);
+    const int count = !!hit->cond + !!first + !!second;
+    if (count > 1)
+        return '+';
+    if (hit->cond == COND_NFILL)
+        return 'f';
+    if (hit->cond)
+        return hit->cond >= COND_LAST ? 'L' : hit->cond >= COND_FILL ? 'F' : '%';
+    return txt0(nm_at(COMP_GLYPH, (first ? first : second) % NSC));
+}
+
 typedef struct {
     union {
         struct {
             uint32_t attack[GRID_COLS];
-            uint16_t ends[NDRUM], euclid[NDRUM];
+            char symbol[NDRUM][GRID_COLS];
+            uint16_t cell_locks[NDRUM], ends[NDRUM], euclid[NDRUM];
             int16_t pos[NDRUM];
         };
         struct {
@@ -9956,7 +9992,7 @@ typedef struct {
         };
     };
     uint32_t selected_rows;
-    uint16_t locks;
+    uint16_t locks, step_modifiers;
     uint8_t rec_col;  /* the recording cursor's column + 1 (0 when hidden) */
     char name[NAME_LEN + 2];
 } grid_frame_t;
@@ -9969,9 +10005,23 @@ static __attribute__((noinline)) void grid_prepare_drum(grid_frame_t *f, int trk
     int loop_start, loop_end;
     pat_loop(tp, &loop_start, &loop_end);
     f->selected_rows = 1u << (ui.dsound % NDRUM);
-    for (int i = 0; i < GRID_COLS && first + i < len; i++)
-        f->attack[i] = kit_mask(pst(tp, first + i));
+    for (int i = 0; i < GRID_COLS && first + i < len; i++) {
+        const step_t *st = pst(tp, first + i);
+        hit_t hit;
+        hit_of_step(st, &hit);
+        f->attack[i] = kit_mask(st);
+        if (!hit_plain(&hit))
+            f->step_modifiers |= (uint16_t)(1u << i);
+    }
     for (int row = 0; row < NDRUM; row++) {
+        const int ln = lfind(trk, pt, (int)(LANE_HIT0 + (unsigned)row), first);
+        if (ln >= 0) {
+            for (int i = 0; i < GRID_COLS && first + i < len; i++) {
+                const unsigned entry = pats.lane[ln].val[LV(first + i)];
+                if ((f->attack[i] >> row & 1u) && entry < NHIT)
+                    f->symbol[row][i] = grid_hit_symbol(&pats.hit[entry]);
+            }
+        }
         const int own = drum_len_plays(drum_len(pats.lane, trk, pt, row), tp);
         f->ends[row] = (uint16_t)(own ? own : len);
         f->pos[row] = (int16_t)(own && play >= 0 && !seq.t[trk].wv_on ? (int)(seq.t[trk].nstep % (uint32_t)own) : play);
@@ -9981,6 +10031,7 @@ static __attribute__((noinline)) void grid_prepare_drum(grid_frame_t *f, int trk
                     eu_step_at(&pats.lane[eu], row, loop_start, loop_end, first + i))
                     f->euclid[row] |= (uint16_t)(1u << i);
     }
+    f->locks = grid_drum_locks(trk, pt, first, len, f->ends, f->cell_locks);
 }
 
 static __attribute__((noinline)) void grid_prepare_melody(grid_frame_t *f, int trk, int first, int low)
@@ -10039,8 +10090,11 @@ static __attribute__((noinline)) void grid_paint(const grid_frame_t *f, int trk,
             grid_chevron(x + 1, GRID_Y - 4, 1, K_TEXT);
         if (!drum && (f->below >> i & 1u))
             grid_chevron(x + 1, end_y + 1, 0, K_TEXT);
-        if (f->locks >> i & 1u)
-            ui_r(x + 7, GRID_Y - 4, 4, HRC(4, 2, CK_REC));
+        const int locked = f->locks >> i & 1u, modified = f->step_modifiers >> i & 1u;
+        if (modified)
+            ui_r(x + (locked ? 1 : 4), GRID_Y - 4, 4, HRC(4, 2, CK_TEXT));
+        if (locked)
+            ui_r(x + (drum ? modified ? 6 : 4 : 7), GRID_Y - 4, 4, HRC(4, 2, CK_REC));
     }
     int y = GRID_Y;
     for (int row = 0; row < rows; row++) {
@@ -10085,7 +10139,16 @@ static __attribute__((noinline)) void grid_paint(const grid_frame_t *f, int trk,
             const int hit = drum && (f->attack[i] >> pitch & 1u);
             const uint32_t ink = hit ? now ? CK_NOW : CK_TEXT : drum && now ? CK_NOW_T : row_ink;
             grid_cut_rect(x, y, cw - 1, cell_h, ui_col(ink), 1, 1);
-            if (!drum) {
+            if (drum) {
+                const int locked = f->cell_locks[pitch] >> i & 1u;
+                const char symbol = f->symbol[pitch][i];
+                if (symbol) {
+                    const char text[2] = {symbol, 0};
+                    text_c(x + (locked ? 4 : cw / 2), y + (locked ? 2 : 0), &COMPACT_FONT, text, K_BG);
+                }
+                if (locked)
+                    cv_rect(x + cw - 5, y + 1, 3, 3, K_REC);
+            } else {
                 const int tail = f->cells[pitch][i].tail, onset = f->cells[pitch][i].onset;
                 const int joined = i + 1 < GRID_COLS && f->cells[pitch][i + 1].tail;
                 const int gap = 1 + ((i + 1) % GRID_GROUP == 0);

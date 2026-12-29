@@ -20,6 +20,21 @@ expect page Euclid
 turn SELECT 1
 expect page Grid
 shot drum_grid_kick.png
+chance 1 1 5 75 2
+trick 1 1 7 flam 3 4
+trick 1 1 8 jump 2
+lock 1 1 5 d2.cut 60
+lock 1 1 9 d7.cut 65
+trick 1 1 9 multiply 3 7
+chance 1 1 13 50 2
+chance 1 1 15 75 4
+trick 1 1 15 multiply 3 4
+lock 1 1 8 volume 60
+lock 1 1 10 d2.cut 62
+expect kcond1.1.5.2 75
+expect ktrick1.1.7.4 15
+wait 80
+shot drum_grid_modifiers.png
 tapkey b10
 tapkey w1
 expect note 1 1 2 11

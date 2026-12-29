@@ -189,7 +189,8 @@ Press **SEQ** to write a track's patterns. The 16 cells are one bar, and the whi
 
 On a drum or melodic track, press **SEQ** and turn **SELECT** to `Grid`. Use the same editing gestures as on Steps.
 
-On drums, each row is a sound. The selected sound's row is highlighted.
+On drums, each row is a sound. The selected sound's row is highlighted. Symbols on hits show conditions and tricks,
+and a plus means several modifiers. Red dots mark parameter locks.
 
 On melodic tracks, Grid shows a piano roll. Bright marks show where notes start, and shaded bars show their sustain.
 Turn **KNOB 4** to scroll the pitch range. White chevrons mark note starts outside the view.
