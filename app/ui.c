@@ -4746,6 +4746,18 @@ static void knob_do(int k, int32_t e)
     switch (ui.page) {
     case P_ARRANGE: arrange_knob(k, e); return;
     case P_SONG:    song_knob(k, e); return;
+    case P_GRID:
+        if (proj.trk_sel >= NTRK)
+            return;
+        if (!is_drum(trk) && k == 3) {
+            char t[16];
+            const int low = clampi(grid_low_note(trk) + e, GRID_LOW_MIN, GRID_LOW_MAX);
+            ui.grid_low[trk] = (uint8_t)(low + 1);
+            grid_pitch_text(low, t);
+            say(T(VIEW_PITCH), t);
+            return;
+        }
+        /* fall through */
     case P_STEPS:   steps_knob(k, e, one); return;
     case P_BAR:     bar_knob(k, e); return;
     case P_EUC:     eu_knob(k, e); return;
@@ -4869,7 +4881,7 @@ static void presets(int32_t e)
             say(T(SOUND), nm_at(DL_SOUND_NAME, ui.dsound));
         }
         break;
-    case P_STEPS: case P_BAR:
+    case P_STEPS: case P_BAR: case P_GRID:
         if (is_drum(trk) && ui.held && kit_mask(pst(tpat(trk), step_shown(ui.held_first)))) {
             uint32_t m = kit_mask(pst(tpat(trk), step_shown(ui.held_first)));   /* a step held: its sounds in turn
                                                                                   * (the knobs reach the one shown) */
@@ -6333,6 +6345,14 @@ static void after_load(void)
     ui.lockpg = 0;
     ui.chordmode = 0;
     ui.bar = 0;
+    memset(ui.grid_low, 0, sizeof ui.grid_low);
+    if (ui.page == P_GRID && proj.trk_sel >= NTRK) {
+        if (mod_sel()) {
+            ui.mod_from = P_GRID;
+            ui.page = P_MOD;
+        } else
+            ui.page = P_STEPS;
+    }
 }
 #if LOOM_CARD
 /* a project just opened (or the FM-1 started) whose slice starts are not in the flash yet: the header says so until they

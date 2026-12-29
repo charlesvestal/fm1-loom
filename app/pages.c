@@ -220,6 +220,7 @@ static struct {
     uint8_t wv_step;                                 /* WEAVE's Steps: the step held (0xFF none) */
     uint8_t chordmode;                               /* a step held, SEQ tapped: the keys write its chord */
     int8_t oct;                                      /* the keys' octave -4..4 */
+    uint8_t grid_low[NTRK];                          /* the Grid's lowest MIDI note + 1, 0 follows the notes shown */
     uint8_t dirty;                                   /* the project changed since it was saved */
     uint8_t px_mode;                                 /* a throw at both groups: PXB_* */
     uint8_t pick_kit, pick_kslot;                    /* a kit track's KIT and SAVE KIT */
@@ -333,11 +334,11 @@ static uint16_t col_mix(uint16_t a, uint16_t b, uint32_t s)   /* a moved s/16 of
  * Play, Play 2; knit: Engine, Osc 2 (osc 2's interval, fine, wave, shape), Mod (P_KMOD: sync, sweep, cross, the sub's
  * type), Levels (the Sub page: osc 2's level, sub, noise, analog), Play, Play 2; a kit or an FX track
  * Engine and Play; the conductor Engine, Play (routing), Sub (Follow) */
-enum { P_ARRANGE, P_SONG, P_STEPS, P_BAR, P_EUC, P_ENGINE, P_PLAY, P_PLAY2, P_SUB, P_OSC2, P_KMOD, P_ENV, P_FILTER, P_ENV2, P_KITF, P_MENV1, P_MENV2, P_CHARACTER, P_INSERT, P_SENDS,
+enum { P_ARRANGE, P_SONG, P_STEPS, P_BAR, P_EUC, P_GRID, P_ENGINE, P_PLAY, P_PLAY2, P_SUB, P_OSC2, P_KMOD, P_ENV, P_FILTER, P_ENV2, P_KITF, P_MENV1, P_MENV2, P_CHARACTER, P_INSERT, P_SENDS,
        P_FX1, P_FX2, P_THROWS, P_LFO, P_LFO2, P_PLAYERS, P_PLAYERS2, P_PLAYERS3, P_WEAVE, P_MIX, P_MASTER, P_MASTER2, P_MFILT, P_MASTER3, P_GLFO, P_SETUP,
        P_VOICES, P_STATUS, P_MOD, P_NOFX, NPAGES };   /* (P_MOD: the MOD track's one page, SEQ's when it is picked; P_NOFX: FX on
                                                  * COND and WEAVE, which take no effects) */
-NAMES(PAGE_NAME, NPAGES, "Arrange", "Song", "Steps", "Feel", "Euclid", "Engine", "Notes", "Output", "Sub", "Osc 2", "Mod",
+NAMES(PAGE_NAME, NPAGES, "Arrange", "Song", "Steps", "Feel", "Euclid", "Grid", "Engine", "Notes", "Output", "Sub", "Osc 2", "Mod",
                          "Amp Env",
                          "Filter", "Filter Env", "Kit Filter", "Mod Env 1", "Mod Env 2", "Insert 1", "Insert 2", "Sends", "FX 1",
                          "FX 2", "Throws", "LFO", "LFO 2", "Players", "Players 2", "Hold", "Weave", "Mix",
@@ -385,7 +386,7 @@ static void mst_par(uint8_t *par)
         par[TP_SLOT[0][j]] = proj.master[MS_SLOT[j]];
 }
 static const struct { uint8_t btn, first, n; } PAGE_BTN[] = {
-    {B_HOME, P_ARRANGE, 2}, {B_SEQ, P_STEPS, 3}, {B_EDIT, P_ENGINE, 6}, {B_ENV, P_ENV, 6}, {B_FX, P_CHARACTER, 6},
+    {B_HOME, P_ARRANGE, 2}, {B_SEQ, P_STEPS, 4}, {B_EDIT, P_ENGINE, 6}, {B_ENV, P_ENV, 6}, {B_FX, P_CHARACTER, 6},
     {B_LFO, P_LFO, 2}, {B_ARP, P_PLAYERS, 4}, {B_GLO, P_MIX, 9}, {B_SEQ, P_MOD, 1}};   /* (ranges; FX 1 and FX 2
                                                      * are GLO's: page_group) */   /* (the last: the MOD track's,
                                                      * page_button) */
@@ -1016,6 +1017,10 @@ static int32_t segs(int32_t x, int32_t y, const felucca_font_t *f, const char *s
 static const bands_t BANDS[] = {{20, 20, 124, 144, 14, 158, 50, 208, 224, 0},
                                 {27, 27, 89, 116, 24, 140, 68, 208, 224, 0},
                                 {27, 27, 105, 132, 24, 156, 68, 224, 224, 0}};    /* (large, Steps: one hint row) */
+static const bands_t COMPACT_BANDS[] = {{20, 20, 166, 186, 13, 199, 26, 225, 225, 1}, /* (regular melody) */
+                                        {27, 27, 143, 170, 20, 190, 35, 225, 225, 1}, /* (large melody) */
+                                        {24, 24, 153, 177, 13, 190, 35, 225, 225, 1}, /* (large drums: 11 rows of 12 px) */
+                                        {20, 20, 157, 177, 13, 190, 35, 225, 225, 1}}; /* (regular drums) */
 #define band (ui.bd)
 #define large_on (ui.lg)
 #define HDR_H (band->hdr_h)
@@ -1054,7 +1059,8 @@ static int sel_trk(void) { return proj.trk_sel < NALLTRK ? proj.trk_sel : 0; }
 static int mod_sel(void) { return proj.trk_sel == AUX_MOD; }   /* the MOD track picked (sel_trk: T1's, unused there) */
 static int is_aux(int t) { return t >= NTRK; }
 static int is_seqt(int t) { return t < NSEQT; }
-static int steps_page(int p) { return p == P_STEPS || p == P_BAR; }   /* SEQ's pages: both write steps */
+static int step_note_page(int p) { return p == P_STEPS || p == P_GRID; }
+static int steps_page(int p) { return step_note_page(p) || p == P_BAR; }
 static int is_drum(int t) { return t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_DRUMLINE; }
 static int is_midi(int t) { return t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_MIDI; }   /* (no sound: notes and CCs
                                                                                          * out, synth.h EG_MIDI) */
@@ -1169,6 +1175,36 @@ static int step_length_pending(void)
     const int end = ui.len_key - 1;
     return end >= 0 && !ui.held_used && (ui.held >> end & 1u) &&
            plat_ms() - ui.key_t[WHITE_K[end]] < STEP_TAP_MS;
+}
+
+/* MIDI note 0 marks an empty sequencer note. */
+enum { GRID_PITCHES = 25, GRID_LOW_MIN = 1, GRID_LOW_MAX = 128 - GRID_PITCHES, GRID_F = KEY_BASE % 12 };
+
+static int grid_low_note(int trk)
+{
+    int note = KEY_BASE;   /* an empty bar starts at F3, regardless of the notes chosen or played */
+    if (is_aux(trk))
+        return note;
+    if (ui.grid_low[trk])
+        return clampi(ui.grid_low[trk] - 1, GRID_LOW_MIN, GRID_LOW_MAX);
+    if (!pat_none(trk)) {
+        for (int i = step_shown(0); i < step_shown(16) && i < tp_len(tpat(trk)); i++) {
+            const int n = pst(tpat(trk), i)->note[0];
+            if (n > 0 && n <= 127) {
+                note = n;
+                break;
+            }
+        }
+    }
+    /* Start on the F at or below the first note, including the clipped ends of the MIDI range. */
+    return clampi((note + 12 - GRID_F) / 12 * 12 + GRID_F - 12, GRID_LOW_MIN, GRID_LOW_MAX);
+}
+
+static void grid_pitch_text(int low, char *text)
+{
+    const int high = low + GRID_PITCHES - 1;
+    char *end = s_cat(note_name(low, text), "-");
+    num_i(high / 12 - 1, end);
 }
 /* LOOP BAR: the bar track trk loops, or will from the next bar line (seq_bar_go); -1 none */
 static int bar_loop(int trk)
@@ -1309,7 +1345,11 @@ static __attribute__((noinline)) int grp_pages(int g, const uint8_t **out)
     *out = 0;
     switch (b) {
     case B_SEQ:
-        return trk == AUX_WEAVE ? 1 : PAGE_BTN[g].n;
+        if (trk == AUX_WEAVE)
+            return 1;
+        if (is_aux(trk) && PAGE_BTN[g].first == P_STEPS)
+            return 3;
+        return PAGE_BTN[g].n;
     case B_EDIT:
         if (trk == AUX_PUNCH) { *out = P_THR; return 1; }
         if (trk == AUX_WEAVE) return 1;
@@ -1976,18 +2016,23 @@ static int eu_get(int trk, int f)
     const int v = lane_val(pats.lane, NLANE, trk, cur_pat(trk), LANE_EUC, f == EU_NOTE ? EU_NOTE : EU_AT(eu_entry(trk)) + f);
     return v == LOCK_NONE ? 0 : v;
 }
-/* Euclid hits step s (the entry shown), by its place in the pattern's loop (its own length: the first round from the
- * loop's start, as it plays once the pattern starts) */
+/* Show Euclid's hits as they fall from the start of the pattern loop. */
+static int eu_step_at(const lane_t *lane, int entry, int f, int e, int s)
+{
+    const uint8_t *v = &lane->val[EU_AT(entry)];
+    const int k = v[EU_PULSES];
+    if (!k || k == LOCK_NONE || s < f || s >= e)
+        return 0;
+    const int own = v[EU_LEN] == LOCK_NONE ? 0 : v[EU_LEN];
+    const int rot = v[EU_ROT] == LOCK_NONE ? 0 : v[EU_ROT];
+    return eu_hit(k, own ? own : e - f, rot, s - f);
+}
 static int eu_step(int trk, int s)
 {
-    const int k = eu_get(trk, EU_PULSES), own = eu_get(trk, EU_LEN);
+    const int lane = lfind(trk, cur_pat(trk), LANE_EUC, 0);
     int f, e;
-    if (!k)
-        return 0;
     pat_loop(tpat(trk), &f, &e);
-    if (s < f || s >= e)
-        return 0;
-    return eu_hit(k, own ? own : e - f, eu_get(trk, EU_ROT), own ? (s - f) % own : s - f);
+    return lane >= 0 && eu_step_at(&pats.lane[lane], eu_entry(trk), f, e, s);
 }
 static int eu_len(int trk)
 {
@@ -2904,7 +2949,7 @@ static int drum_held(void)                           /* a kit's black key held o
 static int pat_len_hint(void)
 {
     return !ui.held && !rec_settings() && !ui.lockpg && !ui.trickpg &&
-           (ui.page == P_MOD ? !mod_none() : ui.page == P_STEPS && is_seqt(sel_trk()) && !pat_none(sel_trk()) && !drum_held());
+           (ui.page == P_MOD ? !mod_none() : step_note_page(ui.page) && is_seqt(sel_trk()) && !pat_none(sel_trk()) && !drum_held());
 }
 static void knob_drum_len(knob_t *k)                 /* a number, or past the highest PAT: the pattern's, whatever it is */
 {
@@ -3029,7 +3074,7 @@ static void page_knobs(knob_t *k)
         k[3].lst = 1;
         break;
     }
-    case P_STEPS:
+    case P_STEPS: case P_GRID:
         if (trk == AUX_WEAVE) {                      /* its pattern (the scene's) and length; a step held: the step's */
             const wvpat_t *wp = &pats.weave[pats.scene[cur_scene()].weave % NPATT];
             kn(&k[0], T(PATTERN), pats.scene[cur_scene()].weave % NPATT + 1, NPATT);
@@ -3047,7 +3092,13 @@ static void page_knobs(knob_t *k)
         if (drum_held())
             knob_drum_len(&k[1]);
         kname(&k[2], T(SCALE), TS_NAME, TP_SC(tp), NTS);
-        kname(&k[3], T(DIRECTION), DIR_NAME, (int)TP_DIR(tp), NDIR);   /* (GROOVE: Feel's KNOB 1) */
+        if (p == P_GRID && !is_drum(trk)) {
+            const int low = grid_low_note(trk);
+            grid_pitch_text(low, t);
+            kv(&k[3], T(VIEW_PITCH), t, low, GRID_LOW_MAX);
+        } else {
+            kname(&k[3], T(DIRECTION), DIR_NAME, (int)TP_DIR(tp), NDIR);   /* (GROOVE: Feel's KNOB 1) */
+        }
         break;
     case P_BAR:
         if (!is_seqt(trk))
@@ -3485,7 +3536,7 @@ static void page_tag(char *t)
         if (is_drum(sel_trk()))
             s_cat(s_cat(t + s_len(t), ">"), nm_at(DL_SOUND_NAME, ui.dsound % DL_NSOUND));
         break;
-    case P_STEPS: case P_BAR:
+    case P_GRID: case P_STEPS: case P_BAR:
         track_crumb(t);
         if (ui.lockpg) {
             int lp = ui.lockpg - 1;
@@ -3597,7 +3648,7 @@ static __attribute__((noinline)) void draw_tag(void)
     if (rec_strip())
         return;
     pages_now(&n, &d);
-    int big = LARGE, st = big && steps_page(ui.page) && is_seqt(sel_trk()) && sel_trk() != AUX_WEAVE;
+    int big = LARGE, st = big && steps_page(ui.page) && ui.page != P_GRID && is_seqt(sel_trk()) && sel_trk() != AUX_WEAVE;
     const int tall_tag = big && TAG_H >= 15;
     char nm[NAME_LEN + 2], hd[48];
     int nb = 0, pb = -1;
@@ -3801,7 +3852,7 @@ static uint16_t page_footer_str(int trk)
         if (!is_seqt(trk) || is_aux(trk))
             return (uint16_t)S_ALGO_CHOOSE_ANOTHER_TRACK;
         return (uint16_t)(is_drum(trk) ? S_KEYS_CHOOSE_SOUND : S_KEYS_SET_THE_NOTE);
-    case P_STEPS: case P_BAR:
+    case P_STEPS: case P_BAR: case P_GRID:
         if (trk == AUX_WEAVE && steps_page(ui.page))
             return (uint16_t)(ui.wv_step < WV_NSTEP ? S_BLACK_1_10_CHOOSE_TRACKS_WHITE_SET_END : S_WHITE_TAP_TO_ADD_AGAIN_TO_CLEAR);
         if (!is_seqt(trk))
@@ -3828,6 +3879,8 @@ static uint16_t page_footer_str(int trk)
             return (uint16_t)S_KEYS_RECORD_REC_STOP;
         if (ui.btn >> B_SEQ & 1u)
             return (uint16_t)(is_drum(trk) ? S_KEYS_CHOOSE_SOUND : S_KEYS_CHOOSE_NOTES_OCT_SHIFT_OCTAVE);
+        if (ui.page == P_GRID && !is_drum(trk))
+            return (uint16_t)(tp_len(tpat(trk)) > 16 ? S_GRID_SEQ_BARS_NOTES : S_GRID_SEQ_NOTES);
         if (steps_page(ui.page) && tp_len(tpat(trk)) > 16)
             return (uint16_t)(is_drum(trk) ? S_WHITE_STEPS_BLACK_SOUND_OCT_BARS_SEQ_HOL
                                            : S_WHITE_STEPS_OCT_BARS_SEQ_HOLD_TO_CHOOSE);
@@ -4202,7 +4255,7 @@ static __attribute__((noinline)) void draw_footer_as(void)
 #define PG(p) (1ull << (p))                          /* (more than 32 pages: 64 bits) */
 #define PG_ANY (~0ull)
 #define PG_SLICES PG(63)                             /* (P_SUB as the Slices page) */
-#define PG_STEPS (PG(P_STEPS) | PG(P_BAR))
+#define PG_STEPS (PG(P_STEPS) | PG(P_BAR) | PG(P_GRID))
 #define PG_SOUND (PG(P_ENGINE) | PG(P_PLAY) | PG(P_PLAY2) | PG(P_SUB) | PG(P_OSC2) | PG(P_KMOD) | PG(P_ENV) | PG(P_ENV2) | PG(P_KITF) | PG(P_FILTER) | \
                   PG(P_MENV1) | PG(P_MENV2) | PG_SLICES | \
                   PG(P_CHARACTER) | PG(P_INSERT) | PG(P_LFO) | PG(P_LFO2))
@@ -9451,8 +9504,9 @@ static uint16_t page_ink(void) { return page_proj() ? theme->aux : trk_ink(page_
 static void ink_follow(void)                         /* another track: its ink, every band drawn again */
 {
     int trk = sel_trk();
-    const bands_t *b = &BANDS[!loom_type(large_type()) ? 0     /* (gfx_loom.c) */
-                              : steps_page(ui.page) && is_seqt(trk) && trk != AUX_WEAVE ? 2 : 1];
+    const int big = loom_type(large_type());                  /* (gfx_loom.c) */
+    const bands_t *b = ui.page == P_GRID ? &COMPACT_BANDS[is_drum(trk) ? (big ? 2 : 3) : big] :
+                       &BANDS[!big ? 0 : steps_page(ui.page) && is_seqt(trk) && trk != AUX_WEAVE ? 2 : 1];
     theme = THEME_OF_PROJ();
     if (k_th == theme && k_now == page_ink() && band == b)
         return;
@@ -9460,7 +9514,7 @@ static void ink_follow(void)                         /* another track: its ink, 
                                                       * bands too */
         lcd_fill(0, 0, 240, 240, K_BG);
     band = b;
-    large_on = band != &BANDS[0];
+    large_on = (uint8_t)big;
     k_th = theme;
     k_now = page_ink();
     k_tint = ink_mix(k_now, theme->tint);
@@ -9813,18 +9867,306 @@ static __attribute__((noinline)) void draw_euclid(int trk)
         ui_r(1 + (i % 16) * (cs + 2), LY(64, 38) + (i / 16) * (cs + 2), cs,
              HRC(cs, LARGE ? 2 : 3, eu_hit(k, n, r, i) ? CK_TEXT : CK_PANEL));
 }
+enum { GRID_DRUM_CW = 12, GRID_NOTE_CW = 13, GRID_Y = 21, GRID_COLS = 16, GRID_DRUM_ROW_H = 12,
+       GRID_GROUP = 4, GRID_KEY_X = 2, GRID_KEY_W = 25, GRID_BLACK_W = 13 };
+
+static int grid_column_x(int left, int width, int col)
+{
+    return left + col * width + col / GRID_GROUP;
+}
+static int key_note(int k);
+
+typedef struct {
+    uint8_t onset : 4, tail : 4;
+} grid_note_cell_t;
+_Static_assert(GRID_NOTE_CW < 16 && sizeof(grid_note_cell_t) == 1, "both widths fit in one byte");
+
+/* A pitch sustains until the longest currently active note on it ends.
+ * Walk the preceding lap too, so the first displayed step gets its tails. */
+static void grid_notes(const tpat_t *tp, int first, int low,
+                       grid_note_cell_t cells[GRID_PITCHES][GRID_COLS],
+                       uint16_t *above, uint16_t *below)
+{
+    const int len = tp_len(tp), loop = len * 100;
+    const int last = first + GRID_COLS < len ? first + GRID_COLS : len;
+    if (first >= last)
+        return;
+    uint16_t ends[GRID_PITCHES] = {0};
+    for (int s = first - len; s < last; s++) {
+        const int time = s * 100;
+        const int shown = s >= first;
+        const int col = s - first;
+        if (shown) {
+            for (int pitch = 0; pitch < GRID_PITCHES; pitch++) {
+                if (ends[pitch] > time) {
+                    const int units = ends[pitch] - time;
+                    cells[pitch][col].tail = (uint8_t)(units >= 100 ? GRID_NOTE_CW : (units * GRID_NOTE_CW + 99) / 100);
+                }
+            }
+        }
+        const step_t *st = pst(tp, s < 0 ? s + len : s);
+        if (!st->note[0])
+            continue;
+        const int duration = st->len ? step_len_q(st->len) * 25 : tp->nlen;
+        const int end = time + (duration < loop ? duration : loop);
+        const int onset = ((GRID_NOTE_CW - 1) * clampi(duration, 50, 100) + 50) / 100;
+        for (int n = 0; n < SN && st->note[n]; n++) {
+            const int pitch = st->note[n] - low;
+            if ((unsigned)pitch < GRID_PITCHES) {
+                if (end > (int)ends[pitch])
+                    ends[pitch] = (uint16_t)end;
+                if (shown)
+                    cells[pitch][col].onset = (uint8_t)onset;
+            } else if (shown) {
+                if (pitch < 0)
+                    *below |= (uint16_t)(1u << col);
+                else
+                    *above |= (uint16_t)(1u << col);
+            }
+        }
+    }
+}
+
+/* Paint a small one-bit glyph, least significant bit first in each row. */
+static __attribute__((noinline)) void grid_glyph(int x, int y, int width, uint32_t bits, uint16_t ink)
+{
+    for (; bits; y++)
+        for (int col = 0; col < width; col++, bits >>= 1)
+            if (bits & 1u)
+                cv_rect(x + col, y, 1, 1, ink);
+}
+
+/* Small chevrons share a column with the lock dot without covering a pitch cell. */
+static void grid_chevron(int x, int y, int up, uint16_t color)
+{
+    const uint32_t tip = 4u, arms = 10u << 5, ends = 17u;
+    grid_glyph(x, y, 5, up ? tip | arms | (ends << 10) : ends | arms | (tip << 10), color);
+}
+
+typedef struct {
+    union {
+        struct {
+            uint32_t attack[GRID_COLS];
+            uint16_t ends[NDRUM], euclid[NDRUM];
+            int16_t pos[NDRUM];
+        };
+        struct {
+            grid_note_cell_t cells[GRID_PITCHES][GRID_COLS];
+            uint16_t above, below;
+        };
+    };
+    uint32_t selected_rows;
+    uint16_t locks;
+    uint8_t rec_col;  /* the recording cursor's column + 1 (0 when hidden) */
+    char name[NAME_LEN + 2];
+} grid_frame_t;
+
+static __attribute__((noinline)) void grid_prepare_drum(grid_frame_t *f, int trk, int first, int play)
+{
+    const tpat_t *tp = tpat(trk);
+    const int pt = cur_pat(trk), len = tp_len(tp);
+    const int eu = lfind(trk, pt, LANE_EUC, 0);
+    int loop_start, loop_end;
+    pat_loop(tp, &loop_start, &loop_end);
+    f->selected_rows = 1u << (ui.dsound % NDRUM);
+    for (int i = 0; i < GRID_COLS && first + i < len; i++)
+        f->attack[i] = kit_mask(pst(tp, first + i));
+    for (int row = 0; row < NDRUM; row++) {
+        const int own = drum_len_plays(drum_len(pats.lane, trk, pt, row), tp);
+        f->ends[row] = (uint16_t)(own ? own : len);
+        f->pos[row] = (int16_t)(own && play >= 0 && !seq.t[trk].wv_on ? (int)(seq.t[trk].nstep % (uint32_t)own) : play);
+        if (eu >= 0)
+            for (int i = 0; i < GRID_COLS && first + i < loop_end; i++)
+                if ((first + i >= f->ends[row] || !(f->attack[i] >> row & 1u)) &&
+                    eu_step_at(&pats.lane[eu], row, loop_start, loop_end, first + i))
+                    f->euclid[row] |= (uint16_t)(1u << i);
+    }
+}
+
+static __attribute__((noinline)) void grid_prepare_melody(grid_frame_t *f, int trk, int first, int low)
+{
+    const int pt = cur_pat(trk);
+    const tpat_t *tp = tpat(trk);
+    const int len = tp_len(tp);
+    grid_notes(tp, first, low, f->cells, &f->above, &f->below);
+    for (int i = 0; i < GRID_COLS && first + i < len; i++)
+        f->locks |= (uint16_t)((unsigned)step_has_lock(pats.lane, trk, pt, first + i) << i);
+}
+
+/* Packed 3 × 5 octave digits, read left to right a row at a time. */
+static void grid_octave_digit(int octave, int top, int height)
+{
+    static const uint16_t DIGIT[10] = {0x7b6f, 0x749a, 0x73e7, 0x79e7, 0x49ed,
+                                       0x79cf, 0x7bcf, 0x2527, 0x7bef, 0x79ef};
+    const int spare = height - 5;
+    if (spare < 0)
+        return;
+    const int x = GRID_KEY_X + GRID_KEY_W - 5, y = top + spare / 2 + (spare > 0);
+    grid_glyph(x, y, 3, DIGIT[octave], K_BG);
+}
+
+/* A one-pixel bevel: keep the pixels under any cut corners. */
+static __attribute__((noinline)) void grid_cut_rect(int x, int y, int w, int h,
+                                                  uint16_t ink, int cut_left, int cut_right)
+{
+    if (w < 2 || !(cut_left || cut_right)) {
+        cv_rect(x, y, w, h, ink);
+        return;
+    }
+    const int edge_x = x + cut_left, edge_w = w - cut_left - cut_right;
+    cv_rect(x, y + 1, w, h - 2, ink);
+    cv_rect(edge_x, y, edge_w, 1, ink);
+    cv_rect(edge_x, y + h - 1, edge_w, 1, ink);
+}
+
+static __attribute__((noinline)) void grid_paint(const grid_frame_t *f, int trk, int drum, int first,
+                                                int low, int len, int play, int loop)
+{
+    const int rows = drum ? NDRUM : GRID_PITCHES;
+    const int white = LARGE ? 5 : 6, dark = LARGE ? 4 : 5;
+    const int key_low = key_note(0), key_high = key_note(NKEYS - 1);
+    const int cw = drum ? GRID_DRUM_CW : GRID_NOTE_CW;
+    const uint16_t live_tail = col_mix(K_NOW_M, K_NOW, 8);
+    const int left = 240 - GRID_COLS * cw - (GRID_COLS / GRID_GROUP - 1);
+    const int end_y = GRID_Y + (drum ? NDRUM * GRID_DRUM_ROW_H : 2 * (7 * white + 5 * dark) + (BLACK_KEY(low) ? dark : white));
+    if (!main_r0) {
+        ui_t(1, 0, f->name, FSPEC(FT_LXS, AL_L, CK_TEXT));
+        seq_bars(len, play >= 0 ? play / GRID_COLS : -1, loop, trk);
+    }
+    for (int i = 0; i < GRID_COLS; i++) {
+        const int x = grid_column_x(left, cw, i);
+        if (!drum && (f->above >> i & 1u))
+            grid_chevron(x + 1, GRID_Y - 4, 1, K_TEXT);
+        if (!drum && (f->below >> i & 1u))
+            grid_chevron(x + 1, end_y + 1, 0, K_TEXT);
+        if (f->locks >> i & 1u)
+            ui_r(x + 7, GRID_Y - 4, 4, HRC(4, 2, CK_REC));
+    }
+    int y = GRID_Y;
+    for (int row = 0; row < rows; row++) {
+        const int pitch = drum ? row : rows - 1 - row, note = low + pitch;
+        const int black = !drum && BLACK_KEY(note);
+        const int rh = drum ? GRID_DRUM_ROW_H : black ? dark : white;
+        const int cell_h = rh - 1;
+        const int selected = f->selected_rows >> pitch & 1u;
+        const uint32_t row_ink = selected ? CK_TINT : drum || black ? CK_PANEL : CK_PANEL2;
+        if (drum) {
+            if (selected)
+                cv_rect(0, y, left - 2, cell_h, K_TINT);
+            /* On 12-pixel drum rows, the native font's baseline is at y + 9. */
+            const int ly = y - 3;
+#ifndef GFX_AUDIT
+            if (ly + LFONT_XS.h > main_r0 && ly < main_r0 + CV_ROWS)
+#endif
+                cv_text(4, ly, &LFONT_XS, nm_at(DL_SOUND_NAME, pitch), selected ? K_SEL : K_TEXT);
+        } else {
+            const uint16_t ink = black ? K_PANEL :
+                note >= key_low && note <= key_high ? K_DIM : K_FAINT;
+            if (black) {
+                cv_rect(GRID_KEY_X, y - 1, GRID_BLACK_W - 1, rh + 1, ink);
+                cv_rect(GRID_KEY_X + GRID_BLACK_W - 1, y - 1, 1, rh + 1, K_BG);
+                if (!row || row + 1 == rows) {
+                    const int edge = row ? y + rh - 1 : y - 1;
+                    cv_rect(GRID_KEY_X, edge, GRID_BLACK_W - 1, 1, col_mix(K_PANEL, K_PANEL2, 8));
+                }
+            } else {
+                const int above = row && BLACK_KEY(note + 1) ? (dark + 1) / 2 : 0;
+                const int below = row + 1 < rows && BLACK_KEY(note - 1) ? dark / 2 : 0;
+                cv_rect(GRID_KEY_X, y, GRID_BLACK_W, cell_h, ink);
+                cv_rect(GRID_KEY_X + GRID_BLACK_W, y - above, GRID_KEY_W - GRID_BLACK_W, cell_h + above + below, ink);
+                if (note >= 12 && note % 12 == 0)
+                    grid_octave_digit(note / 12 - 1, y - above, cell_h + above + below);
+            }
+        }
+        const int columns = clampi((drum ? f->ends[pitch] : len) - first, 0, GRID_COLS);
+        for (int i = 0; i < columns; i++) {
+            const int x = grid_column_x(left, cw, i);
+            const int now = (drum ? f->pos[pitch] : play) == first + i;
+            const int hit = drum && (f->attack[i] >> pitch & 1u);
+            const uint32_t ink = hit ? now ? CK_NOW : CK_TEXT : drum && now ? CK_NOW_T : row_ink;
+            grid_cut_rect(x, y, cw - 1, cell_h, ui_col(ink), 1, 1);
+            if (!drum) {
+                const int tail = f->cells[pitch][i].tail, onset = f->cells[pitch][i].onset;
+                const int joined = i + 1 < GRID_COLS && f->cells[pitch][i + 1].tail;
+                const int gap = 1 + ((i + 1) % GRID_GROUP == 0);
+                if (tail) {
+                    const int w = joined ? GRID_NOTE_CW - 1 + gap :
+                        tail < GRID_NOTE_CW ? tail : GRID_NOTE_CW - 1;
+                    grid_cut_rect(x, y, w, cell_h, now ? live_tail : K_NOW_M, 0, !joined);
+                    if (now && joined)
+                        cv_rect(x + GRID_NOTE_CW - 1, y, gap, cell_h, K_NOW_M);
+                } else if (joined) {
+                    cv_rect(x + GRID_NOTE_CW - 1, y, gap, cell_h, K_NOW_M);
+                }
+                if (onset)
+                    grid_cut_rect(x, y, onset, cell_h, now ? K_NOW : K_TEXT, 1, !joined || onset < GRID_NOTE_CW - 1);
+            }
+        }
+        if (drum)
+            for (uint32_t hits = f->euclid[pitch]; hits; hits &= hits - 1u) {
+                const int i = __builtin_ctz(hits);
+                const int x = grid_column_x(left, cw, i);
+                const uint32_t bg = i >= columns ? CK_BG : f->pos[pitch] == first + i ? CK_NOW_T : row_ink;
+                ui_fr(x + 3, y + 4, 5, HFR(5, 1, CK_TEXT, bg));
+            }
+        y += rh;
+    }
+    for (int i = 0; i < GRID_COLS; i++) {
+        const int recording = f->rec_col == i + 1, held = ui.held >> i & 1u;
+        const int playhead = !drum && play == first + i;
+        if (recording || held || playhead) {
+            const int x = grid_column_x(left, cw, i), height = end_y - GRID_Y - 1;
+            const uint16_t ink = recording ? K_REC : playhead ? K_NOW : K_SEL;
+            cv_rect(x, GRID_Y, 1, height, ink);
+            cv_rect(x + cw - 2, GRID_Y, 1, height, ink);
+            cv_rect(x + 1, GRID_Y, cw - 3, 1, ink);
+            cv_rect(x + 1, GRID_Y + height - 1, cw - 3, 1, ink);
+        }
+    }
+}
+
+static void draw_grid(int trk)
+{
+    const int drum = is_drum(trk), first = step_shown(0), low = drum ? 0 : grid_low_note(trk);
+    const int len = tp_len(tpat(trk)), play = playing() ? eng_step[trk] : -1, loop = bar_loop(trk);
+    static grid_frame_t f;
+    uint32_t h = 0;
+    if (!main_r0) {
+        memset(&f, 0, sizeof f);
+        char summary[48];
+        steps_head(trk, f.name, summary);
+        if (drum)
+            grid_prepare_drum(&f, trk, first, play);
+        else
+            grid_prepare_melody(&f, trk, first, low);
+        const int rec = ui.rec_armed ? ui.cursor : seq.rec_wait && (ui.frame / 8 & 1u) ? 0 : -1;
+        if (rec >= first && rec < first + GRID_COLS)
+            f.rec_col = (uint8_t)(rec - first + 1);
+
+        h = hash_tag(0x47524944u);   /* "GRID", the main-band cache tag. */
+        h = hash_u(h, (uint32_t)trk | (uint32_t)drum << 4 | (uint32_t)low << 5 | (uint32_t)first << 12);
+        h = hash_u(h, (uint32_t)(play + 1) | (uint32_t)(loop + 1) << 9 | (uint32_t)len << 14);
+        h = hash_u(h, ui.held | (uint32_t)(uint8_t)ui.oct << 16);
+        h = hash_bytes(h, (const uint8_t *)&f, (int)sizeof f);
+    }
+    if (begin_main(h))
+        grid_paint(&f, trk, drum, first, low, len, play, loop);
+}
+
 static void draw_main(int trk)
 {
     switch (ui.page) {
     case P_ARRANGE: draw_arrange(trk); break;
     case P_SONG: draw_song(); break;
     case P_EUC: draw_euclid(trk); break;
-    case P_STEPS: case P_BAR:                        /* (P_BAR: SEQ's second page of knobs, the same steps; 2026-12-04) */
+    case P_STEPS: case P_BAR: case P_GRID:
         if (ui.chordmode && is_seqt(trk) && !is_drum(trk))
             if (ui.chord_pool)
                 draw_step_pool(trk);
             else
                 draw_step_chord(trk);
+        else if (ui.page == P_GRID && proj.trk_sel < NTRK && !pat_none(trk))
+            draw_grid(trk);
         else
             draw_steps();
         break;

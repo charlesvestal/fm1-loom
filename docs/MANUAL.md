@@ -185,6 +185,15 @@ Hold **SEL** and press **PLAY** to silence every note at once. The song keeps ru
 
 Press **SEQ** to write a track's patterns. The 16 cells are one bar, and the white keys are those cells. If the pattern is longer than a bar, press **OCT+** and **OCT−** to move through it.
 
+### Grid
+
+On a drum or melodic track, press **SEQ** and turn **SELECT** to `Grid`. Use the same editing gestures as on Steps.
+
+On drums, each row is a sound. The selected sound's row is highlighted.
+
+On melodic tracks, Grid shows a piano roll. Bright marks show where notes start, and shaded bars show their sustain.
+Turn **KNOB 4** to scroll the pitch range. White chevrons mark note starts outside the view.
+
 ### Write notes
 
 Hold **SEQ** and play the note or chord you want. Let go, and press white keys to write it on those steps. Press a step again to clear it. The line above the cells shows what a press will write. If you write past the end of the pattern, the pattern grows to fit.
@@ -1534,6 +1543,8 @@ Turn **SELECT** to go from one page to the next, in this order.
 | **SEQ** | Steps | pattern, length, scale, direction |
 | | Feel | groove, gate, rotate, ramp |
 | | Euclid | pulses, length, offset, velocity |
+| | Grid | pattern, length, scale, direction (drums) |
+| | Grid | pattern, length, scale, view pitch (melodic) |
 | **SEQ**, step held | Step | velocity, length, chance, pitch |
 | | Nudge | nudge |
 | **ARP**, step held | Tricks | trick 1, its value, trick 2, its value |
