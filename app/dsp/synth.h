@@ -430,6 +430,8 @@ static inline int tp_player_base(const uint8_t *par, int p, int player)
 const tp_info_t *tp_player_info(int p, int player);
 /* The track's value or the effective LFO type's default. p is TP_LSPEED..TP_LX2. */
 int tp_lfo_base(const uint8_t *par, int p, int type);
+/* Whether p (TP_LSPEED..TP_LX2) controls the same setting for both LFO types. */
+int tp_lfo_same_control(int p, int engine, int type, int other);
 static inline int tp_lfo_aims(int type)
 {
     return type == LT_WAVE || type == LT_DRIFT;

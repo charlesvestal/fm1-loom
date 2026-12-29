@@ -7148,6 +7148,12 @@ static const tp_info_t *lfo_info(int p, int engine, int type)
     }
 }
 
+int tp_lfo_same_control(int p, int engine, int type, int other)
+{
+    const tp_info_t *in = lfo_info(p, engine, type);
+    return !NM_IS_NONE(in->name) && in == lfo_info(p, engine, other);
+}
+
 int tp_lfo_base(const uint8_t *par, int p, int type)
 {
     const int old = par[TP_LTYPE], v = par[p], engine = par[TP_ENGINE];

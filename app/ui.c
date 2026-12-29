@@ -1779,16 +1779,27 @@ static void lfo_put(int trk, int mod, int lx)
     set_tp(trk, TP_LDEST, mod);                  /* (first: the control's range is its module's) */
     set_tp(trk, TP_LX, lx);
 }
-static void lfo_unlock(int trk, int pt, int p, int s);
-
-static void step_lock_clear(int trk, int pt, int p, int s, int ln)
+/* Wave and Drift store Start and the Target module in the same byte. */
+static int step_lock_clear(int trk, int pt, int p, int s, int ln, int type)
 {
-    if ((p == TP_LX || p == TP_LDEST) && !is_midi(trk) && tp_lfo_aims(step_lfo_type(trk, pt, s))) {
-        lfo_unlock(trk, pt, p, s);
-        if (p == TP_LDEST)
-            return;
+    uint8_t *v = &pats.lane[ln].val[LV(s)];
+    const int before = *v;
+    if (before == LOCK_NONE)
+        return 0;
+    if ((p == TP_LX || p == TP_LDEST) && !is_midi(trk) && tp_lfo_aims(type)) {
+        const int base = tp_lfo_base(proj.trk[trk].par, TP_LDEST, type);
+        if (p == TP_LDEST && step_lock_value(trk, pt, TP_LX, s) != LOCK_NONE) {
+            *v = (uint8_t)((before & 3) | (base & LD_FREE));
+            return *v != before;
+        }
+        if (p == TP_LX) {
+            const int lm = lfind(trk, pt, TP_LDEST, s);
+            if (lm >= 0 && pats.lane[lm].val[LV(s)] != LOCK_NONE)
+                pats.lane[lm].val[LV(s)] = (uint8_t)((pats.lane[lm].val[LV(s)] & LD_FREE) | (base & 3));
+        }
     }
-    pats.lane[ln].val[LV(s)] = LOCK_NONE;
+    *v = LOCK_NONE;
+    return 1;
 }
 
 static void lock_knob(int k, int32_t e)
@@ -3981,24 +3992,6 @@ static void mod_learned(int tg, int p)           /* LEARN armed, a knob turned b
         ui.mod_lane = keep;
     }
 }
-/* the LFO's target cleared at step s (its control's lock): its module's lock goes with it; its start cleared: the target's
- * module stays while the target is locked there */
-static void lfo_unlock(int trk, int pt, int p, int s)
-{
-    const int lx = lfind(trk, pt, TP_LX, s), lm = lfind(trk, pt, TP_LDEST, s);
-    uint8_t *m;
-    if (lm < 0)
-        return;
-    m = &pats.lane[lm].val[LV(s)];
-    if (*m == LOCK_NONE)
-        return;
-    const int type = step_lfo_type(trk, pt, s);
-    const int base = tp_lfo_base(proj.trk[trk].par, TP_LDEST, type);
-    if (p == TP_LX)
-        *m = (*m ^ base) & LD_FREE ? (uint8_t)((*m & LD_FREE) | (base & 3)) : LOCK_NONE;
-    else if (p == TP_LDEST)
-        *m = lx >= 0 && pats.lane[lx].val[LV(s)] != LOCK_NONE ? (uint8_t)((*m & 3) | (base & LD_FREE)) : LOCK_NONE;
-}
 /* SEL held, a knob turned: that knob's automation (its motion and locks) cleared, from the pattern, or from the steps
  * held (the lock editor's knob) */
 static void knob_clear(int k)
@@ -4009,7 +4002,7 @@ static void knob_clear(int k)
     pt = cur_pat(trk);
     const int page = ui.held && ui.lockpg ? ui.lockpg - 1 : ui.page;
     const int st = step_shown(ui.held_first);
-    const int lfo = ui.held && step_lfo_page(page), type = lfo ? step_lfo_type(trk, pt, st) : LT_OFF;
+    const int lfo = ui.held && step_lfo_page(page), type = lfo ? step_lfo_type(trk, pt, st) : proj.trk[trk].par[TP_LTYPE];
     p = lfo ? lfo_page_param(page, k, type) : tp_page_param(page, k, trk);
     if (p < 0)
         return;
@@ -4021,6 +4014,7 @@ static void knob_clear(int k)
         par = pp;
     }
     const char *name = TXT(tp_info_par(p, par)->name);
+    const int lfo_control = p >= TP_LSPEED && p <= TP_LX2;
     ln = lfind(trk, pt, p, step_shown(0));
     for (int q = 0; q < NQUART && ln < 0 && !ui.held; q++)
         ln = lfind(trk, pt, p, q * PAGE_STEPS);   /* (none held: the lane on any page) */
@@ -4033,30 +4027,33 @@ static void knob_clear(int k)
         for (int i = 0; i < 16; i++)
             if (ui.held >> i & 1u) {
                 const int s = step_shown(i);
-                if (lfo && p != TP_LTYPE && s != st && step_lfo_type(trk, pt, s) != type)
+                if (lfo_control && step_lfo_type(trk, pt, s) != type)
                     continue;
-                n += pats.lane[ln].val[LV(s)] != LOCK_NONE;
-                step_lock_clear(trk, pt, p, s, ln);
+                n += step_lock_clear(trk, pt, p, s, ln, type);
             }
         ui.held_used = 1;
     } else {
-        for (int q = 0; q < NQUART; q++) {
-            const int start = q * PAGE_STEPS;
+        for (int start = 0; start < PAT_STEPS; start += PAGE_STEPS) {
             ln = lfind(trk, pt, p, start);
             if (ln < 0)
                 continue;
-            if (p == TP_LX || p == TP_LDEST) {
+            if (lfo_control) {
                 int keep = 0;
                 for (int s = start; s < start + PAGE_STEPS; s++) {
-                    step_lock_clear(trk, pt, p, s, ln);
-                    keep |= pats.lane[ln].val[LV(s)] != LOCK_NONE;
+                    uint8_t *v = &pats.lane[ln].val[LV(s)];
+                    if (*v == LOCK_NONE)
+                        continue;
+                    const int local = step_lfo_type(trk, pt, s);
+                    if (tp_lfo_same_control(p, par[TP_ENGINE], type, local))
+                        n += step_lock_clear(trk, pt, p, s, ln, local);
+                    keep |= *v != LOCK_NONE;
                 }
                 if (keep)
                     continue;
-            }
+            } else
+                n = 1;
             lclear(ln);
         }
-        n = 1;
     }
     mark_dirty();
     say_bs(n ? S_CLEARED : S_NOTHING_TO_CLEAR, name);
