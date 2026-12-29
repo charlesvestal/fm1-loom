@@ -1,0 +1,9 @@
+# A MOD lane's ARP rate survives reboot while the track Player is off.
+wait 300
+expect par2.player 0
+modlane 1 2 p1 step
+modval 1 2 p1 1 4
+projsave 1
+reboot
+wait 300
+expect modval 1 2 p1 1 4

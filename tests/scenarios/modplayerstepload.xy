@@ -1,0 +1,14 @@
+# A MOD lane can select ARP over a step's Player Off lock.
+wait 300
+knob 2 player arp
+lock 2 1 1 player 0
+lock 2 1 1 p1 4
+modlane 1 2 player step
+modval 1 2 player 1 1
+scenemod 1 1
+projsave 1
+reboot
+wait 300
+expect lock 2 1 1 player 0
+expect modval 1 2 player 1 1
+expect lock 2 1 1 p1 4

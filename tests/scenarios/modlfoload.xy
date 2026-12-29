@@ -1,0 +1,18 @@
+# A MOD rate remains available to a step that enables Wave.
+wait 300
+knob 2 ltype wave
+modlane 1 2 lspeed step
+modval 1 2 lspeed 1 4
+scenemod 1 1
+knob 2 ltype off
+notes 2 1 1 4 100 60
+lock 2 1 1 ltype 1
+projsave 1
+reboot
+wait 300
+expect modval 1 2 lspeed 1 4
+tap PLAY
+wait 60
+expect live2.ltype 1
+expect live2.lspeed 4
+tap PLAY

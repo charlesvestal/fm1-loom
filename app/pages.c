@@ -2121,7 +2121,7 @@ static int mod_target_ok(int tgt, int p)
         (tp_is_dkey(p) && ((p - TP_DRUM0) % DP_N == DP_MODEL || (p - TP_DRUM0) % DP_N == DP_FTYPE)))
         return 0;
     in = tp_info_par(p, proj.trk[tgt].par);
-    if (tgt < NTRK && ((p >= TP_PLAYER && p <= TP_P4) || (p >= TP_AP1 && p <= TP_AP4) || p == TP_RUP))
+    if (tgt < NTRK && (p == TP_PLAYER || tp_is_player_control(p)))
         return in && txt0(TXT(in->name)) && txt0(TXT(in->name)) != '-';   /* (the player's: named values too, step by
                                                       * step as a lock) */
     return in && txt0(TXT(in->name)) && txt0(TXT(in->name)) != '-' && in->kind != PK_NAMES && in->kind != PK_SAMPLE &&

@@ -34,3 +34,15 @@ tap PLAY
 wait 1990
 expect noteons 12
 tap PLAY
+# A step's ARP rate and gate survive reboot while the track Player is off.
+expect par2.player 0
+lock 2 1 1 player 1
+lock 2 1 1 p1 4
+lock 2 1 1 ap1 95
+projsave 1
+reboot
+wait 300
+expect par2.player 0
+expect lock 2 1 1 player 1
+expect lock 2 1 1 p1 4
+expect lock 2 1 1 ap1 95

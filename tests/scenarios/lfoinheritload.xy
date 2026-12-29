@@ -1,0 +1,28 @@
+# Shape holds each LFO type or destination into the next step's lock.
+wait 300
+pat 2 1 16 1 50 0 50
+notes 2 1 1 1 100 60
+notes 2 1 2 1 100 60
+expect par2.ltype 0
+lock 2 1 1 ltype 1
+lock 2 1 2 lspeed 4
+
+knob 3 engine knit
+knob 3 ltype wave
+knob 3 ldest filter
+pat 3 1 16 1 50 0 50
+notes 3 1 1 1 100 60
+notes 3 1 2 1 100 60
+lock 3 1 1 ldest synth
+lock 3 1 2 lx 11
+
+projsave 1
+reboot
+wait 300
+tap PLAY
+wait 180
+expect live2.ltype 1
+expect live2.lspeed 4
+expect live3.ldest 0
+expect live3.lx 11
+tap PLAY
