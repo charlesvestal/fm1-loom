@@ -7250,10 +7250,26 @@ static char *put_f1(char *b, float x)           /* one decimal */
     *b++ = '.';
     return put_i(b, t % 10);
 }
+static void put_decimal(char *b, int v, int scale)    /* nonnegative fixed point, without trailing zeros */
+{
+    char *e = put_i(b, v / scale);
+    int frac = v % scale;
+    if (frac) {
+        *e++ = '.';
+        for (scale /= 10; frac; scale /= 10) {
+            *e++ = (char)('0' + frac / scale);
+            frac %= scale;
+        }
+        *e = 0;
+    }
+}
+
 static void ms_text(float secs, char *num, char *unit)
 {
     if (secs < 1.0f) {
-        put_i(num, (int)(secs * 1000.0f + 0.5f));
+        const float ms = secs * 1000.0f;
+        const int scale = ms < 2.0f ? 100 : ms < 20.0f ? 10 : 1;
+        put_decimal(num, (int)(ms * (float)scale + 0.5f), scale);
         put_s(unit, T(ms));
     } else {
         put_f1(num, secs);
@@ -7306,11 +7322,7 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
         }
         ms = p == TP_A ? 0.3f * fm_exp2f(n * 13.28771238f) : p == TP_D ? 200.0f * fm_exp2f(n * 3.321928095f)
            : p == TP_E3 ? 2.0f + 358.0f * n : 30.0f + 2970.0f * n;
-        if (ms < 1.0f) {                         /* (the attack's tenths) */
-            put_f1(num, ms);
-            put_s(unit, T(ms));
-        } else
-            ms_text(0.001f * ms, num, unit);
+        ms_text(0.001f * ms, num, unit);
         return;
     }
     if (p == TP_RRATIO) {                        /* rayon's op 3: "3.5:1" */
@@ -7446,7 +7458,7 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
             ms_text(env_seconds((float)v * (1.0f / 127.0f)), num, unit);
         break;
     case PK_LAGMS:
-        put_i(num, (v * 60 + 63) / 127);
+        put_decimal(num, (v * 600 + 63) / 127, 10);
         put_s(unit, T(ms));
         break;
     default: put_i(num, v); break;

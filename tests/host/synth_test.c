@@ -1463,8 +1463,8 @@ static void acid_tests(void)
     check("acid's decay 127 shows 2.0 s", !strcmp(tp_info(TP_D, EG_ACID)->name, "decay") && !strcmp(num, "2.0") &&
                                               !strcmp(unit, "s"));
     tp_text(TP_A, 32, EG_ACID, num, unit);
-    check("acid's attack defaults to the stock 3 ms", tp_info(TP_A, EG_ACID)->def == 32 && !strcmp(num, "3") &&
-                                                          !strcmp(unit, "ms"));
+    check("acid's stock attack setting shows 3.1 ms", tp_info(TP_A, EG_ACID)->def == 32 && !strcmp(num, "3.1") &&
+                                                       !strcmp(unit, "ms"));
     tp_text(TP_R, 51, EG_ACID, num, unit);
     check("acid's length defaults to the stock 1.2 s", !strcmp(tp_info(TP_R, EG_ACID)->name, "length") &&
                                                            tp_info(TP_R, EG_ACID)->def == 51 && !strcmp(num, "1.2"));
@@ -3261,6 +3261,26 @@ int main(void)
     }
     tp_text(TP_A, 0, 0, num, unit);
     check("attack 0 shows 1 ms", !strcmp(num, "1") && !strcmp(unit, "ms"));
+    {   /* The short part of each attack curve, and the full linear drum delay. */
+        static const int engines[] = {EG_KNIT, EG_ACID, EG_DRUMLINE};
+        static const int params[] = {TP_A, TP_A, TP_DRUM(0, DP_LAG)};
+        static const int end[] = {41, 55, 127};
+        static const char *const label[] = {"short amp attack clicks show different times",
+                                             "short Acid attack clicks show different times",
+                                             "every drum delay click shows a different time"};
+        for (size_t j = 0; j < sizeof engines / sizeof engines[0]; j++) {
+            uint8_t par[NTP];
+            char was[16] = "";
+            int distinct = 1;
+            sound_default(par, engines[j]);
+            for (int v = 0; v <= end[j]; v++) {
+                tp_text_par(params[j], v, par, num, unit);
+                distinct &= !strcmp(unit, "ms") && strcmp(num, was) != 0;
+                strcpy(was, num);
+            }
+            check(label[j], distinct);
+        }
+    }
     tp_text(TP_LDEST, LD_FILTER, 0, num, unit);
     check("LFO destination shows the module", !strcmp(num, "filter"));
     tp_text(TP_LDEST, LD_FILTER + LD_FREE, 0, num, unit);
