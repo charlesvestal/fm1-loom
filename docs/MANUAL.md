@@ -192,8 +192,12 @@ On a drum or melodic track, press **SEQ** and turn **SELECT** to `Grid`. Use the
 On drums, each row is a sound. The selected sound's row is highlighted. Symbols on hits show conditions and tricks,
 and a plus means several modifiers. Red dots mark parameter locks.
 
+<img src="img/screen-grid-drums.png" width="240" alt="Drum Grid with a selected sound, modifier symbols on hits and red parameter lock markers" title="Drum Grid">
+
 On melodic tracks, Grid shows a piano roll. Bright marks show where notes start, and shaded bars show their sustain.
 Turn **KNOB 4** to scroll the pitch range. White chevrons mark note starts outside the view.
+
+<img src="img/screen-grid-melody.png" width="240" alt="Melodic Grid with piano keys, highlighted pitches and notes extending across several steps" title="Melodic Grid">
 
 ### Write notes
 
