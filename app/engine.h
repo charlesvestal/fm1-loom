@@ -107,6 +107,7 @@ void engine_scene(int scene, int when);                  /* a scene: now (seq_se
  * on ignore (eng_midi_trk 0xFF) */
 enum { CH_FX1 = NTRK, CH_FX2, CH_MASTER };
 #define CC_THROW0 72                  /* CH_MASTER: notes 72-83 hold the drums' throws, 84-95 the melodic tracks' */
+#define CC_STEP0 96                   /* CH_MASTER: notes 96-111 are the 16 step keys (ui.c pads_in) */
 int engine_ch_tracks(int ch);                            /* the tracks a channel plays (bit t), 0 none */
 extern volatile uint8_t eng_midi_trk;                    /* the unset channels' track: set once a frame (ui_frame,
                                                           * before cc_in_drain) from inst_trk() */

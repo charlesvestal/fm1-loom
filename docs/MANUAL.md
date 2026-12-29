@@ -1336,6 +1336,16 @@ Use notes on channel 11 to play [throws](#throws) from a pad controller or a key
 
 The notes work on any page. LATCH on the Throws page applies to them too, and if you're recording while LOOM-8 plays, they're written on the THROW track. If you set a track to channel 11, the notes play that track instead.
 
+### Steps over MIDI
+
+You can use the pads of a controller as the 16 step keys. In the controller's own app, set the pads to notes 96 to 111 on channel 11. Note 96 is white key 1, and 111 is white key 16.
+
+The pads then do what the white keys do on the Steps page. Tap a pad to turn its step on or off, or hold it and turn a knob to change that step. To put a chord on a step, play the chord on your keyboard and then tap the pad. Your keyboard needs to be on the channel of the track you're looking at.
+
+To play the FM-1's keys and place steps with the pads at the same time, tap **SEQ** on the Steps page. **SEQ** blinks and the keys play notes, while the pads stay on the steps. Tap **SEQ** again to go back.
+
+The pads also work on the MOD track's page and on a kit's pages under **EDIT**, where the white keys are steps too. They do nothing on other pages, or while you're recording on the Steps page. If you set a track to channel 11, the notes play that track instead.
+
 ### Clock
 
 By default, LOOM-8 follows a clock when one comes in, with its start and stop, and plays at its own tempo when there isn't one. Change this with CLOCK in [the settings](#settings), under MIDI.

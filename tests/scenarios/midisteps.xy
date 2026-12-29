@@ -1,0 +1,106 @@
+# the 16 step keys from MIDI in (midicc.c cc_step, ui.c pads_in; #173): channel 11's notes 96-111 are white keys 1-16 where
+# those are steps
+wait 300
+turn ALGO 1
+expect trk 2
+expect page Steps
+# a chord played on the track's channel, let go, then the first pad: the chord on step 1
+midi 91 3C 64
+midi 91 40 64
+midi 91 43 64
+wait 60
+midi 81 3C 00
+midi 81 40 00
+midi 81 43 00
+wait 60
+midi 9A 60 64
+wait 60
+midi 8A 60 00
+wait 60
+expect noteat 2 1 1 1 60
+expect noteat 2 1 1 2 64
+expect noteat 2 1 1 3 67
+# the last pad, on and off with no time between them, off as velocity 0: still a tap
+midi 9A 6F 64
+midi 9A 6F 00
+wait 100
+expect noteat 2 1 16 1 60
+expect noteat 2 1 15 1 0
+# again: the step off
+midi 9A 6F 64
+midi 9A 6F 00
+wait 100
+expect noteat 2 1 16 1 0
+# held: the step's own pages, as with its key; let go: closed
+midi 9A 60 64
+wait 100
+tap ENV
+wait 60
+expect lockpage Amp_Env
+midi 8A 60 00
+wait 100
+expect lockpage -
+expect noteat 2 1 1 1 60
+# the notes beside them (95 is a throw, 112 nothing), and the same note on the track's channel: no step
+midi 9A 70 64
+midi 9A 70 00
+midi 91 60 64
+wait 60
+midi 81 60 00
+wait 100
+expect noteat 2 1 2 1 0
+# on a page whose white keys play: nothing, and nothing held over to Steps
+tap ENV
+wait 100
+midi 9A 62 64
+wait 100
+tap SEQ
+wait 100
+midi 8A 62 00
+wait 100
+expect noteat 2 1 3 1 0
+# held while the page changes: let go cleanly
+midi 9A 62 64
+wait 60
+tap GLO
+wait 60
+midi 8A 62 00
+wait 60
+expect keysheld 0
+# step record armed: the white keys play there, so the pads do nothing
+tap SEQ
+wait 60
+tap REC
+wait 60
+midi 9A 65 64
+midi 8A 65 00
+wait 100
+expect noteat 2 1 6 1 0
+tap REC
+wait 60
+# free play (SEQ tapped on Steps): the FM-1's keys play, the pads are still steps, and a tap writes no other step
+expect rec 0
+expect page Steps
+tap SEQ
+wait 60
+expect page Steps
+expect foot steps
+tapkey w8
+wait 60
+expect note 2 1 9 0
+midi 9A 66 64
+midi 8A 66 00
+wait 100
+expect noteat 2 1 8 1 0
+expect note 2 1 7 67
+tap SEQ
+wait 60
+# a kit: the step gets the sound picked
+turn ALGO -1
+wait 100
+expect trk 1
+midi 9A 64 64
+midi 8A 64 00
+wait 100
+expect note 1 1 5 1
+expect tkmiss 0

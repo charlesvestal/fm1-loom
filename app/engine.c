@@ -1238,8 +1238,8 @@ static void midi_in(uint32_t pkt, uint32_t src)   /* src: the port it came from 
         ty = 0x80;
     if (ty == 0x90 || ty == 0x80) {
         int m = engine_ch_tracks(ch);
-        if (!m && ch == CH_MASTER) {                /* the master's channel: notes pick scenes, and hold throws (these
-                                                     * need their offs) (midicc.c) */
+        if (!m && ch == CH_MASTER) {                /* the master's channel: notes pick scenes, and hold throws and the
+                                                     * step keys (these need their offs) (midicc.c) */
             if (ty == 0x90 || d1 >= CC_THROW0)
                 ccq_put(pkt);
         } else {                                    /* played and recorded on every track on the channel, not sent

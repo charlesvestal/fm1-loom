@@ -2306,9 +2306,10 @@ static int page_btn_held(int b)
     return (ui.btn >> b & 1u) && PAGE_BTN[page_group(ui.page)].btn == b;
 }
 static int tk_take(int k, int trk, int note);   /* (below: the keys on time) */
+static uint8_t pad_key;      /* key_down's press is a MIDI pad's (pads_in): a step, in free play too */
 static int free_keys(void)   /* free play on Steps, SEQ not held and not recording: the keys a keyboard */
 {
-    return ui.freeplay && ui.page == P_STEPS && !is_aux(sel_trk()) && !(ui.btn >> B_SEQ & 1u) && !ui.rec_armed &&
+    return ui.freeplay && !pad_key && ui.page == P_STEPS && !is_aux(sel_trk()) && !(ui.btn >> B_SEQ & 1u) && !ui.rec_armed &&
            !seq.rec && !seq.rec_wait;
 }
 static void keyboard_down(int k)
@@ -6982,9 +6983,33 @@ static void save_key(int k)
     }
     act_save_slot(w);
 }
+static uint16_t pad_down, pad_up;                /* (midicc.c cc_step: the pads down, and let go since pads_in looked) */
+/* the step keys held from MIDI in (midicc.c cc_step), as the white keys they stand for. A press counts only where the
+ * white keys are steps and no button is held; a release always. One let go before it was seen still shows as a press here,
+ * then a release the next time */
+static uint32_t pads_in(uint32_t btn)
+{
+    static uint16_t in;                          /* the presses taken */
+    const int rec = ui.rec_armed || seq.rec || seq.rec_wait;
+    const int steps = !btn && !ui.ask && !lst.open &&
+                      (ui.page == P_MOD || kit_edit_steps() ||
+                       (steps_page(ui.page) && !rec && !ui.chordmode));
+    uint32_t m = 0;
+    if (!steps)
+        pad_down &= in;
+    in = pad_down;
+    pad_down &= (uint16_t)~pad_up;
+    pad_up = 0;
+    for (int w = 0; w < 16; w++)
+        if (in >> w & 1u)
+            m |= 1u << WHITE_K[w];
+    return m;
+}
 static void input(void)
 {
-    uint32_t btn = plat_buttons(), keys = tk_keys, ch, i;   /* (the keys as the tick saw them: app_tick) */
+    const uint32_t btn = plat_buttons(), pads = pads_in(btn), keys = tk_keys | pads;   /* (the keys as the tick saw
+                                                  * them: app_tick) */
+    uint32_t ch, i;
     int32_t e, ev[NE];
     ch = btn ^ ui.btn;
     ui.btn = btn;
@@ -7105,8 +7130,11 @@ static void input(void)
             if (keys >> i & 1u) {
                 ui.card = 0;
                 ui.btn_used |= btn;
+                pad_key = (uint8_t)(pads >> i & 1u);
                 key_down((int)i);
-                tk_settle((int)i);
+                if (!pad_key)                    /* (a pad's: no note of the tick's to take back) */
+                    tk_settle((int)i);
+                pad_key = 0;
             } else {
                 if (ui.kmode[i] == KM_SAVE) {
                     ui.kmode[i] = KM_NONE;

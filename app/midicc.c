@@ -161,6 +161,17 @@ static void cc_throw(int n, int on)
     if (n >= 0 && n < 2 * NPUNCH)
         punch_fx(PX[n % NPUNCH] + (n >= NPUNCH ? PX_MEL : 0), on);
 }
+/* ---- the step keys from MIDI in: a pad controller's 16 pads (#173; ui.c pads_in presses them) ---- */
+static void cc_step(int n, int on)
+{
+    if (n < 0 || n > 15)
+        return;
+    if (on) {
+        pad_down |= (uint16_t)(1u << n);
+        pad_up &= (uint16_t)~(1u << n);
+    } else
+        pad_up |= (uint16_t)(1u << n);
+}
 /* ---- the keys from MIDI in ---- */
 /* A note for the track on the screen (its own channel, or 12 to 16) does here, in the main loop, what a key on the
  * FM-1's keyboard does beside playing it (engine.c midi_in has played it, and queues it while eng_midi_trk is its
@@ -259,6 +270,7 @@ static void cc_in(uint32_t pkt)
             if (ty == 0x90 && v && d1 >= 36 && d1 <= 67)
                 cc_scene(d1 - 36);
             cc_throw(d1 - CC_THROW0, ty == 0x90 && v);
+            cc_step(d1 - CC_STEP0, ty == 0x90 && v);
         } else                                /* a track's note: the main loop's key (step record, chord mode, the
                                                * notes a step writes) */
             key_midi(ch, d1, ty == 0x90 && v, v);
