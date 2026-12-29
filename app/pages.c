@@ -4205,9 +4205,14 @@ static void card_paint(int i)
 }
 
 /* ------------------------------------------------------------- lists --- */
-static int row_opens(int i)                       /* a row SEL opens a list from: a submenu, Bluetooth's devices */
+static int row_opens(int i)                       /* a row SEL opens a list from: a submenu, Bluetooth's devices, on
+                                                   * LOOM-8 SD a sample knob (the card's files: #174) */
 {
     const int k = lst.row[i].kind, id = lst.row[i].id;
+#if LOOM_CARD
+    if (k == LK_KNOB)
+        return list_row_sample(i);
+#endif
     return k == LK_MENU || (k == LK_ACTION && (id == A_BT_ADEV || id == A_BT_DEVICE));
 }
 static __attribute__((noinline)) void list_add(const char *name, const char *val, int kind, int id)

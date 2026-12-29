@@ -7807,6 +7807,10 @@ static void sp_row(void)
         kb.name = lst.row[i].name;
         s_cat(kb.val, v);
         sp_knob(&kb);
+#if LOOM_CARD
+        if (row_opens(i))
+            sp_cat_b(S_MENU);
+#endif
     } else {
         sp_row_name(i);
         if (*v) {
