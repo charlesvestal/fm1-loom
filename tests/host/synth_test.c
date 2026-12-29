@@ -3949,6 +3949,36 @@ int main(void)
     synth_note_on(S, 0, 48, 100, 0, 1);
     check("a wobble's volume amount moves the level", swing(40, 172, &finite) > 1.5f);
     {
+        /* A Wobble lock must not read Wave's Start as its Volume. */
+        synth_mlfo_t factory, locked, override;
+        reset();
+        par[0][TP_LTYPE] = LT_WOBBLE;
+        par[0][TP_LSPEED] = 3;
+        par[0][TP_LAMT] = 64;
+        par[0][TP_LDEST] = 96;
+        par[0][TP_LX] = 64;
+        par[0][TP_LX2] = 0;
+        synth_prepare(S, N);
+        synth_midi_lfo(S, 0, &factory);
+
+        reset();
+        par[0][TP_LTYPE] = LT_WAVE;
+        par[0][TP_LSPEED] = 3;
+        par[0][TP_LDEST] = LD_FILTER | LD_FREE;
+        par[0][TP_LX2] = 0;
+        synth_lock(S, 0, TP_LTYPE, LT_WOBBLE);
+        synth_prepare(S, N);
+        synth_midi_lfo(S, 0, &locked);
+        synth_lock(S, 0, TP_LDEST, 64);
+        synth_prepare(S, N);
+        synth_midi_lfo(S, 0, &override);
+        check("a step's Wobble defaults Volume and honors its explicit lock",
+              factory.gain == locked.gain && locked.gain < 1.0f && override.gain == 1.0f);
+        check("Wave and Drift share the same track rate and target",
+              tp_lfo_base(par[0], TP_LSPEED, LT_DRIFT) == par[0][TP_LSPEED] &&
+              tp_lfo_base(par[0], TP_LDEST, LT_DRIFT) == par[0][TP_LDEST]);
+    }
+    {
         int sh, ok = 1;
         for (sh = 0; sh < 5; sh++) {
             reset();

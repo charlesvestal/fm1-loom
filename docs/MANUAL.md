@@ -487,6 +487,9 @@ Turn the rate to the left for speeds in time with the song, and to the right for
 
 Turn START on the second page to choose whether the LFO starts again on each note or runs free.
 
+To set the LFO on a single step, hold the step and press **LFO**. If you change its type, any unlocked controls
+that keep the same meaning inherit the track's values. The other controls use the selected LFO type's defaults.
+
 To duck a bass under the kick, set the type to pump and SOURCE to kicks. It then listens only to the kick drum. If you choose a whole track as the source, every sound on it counts.
 
 When an LFO or an envelope moves a knob, a small tick on that knob's bar shows where it is now.

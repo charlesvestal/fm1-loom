@@ -1125,6 +1125,11 @@ static tpat_t *tpat(int t) { return &pats.pat[is_seqt(t) ? t : 0][cur_pat(t)]; }
 static __attribute__((noinline)) const step_t *pst(const tpat_t *tp, int i) { return pat_st(&pats, tp, i); }
 static __attribute__((noinline)) step_t *pstw(tpat_t *tp, int i) { return pat_stw(&pats, tp, i); }
 static __attribute__((noinline)) int lfind(int trk, int pat, int param, int step) { return lane_find(pats.lane, trk, pat, param, step); }
+static int step_lock_value(int trk, int pat, int param, int step)
+{
+    const int ln = lfind(trk, pat, param, step);
+    return ln < 0 ? LOCK_NONE : pats.lane[ln].val[LV(step)];
+}
 static __attribute__((noinline)) int lalloc(int trk, int pat, int param, int step) { return lane_alloc(pats.lane, trk, pat, param, step); }
 static __attribute__((noinline)) void lclear(int k) { lane_clear(pats.lane, k); }
 static __attribute__((noinline)) int mval(int k, int step) { return mod_val_at(pats.lane, k, step); }
@@ -1366,7 +1371,36 @@ static int grp_index(int p)
 }
 /* a wave's or a drift's LFO moves one target (TP_LDEST's module, TP_LX its control): LFO's KNOB 4, TP_LX, turns through all
  * the modules' (ui.c lfo_turn), and LFO 2's KNOB 1, TP_LDEST, only its start, on each note or free */
-static int lfo_aims(const uint8_t *par) { const int lt = par[TP_LTYPE] % NLT; return lt == LT_WAVE || lt == LT_DRIFT; }
+static int lfo_aims(const uint8_t *par) { return tp_lfo_aims(par[TP_LTYPE] % NLT); }
+static int lfo_page_param(int page, int k, int type)
+{
+    static const int8_t P[2][4] = {{TP_LTYPE, TP_LSPEED, TP_LAMT, TP_LDEST}, {TP_LX, TP_LX2, -1, -1}};
+    if (tp_lfo_aims(type) && ((page == P_LFO && k == 3) || (page == P_LFO2 && !k)))
+        return page == P_LFO ? TP_LX : TP_LDEST;
+    return P[page == P_LFO2][k];
+}
+static int step_lfo_type(int trk, int pt, int step)
+{
+    const int lock = step_lock_value(trk, pt, TP_LTYPE, step);
+    return lock == LOCK_NONE ? proj.trk[trk].par[TP_LTYPE] : lock;
+}
+static int step_lfo_dest(int trk, int pt, int step, int type)
+{
+    const int lock = step_lock_value(trk, pt, TP_LDEST, step);
+    return lock == LOCK_NONE ? tp_lfo_base(proj.trk[trk].par, TP_LDEST, type) : lock;
+}
+static int step_lfo_page(int page) { return page == P_LFO || page == P_LFO2; }
+static int step_lfo_pages(void)
+{
+    const int trk = sel_trk();
+    return step_lfo_type(trk, cur_pat(trk), step_shown(ui.held_first)) == LT_OFF ? 1 : 2;
+}
+static void step_lfo_context(uint8_t *par, int trk, int pt, int step)
+{
+    const int type = step_lfo_type(trk, pt, step);
+    par[TP_LTYPE] = (uint8_t)type;
+    par[TP_LDEST] = (uint8_t)step_lfo_dest(trk, pt, step, type);
+}
 /* the TP_* a page's knob k edits, -1 none */
 static int tp_page_param(int p, int k, int trk)
 {
@@ -1379,8 +1413,8 @@ static int tp_page_param(int p, int k, int trk)
         {-1, -1, -1, -1}, {-1, -1, -1, -1},        /* (Insert 1, 2: their slots', below) */
         {TP_SEND1, TP_SEND2, TP_PAN, TP_LEVEL},
         {TP_E1, TP_E2, TP_E3, TP_E4}, {TP_E1, TP_E2, TP_E3, TP_E4}, {-1, -1, -1, -1},
-        {TP_LTYPE, TP_LSPEED, TP_LAMT, TP_LDEST},
-        {TP_LX, TP_LX2, -1, -1}, {TP_PLAYER, TP_P1, TP_P2, TP_P3}, {TP_AP1, TP_AP2, TP_AP3, TP_AP4},
+        {-1, -1, -1, -1},
+        {-1, -1, -1, -1}, {TP_PLAYER, TP_P1, TP_P2, TP_P3}, {TP_AP1, TP_AP2, TP_AP3, TP_AP4},
         {TP_P4, -1, -1, -1}, {-1, -1, -1, -1}, {TP_SEND1, TP_SEND2, TP_PAN, TP_LEVEL}};
     if (p < P_ENGINE || p > P_MIX || p == P_THROWS || p == P_WEAVE || k < 0 || k > 3)
         return -1;
@@ -1437,8 +1471,8 @@ static int tp_page_param(int p, int k, int trk)
         static const int8_t MP[2][4] = {{TP_VMODE, TP_PORTA, TP_BEND, TP_VOLUME}, {TP_OCT, -1, -1, -1}};
         return MP[p == P_PLAY2][k];
     }
-    if (((p == P_LFO && k == 3) || (p == P_LFO2 && !k)) && lfo_aims(proj.trk[trk].par))
-        return p == P_LFO ? TP_LX : TP_LDEST;
+    if (step_lfo_page(p))
+        return lfo_page_param(p, k, proj.trk[trk].par[TP_LTYPE]);
     if (p == P_PLAY2 && k == 2)                      /* a synth's low cut, beside its volume (a kit: none) */
         return is_drum(trk) || is_midi(trk) ? -1 : TP_HPF;
     if (is_knit(trk) && p == P_SUB)                  /* knit's Levels: osc 2, sub, noise, analog (its volume: Play 2) */
@@ -2600,11 +2634,30 @@ static void comp_knobs(knob_t *k)
             kv0(&k[i * 2 + 1], T(VALUE), "-");
     }
 }
+/* The lock editor and its knob gestures use the same parameter buffer for the selected step. */
+static uint8_t lock_par[NTP] LOOM_CR;
 /* the lock editor: a step held + EDIT / ENV / FX / LFO: that page's four, with the lock's value ("-": none) */
 static void lock_knobs(knob_t *k)
 {
-    int trk = sel_trk(), pg = ui.lockpg - 1, step = step_shown(ui.held_first);   /* (lock pages are the track's own) */
-    static uint8_t pp[NTP] LOOM_CR;
+    int trk = sel_trk(), pg = ui.lockpg - 1, pt = cur_pat(trk), step = step_shown(ui.held_first);
+    uint8_t *pp = lock_par;
+    if (step_lfo_page(pg)) {
+        const uint8_t *par = proj.trk[trk].par;
+        memcpy(pp, par, NTP);
+        step_lfo_context(pp, trk, pt, step);
+        const int type = pp[TP_LTYPE];
+        for (int i = 0; i < 4; i++) {
+            const int p = lfo_page_param(pg, i, type);
+            if (p < 0)
+                continue;
+            const int v = step_lock_value(trk, pt, p, step);
+            const int base = p == TP_LTYPE ? par[p] : tp_lfo_base(par, p, type);
+            kpar_val(&k[i], pp, p, v == LOCK_NONE ? base : v);
+            if (k[i].name && v == LOCK_NONE)
+                kv0(&k[i], k[i].name, "-");
+        }
+        return;
+    }
     for (int i = 0; i < 4; i++) {
         int p = tp_page_param(pg, i, trk), ln;
         if (p < 0)
@@ -2628,15 +2681,6 @@ static void lock_knobs(knob_t *k)
         if (!k[i].name)
             continue;
         ln = lfind(trk, cur_pat(trk), p, step);
-        if (p == TP_LX && lfo_aims(proj.trk[trk].par) && ln >= 0) {   /* (the target: its module's lock too) */
-            const int ld = lfind(trk, cur_pat(trk), TP_LDEST, step);
-            if (ld >= 0 && pats.lane[ld].val[LV(step)] != LOCK_NONE && pats.lane[ln].val[LV(step)] != LOCK_NONE) {
-                memcpy(pp, proj.trk[trk].par, NTP);
-                pp[TP_LDEST] = pats.lane[ld].val[LV(step)];
-                kpar_val(&k[i], pp, p, pats.lane[ln].val[LV(step)]);
-                continue;
-            }
-        }
         if (ln < 0 || pats.lane[ln].val[LV(step)] == LOCK_NONE)
             kv0(&k[i], k[i].name, "-");
         else
@@ -3446,6 +3490,8 @@ static void pages_now(int *n, int *d)
 {
     if (ui.lockpg && PAGE_BTN[page_group(ui.lockpg - 1)].btn == B_FX)
         *n = 3, *d = ui.lockpg - 1 - P_CHARACTER;    /* (the track's own: two inserts, its sends) */
+    else if (ui.lockpg && step_lfo_page(ui.lockpg - 1))
+        *n = step_lfo_pages(), *d = ui.lockpg - 1 - P_LFO;
     else if (ui.lockpg)
         *n = group_n(page_group(ui.lockpg - 1)), *d = grp_index(ui.lockpg - 1);
     else if (step_held())

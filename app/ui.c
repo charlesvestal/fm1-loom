@@ -1779,21 +1779,38 @@ static void lfo_put(int trk, int mod, int lx)
     set_tp(trk, TP_LDEST, mod);                  /* (first: the control's range is its module's) */
     set_tp(trk, TP_LX, lx);
 }
+static void lfo_unlock(int trk, int pt, int p, int s);
+
+static void step_lock_clear(int trk, int pt, int p, int s, int ln)
+{
+    if ((p == TP_LX || p == TP_LDEST) && !is_midi(trk) && tp_lfo_aims(step_lfo_type(trk, pt, s))) {
+        lfo_unlock(trk, pt, p, s);
+        if (p == TP_LDEST)
+            return;
+    }
+    pats.lane[ln].val[LV(s)] = LOCK_NONE;
+}
+
 static void lock_knob(int k, int32_t e)
 {
-    int trk = sel_trk(), pt = cur_pat(trk), p = tp_page_param(ui.lockpg - 1, k, trk), ln;
+    int trk = sel_trk(), pt = cur_pat(trk), pg = ui.lockpg - 1, step = step_shown(ui.held_first), ln;
     const uint8_t *par = proj.trk[trk].par;
     const int player = pl_lock_page() ? pl_type(trk) : par[TP_PLAYER];
-    const tp_info_t *in;
+    const int lfo = step_lfo_page(pg), type = lfo ? step_lfo_type(trk, pt, step) : LT_OFF;
+    const int p = lfo ? lfo_page_param(pg, k, type) : tp_page_param(pg, k, trk);
     if (p < 0)
         return;
-    const int base = tp_is_player_control(p) ? tp_player_base(par, p, player) : par[p];
-    {                                            /* (a held step's Players pages: the step's player's ranges) */
-        static uint8_t pp[NTP] LOOM_CR;
-        memcpy(pp, par, NTP);
-        pp[TP_PLAYER] = (uint8_t)player;
-        in = tp_info_par(p, pp);
-    }
+    const int base = lfo && p != TP_LTYPE ? tp_lfo_base(par, p, type)
+                   : tp_is_player_control(p) ? tp_player_base(par, p, player) : par[p];
+    uint8_t *pp = lock_par;
+    memcpy(pp, par, NTP);
+    pp[TP_PLAYER] = (uint8_t)player;
+    if (lfo)
+        step_lfo_context(pp, trk, pt, step);
+    const tp_info_t *in = tp_info_par(p, pp);
+    if (lfo && NM_IS_NONE(in->name))
+        return;
+    const int aim = tp_lfo_aims(type) && (p == TP_LX || p == TP_LDEST);
     undo_keep();
     ln = lfind(trk, pt, p, step_shown(0));   /* (the steps held: the bar shown's, one page) */
     if (ln < 0)
@@ -1805,6 +1822,9 @@ static void lock_knob(int k, int32_t e)
     for (int i = 0; i < 16; i++)
         if (ui.held >> i & 1u) {
             int s = step_shown(i), v = pats.lane[ln].val[LV(s)];
+            /* The same knob can control a different setting on steps with a different LFO. */
+            if (lfo && p != TP_LTYPE && s != step && step_lfo_type(trk, pt, s) != type)
+                continue;
             if (is_drum(trk) && !steps_page(ui.page)) {   /* (a kit's EDIT pages: the key shown put on the step) */
                 step_t *st = pstw(tpat(trk), s);
                 if (!kit_has(st, ui.dsound + 1)) {
@@ -1817,14 +1837,9 @@ static void lock_knob(int k, int32_t e)
                 v = base;
             if (p == TP_AP1 && player == PL_ARP && v < ARP_GATE_LO)
                 v = ARP_GATE_LO;
-            if (lfo_aims(proj.trk[trk].par) && (p == TP_LX || p == TP_LDEST)) {   /* (the LFO's target: its module's
-                                                  * lock with it) */
-                int m = par[TP_LDEST], x = par[TP_LX], was, lm = p == TP_LDEST ? ln : lfind(trk, pt, TP_LDEST, step_shown(0));
-                if (lm >= 0 && pats.lane[lm].val[LV(s)] != LOCK_NONE)
-                    m = pats.lane[lm].val[LV(s)];
-                if (p == TP_LX)
-                    x = v;
-                was = m;
+            if (aim) {                             /* (the LFO's target: its module's lock with it) */
+                int lm = p == TP_LDEST ? ln : lfind(trk, pt, TP_LDEST, step_shown(0));
+                int m = step_lfo_dest(trk, pt, s, type), x = v, was = m;
                 lfo_turn(par, p, e, &m, &x);
                 if (lm < 0 && m != was && (lm = lalloc(trk, pt, TP_LDEST, step_shown(0))) < 0) {
                     say_no_bb(S_NO_LANE_LEFT, S_CLEAR_LOCKS_FIRST);
@@ -3970,18 +3985,19 @@ static void mod_learned(int tg, int p)           /* LEARN armed, a knob turned b
  * module stays while the target is locked there */
 static void lfo_unlock(int trk, int pt, int p, int s)
 {
-    const uint8_t *par = proj.trk[trk].par;
     const int lx = lfind(trk, pt, TP_LX, s), lm = lfind(trk, pt, TP_LDEST, s);
     uint8_t *m;
-    if (lm < 0 || par[TP_ENGINE] == EG_MIDI || !lfo_aims(par))
+    if (lm < 0)
         return;
     m = &pats.lane[lm].val[LV(s)];
     if (*m == LOCK_NONE)
         return;
+    const int type = step_lfo_type(trk, pt, s);
+    const int base = tp_lfo_base(proj.trk[trk].par, TP_LDEST, type);
     if (p == TP_LX)
-        *m = (*m ^ par[TP_LDEST]) & LD_FREE ? (uint8_t)((*m & LD_FREE) | (par[TP_LDEST] & 3)) : LOCK_NONE;
+        *m = (*m ^ base) & LD_FREE ? (uint8_t)((*m & LD_FREE) | (base & 3)) : LOCK_NONE;
     else if (p == TP_LDEST)
-        *m = lx >= 0 && pats.lane[lx].val[LV(s)] != LOCK_NONE ? (uint8_t)((*m & 3) | (par[TP_LDEST] & LD_FREE)) : LOCK_NONE;
+        *m = lx >= 0 && pats.lane[lx].val[LV(s)] != LOCK_NONE ? (uint8_t)((*m & 3) | (base & LD_FREE)) : LOCK_NONE;
 }
 /* SEL held, a knob turned: that knob's automation (its motion and locks) cleared, from the pattern, or from the steps
  * held (the lock editor's knob) */
@@ -3991,38 +4007,59 @@ static void knob_clear(int k)
     if (!is_seqt(trk))
         return;
     pt = cur_pat(trk);
-    p = ui.held && ui.lockpg ? tp_page_param(ui.lockpg - 1, k, trk) : tp_page_param(ui.page, k, trk);
+    const int page = ui.held && ui.lockpg ? ui.lockpg - 1 : ui.page;
+    const int st = step_shown(ui.held_first);
+    const int lfo = ui.held && step_lfo_page(page), type = lfo ? step_lfo_type(trk, pt, st) : LT_OFF;
+    p = lfo ? lfo_page_param(page, k, type) : tp_page_param(page, k, trk);
     if (p < 0)
         return;
+    const uint8_t *par = proj.trk[trk].par;
+    if (lfo) {
+        uint8_t *pp = lock_par;
+        memcpy(pp, par, NTP);
+        step_lfo_context(pp, trk, pt, st);
+        par = pp;
+    }
+    const char *name = TXT(tp_info_par(p, par)->name);
     ln = lfind(trk, pt, p, step_shown(0));
     for (int q = 0; q < NQUART && ln < 0 && !ui.held; q++)
         ln = lfind(trk, pt, p, q * PAGE_STEPS);   /* (none held: the lane on any page) */
     if (ln < 0) {
-        say_no_bs(S_NO_AUTOMATION, TXT(tp_info_par(p, proj.trk[trk].par)->name));
+        say_no_bs(S_NO_AUTOMATION, name);
         return;
     }
     undo_keep();
     if (ui.held) {
         for (int i = 0; i < 16; i++)
             if (ui.held >> i & 1u) {
-                n += pats.lane[ln].val[LV(step_shown(i))] != LOCK_NONE;
-                if (p == TP_LX || p == TP_LDEST)
-                    lfo_unlock(trk, pt, p, step_shown(i));
-                if (p != TP_LDEST || is_midi(trk) || !lfo_aims(proj.trk[trk].par))
-                    pats.lane[ln].val[LV(step_shown(i))] = LOCK_NONE;
+                const int s = step_shown(i);
+                if (lfo && p != TP_LTYPE && s != st && step_lfo_type(trk, pt, s) != type)
+                    continue;
+                n += pats.lane[ln].val[LV(s)] != LOCK_NONE;
+                step_lock_clear(trk, pt, p, s, ln);
             }
         ui.held_used = 1;
     } else {
-        const int aim = !is_midi(trk) && lfo_aims(proj.trk[trk].par);
-        for (int s = 0; aim && (p == TP_LX || p == TP_LDEST) && s < NQUART * PAGE_STEPS; s++)
-            lfo_unlock(trk, pt, p, s);
-        for (int q = 0; !(aim && p == TP_LDEST) && q < NQUART; q++)   /* (its lane on every page) */
-            if ((ln = lfind(trk, pt, p, q * PAGE_STEPS)) >= 0)
-                lclear(ln);
+        for (int q = 0; q < NQUART; q++) {
+            const int start = q * PAGE_STEPS;
+            ln = lfind(trk, pt, p, start);
+            if (ln < 0)
+                continue;
+            if (p == TP_LX || p == TP_LDEST) {
+                int keep = 0;
+                for (int s = start; s < start + PAGE_STEPS; s++) {
+                    step_lock_clear(trk, pt, p, s, ln);
+                    keep |= pats.lane[ln].val[LV(s)] != LOCK_NONE;
+                }
+                if (keep)
+                    continue;
+            }
+            lclear(ln);
+        }
         n = 1;
     }
     mark_dirty();
-    say_bs(n ? S_CLEARED : S_NOTHING_TO_CLEAR, TXT(tp_info_par(p, proj.trk[trk].par)->name));
+    say_bs(n ? S_CLEARED : S_NOTHING_TO_CLEAR, name);
 }
 /* AUDITION (SETTINGS > PLAYING): the sample a turn stops on is heard as it is, HEAR_MS after the last turn, whatever
  * the track's settings (engine.c aud_mix). The card build streams its file, in the browser and under the knob, before
@@ -7145,6 +7182,10 @@ static void input(void)
                     key_up((int)i);
             }
         }
+    if (ui.lockpg == P_LFO2 + 1 && step_lfo_pages() == 1) {
+        ui.lockpg = P_LFO + 1;
+        ui.touched = -1;
+    }
     for (i = 0; i < NE; i++)
         if ((ev[i] = plat_enc((int)i)) != 0) {
             sp_in_t = plat_ms();
@@ -7176,7 +7217,8 @@ static void input(void)
     }
     if (e && ui.lockpg && !lst.open) {           /* the lock editor: the module's other pages (the
                                                   * track's own); a list open over it keeps SELECT for its rows */
-        int g = page_group(ui.lockpg - 1), f = PAGE_BTN[g].first, n = group_n(g), pg = ui.lockpg - 1 - f;
+        const int page = ui.lockpg - 1;
+        int g = page_group(page), f = PAGE_BTN[g].first, n = step_lfo_page(page) ? step_lfo_pages() : group_n(g), pg = page - f;
         if (PAGE_BTN[g].btn == B_FX) {           /* the track's own: Character, Insert and Sends */
             f = P_CHARACTER;
             n = 3;

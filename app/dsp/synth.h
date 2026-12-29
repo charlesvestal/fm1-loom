@@ -428,6 +428,12 @@ static inline int tp_player_base(const uint8_t *par, int p, int player)
 }
 /* p is a Player control (see tp_is_player_control). player is the selected PL_* value. */
 const tp_info_t *tp_player_info(int p, int player);
+/* The track's value or the effective LFO type's default. p is TP_LSPEED..TP_LX2. */
+int tp_lfo_base(const uint8_t *par, int p, int type);
+static inline int tp_lfo_aims(int type)
+{
+    return type == LT_WAVE || type == LT_DRIFT;
+}
 void tp_text_par(int p, int v, const uint8_t *par, char *num, char *unit);
 /* the LFO's targets (wave, drift) in the order KNOB 4 turns through them: place i's module and control (TP_LDEST's
  * LD_*, TP_LX) and its name, 0 when the track has none there */
