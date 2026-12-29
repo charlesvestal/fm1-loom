@@ -51,6 +51,7 @@ endorsed by or derived from teenage engineering; the name is only used descripti
 | knit's unison in `app/dsp/synth.c` (the detune offsets and curve, the pans, the keytracked high-pass) | after [NuSaw](https://github.com/charlesvestal/nusaw-plugin) (the plugin's `dsp/nusaw_engine.cpp`, through its FM-1 port fm1-nusaw), Copyright (c) 2026 Charles Vestal | MIT (below) |
 | the gate in `app/dsp/efx.c` (its patterns: GT_LV, GT_PAT; its vary: efx_gate_levels) | after Open-XY's Trance Gate, Copyright (c) 2026 Open-XY contributors | MIT |
 | tartan in `app/dsp/synth.c` (its chord types, level and pan morphs, wave sets and oscillators: TT_*, tt_osc) | after [Chordism](https://github.com/charlesvestal/schwung-chordism) (through its FM-1 port fm1-chordism), Copyright (c) 2026 Charles Vestal | MIT (as NuSaw's, below) |
+| The chord pads' banks in `app/seq/padsets.h` (`PADSETS`: which chords each set has), and their table in `tests/host/chords_test.c` | the 24 sets of [A22](https://github.com/abektes/a22) by abektes (`core/chordsets.c` at b9ba0b8), which derives from h1, Copyright (c) 2026 Jake Handy | MIT (below) |
 | `app/dsp/braids.h` (the engines cane and voile: their models) | ported from [Mutable Instruments Braids](https://github.com/pichenettes/eurorack/tree/master/braids) (`digital_oscillator.cc`, `macro_oscillator.cc`, the tables of `resources/`), Copyright 2012 Emilie Gillet | MIT (below) |
 | `app/dsp/psxrev.h` (the reverb's PlayStation modes) | ported from [schwung-psxverb](https://github.com/charlesvestal/move-everything-psxverb), Copyright (c) 2025 Charles Vestal; the register sets and the resampling filter are psx-spx's documentation of the PlayStation's SPU | MIT (below) |
 | The x models in `app/dsp/drumline.c` (x kick, x snare, x hat, x clap, x tom, x rim, x fm, x noise: `x_start`, `x_render`) | ported from [MACHINEDRUM](https://github.com/Omodaka9375/machinedrum) (`src/drums.js`, `src/audio.js`), Copyright (c) 2026 Branislav Đalić | MIT (below) |
@@ -149,6 +150,30 @@ SOFTWARE.
 Copyright (c) 2026 Branislav Đalić (MACHINEDRUM)
 Copyright (c) 2026 Matt Estela (Sophie; digisophie)
 Copyright (c) 2026 digisophie contributors (Sophie)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+- The chord pads' banks are A22's, by abektes, and A22 derives from h1. Its notice, under the MIT License:
+
+```
+Copyright (c) 2026 Jake Handy
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

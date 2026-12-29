@@ -338,6 +338,18 @@ void engine_punch(int fx, int on, int target_trk)
     cq_put(C_PUNCH, (uint32_t)fx, (uint32_t)(on != 0), (uint32_t)(target_trk < 0 ? 0xFF : target_trk));
 }
 void engine_brain_key(int note, int on) { cq_put(C_BRAIN_KEY, (uint32_t)note, (uint32_t)(on != 0), 0); }
+void engine_chord(int trk, const uint8_t *nt, int n, int on)
+{
+    const uint32_t f = plat_lock();   /* (all of it in one block) */
+    for (int i = 0; i < n; i++) {
+        const uint32_t how = on ? KEY_ON | KEY_CHORD | (uint32_t)(i + 1 < n) * KEY_MORE : 0u;
+        if (trk == AUX_BRAIN)
+            cq_put(C_BRAIN_KEY, nt[i], how, 0);
+        else
+            cq_put(C_KEY, (uint32_t)trk, nt[i], how << 7 | 127u);
+    }
+    plat_unlock(f);
+}
 void engine_master(int p, int val)
 {
     if (p >= 0 && p < NMS)
@@ -1283,7 +1295,7 @@ static __attribute__((noinline)) void drain_run(void)
         switch (type) {
         case C_PARAM: apply_param((int)a, (int)(b | (v >> 8 & 1u) << 8), (int)(v & 0xFFu)); break;
         case C_ALL: apply_all((int)a); break;
-        case C_KEY: seq_key(&seq, (int)a, (int)b, (int)((v >> 7) & 1u), (int)(v & 0x7Fu)); break;
+        case C_KEY: seq_key(&seq, (int)a, (int)b, (int)(v >> 7 & 7u), (int)(v & 0x7Fu)); break;   /* (seq.h KEY_*) */
         case C_KEYS_OFF: seq_keys_let_go(&seq, (int)a); break;   /* (the keys let go: a held arp plays on) */
         case C_PUNCH: seq_punch_key(&seq, (int)a, (int)b, v == 0xFFu ? -1 : (int)v); break;
         case C_BRAIN_KEY: seq_brain_key(&seq, (int)a, (int)b); break;
@@ -2118,8 +2130,11 @@ static void render_sub(uint32_t n, uint32_t at)
 #if TRK_TAP
     tap_set(n, at);                                       /* the USB audio input's tracks: this stretch's sinks */
 #endif
-    synth_conductor(seq.brain_key, BRAIN_SCALE[seq.brain_scale % NBS], seq.brain_chord);   /* (tartan's in key and
-                                                           * conductor chords) */
+    {                                                     /* (tartan's in key and conductor chords) */
+        uint8_t cd[SNOTES];
+        const int m = notes_unpack(seq.brain_chord, cd);
+        synth_conductor(seq.brain_key, BRAIN_SCALE[seq.brain_scale % NBS], cd, m);
+    }
     {
         uint32_t dm = 0;                                  /* the synth tracks in the drums group (seq: a slice track's) */
         for (t = 0; t < NTRK; t++)

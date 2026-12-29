@@ -8,7 +8,7 @@ expect trk 2
 tap ARP
 turn K1 1
 expect par2.player 1
-turn SELECT 3
+turn SELECT 4
 expect page Hold
 expect par2.rup 0
 shot arp_hits_off.png
@@ -34,7 +34,7 @@ wait 400
 expect trk 2
 expect par2.rup 3
 tap ARP
-turn SELECT 3
+turn SELECT 4
 expect page Hold
 shot arp_hits_loaded.png
 key w1 down
@@ -52,7 +52,7 @@ release HOME
 wait 50
 expect par2.rup 0
 turn K3 5
-turn SELECT -3
+turn SELECT -4
 expect page Players
 turn K1 1
 expect par2.rup 0

@@ -2987,12 +2987,12 @@ static void tartan_tests(void)
     check("tartan: every chord and wave set finite, under full scale", ok && top < 1.0f);
     {   /* the conductor's chords: in C major, "in key" on D plays D F A C (a minor seventh); "conductor" on a G chord, C
          * played, voices G B D from C up: D G B and D again */
-        static const struct { int ch, note; uint32_t chord; float on[4], off; } C[2] = {
-            {TT_INKEY, 62, 0, {293.66f, 349.23f, 440.0f, 523.25f}, 369.99f},
-            {TT_COND, 60, 67u | 71u << 8 | 74u << 16, {293.66f, 392.0f, 493.88f, 587.33f}, 261.63f}};
+        static const struct { int ch, note; uint8_t chord[3]; int n; float on[4], off; } C[2] = {
+            {TT_INKEY, 62, {0}, 0, {293.66f, 349.23f, 440.0f, 523.25f}, 369.99f},
+            {TT_COND, 60, {67, 71, 74}, 3, {293.66f, 392.0f, 493.88f, 587.33f}, 261.63f}};
         for (int c = 0; c < 2; c++) {
             float lo = 1e9f, off;
-            synth_conductor(0, 0xAB5u, C[c].chord);
+            synth_conductor(0, 0xAB5u, C[c].chord, C[c].n);
             reset();
             sound_default(par[0], EG_TARTAN);
             par[0][TP_E1] = (uint8_t)C[c].ch;
@@ -3016,7 +3016,132 @@ static void tartan_tests(void)
             check(c ? "tartan conductor: C played on a G chord voices D G B D" : "tartan in key: D in C major plays D F A C",
                   finite && lo > off * 10.0f);
         }
-        synth_conductor(0, 0xFFFu, 0);
+        synth_conductor(0, 0xFFFu, 0, 0);
+    }
+    {   /* "notes": the keys held are the chord, one voice's; more than four, the two lowest and the two highest */
+        static const struct { const char *name; uint8_t nt[6]; float on[4], off[2]; } C[4] = {
+            {"tartan notes: C E G held play C E G and C again", {64, 60, 67}, {261.63f, 329.63f, 392.0f, 523.25f}, {293.66f, 440.0f}},
+            {"tartan notes: a ninth plays without its fifth", {60, 64, 67, 70, 74}, {261.63f, 329.63f, 466.16f, 587.33f}, {392.0f, 523.25f}},
+            {"tartan notes: one key plays octaves", {60}, {261.63f, 523.25f, 1046.5f, 2093.0f}, {392.0f, 329.63f}},
+            {"tartan notes: two keys play them and their octaves", {67, 60}, {261.63f, 392.0f, 523.25f, 783.99f}, {329.63f, 440.0f}}};
+        float held, gone;
+        int most = 0;
+        for (int c = 0; c < 4; c++) {
+            float lo = 1e9f, hi = 0.0f;
+            reset();
+            sound_default(par[0], EG_TARTAN);
+            par[0][TP_E1] = TT_NOTES;
+            par[0][TP_X1] = 1;                   /* (sines) */
+            par[0][TP_E4] = 0;
+            par[0][TP_A] = 0;
+            par[0][TP_S] = 127;
+            par[0][TP_CUT] = 127;
+            synth_init(S, par);
+            for (int k = 0; C[c].nt[k]; k++) {
+                synth_note_on(S, 0, C[c].nt[k], 100, 0, 0x100u + C[c].nt[k]);
+                block(N, &finite);               /* (a key at a time, as hands play) */
+            }
+            most = synth_voices_used(S) > most ? synth_voices_used(S) : most;
+            for (int b = 0; b < 30; b++) {
+                block(N, &finite);
+                if (b >= 14)
+                    memcpy(l + (b - 14) * N, L, sizeof L);
+            }
+            for (int k = 0; k < 4; k++)
+                lo = fminf(lo, dft_mag(l, 16 * N, C[c].on[k]));
+            for (int k = 0; k < 2; k++)
+                hi = fmaxf(hi, dft_mag(l, 16 * N, C[c].off[k]));
+            printf("    %s: at least %.4f, others %.4f\n", C[c].name, (double)lo, (double)hi);
+            check(C[c].name, finite && lo > hi * 10.0f);
+        }
+        check("tartan notes: a chord is one voice", most == 1);
+        /* (C and G of the last one held) G let go: gone from it once 60 ms passed; a step's chord on a longer one: its own */
+        synth_note_off(S, 0, 0x100u + 67);
+        for (int b = 0; b < 30; b++) {
+            block(N, &finite);
+            if (b >= 14)
+                memcpy(l + (b - 14) * N, L, sizeof L);
+        }
+        check("tartan notes: a key let go leaves the chord", dft_mag(l, 16 * N, 261.63f) > 10.0f * dft_mag(l, 16 * N, 392.0f));
+        synth_note_off(S, 0, 0x100u + 60);
+        for (int b = 0; b < 300; b++)
+            block(N, &finite);
+        check("tartan notes: the last key let go ends it", synth_voices_used(S) == 0);
+        par[0][TP_R] = 20;
+        synth_note_on(S, 0, 60, 100, 0, (1u << 16) + 0);
+        synth_note_on(S, 0, 64, 100, 0, (1u << 16) + 1);
+        for (int b = 0; b < 20; b++)
+            block(N, &finite);
+        synth_note_on(S, 0, 62, 100, 0, (1u << 16) + 16);
+        synth_note_on(S, 0, 65, 100, 0, (1u << 16) + 17);
+        for (int b = 0; b < 60; b++) {
+            block(N, &finite);
+            if (b >= 44)
+                memcpy(l + (b - 44) * N, L, sizeof L);
+        }
+        held = dft_mag(l, 16 * N, 293.66f), gone = dft_mag(l, 16 * N, 329.63f);
+        printf("    tartan notes, a step's chord over the last one's: its D %.4f, the last one's E %.4f\n", (double)held, (double)gone);
+        check("tartan notes: a step's chord is its own", held > gone * 10.0f);
+        for (int k = 0; k < 4; k++)
+            synth_note_off(S, 0, (1u << 16) + (uint32_t)(k / 2 * 16 + k % 2));
+        for (int b = 0; b < 300; b++)
+            block(N, &finite);
+        check("tartan notes: the steps' chords end", synth_voices_used(S) == 0);
+        /* spread goes from the lowest note, whichever key came last */
+        par[0][TP_E2] = 127;
+        for (int up = 0; up < 2; up++) {
+            for (int k = 0; k < 3; k++)
+                synth_note_on(S, 0, 60 + (up ? k : 2 - k) * 4, 100, 0, 0x100u + (uint32_t)k);
+            for (int b = 0; b < 30; b++) {
+                block(N, &finite);
+                if (b >= 14)
+                    memcpy(l + (b - 14) * N, L, sizeof L);
+            }
+            held = dft_mag(l, 16 * N, 261.63f);
+            for (int k = 0; k < 3; k++)
+                synth_note_off(S, 0, 0x100u + (uint32_t)k);
+            for (int b = 0; b < 300; b++)
+                block(N, &finite);
+            printf("    tartan notes, spread, keys %s: the lowest key's C %.4f\n", up ? "up" : "down", (double)held);
+            check("tartan notes: spread goes from the lowest", held > 0.005f);
+        }
+        par[0][TP_E2] = 64;
+        /* any keys, steps and chords in any order, the play mode changed at any time, another track taking voices: nothing left
+         * on at the end */
+        {
+            uint32_t r = 1, on[16] = {0};
+            int left = 0;
+            for (int go = 0; go < 200; go++) {
+                for (int i = 0; i < 60; i++) {
+                    r = r * 1664525u + 1013904223u;
+                    const int k = (int)(r >> 8 & 15u);
+                    const uint32_t tag = k < 8 ? 0x100u + (uint32_t)k : (1u << 16) + (uint32_t)((k - 8) * 9);
+                    if (on[k]) {
+                        synth_note_off(S, 0, tag);
+                        on[k] = 0;
+                    } else {
+                        synth_note_on(S, 0, 48 + (int)(r >> 14 & 15u), 100, 0, tag);
+                        on[k] = 1;
+                    }
+                    if ((r >> 20 & 15u) == 0)
+                        par[0][TP_E1] = (uint8_t)(r >> 24 & 1u ? TT_NOTES : 6);
+                    if ((r >> 16 & 7u) == 5)
+                        par[0][TP_VMODE] = (uint8_t)(r >> 28 & 3u);
+                    if ((r >> 20 & 7u) == 2)
+                        synth_note_on(S, 1, 60, 100, 0, 0x200u), synth_note_off(S, 1, 0x200u);
+                    if (r >> 27 & 1u)
+                        block(N, &finite);
+                }
+                for (int k = 0; k < 16; k++)
+                    if (on[k])
+                        synth_note_off(S, 0, k < 8 ? 0x100u + (uint32_t)k : (1u << 16) + (uint32_t)((k - 8) * 9)), on[k] = 0;
+                for (int b = 0; b < 150; b++)
+                    block(N, &finite);
+                left += synth_voices_used(S);
+            }
+            printf("    tartan notes: %d voices left on after 200 goes\n", left);
+            check("tartan notes: whatever is played, nothing hangs", finite && left == 0);
+        }
     }
     check("tartan: its pages' names", !strcmp(tp_info(TP_E1, EG_TARTAN)->name, "chord") &&
           !strcmp(tp_info(TP_X1, EG_TARTAN)->name, "waves") && !strcmp(tp_info(TP_KSYNC, EG_TARTAN)->name, "morph"));

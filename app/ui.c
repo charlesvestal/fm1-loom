@@ -658,6 +658,14 @@ static void undo_cuts(int trk, int k, int move)   /* before a change to a track'
         return;
     engine_cuts_get(trk, &undo.u.sc.cut);
 }
+static void undo_chords(int trk)                  /* before a change to a track's set or its own chords */
+{
+    if (seq.rec || seq.rec_wait || undo_run(U_CHORDS, trk, 0, 0, UNDO_RUN_MS))
+        return;
+    undo.u.ch.set = proj.trk[trk].rsv[2] / NWV;
+    memcpy(undo.u.ch.own, pad_own(trk), sizeof undo.u.ch.own);
+}
+static void pad_put(int trk, int set) { proj.trk[trk].rsv[2] = (uint8_t)(wv_rule(trk) + NWV * set); }
 static int undo_cuts_swap(void)                   /* the stage's points with the track's: 0, -1 no lane (said) */
 {
     cuts_t now;
@@ -933,6 +941,14 @@ static __attribute__((noinline)) void do_undo(int redo)
         else
             s_cat2(t, nm_at(TRACK_NAME, undo.trk), T(_sound));
         break;
+    case U_CHORDS: {
+        const int set = proj.trk[undo.trk].rsv[2] / NWV;
+        pad_put(undo.trk, undo.u.ch.set);
+        undo.u.ch.set = (uint8_t)set;
+        swap_bytes(pad_own(undo.trk), undo.u.ch.own, sizeof undo.u.ch.own);
+        s_cat2(s_cat(t, nm_at(TRACK_NAME, undo.trk)), " ", T(chords));
+        break;
+    }
     case U_MASTER:
         swap_bytes(proj.master, undo.u.master, NMS);
         for (int m = 0; m < NMS; m++)
@@ -1384,6 +1400,9 @@ static void kit_pitch(int trk, int s, int e)
     else if (!alone)
         pats.lane[on].val[LV(s)] = (uint8_t)v;
 }
+/* the most notes a step of track trk takes (Throws: its effects), and what to say when one more doesn't fit */
+static int step_most(int trk) { return trk == AUX_PUNCH ? SN : SNOTES; }
+static void say_step_full(int trk) { say_no_bb(S_STEP_FULL, trk == AUX_PUNCH ? S_N_4_NOTES_AT_MOST : S_N_8_NOTES_IN_2_OCTAVES); }
 /* KNOB 4 on a held step: its pitch. A synth step's notes move together by semitones (a chord keeps its shape, and
  * stops at the keyboard's ends); a kit's, the sound shown's (kit_pitch) */
 static void step_pitch(int trk, int s, int e)
@@ -1393,12 +1412,7 @@ static void step_pitch(int trk, int s, int e)
         kit_pitch(trk, s, e);
         return;
     }
-    for (int i = 0; i < SN; i++)
-        if (st->note[i] && (st->note[i] + e < 1 || st->note[i] + e > 127))
-            return;
-    for (int i = 0; i < SN; i++)
-        if (st->note[i])
-            st->note[i] = (uint8_t)(st->note[i] + e);
+    step_shift(st, e, 1);
 }
 /* KNOB 1 on a held kit step: the velocity of the sound shown (ui.dsound). With other sounds on the step its own (a
  * LANE_VEL0 lane, only while it differs from the step's), alone (or not on the step) the step's */
@@ -1539,16 +1553,13 @@ static int step_add(int trk, int pt, int s, const step_t *a, const lane_t *L, in
     if (!is_drum(trk)) {
         if (step_empty(b))
             *b = *a;
-        else if (pl_type(trk) != PL_RAND)            /* (a random slot's note only sets its register) */
-            for (int i = 0; i < SN && a->note[i]; i++) {
-                int j = 0;
-                while (j < SN && b->note[j] && b->note[j] != a->note[i])
-                    j++;
-                if (j == SN)
+        else if (pl_type(trk) != PL_RAND) {          /* (a random slot's note only sets its register) */
+            uint8_t nt[SNOTES];
+            const int nn = step_notes(a, nt);
+            for (int i = 0; i < nn; i++)
+                if (step_add_note(b, nt[i], step_most(trk)) < 0)
                     r = ADD_FULL;
-                else
-                    b->note[j] = a->note[i];
-            }
+        }
     } else if (step_empty(a)) {
         if (step_empty(b))
             *b = *a;                                 /* (its jump) */
@@ -1651,7 +1662,7 @@ static int mv_put(int d)
 static void mv_said(int r, const char *did, const char *what)
 {
     if (r == ADD_FULL)
-        say_no_bb(S_STEP_FULL, S_N_4_NOTES_AT_MOST);
+        say_step_full(sel_trk());
     else if (r == ADD_LANES)
         say_no_bb(S_LOCKS_FULL, S_SOME_LOCKS_LEFT_OUT);
     else
@@ -1911,14 +1922,8 @@ static void step_rec_key(int v)
         if (!st->vel)
             st->vel = 100;
     } else {
-        int has = 0, k;
-        for (k = 0; k < SN; k++)
-            has |= st->note[k] == v;
-        for (k = 0; !has && k < SN; k++)
-            if (!st->note[k]) {
-                st->note[k] = (uint8_t)v;
-                break;
-            }
+        if (step_add_note(st, v, step_most(trk)) < 0)
+            say_step_full(trk);
         if (!st->vel)
             st->vel = 100;
     }
@@ -1990,18 +1995,12 @@ static void step_chord_key(int v)
     for (int i = 0; i < 16; i++)
         if (ui.chord_held >> i & 1u) {
             step_t *st = chord_step(trk, i);
-            int has = 0, k;
             if (!ui.chord_down)
-                memset(st->note, 0, sizeof st->note);
+                step_put(st, 0, 0);
             if (!st->vel)
                 st->vel = 100;
-            for (k = 0; k < SN; k++)
-                has |= st->note[k] == v;
-            for (k = 0; !has && k < SN; k++)
-                if (!st->note[k]) {
-                    st->note[k] = (uint8_t)v;
-                    break;
-                }
+            if (step_add_note(st, v, step_most(trk)) < 0)
+                say_step_full(trk);
         }
     ui.chord_down++;
     ui.held_used = 1;
@@ -2028,30 +2027,67 @@ static void pool_toggle(int trk, int pat, int pc)
 }
 
 /* ------------------------------------------------------------- keys --- */
+static void pad_press(int k, int how);           /* (below: the chord pads) */
+static void pad_changed(int trk)                 /* its chords are others now: the one held sounds as it is now (chosen by
+                                                  * ear), but not where its notes go to a step or a take */
+{
+    mark_dirty();
+    if (ui.pad_key && ui.pad_how == KM_PLAY && ui.pad_trk == trk && pad_set(trk) && !seq.rec && !seq.rec_wait && !ui.rec_armed)
+        pad_press(ui.pad_key - 1, KM_PLAY);
+}
+static void pad_set_to(int v)                    /* the track's set (Chords' KNOB 1); written steps keep their notes */
+{
+    const int trk = sel_trk();
+    if (v == pad_set(trk))
+        return;
+    undo_chords(trk);
+    pad_put(trk, v);
+    pad_changed(trk);
+}
+/* Chords' KNOBS 2 to 4: the root, the type, the inversion of the chord pressed last. The first change to one of the sets
+ * takes all eight into the track's own, "user" (in place of what it had there: undo brings that back) */
+static void pad_turn(int trk, int k, int e)
+{
+    const int set = pad_set(trk), key = seq.brain_key;
+    uint8_t nt[PAD_MAX], *own = pad_own(trk);
+    int c, v;
+    if (!set)
+        return;
+    c = pad_chord(trk, ui.pad_sel);
+    v = (clampi(pad_quality(c) + (k == 2 ? e : 0), CQ_MAJ, CQ_N - 1) - 1) * 12 +
+        (clampi(pad_root(c, key) + (k == 1 ? e : 0), 0, 11) + 12 - key) % 12;
+    v += clampi(c / PAD_INV + (k == 3 ? (e > 0 ? 1 : -1) : 0), 0, pad_notes(v, 0, 1, nt) - 1) * PAD_INV;
+    if (v == c)
+        return;
+    undo_chords(trk);
+    if (set != PAD_USER) {
+        char t[20];
+        s_cat(s_cat(t, T(from_)), pad_set_name(set));
+        say(T(USER_SET), t);
+    }
+    for (int i = 0; i < NPAD; i++) {
+        const int w = PAD_TAG + (i == ui.pad_sel ? v : pad_chord(trk, i));
+        own[i * 2] = (uint8_t)w;
+        own[i * 2 + 1] = (uint8_t)(w >> 8);
+    }
+    pad_put(trk, PAD_USER);
+    pad_changed(trk);
+}
 static void chord_add(int note)
 {
-    for (int i = 0; i < ui.nchord; i++)
-        if (ui.chord[i] == note)
-            return;
     if (ui.nchord < 8)
-        ui.chord[ui.nchord++] = (uint8_t)note;
+        ui.nchord = (uint8_t)note_once(ui.chord, ui.nchord, note);
 }
 static void chord_remember(int note)   /* the key's note into the chord down, and the chord is what a step writes next */
 {
+    step_t st;                         /* (as a step will hold it: five or more from the lowest, those that fit) */
     chord_add(note);
-    for (int i = 0; i < SN && i < ui.nchord; i++)
-        ui.rem[i] = ui.chord[i];
-    ui.nrem = (uint8_t)(ui.nchord > SN ? SN : ui.nchord);
+    step_set_notes(&st, ui.chord, ui.nchord, 100);
+    ui.nrem = (uint8_t)step_notes(&st, ui.rem);
 }
 static void chord_del(int note)
 {
-    for (int i = 0; i < ui.nchord; i++)
-        if (ui.chord[i] == note) {
-            for (int j = i; j + 1 < ui.nchord; j++)
-                ui.chord[j] = ui.chord[j + 1];
-            ui.nchord--;
-            return;
-        }
+    ui.nchord = (uint8_t)note_del(ui.chord, ui.nchord, note);
 }
 /* the throws on the keys (Throws, the THROW track): the lower octave the drums', the upper the melodic tracks'. White
  * 16 throws at both: held, for the throws under the hand (one held already gets the other group too); tapped, until it
@@ -2190,6 +2226,7 @@ static int scene_hold(int w)
     say(T(EMPTY), t);
     return 1;
 }
+static void pad_release(void);
 static void track_select(int t)
 {
     const int was_mod = mod_sel(), was_thr = proj.trk_sel == AUX_PUNCH, on_edit = page_group(ui.page) == G_EDIT;
@@ -2197,6 +2234,7 @@ static void track_select(int t)
         t = (t % NALLTRK + NALLTRK) % NALLTRK;
     if (t == proj.trk_sel)
         return;
+    pad_release();                               /* (COND's: HEAR's track plays it, not let go here) */
     engine_keys_off(sel_trk());
     ui.sl_keys = 0;
     ui.nchord = 0;
@@ -2312,9 +2350,54 @@ static int free_keys(void)   /* free play on Steps, SEQ not held and not recordi
     return ui.freeplay && !pad_key && ui.page == P_STEPS && !is_aux(sel_trk()) && !(ui.btn >> B_SEQ & 1u) && !ui.rec_armed &&
            !seq.rec && !seq.rec_wait;
 }
+/* where key_down(k) goes now: KM_PLAY keyboard_down, KM_STEPCHORD the chord editor; KM_NONE the key has a job of the page's
+ * own, or none. key_down's order and conditions, nothing else (no side effects). The one answer for the tick's prediction
+ * (key_plays), the chord pads and their lights: keep it in step with key_down */
+static int key_free(int k)
+{
+    int trk = sel_trk(), w = ordinal(WHITE_K, 16, k), b = ordinal(BLACK_K, 11, k), p = ui.page;
+    if (ui.ask || (ui.btn & (1u << B_SAVE | 1u << B_GLO)))   /* (GLO held: Mix's mutes, silent) */
+        return KM_NONE;
+    if (lst.open)
+        return KM_PLAY;
+    if (home_held())
+        return KM_NONE;
+    if (p == P_GLFO && ((w >= 0 && w < NDRUM + 1) || (b >= 0 && b < NTRK)))
+        return KM_NONE;
+    if (p == P_ARRANGE || p == P_SONG || p == P_MOD || p == P_WEAVE || p == P_THROWS)
+        return KM_NONE;
+    if (steps_page(p)) {
+        if (!is_seqt(trk))
+            return KM_NONE;
+        if (free_keys())
+            return KM_PLAY;
+        if (pat_none(trk))
+            return KM_NONE;
+        if (p == P_STEPS && ui.chordmode && !is_drum(trk))
+            return KM_STEPCHORD;
+        if (b >= 0 && is_drum(trk) && (ui.btn >> B_SEQ & 1u) && !ui.held && !ui.rec_armed && !seq.rec && !seq.rec_wait)
+            return KM_NONE;                      /* (a kit, SEQ held: a black key picks its sound, silent: key_down) */
+        return (ui.btn >> B_SEQ & 1u) || ui.rec_armed || seq.rec || seq.rec_wait ? KM_PLAY : KM_NONE;
+    }
+    if (p == P_MIX)
+        return b >= 0 || (w >= 0 && mix_kit_hold() >= 0) ? KM_NONE : KM_PLAY;
+    if (p < P_MASTER && ((trk == AUX_BRAIN && (p == P_PLAY || p == P_SUB)) || (w >= 0 && kit_edit_steps())))
+        return KM_NONE;
+    return KM_PLAY;
+}
+static int keys_trk(void) { return is_fx(sel_trk()) ? inst_trk() : sel_trk(); }   /* the track the keys play (FX 1, FX 2: the
+                                                  * instrument selected last) */
+static __attribute__((noinline)) int is_pad(int k)   /* key k plays a chord of its track's set now */
+{
+    return k < NPAD && pad_set(keys_trk()) && key_free(k);
+}
 static void keyboard_down(int k)
 {
     int trk = sel_trk(), b = ordinal(BLACK_K, 11, k), srec = ui.rec_armed && !playing();
+    if (is_pad(k)) {                             /* (key_plays leaves these keys to the main loop) */
+        pad_press(k, KM_PLAY);
+        return;
+    }
     if (trk == AUX_BRAIN) {
         ui.kmode[k] = KM_BRAIN;
         ui.knote[k] = (uint8_t)key_note(k);
@@ -2466,6 +2549,71 @@ static void tk_settle(int k)
     tk_on[k] = 0;                                /* (its release then sends nothing) */
     engine_key((r - 1u) >> 8, (r - 1u) & 0xFFu, 0, 0);
     tk_miss++;
+}
+/* ---- a chord pad pressed: its notes out as one chord (engine_chord), and into what the page's keys write (the next step,
+ * step record, the chord editor). One pad sounds at a time: another takes over from it, and its own release, late, does
+ * nothing. A pitch is the last press's: a pad's release leaves one a key pressed since plays, and a key a pad took one
+ * from lets go of nothing */
+static int pad_rival(int k)                      /* the note a key held plays by itself, 0 none */
+{
+    return ui.kmode[k] == KM_PLAY || ui.kmode[k] == KM_BRAIN ? ui.knote[k] : 0;
+}
+static int pad_kept(int note)                    /* a key held plays the pad's pitch now (the tick's press too, not yet read) */
+{
+    for (int k = 0; k < NKEYS; k++)
+        if (pad_rival(k) == note ||
+            ((tk_keys >> k & 1u) && tk_on[k] == TK_PACK(ui.pad_trk, note)))
+            return 1;
+    return 0;
+}
+static void pad_release(void)
+{
+    if (!ui.pad_key)
+        return;
+    ui.pad_key = 0;
+    for (int i = 0; i < ui.pad_n; i++) {
+        if (!pad_kept(ui.pad_nt[i])) {
+            engine_chord(ui.pad_trk, &ui.pad_nt[i], 1, 0);
+            chord_del(ui.pad_nt[i]);
+        }
+        if (ui.pad_how == KM_STEPCHORD)
+            step_chord_key_up();
+        else if (ui.rec_armed && !playing())
+            step_rec_key_up();
+    }
+}
+static void pad_press(int k, int how)            /* how: KM_PLAY, or KM_STEPCHORD (the chord editor's) */
+{
+    const int trk = keys_trk();
+    pad_release();
+    ui.pad_n = (uint8_t)pad_get(trk, k, ui.pad_nt);
+    ui.pad_trk = (uint8_t)trk;
+    ui.pad_how = (uint8_t)how;
+    ui.pad_sel = (uint8_t)k;
+    for (int j = 0; j < NKEYS; j++)
+        if (note_at(ui.pad_nt, ui.pad_n, pad_rival(j)) < ui.pad_n) {
+            ui.kmode[j] = KM_TAKEN;
+            tk_on[j] = 0;                        /* (the tick sends no off for it either) */
+            tk_mine &= ~(1u << j);
+        }
+    ui.kmode[k] = KM_PAD;
+    ui.pad_key = (uint8_t)(k + 1);
+    engine_chord(trk, ui.pad_nt, ui.pad_n, 1);
+    for (int i = 0; i < ui.pad_n; i++)
+        if (how == KM_STEPCHORD)
+            step_chord_key(ui.pad_nt[i]);
+        else if (is_fx(sel_trk()))               /* (no steps to write: as keyboard_down's) */
+            chord_add(ui.pad_nt[i]);
+        else {
+            chord_remember(ui.pad_nt[i]);
+            if (ui.rec_armed && !playing())
+                step_rec_key(ui.pad_nt[i]);
+        }
+    if (ann_on()) {                              /* (the screen reader: the chord; its notes and the track's, asked) */
+        char t[24];
+        pad_name(s_cat(s_num(t, T(chord_), (uint32_t)k + 1u), " "), trk, k, 0);
+        ann_later(t, 0, 150u, plat_ms());
+    }
 }
 /* every key's prediction, for the tick (the main loop, after its input) */
 static void tk_predict(void)
@@ -2691,6 +2839,10 @@ static void key_down(int k)
         }
         if (p == P_STEPS && ui.chordmode && !is_drum(trk)) {   /* chord mode: a key writes the chord */
             int note = key_note(k);
+            if (is_pad(k)) {
+                pad_press(k, KM_STEPCHORD);
+                return;
+            }
             ui.kmode[k] = KM_STEPCHORD;
             ui.knote[k] = (uint8_t)note;
             engine_key(trk, note, 1, 127);
@@ -2829,50 +2981,20 @@ static void key_down(int k)
     }
     keyboard_down(k);
 }
-/* what key_down(k) would play now: 1, the track and the note, when the press goes to keyboard_down's own note (KM_PLAY).
- * key_down's order and conditions, nothing else (no side effects): the tick plays it at once (app_tick). Keep in step
- * with key_down and keyboard_down: the host counts a press predicted wrongly (tk_miss) and the scenarios expect none */
+/* what key_down(k) would play now: 1, the track and the note, when the press goes to keyboard_down's own note (KM_PLAY; not
+ * a chord pad's): the tick plays it at once (app_tick). Keep in step with keyboard_down: the host counts a press
+ * predicted wrongly (tk_miss) and the scenarios expect none */
 static int key_plays(int k, int *tr, int *nt)
 {
-    int trk = sel_trk(), w = ordinal(WHITE_K, 16, k), b = ordinal(BLACK_K, 11, k), p = ui.page;
-    const int recording = (ui.btn >> B_SEQ & 1u) || ui.rec_armed || seq.rec || seq.rec_wait;
-    if (ui.ask || (ui.btn & (1u << B_SAVE | 1u << B_GLO)))   /* (GLO held: Mix's mutes, silent) */
-        return 0;
-    if (!lst.open) {
-        if (home_held())
-            return 0;
-        if (p == P_GLFO && ((w >= 0 && w < NDRUM + 1) || (b >= 0 && b < NTRK)))
-            return 0;
-        if (p == P_ARRANGE || p == P_SONG || p == P_MOD || p == P_WEAVE || p == P_THROWS)
-            return 0;
-        if (steps_page(p) && trk == AUX_WEAVE)
-            return 0;
-        if (steps_page(p) && is_seqt(trk) && free_keys()) {
-            /* (free play: keyboard_down's) */
-        } else if (steps_page(p)) {
-            if (!is_seqt(trk) || (p == P_STEPS && ui.chordmode && !is_drum(trk)) || !recording)
-                return 0;
-            if (b >= 0 && is_drum(trk) && (ui.btn >> B_SEQ & 1u) && !ui.held && !ui.rec_armed && !seq.rec &&
-                !seq.rec_wait)
-                return 0;                        /* (a kit, SEQ held: a black key picks its sound, silent: key_down) */
-        } else if (p == P_MIX) {
-            if (b >= 0 || (w >= 0 && mix_kit_hold() >= 0))
-                return 0;
-        } else if (p < P_MASTER) {
-            if (trk == AUX_BRAIN && (p == P_PLAY || p == P_SUB))
-                return 0;
-            if (w >= 0 && kit_edit_steps())
-                return 0;
-        }
-    }
-    /* keyboard_down */
-    if (trk == AUX_BRAIN || trk == AUX_WEAVE || trk == AUX_PUNCH)
+    int trk = sel_trk();
+    if (trk == AUX_BRAIN || trk == AUX_WEAVE || trk == AUX_PUNCH || key_free(k) != KM_PLAY || is_pad(k))
         return 0;
     if (ui.rec_armed && !playing())             /* (step record: the main loop's) */
         return 0;
     if (is_aux(trk))
         trk = inst_trk();
-    if (b >= 0 && is_drum(trk) && (ui.btn >> B_SEQ & 1u) && !seq.rec && !seq.rec_wait && !steps_page(ui.page))
+    if (is_drum(trk) && (ui.btn >> B_SEQ & 1u) && !seq.rec && !seq.rec_wait && !steps_page(ui.page) &&
+        ordinal(BLACK_K, 11, k) >= 0)
         return 0;                                /* (a kit's page, SEQ held: a black key picks, silent: keyboard_down) */
     *tr = trk;
     *nt = is_drum(trk) ? key_sound(k) : key_note(k);
@@ -2974,8 +3096,14 @@ static void key_up(int k)
     case KM_BRAIN:
         engine_brain_key(ui.knote[k], 0);
         chord_del(ui.knote[k]);
+        /* fall through */
+    case KM_TAKEN:                               /* (a pad plays its note: only step record's chord has one key less) */
         if (ui.rec_armed && !playing())
             step_rec_key_up();
+        break;
+    case KM_PAD:
+        if (ui.pad_key == k + 1)                 /* (another pad has taken over: nothing) */
+            pad_release();
         break;
     case KM_SOUND:
         engine_key(trk, ui.knote[k], 0, 0);
@@ -3334,16 +3462,14 @@ static int pattern_shift(int t, int n, uint32_t ms)
     }
     tp = &pats.pat[t][pt];
     for (int s = 0; s < NSTEP; s++)
-        for (int k = 0; k < SN; k++)
-            if (pst(tp, s)->note[k] && (pst(tp, s)->note[k] + n < 1 || pst(tp, s)->note[k] + n > 127)) {
-                say_no_bb(S_OUT_OF_RANGE, n > 0 ? S_A_NOTE_IS_TOO_HIGH : S_A_NOTE_IS_TOO_LOW);
-                return 0;
-            }
+        if (!step_empty(pst(tp, s)) && !step_shift(pstw(tp, s), n, 0)) {   /* (an empty step: no page taken for it) */
+            say_no_bb(S_OUT_OF_RANGE, n > 0 ? S_A_NOTE_IS_TOO_HIGH : S_A_NOTE_IS_TOO_LOW);
+            return 0;
+        }
     undo_pat(t, pt, ms);
     for (int s = 0; s < NSTEP; s++)
-        for (int k = 0; k < SN; k++)
-            if (pst(tp, s)->note[k])
-                pstw(tp, s)->note[k] = (uint8_t)(pst(tp, s)->note[k] + n);
+        if (!step_empty(pst(tp, s)))
+            step_shift(pstw(tp, s), n, 1);
     mark_dirty();
     return 1;
 }
@@ -4485,6 +4611,10 @@ static __attribute__((noinline)) int knob_reset(int k)
     } else if (pg == P_MASTER || pg == P_MFILT || pg == P_MASTER3 || (pg == P_THROWS && k > 0)) {
         const int m = mst_m(pg, k);
         master_to(m, project_master_def(m));
+    } else if (pg == P_CHORDS && (k < 3 || trk != AUX_BRAIN)) {   /* (no chords; one chord's knobs have no default) */
+        if (k)
+            return 1;
+        pad_set_to(0);
     } else if (pg == P_SENDS || (pg >= P_ENGINE && pg <= P_MIX && pg != P_THROWS && pg != P_WEAVE &&
                                  (!is_aux(trk) || pg == P_MIX))) {   /* a track's parameter (as knob_do finds it) */
         if (pg == P_SENDS)
@@ -4577,6 +4707,14 @@ static void knob_do(int k, int32_t e)
             set_tp(AUX_PUNCH, TP_E1, clampi(proj.trk[AUX_PUNCH].par[TP_E1] + (e > 0 ? 1 : -1), 0, 1));
         else
             master_knob(k, e);
+        return;
+    case P_CHORDS:                               /* the set, one of its chords; COND: HEAR, as on its Engine */
+        if (k == 0)
+            pad_set_to(clampi(pad_set(trk) + (int)e, 0, pad_last(trk)));
+        else if (k < 3 || trk != AUX_BRAIN)
+            pad_turn(trk, k, (int)e);
+        else
+            set_tp(AUX_BRAIN, TP_E4, clampi(proj.trk[AUX_BRAIN].par[TP_E4] + (int)e, 0, 8));
         return;
     case P_WEAVE:
         weave_set(trk, k == 0 ? clampi(wv_from(trk) + (e > 0 ? 1 : -1), 0, NSEQT) : -1,
@@ -4727,6 +4865,10 @@ static void presets(int32_t e)
         }
         break;
     case P_THROWS: case P_WEAVE:
+        break;
+    case P_CHORDS:                               /* the next set, round */
+        pad_set_to((pad_set(trk) + d + pad_last(trk) + 1) % (pad_last(trk) + 1));
+        say(T(CHORD_SET), pad_set_name(pad_set(trk)));
         break;
     case P_MOD: {                                /* the lane picked: its next shape (round: step, linear, ease in,
                                                   * ease out, smooth) */
@@ -5438,7 +5580,7 @@ static void weave_set(int t, int from, int pat, int rule)
     if (pat >= 0)
         proj.trk[t].rsv[1] = (uint8_t)pat;
     if (rule >= 0)
-        proj.trk[t].rsv[2] = (uint8_t)rule;
+        proj.trk[t].rsv[2] = (uint8_t)(proj.trk[t].rsv[2] - wv_rule(t) + rule);   /* (its chords above it: pad_set) */
     weave_apply(t);
     mark_dirty();
 }
@@ -6448,10 +6590,11 @@ static void act_remove_note(int row)             /* a step held: the row's note 
         say_bs(S_REMOVED, nm_at(DL_SOUND_NAME, snd - 1));
         return;
     }
-    if (row < 0 || row >= SN || !st->note[row])
+    uint8_t nt[SNOTES];
+    if (row < 0 || row >= step_notes(st, nt))
         return;
     undo_keep();
-    step_toggle_note(st, st->note[row]);
+    step_toggle_note(st, nt[row]);
     step_fresh_if_empty(st);
     ui.held_used = 1;
     mark_dirty();
@@ -7251,6 +7394,13 @@ static uint32_t kit_held_keys(uint32_t off)
             m |= 1u << WHITE_K[i];
     return m;
 }
+static int pad_sounds(void)                      /* the key of the chord that sounds, -1 none: held, or let go and the arp latched
+                                                  * on it (not one nobody hears: COND's with HEAR off) */
+{
+    const int t = play_trk(), k = ui.pad_key ? ui.pad_key - 1 : ui.pad_sel;
+    return t >= 0 && ui.pad_trk == keys_trk() && is_pad(k) &&
+           (ui.pad_key || (seq.player[t].latched && seq.player[t].arp_as_is)) ? k : -1;
+}
 static void leds(void)
 {
     uint32_t b = 0, k = 0, dim = 0, mid = 0, i;
@@ -7431,6 +7581,25 @@ static void leds(void)
                 else
                     dim |= 1u << PXB_KEY;
             }
+        }
+        const int pk = pad_sounds();
+        uint16_t c[NPAD];
+        const uint32_t next = pk < 0 && pad_set(keys_trk()) ? pad_marks(keys_trk(), c) >> NPAD : 0;
+        for (i = 0; i < NKEYS; i++) {            /* the keys that play chords, wherever they do: the glow, those that go well
+                                                  * after the last one brighter. While a chord sounds: its key lit, and all
+                                                  * the keys that play show the notes as the track plays them (keys down:
+                                                  * the glow) */
+            const uint32_t m = 1u << i, n = (uint32_t)(KEY_BASE + ui.oct * 12) + i;
+            const int pad = is_pad((int)i);
+            if (!pad && (pk < 0 || key_free((int)i) == KM_NONE))
+                continue;
+            k &= ~m, mid &= ~m, dim &= ~m;
+            if (pk < 0)
+                *(ui.pad_key == i + 1u ? &k : next & m ? &mid : &dim) |= m;
+            else if ((int)i == pk || (n < 128 && (play_m[n >> 5] >> (n & 31) & 1u)))
+                k |= m;
+            else if (!pad)
+                dim |= ui.keys & m;
         }
     }
     loom_lights(b, k, proj.lights == 1, (dim | mid) & ~k, rec);
@@ -7653,21 +7822,14 @@ static void sp_page(void)
         }
     if (sel_trk() == AUX_BRAIN && (ui.page == P_ENGINE || ui.page == P_PLAY || ui.page == P_SUB)) {
                                                      /* (as draw_brain: a named chord, else the key and scale, then the tones) */
-        uint8_t nt[SN];
-        int n = 0, root = 0, sh, i, key = seq.brain_key % 12, sc = seq.brain_scale % NBS;
-        uint32_t chord = seq.brain_chord;
-        for (i = 0; i < SN; i++)
-            if (chord >> (8 * i) & 0xFFu)
-                nt[n++] = (uint8_t)(chord >> (8 * i));
-        sh = brain_headline_shape(nt, n, &root);
+        uint8_t nt[SNOTES];
+        const int n = notes_unpack(seq.brain_chord, nt);
+        char nm[40], *e;
+        int i;
         sp_cat(". ");
-        if (sh) {
-            char nm[16];
-            s_cat(s_cat(nm, nm_at(NOTE_NAME, root)), nm_at(CH_SUF, sh - 1));
-            sp_cat2(nm, T(_in_));
-        }
-        sp_cat2(nm_at(NOTE_NAME, key), " ");
-        sp_cat(nm_at(BS_NAME, sc));
+        e = brain_headline(nm, nt, n);
+        brain_scale_put(e > nm ? s_cat(e, T(_in_)) : e);
+        sp_cat(nm);
         for (i = 0; i < n; i++)
             sp_cat2(i ? " " : ", ", nm_at(NOTE_NAME, nt[i] % 12));
     }
@@ -7681,6 +7843,17 @@ static void sp_state(void)
         sp_cat_b(S_STEP_RECORD_2);
     sp_bi(S_TEMPO, (int)(proj.tempo_x10 / 10u));
     sp_bi(S_SCENE_3, cur_scene() + 1);
+}
+static __attribute__((noinline)) void sp_pitches(const uint8_t *nt, int nn)   /* notes, or "none" */
+{
+    int n = 0;
+    while (n < nn) {
+        char b[8];
+        note_name(nt[n], b);
+        sp_item(&n, b);
+    }
+    if (!n)
+        sp_cat(T(none));
 }
 static void sp_main(void)
 {
@@ -7749,18 +7922,35 @@ static void sp_main(void)
                 sp_item(&n, t == MOD_BIT ? T(MOD) : nm_at(TRACK_NAME, t));
         if (!n)
             sp_cat(T(none));
-    } else if (ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3 && trk < NTRK && !is_drum(trk)) {
-        int n = 0;                               /* on request: the pitches held now, not every arp tick */
-        if (is_midi(trk))
-            sp_cat(T(sent_));
-        for (int i = 0; i < 128; i++)
-            if (play_m[i >> 5] >> (i & 31) & 1u) {
-                char b[8];
-                note_name(i, b);
-                sp_item(&n, b);
+    } else if (ui.page == P_CHORDS && !pad_set(trk)) {
+        sp_cat_b(S_CHORDS_ARE_OFF);
+        sp_cat(" ");
+        sp_cat_b(S_TURN_KNOB_1_TO_CHOOSE_A_SET);
+    } else if (ui.page == P_CHORDS || (ui.page >= P_PLAYERS && ui.page <= P_PLAYERS3 && trk < NTRK && !is_drum(trk))) {
+        uint8_t nt[128];
+        const int to = pads_heard();             /* on request: the pitches held now, not every arp tick */
+        if (ui.page == P_CHORDS) {               /* the chord pressed last, its notes; what the track that plays them holds */
+            char b[40];
+            s_cat(pad_name(s_cat(s_num(b, T(chord_), ui.pad_sel + 1u), " "), trk, ui.pad_sel, 0), ": ");
+            sp_cat(b);
+            sp_pitches(nt, pad_get(trk, ui.pad_sel, nt));
+            sp_cat(". ");
+            if (pads_lead(b)) {
+                sp_cat(b);
+                sp_cat(". ");
             }
-        if (!n)
-            sp_cat(T(none));
+            if (to < 0)
+                sp_cat_b(S_CHOOSE_HEAR_TO_LISTEN);
+            else {
+                sp_cat(nm_at(TRACK_NAME, to));
+                sp_cat(is_midi(to) ? " " : T(_held_));
+            }
+        }
+        if (to >= 0) {
+            if (is_midi(to))
+                sp_cat(T(sent_));
+            sp_pitches(nt, note_list(play_m, nt, 128));
+        }
     } else if (sl_page()) {
         sl_t v;
         if (sl_now(&v)) {
@@ -8124,11 +8314,11 @@ static void speak_dump(void)
         {"NOTHING TO REDO", 0}, {"COUNT-IN", "then recording"}, {"RECORDING", "press REC to stop"}, {"RECORDING", "play a note to start"}, {"SOLO", "T1"}, {"PLAY FROM BAR", "2"},
         {"SOLO OFF", 0}, {"RECORDING", "play to start"},
         {"RECORD OFF", 0}, {"STEP RECORD", "play to add notes"},
-        {"LENGTH", "to step 4"}, {"MOVED", "step 18"}, {"NOTHING TO MOVE", 0}, {"NOT ON THIS STEP", "snare"}, {"STEP FULL", "4 notes at most"},
+        {"LENGTH", "to step 4"}, {"MOVED", "step 18"}, {"NOTHING TO MOVE", 0}, {"NOT ON THIS STEP", "snare"}, {"STEP FULL", "4 notes at most"}, {"STEP FULL", "8 notes in 2 octaves"},
         {"CAN'T MOVE", "clear locks first"}, {"CAN'T MOVE", "NO ROOM"}, {"LOCKS FULL", "some locks left out"},
         {"NO LANE LEFT", "clear locks first"}, {"LOCKS CLEARED", 0}, {"NEW SCENE", "S3"}, {"MUTED", "T1"}, {"UNMUTED", "T1"},
         {"INSERTED", "S2"}, {"T3", 0}, {"SOUND", "snare"}, {"KEY", "snare"}, {"SCALE", "1/2"}, {"BAR", "2"}, {"CURSOR", "5"},
-        {"OCTAVE", "+1"}, {"PRESET", "U3 knit"}, {"EFFECT", "delay"}, {"CLEARED", "notes"}, {"COPIED", "pattern"},
+        {"OCTAVE", "+1"}, {"PRESET", "U3 knit"}, {"CHORD SET", "pop 2"}, {"USER SET", "from pop 2"}, {"EFFECT", "delay"}, {"CLEARED", "notes"}, {"COPIED", "pattern"},
         {"PASTED", "pattern"}, {"WOVEN", "copied rhythm"}, {"ROTATED", "forward"}, {"DUPLICATED", "bar"}, {"NO ROOM", "four bars at most"},
         {"SCRAMBLED", 0}, {"PRESET SAVED", "U2"}, {"RESET", "knit"}, {"SONG FULL", "64 slots at most"}, {"NO SLOT HERE", 0},
         {"NO SONG", "press a white key"}, {"LOADED", "slot 2"}, {"EMPTY SLOT", "defaults loaded"}, {"OLD FORMAT", "defaults loaded"},

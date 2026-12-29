@@ -1,0 +1,399 @@
+# a track's own chords (ARP's Chords, KNOBS 2 to 4): the root, type and inversion of the chord pressed last; the first
+# change takes the set to the track's "user" set; saved, undone, kept while another set is on; each track's own, COND's
+# too; and what is not such a set, off
+wait 350
+projnew
+wait 100
+master 0
+turn ALGO 2
+expect trk 3
+tap ARP
+turn SELECT 1
+expect page Chords
+# off: they do nothing
+turn K2 1
+turn K3 1
+turn K4 1
+wait 60
+expect ledkey 0 0
+turn K1 1
+wait 60
+shot set.png
+listen
+# Am (key 2), a semitone up; then its type; then its inversions
+key 2 down
+wait 60
+key 2 up
+wait 60
+turn K2 1
+wait 200
+shot root.png
+key 2 down
+wait 60
+expect heldnotes 3 58 61 65
+key 2 up
+wait 1200
+turn K2 -1
+turn K3 3
+wait 60
+shot type.png
+key 2 down
+wait 60
+expect heldnotes 3 57 60 64 67
+key 2 up
+turn K4 1
+wait 60
+shot inv1.png
+key 2 down
+wait 60
+expect heldnotes 3 60 64 67 69
+key 2 up
+turn K4 2
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 67 69 72 76
+shot inv3.png
+key 2 up
+turn K4 1
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 67 69 72 76
+key 2 up
+wait 60
+where
+wait 60
+said chord 3 Am7/G: G4, A4, C5, E5. T3 held none
+# a type of fewer notes: the inversion goes as far as they do
+turn K3 -3
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 64 69 72
+key 2 up
+turn K3 3
+turn K4 -1
+wait 60
+# HOME held: these three have no default, so nothing turns
+press HOME
+turn K2 1
+turn K3 1
+turn K4 1
+release HOME
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 60 64 67 69
+key 2 up
+# the other seven are pop 1's; the set itself is as it was
+key 3 down
+wait 60
+expect heldnotes 3 53 57 60
+key 3 up
+turn K1 -24
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 57 60 64
+key 2 up
+# back to the last set: the changes are still there
+turn K1 24
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 60 64 67 69
+key 2 up
+turn PRESET 1
+wait 1200
+said CHORD SET off
+turn PRESET -1
+wait 1200
+said CHORD SET user
+# held, a knob's turn sounds the chord again as it is now
+key 2 down
+wait 60
+turn K2 1
+wait 60
+expect heldnotes 3 61 65 68 70
+turn K3 2
+wait 60
+expect heldnotes 3 62 66 70
+turn K1 -1
+wait 60
+expect heldnotes 3 56 60 63 67
+turn K1 1
+wait 60
+expect heldnotes 3 62 66 70
+key 2 up
+wait 60
+expect heldnotes 3
+expect keysheld 0
+wait 1200
+turn K2 -1
+wait 1200
+turn K3 -2
+wait 1200
+# undone (HOME and REC), done again (HOME and PLAY): the last change; then the set
+undo
+wait 60
+said UNDO T3 chords
+key 2 down
+wait 60
+expect heldnotes 3 61 65 69
+key 2 up
+redo
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 60 64 67 69
+key 2 up
+wait 1200
+turn K1 -3
+wait 1200
+undo
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 60 64 67 69
+key 2 up
+# a change to another set takes the place of what was there; undo brings it back
+turn K1 -24
+wait 1200
+key 0 down
+wait 60
+key 0 up
+turn K3 1
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 57 60 64
+key 2 up
+key 0 down
+wait 60
+expect heldnotes 3 60 63 67
+key 0 up
+wait 1200
+undo
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 57 60 64
+key 2 up
+turn K1 24
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 60 64 67 69
+key 2 up
+# the key: they move with it, as a set does
+knob 9 e2 2
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 62 66 69 71
+key 2 up
+knob 9 e2 0
+wait 60
+# the weave's rule beside it, and a new sound: the chords stay
+turn SELECT 1
+expect page Weave
+turn K1 2
+turn K3 1
+turn K1 -2
+turn SELECT -1
+expect page Chords
+tap EDIT
+turn PRESET 1
+wait 60
+param 3 vmode 0
+key 2 down
+wait 60
+expect heldnotes 3 60 64 67 69
+key 2 up
+wait 60
+# COND: its own; KNOB 4 is HEAR there
+turn ALGO 6
+expect trk 9
+tap ARP
+expect page Chords
+turn K1 1
+turn K4 3
+expect par9.e4 3
+tapkey 0
+turn K2 2
+wait 60
+shot cond.png
+key 0 down
+wait 60
+expect heldnotes 3 62 66 69
+key 0 up
+wait 60
+# T4: none of its own, so none to choose
+turn ALGO -5
+expect trk 4
+wait 60
+expect page Chords
+turn K1 40
+wait 60
+listen
+where
+wait 60
+said set dark 3
+listen
+turn K1 -40
+turn K1 4
+wait 60
+# saved with the project
+projsave 1 OWN
+wait 300
+reboot
+wait 400
+track 3
+tap EDIT
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 60 64 67 69
+key 2 up
+track 9
+wait 60
+key 0 down
+wait 60
+expect heldnotes 3 62 66 69
+key 0 up
+wait 60
+expect par9.e4 3
+# a new project has none, and the one saved comes back whole
+projnew
+wait 200
+master 0
+track 3
+tap EDIT
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 55
+key 2 up
+tap ARP
+turn SELECT 1
+expect page Chords
+turn K1 40
+wait 60
+listen
+where
+wait 60
+said set dark 3
+listen
+projload 1
+wait 400
+master 0
+track 3
+tap EDIT
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 60 64 67 69
+key 2 up
+wait 60
+# bytes that are not eight chords there: the set is off, and nothing else changes. (par 84: 52, and 16 a track:
+# T3's first)
+param 13 84 255
+param 13 85 255
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 55
+key 2 up
+param 13 84 0
+param 13 85 173
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 60 64 67 69
+key 2 up
+param 13 84 40
+wait 60
+key 2 down
+wait 60
+expect heldnotes 3 55
+key 2 up
+wait 60
+# not while recording: the notes held stay what they were, and the take's undo is its own
+param 13 84 0
+param 13 85 168
+tap ARP
+expect page Chords
+key 0 down
+wait 60
+key 0 up
+press REC
+tap PLAY
+release REC
+wait 480
+key 0 down
+wait 60
+turn K2 1
+wait 60
+expect heldnotes 3 60 64 67
+key 0 up
+wait 300
+tap PLAY
+wait 200
+expect noteat 3 1 6 1 60
+undo
+wait 60
+expect note 3 1 6 0
+key 0 down
+wait 60
+expect heldnotes 3 61 65 68
+key 0 up
+wait 60
+# nor step recording: the step has the chord that was pressed
+tap REC
+wait 60
+key 0 down
+wait 60
+turn K2 1
+wait 60
+expect heldnotes 3 61 65 68
+key 0 up
+wait 60
+key 0 down
+wait 60
+key 0 up
+wait 60
+tap REC
+wait 60
+expect noteat 3 1 1 1 61
+expect noteat 3 1 1 2 65
+expect noteat 3 1 1 3 68
+expect noteat 3 1 1 4 0
+expect noteat 3 1 2 1 62
+expect noteat 3 1 2 4 0
+# nor a key held in a step's chord editor while the page changes
+tap SEQ
+expect page Steps
+key w8 down
+wait 60
+tap SEQ
+wait 60
+key w8 up
+wait 60
+key 0 down
+wait 60
+expect noteat 3 1 9 1 62
+tap ARP
+expect page Chords
+turn K2 1
+wait 60
+expect heldnotes 3 62 66 69
+key 0 up
+wait 60
+expect noteat 3 1 9 1 62
+expect noteat 3 1 9 2 66
+expect noteat 3 1 9 3 69
+expect noteat 3 1 9 4 0
+expect heldnotes 3
+expect keysheld 0
+expect tkmiss 0

@@ -711,6 +711,11 @@ static void patterns_clamp(void)
                 step_t *s = pat_stw(&pats, tp, k);
                 if (t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_DRUMLINE)
                     kit_set(s, kit_mask(s));              /* a kit step: its sounds' bits only */
+                else if (step_word(s) & NOTES_WIDE) {     /* five notes or more: only ones that can be played */
+                    uint8_t nt[SNOTES];
+                    const int nn = step_notes(s, nt);
+                    step_put(s, nt, nn);
+                }
                 if (SC_OF(s->comp) >= NSC || !SC_OF(s->comp))
                     s->comp = SC_NONE;
                 if (SC_OF(s->comp2) >= NSC || !SC_OF(s->comp2))

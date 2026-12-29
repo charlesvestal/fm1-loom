@@ -20,7 +20,9 @@ enum { AUX_BRAIN = NTRK, AUX_PUNCH, AUX_FX1, AUX_FX2, AUX_WEAVE, NALLTRK };   /*
 #define NBAR 4                        /* bars shown at once (a group of four: ui.bar / NBAR) */
 #define WV_NSTEP 64                   /* the WEAVE track's steps (wvpat_t): 4 bars */
 #define MOD_STEPS 256                 /* a MOD pattern's most steps (format 37; before: 64) */
-#define SN 4                          /* notes a step may hold */
+#define SN 4                          /* a step's note bytes */
+#define SNOTES 8                      /* the most notes a step may hold: up to SN are its bytes, five to eight packed in
+                                       * them (NOTES_WIDE) */
 #define NKITM 4                       /* kit tracks a scene keeps sound mutes for (the first four kits) */
 #define NSCENE 32                     /* two pages of the 16 white keys (OCT on Arrange and Song) */
 #define NSONG 64                      /* scene slots in the song */
@@ -80,7 +82,8 @@ extern const uint8_t SC_DEFAULT[NSC];      /* pulse 3 (= 4), hold 3, multiply 1,
 #define COND_END (COND_NFILL + 1)     /* past the last */
 
 typedef struct {
-    uint8_t note[SN];                 /* MIDI notes, 0 = none (a kit track: its sounds as bits, seq.h kit_*) */
+    uint8_t note[SN];                 /* MIDI notes, 0 = none; five to eight packed: only through step_notes (a kit
+                                       * track: its sounds as bits, seq.h kit_*) */
     uint8_t vel;                      /* 1..127 */
     uint8_t len;                      /* 0 = the pattern's note length; 1..64 quarter steps; 65..112 = 17..64 whole
                                        * steps; 113..160 = 68..256 steps, a beat each (a note as long as the pattern:
@@ -91,6 +94,30 @@ typedef struct {
     uint8_t cond;                     /* see COND_* */
     uint8_t comp2, cval2;             /* a second component on the same step (SC_NONE = none) */
 } step_t;                             /* 12 bytes */
+/* a step's notes in its four bytes, read as one word (note[0] lowest), and the conductor's chord (seq.h brain_chord):
+ * one to four are the notes themselves, in the order played, as before; five to eight have bit 31 set, which no note
+ * sets, the lowest note in bits 24-30 and in bits 0-23 a bit for each semitone above it that has one (bit 0: +1). So
+ * five and more read from the lowest up, within two octaves. C4 E4 G4 B4 D5: 48 24 00 BC. A step of up to four notes is
+ * the bytes it was, so the project's format is too; a firmware before this reads a packed step as other notes */
+#define NOTES_WIDE 0x80000000u
+#define NOTES_SPAN 24
+/* lists of notes: where v is among n (n: it is not); v added unless it is there, or taken out: how many now; a set's (a bit
+ * a note, m[4]) from the lowest, the first max of them: how many it has */
+int note_at(const uint8_t *nt, int n, int v);
+int note_once(uint8_t *nt, int n, int v);
+int note_del(uint8_t *nt, int n, int v);
+int note_list(const uint32_t *m, uint8_t *nt, int max);
+uint32_t notes_pack(const uint8_t *nt, int n);    /* n different notes: their word; 0: none, or they don't fit */
+int notes_unpack(uint32_t w, uint8_t *out);       /* out[SNOTES]: the notes (any word is safe to read), how many */
+static inline uint32_t step_word(const step_t *st)
+{
+    return (uint32_t)st->note[0] | (uint32_t)st->note[1] << 8 | (uint32_t)st->note[2] << 16 | (uint32_t)st->note[3] << 24;
+}
+static inline int step_notes(const step_t *st, uint8_t *out) { return notes_unpack(step_word(st), out); }
+int step_put(step_t *st, const uint8_t *nt, int n);   /* its notes become these n: 1; 0: they don't fit, it keeps its own */
+int step_add_note(step_t *st, int note, int most);    /* 1 added, 0 there already, -1 no room (past most, or two octaves) */
+int step_shift(step_t *st, int d, int put);       /* its notes d semitones on: 1; 0: one would leave 1..127, none moved
+                                                   * (put 0: only asked) */
 /* a kit track's step: any of its NDRUM sounds (1..11), a bit each (bit k: sound k + 1) in note[0] (sounds 1-8) and
  * note[1] (9-11); note[2] and note[3] stay 0, so step_empty holds */
 #define KIT_ALL ((1u << NDRUM) - 1u)

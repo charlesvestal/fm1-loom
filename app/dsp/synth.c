@@ -115,7 +115,7 @@ NAMES(ARPSTY_N, 7, "off", "pedal", "thirds", "double", "skip", "swap", "hi pedal
 NAMES(ARPGLD_N, 3, "off", "low", "high");
 NAMES(ARPSTE_N, 3, "mono", "narrow", "wide");
 NAMES(MPAT_N, 4, "up", "down", "updown", "random");
-NAMES(BRAIN_N, NBM, "no", "diatonic", "transp", "harmony", "degree");
+NAMES(BRAIN_N, NBM, "no", "diatonic", "transp", "harmony", "degree", "chord");
 NAMES(BEND_N, 9, "off", "1", "2", "3", "4", "5", "6", "7", "octave");
 NAMES(WTNAME_N, WT_NTABLE + SMP_NWT, "shapes", "nasal", "grit", "vocal", "spiral", "fold", "octaves",
                                      "glass", "chirp",
@@ -135,7 +135,7 @@ NAMES(LACE_N, NLACE, "bar", "marimba", "church", "glass", "plate", "string", "wo
 NAMES(LACEX_N, NLX, "mallet", "noise", "bow");
 NAMES(TT_CHORD_N, TT_NCHORD, "octaves", "fifth", "minor", "min7", "min9", "min11", "major", "maj7",
                              "maj9", "sus4", "6/9", "min6", "10th", "dom7", "7b9", "half-dim",
-                             "in key", "cond");   /* ("cond": the conductor's chord) */
+                             "in key", "cond", "notes");   /* ("cond": the conductor's chord; "notes": the keys held) */
 NAMES(TT_WAVES_N, TT_NWAVES, "saws", "sines", "pulses", "squares", "glass", "harmonic", "saw sine",
                              "pls sine", "sine pls", "pls saw", "saw duo", "mixed");
 NAMES(ACIDW_N, 2, "saw", "square");
@@ -255,6 +255,7 @@ typedef struct {
     float pb_last, pb_base, pb_step;  /* the performance pitch (cents), glided across a stretch's chunks from the
                                        * last stretch's value: bends and the warble smooth in long stretches */
     uint8_t mono_n, mono_note[8], mono_vel[8];
+    uint8_t mono_gen;                 /* another number (never 0) each time a note joins them (tt_held) */
     uint32_t mono_tag[8];
     int8_t mono_voice;
     float last_pitch;                 /* the previous note: poly glide starts here */
@@ -2077,10 +2078,11 @@ static __attribute__((noinline)) void lc_run(voice_t *v, float *xl, float *xr, i
  * to semitones, rotated), each voice detuned on by its place, its wave from the set, its level by the level morph
  * (Chordism's sixteen rows, eased between, by the amount), its place by the width and the pan morph (its sixteen),
  * voice 1 the FM's modulator on the others' phase, the sway a triangle on each voice's shape a quarter cycle on.
- * o[0..3] the voices' phases, o[4] the sway's (turns), o[8..11] the Morph page as it was made from (voice_chunk).
+ * o[0..3] the voices' phases, o[4] the sway's (turns), o[8..11] the Morph page as it was made from (voice_chunk),
+ * o[5..7] and o[12..15] "notes"' (tt_held).
  * ex[0..3] the voices' increments, ex[4] the wave set, ex[5] shape, ex[6] FM, ex[7] the sway's depth, ex[10..13]
  * the Sub page (voice_chunk), ex[14..17] the voices' left gains, ex[18..21] their right */
-static const int8_t TT_CHORD[TT_NCHORD][4] = {
+static const int8_t TT_CHORD[TT_INKEY][4] = {
     {0, 12, 24, 36}, {0, 7, 12, 19}, {0, 3, 7, 12}, {0, 3, 7, 10}, {0, 3, 7, 14}, {0, 3, 7, 17},
     {0, 4, 7, 12},   {0, 4, 7, 11},  {0, 4, 7, 14}, {0, 5, 7, 12}, {0, 4, 9, 14}, {0, 3, 7, 9},
     {0, 4, 7, 16},   {0, 4, 7, 10},  {0, 4, 7, 13}, {0, 3, 6, 10}};
@@ -2101,62 +2103,66 @@ static const uint8_t TT_WAVES[TT_NWAVES][4] = {   /* (the sets Chordism's preset
 /* the conductor as the engine gave it (synth_conductor): read by tt_iv only, written between blocks */
 static uint8_t cd_key;
 static uint16_t cd_mask = 0xFFFu;
-static uint32_t cd_chord;
-void synth_conductor(int key, uint16_t scale_mask, uint32_t chord)
+static uint8_t cd_nt[8], cd_n;
+void synth_conductor(int key, uint16_t scale_mask, const uint8_t *chord, int n)
 {
     cd_key = (uint8_t)(((key % 12) + 12) % 12);
     cd_mask = scale_mask & 0xFFFu ? (uint16_t)(scale_mask & 0xFFFu) : 0xFFFu;
-    cd_chord = chord;
+    for (cd_n = 0; cd_n < n && cd_n < 8; cd_n++)
+        cd_nt[cd_n] = chord[cd_n];
+}
+/* np notes (up to eight, in any order) as four voices, in semitones above the note n, ascending, each once: of more than four
+ * the two lowest and the two highest (a ninth without its fifth); fewer: the lowest again, octaves up. fold: each at its
+ * first place at or above n */
+static void tt_four(const uint8_t *nt, int np, int n, int fold, float *iv)
+{
+    int a[8], m = 0, k, next;
+    for (int last = -128;; a[m++] = last = next) {
+        for (next = 128, k = 0; k < np; k++) {
+            const int x = fold ? (nt[k] - n + 132) % 12 : nt[k] - n;
+            if (x > last && x < next)
+                next = x;
+        }
+        if (next == 128)
+            break;
+    }
+    for (k = 0; k < 4; k++)
+        iv[k] = k < m ? (float)a[m > 4 && k > 1 ? m - 4 + k : k] : iv[k - m] + 12.0f;
 }
 /* a chord's four intervals above the note n (before spread and rotation): its type's; "in key", thirds stacked in the
  * conductor's scale from the note's degree (the note itself if outside the scale, the scale's notes above it); 
  * "conductor", its chord's notes each at its first place at or above the note, ascending (a triad's root again an
- * octave up; no chord yet: in key) */
-static void tt_iv(int ch, int n, int *iv)
+ * octave up; no chord yet: in key); "notes" has the voice's own (tt_held), here: in key */
+static void tt_iv(int ch, int n, float *iv)
 {
     int k;
     if (ch < TT_INKEY) {
         for (k = 0; k < 4; k++)
-            iv[k] = TT_CHORD[ch][k];
+            iv[k] = (float)TT_CHORD[ch][k];
         return;
     }
-    if (ch == TT_COND && cd_chord) {
-        int pc[4], np = 0;
-        for (k = 0; k < 4; k++) {
-            int note = (int)(cd_chord >> (8 * k) & 0xFFu);
-            if (note)
-                pc[np++] = note % 12;
-        }
-        for (k = 0; k < np; k++)                 /* each above the note, the nearest */
-            iv[k] = ((pc[k] - n % 12) % 12 + 12) % 12;
-        for (int a = 0; a < np; a++)             /* (ascending) */
-            for (int b = a + 1; b < np; b++)
-                if (iv[b] < iv[a]) {
-                    int t = iv[a];
-                    iv[a] = iv[b];
-                    iv[b] = t;
-                }
-        for (k = np; k < 4; k++)                 /* (fewer than four: the lowest again, octaves up) */
-            iv[k] = iv[k - np] + 12;
+    if (ch == TT_COND && cd_n) {
+        tt_four(cd_nt, cd_n, n, 1, iv);
         return;
     }
     {   /* in key: the scale's notes above the note, every other one (thirds) */
         int up = 0, found = 0;
-        iv[0] = 0;
+        iv[0] = 0.0f;
         for (int st = 1; found < 3 && st < 48; st++)
             if (cd_mask >> (((n + st - cd_key) % 12 + 12) % 12) & 1u) {
                 if (++up % 2 == 0)
-                    iv[++found] = st;
+                    iv[++found] = (float)st;
             }
         for (k = found + 1; k < 4; k++)
-            iv[k] = iv[k - 1] + 12;
+            iv[k] = iv[k - 1] + 12.0f;
     }
 }
 /* the chord a tartan sound plays (the Engine page's picture): its four voices' intervals (semitones), levels (0..1)
  * and places (0 left .. 1 right), as tt_prep makes them */
 void tartan_voices(const uint8_t *par, float *semis, float *lvl, float *pan)
 {
-    int ch = par[TP_E1] < TT_NCHORD ? par[TP_E1] : TT_NCHORD - 1, rot = par[TP_E3] & 3, base[4];
+    int ch = par[TP_E1] < TT_NCHORD ? par[TP_E1] : TT_NCHORD - 1, rot = par[TP_E3] & 3;
+    float base[4];
     float sp = (float)par[TP_E2] / 64.0f, mi = (float)par[TP_KSYNC] * (15.0f / 127.0f), ma = (float)par[TP_KSWEEP] / 127.0f;
     float pi = (float)par[TP_KCROSS] * (15.0f / 127.0f), w = (float)par[TP_X3] / 127.0f;
     int ml = (int)mi, pl = (int)pi;
@@ -2164,7 +2170,7 @@ void tartan_voices(const uint8_t *par, float *semis, float *lvl, float *pan)
     for (int k = 0; k < 4; k++) {
         float lv = 0.1f * ((float)TT_LEVEL[ml][k] + ((float)TT_LEVEL[ml < 15 ? ml + 1 : 15][k] - (float)TT_LEVEL[ml][k]) * (mi - (float)ml));
         float pn = 0.1f * ((float)TT_PAN[pl][k] + ((float)TT_PAN[pl < 15 ? pl + 1 : 15][k] - (float)TT_PAN[pl][k]) * (pi - (float)pl));
-        semis[k] = (float)(int)((float)base[(k + rot) & 3] * sp);
+        semis[k] = (float)(int)(base[(k + rot) & 3] * sp);
         lvl[k] = TT_WAVES[par[TP_X1] < TT_NWAVES ? par[TP_X1] : 0][k] == TW_OFF ? 0.0f : 1.0f + (lv - 1.0f) * ma;
         pan[k] = fm_clampf(0.5f + ((float)k / 3.0f - 0.5f) * w + pn * 0.5f, 0.0f, 1.0f);
     }
@@ -2177,24 +2183,42 @@ static void tt_prep(voice_t *v)
     float pi = v->o[10] * (15.0f / 127.0f), w = c->ex[12] * (1.0f / 127.0f);
     int ml = (int)mi, pl = (int)pi;
     float mf = mi - (float)ml, pf = pi - (float)pl;
-    int base[4];
+    float base[4], lo = 0.0f;
     ch = ch < 0 ? 0 : ch >= TT_NCHORD ? TT_NCHORD - 1 : ch;
     rot = rot < 0 ? 0 : rot > 3 ? 3 : rot;
     tt_iv(ch, (int)(v->pitch + 0.5f), base);
+    if (ch == TT_NOTES && v->o[5] > 0.0f) {      /* (turned to it as a note sounds: in key) */
+        lo = v->o[12] - v->pitch;                /* (spread from the lowest, whichever key came last) */
+        for (k = 0; k < 4; k++)
+            base[k] = v->o[12 + k] - v->o[12];
+    }
     c->stereo = 1;
     c->ex[4] = fm_minf(c->ex[10], (float)(TT_NWAVES - 1));
     c->ex[5] = c->ex[11] * (1.0f / 127.0f);
     c->ex[6] = c->ex[13] * (1.0f / 127.0f);
     c->ex[7] = v->o[11] * (0.5f / 127.0f);
     for (k = 0; k < 4; k++) {
-        int iv = (int)((float)base[(k + rot) & 3] * sp);   /* (Chordism's: scaled, then whole semitones) */
-        float hz = c->freq * fm_exp2f(((float)iv + (float)k * c->e[3] * 0.5f) * (1.0f / 12.0f));
+        int iv = (int)(base[(k + rot) & 3] * sp);   /* (Chordism's: scaled, then whole semitones) */
+        float hz = c->freq * fm_exp2f(((float)iv + lo + (float)k * c->e[3] * 0.5f) * (1.0f / 12.0f));
         float lv = 0.1f * ((float)TT_LEVEL[ml][k] + ((float)TT_LEVEL[ml < 15 ? ml + 1 : 15][k] - (float)TT_LEVEL[ml][k]) * mf);
         float pn = 0.1f * ((float)TT_PAN[pl][k] + ((float)TT_PAN[pl < 15 ? pl + 1 : 15][k] - (float)TT_PAN[pl][k]) * pf);
         float g = 0.35f * (1.0f + (lv - 1.0f) * ma), p = fm_clampf(0.5f + ((float)k / 3.0f - 0.5f) * w + pn * 0.5f, 0.0f, 1.0f);
         c->ex[k] = fm_minf(hz * INV_SR, 0.45f);
         c->ex[14 + k] = g * fm_sqrtf(1.0f - p);
         c->ex[18 + k] = g * fm_sqrtf(p);
+    }
+}
+/* "notes": one voice plays all the keys held (the track's mono stack; VM_NOTES). They are its chord, o[12..15]: as another
+ * joins (o[5]: the stack's mono_gen then) at once, and ~60 ms after one is let go (o[6]: how many there were, o[7] the chunks
+ * since), if any is still held then: a hand never lifts all at once, and the chord's tail keeps all of it */
+static __attribute__((noinline)) void tt_held(const trk_t *t, voice_t *v)
+{
+    if (v->held && t->mono_n && t->mono_voice == (int)v->vi &&
+        (v->o[5] != (float)t->mono_gen || ((float)t->mono_n != v->o[6] && (v->o[7] += 1.0f) > 0.06f * SY_SR / (float)SY_CHUNK))) {
+        tt_four(t->mono_note, t->mono_n, 0, 0, v->o + 12);
+        v->o[5] = (float)t->mono_gen;
+        v->o[6] = (float)t->mono_n;
+        v->o[7] = 0.0f;
     }
 }
 static const float TT_INV[9] = {0.0f, 1.0f, 0.5f, 1.0f / 3.0f, 0.25f, 0.2f, 1.0f / 6.0f, 1.0f / 7.0f, 0.125f};
@@ -4119,9 +4143,12 @@ static void voice_take(synth_t *s, int vi, int trk, int note, int vel, int glide
 }
 
 /* ---------------------------------------------------------------- notes --- */
-static inline int trk_vmode(const synth_t *s, int trk)   /* the Play page's mode; acid: legato, always (one 303) */
+#define VM_NOTES 4                    /* tartan's "notes", whatever its mode: legato, the keys held its chord (tt_held), but a
+                                       * chord after it on a voice of its own: the last one's tail rings on (TT_VOICES) */
+static __attribute__((noinline)) int trk_vmode(const synth_t *s, int trk)   /* the Play page's mode; acid: legato, always (one 303) */
 {
-    return P(s, trk, TP_ENGINE) == EG_ACID ? VM_LEGATO : P(s, trk, TP_VMODE);
+    const int e = P(s, trk, TP_ENGINE);
+    return e == EG_ACID ? VM_LEGATO : e == EG_TARTAN && P(s, trk, TP_E1) == TT_NOTES ? VM_NOTES : P(s, trk, TP_VMODE);
 }
 /* a regular (not free) wave or drift LFO restarts on every note of its track */
 static void lfo_retrigger(synth_t *s, int trk)
@@ -4178,16 +4205,24 @@ void synth_note_on(synth_t *s, int trk, int note, int vel, int glide_ms, uint32_
         goto take;
     }
     {   /* mono / legato: one voice, a stack of held notes */
-        int i, k = -1;
+        int k = 0;
         voice_t *v = t->mono_voice >= 0 ? &s->v[t->mono_voice] : 0;
-        for (i = 0; i < t->mono_n; i++)
-            if (t->mono_note[i] == note)
-                k = i;
-        if (k < 0 && t->mono_n < 8) {
-            t->mono_note[t->mono_n] = (uint8_t)note;
-            t->mono_vel[t->mono_n] = (uint8_t)vel;
-            t->mono_tag[t->mono_n] = tag;
-            t->mono_n++;
+        while (mode == VM_NOTES && tag >> 16 && t->mono_n && (tag ^ t->mono_tag[t->mono_n - 1]) >> 4)
+            synth_note_off(s, trk, t->mono_tag[t->mono_n - 1]);   /* (a step's chord never joins another step's, long notes
+                                                  * or not: seq.c TAG_STEP, 1 << 16, 16 tags a step) */
+        while (k < t->mono_n && t->mono_tag[k] != tag)
+            k++;
+        if (k < 8) {                             /* (one off ends a tag: struck again it is this note's now) */
+            t->mono_note[k] = (uint8_t)note;
+            t->mono_vel[k] = (uint8_t)vel;
+            t->mono_tag[k] = tag;
+            t->mono_n = (uint8_t)(t->mono_n + (k == t->mono_n));
+            t->mono_gen = (uint8_t)((t->mono_gen + 2) | 1);
+        }
+        if (mode == VM_NOTES) {
+            if (v && !v->held && v->steal_phase == 0)
+                v = 0;
+            mode = VM_LEGATO;
         }
         if (v && v->trk == trk && v_sounding(v) && v->steal_phase == 0) {
             int was_held = v->held, was_rel = v->amp.stage == ENV_RELEASE;
@@ -4289,14 +4324,8 @@ void synth_note_off(synth_t *s, int trk, uint32_t tag)
         }
     if (trk_vmode(s, trk) != VM_POLY && t->mono_voice >= 0) {
         voice_t *v = &s->v[t->mono_voice];
-        if (v->trk != trk)
-            return;
-        if (v->steal_phase == 1 && v->pend_tag == tag) {
-            v->pend_held = 0;
-            return;
-        }
-        if (v->tag != tag)
-            return;
+        if (v->trk != trk || v->tag != tag || !v->held || v->steal_phase == 1)
+            goto poly;                           /* (a key held since the mode was poly: its own voice's) */
         if (t->mono_n > 0) {                     /* back to the note still held */
             int k = t->mono_n - 1;
             v->note = t->mono_note[k];
@@ -4310,6 +4339,7 @@ void synth_note_off(synth_t *s, int trk, uint32_t tag)
         }
         return;
     }
+poly:;
     int rn = -1, rv = 0, ri = 0;                 /* (a multi note let go: its release region, if it has one) */
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &s->v[i];
@@ -4368,7 +4398,13 @@ void synth_trk_notes(const synth_t *s, int trk, uint32_t m[4])   /* (the multi p
     synth_trk_mask(s, trk, m, 0);
 }
 #endif
-void synth_trk_held(const synth_t *s, int trk, uint32_t m[4]) { synth_trk_mask(s, trk, m, 1); }
+void synth_trk_held(const synth_t *s, int trk, uint32_t m[4])
+{
+    const trk_t *t = &s->t[trk];
+    synth_trk_mask(s, trk, m, 1);
+    for (int i = trk_vmode(s, trk) == VM_NOTES ? t->mono_n : 0; i-- > 0;)   /* (one voice, all of its keys) */
+        m[t->mono_note[i] >> 5] |= 1u << (t->mono_note[i] & 31);
+}
 #ifdef PLAT_HOST
 int synth_held_trk(const synth_t *s, int trk)    /* (the simulator's heldT) track trk's voices held: a key or a step
                                                   * down, or waiting to be once a steal ends */
@@ -5079,6 +5115,8 @@ static __attribute__((noinline)) int voice_pages(synth_t *s, voice_t *v, const u
             moved |= mv != v->o[8 + i];
             v->o[8 + i] = mv;
         }
+    if (v->engine == EG_TARTAN)
+        tt_held(&s->t[trk], v);              /* (tt_prep's before four chunks are up) */
     if (v->engine == EG_TULLE) {             /* its Sub page (tl_prep): size, density, pitch, width; its Grain
                                               * page (tl_spawn reads them): shape, reverse */
         for (i = 0; i < 4; i++) {

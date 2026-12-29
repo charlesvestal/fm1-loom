@@ -1,0 +1,206 @@
+# five to eight notes on a step (pattern.h NOTES_WIDE): written by each way in, moved, taken off, undone, saved; one more
+# than fits is said and not written. The keys: 7 C4, 11 E4, 14 G4, 18 B4, 21 D5 (Cmaj9)
+wait 350
+projnew
+wait 100
+master 0
+spin ALGO 1
+expect trk 2
+tap EDIT
+tap SEQ
+expect page Steps
+# SEQ held: the chord played is what the next step tapped takes, all five (it was the first four)
+press SEQ
+key 21 down
+key 7 down
+key 11 down
+key 14 down
+key 18 down
+wait 60
+key 21 up
+key 7 up
+key 11 up
+key 14 up
+key 18 up
+release SEQ
+wait 60
+tapkey w0
+wait 60
+expect noteat 2 1 1 1 60
+expect noteat 2 1 1 2 64
+expect noteat 2 1 1 3 67
+expect noteat 2 1 1 4 71
+expect noteat 2 1 1 5 74
+expect noteat 2 1 1 6 0
+shot steps.png
+# step record: five keys held together, then the cursor moves on
+tap REC
+wait 60
+key 7 down
+key 10 down
+key 14 down
+key 17 down
+key 21 down
+wait 60
+key 7 up
+key 10 up
+key 14 up
+key 17 up
+wait 30
+expect note 2 1 3 0
+key 21 up
+wait 60
+expect noteat 2 1 2 1 60
+expect noteat 2 1 2 2 63
+expect noteat 2 1 2 5 74
+expect noteat 2 1 2 6 0
+tap REC
+wait 60
+# the same from MIDI in
+tap REC
+wait 60
+midi 91 30 64
+midi 91 34 64
+midi 91 37 64
+midi 91 3B 64
+midi 91 3E 64
+wait 30
+midi 81 30 00
+midi 81 34 00
+midi 81 37 00
+midi 81 3B 00
+midi 81 3E 00
+wait 60
+tap REC
+wait 60
+expect noteat 2 1 3 1 48
+expect noteat 2 1 3 5 62
+# chord mode: a sixth, a seventh and an eighth; the ninth is said, and so is one past two octaves
+notes 2 1 5 4 100 60
+key w4 down
+wait 30
+tap SEQ
+wait 30
+key w4 up
+wait 30
+listen
+key 7 down
+key 9 down
+key 11 down
+key 12 down
+key 14 down
+key 16 down
+key 18 down
+wait 30
+expect noteat 2 1 5 7 71
+said 
+key 19 down
+wait 60
+expect noteat 2 1 5 8 72
+shot chordmode8.png
+key 21 down
+wait 60
+said STEP FULL 8 notes in 2 octaves
+expect noteat 2 1 5 8 72
+key 7 up
+key 9 up
+key 11 up
+key 12 up
+key 14 up
+key 16 up
+key 18 up
+key 19 up
+key 21 up
+wait 60
+key 7 down
+key 11 down
+key 14 down
+key 18 down
+key 21 down
+wait 60
+shot chordmode5.png
+key 7 up
+key 11 up
+key 14 up
+key 18 up
+key 21 up
+wait 60
+tap SEQ
+wait 60
+expect noteat 2 1 5 5 74
+expect noteat 2 1 5 6 0
+expect slen 2 5 16
+# KNOB 4 on the held step: the chord moves whole, and stops whole at the end of the range
+key w4 down
+wait 60
+turn K4 3
+wait 60
+expect noteat 2 1 5 1 63
+expect noteat 2 1 5 5 77
+key w4 up
+wait 60
+notes 2 1 6 1 100 110 114 117 121 124
+key w5 down
+wait 60
+turn K4 3
+wait 30
+turn K4 1
+wait 60
+expect noteat 2 1 6 1 113
+expect noteat 2 1 6 5 127
+# SEL on it: a row a note; the second taken off, four are left (undone: five; an edit within a second of the last is
+# one undo with it)
+wait 1100
+tap SEL
+wait 60
+shot remove.png
+spin SELECT 1
+wait 60
+tap SEL
+wait 60
+key w5 up
+wait 60
+expect noteat 2 1 6 1 113
+expect noteat 2 1 6 2 120
+expect noteat 2 1 6 4 127
+expect noteat 2 1 6 5 0
+press HOME
+tap REC
+release HOME
+wait 60
+expect noteat 2 1 6 2 117
+expect noteat 2 1 6 5 127
+# SEQ + OCT: the pattern an octave down, every note (and no page of steps taken for its empty bars)
+expect pagesfree 79
+press SEQ
+tap OCT-
+release SEQ
+wait 60
+expect pagesfree 79
+expect noteat 2 1 6 1 101
+expect noteat 2 1 6 5 115
+expect noteat 2 1 5 5 65
+expect noteat 2 1 1 1 48
+expect noteat 2 1 1 5 62
+# played: all five sound
+pat 3 1 16
+notes 3 1 1 8 100 60 64 67 71 74
+turn ALGO 1
+expect trk 3
+tap PLAY
+wait 100
+expect chordon 60 64 67 71 74
+tap PLAY
+wait 300
+# saved and read back
+tap SAVE
+wait 60
+reboot
+wait 350
+expect noteat 3 1 1 1 60
+expect noteat 3 1 1 5 74
+expect noteat 2 1 1 1 48
+expect noteat 2 1 1 5 62
+expect noteat 2 1 5 1 51
+expect noteat 2 1 5 5 65
+expect noteat 2 1 6 5 115

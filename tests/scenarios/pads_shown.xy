@@ -1,0 +1,772 @@
+# the Chords page in every set, both type sizes and what its lines can say (the layout audit checks each screen: nothing
+# cut, nothing over anything); what the screen reader says; MIDI out
+wait 350
+projnew
+wait 100
+master 0
+turn ALGO 8
+expect trk 9
+tap ARP
+expect page Chords
+large 1
+wait 60
+shot off_large.png
+large 0
+listen
+where
+said Chords are off. Turn KNOB 1 to choose a set
+turn K4 3
+wait 60
+knob 9 e2 0
+large 0
+spin K1 -24
+spin K1 1
+wait 60
+key 0 down
+wait 30
+key 0 up
+wait 30
+spin K1 1
+wait 30
+key 3 down
+wait 30
+key 3 up
+wait 30
+spin K1 1
+wait 30
+key 6 down
+wait 30
+key 6 up
+wait 30
+spin K1 1
+wait 30
+key 1 down
+wait 30
+key 1 up
+wait 30
+spin K1 1
+wait 30
+key 4 down
+wait 30
+key 4 up
+wait 30
+spin K1 1
+wait 30
+key 7 down
+wait 30
+key 7 up
+wait 30
+spin K1 1
+wait 30
+key 2 down
+wait 30
+key 2 up
+wait 30
+spin K1 1
+wait 30
+key 5 down
+wait 30
+key 5 up
+wait 30
+spin K1 1
+wait 30
+key 0 down
+wait 30
+key 0 up
+wait 30
+spin K1 1
+wait 30
+key 3 down
+wait 30
+key 3 up
+wait 30
+spin K1 1
+wait 30
+key 6 down
+wait 30
+key 6 up
+wait 30
+spin K1 1
+wait 30
+key 1 down
+wait 30
+key 1 up
+wait 30
+spin K1 1
+wait 30
+key 4 down
+wait 30
+key 4 up
+wait 30
+spin K1 1
+wait 30
+key 7 down
+wait 30
+key 7 up
+wait 30
+spin K1 1
+wait 30
+key 2 down
+wait 30
+key 2 up
+wait 30
+spin K1 1
+wait 30
+key 5 down
+wait 30
+key 5 up
+wait 30
+spin K1 1
+wait 30
+key 0 down
+wait 30
+key 0 up
+wait 30
+spin K1 1
+wait 30
+key 3 down
+wait 30
+key 3 up
+wait 30
+spin K1 1
+wait 30
+key 6 down
+wait 30
+key 6 up
+wait 30
+spin K1 1
+wait 30
+key 1 down
+wait 30
+key 1 up
+wait 30
+spin K1 1
+wait 30
+key 4 down
+wait 30
+key 4 up
+wait 30
+spin K1 1
+wait 30
+key 7 down
+wait 30
+key 7 up
+wait 30
+spin K1 1
+wait 30
+key 2 down
+wait 30
+key 2 up
+wait 30
+spin K1 1
+wait 30
+key 5 down
+wait 30
+key 5 up
+wait 30
+knob 9 e2 1
+large 1
+spin K1 -24
+spin K1 1
+wait 60
+key 0 down
+wait 30
+key 0 up
+wait 30
+spin K1 1
+wait 30
+key 3 down
+wait 30
+key 3 up
+wait 30
+spin K1 1
+wait 30
+key 6 down
+wait 30
+key 6 up
+wait 30
+spin K1 1
+wait 30
+key 1 down
+wait 30
+key 1 up
+wait 30
+spin K1 1
+wait 30
+key 4 down
+wait 30
+key 4 up
+wait 30
+shot set1_1_4.png
+spin K1 1
+wait 30
+key 7 down
+wait 30
+key 7 up
+wait 30
+spin K1 1
+wait 30
+key 2 down
+wait 30
+key 2 up
+wait 30
+spin K1 1
+wait 30
+key 5 down
+wait 30
+key 5 up
+wait 30
+spin K1 1
+wait 30
+key 0 down
+wait 30
+key 0 up
+wait 30
+spin K1 1
+wait 30
+key 3 down
+wait 30
+key 3 up
+wait 30
+spin K1 1
+wait 30
+key 6 down
+wait 30
+key 6 up
+wait 30
+spin K1 1
+wait 30
+key 1 down
+wait 30
+key 1 up
+wait 30
+shot set1_1_11.png
+spin K1 1
+wait 30
+key 4 down
+wait 30
+key 4 up
+wait 30
+shot set1_1_12.png
+spin K1 1
+wait 30
+key 7 down
+wait 30
+key 7 up
+wait 30
+spin K1 1
+wait 30
+key 2 down
+wait 30
+key 2 up
+wait 30
+shot set1_1_14.png
+spin K1 1
+wait 30
+key 5 down
+wait 30
+key 5 up
+wait 30
+spin K1 1
+wait 30
+key 0 down
+wait 30
+key 0 up
+wait 30
+spin K1 1
+wait 30
+key 3 down
+wait 30
+key 3 up
+wait 30
+shot set1_1_17.png
+spin K1 1
+wait 30
+key 6 down
+wait 30
+key 6 up
+wait 30
+spin K1 1
+wait 30
+key 1 down
+wait 30
+key 1 up
+wait 30
+spin K1 1
+wait 30
+key 4 down
+wait 30
+key 4 up
+wait 30
+spin K1 1
+wait 30
+key 7 down
+wait 30
+key 7 up
+wait 30
+spin K1 1
+wait 30
+key 2 down
+wait 30
+key 2 up
+wait 30
+spin K1 1
+wait 30
+key 5 down
+wait 30
+key 5 up
+wait 30
+knob 9 e2 6
+large 0
+spin K1 -24
+spin K1 1
+wait 60
+key 0 down
+wait 30
+key 0 up
+wait 30
+spin K1 1
+wait 30
+key 3 down
+wait 30
+key 3 up
+wait 30
+spin K1 1
+wait 30
+key 6 down
+wait 30
+key 6 up
+wait 30
+spin K1 1
+wait 30
+key 1 down
+wait 30
+key 1 up
+wait 30
+spin K1 1
+wait 30
+key 4 down
+wait 30
+key 4 up
+wait 30
+shot set6_0_4.png
+spin K1 1
+wait 30
+key 7 down
+wait 30
+key 7 up
+wait 30
+spin K1 1
+wait 30
+key 2 down
+wait 30
+key 2 up
+wait 30
+spin K1 1
+wait 30
+key 5 down
+wait 30
+key 5 up
+wait 30
+spin K1 1
+wait 30
+key 0 down
+wait 30
+key 0 up
+wait 30
+spin K1 1
+wait 30
+key 3 down
+wait 30
+key 3 up
+wait 30
+spin K1 1
+wait 30
+key 6 down
+wait 30
+key 6 up
+wait 30
+spin K1 1
+wait 30
+key 1 down
+wait 30
+key 1 up
+wait 30
+shot set6_0_11.png
+spin K1 1
+wait 30
+key 4 down
+wait 30
+key 4 up
+wait 30
+shot set6_0_12.png
+spin K1 1
+wait 30
+key 7 down
+wait 30
+key 7 up
+wait 30
+spin K1 1
+wait 30
+key 2 down
+wait 30
+key 2 up
+wait 30
+shot set6_0_14.png
+spin K1 1
+wait 30
+key 5 down
+wait 30
+key 5 up
+wait 30
+spin K1 1
+wait 30
+key 0 down
+wait 30
+key 0 up
+wait 30
+spin K1 1
+wait 30
+key 3 down
+wait 30
+key 3 up
+wait 30
+shot set6_0_17.png
+spin K1 1
+wait 30
+key 6 down
+wait 30
+key 6 up
+wait 30
+spin K1 1
+wait 30
+key 1 down
+wait 30
+key 1 up
+wait 30
+spin K1 1
+wait 30
+key 4 down
+wait 30
+key 4 up
+wait 30
+spin K1 1
+wait 30
+key 7 down
+wait 30
+key 7 up
+wait 30
+spin K1 1
+wait 30
+key 2 down
+wait 30
+key 2 up
+wait 30
+spin K1 1
+wait 30
+key 5 down
+wait 30
+key 5 up
+wait 30
+knob 9 e2 6
+large 1
+spin K1 -24
+spin K1 1
+wait 60
+key 0 down
+wait 30
+key 0 up
+wait 30
+spin K1 1
+wait 30
+key 3 down
+wait 30
+key 3 up
+wait 30
+spin K1 1
+wait 30
+key 6 down
+wait 30
+key 6 up
+wait 30
+spin K1 1
+wait 30
+key 1 down
+wait 30
+key 1 up
+wait 30
+spin K1 1
+wait 30
+key 4 down
+wait 30
+key 4 up
+wait 30
+shot set6_1_4.png
+spin K1 1
+wait 30
+key 7 down
+wait 30
+key 7 up
+wait 30
+spin K1 1
+wait 30
+key 2 down
+wait 30
+key 2 up
+wait 30
+spin K1 1
+wait 30
+key 5 down
+wait 30
+key 5 up
+wait 30
+spin K1 1
+wait 30
+key 0 down
+wait 30
+key 0 up
+wait 30
+spin K1 1
+wait 30
+key 3 down
+wait 30
+key 3 up
+wait 30
+spin K1 1
+wait 30
+key 6 down
+wait 30
+key 6 up
+wait 30
+spin K1 1
+wait 30
+key 1 down
+wait 30
+key 1 up
+wait 30
+shot set6_1_11.png
+spin K1 1
+wait 30
+key 4 down
+wait 30
+key 4 up
+wait 30
+shot set6_1_12.png
+spin K1 1
+wait 30
+key 7 down
+wait 30
+key 7 up
+wait 30
+spin K1 1
+wait 30
+key 2 down
+wait 30
+key 2 up
+wait 30
+shot set6_1_14.png
+spin K1 1
+wait 30
+key 5 down
+wait 30
+key 5 up
+wait 30
+spin K1 1
+wait 30
+key 0 down
+wait 30
+key 0 up
+wait 30
+spin K1 1
+wait 30
+key 3 down
+wait 30
+key 3 up
+wait 30
+shot set6_1_17.png
+spin K1 1
+wait 30
+key 6 down
+wait 30
+key 6 up
+wait 30
+spin K1 1
+wait 30
+key 1 down
+wait 30
+key 1 up
+wait 30
+spin K1 1
+wait 30
+key 4 down
+wait 30
+key 4 up
+wait 30
+spin K1 1
+wait 30
+key 7 down
+wait 30
+key 7 up
+wait 30
+spin K1 1
+wait 30
+key 2 down
+wait 30
+key 2 up
+wait 30
+spin K1 1
+wait 30
+key 5 down
+wait 30
+key 5 up
+wait 30
+# the widest: five notes high up, on a track that leads its own; large type too
+knob 9 e2 1
+spin K1 -24
+spin K1 1
+spin K1 11
+tap OCT+
+tap OCT+
+knob 9 e1 3
+wait 60
+key 0 down
+wait 60
+shot wide_large.png
+large 0
+wait 60
+shot wide.png
+key 0 up
+large 1
+wait 60
+shot leads_large.png
+large 0
+tap OCT-
+tap OCT-
+knob 9 e1 0
+knob 9 e2 0
+spin K1 -24
+spin K1 1
+# HEAR on a kit, on a MIDI track: what it was sent
+turn K4 -2
+expect par9.e4 1
+wait 60
+shot kit.png
+large 1
+wait 60
+shot kit_large.png
+large 0
+knob 4 engine midi
+knob 4 vmode 0
+turn K4 3
+expect par9.e4 4
+wait 60
+out
+key 2 down
+wait 60
+expect playline T4 Sent Am A3 C4 E4
+expect_out USB 93 39 64
+expect_out USB 93 3C 64
+expect_out USB 93 40 64
+shot midi.png
+# HEAR turned while it is held: the notes end where they were sent
+turn K4 -1
+wait 60
+key 2 up
+wait 60
+expect_out USB 83 39 00
+expect_out USB 83 3C 00
+expect_out USB 83 40 00
+expect heldnotes 3
+expect heldnotes 4
+expect keysheld 0
+# the screen reader: the chord pressed; asked, its notes and the track's
+listen
+key 2 down
+wait 400
+said chord 3 Am
+where
+said chord 3 Am: A3, C4, E4. T3 held A3, C4, E4
+key 2 up
+wait 200
+turn PRESET 1
+wait 300
+said CHORD SET pop 2
+where
+said chord 3 Am7: A3, C4, E4, G4. T3 held none
+knob 9 e1 2
+turn K4 -3
+wait 200
+where
+said T2 leads the chords. Choose HEAR to listen
+knob 9 e1 0
+# the chord editor and Steps with SEQ held, in large type
+large 1
+turn PRESET 11
+notes 9 1 5 4 100 61 65 68 72 75
+tap SEQ
+wait 60
+shot steps_large.png
+press SEQ
+wait 60
+key 0 down
+wait 60
+shot choose_large.png
+key 0 up
+release SEQ
+wait 60
+key w4 down
+wait 30
+tap SEQ
+wait 30
+key w4 up
+wait 60
+shot editor_large.png
+large 0
+wait 60
+shot editor.png
+tap SEQ
+# a track's own chords with the longest names (the words themselves: pages.c pad_own), in both sizes; one sounding
+track 3
+param 3 vmode 0
+tap ARP
+turn SELECT 1
+expect page Chords
+turn K1 1
+param 13 84 177
+param 13 85 169
+param 13 86 142
+param 13 87 170
+param 13 88 152
+param 13 89 171
+param 13 90 201
+param 13 91 169
+param 13 92 210
+param 13 93 171
+param 13 94 26
+param 13 95 173
+param 13 96 183
+param 13 97 171
+param 13 98 53
+param 13 99 170
+turn K1 24
+wait 60
+tapkey 1
+wait 900
+listen
+where
+wait 60
+said chord 2 F#m7b5/C: C4, E4, F#4, A4
+shot user.png
+large 1
+wait 60
+shot user_large.png
+key 5 down
+wait 60
+shot user_large_down.png
+large 0
+wait 60
+shot user_down.png
+key 5 up
+wait 60
+expect heldnotes 3
+expect keysheld 0

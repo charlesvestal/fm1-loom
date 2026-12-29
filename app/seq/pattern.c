@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* LOOM-8 pattern store: the plain-data helpers of pattern.h (main loop side; the sequencer only reads). */
 #include "pattern.h"
+#include "chords.h"
 
 /* the value a component starts with (the notebook p. 139, 0-based): pulse 4, hold 4, multiply 2, velocity 64,
  * ramps 4 iterations, random 4, portamento 40 %, bend down-up, tonality 4 (fifth up), jump to 13, skips: a
@@ -458,33 +459,146 @@ void cond_ab(int k, int *a, int *b)
 }
 
 /* ----------------------------------------------------------------- steps --- */
+int note_at(const uint8_t *nt, int n, int v)
+{
+    int i = 0;
+    while (i < n && nt[i] != v)
+        i++;
+    return i;
+}
+int note_once(uint8_t *nt, int n, int v)
+{
+    if (note_at(nt, n, v) == n)
+        nt[n++] = (uint8_t)v;
+    return n;
+}
+int note_del(uint8_t *nt, int n, int v)
+{
+    int i = note_at(nt, n, v);
+    if (i < n)
+        for (n--; i < n; i++)
+            nt[i] = nt[i + 1];
+    return n;
+}
+int note_list(const uint32_t *m, uint8_t *nt, int max)
+{
+    int n = 0;
+    for (int i = 0; i < 128; i++)
+        if (m[i >> 5] >> (i & 31) & 1u) {
+            if (n < max)
+                nt[n] = (uint8_t)i;
+            n++;
+        }
+    return n;
+}
+uint32_t notes_pack(const uint8_t *nt, int n)
+{
+    uint32_t w = 0;
+    int i, lo = 127;
+    if (n < 1 || n > SNOTES)
+        return 0;
+    if (n <= SN) {
+        for (i = 0; i < n; i++)
+            w |= (uint32_t)nt[i] << (8 * i);
+        return w & NOTES_WIDE ? 0 : w;
+    }
+    for (i = 0; i < n; i++)
+        if (nt[i] < lo)
+            lo = nt[i];
+    for (i = 0; i < n; i++) {
+        if (!lo || nt[i] > 127 || nt[i] - lo > NOTES_SPAN)
+            return 0;
+        if (nt[i] != lo)
+            w |= 1u << (nt[i] - lo - 1);
+    }
+    return NOTES_WIDE | (uint32_t)lo << 24 | w;
+}
+int notes_unpack(uint32_t w, uint8_t *out)
+{
+    int n = 0;
+    if (w & NOTES_WIDE) {
+        const int lo = (int)(w >> 24 & 127u);
+        if (!lo)                          /* (no such chord) */
+            return 0;
+        out[n++] = (uint8_t)lo;
+        for (uint32_t m = w & 0xFFFFFFu; m && n < SNOTES; m &= m - 1u) {
+            const int note = lo + 1 + __builtin_ctz(m);
+            if (note <= 127)
+                out[n++] = (uint8_t)note;
+        }
+        return n;
+    }
+    for (; w; w >>= 8)
+        if (w & 0xFFu)
+            out[n++] = (uint8_t)w;
+    return n;
+}
+static void step_word_put(step_t *st, uint32_t w)   /* whole: the interrupt never plays half of a packed step */
+{
+    uint32_t f = pat_lock();
+    for (int i = 0; i < SN; i++)
+        st->note[i] = (uint8_t)(w >> (8 * i));
+    pat_unlock(f);
+}
+int step_put(step_t *st, const uint8_t *nt, int n)
+{
+    uint32_t w = notes_pack(nt, n);
+    if (!w && n)
+        return 0;
+    step_word_put(st, w);
+    return 1;
+}
+int step_add_note(step_t *st, int note, int most)
+{
+    uint8_t nt[SNOTES + 1];
+    const uint32_t f = pat_lock();    /* (the interrupt records onto steps too: read and written as one) */
+    int was = step_notes(st, nt), n = note_once(nt, was, note), r = 0;
+    if (n > was) {
+        r = n <= most && step_put(st, nt, n) ? 1 : -1;
+    }
+    pat_unlock(f);
+    return r;
+}
+int step_shift(step_t *st, int d, int put)
+{
+    uint8_t nt[SNOTES];
+    const uint32_t f = pat_lock();
+    int n = step_notes(st, nt), i = 0;
+    while (i < n && nt[i] + d >= 1 && nt[i] + d <= 127)
+        nt[i] = (uint8_t)(nt[i] + d), i++;
+    if (put && n && i == n)
+        step_put(st, nt, n);
+    pat_unlock(f);
+    return i == n;
+}
+
+/* (notes that don't fit together, five or more past two octaves: the ones that do, in the order given) */
 void step_set_notes(step_t *st, const uint8_t *notes, int n, int vel)
 {
-    int i;
-    for (i = 0; i < SN; i++)
-        st->note[i] = i < n ? notes[i] : 0;
+    step_t to = STEP_NONE;
+    for (int i = 0; i < n; i++)
+        if (notes[i])
+            step_add_note(&to, notes[i], SNOTES);
+    step_word_put(st, step_word(&to));
     st->vel = (uint8_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel);
 }
 
 void step_toggle_note(step_t *st, int note)
 {
-    int i;
+    uint8_t nt[SNOTES];
+    uint32_t f;
+    int n;
     if (note <= 0 || note > 127)
         return;
-    for (i = 0; i < SN; i++)
-        if (st->note[i] == note) {    /* there: remove it, close the gap */
-            for (; i < SN - 1; i++)
-                st->note[i] = st->note[i + 1];
-            st->note[SN - 1] = 0;
-            return;
-        }
-    for (i = 0; i < SN; i++)
-        if (!st->note[i]) {
-            st->note[i] = (uint8_t)note;
-            if (!st->vel)
-                st->vel = 100;
-            return;
-        }
+    f = pat_lock();
+    if (step_add_note(st, note, SNOTES)) {
+        if (!st->vel)
+            st->vel = 100;
+    } else {                          /* there: remove it, close the gap */
+        n = note_del(nt, step_notes(st, nt), note);
+        step_put(st, nt, n);
+    }
+    pat_unlock(f);
 }
 
 int step_empty(const step_t *st)
@@ -569,10 +683,10 @@ static int notes_cross(const step_t *from, int fk, int tk, step_t *out)
         return n > 0;
     }
     {                                            /* notes to sounds */
+        uint8_t nt[SNOTES];
         uint32_t m = 0;
-        for (int j = 0; j < SN; j++)
-            if (from->note[j])
-                m |= 1u << (from->note[j] % NDRUM);
+        for (int j = step_notes(from, nt); j-- > 0; )
+            m |= 1u << (nt[j] % NDRUM);
         kit_set(out, m);
         return m != 0;
     }
@@ -622,4 +736,36 @@ void pattern_woven(patterns_t *P, tpat_t *out, const tpat_t *a, int ak, const tp
         else if (pat_has(out, i))
             zero(pat_stw(P, out, i), sizeof(step_t));
     }
+}
+
+/* ------------------------------------------------------------ chords.h --- */
+static const uint16_t CH_MASK[CQ_N - 1] = {
+    0x091, 0x089, 0x491, 0x891, 0x489, 0x049, 0x111, 0x085, 0x0A1, 0x249,
+    0x449, 0x291, 0x289, 0x095, 0x08D, 0x4A1, 0x889, 0x081, 0x495, 0x48D, 0x895, 0x4A9};
+int chord_find(const uint8_t *notes, int n, int *root)
+{
+    uint32_t pcs = 0;
+    int i, v, q, last = -1;
+    if (n < 2)
+        return 0;
+    for (i = 0; i < n; i++)
+        pcs |= 0x1001u << notes[i] % 12;             /* (twice, an octave apart: any root's twelve in one shift) */
+    for (;; last = v) {
+        v = 256;
+        for (i = 0; i < n; i++)                      /* the next note up */
+            if (notes[i] > last && notes[i] < v)
+                v = notes[i];
+        if (v == 256)
+            return 0;
+        *root = v % 12;
+        for (q = 1; q < CQ_N; q++)
+            if ((pcs >> *root & 0xFFFu) == CH_MASK[q - 1])
+                return q;
+    }
+}
+uint32_t chord_of(int q, int root)
+{
+    const uint32_t ninth = 1u << CQ_ADD9 | 1u << CQ_MADD9 | 1u << CQ_9 | 1u << CQ_M9 | 1u << CQ_MAJ9;
+    const uint32_t up = q == CQ_M11 ? 1u << 5 : (ninth >> q & 1u) << 2;   /* (what goes up an octave) */
+    return NOTES_WIDE | (uint32_t)root << 24 | (CH_MASK[q - 1] ^ up ^ up << 12) >> 1;
 }

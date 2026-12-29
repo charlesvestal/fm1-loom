@@ -1,0 +1,223 @@
+# The chord keys' lights: the glow until a chord sounds; then the key held stays lit and every other key that plays shows the
+# notes as the track plays them, the arp's one after another. pop 1 in C on the lowest F: Am, key 2, is A3 C4 E4: keys 4, 7, 11
+wait 350
+projnew
+wait 100
+master 0
+track 3
+tap ARP
+turn SELECT 1
+expect page Chords
+turn K1 1
+wait 60
+expect ledkey 0 1
+expect ledkey 2 1
+expect ledkey 7 1
+expect ledkey 11 0
+# those that go well after the one pressed last (C: F, G and Am) glow brighter, as they are swapped on the page
+expect midkey 0 0
+expect midkey 1 1
+expect midkey 2 1
+expect midkey 3 1
+expect midkey 4 0
+expect midkey 7 0
+key 2 down
+wait 60
+expect midkey 1 0
+expect midkey 3 0
+expect heldnotes 3 57 60 64
+expect ledkey 2 2
+expect ledkey 4 2
+expect ledkey 7 2
+expect ledkey 11 2
+expect ledkey 0 0
+expect ledkey 1 0
+expect ledkey 3 0
+expect ledkey 5 0
+expect ledkey 6 0
+expect ledkey 8 0
+# a note of its own with it: lit as it sounds
+key 9 down
+wait 60
+expect ledkey 9 2
+expect ledkey 4 2
+key 9 up
+wait 60
+expect ledkey 9 0
+# another chord takes over, the first key still down: that key is lit for its notes alone (F, key 3: F3 A3 C4)
+key 3 down
+wait 60
+expect heldnotes 3 53 57 60
+expect ledkey 3 2
+expect ledkey 0 2
+expect ledkey 4 2
+expect ledkey 7 2
+expect ledkey 2 0
+expect ledkey 11 0
+key 3 up
+key 2 up
+wait 60
+expect heldnotes 3
+expect ledkey 0 1
+expect ledkey 2 1
+expect ledkey 3 1
+expect ledkey 7 1
+expect ledkey 11 0
+# from the other pages the same: EDIT; Mix, whose black keys are the tracks' mutes and stay so
+tap EDIT
+wait 60
+# (on every page: after F, the one pressed last: C, G and Dm)
+expect midkey 0 1
+expect midkey 1 1
+expect midkey 4 1
+expect midkey 2 0
+expect midkey 5 0
+key 2 down
+wait 60
+expect ledkey 2 2
+expect ledkey 4 2
+expect ledkey 11 2
+expect ledkey 0 0
+key 2 up
+wait 60
+expect ledkey 0 1
+expect ledkey 11 0
+tap GLO
+expect page Mix
+wait 60
+expect ledkey 1 1
+key 2 down
+wait 60
+expect ledkey 2 2
+expect ledkey 4 2
+expect ledkey 0 0
+expect ledkey 1 1
+key 2 up
+wait 60
+# FX 1 picked: the keys play the instrument picked last, and show it
+track 11
+wait 60
+expect ledkey 2 1
+key 2 down
+wait 60
+expect heldnotes 3 57 60 64
+expect ledkey 2 2
+expect ledkey 4 2
+expect ledkey 11 2
+expect ledkey 0 0
+key 2 up
+wait 60
+expect ledkey 0 1
+track 3
+# Steps: the steps, but with SEQ held the keys are a keyboard
+tap SEQ
+expect page Steps
+wait 60
+expect ledkey 4 0
+press SEQ
+wait 60
+expect ledkey 0 1
+key 2 down
+wait 60
+expect ledkey 2 2
+expect ledkey 4 2
+expect ledkey 11 2
+expect ledkey 0 0
+key 2 up
+wait 60
+expect ledkey 0 1
+expect ledkey 11 0
+release SEQ
+wait 60
+# the arp: one note at a time, the key held lit all along
+tap ARP
+turn SELECT -1
+expect page Players
+turn K1 1
+wait 60
+key 2 down
+wait 30
+expect heldnotes 3 57
+expect ledkey 2 2
+expect ledkey 0 0
+expect ledkey 4 2
+expect ledkey 7 0
+expect ledkey 11 0
+wait 60
+expect heldnotes 3
+expect ledkey 2 2
+expect ledkey 0 0
+expect ledkey 4 0
+expect ledkey 7 0
+expect ledkey 11 0
+wait 65
+expect heldnotes 3 60
+expect ledkey 2 2
+expect ledkey 0 0
+expect ledkey 4 0
+expect ledkey 7 2
+expect ledkey 11 0
+wait 125
+expect heldnotes 3 64
+expect ledkey 2 2
+expect ledkey 0 0
+expect ledkey 4 0
+expect ledkey 7 0
+expect ledkey 11 2
+key 2 up
+wait 300
+expect heldnotes 3
+expect ledkey 2 1
+expect ledkey 4 1
+expect ledkey 11 0
+expect keysheld 0
+# the arp latched (HOLD): the chord goes on when its key is let go, and so do its lights; a note of its own ends it
+param 3 p4 1
+wait 60
+key 2 down
+wait 60
+key 2 up
+wait 1000
+expect arp3 3
+expect ledkey 2 2
+expect ledkey 0 0
+expect ledkey 1 0
+key 12 down
+wait 60
+expect ledkey 0 1
+expect ledkey 2 1
+key 12 up
+wait 60
+expect ledkey 0 1
+param 3 p4 0
+wait 300
+expect ledkey 0 1
+expect keysheld 0
+# COND with HEAR off: nobody hears its chords, so the others keep their glow; HEAR's track shows them
+track 9
+tap ARP
+expect page Chords
+turn K1 1
+wait 60
+key 2 down
+wait 60
+expect ledkey 2 2
+expect ledkey 0 1
+expect ledkey 4 1
+key 2 up
+param 3 player 0
+turn K4 3
+wait 60
+expect par9.e4 3
+key 2 down
+wait 60
+expect heldnotes 3 57 60 64
+expect ledkey 2 2
+expect ledkey 0 0
+expect ledkey 4 2
+expect ledkey 11 2
+key 2 up
+wait 60
+expect ledkey 0 1
+expect keysheld 0
+expect tkmiss 0

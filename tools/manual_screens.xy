@@ -161,7 +161,7 @@ track 2
 tap SEQ
 turn K1 1
 tap ARP
-turn SELECT 1
+turn SELECT 2
 expect page Weave
 tapkey b2
 tapkey w1

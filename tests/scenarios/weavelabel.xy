@@ -16,7 +16,7 @@ unsaid woven
 forget
 tap ARP
 wait 100
-turn SELECT 1
+turn SELECT 2
 wait 100
 expect page Weave
 # a white key with no weave set: T2 with its own pattern
@@ -38,7 +38,7 @@ wait 400
 forget
 tap ARP
 wait 100
-turn SELECT 1
+turn SELECT 2
 wait 100
 expect page Weave
 turn K4 1
@@ -55,7 +55,7 @@ unsaid woven T2
 forget
 tap ARP
 wait 100
-turn SELECT 1
+turn SELECT 2
 wait 100
 expect page Weave
 turn K4 -1
@@ -69,7 +69,7 @@ said woven T2 P5
 forget
 tap ARP
 wait 100
-turn SELECT 1
+turn SELECT 2
 wait 100
 expect page Weave
 tapkey b1

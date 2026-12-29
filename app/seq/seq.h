@@ -156,8 +156,8 @@ typedef struct {                      /* one track's runtime (interrupt only; sc
     uint8_t fill_on, fill_i, fill_kind, nfill;
     uint8_t wv_on;
     /* arrays and nested structs last */
-    uint8_t last_note[SN];
-    uint8_t skip_note[SN];
+    uint8_t last_note[SNOTES];
+    uint8_t skip_note[SNOTES];
     uint8_t act[NSC];
     uint8_t fill_notes[16];
     step_t wv_st;
@@ -195,12 +195,13 @@ typedef struct {                      /* a player (per track; scalars first for 
     uint8_t type_seen, latch_seen, quiet, pedal;
     volatile uint8_t arp_chords, arp_steps;
     uint8_t arp_st, nsq, nsroll, sroll_i, sroll_vel, sent_ch;
+    uint8_t arp_as_is;                /* arp: the keys held came as a chord (KEY_CHORD): KEYS chords adds nothing */
     uint32_t arp_i, arp_to_next, arp_to_off, roll_to_next;
     uint32_t sq_to_off, sroll_to_next, sroll_left, sroll_tag;
     /* arrays last */
     uint8_t held[16];
     uint8_t sounding[16];
-    uint8_t chord[SN * 2], roll[SN * 2], sroll[SN * 2], sq[SN];
+    uint8_t chord[SNOTES], roll[SNOTES], sroll[SNOTES], sq[SNOTES];
     uint32_t phys[4], sent[4];
 } player_t;
 
@@ -245,6 +246,8 @@ typedef struct {                      /* sequencer state: scalars first so every
     uint8_t ext_len0, ext_trk, ext_pat, ext_ok, ext_noted;
     uint8_t pll, pll_n, pll_i, pll_on, pll_go, pll_tk;
     uint8_t wv_ppat;
+    uint8_t brain_on;                 /* (interrupt) the brain_link the conductor's keys went to: their release's too */
+    uint8_t key_how;                  /* (interrupt) the key being played: KEY_CHORD, KEY_MORE */
     uint16_t ext_n, mod_epoch;
     volatile int16_t req_at;
     const uint8_t *mst;
@@ -321,7 +324,10 @@ uint32_t seq_step_q8(const seq_t *s, int trk);     /* a step of track trk in sam
 int seq_bar_step(const seq_t *s);                   /* the sixteenth of the bar, from 0 (UI, metronome) */
 uint32_t seq_bar_six(const patterns_t *P);          /* the time signature's bar in sixteenths */
 
-/* the keys (main loop): through the track's player and the brain, to the engine; tag = the key */
+/* the keys (main loop): through the track's player and the brain, to the engine; tag = the key. A chord pressed as one
+ * (a pad) comes note by note, ON with KEY_CHORD and, until its last, KEY_MORE: strum plays it once, the arp's KEYS
+ * chords takes it as it is, and the conductor's chord is set once, by all of it */
+enum { KEY_ON = 1, KEY_CHORD = 2, KEY_MORE = 4 };
 void seq_key(seq_t *s, int trk, int note, int on, int vel);
 /* a key that came in over MIDI: played and recorded as seq_key's, but nothing of it goes back out (its notes, and
  * what a player makes of it: a DAW monitoring the FM-1 would loop) */

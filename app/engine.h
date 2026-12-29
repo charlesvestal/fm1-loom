@@ -70,6 +70,7 @@ int engine_key_heard(int note);                          /* the note that key's 
 void engine_keys_off(int trk);
 void engine_punch(int fx, int on, int target_trk);
 void engine_brain_key(int note, int on);
+void engine_chord(int trk, const uint8_t *nt, int n, int on);   /* a chord pressed as one (a pad), on an instrument or COND */
 void engine_master(int p, int val);
 int engine_fx_room(int slot);                            /* the send's memory holds its effect (fx.h fx_room) */
 int engine_master_room(void);                            /* the master's slot's memory holds its effect (fx.h) */
