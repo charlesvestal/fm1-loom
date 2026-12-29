@@ -5711,7 +5711,11 @@ static int begin_main(uint32_t h)
     strip_begin(MAIN_H, main_r0, K_BG);
     return 1;
 }
-static void main_blit(void) { cv_blit(0, (uint32_t)(MAIN_Y + main_r0)); }
+static void main_blit(void)
+{
+    /* Main strips are full width or cropped from the left on the drum Grid. */
+    cv_blit(240u - cv_w, (uint32_t)(MAIN_Y + main_r0));
+}
 static uint32_t hash_pat(uint32_t h, const tpat_t *p)
 {
     const uint32_t *w = (const uint32_t *)(const void *)p;
@@ -9820,8 +9824,15 @@ static __attribute__((noinline)) void draw_mod(void)
     }
 }
 static void draw_main(int trk);
+static uint8_t grid_labels_valid;
 static void draw_page(void)
 {
+    if (ui.page != P_GRID || ui.card || lst.open
+#if LOOM_CARD
+        || cfb.on
+#endif
+    )
+        grid_labels_valid = 0;
     if (ui.card) {
         draw_card();
         return;
@@ -9878,7 +9889,8 @@ static __attribute__((noinline)) void draw_euclid(int trk)
              HRC(cs, LARGE ? 2 : 3, eu_hit(k, n, r, i) ? CK_TEXT : CK_PANEL));
 }
 enum { GRID_DRUM_CW = 12, GRID_NOTE_CW = 13, GRID_Y = 21, GRID_COLS = 16, GRID_DRUM_ROW_H = 12,
-       GRID_GROUP = 4, GRID_KEY_X = 2, GRID_KEY_W = 25, GRID_BLACK_W = 13 };
+       GRID_GROUP = 4, GRID_KEY_X = 2, GRID_KEY_W = 25, GRID_BLACK_W = 13,
+       GRID_DRUM_LEFT = 240 - GRID_COLS * GRID_DRUM_CW - (GRID_COLS / GRID_GROUP - 1) };
 
 static int grid_column_x(int left, int width, int col)
 {
@@ -10133,33 +10145,35 @@ static __attribute__((noinline)) void grid_cut_rect(int x, int y, int w, int h,
 }
 
 static __attribute__((noinline)) void grid_paint(const grid_frame_t *f, int trk, int drum, int first,
-                                                int low, int len, int play, int loop)
+                                                int low, int len, int play, int loop, int crop_x)
 {
     const int rows = drum ? NDRUM : GRID_PITCHES;
     const int white = LARGE ? 5 : 6, dark = LARGE ? 4 : 5;
     const int key_low = key_note(0), key_high = key_note(NKEYS - 1);
     const int cw = drum ? GRID_DRUM_CW : GRID_NOTE_CW;
     const uint16_t live_tail = col_mix(K_NOW_M, K_NOW, 8);
-    const int left = 240 - GRID_COLS * cw - (GRID_COLS / GRID_GROUP - 1);
+    const int left = 240 - GRID_COLS * cw - (GRID_COLS / GRID_GROUP - 1) - crop_x;
     const int end_y = GRID_Y + (drum ? NDRUM * GRID_DRUM_ROW_H : 2 * (7 * white + 5 * dark) + (BLACK_KEY(low) ? dark : white));
-    if (!main_r0) {
-        if (drum)
-            ui_t(1, 0, f->name, FSPEC(FT_LXS, AL_L, CK_TEXT));
-        else
-            seq_caption(f->name, f->summary, 1);
-        seq_bars(len, play >= 0 ? play / GRID_COLS : -1, loop, trk);
-    }
-    for (int i = 0; i < GRID_COLS; i++) {
-        const int x = grid_column_x(left, cw, i);
-        if (!drum && (f->above >> i & 1u))
-            grid_chevron(x + 1, GRID_Y - 4, 1, K_TEXT);
-        if (!drum && (f->below >> i & 1u))
-            grid_chevron(x + 1, end_y + 1, 0, K_TEXT);
-        const int locked = f->locks >> i & 1u, modified = f->step_modifiers >> i & 1u;
-        if (modified)
-            ui_r(x + (locked ? 1 : 4), GRID_Y - 4, 4, HRC(4, 2, CK_TEXT));
-        if (locked)
-            ui_r(x + (drum ? modified ? 6 : 4 : 7), GRID_Y - 4, 4, HRC(4, 2, CK_REC));
+    if (!crop_x) {
+        if (!main_r0) {
+            if (drum)
+                ui_t(1, 0, f->name, FSPEC(FT_LXS, AL_L, CK_TEXT));
+            else
+                seq_caption(f->name, f->summary, 1);
+            seq_bars(len, play >= 0 ? play / GRID_COLS : -1, loop, trk);
+        }
+        for (int i = 0; i < GRID_COLS; i++) {
+            const int x = grid_column_x(left, cw, i);
+            if (!drum && (f->above >> i & 1u))
+                grid_chevron(x + 1, GRID_Y - 4, 1, K_TEXT);
+            if (!drum && (f->below >> i & 1u))
+                grid_chevron(x + 1, end_y + 1, 0, K_TEXT);
+            const int locked = f->locks >> i & 1u, modified = f->step_modifiers >> i & 1u;
+            if (modified)
+                ui_r(x + (locked ? 1 : 4), GRID_Y - 4, 4, HRC(4, 2, CK_TEXT));
+            if (locked)
+                ui_r(x + (drum ? modified ? 6 : 4 : 7), GRID_Y - 4, 4, HRC(4, 2, CK_REC));
+        }
     }
     int y = GRID_Y;
     for (int row = 0; row < rows; row++) {
@@ -10170,7 +10184,7 @@ static __attribute__((noinline)) void grid_paint(const grid_frame_t *f, int trk,
         const int selected = f->selected_rows >> pitch & 1u, dim = !drum && (f->dim_rows >> pitch & 1u);
         const uint32_t row_ink = selected ? (f->freeplay ? CK_NOW_T : CK_TINT) :
             dim ? CK_TINT : drum || black ? CK_PANEL : CK_PANEL2;
-        if (drum) {
+        if (drum && !crop_x) {
             if (selected)
                 cv_rect(0, y, left - 2, cell_h, K_TINT);
             /* On 12-pixel drum rows, the native font's baseline is at y + 9. */
@@ -10179,7 +10193,7 @@ static __attribute__((noinline)) void grid_paint(const grid_frame_t *f, int trk,
             if (ly + LFONT_XS.h > main_r0 && ly < main_r0 + CV_ROWS)
 #endif
                 cv_text(4, ly, &LFONT_XS, nm_at(DL_SOUND_NAME, pitch), selected ? K_SEL : K_TEXT);
-        } else {
+        } else if (!drum) {
             const uint16_t ink = selected ? K_NOW : dim ? K_NOW_M : black ? K_PANEL :
                 note >= key_low && note <= key_high ? K_DIM : K_FAINT;
             if (black) {
@@ -10263,8 +10277,15 @@ static void draw_grid(int trk)
     const int drum = is_drum(trk), first = step_shown(0), low = drum ? 0 : grid_low_note(trk);
     const int len = tp_len(tpat(trk)), play = playing() ? eng_step[trk] : -1, loop = bar_loop(trk);
     static grid_frame_t f;
+#ifndef GFX_AUDIT
+    static uint32_t last_hash;
+#endif
+    static uint8_t keep_labels;
     uint32_t h = 0;
     if (!main_r0) {
+#ifndef GFX_AUDIT
+        const uint32_t selected = f.selected_rows;
+#endif
         memset(&f, 0, sizeof f);
         steps_head(trk, f.name, f.summary);
         if (drum)
@@ -10280,9 +10301,27 @@ static void draw_grid(int trk)
         h = hash_u(h, (uint32_t)(play + 1) | (uint32_t)(loop + 1) << 9 | (uint32_t)len << 14);
         h = hash_u(h, ui.held | (uint32_t)(uint8_t)ui.oct << 16);
         h = hash_bytes(h, (const uint8_t *)&f, (int)sizeof f);
+        keep_labels = 0;
+#ifndef GFX_AUDIT
+        keep_labels = drum && grid_labels_valid && ui.sig[1] &&
+                      ui.sig[1] == last_hash && f.selected_rows == selected;
+#endif
     }
-    if (begin_main(h))
-        grid_paint(&f, trk, drum, first, low, len, play, loop);
+    if (main_r0 && keep_labels) {
+        /* The first strip refreshes the top. The LCD keeps the names below it. */
+        const int rows = clampi(MAIN_H - main_r0, 0, CV_ROWS);
+        cv_begin(240 - GRID_DRUM_LEFT, (uint32_t)rows, K_BG);
+        cv_oy = -main_r0;
+        grid_paint(&f, trk, drum, first, low, len, play, loop, GRID_DRUM_LEFT);
+    } else if (begin_main(h)) {
+        grid_paint(&f, trk, drum, first, low, len, play, loop, 0);
+        if (!main_r0) {
+#ifndef GFX_AUDIT
+            last_hash = h;
+#endif
+            grid_labels_valid = (uint8_t)drum;
+        }
+    }
 }
 
 static void draw_main(int trk)
