@@ -951,19 +951,20 @@ static int plp_index(int p)
 {
     return p >= TP_PLAYER && p <= TP_P4 ? p - TP_PLAYER : p >= TP_AP1 && p <= TP_AP4 ? 5 + p - TP_AP1 : p == TP_RUP ? 9 : -1;
 }
-/* a player setting of track t: a lock's or a MOD lane's when one sets it (pl_lock), else its knob's */
+/* a Player setting: a lock or MOD lane, else the track's knob or the active Player's default */
 static int s_pp(const seq_t *s, int t, int p)
 {
     const int i = plp_index(p);
-    return t >= 0 && t < NTRK && i >= 0 && s->pl_lock[t][i] != LOCK_NONE ? s->pl_lock[t][i] : s->par[t][p];
+    if (t >= 0 && t < NTRK && i >= 0) {
+        const uint8_t *lock = s->pl_lock[t];
+        if (lock[i] != LOCK_NONE)
+            return lock[i];
+        if (i && lock[0] != LOCK_NONE)
+            return tp_player_base(s->par[t], p, lock[0]);
+    }
+    return s->par[t][p];
 }
 static int s_player(const seq_t *s, int t) { return s_pp(s, t, TP_PLAYER); }
-/* TP_RUP for player ty (random's octaves up, the arp's hits): a lock's, or the knob's when the track's own player is ty
- * (a step locked to the other one: 0) */
-static int s_rup(const seq_t *s, int t, int ty)
-{
-    return s->pl_lock[t][9] != LOCK_NONE || s->par[t][TP_PLAYER] == ty ? s_pp(s, t, TP_RUP) : 0;
-}
 /* a track whose player is PL_RAND (its steps generate notes; seq.c rand_notes) */
 static int rand_track(const seq_t *s, int t) { return t >= 0 && t < NTRK && !is_drum(s, t) && s_player(s, t) % NPL == PL_RAND; }
 /* streams of a step's draws: independent numbers from the same seed and step */
@@ -1085,7 +1086,7 @@ static void rand_notes(seq_t *s, int t, const step_t *st, int p, int ratchet, in
         if (pc < 0)
             pc = src % 12;
         lo = rand_oct_lo(s_pp(s, t, TP_P4));
-        oct = (int)(st_rand(tr->st_seed_pit, tr->st_step, ST_OCT) % (uint32_t)(lo + rand_oct_hi(s_rup(s, t, PL_RAND)) + 1)) - lo;
+        oct = (int)(st_rand(tr->st_seed_pit, tr->st_step, ST_OCT) % (uint32_t)(lo + rand_oct_hi(s_pp(s, t, TP_RUP)) + 1)) - lo;
         note = clamp_note((src / 12 + oct) * 12 + pc);   /* the slot's note sets the register (C4 for an implicit one) */
         note = step_note(s, t, note, tv);     /* the step's options, as a written note's */
         if (vel < 1)
@@ -1773,6 +1774,8 @@ static int mod_now(const seq_t *s, int i)
         return u;
     if (trk == MODT_MST)
         return s->mst && param < 32 ? s->mst[param] : 64;
+    if (trk < NTRK && tp_is_player_control(param))
+        return s_pp(s, trk, param);
     return trk < NALLTRK && param < NTP ? s->par[trk][param] : 0;
 }
 int seq_mod_value(const seq_t *s, int trk, int param)
@@ -3299,7 +3302,7 @@ static int arp_style_pos(int style, uint32_t j, int cyc)
 static int arp_hit(seq_t *s, int t)
 {
     player_t *pl = &s->player[t];
-    const int hits = s_rup(s, t, PL_ARP), n = pl->arp_steps ? pl->arp_steps : ARP_STEPS, i = pl->arp_st % n;
+    const int hits = s_pp(s, t, TP_RUP), n = pl->arp_steps ? pl->arp_steps : ARP_STEPS, i = pl->arp_st % n;
     pl->arp_st = (uint8_t)((i + 1) % n);
     return !hits || eu_hit(hits, n, 0, i);
 }

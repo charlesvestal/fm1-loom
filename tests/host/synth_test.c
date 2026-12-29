@@ -3250,6 +3250,15 @@ int main(void)
     }
     tp_text(TP_LSPEED, 127, 0, num, unit);
     check("LFO speed 127 shows 30.0 Hz", !strcmp(num, "30.0") && !strcmp(unit, "Hz"));
+    {
+        int same = 1;
+        for (int player = 0; player < NPL; player++) {
+            for (int p = TP_P1; p <= TP_AP4; p++)
+                same &= tp_player_default(p, player) == tp_player_info(p, player)->def;
+            same &= tp_player_default(TP_RUP, player) == tp_player_info(TP_RUP, player)->def;
+        }
+        check("step-only Players use the same defaults as track Players", same);
+    }
     tp_text(TP_A, 0, 0, num, unit);
     check("attack 0 shows 1 ms", !strcmp(num, "1") && !strcmp(unit, "ms"));
     tp_text(TP_LDEST, LD_FILTER, 0, num, unit);

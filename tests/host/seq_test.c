@@ -1821,6 +1821,32 @@ static void t_arp(void)
     seq_key(&S, 0, 60, 1, 100);
     run(2 * L16);
     CHECK(on_n(0) && near(on_n(0)->t, L16, 2));
+    /* A different Player starts from its defaults. The same Player inherits its knobs. */
+    static const struct { int player, rate_lock, gate_lock, period, gate; } step_arp[] = {
+        {PL_OFF,   LOCK_NONE, LOCK_NONE, 1, ARP_GATE_DEF},
+        {PL_STRUM, LOCK_NONE, LOCK_NONE, 1, ARP_GATE_DEF},
+        {PL_ARP,   LOCK_NONE, LOCK_NONE, 2, 51},
+        {PL_OFF,   4,         0,         2, ARP_GATE_LO},
+        {PL_OFF,   4,         95,        2, 95},
+    };
+    for (size_t i = 0; i < sizeof step_arp / sizeof step_arp[0]; i++) {
+        reset();
+        par[0][TP_PLAYER] = (uint8_t)step_arp[i].player;
+        par[0][TP_P1] = 4;
+        par[0][TP_AP1] = 51;
+        note(0, 0, 60, 100);
+        st(0, 0)->len = (uint8_t)step_len_code(16);
+        P.lane[lane_alloc(P.lane, 0, 0, TP_PLAYER, 0)].val[0] = PL_ARP;
+        if (step_arp[i].rate_lock != LOCK_NONE)
+            P.lane[lane_alloc(P.lane, 0, 0, TP_P1, 0)].val[0] = (uint8_t)step_arp[i].rate_lock;
+        if (step_arp[i].gate_lock != LOCK_NONE)
+            P.lane[lane_alloc(P.lane, 0, 0, TP_AP1, 0)].val[0] = (uint8_t)step_arp[i].gate_lock;
+        start();
+        run(3 * L16);
+        const uint32_t period = (uint32_t)step_arp[i].period * L16;
+        CHECK(on_n(0) && on_n(1) && near(on_n(1)->t - on_n(0)->t, period, 3));
+        CHECK(off_of(on_n(0)) && near(off_of(on_n(0))->t - on_n(0)->t, period * step_arp[i].gate / 127, 3));
+    }
     printf("ok %s\n", cur);
 }
 
@@ -5334,6 +5360,18 @@ static void t_mod_over_lock(void)
     mrun(8 * L16);
     CHECK(lock_val(0, TP_CUT, 16 * L16) == 10);
     CHECK(P.lane[l].val[3] == 10);                         /* (the pattern's lane is as it was) */
+
+    reset();
+    note(0, 0, 60, 100);
+    st(0, 0)->len = (uint8_t)step_len_code(8);
+    P.lane[lane_alloc(P.lane, 0, 0, TP_PLAYER, 0)].val[0] = PL_ARP;
+    P.lane[lane_alloc(P.lane, 0, 0, TP_AP1, 0)].val[0] = 32;
+    k = mod_lane(0, 4, TS_4, 0, 0, TP_AP1, 0);
+    P.lane[k].val[0] = 95;
+    start();
+    mrun(L16);
+    CHECK(on_n(0) && off_of(on_n(0)) &&
+          near(off_of(on_n(0))->t - on_n(0)->t, L16 * 95 / 127, 3));   /* the MOD gate wins */
     printf("ok %s\n", cur);
 }
 static void t_mod_scene(void)

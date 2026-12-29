@@ -870,6 +870,10 @@ A player changes what a track does with the notes you hold or write. Press **ARP
 
 Players work on a synth track's steps as well as its keys. Give a step a chord and a long length, and the arp plays it.
 
+A step with a Player lock uses the track's settings when it has the same Player as the track. If it selects a
+different Player, its unset controls use that Player's defaults. For example, an ARP locked onto a step on a track
+with Player Off starts at 1/16 with a 50% gate. Turn the individual knobs to lock the settings you want to override.
+
 On Players the keyboard shows the notes the track is holding, after the conductor and the player. A step or a chord change lights those pitches even with your hands off the keys, on the screen and on the FM-1's keys. Held keys stay marked. A remembered Strum shape stays as dots; the bright keys are what is sounding now. The line above the keyboard names that sounding set, and a leftover count when not every pitch fits. **OCT−** and **OCT+** move the window; a note outside it shows as an arrow at the right of that line. A MIDI track shows the notes it sent. With lookahead on, that MIDI line can move a block before the USB note leaves.
 
 ### Arp

@@ -2610,11 +2610,17 @@ static void lock_knobs(knob_t *k)
         if (p < 0)
             continue;
         if (pl_lock_page()) {                       /* (Players: the knobs as the step's player names them) */
-            memcpy(pp, proj.trk[trk].par, NTP);
-            pp[TP_PLAYER] = (uint8_t)pl_type(trk);
+            const uint8_t *par = proj.trk[trk].par;
+            const int player = pl_type(trk);
+            memcpy(pp, par, NTP);
+            pp[TP_PLAYER] = (uint8_t)player;
             ln = lfind(trk, cur_pat(trk), p, step);
-            kpar_val(&k[i], pp, p, ln < 0 || pats.lane[ln].val[LV(step)] == LOCK_NONE ? pp[p] : pats.lane[ln].val[LV(step)]);
-            if (ln < 0 || pats.lane[ln].val[LV(step)] == LOCK_NONE)
+            int v = ln < 0 ? LOCK_NONE : pats.lane[ln].val[LV(step)];
+            if (p == TP_AP1 && player == PL_ARP && v < ARP_GATE_LO)
+                v = ARP_GATE_LO;
+            const int base = tp_is_player_control(p) ? tp_player_base(par, p, player) : par[p];
+            kpar_val(&k[i], pp, p, v == LOCK_NONE ? base : v);
+            if (v == LOCK_NONE)
                 kv0(&k[i], k[i].name, "-");
             continue;
         }

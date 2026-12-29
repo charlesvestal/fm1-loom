@@ -364,6 +364,13 @@ enum { PL_OFF, PL_ARP, PL_STRUM, PL_HOLD, PL_RAND, NPL };
 #define ARP_STEPS 16                               /* the arp's STEPS, the most (and a new arp's): HITS spread over them */
 #define ARP_GATE_LO 1                              /* the arp's shortest gate: 1/127 of its period, ~1 % (TP_AP1 / 127;
                                                     * 5 % was not short enough: the user, 2026-12-05) */
+#define ARP_RANGE_DEF 1
+#define ARP_GATE_DEF 64                            /* about half the arp's period */
+#define STRUM_ROLL_DEF 30
+#define RAND_DENSITY_DEF 64
+#define RAND_NOTE_DEF 32
+#define RAND_BEAT_DEF 32
+#define RAND_LENGTH_DEF 16
 /* arp: P1 speed (1/4D 1/4 1/8D 1/4T 1/8 1/16D 1/8T 1/16 1/16T 1/32 1/32T 1/64; before project
  * format 21 no dotted ones, before 33 no 1/4D: project.c migrates), P2 pattern (up, down, bounce (up and down, the
  * ends once), bounce+ (the ends repeated), as played, random, converge (the outer notes inward), diverge (the middle
@@ -403,6 +410,21 @@ const tp_info_t *tp_info_par(int p, const uint8_t *par);
 static inline int tp_is_player_control(int p)
 {
     return (p >= TP_P1 && p <= TP_AP4) || p == TP_RUP;
+}
+/* p is a Player control and player is a valid PL_* value. */
+static inline int tp_player_default(int p, int player)
+{
+    static const uint8_t defaults[NPL][TP_AP4 - TP_P1 + 1] = {
+        [PL_ARP] = {ARP_1_16, 0, ARP_RANGE_DEF, 0, ARP_GATE_DEF},
+        [PL_STRUM] = {STRUM_ROLL_DEF},
+        [PL_RAND] = {RAND_DENSITY_DEF, RAND_NOTE_DEF, RAND_BEAT_DEF, 0, 0, RAND_LENGTH_DEF},
+    };
+    return p == TP_RUP ? 0 : defaults[player][p - TP_P1];
+}
+/* An unset Player control inherits the track's knob only when it belongs to the same Player. */
+static inline int tp_player_base(const uint8_t *par, int p, int player)
+{
+    return par[TP_PLAYER] == player ? par[p] : tp_player_default(p, player);
 }
 /* p is a Player control (see tp_is_player_control). player is the selected PL_* value. */
 const tp_info_t *tp_player_info(int p, int player);

@@ -322,10 +322,9 @@ static void set_tp(int trk, int p, int v)
 #endif
     }
     if (p == TP_PLAYER && !is_aux(trk) && !is_drum(trk) && v == PL_RAND) {
-        static const uint8_t SD[8] = {64, 32, 32, 0, 0, 16, 0, 0};   /* note, pitch, rhythm, oct down, time, length, vel, gate */
-        for (int i = 0; i < 8; i++) {                                /* a new random track makes a phrase at once */
-            par[TP_P1 + i] = SD[i];
-            engine_set(trk, TP_P1 + i, SD[i]);
+        for (int q = TP_P1; q <= TP_AP4; q++) {   /* a new random track makes a phrase at once */
+            par[q] = (uint8_t)tp_player_default(q, PL_RAND);
+            engine_set(trk, q, par[q]);
         }
     }
     if (p == TP_LDEST && !is_aux(trk) && par[TP_LX] > tp_info_par(TP_LX, par)->hi) {   /* another module: a control
@@ -1783,14 +1782,16 @@ static void lfo_put(int trk, int mod, int lx)
 static void lock_knob(int k, int32_t e)
 {
     int trk = sel_trk(), pt = cur_pat(trk), p = tp_page_param(ui.lockpg - 1, k, trk), ln;
+    const uint8_t *par = proj.trk[trk].par;
+    const int player = pl_lock_page() ? pl_type(trk) : par[TP_PLAYER];
     const tp_info_t *in;
     if (p < 0)
         return;
+    const int base = tp_is_player_control(p) ? tp_player_base(par, p, player) : par[p];
     {                                            /* (a held step's Players pages: the step's player's ranges) */
         static uint8_t pp[NTP] LOOM_CR;
-        memcpy(pp, proj.trk[trk].par, NTP);
-        if (pl_lock_page())
-            pp[TP_PLAYER] = (uint8_t)pl_type(trk);
+        memcpy(pp, par, NTP);
+        pp[TP_PLAYER] = (uint8_t)player;
         in = tp_info_par(p, pp);
     }
     undo_keep();
@@ -1813,10 +1814,11 @@ static void lock_knob(int k, int32_t e)
                 }
             }
             if (v == LOCK_NONE)
-                v = proj.trk[trk].par[p];
+                v = base;
+            if (p == TP_AP1 && player == PL_ARP && v < ARP_GATE_LO)
+                v = ARP_GATE_LO;
             if (lfo_aims(proj.trk[trk].par) && (p == TP_LX || p == TP_LDEST)) {   /* (the LFO's target: its module's
                                                   * lock with it) */
-                const uint8_t *par = proj.trk[trk].par;
                 int m = par[TP_LDEST], x = par[TP_LX], was, lm = p == TP_LDEST ? ln : lfind(trk, pt, TP_LDEST, step_shown(0));
                 if (lm >= 0 && pats.lane[lm].val[LV(s)] != LOCK_NONE)
                     m = pats.lane[lm].val[LV(s)];
