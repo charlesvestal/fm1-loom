@@ -5,18 +5,34 @@
 // beside it; if not, asked: the user's samples made smaller to fit (makeRoom), the install without the set, or
 // nothing. A bank too full for 0.19's windows (200 KB; 216 before) is handled the same way: made smaller to fit, or
 // only the set kept. After: the set added, the bank sent. A bank that couldn't be read is never written: it may hold
-// the user's samples. tools/make_pages.py inlines app/web/samples/loom_samples.js
+// the user's samples. A bank with none of the user's samples (a first install) also gets the four breaks, which the slice
+// engine's presets play: they and the set nearly fill it, so a bank with samples in it is left without them (the samples
+// page adds them, or leaves them out again). tools/make_pages.py inlines app/web/samples/loom_samples.js
 // before this and wraps both into one expression: ({ before, after }).
 
-const FACTORY_URL = "../samples/factory.bin";
+const FACTORY_URL = "../samples/factory.bin", BREAKS_URL = "../samples/breaks.bin";
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const kb = (b) => `${Math.round(b / 1024)} KB`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function fetchFactory() {
-  const r = await fetch(FACTORY_URL);
+async function fetchBank(url) {
+  const r = await fetch(url);
   if (!r.ok) throw new Error(`Couldn't fetch LOOM-8's sounds (HTTP ${r.status}).`);
-  return factoryOf(new Uint8Array(await r.arrayBuffer()));
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+// items, with the breaks before them when none of them is the user's and it all fits
+function withBreaks(items, breaks) {
+  if (items.some((it) => !isFactory(it))) return items;
+  const all = [...breaks, ...items];
+  return fitsBank(all) ? all : items;
+}
+
+// the last thing said: which breaks a bank with the user's samples is without, if any
+function installed(items, breaks) {
+  const out = breaks.filter((b) => !items.some((it) => it.name === b.name));
+  return "LOOM-8 is installed, with its sounds." + (out.length ? ` ${out.length === breaks.length ? "The breaks" : "Some breaks"} ` +
+    "the slice presets play aren't in the sample bank, to leave room for your samples: add them from the samples page." : "");
 }
 
 // -> { found: a LOOM-8 answered, items: its bank's (kept as stored; [] an empty bank), or null if they couldn't be
@@ -97,21 +113,25 @@ async function crossing(midi, ui) {
 }
 
 async function before(midi, ui) {
-  let factory;
+  let factory, breaks = [];
   if (!(await crossing(midi, ui))) return false;
-  try { factory = await fetchFactory(); } catch (e) { ui.log(String(e.message)); return { factory: null }; }
+  try { factory = factoryOf(await fetchBank(FACTORY_URL)); } catch (e) { ui.log(String(e.message)); return { factory: null }; }
+  try { breaks = keptOf(await fetchBank(BREAKS_URL)); } catch (e) { ui.log(String(e.message)); }   // (without them, then)
   const { found, items: kept } = await readItems(midi, ui, 800);
   ui.say("");
   // looked at after the install: no LOOM-8 running, or (unread) there is one but its samples couldn't be read
-  if (!kept) return { factory, later: true, unread: found };
+  if (!kept) return { factory, breaks, later: true, unread: found };
   const tooBig = !fitsBank(kept);                           // (a bank from 0.18 or older: up to 216 KB)
-  if (!tooBig && !factoryMissing(kept, factory).length) return { factory, done: true };   // (nothing to add)
+  if (!tooBig && !factoryMissing(kept, factory).length) {
+    const items = withBreaks(kept, breaks);
+    return items === kept ? { factory, breaks, kept } : { factory, breaks, items };   // (kept: nothing to add)
+  }
   const r = makeRoom(kept, factory);
-  if (r && !r.cap) return { factory, items: r.items };
+  if (r && !r.cap) return { factory, breaks, items: withBreaks(r.items, breaks) };
   const how = await decide(ui, kept, factory, r, tooBig);
   if (how === "cancel") return false;
-  if (how === "skip") return tooBig ? { factory, items: factoryMissing([], factory) } : { factory, skipped: true };
-  return { factory, items: r.items };
+  if (how === "skip") return tooBig ? { factory, breaks, items: factoryMissing([], factory) } : { factory, skipped: true };
+  return { factory, breaks, items: r.items };
 }
 
 async function after(midi, ui, state) {
@@ -128,7 +148,7 @@ async function after(midi, ui, state) {
   }
   if (!link) throw new Error("LOOM-8 is installed, but didn't answer for its sounds: add them from the samples page.");
   try {
-    let items = state.items;                                 // (none: nothing to add)
+    let items = state.items, there = state.kept;             // (no items: nothing to add to what is there)
     if (state.later) {                                       // read now, from the LOOM-8 just installed
       link.close();
       link = null;
@@ -149,15 +169,18 @@ async function after(midi, ui, state) {
         }
         items = r.items;
       }
+      const all = withBreaks(items || kept, state.breaks);
+      if (all !== kept) items = all;
+      there = kept;
       link = await findLink(midi, 1500);
       if (!link) throw new Error("LOOM-8 stopped answering: add its sounds from the samples page.");
     }
-    if (!items) { ui.say("LOOM-8 is installed, with its sounds."); return; }
+    if (!items) { ui.say(installed(there, state.breaks)); return; }
     const img = build(items).img;
     ui.say("Adding LOOM-8's sounds to the sample bank…");
     await sendBank(link, img, (f) => ui.progress(f * 100));
     ui.progress(100);
-    ui.say("LOOM-8 is installed, with its sounds.");
+    ui.say(installed(items, state.breaks));
   } finally {
     if (link) link.close();
   }
