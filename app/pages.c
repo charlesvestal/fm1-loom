@@ -5649,9 +5649,10 @@ static void arrange_large(const int *mh, const int *amh)
 {
     for (int tr = 0; tr < NSEQT; tr++) {
         int32_t cw = 44, ch = 40, x = (tr % 5) * (cw + 5), y = 2 + (tr / 5) * (ch + 4);
-        int muted = seq.mute >> tr & 1u, pt = seq.ppat[tr] % NPATT, len = tp_len(tpat(tr)), pos = eng_step[tr], lf, le;
+        const int none = pat_none(tr);
+        int muted = seq.mute >> tr & 1u, pt = seq.ppat[tr] % NPATT, len = none ? 0 : tp_len(tpat(tr)), pos = eng_step[tr];
         int m = tr < NTRK ? mh[tr] : amh[tr - NTRK];
-        uint16_t ink = muted ? K_FAINT : trk_ink(tr);
+        uint16_t ink = muted || none ? K_FAINT : trk_ink(tr);
         char nm[8], t[12];
         const felucca_font_t *pf;
         ui_r(x, y, cw, HRC(ch, 4, CK_PANEL));
@@ -5664,20 +5665,24 @@ static void arrange_large(const int *mh, const int *amh)
             s_cat(nm, tr == AUX_BRAIN ? T(CO) : T(TH));
         cv_box(x + 3, y + 3, WHR(20, 17, 4), ink);
         ui_t(x + 13, y + 3, nm, FCAP(FT_LS, AL_C, CK_BG, 17));
-        s_num(t, "P", (uint32_t)pt + 1u);
+        if (none)
+            s_cat(t, "-");
+        else
+            s_num(t, "P", (uint32_t)pt + 1u);
         pf = ui_tw(FT_XS, t) <= cw - 28 ? &FONT_XS : &LFONT_S;
-        text_c(x + 33, cap_y(y + 3, 17, pf), pf, t, muted ? K_FAINT : K_TEXT);
-        if (muted)
+        text_c(x + 33, cap_y(y + 3, 17, pf), pf, t, muted || none ? K_FAINT : K_TEXT);
+        if (muted && !none)
             ui_t(x + 4, y + 20, T(mute), FSPEC(FT_LXS, AL_L, CK_DIM));
-        else if (tr < NTRK && kit_slot(tr) >= 0 && seq.kmute[kit_slot(tr)]) {
+        else if (!none && tr < NTRK && kit_slot(tr) >= 0 && seq.kmute[kit_slot(tr)]) {
             s_num_s(t, (uint32_t)__builtin_popcount(seq.kmute[kit_slot(tr)]), T(_off));
             ui_t(x + 4, y + 20, t, FSPEC(FT_LXS, AL_L, CK_DIM));
         }
         if (m > 0)                                   /* its meter: a bar up the cell's right, under the pattern */
             cv_rect(x + cw - 6, y + 34 - 10 * m / AR_MH, 3, 10 * m / AR_MH, ink);
-        pat_loop(tpat(tr), &lf, &le);
         if (len > 0 && len <= NSTEP) {                /* the pattern's bar: its length of 64 steps, the loop bright */
+            int lf, le;
             int32_t bw = (cw - 8) * len / NSTEP, bx = x + 4, by = y + ch - 5;
+            pat_loop(tpat(tr), &lf, &le);
             ui_r(bx, by, cw - 8, HRC(2, 0, CK_PANEL2));
             ui_r(bx, by, bw, HRC(2, 0, CK_LINE));
             cv_rect(bx + bw * lf / len, by, bw * le / len - bw * lf / len, 2, muted ? K_FAINT : trk_tint(tr));
@@ -5715,8 +5720,9 @@ static void draw_arrange(int trk)
         h = hash_u(h, (uint32_t)amh[a] << 4 | (uint32_t)a);
     }
     char t[16];
-    for (int tr = 0; tr < NSEQT; tr++)
-        h = hash_u(h, (uint32_t)seq.ppat[tr] | (uint32_t)eng_step[tr] << 8 | (uint32_t)(seq.mute >> tr & 1u) << 16 |
+    for (int tr = 0; tr < NSEQT; tr++)                 /* "-" can leave the sequencer's pattern index at P1 */
+        h = hash_u(h, (uint32_t)seq.ppat[tr] | (uint32_t)pat_none(tr) << 7 | (uint32_t)eng_step[tr] << 8 |
+                          (uint32_t)(seq.mute >> tr & 1u) << 16 |
                           (uint32_t)tp_len(tpat(tr)) << 20 | (uint32_t)tpat(tr)->lstart << 24 | (uint32_t)tpat(tr)->lend << 16);
     for (int i = 0; i < NSCENE; i++)
         h = hash_u(h, pats.scene[i].used);
