@@ -1879,6 +1879,7 @@ static void lock_knob(int k, int32_t e)
                     continue;
                 }
                 if (lm < 0 && m != was && (lm = lalloc(trk, pt, TP_LDEST, step_shown(0))) < 0) {
+                    lane_drop_empty(ln);
                     say_no_bb(S_NO_LANE_LEFT, S_CLEAR_LOCKS_FIRST);
                     return;
                 }
@@ -1890,6 +1891,7 @@ static void lock_knob(int k, int32_t e)
             }
             pats.lane[ln].val[LV(s)] = (uint8_t)clampi(v + e, in->lo, in->hi);
         }
+    lane_drop_empty(ln);
     ui.held_used = 1;
     touch(k);
     mark_dirty();
@@ -4147,6 +4149,7 @@ static void knob_clear(int k)
                     continue;
                 n += step_lock_clear(trk, pt, p, s, ln, type);
             }
+        lane_drop_empty(ln);
         ui.held_used = 1;
     } else {
         for (int start = 0; start < PAT_STEPS; start += PAGE_STEPS) {
