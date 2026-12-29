@@ -1805,7 +1805,7 @@ static void lock_knob(int k, int32_t e)
 {
     int trk = sel_trk(), pt = cur_pat(trk), pg = ui.lockpg - 1, step = step_shown(ui.held_first), ln;
     const uint8_t *par = proj.trk[trk].par;
-    const int player = pl_lock_page() ? pl_type(trk) : par[TP_PLAYER];
+    const int players = pl_lock_page(), player = players ? pl_type(trk) : par[TP_PLAYER];
     const int lfo = step_lfo_page(pg), type = lfo ? step_lfo_type(trk, pt, step) : LT_OFF;
     const int p = lfo ? lfo_page_param(pg, k, type) : tp_page_param(pg, k, trk);
     if (p < 0)
@@ -1842,6 +1842,8 @@ static void lock_knob(int k, int32_t e)
             int s = step_shown(i), v = pats.lane[ln].val[LV(s)], unlocked = v == LOCK_NONE;
             /* The same knob can control a different setting on steps with a different LFO. */
             if (lfo && p != TP_LTYPE && s != step && step_lfo_type(trk, pt, s) != type)
+                continue;
+            if (players && tp_is_player_control(p) && step_player(trk, pt, s) != player)
                 continue;
             if (choice && !aim && unlocked && e < 0 && base <= in->lo)
                 continue;
@@ -4103,22 +4105,28 @@ static void knob_clear(int k)
     }
     const int page = held && ui.lockpg ? ui.lockpg - 1 : ui.page;
     const int st = step_shown(ui.held_first);
-    const int lfo = held && step_lfo_page(page), type = lfo ? step_lfo_type(trk, pt, st) : proj.trk[trk].par[TP_LTYPE];
+    const int lfo = held && step_lfo_page(page);
+    const int type = lfo ? step_lfo_type(trk, pt, st) : proj.trk[trk].par[TP_LTYPE];
+    const int players = held && ui.lockpg && pl_lock_page();
+    const int player = players ? step_player(trk, pt, st) : proj.trk[trk].par[TP_PLAYER];
     p = lfo ? lfo_page_param(page, k, type) : tp_page_param(page, k, trk);
     if (p < 0)
         return;
     const uint8_t *par = proj.trk[trk].par;
-    if (lfo || (held && p == TP_O2SHAPE)) {
+    if (lfo || players || (held && p == TP_O2SHAPE)) {
         uint8_t *pp = lock_par;
         memcpy(pp, par, NTP);
         if (lfo)
             step_lfo_context(pp, trk, pt, st);
+        else if (players)
+            pp[TP_PLAYER] = (uint8_t)player;
         else
             pp[TP_O2WAVE] = (uint8_t)step_o2_wave(trk, pt, st);
         par = pp;
     }
     const char *name = TXT(tp_info_par(p, par)->name);
     const int lfo_control = p >= TP_LSPEED && p <= TP_LX2;
+    const int player_control = tp_is_player_control(p), osc_shape = p == TP_O2SHAPE;
     ln = lfind(trk, pt, p, step_shown(0));
     for (int q = 0; q < NQUART && ln < 0 && !held; q++)
         ln = lfind(trk, pt, p, q * PAGE_STEPS);   /* (none held: the lane on any page) */
@@ -4133,6 +4141,10 @@ static void knob_clear(int k)
                 const int s = step_shown(i);
                 if (lfo_control && step_lfo_type(trk, pt, s) != type)
                     continue;
+                if (player_control && step_player(trk, pt, s) != player)
+                    continue;
+                if (osc_shape && !o2w_shaped(step_o2_wave(trk, pt, s)))
+                    continue;
                 n += step_lock_clear(trk, pt, p, s, ln, type);
             }
         ui.held_used = 1;
@@ -4141,14 +4153,17 @@ static void knob_clear(int k)
             ln = lfind(trk, pt, p, start);
             if (ln < 0)
                 continue;
-            if (lfo_control) {
+            if (lfo_control || player_control || osc_shape) {
                 int keep = 0;
                 for (int s = start; s < start + PAGE_STEPS; s++) {
                     uint8_t *v = &pats.lane[ln].val[LV(s)];
                     if (*v == LOCK_NONE)
                         continue;
-                    const int local = step_lfo_type(trk, pt, s);
-                    if (tp_lfo_same_control(p, par[TP_ENGINE], type, local))
+                    const int local = lfo_control ? step_lfo_type(trk, pt, s) : LT_OFF;
+                    const int matches = lfo_control ? tp_lfo_same_control(p, par[TP_ENGINE], type, local) :
+                                        player_control ? step_player(trk, pt, s) == player :
+                                        o2w_shaped(step_o2_wave(trk, pt, s));
+                    if (matches)
                         n += step_lock_clear(trk, pt, p, s, ln, local);
                     keep |= *v != LOCK_NONE;
                 }

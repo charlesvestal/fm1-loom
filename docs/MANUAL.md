@@ -349,7 +349,9 @@ cutoff  20 . . 20 . . 85 . . . 20 . . 60 . .
 
 To clear a lock, open the step's lock page. While holding **SEL**, you may release the step keys and turn the knob. The selected steps stay held until you release **SEL**. If you start with no steps held, **SEL** and a knob clear that knob's locks in the whole pattern.
 
-For a lock that selects an option, you can also turn one click left from its first option to `-`. For example, turning left from a step's Player set to Off clears the lock, so the step uses the track's player.
+For a lock that selects an option, you can also turn one click left from its first option to `-`. For example, turning left from a step's Player set to Off clears that step's Player lock.
+
+The step editor uses the Player, LFO Type and Osc 2 Wave locks on the selected step, with the track settings as defaults. Playback can carry a lock from an earlier step or change the active control through Shape or MOD. The editor continues to show the controls for the selected step’s written settings.
 
 To record locks, hold **REC** and turn a knob while the pattern plays.
 

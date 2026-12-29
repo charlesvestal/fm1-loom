@@ -1223,17 +1223,19 @@ static int kit_slot(int t)                           /* a kit track's place amon
     return k < NKITM ? k : -1;
 }
 static int pl_lock_page(void) { return ui.lockpg >= P_PLAYERS + 1 && ui.lockpg <= P_PLAYERS3 + 1; }   /* (a held step's) */
+static int step_player(int trk, int pt, int step)
+{
+    const int lock = step_lock_value(trk, pt, TP_PLAYER, step);
+    return lock < NPL ? lock : proj.trk[trk].par[TP_PLAYER] % NPL;
+}
 /* a track's player (a kit has none); on a held step's Players pages, the step's own when it has a lock (the pages
  * follow it: an arp's second page on a step locked to arp) */
 static int pl_type(int t)
 {
     if (is_aux(t) || is_drum(t))
         return PL_OFF;
-    if ((pl_lock_page() || ui.trickpg) && t == sel_trk()) {   /* (its tricks too: the dots count its pages) */
-        const int st = step_shown(ui.held_first), ln = lfind(t, cur_pat(t), TP_PLAYER, st);
-        if (ln >= 0 && pats.lane[ln].val[LV(st)] != LOCK_NONE)
-            return pats.lane[ln].val[LV(st)] % NPL;
-    }
+    if ((pl_lock_page() || ui.trickpg) && t == sel_trk())   /* (its tricks too: the dots count its pages) */
+        return step_player(t, cur_pat(t), step_shown(ui.held_first));
     return proj.trk[t].par[TP_PLAYER] % NPL;
 }
 static int inst_trk(void) { return is_aux(sel_trk()) ? ui.last_inst % NTRK : sel_trk(); }   /* the keys' instrument */
