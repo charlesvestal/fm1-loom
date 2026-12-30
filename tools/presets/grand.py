@@ -6,7 +6,7 @@ from lib import P
 
 # Its sound in a new project
 P("grand hall", "pad", "grand", knobs=dict(bright=58, damp=40, hardness=60, width=100), volume=104,
-  amp=(0, 64, 127, 90), sends=(0, 80), x=(6, 64, 64, 40), genres=("lofi", "synthpop"))
+  amp=(0, 64, 127, 90), sends=(0, 30), x=(6, 64, 64, 40), genres=("lofi", "synthpop"))
 P("cp upright", "keys", "grand", knobs=dict(bright=64, damp=64, hardness=80, width=64), volume=110,
   amp=(0, 64, 127, 80), sends=(0, 20), x=(0, 64, 64, 64), genres=("lofi", "synthpop", "house"))
 P("house piano", "keys", "grand", knobs=dict(bright=96, damp=72, hardness=110, width=50), volume=112,

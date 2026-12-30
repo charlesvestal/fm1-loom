@@ -2115,6 +2115,10 @@ static void gp_modes(int note, gp_mode_t *out)
     }
 }
 #define GP_LEVEL 1.8f
+#define GP_THUD 0.03f           /* The thud's level against the strings', at the bottom */
+#define GP_THUD_UP 0.30f        /* And how much more at the top */
+#define GP_THUD_FALL 0.9962f    /* Its fall a sample (about 6 ms) */
+#define GP_GROWL 0.85f           /* The low strings' added harmonics (gp_growl) */
 static void gp_coeffs(voice_t *v, gp_slot_t *sl, float f)
 {
     const cfg_t *c = &v->c;
@@ -2150,7 +2154,7 @@ static void gp_strike(voice_t *v, gp_slot_t *sl)
     gp_mode_t md[GP_MODES];
     float hard = c->e[2], body = c->ex[12] * (1.0f / 127.0f), vb = c->ex[13] * (1.0f / 127.0f);
     float tilt = (c->e[0] - 0.504f) * 1.2f + (hard - 0.63f) * 0.6f + (v->vel - 0.7f) * vb * 1.5f;
-    float fund = fm_exp2f((body - 0.504f) * 2.5f), amp[GP_MODES], p0 = 0.0f, p1 = 0.0f, nrm;
+    float fund = fm_exp2f((body - 0.504f) * 2.5f), amp[GP_MODES], p0 = 0.0f, p1 = 0.0f, nrm, sum = 0.0f;
     int k;
     gp_modes(v->note, md);
     for (k = 0; k < GP_MODES; k++) {
@@ -2168,7 +2172,48 @@ static void gp_strike(voice_t *v, gp_slot_t *sl)
     nrm = p1 > 0.0f ? fm_sqrtf(p0) * fm_rsqrtf(p1) * fm_exp2f((body - 0.504f) * 0.5f) : 0.0f;
     for (k = 0; k < GP_MODES; k++) {
         sl->re[k] += amp[k] * nrm;
+        sum += amp[k] * nrm;
     }
+    {   /* The hammer's thud: a few ms of noise, low-passed so it is felt rather than a click, more of
+         * it up the keyboard, and more with a hard hammer or a hard touch */
+        float x = fm_clampf((float)(v->note - 21) * (1.0f / 87.0f), 0.0f, 1.0f);
+        float fc = (350.0f + 1400.0f * x) * fm_exp2f((hard - 0.63f) * 2.0f);
+        float lp = 1.0f - fm_expf(-FM_TWO_PI * fc * INV_SR);
+        v->o[6] = lp;
+        v->o[3] = sum * (GP_THUD + GP_THUD_UP * x) * fm_rsqrtf(lp * 0.083f) *   /* (the filter's loss made up) */
+                  fm_exp2f((hard - 0.63f) * 1.5f + (v->vel - 0.79f) * vb * 2.0f);
+    }
+}
+static void gp_thud(voice_t *v, float *ev, float *od, int m)
+{
+    float lv = v->o[3], a = v->o[4], b = v->o[5];
+    const float lp = v->o[6];
+    int i;
+    for (i = 0; i < m && lv > 1e-4f; i++) {
+        a += lp * ((float)(int32_t)xs(&v->rng) * (1.0f / 2147483648.0f) * lv - a);
+        b += lp * (a - b);
+        ev[i] += 0.5f * b;
+        od[i] += 0.5f * b;
+        lv *= GP_THUD_FALL;
+    }
+    v->o[3] = lv > 1e-4f ? lv : 0.0f;
+    v->o[4] = fm_flush(a);
+    v->o[5] = fm_flush(b);
+}
+static void gp_growl(voice_t *v, float *ev, float *od, int m)
+{
+    const float g = fm_clampf((float)(60 - v->note) * (1.0f / 24.0f), 0.0f, 1.0f) * GP_GROWL;
+    float dc = v->o[7];
+    int i;
+    if (g <= 0.0f)
+        return;
+    for (i = 0; i < m; i++) {
+        const float x = ev[i] + od[i], y = g * x * x;
+        dc += 0.004f * (y - dc);
+        ev[i] += 0.5f * (y - dc);
+        od[i] += 0.5f * (y - dc);
+    }
+    v->o[7] = fm_flush(dc);
 }
 SY_INLINE void gp_two(gp_slot_t *sl, int a, int b, float *acc, int m)
 {
@@ -2222,6 +2267,8 @@ static __attribute__((noinline)) void gp_run(voice_t *v, float *xl, float *xr, i
                 gp_two(sl, a, b, i ? od : ev, m);
             }
         }
+        gp_growl(v, ev, od, m);
+        gp_thud(v, ev, od, m);
     }
     v->o[2] = (float)on;
     if (!on) {

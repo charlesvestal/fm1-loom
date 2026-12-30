@@ -12,14 +12,15 @@ import numpy as np
 BAKE_FS = 44100          # The rate Open Grand's gain curves refer to
 MODES = 16
 KEYS = 30                # Every third key; the engine interpolates between them
-PARTIALS = 11            # String partials taken from the model
-AFTER = 4                # The lowest partials also get a slow "aftersound" mode
+PARTIALS = 18            # String partials taken from the model
+AFTER = 2                # The lowest partials also get a slow "aftersound" mode
 TOTAL_MODES = 125664
 LEVEL = 0.75             # The loudest key's summed mode amplitudes
 # slot -> (partial, aftersound); partial 0 is the hammer's knock. Even slots go to one side, odd
 # slots to the other: the order alternates so neither side gets only odd or only even partials
-GP_SLOTS = [(1, 0), (1, 1), (2, 1), (2, 0), (3, 0), (3, 1), (4, 1), (4, 0),
-            (5, 0), (6, 0), (8, 0), (7, 0), (9, 0), (10, 0), (11, 0), (0, 0)]
+GP_SLOTS = [(1, 0), (1, 1), (2, 1), (2, 0), (3, 0), (4, 0), (6, 0), (5, 0),
+            (7, 0), (8, 0), (10, 0), (9, 0), (11, 0), (13, 0), (18, 0), (15, 0)]
+# The hammer's thud is not in the table: the engine makes it from filtered noise (gp_strike)
 TIMES = np.array([.02, .05, .1, .15, .2, .3, .5, .8, 1.2, 1.6, 2.0])
 
 
@@ -108,6 +109,9 @@ def main():
     db = np.stack([smooth(db[:, p], 6, keys) for p in range(PARTIALS)], 1)
     fast = np.exp(np.stack([smooth(np.log(fast[:, p]), 7, keys) for p in range(PARTIALS)], 1))
     slow = np.exp(np.stack([smooth(np.log(slow[:, p]), 7, keys) for p in range(PARTIALS)], 1))
+    db[:, 4:-1] = (db[:, 3:-2] + 2 * db[:, 4:-1] + db[:, 5:]) / 4
+    fast[:, 3:] = np.maximum.accumulate(fast[:, 3:], axis=1)
+    slow[:, 3:] = np.maximum.accumulate(slow[:, 3:], axis=1)
     share = np.stack([smooth(share[:, p], 7, keys) for p in range(PARTIALS)], 1)
     inharm = np.exp(smooth(np.log(inharm), 6, keys))
     inharm = np.where(keys > 69, inharm * 2 ** ((keys - 69) / 12), inharm)
@@ -122,10 +126,7 @@ def main():
         lin *= loud[i] / np.sqrt((lin ** 2).sum())
         row = []
         for p, after in GP_SLOTS:
-            if p == 0:
-                ratio = 140.0 * 4 ** x / hz
-                amp, decay = loud[i] * (0.05 + 0.2 * x * x), 55 + 60 * x
-            else:
+            if True:
                 b, j = inharm[i], p - 1
                 ratio = tune[i] * p * np.sqrt((1 + b * p * p) / (1 + b))
                 amp = lin[j]
