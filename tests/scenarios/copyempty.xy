@@ -18,6 +18,7 @@ tap SEQ
 expect pat2 1
 listen
 tap SEL
+row COPY TO EMPTY
 wait 200
 said COPY TO EMPTY P2
 shot copy_list.png
