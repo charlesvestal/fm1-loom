@@ -19,8 +19,6 @@ discipline and Polly's menu paradigm.
 Installing is at your own risk, though it's hard to get stuck: the web installer can put M-VAVE's
 firmware back, and an FM-1 that keeps crashing starts in a safe mode.
 
-The design is in `docs/superpowers/specs/2026-10-15-xy1-design.md`.
-
 Your projects and presets can be backed up to a computer and put back (the site's Backup page). Preset packs, and
 Juno-106 or Prophet-5 banks of your own turned into knit sounds, go onto the FM-1 from the site's Presets page. Your
 own samples and wavetables (Serum or Vital WAVs, for jacquard) load on the Samples page, or with
