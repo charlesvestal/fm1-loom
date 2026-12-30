@@ -5730,6 +5730,117 @@ static void t_note_zero(void)
     printf("ok %s\n", cur);
 }
 
+/* DRIFT: a variation made from what is written, in key; the pattern itself untouched until kept */
+static void drift_tune(void)
+{
+    static const uint8_t TUNE[16] = {60, 62, 64, 65, 67, 69, 71, 72, 67, 65, 64, 62, 60, 64, 67, 72};
+    reset();
+    S.brain_scale = BS_MAJOR;
+    for (int i = 0; i < 16; i++)
+        note(0, i, TUNE[i], 100);
+}
+static void t_drift(void)
+{
+    static patterns_t was;
+    int moved[3] = {0, 0, 0}, seeds = 200;
+    static const uint8_t AMT[3] = {0, 40, 100};
+    static uint8_t heard[16];
+    cur = "drift";
+    for (int a = 0; a < 3; a++)
+        for (int k = 0; k < seeds; k++) {
+            drift_tune();
+            was = P;
+            S.drift[0] = AMT[a];
+            S.drift_seed[0] = (uint32_t)k * 7919u;
+            start();
+            run(16 * 5512 - 200);
+            CHECK(count(E_ON, 0) == 16);
+            CHECK(on_n(0)->a == 60);                         /* the first step stays */
+            for (int i = 0; i < 16; i++) {
+                const int w = st(0, i)->note[0], h = on_n(i)->a;
+                moved[a] += h != w;
+                CHECK(in_major(h) && h - w <= 7 && w - h <= 7);
+                if (h != w && i % 4 == 0)
+                    CHECK(h % 12 == 0 || h % 12 == 4 || h % 12 == 7);   /* on the beat: the chord */
+            }
+            CHECK(!memcmp(&was, &P, sizeof P));              /* nothing written */
+        }
+    CHECK(moved[0] == 0 && moved[1] > 0 && moved[2] > moved[1]);
+    CHECK(moved[2] < 16 * seeds * 36 / 100);                 /* about a third at most */
+    printf("   drift: %.1f %% of notes at 40, %.1f %% at 100\n", moved[1] * 100.0 / (16 * seeds), moved[2] * 100.0 / (16 * seeds));
+    /* kept: what was heard is what is written */
+    drift_tune();
+    S.drift[0] = 100;
+    start();
+    run(16 * 5512 - 200);
+    for (int i = 0; i < 16; i++)
+        heard[i] = (uint8_t)on_n(i)->a;
+    CHECK(seq_drift_keep(&S, 0) > 0 && S.drift[0] == 0);
+    for (int i = 0; i < 16; i++)
+        CHECK(st(0, i)->note[0] == heard[i]);
+    /* a pattern outside the key moves among its own notes only */
+    for (int k = 0; k < 50; k++) {
+        drift_tune();
+        for (int i = 0; i < 16; i++)
+            note(0, i, i & 1 ? 61 : i & 2 ? 66 : 70, 100);
+        S.drift[0] = 100;
+        S.drift_seed[0] = (uint32_t)k * 104729u;
+        start();
+        run(16 * 5512 - 200);
+        for (int i = 0; i < 16; i++) {
+            const int h = on_n(i)->a % 12;
+            CHECK(h == 1 || h == 6 || h == 10);
+        }
+    }
+    /* a chord: no two notes the same or a semitone apart */
+    for (int k = 0; k < 200; k++) {
+        drift_tune();
+        for (int i = 0; i < 16; i++)
+            st(0, i)->note[0] = 60, st(0, i)->note[1] = 64, st(0, i)->note[2] = 67;
+        S.drift[0] = 100;
+        S.drift_seed[0] = (uint32_t)k * 31337u;
+        start();
+        run(16 * 5512 - 200);
+        CHECK(count(E_ON, 0) == 48);
+        for (int i = 0; i < 48; i++)
+            CHECK(i % 3 == 2 ? on_n(i)->a > 65 && in_major(on_n(i)->a) : on_n(i)->a == (i % 3 ? 64 : 60));
+    }
+    /* a kit: kick and snare as written, the hats vary */
+    {
+        int hats = 0, ghosts = 0;
+        for (int k = 0; k < 100; k++) {
+            reset();
+            par[0][TP_ENGINE] = EG_DRUMLINE;
+            for (int i = 0; i < 16; i++) {
+                if (i % 4 == 0)
+                    note(0, i, 1, 110);
+                if (i % 8 == 4)
+                    note(0, i, 2, 110);
+                if (i % 2 == 0)
+                    note(0, i, 3, 110);
+            }
+            S.drift[0] = 100;
+            S.drift_seed[0] = (uint32_t)k * 65537u;
+            start();
+            run(16 * 5512 - 200);
+            {
+                int kick = 0, snare = 0, hat = 0;
+                for (int i = 0; i < nev; i++)
+                    if (ev[i].kind == E_DRUM && ev[i].trk == 0) {
+                        kick += ev[i].a == 0 && ev[i].b == 110;
+                        snare += ev[i].a == 1 && ev[i].b == 110;
+                        ghosts += ev[i].a == 1 && ev[i].b < 45;
+                        hat += ev[i].a == 2;
+                    }
+                CHECK(kick == 4 && snare == 2);
+                hats += hat != 8;
+            }
+        }
+        CHECK(hats > 50 && ghosts > 0);
+    }
+    printf("ok %s\n", cur);
+}
+
 int main(void)
 {
     t_note_zero();
@@ -5836,6 +5947,7 @@ int main(void)
     t_midi_out();
     t_count_in();
     t_aux_tracks();
+    t_drift();
     printf("all sequencer tests passed\n");
     return 0;
 }

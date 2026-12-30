@@ -277,6 +277,10 @@ typedef struct {                      /* sequencer state: scalars first so every
     uint8_t pl_lock[NTRK][10];
     volatile uint32_t kq[32];
     uint8_t heard[128];
+    volatile uint8_t drift[NTRK];     /* DRIFT: how much each track varies as it plays, 0 (as written) .. 100 */
+    volatile uint8_t drift_every[NTRK];   /* a new variation every 1 << n passes (0..3), 4: only when asked */
+    volatile uint32_t drift_seed[NTRK];   /* which variations */
+    step_t drift_st;                  /* the step fire_step / fire_sub is playing, varied */
     /* large runtime arrays last */
     seq_trk_t t[NSEQT];
     kit_rt_t krt[NTRK][NDRUM];
@@ -379,6 +383,13 @@ int seq_step_rec(seq_t *s, int trk, int step, int note, int vel);   /* step reco
                                                      * track's pattern (overdubs; the UI moves its cursor); 1 = written */
 int seq_step_add_notes(seq_t *s, int trk, int step, const uint8_t *notes, int n, int vel);   /* a step held + keys:
                                                      * each note toggled on the step; returns the notes it holds after */
+/* DRIFT: a variation of a track's pattern, made as each step fires and always from what is written, so it never wanders
+ * off. Notes move by a scale step or two, on the beat to a chord tone; the pattern's first step stays. A kit keeps its
+ * kick, snare and clap: its hats, shaker and conga vary, and quiet ghost snares come in. Nothing is written until
+ * seq_drift_keep puts the variation playing now into the pattern (returns the steps it changed) */
+#define DRIFT_HOLD 4
+int seq_drift_can(const seq_t *s, int trk);        /* a kit or a track that plays notes (not slices, not the chords' source) */
+int seq_drift_keep(seq_t *s, int trk);
 /* step helpers (main loop) */
 void step_set_notes(step_t *st, const uint8_t *notes, int n, int vel);
 void step_toggle_note(step_t *st, int note);

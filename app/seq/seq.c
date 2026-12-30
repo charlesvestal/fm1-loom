@@ -1309,6 +1309,164 @@ static const step_t *eu_at(seq_t *s, int t, const tpat_t *tp, int p, const step_
     tr->eu_st.vel = (uint8_t)(eu_v(l, EU_AT(0) + EU_VEL) ? eu_v(l, EU_AT(0) + EU_VEL) : 100);
     return &tr->eu_st;
 }
+/* ----------------------------------------------------------- the drift --- */
+enum { DR_WHEN = 32, DR_WAY, DR_FAR, DR_VEL, DR_HAT, DR_SHAKER, DR_CONGA, DR_GHOST };   /* (st_rand's streams, past ST_*) */
+int seq_drift_can(const seq_t *s, int t)
+{
+    return t >= 0 && t < NTRK && !is_slice(s, t) && !rand_track(s, t) && t != brain_src(s);
+}
+/* the pitch classes a track's notes may move to: the conductor's scale when the whole pattern is in it, else (a pattern
+ * in a key of its own) the pattern's own notes. Bit k: k semitones above the conductor's key */
+static uint16_t drift_palette(const seq_t *s, const tpat_t *tp)
+{
+    const uint16_t mask = scale_mask(s->brain_scale < NBS ? s->brain_scale : BS_MAJOR);
+    uint16_t own = 0;
+    int f, e;
+    pat_loop(tp, &f, &e);
+    for (int p = f; p < e; p++)
+        for (int i = 0; i < SN; i++)
+            if (pat_st(s->P, tp, p)->note[i])
+                own |= (uint16_t)(1u << mod12(pat_st(s->P, tp, p)->note[i] - s->brain_key));
+    return own & (uint16_t)~mask ? own : mask;
+}
+/* the chord's pitch classes, as the pattern is written: a track that follows is moved to the chord after this, so its
+ * chord is the key's own triad; one that does not plays against the chord of the moment */
+static uint16_t drift_chord(const seq_t *s, int t)
+{
+    const int key = s->brain_key % 12, sc = s->brain_scale < NBS ? s->brain_scale : BS_MAJOR;
+    uint32_t w = s->brain_chord;
+    uint16_t m = 0;
+    if (brain_follows(s, t) || !w)
+        return (uint16_t)(1u | 1u << mod12(scale_step(60 + key, key, sc, 2) - key) | 1u << mod12(scale_step(60 + key, key, sc, 4) - key));
+    for (; w; w >>= 8)
+        m |= (uint16_t)(1u << mod12((int)(w & 0xFFu) - key));
+    return m;
+}
+/* what the whole pattern says: a kit's sounds in use, else the pitch classes to move to */
+static uint32_t drift_look(const seq_t *s, int t, const tpat_t *tp)
+{
+    uint32_t used = 0;
+    int f, e;
+    if (!is_drum(s, t))
+        return drift_palette(s, tp);
+    pat_loop(tp, &f, &e);
+    for (int i = f; i < e; i++)
+        used |= kit_mask(pat_st(s->P, tp, i));
+    return used;
+}
+/* step p of track t as it drifts now, into *d (st itself when it stays as written); look: drift_look's */
+static const step_t *drift_step(const seq_t *s, int t, const tpat_t *tp, int p, const step_t *st, uint32_t look, step_t *d)
+{
+    const int amt = s->drift[t] > 100 ? 100 : s->drift[t], ev = s->drift_every[t], at = p - loop_from(tp);
+    const uint32_t seed = s->drift_seed[t] + 0x9E3779B9u * (ev >= DRIFT_HOLD ? 0u : (uint32_t)s->t[t].pass >> ev);
+    const int beat = at % 4 == 0;
+#define DR(k) ((int)(st_rand(seed, (uint8_t)p, (k)) >> 8 & 0xFFFFu))   /* 0..65535 */
+#define DR_PCT(k, pct) (DR(k) % 10000 < (pct))                         /* pct: hundredths of a percent */
+    if (!amt || !seq_drift_can(s, t))
+        return st;
+    if (is_drum(s, t)) {
+        static const uint8_t SND[3] = {3, 9, 8}, STREAM[3] = {DR_HAT, DR_SHAKER, DR_CONGA};
+        const uint32_t was = kit_mask(st), backbone = 1u | 2u | 16u;      /* kick, snare, clap */
+        const uint32_t used = look;
+        uint32_t m = was;
+        int v;
+        *d = *st;
+        for (int k = 0; k < 3; k++) {     /* only sounds the pattern has: more often one comes than one goes */
+            const uint32_t b = 1u << (SND[k] - 1);
+            if ((used & b) && DR_PCT(STREAM[k], was & b ? (beat ? 0 : amt * 15) : amt * (at & 1 ? 25 : 15)))
+                m ^= b;
+        }
+        if (!m && (at & 1) && (used & 2u) && DR_PCT(DR_GHOST, amt * 15)) {   /* a ghost snare, alone between the beats */
+            kit_set(d, 2u);
+            d->vel = (uint8_t)(24 + DR(DR_VEL) % 16);
+            return d;
+        }
+        if (m != was)
+            kit_set(d, m);
+        v = st->vel ? st->vel : 100;
+        if (!was)
+            v = 50 + DR(DR_VEL) % 25;     /* a hit that was not there: softer */
+        else if (!(m & backbone))
+            v += (DR(DR_VEL) % 61 - 30) * amt / 100;
+        d->vel = (uint8_t)(v < 1 ? 1 : v > 127 ? 127 : v);
+        return d;
+    }
+    {
+        int n = 0, top = -1, low = -1, note, way, found = 0;
+        uint16_t to;
+        for (int i = 0; i < SN; i++)
+            if (st->note[i]) {
+                n++;
+                if (top < 0 || st->note[i] > st->note[top])
+                    top = i;
+                if (low < 0 || st->note[i] < st->note[low])
+                    low = i;
+            }
+        if (!n || !at || !DR_PCT(DR_WHEN, amt * (beat ? 18 : 33)))   /* at most about a third of the notes */
+            return st;
+        to = (uint16_t)look;
+        if (beat && (to & drift_chord(s, t)))
+            to &= drift_chord(s, t);
+        way = DR(DR_WAY) & 1 ? 1 : -1;
+        note = st->note[top];                 /* a chord: its top note alone moves */
+        for (int tries = 0; tries < 2 && !found; tries++, way = -way) {
+            int far = !beat && n == 1 && amt > 50 && (DR(DR_FAR) & 1) ? 2 : 1;
+            for (int c = note + way; c >= 1 && c <= 127 && (c - note) * way <= 7; c += way) {
+                int ok = to >> mod12(c - s->brain_key) & 1;
+                for (int i = 0; i < SN && ok; i++)
+                    if (st->note[i] && i != top) {        /* never on, under or a semitone from another note of the chord */
+                        const int iv = mod12(c - st->note[i]);
+                        ok = c > st->note[i] && iv != 0 && iv != 1 && iv != 11;
+                    }
+                if (ok) {
+                    found = c;
+                    if (!--far)
+                        break;
+                }
+            }
+        }
+        if (!found)
+            return st;
+        *d = *st;
+        d->note[top] = (uint8_t)found;
+        return d;
+    }
+#undef DR
+#undef DR_PCT
+}
+/* (a step just recorded over, or being recorded, plays as it is) */
+static const step_t *drift_at(seq_t *s, int t, const tpat_t *tp, int p, const step_t *st)
+{
+    return t >= NTRK || !s->drift[t] || (s->rec && t == s->rec_target) ? st
+        : drift_step(s, t, tp, p, st, drift_look(s, t, tp), &s->drift_st);
+}
+int seq_drift_keep(seq_t *s, int t)
+{
+    tpat_t *tp;
+    step_t d;
+    uint32_t look;                                /* (looked at once, before a step changes) */
+    int f, e, n = 0;
+    if (!seq_drift_can(s, t) || !s->drift[t])
+        return 0;
+    tp = &s->P->pat[t][s->ppat[t] % NPATT];
+    pat_loop(tp, &f, &e);
+    look = drift_look(s, t, tp);
+    for (int p = f; p < e; p++) {
+        const step_t *o = pat_st(s->P, tp, p);
+        int same;
+        d = *drift_step(s, t, tp, p, o, look, &d);
+        same = step_empty(&d) || o->vel == d.vel;     /* (a rest's velocity is nothing) */
+        for (int i = 0; i < SN; i++)
+            same &= o->note[i] == d.note[i];
+        if (!same) {
+            *pat_stw(s->P, tp, p) = d;
+            n++;
+        }
+    }
+    s->drift[t] = 0;
+    return n;
+}
+
 static void fire_notes(seq_t *s, int t, const step_t *st, int p, uint32_t L, int ratchet, const seq_sink_t *o)
 {
     seq_trk_t *tr = &s->t[t];
@@ -2864,6 +3022,7 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
         st = weave_at(s, t, tp, p);
     }
     st = eu_at(s, t, tp, lp, st);     /* (Euclid's hits with the steps: pattern.h LANE_EUC) */
+    st = drift_at(s, t, tp, lp, st);
     if (tr->skip_pos != p)
         skip_clear(tr);
     tr->pos = (uint8_t)p;
@@ -3016,6 +3175,7 @@ static void fire_sub(seq_t *s, int t, const seq_sink_t *o)
         return;
     }
     tr->ratchet++;
+    st = drift_at(s, t, tpat(s, t), tr->pos, st);   /* (the same variation as the step's first hit) */
     if (t < NTRK && (tr->act[SC_MULTIPLY] || tr->flam_gap))
         fire_notes(s, t, st, tr->pos, tr->step_q8, tr->ratchet, o);
     tr->sub_to_next = !tr->flam_gap && tr->ratchet + 1 < tr->ratchets ? carry + tr->step_q8 / tr->ratchets : NEVER;
@@ -4732,6 +4892,10 @@ void seq_init(seq_t *s, patterns_t *P, uint8_t (*par)[NTP_ALL])
     for (t = 0; t < NSEQT; t++) {
         seq_trk_t *tr = &s->t[t];
         tr->rng = 0x9E3779B9u * (uint32_t)(t + 1);
+        if (t < NTRK) {
+            s->drift_seed[t] = st_hash((uint32_t)t + 77u);
+            s->drift_every[t] = 2;        /* a new variation every 4 passes */
+        }
         tr->to_next = NEVER;
         tr->sub_to_next = NEVER;
         tr->st_pool_lane = 0xFF;

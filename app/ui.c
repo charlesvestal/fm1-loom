@@ -5231,6 +5231,14 @@ static void list_change_do(int32_t e)
     }
     switch (id) {
     case A_ENGINE: ui.pick_engine = (uint8_t)eg_step(ui.pick_engine, d); break;
+    case A_DRIFT: case A_DRIFT_EVERY:
+        if (trk < NTRK) {
+            if (id == A_DRIFT)
+                seq.drift[trk] = (uint8_t)clampi(seq.drift[trk] + 10 * d, 0, 100);
+            else
+                seq.drift_every[trk] = (uint8_t)clampi(seq.drift_every[trk] + d, 0, DRIFT_HOLD);
+        }
+        break;
     case A_ROTATE: case A_SHIFT: {               /* how far: never 0 (left / down past 1 goes to -1) */
         int8_t *v = id == A_ROTATE ? &ui.pick_rot : &ui.pick_shift;
         int m = id == A_ROTATE ? 16 : 24, n = pick_amount(*v) + d;
@@ -6948,6 +6956,18 @@ static void action_run(int a)
         say_bs(S_ROTATED, t);
         break;
     }
+    case A_DRIFT_NEW:
+        if (trk < NTRK)
+            seq.drift_seed[trk] = seq.drift_seed[trk] * 1664525u + 1013904223u + plat_ms();
+        say("NEW DRIFT", 0);
+        break;
+    case A_DRIFT_KEEP:
+        mv_end();                                /* (a stage of its own: HOME + REC brings the pattern back) */
+        undo_pat(trk, cur_pat(trk), 0);
+        if (seq_drift_keep(&seq, trk))
+            mark_dirty();
+        say("DRIFT KEPT", 0);
+        break;
     case A_SHIFT: {
         int v = pick_amount(ui.pick_shift);
         char t[12];

@@ -474,6 +474,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_DU
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
        A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, A_RISE, A_TAIL, A_DEL_BAR, A_CLEAR_STEP,
        A_AUDITION, A_METER, A_CLEAR_SOUND, A_KNOTE, A_SYNC, A_LOOP_BAR, A_CUT,
+       A_DRIFT, A_DRIFT_EVERY, A_DRIFT_NEW, A_DRIFT_KEEP,
 #if FM1B_USB_DRIVE
        A_CARD,                                      /* (LOOM-8 SD: CARD, with USB PORT host) */
 #endif
@@ -510,7 +511,7 @@ static int pick_sets(int a)
     PS_BIT(A_AUDITION, w) | PS_BIT(A_SLOT_X1, w) | PS_BIT(A_SLOT_X2, w) | PS_BIT(A_SLOT_X3, w) | \
     PS_BIT(A_SLOT_X4, w) | PS_BIT(A_ME_TGT1, w) | PS_BIT(A_ME_SUS1, w) | PS_BIT(A_ME_LOOP1, w) | \
     PS_BIT(A_ME_TGT2, w) | PS_BIT(A_ME_SUS2, w) | PS_BIT(A_ME_LOOP2, w) | PS_BIT(A_KNOTE, w) | PS_BIT(A_SYNC, w) | \
-    PS_BIT(A_CUT, w) | PS_BIT(A_BT_AUDIO, w) | PS_BIT(A_BT_MIDI, w) | \
+    PS_BIT(A_CUT, w) | PS_BIT(A_DRIFT, w) | PS_BIT(A_DRIFT_EVERY, w) | PS_BIT(A_BT_AUDIO, w) | PS_BIT(A_BT_MIDI, w) | \
     PS_CARD(w))
     static const uint32_t M[5] = {PS_WORD(0), PS_WORD(1), PS_WORD(2), PS_WORD(3), PS_WORD(4)};
 #undef PS_WORD
@@ -4760,6 +4761,20 @@ static void list_steps(int trk)
     static char bar_t[8];
     char v[16];
     int to = pat_first_empty(trk), paste = clip_ok && clip_kind != CK_STEP;   /* (a step pastes onto steps held) */
+    if (seq_drift_can(&seq, trk)) {                  /* DRIFT first: turned up and down while it plays */
+        static const char EVERY[DRIFT_HOLD + 1][8] = {"1 loop", "2 loops", "4 loops", "8 loops", "never"};
+        list_head("drift");
+        if (seq.drift[trk])
+            s_cat(s_num(v, "", seq.drift[trk]), "%");
+        else
+            bpe_cat(v, S_OFF);
+        list_pick(A_DRIFT, v);
+        if (seq.drift[trk]) {
+            list_pick(A_DRIFT_EVERY, EVERY[seq.drift_every[trk] % (DRIFT_HOLD + 1)]);
+            list_act0(A_DRIFT_NEW);
+            list_act0(A_DRIFT_KEEP);
+        }
+    }
     list_head(T(pattern));
     if (to >= 0)
         s_num(v, "P", (uint32_t)to + 1u);

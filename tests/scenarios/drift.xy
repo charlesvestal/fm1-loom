@@ -1,0 +1,18 @@
+# DRIFT on Steps' list: turned up, it shows its other rows; KEEP DRIFT writes the variation and turns it off
+wait 300
+track 2
+tap SEQ
+tap SEL
+expect listopen 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+tap PLAY
+wait 3000
+turn SELECT 1
+turn SELECT 1
+turn SELECT 1
+tap SEL
+wait 200
+shot drift_kept
+tap PLAY
