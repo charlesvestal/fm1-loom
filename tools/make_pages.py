@@ -521,7 +521,9 @@ def main(pkg, version, out, card=None):
     import gen_samples
     import sampleio
     # LOOM-8's own sounds (out of the firmware since 0.8): the installer and the samples page add them to the bank
+    # (with the breaks, breaks.bin, when the bank has none of the user's samples)
     (out / "samples" / "factory.bin").write_bytes(sampleio.user_bank(gen_samples.factory_set()))
+    (out / "samples" / "breaks.bin").write_bytes(sampleio.user_bank(gen_samples.breaks()))
     (out / "samples" / "breaks").mkdir()
     for brk, f, _, _ in gen_samples.RECORDINGS:
         shutil.copy(gen_samples.SAMPLE_DIR / f, out / "samples" / "breaks" / f"{brk}.wav")

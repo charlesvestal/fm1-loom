@@ -718,7 +718,7 @@ On auto, the page picks the best quality at which everything fits. To make room,
 
 ### The breaks
 
-LOOM-8 has four breaks for the slice engine: classic, heat, choke and ecstasy. They aren't on the FM-1 to begin with. Press Add the breaks on the samples page, then Send. The breaks and LOOM-8's own sounds nearly fill the space between them, so there's no room for yours unless you leave one set out.
+LOOM-8 has four breaks for the slice engine: classic, heat, choke and ecstasy. The installer puts them on the FM-1 when it holds no samples of yours. If yours were there first, press Add the breaks on the samples page, then Send. The breaks and LOOM-8's own sounds nearly fill the space between them, so to add your own, press Leave out the breaks or Leave out LOOM-8's sounds.
 
 ### The sample engine
 
