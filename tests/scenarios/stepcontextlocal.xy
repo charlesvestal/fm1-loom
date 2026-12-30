@@ -1,0 +1,64 @@
+# The step editor uses its own selector lock, then the track's setting.
+wait 300
+track 2
+knob 2 ltype wave
+knob 2 ldest filter
+knob 2 lx 0
+pat 2 1 16 1 50 0 50
+lock 2 1 1 ltype 2
+lock 2 1 1 lx 85
+lock 2 1 2 ldest 4
+lock 2 1 2 lx 1
+key w1 down
+tap LFO
+press SEL
+turn K4 1
+release SEL
+expect lock 2 1 1 lx 85
+expect lock 2 1 2 lx 255
+expect lock 2 1 2 ldest 6
+key w1 up
+
+track 3
+knob 3 engine knit
+knob 3 o2wave saw
+pat 3 1 16 1 50 0 50
+lock 3 1 1 o2wave 2
+lock 3 1 1 o2shape 70
+key w1 down
+tap EDIT
+turn SELECT 1
+turn K4 1
+expect lock 3 1 2 o2shape 1
+key w1 up
+
+track 4
+knob 4 player arp
+knob 4 ap1 64
+pat 4 1 16 1 50 0 50
+lock 4 1 1 player 2
+lock 4 1 1 ap1 80
+key w1 down
+tap ARP
+turn SELECT 3
+expect lockpage Players_2
+turn K1 1
+expect lock 4 1 2 ap1 65
+key w1 up
+
+# Clearing the track's ARP rate leaves the same slot on a step using Strum.
+projnew
+wait 300
+track 2
+knob 2 player arp
+lock 2 1 1 p1 4
+lock 2 1 2 player 2
+lock 2 1 2 p1 36
+tap EDIT
+tap ARP
+expect page Players
+press SEL
+turn K2 1
+release SEL
+expect lock 2 1 1 p1 255
+expect lock 2 1 2 p1 36

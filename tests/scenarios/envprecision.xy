@@ -1,0 +1,12 @@
+# A small movement of ENV's attack knob must change the displayed time.
+wait 300
+turn ALGO 1
+knob 2 a 0
+tap ENV
+listen
+where
+said attack 1 ms
+turn K1 1
+expect par2.a 1
+where
+said attack 1.08 ms

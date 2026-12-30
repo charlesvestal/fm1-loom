@@ -1463,8 +1463,8 @@ static void acid_tests(void)
     check("acid's decay 127 shows 2.0 s", !strcmp(tp_info(TP_D, EG_ACID)->name, "decay") && !strcmp(num, "2.0") &&
                                               !strcmp(unit, "s"));
     tp_text(TP_A, 32, EG_ACID, num, unit);
-    check("acid's attack defaults to the stock 3 ms", tp_info(TP_A, EG_ACID)->def == 32 && !strcmp(num, "3") &&
-                                                          !strcmp(unit, "ms"));
+    check("acid's stock attack setting shows 3.1 ms", tp_info(TP_A, EG_ACID)->def == 32 && !strcmp(num, "3.1") &&
+                                                       !strcmp(unit, "ms"));
     tp_text(TP_R, 51, EG_ACID, num, unit);
     check("acid's length defaults to the stock 1.2 s", !strcmp(tp_info(TP_R, EG_ACID)->name, "length") &&
                                                            tp_info(TP_R, EG_ACID)->def == 51 && !strcmp(num, "1.2"));
@@ -3289,8 +3289,37 @@ int main(void)
     }
     tp_text(TP_LSPEED, 127, 0, num, unit);
     check("LFO speed 127 shows 30.0 Hz", !strcmp(num, "30.0") && !strcmp(unit, "Hz"));
+    {
+        int same = 1;
+        for (int player = 0; player < NPL; player++) {
+            for (int p = TP_P1; p <= TP_AP4; p++)
+                same &= tp_player_default(p, player) == tp_player_info(p, player)->def;
+            same &= tp_player_default(TP_RUP, player) == tp_player_info(TP_RUP, player)->def;
+        }
+        check("step-only Players use the same defaults as track Players", same);
+    }
     tp_text(TP_A, 0, 0, num, unit);
     check("attack 0 shows 1 ms", !strcmp(num, "1") && !strcmp(unit, "ms"));
+    {   /* The short part of each attack curve, and the full linear drum delay. */
+        static const int engines[] = {EG_KNIT, EG_ACID, EG_DRUMLINE};
+        static const int params[] = {TP_A, TP_A, TP_DRUM(0, DP_LAG)};
+        static const int end[] = {41, 55, 127};
+        static const char *const label[] = {"short amp attack clicks show different times",
+                                             "short Acid attack clicks show different times",
+                                             "every drum delay click shows a different time"};
+        for (size_t j = 0; j < sizeof engines / sizeof engines[0]; j++) {
+            uint8_t par[NTP];
+            char was[16] = "";
+            int distinct = 1;
+            sound_default(par, engines[j]);
+            for (int v = 0; v <= end[j]; v++) {
+                tp_text_par(params[j], v, par, num, unit);
+                distinct &= !strcmp(unit, "ms") && strcmp(num, was) != 0;
+                strcpy(was, num);
+            }
+            check(label[j], distinct);
+        }
+    }
     tp_text(TP_LDEST, LD_FILTER, 0, num, unit);
     check("LFO destination shows the module", !strcmp(num, "filter"));
     tp_text(TP_LDEST, LD_FILTER + LD_FREE, 0, num, unit);
@@ -3547,6 +3576,30 @@ int main(void)
         check("every preset value is inside its knob's range", ok);
     }
 
+    {
+        /* A Square lock sounds like track Square unless the step also overrides Shape. */
+        float square[N];
+        int matches = 0, overrides = 0;
+        for (int pass = 0; pass < 3; pass++) {
+            reset();
+            par[0][TP_X2] = 127;
+            par[0][TP_O2WAVE] = pass == 0 ? O2W_SQUARE : O2W_SAW;
+            par[0][TP_O2SHAPE] = pass == 0 ? 64 : 0;
+            if (pass > 0)
+                synth_lock(S, 0, TP_O2WAVE, O2W_SQUARE);
+            if (pass == 2)
+                synth_lock(S, 0, TP_O2SHAPE, 0);
+            synth_note_on(S, 0, 60, 100, 0, 1);
+            block(N, &finite);
+            if (pass == 0)
+                memcpy(square, L, sizeof square);
+            else if (pass == 1)
+                matches = memcmp(square, L, sizeof square) == 0;
+            else
+                overrides = memcmp(square, L, sizeof square) != 0;
+        }
+        check("Osc 2 wave locks use the selected wave's Shape unless it is locked", matches && overrides);
+    }
     /* every engine, default sound */
     reset();
     for (e = 0; e < NENGINE; e++) {
@@ -4038,6 +4091,36 @@ int main(void)
     par[0][TP_LX] = 64;
     synth_note_on(S, 0, 48, 100, 0, 1);
     check("a wobble's volume amount moves the level", swing(40, 172, &finite) > 1.5f);
+    {
+        /* A Wobble lock must not read Wave's Start as its Volume. */
+        synth_mlfo_t factory, locked, override;
+        reset();
+        par[0][TP_LTYPE] = LT_WOBBLE;
+        par[0][TP_LSPEED] = 3;
+        par[0][TP_LAMT] = 64;
+        par[0][TP_LDEST] = 96;
+        par[0][TP_LX] = 64;
+        par[0][TP_LX2] = 0;
+        synth_prepare(S, N);
+        synth_midi_lfo(S, 0, &factory);
+
+        reset();
+        par[0][TP_LTYPE] = LT_WAVE;
+        par[0][TP_LSPEED] = 3;
+        par[0][TP_LDEST] = LD_FILTER | LD_FREE;
+        par[0][TP_LX2] = 0;
+        synth_lock(S, 0, TP_LTYPE, LT_WOBBLE);
+        synth_prepare(S, N);
+        synth_midi_lfo(S, 0, &locked);
+        synth_lock(S, 0, TP_LDEST, 64);
+        synth_prepare(S, N);
+        synth_midi_lfo(S, 0, &override);
+        check("a step's Wobble defaults Volume and honors its explicit lock",
+              factory.gain == locked.gain && locked.gain < 1.0f && override.gain == 1.0f);
+        check("Wave and Drift share the same track rate and target",
+              tp_lfo_base(par[0], TP_LSPEED, LT_DRIFT) == par[0][TP_LSPEED] &&
+              tp_lfo_base(par[0], TP_LDEST, LT_DRIFT) == par[0][TP_LDEST]);
+    }
     {
         int sh, ok = 1;
         for (sh = 0; sh < 5; sh++) {

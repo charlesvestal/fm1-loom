@@ -208,11 +208,14 @@ Turn **SELECT** while you hold the step for NUDGE, which plays it up to half a s
 
 You can do more while you hold a step:
 
-- Press a later white key to stretch the note to that step. A line under the cells shows how far it reaches.
+- Tap a later white key to stretch the note to that step. A line under the cells shows how far it reaches. Hold the
+  later key for 700 ms or longer to release both steps without changing their length.
 - Press **OCT−** or **OCT+** to move the step left or right.
 - Press a black key on a drum track to add another sound, or take it off.
 - Tap **SEQ** to replace its notes. Play the new chord, then tap **SEQ** again.
-- Press **SEL** to see its notes, remove one, clear the step, or copy it. To paste, hold another step, press **SEL** and choose PASTE STEP.
+- Tap **SEL** to open the step menu. You may release the step keys while the menu is open. With several steps selected,
+  the menu lists each distinct note or drum sound. Removing one takes it off every selected step that contains it.
+  You can clear or paste to several steps at once. To copy, select one step.
 
 To edit several steps at once, hold the first one, press the others, and turn a knob.
 
@@ -344,7 +347,13 @@ T2      C . . C . . C . . . C . . A . .
 cutoff  20 . . 20 . . 85 . . . 20 . . 60 . .
 ```
 
-To clear a lock, hold the step, hold **SEL** and turn the knob. Without a step held, this clears the knob's locks in the whole pattern. To record locks, hold **REC** and turn a knob while the pattern plays.
+To clear a lock, open the step's lock page. While holding **SEL**, you may release the step keys and turn the knob. The selected steps stay held until you release **SEL**. If you start with no steps held, **SEL** and a knob clear that knob's locks in the whole pattern.
+
+For a lock that selects an option, you can also turn one click left from its first option to `-`. For example, turning left from a step's Player set to Off clears that step's Player lock.
+
+The step editor uses the Player, LFO Type and Osc 2 Wave locks on the selected step, with the track settings as defaults. Playback can carry a lock from an earlier step or change the active control through Shape or MOD. The editor continues to show the controls for the selected step’s written settings.
+
+To record locks, hold **REC** and turn a knob while the pattern plays.
 
 ### Feel
 
@@ -487,6 +496,9 @@ Turn the rate to the left for speeds in time with the song, and to the right for
 
 Turn START on the second page to choose whether the LFO starts again on each note or runs free.
 
+To set the LFO on a single step, hold the step and press **LFO**. If you change its type, any unlocked controls
+that keep the same meaning inherit the track's values. The other controls use the selected LFO type's defaults.
+
 To duck a bass under the kick, set the type to pump and SOURCE to kicks. It then listens only to the kick drum. If you choose a whole track as the source, every sound on it counts.
 
 When an LFO or an envelope moves a knob, a small tick on that knob's bar shows where it is now.
@@ -505,6 +517,8 @@ Knit is the everyday synth, good for basses, brass, strings, stabs and pads. It 
 | Levels | The volume of osc 2, the sub and some noise. ANALOG adds drift and a little dirt |
 
 Osc 2 and the sub are silent until you turn them up on Levels. For a classic two-oscillator sound, turn up osc 2, leave its interval at 0 and add a little detune.
+
+If a step locks Osc 2 to a different wave, Shape starts at that wave's default. Lock Shape on the same step to override it.
 
 ### Rayon
 
@@ -869,6 +883,10 @@ Delays, reverbs, choruses, lofi and rumble share one pool of memory. When there 
 A player changes what a track does with the notes you hold or write. Press **ARP** and turn **KNOB 1** to choose arp, strum, hold or random. The other pages are further along **SELECT**. Weave is always the second page, so turn past it.
 
 Players work on a synth track's steps as well as its keys. Give a step a chord and a long length, and the arp plays it.
+
+A step with a Player lock uses the track's settings when it has the same Player as the track. If it selects a
+different Player, its unset controls use that Player's defaults. For example, an ARP locked onto a step on a track
+with Player Off starts at 1/16 with a 50% gate. Turn the individual knobs to lock the settings you want to override.
 
 On Players the keyboard shows the notes the track is holding, after the conductor and the player. A step or a chord change lights those pitches even with your hands off the keys, on the screen and on the FM-1's keys. Held keys stay marked. A remembered Strum shape stays as dots; the bright keys are what is sounding now. The line above the keyboard names that sounding set, and a leftover count when not every pitch fits. **OCT−** and **OCT+** move the window; a note outside it shows as an arrow at the right of that line. A MIDI track shows the notes it sent. With lookahead on, that MIDI line can move a block before the USB note leaves.
 

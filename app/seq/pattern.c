@@ -414,12 +414,12 @@ int lane_pool_set(lane_t *L, int trk, int pat, uint16_t mask)
     return 0;
 }
 
-/* a track leaves the random player: its pools (one lane per pattern) go, so no lane stays taken that nothing shows */
-void lane_pool_free(lane_t *L, int trk)
+/* Reclaim the track's pitch pools except for the patterns marked in keep. */
+void lane_pool_free(lane_t *L, int trk, unsigned keep)
 {
     int k;
     for (k = 0; k < NLANE; k++)
-        if (L[k].used && L[k].trk == trk && L[k].param == LANE_POOL)
+        if (L[k].used && L[k].trk == trk && L[k].param == LANE_POOL && !(keep >> (L[k].pat % NPATT) & 1u))
             lane_clear(L, k);
 }
 

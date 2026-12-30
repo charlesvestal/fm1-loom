@@ -1,0 +1,36 @@
+# A MOD glide entering on the next bar starts from the LFO and Osc 2 values already playing.
+wait 300
+bpm 120
+knob 2 ltype wave
+modlane 1 2 lamt glide
+modval 1 2 lamt 9 96
+knob 2 ltype off
+pat 2 1 16 1 50 0 100
+notes 2 1 1 1 100 60
+lock 2 1 1 ltype 1
+knob 3 engine knit
+knob 3 o2wave saw
+modlane 1 3 o2shape glide
+modval 1 3 o2shape 9 96
+pat 3 1 16 1 50 0 100
+notes 3 1 1 1 100 60
+lock 3 1 1 o2wave 2
+tap PLAY
+wait 300
+expect live2.ltype 1
+expect live3.o2wave 2
+scenemod 1 1
+wait 1630
+expect live2.lamt 64
+expect live3.o2shape 64
+tap PLAY
+
+# Starting with the MOD pattern already queued uses the first step's selectors too.
+modval 1 2 lamt 9 64
+modval 1 3 o2shape 9 64
+tap PLAY
+expect live2.ltype 1
+expect live3.o2wave 2
+expect live2.lamt 64
+expect live3.o2shape 64
+tap PLAY

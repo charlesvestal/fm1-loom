@@ -1,0 +1,58 @@
+# Remove a shared pitch from a frozen selection. A pitch unique to the second step is also listed.
+wait 300
+turn ALGO 1
+notes 2 1 1 4 100 60 64
+notes 2 1 2 4 100 64 67
+notes 2 1 3 4 100 64
+key w0 down
+key w1 down
+tap SEL
+key w0 up
+key w1 up
+key w2 down
+norow COPY STEP
+row REMOVE G4
+row REMOVE E4
+tap SEL
+key w2 up
+expect note 2 1 1 60
+expect noteat 2 1 1 2 0
+expect note 2 1 2 67
+expect noteat 2 1 2 2 0
+expect note 2 1 3 64
+# Cancelling releases the selection so the next tap toggles the step normally.
+key w0 down
+tap SEL
+key w0 up
+tap HOME
+tapkey w0
+expect note 2 1 1 0
+# A sound on the second drum step is available even when the first step has only a kick.
+turn ALGO -1
+hits 1 1 1 xx..............
+hits 1 1 2 .x..............
+key w0 down
+key w1 down
+tap SEL
+key w0 up
+key w1 up
+row REMOVE snare
+tap SEL
+expect note 1 1 1 1
+expect note 1 1 2 1
+
+# A step's local Random player labels its stored pitch as a slot.
+projnew
+wait 300
+track 2
+knob 2 player off
+notes 2 1 1 1 100 60
+lock 2 1 1 player 4
+tap EDIT
+tap SEQ
+key w0 down
+tap SEL
+row REMOVE slot
+tap SEL
+expect note 2 1 1 0
+key w0 up

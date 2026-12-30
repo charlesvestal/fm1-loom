@@ -1,0 +1,32 @@
+# Turning off the track Player reclaims only pools without a Random step lock.
+wait 300
+track 2
+knob 2 player random
+notes 2 1 1 1 100 60
+lock 2 1 1 player 4
+key w0 down
+tap SEQ
+key w0 up
+tapkey w6
+tap SEQ
+expect pool 2 1 0x10
+
+spin K1 1
+key w0 down
+tap SEQ
+key w0 up
+tapkey w6
+tap SEQ
+expect pool 2 2 0x10
+knob 2 player off
+expect lock 2 1 1 player 4
+expect pool 2 1 0x10
+expect pool 2 2 0
+
+# The step-local picker continues editing the retained pool.
+spin K1 -1
+key w0 down
+tap SEQ
+key w0 up
+tapkey w4
+expect pool 2 1 0x11

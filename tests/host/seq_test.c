@@ -58,7 +58,7 @@ static void s_pan(void *x, int trk, int pan) { (void)x; log_ev(E_PAN, trk, pan, 
 static void s_drum_off(void *x, int trk, int sound) { (void)x; log_ev(E_DOFF, trk, sound, 0, 0, 0); }
 static void s_ghost(void *x, int trk, int sound, int vel) { (void)x; log_ev(E_GHOST, trk, sound, vel, 0, 0); }
 static const seq_sink_t sink = {s_on, s_off, s_drum, s_lock, s_bend, s_punch, s_midi, s_step,
-                                s_scene, s_metro, s_pan, s_drum_off, s_ghost, 0};
+                                s_scene, s_metro, s_pan, s_drum_off, s_ghost, 0, 0};
 
 static void fail(const char *what)
 {
@@ -1821,6 +1821,32 @@ static void t_arp(void)
     seq_key(&S, 0, 60, 1, 100);
     run(2 * L16);
     CHECK(on_n(0) && near(on_n(0)->t, L16, 2));
+    /* A different Player starts from its defaults. The same Player inherits its knobs. */
+    static const struct { int player, rate_lock, gate_lock, period, gate; } step_arp[] = {
+        {PL_OFF,   LOCK_NONE, LOCK_NONE, 1, ARP_GATE_DEF},
+        {PL_STRUM, LOCK_NONE, LOCK_NONE, 1, ARP_GATE_DEF},
+        {PL_ARP,   LOCK_NONE, LOCK_NONE, 2, 51},
+        {PL_OFF,   4,         0,         2, ARP_GATE_LO},
+        {PL_OFF,   4,         95,        2, 95},
+    };
+    for (size_t i = 0; i < sizeof step_arp / sizeof step_arp[0]; i++) {
+        reset();
+        par[0][TP_PLAYER] = (uint8_t)step_arp[i].player;
+        par[0][TP_P1] = 4;
+        par[0][TP_AP1] = 51;
+        note(0, 0, 60, 100);
+        st(0, 0)->len = (uint8_t)step_len_code(16);
+        P.lane[lane_alloc(P.lane, 0, 0, TP_PLAYER, 0)].val[0] = PL_ARP;
+        if (step_arp[i].rate_lock != LOCK_NONE)
+            P.lane[lane_alloc(P.lane, 0, 0, TP_P1, 0)].val[0] = (uint8_t)step_arp[i].rate_lock;
+        if (step_arp[i].gate_lock != LOCK_NONE)
+            P.lane[lane_alloc(P.lane, 0, 0, TP_AP1, 0)].val[0] = (uint8_t)step_arp[i].gate_lock;
+        start();
+        run(3 * L16);
+        const uint32_t period = (uint32_t)step_arp[i].period * L16;
+        CHECK(on_n(0) && on_n(1) && near(on_n(1)->t - on_n(0)->t, period, 3));
+        CHECK(off_of(on_n(0)) && near(off_of(on_n(0))->t - on_n(0)->t, period * step_arp[i].gate / 127, 3));
+    }
     printf("ok %s\n", cur);
 }
 
@@ -5192,7 +5218,7 @@ static void t_cuts_lanes(void)
             CHECK(!lane_pool_get(P.lane, t, pt) && lane_find(P.lane, t, pt, LANE_CUT, 0) < 0);
             pattern_clear_locks(P.lane, t, pt);
             lane_pool_set(P.lane, t, pt, 0);
-            lane_pool_free(P.lane, t);
+            lane_pool_free(P.lane, t, 0);
             CHECK(!mod_lanes(P.lane, pt, ix));
             for (int p = 0; p < NTP; p++)
                 CHECK(mod_lane_find(P.lane, pt, t, p) < 0);
@@ -5294,6 +5320,19 @@ static void t_mod_before_first(void)
     CHECK(lock_val(0, TP_CUT, 10) == 40);
     CHECK(abs(lock_val(0, TP_CUT, BAR) - 70) <= 1);
     CHECK(lock_val(0, TP_CUT, 2 * BAR + 100) == 100);
+
+    /* The glide reads the Player selected on the same tick, and any explicit gate there. */
+    for (int gate = 0; gate < 2; gate++) {
+        reset();
+        note(0, 0, 60, 100);
+        P.lane[lane_alloc(P.lane, 0, 0, TP_PLAYER, 0)].val[0] = PL_ARP;
+        if (gate)
+            P.lane[lane_alloc(P.lane, 0, 0, TP_AP1, 0)].val[0] = 32;
+        k = mod_lane(0, 16, TS_1, 0, 0, TP_AP1, 1);
+        P.lane[k].val[8] = 96;
+        start();
+        CHECK(seq_mod_value(&S, 0, TP_AP1) == (gate ? 32 : ARP_GATE_DEF));
+    }
     printf("ok %s\n", cur);
 }
 static void t_mod_hand(void)
@@ -5334,6 +5373,18 @@ static void t_mod_over_lock(void)
     mrun(8 * L16);
     CHECK(lock_val(0, TP_CUT, 16 * L16) == 10);
     CHECK(P.lane[l].val[3] == 10);                         /* (the pattern's lane is as it was) */
+
+    reset();
+    note(0, 0, 60, 100);
+    st(0, 0)->len = (uint8_t)step_len_code(8);
+    P.lane[lane_alloc(P.lane, 0, 0, TP_PLAYER, 0)].val[0] = PL_ARP;
+    P.lane[lane_alloc(P.lane, 0, 0, TP_AP1, 0)].val[0] = 32;
+    k = mod_lane(0, 4, TS_4, 0, 0, TP_AP1, 0);
+    P.lane[k].val[0] = 95;
+    start();
+    mrun(L16);
+    CHECK(on_n(0) && off_of(on_n(0)) &&
+          near(off_of(on_n(0))->t - on_n(0)->t, L16 * 95 / 127, 3));   /* the MOD gate wins */
     printf("ok %s\n", cur);
 }
 static void t_mod_scene(void)

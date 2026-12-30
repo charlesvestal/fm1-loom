@@ -1,0 +1,25 @@
+# Clearing the only lock on a lane lets another control use it, even at capacity.
+wait 300
+track 2
+knob 2 player arp
+notes 2 1 1 1 100 60
+lock 2 1 1 player 0
+lanefill 96
+expect lanes 96
+key w0 down
+tap ARP
+turn SELECT 2
+expect lockpage Players
+turn K1 -1
+expect lanes 95
+tap ENV
+turn K1 1
+expect lane 2 1 a 1
+expect lanes 96
+press SEL
+turn K1 1
+release SEL
+expect lanes 95
+key w0 up
+key w1 up
+key w0 up

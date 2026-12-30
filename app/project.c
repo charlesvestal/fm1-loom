@@ -639,13 +639,15 @@ static int player_control_top(int p)
     return hi;
 }
 
-/* A lock or MOD lane can reach another Player, LFO type or destination. */
-static int player_lfo_control_top(int p)
+/* A lock or MOD lane can reach another Player, LFO type or destination, or Osc 2 wave. */
+static int context_control_top(int p)
 {
     if (tp_is_player_control(p))
         return player_control_top(p);
     if (p >= TP_LSPEED && p <= TP_LX2)
         return 127;
+    if (p == TP_O2SHAPE)
+        return tp_info(p, EG_KNIT)->hi;
     return -1;
 }
 
@@ -653,7 +655,7 @@ static int mod_lane_top(int trk, int p)
 {
     if (trk == MODT_MST)
         return master_max(p);
-    const int hi = trk < NTRK ? player_lfo_control_top(p) : -1;
+    const int hi = trk < NTRK ? context_control_top(p) : -1;
     return hi >= 0 ? hi : lane_top(trk, p);
 }
 
@@ -750,7 +752,7 @@ static void patterns_clamp(void)
                 if (l->val[st] >= NHIT)
                     l->val[st] = LOCK_NONE;
         if (l->used && !lane_is_note(l->param)) {
-            const int hi = l->trk < NTRK ? player_lfo_control_top(l->param) : -1;
+            const int hi = l->trk < NTRK ? context_control_top(l->param) : -1;
             if (hi >= 0) {
                 for (int st = 0; st < PAGE_STEPS; st++)
                     if (l->val[st] != LOCK_NONE && l->val[st] > hi)
