@@ -2707,6 +2707,45 @@ static void insert_tests(void)
                   "echo on the beat after the note", slot_room(S, 0, 1) && finite &&
                   (q ? echo > 1e-6f : echo > before * 30.0f && echo > 1e-4f));
         }
+        for (int md = 0; md < NRV; md++) {   /* a slot's reverb on a loud track (peaks at 2, before its volume): eight
+                                              * times a quiet one's sound, its lines not clipped (#183) */
+            static float w[2][2 * 44100 / 32 * 32];
+            static int16_t rm[EFX_NB * EFX_INS_N] __attribute__((aligned(8)));
+            double e = 0.0, q = 0.0;
+            const int nb = efx_need(EF_REVERB, md, 0);
+            if (md == 8)                         /* (chaos echo: its feedback alone fills its lines) */
+                continue;
+            for (int g = 0; g < 2; g++) {
+                efx_ins_t st;
+                float ph = 0.0f, kn[3];
+                uint8_t xt[4] = {(uint8_t)md, 0, 0, 0}, pr[NTP];
+                memset(&st, 0, sizeof st);
+                memset(rm, 0, sizeof rm);
+                memcpy(pr, par[0], sizeof pr);
+                pr[TP_SLOT[1][SL_EF]] = EF_REVERB;
+                pr[TP_SLOT[1][SL_X1]] = (uint8_t)md;
+                for (int j = 0; j < 3; j++)
+                    kn[j] = (float)tp_info_par(TP_SLOT[1][SL_K1 + j], pr)->def;
+                xt[1] = (uint8_t)tp_info_par(TP_SLOT[1][SL_X2], pr)->def;
+                for (uint32_t b = 0; b < sizeof w[0] / sizeof w[0][0]; b += 32) {
+                    float bl[32], br[32];
+                    for (int i = 0; i < 32; i++) {   /* (a chord of two, on for a second) */
+                        const float t = (float)(b + (uint32_t)i) / 44100.0f;
+                        bl[i] = br[i] = t > 1.0f ? 0.0f : (g ? 0.125f : 1.0f) *
+                                        (sinf(6.2831853f * 261.6f * t) + sinf(6.2831853f * 392.0f * t));
+                    }
+                    efx_insert(EF_REVERB, &st, &ph, rm, nb, kn, xt, 127, 0.0f, 120.0f, 0, bl, br, 32);
+                    memcpy(w[g] + b, bl, sizeof bl);
+                }
+            }
+            for (uint32_t i = 0; i < sizeof w[0] / sizeof w[0][0]; i++) {
+                const double d = (double)w[0][i] - 8.0 * (double)w[1][i];
+                e += d * d;
+                q += 64.0 * (double)w[1][i] * (double)w[1][i];
+            }
+            printf("    a loud track's %s: %.1f dB off a quiet one's\n", RV_NAME[md], 10.0 * log10(e / q + 1e-20));
+            check("a reverb in a slot does not clip on a loud track", nb <= EFX_NB && q > 1e-3 && e < q * 1e-2);
+        }
         {   /* rumble: a short low note, then its tail after the voice has ended: low (few zero crossings) */
             int zc = 0, nn = 0;
             float prev = 0.0f;

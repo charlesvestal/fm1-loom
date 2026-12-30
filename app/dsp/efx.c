@@ -2210,6 +2210,9 @@ static void ins_nums(float *p, int ef, const float *kn, const uint8_t *xt)   /* 
 #define DL_WET 1.26f                             /* a track's delay's echoes made up (+2 dB: as loud as the dry on a
                                                   * held sound at its defaults) */
 #define RVI_WET 1.12f                            /* its reverb's (+1 dB) */
+#define RVI_IN 0.125f                            /* lush's and the PSX modes' input here, made up after: their lines
+                                                  * clip at 1, and a slot has the track before its volume, chords at 2 and
+                                                  * more (the plate's lines hold 2 and its combs take less: as it was) */
 #define CHO_WET 1.19f                            /* its chorus's (+1.5 dB) */
 #define BIG_GLIDE 0.07f                          /* (fx.c's GLIDE: a block's share, ~10 ms) */
 static __attribute__((noinline)) void big_run(int ef, efx_ins_t *st, int16_t *mem, int nb, const float *kn,
@@ -2225,7 +2228,8 @@ static __attribute__((noinline)) void big_run(int ef, efx_ins_t *st, int16_t *me
                                                   * memory's; none said: the longest) */
     const int mode = dl ? (int)dlen : xt[0] >= NRV ? RV_PLATE : xt[0];
     const uint8_t k[4] = {(uint8_t)kn[0], dl ? xt[0] : (uint8_t)kn[1], (uint8_t)kn[dl ? 1 : 2], dl ? (uint8_t)kn[2] : xt[1]};
-    const float mx = (float)mix * (1.0f / 127.0f), mu = mix_up(mx), wu = dl ? DL_WET : RVI_WET;
+    const float mx = (float)mix * (1.0f / 127.0f), mu = mix_up(mx), in = dl || mode == RV_PLATE ? 0.5f : 0.5f * RVI_IN,
+                wu = dl ? DL_WET : mode == RV_PLATE ? RVI_WET : RVI_WET / RVI_IN;
     float shm = 0.0f;
     if (!hold) {
         efx_nums(g->pt, &shm, ef, mode, k, bpm, dl ? xt[2] : 0, dl ? xt[3] : 0);
@@ -2260,7 +2264,7 @@ static __attribute__((noinline)) void big_run(int ef, efx_ins_t *st, int16_t *me
         for (i = 0; i < 6; i++)
             g->pc[i] += (g->pt[i] - g->pc[i]) * BIG_GLIDE;
         for (i = 0; i < m; i++) {
-            x[i] = 0.5f * (bl[j + i] + br[j + i]);
+            x[i] = in * (bl[j + i] + br[j + i]);
             any |= x[i] != 0.0f;
             ol[i] = orr[i] = 0.0f;
         }
