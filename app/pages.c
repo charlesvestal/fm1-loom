@@ -425,7 +425,7 @@ static const uint16_t BEND_VAL_OFF[10] = {S_DOWN_UP, S_UP_DOWN, S_BUMP_DOWN, S_B
 static const uint16_t TON_VAL_OFF[10] = {S_IGNORE, S_TRANSPOSE, S_OCT_UP, S_N_5TH_UP, S_N_3RD_UP, S_SEMI_UP, S_SEMI_DOWN, S_SNAP_33, S_SNAP_66, S_SNAP_100};
 static const uint16_t JUMP_MOVE_OFF[6] = {S_FORWARD, S_BACK, S_FWD_OR_BACK, S_STAY, S_ALIGN, S_RANDOM};   /* 4..9 */
 NAMES(TS_NAME, NTS, "1/2", "1", "2", "3", "4", "5", "6", "8", "16");
-NAMES(LIGHTS_NAME, 3, "off", "on", "keys");
+NAMES(LIGHTS_NAME, 4, "off", "on", "keys", "night");
 /* Setup's CLOCK: the knob's order (internal, receive, send) and the stored SEQ_CLK_* (0, 1 were off, on) */
 NAMES(CLOCK_NAME, SEQ_NCLK, "internal", "receive", "send");
 static const uint8_t CLOCK_POS[SEQ_NCLK] = {0, 2, 1};                  /* SEQ_CLK_* -> the knob's position */
@@ -3090,7 +3090,7 @@ static void page_knobs(knob_t *k)
         break;
     }
     case P_SETUP:
-        kname(&k[0], T(LIGHTS), LIGHTS_NAME, proj.lights, 3);
+        kname(&k[0], T(LIGHTS), LIGHTS_NAME, proj.lights, 4);
         kname(&k[1], T(CLOCK), CLOCK_NAME, CLOCK_POS[proj.clock % SEQ_NCLK], SEQ_NCLK);
         kname(&k[2], T(NOTES_OUT), ONOFF, proj.send_notes != 0, 2);
         kv(&k[3], T(THEME), THEME_OF_PROJ()->name, theme_ix(), (int)NTHEMES - 1);

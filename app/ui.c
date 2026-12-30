@@ -2832,7 +2832,7 @@ static void key_down(int k)
 /* what key_down(k) would play now: 1, the track and the note, when the press goes to keyboard_down's own note (KM_PLAY).
  * key_down's order and conditions, nothing else (no side effects): the tick plays it at once (app_tick). Keep in step
  * with key_down and keyboard_down: the host counts a press predicted wrongly (tk_miss) and the scenarios expect none */
-static int key_plays(int k, int *tr, int *nt)
+static int key_sounds(int k, int *tr, int *nt)   /* (step record too, whose notes are the main loop's; the glow: leds) */
 {
     int trk = sel_trk(), w = ordinal(WHITE_K, 16, k), b = ordinal(BLACK_K, 11, k), p = ui.page;
     const int recording = (ui.btn >> B_SEQ & 1u) || ui.rec_armed || seq.rec || seq.rec_wait;
@@ -2868,8 +2868,6 @@ static int key_plays(int k, int *tr, int *nt)
     /* keyboard_down */
     if (trk == AUX_BRAIN || trk == AUX_WEAVE || trk == AUX_PUNCH)
         return 0;
-    if (ui.rec_armed && !playing())             /* (step record: the main loop's) */
-        return 0;
     if (is_aux(trk))
         trk = inst_trk();
     if (b >= 0 && is_drum(trk) && (ui.btn >> B_SEQ & 1u) && !seq.rec && !seq.rec_wait && !steps_page(ui.page))
@@ -2877,6 +2875,10 @@ static int key_plays(int k, int *tr, int *nt)
     *tr = trk;
     *nt = is_drum(trk) ? key_sound(k) : key_note(k);
     return 1;
+}
+static int key_plays(int k, int *tr, int *nt)
+{
+    return !(ui.rec_armed && !playing()) && key_sounds(k, tr, nt);   /* (step record: the main loop's) */
 }
 #define STEP_TAP_MS 700u                         /* a step's key let go sooner: a tap (toggles the step) */
 static void key_up(int k)
@@ -3667,7 +3669,7 @@ static void slot_turn(int pg, int j, int32_t e)
 static void setup_knob(int k, int32_t e)
 {
     if (k == 0)
-        proj.lights = (uint8_t)clampi(proj.lights + e, 0, 2);
+        proj.lights = (uint8_t)clampi(proj.lights + e, 0, 3);
     else if (k == 1)
         seq.clock = proj.clock = CLOCK_AT[clampi(CLOCK_POS[proj.clock % SEQ_NCLK] + (e > 0 ? 1 : -1), 0, SEQ_NCLK - 1)];
     else if (k == 2)
@@ -7276,6 +7278,8 @@ static void leds(void)
                 int s = ui.bar * 16 + (int)i;
                 if ((steps_page(ui.page) ? step_on(pst(tp, s), trk) : kit_has(pst(tp, s), ui.dsound + 1)) && s < slen)
                     mid |= 1u << WHITE_K[i];
+                else if (proj.lights == 3 && s < slen)   /* (night: the empty steps glow) */
+                    dim |= 1u << WHITE_K[i];
                 if (playing() && s == ph)
                     k |= 1u << WHITE_K[i];
             }
@@ -7432,8 +7436,17 @@ static void leds(void)
                     dim |= 1u << PXB_KEY;
             }
         }
+        if (proj.lights == 3 && ui.page != P_ARRANGE && !(steps_page(ui.page) && is_drum(trk))) {
+            /* night: the keys that play glow, to find them in the dark (one held that Players had glow: mid) */
+            int t, n;
+            mid |= dim & ui.keys;
+            for (i = 0; i < 27; i++)
+                if (key_sounds((int)i, &t, &n) || (ui.page == P_STEPS && ui.chordmode))
+                    dim |= 1u << i;
+        }
     }
-    loom_lights(b, k, proj.lights == 1, (dim | mid) & ~k, rec);
+    plat_dim_ns(proj.lights == 3 ? 1000u : 0u);   /* (night: many keys lit, so a fainter glow, and the notes stand out) */
+    loom_lights(b, k, proj.lights & 1, (dim | mid) & ~k, rec);
     plat_lights_mid(0, mid & ~k);
 }
 
