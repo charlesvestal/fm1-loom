@@ -657,7 +657,7 @@ You can also press **SEL** and turn **ALGORITHM** on the KIT row. If a pattern i
 | Burlap | Rough and quick |
 | Sequin | Shiny, with a long boom |
 | Frayed | Crushed and folded |
-| Denim | 909 samples with rubbery toms |
+| Denim | 909 samples with a driven kick and rubbery toms |
 | Linen | Short and dry |
 | Velvet | Deep and round |
 | Twill | The 909 |

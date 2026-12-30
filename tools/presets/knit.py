@@ -129,11 +129,11 @@ P("deep stab", "stab", "knit", knobs=dict(wave=40, detune=20, voices=2, width=80
   amp=(0, 80, 40, 70), fenv=(0, 62, 10, 60), filter=("lp24", 56, 20, 96, 64), sends=(35, 30), analog=70,
   fx2=("juno", 1, 50, 70), genres=("house", "garage"))
 # the dub techno chord: a short resonant saw into a long tape echo (1/8D), then the room
-P("dub chord", "stab", "knit", knobs=dict(wave=20, detune=15, voices=1, width=0), volume=86,
+P("dub chord", "stab", "knit", knobs=dict(wave=20, detune=15, voices=1, width=0), volume=122,
   amp=(0, 66, 0, 50), fenv=(0, 56, 0, 45), filter=("lp24", 60, 40, 80, 64), sends=(0, 40), analog=50,
   fx2=("delay", 108, 75, 64, 70), genres=("techno", "house"))
 # the techno rumble: a short low thump under the kick (play it with the kick), the rumble insert's dark tail after it
-P("rumble", "bass", "knit", knobs=dict(wave=0, detune=0, voices=1, width=0), mode="mono", volume=86,
+P("rumble", "bass", "knit", knobs=dict(wave=0, detune=0, voices=1, width=0), mode="mono", volume=127,
   amp=(0, 58, 0, 40), fenv=(0, 64, 0, 40), filter=("lp24", 34, 0, 64, 40), x=(64, 0, 60, 0),
   fx2=("rumble", 90, 30, 100), genres=("techno",))
 # a techno stab: two saws, a short pluck through the RAT

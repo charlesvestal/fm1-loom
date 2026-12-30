@@ -14,7 +14,7 @@ P("dusty keys", "keys", "sample", knobs=dict(sample=smp("piano"), start=2, lengt
   amp=(2, 96, 20, 72), filter=("lp12", 76, 0, 70, 64), sends=(0, 22), fx1=("tape", 70, 40, 127),
   genres=("lofi",))
 # the house piano: short and bright, the delay on the off-beats
-P("piano stab", "stab", "sample", knobs=dict(sample=smp("piano"), start=0, length=127, mode=0), volume=112,
+P("piano stab", "stab", "sample", knobs=dict(sample=smp("piano"), start=0, length=127, mode=0), volume=120,
   amp=(0, 80, 0, 56), filter=("hp12", 40, 0, 64, 64), sends=(30, 12), genres=("house", "garage"))
 # the piano backwards: a swell into the next bar
 P("rev piano", "fx", "sample", knobs=dict(sample=smp("piano"), start=0, length=127, mode=2), volume=127,
@@ -26,13 +26,13 @@ P("upright", "bass", "sample", knobs=dict(sample=smp("upright"), start=0, length
   genres=("lofi",))
 # the same, short, the filter plucked, deep in the tape: the jazz-hop bass under a dusty loop
 P("dusty bass", "bass", "sample", knobs=dict(sample=smp("upright"), start=0, length=127, mode=0), mode="mono",
-  volume=107, amp=(0, 74, 0, 50), fenv=(0, 70, 0, 50), filter=("lp24", 60, 20, 92, 40), fx1=("tape", 95, 30, 127),
+  volume=127, amp=(0, 74, 0, 50), fenv=(0, 70, 0, 50), filter=("lp24", 60, 20, 92, 40), fx1=("tape", 95, 30, 127),
   genres=("lofi", "garage"))
 # the string section, bowed: a slow bow, the lush room
 P("strings", "strings", "sample", knobs=dict(sample=smp("strings"), start=0, length=127, mode=1), volume=105,
   amp=(70, 80, 120, 90), filter=("lp12", 92, 0, 64, 64), sends=(0, 40), genres=("synthpop", "house"))
 # the garage string stab: the section's attack, cut short
-P("str stab", "stab", "sample", knobs=dict(sample=smp("strings"), start=4, length=127, mode=0), volume=112,
+P("str stab", "stab", "sample", knobs=dict(sample=smp("strings"), start=4, length=127, mode=0), volume=127,
   amp=(0, 76, 0, 54), filter=("lp12", 100, 0, 64, 64), sends=(25, 15), genres=("garage", "house"))
 # the strings backwards, swelling: a DnB intro
 P("swell", "pad", "sample", knobs=dict(sample=smp("strings"), start=0, length=127, mode=2), volume=110,
@@ -43,7 +43,7 @@ P("brass", "brass", "sample", knobs=dict(sample=smp("brass"), start=0, length=12
   amp=(30, 80, 115, 64), filter=("lp12", 92, 0, 64, 64), sends=(10, 25), fx1=("tape", 25, 60, 127),
   genres=("lofi", "house", "synthpop"))
 # the horn stab: the section's attack alone, for the chords
-P("horn stab", "stab", "sample", knobs=dict(sample=smp("brass"), start=0, length=127, mode=0), volume=114,
+P("horn stab", "stab", "sample", knobs=dict(sample=smp("brass"), start=0, length=127, mode=0), volume=127,
   amp=(0, 74, 0, 50), filter=("lp12", 104, 0, 64, 64), sends=(20, 10), genres=("house", "garage"))
 # the flute, breathy, its own vibrato
 P("flute", "lead", "sample", knobs=dict(sample=smp("flute"), start=0, length=127, mode=1), mode="mono", glide=6,
@@ -54,7 +54,7 @@ P("air flute", "pad", "sample", knobs=dict(sample=smp("flute"), start=0, length=
   amp=(80, 80, 120, 90), filter=("lp12", 82, 0, 64, 64), sends=(0, 40), fx1=("tape", 35, 50, 48), octave=-1,
   genres=("lofi",))
 # the orchestra hit: the eighties' stab, strings, horn and timpani at once
-P("orch hit", "stab", "sample", knobs=dict(sample=smp("orch hit"), start=0, length=127, mode=0), volume=114,
+P("orch hit", "stab", "sample", knobs=dict(sample=smp("orch hit"), start=0, length=127, mode=0), volume=127,
   amp=(0, 80, 0, 60), filter=("lp12", 110, 0, 64, 64), sends=(10, 15), genres=("synthpop", "house"))
 # the hit an octave down, darker: a DnB stab
 P("dark hit", "stab", "sample", knobs=dict(sample=smp("orch hit"), start=0, length=127, mode=0), volume=127,

@@ -168,8 +168,10 @@ KITS = [
     ]),
     # the mixed kits: the factory bank's 909 samples or the x models as the core, the new models as color (LOOM-8's own
 # models stay in the Loom kit)
-    ("Denim", [                                  # the 909 samples, sophie's toms, the x rim, cymbal and cowbell
-        smp("kick909", db=4),
+    ("Denim", [                                  # the 909 samples (the kick 9W9's, driven: the sample has nothing
+                                                 # above its bass to hear on a small speaker), sophie's toms, the x rim,
+                                                 # cymbal and cowbell
+        n9("kick909", 45, 90, 40, 56, 0, 60, 0, db=0),
         smp("snare909", db=10),
         hat(smp("hat909", decay=60), db=7, pan=56),                   # (cut short: about 80 ms)
         hat(smp("hat909"), db=9, pan=72),
@@ -208,7 +210,7 @@ KITS = [
         SO_BLIP,
     ]),
     ("Twill", [                                   # the 909's own circuits and its cymbals (9W9's)
-        n9("kick909", 45, 80, 20, 34, 0, 10, 0, db=0),
+        n9("kick909", 45, 80, 20, 60, 0, 50, 0, db=0),       # (driven: heard on a small speaker too)
         n9("snare909", 64, 41, 70, 68, 36, 0, db=7),
         hat(n9("ch909", 64, 84, 0, 0), db=6, pan=56),                 # (levels as Denim's hats)
         hat(n9("oh909", 64, 97, 0, 0), db=10, pan=72),
