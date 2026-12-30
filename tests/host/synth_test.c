@@ -3087,6 +3087,24 @@ static float gd_energy(int from, int n)
         e += (double)gd_buf[i] * (double)gd_buf[i];
     return (float)e;
 }
+static void gd_balance(int note, float *db)
+{
+    int finite = 1;
+    float sum = 0.0f;
+    const double f = 440.0 * pow(2.0, (note - 69) / 12.0);
+    gd_render(note, 100, -1, 8 * 1024 / N, &finite);
+    for (int h = 0; h < 6; h++) {
+        float best = 0.0f;
+        for (int c = -10; c <= 50; c += 5) {
+            float p = gd_power(1024, 4096, f * (h + 1) * pow(2.0, c / 1200.0));
+            best = p > best ? p : best;
+        }
+        db[h] = best;
+        sum += best;
+    }
+    for (int h = 0; h < 6; h++)
+        db[h] = 10.0f * log10f(db[h] / sum + 1e-3f);
+}
 static void grand_tests(void)
 {
     static const int KEY[] = {21, 33, 45, 60, 72, 84, 96, 108};
@@ -3139,6 +3157,20 @@ static void grand_tests(void)
             ok = 0;
     }
     check("grand: in tune, the bass too", ok && finite);
+    {
+        float a[6], b[6], worst = 0.0f;
+        gd_balance(48, a);
+        for (int note = 49; note <= 84; note++) {
+            float d = 0.0f;
+            gd_balance(note, b);
+            for (int h = 0; h < 6; h++)
+                d += fabs_f(b[h] - a[h]) * 0.5f * (powf(10.0f, a[h] * 0.1f) + powf(10.0f, b[h] * 0.1f));
+            worst = d > worst ? d : worst;
+            memcpy(a, b, sizeof a);
+        }
+        printf("    grand: largest change of timbre to the next note %.1f dB\n", (double)worst);
+        check("grand: neighbouring notes sound alike", worst < 4.0f);
+    }
     gd_render(60, 100, 4, blocks, &finite);
     check("grand: let go, it falls silent", finite && gd_energy(blocks * N - 8192, 8192) < 1e-5f);
     {

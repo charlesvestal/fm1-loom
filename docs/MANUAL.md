@@ -568,7 +568,7 @@ Lace rings during the release, so give its amp envelope a long one. It can play 
 
 ### Grand
 
-A concert grand piano: every note is 16 decaying partials, taken from [Open Grand](https://github.com/o-zhu/open_grand)'s model of one. It is in the engine list before midi.
+A concert grand piano: every note is 16 decaying sines, based on [Open Grand](https://github.com/o-zhu/open_grand)'s model of one. It is in the engine list before midi.
 
 | Knob | What it does |
 | --- | --- |

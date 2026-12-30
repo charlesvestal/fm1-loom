@@ -2080,8 +2080,7 @@ static __attribute__((noinline)) void lc_run(voice_t *v, float *xl, float *xr, i
 
 /* grand (synth.h EG_GRAND). Each mode is a rotating phasor shrinking by r a sample: (re, im) turned by
  * (c, s) = r (cos w, sin w), its output im. (Not lace's two-pole recursion: in float that mistunes the piano's
- * bass by tens of cents, and it would not take a struck note's phase as simply.) A strike adds each mode's
- * phasor from the table, so the strings keep ringing under a repeated note. The state is in lace's slots, the
+ * bass by tens of cents.) A strike adds each mode's level to its phasor, so the strings keep ringing under a repeated note. The state is in lace's slots, the
  * size of one. o[0] a strike due, o[1] samples since a strike from silence, o[2] the modes sounding */
 #include "grand_tables.h"
 typedef struct {
@@ -2098,16 +2097,28 @@ static void gp_init(voice_t *v)
     v->o[0] = 1.0f;
     v->o[1] = v->o[2] = 0.0f;
 }
-static int gp_row(int note)
+/* The note's modes, interpolated between the table's two nearest keys, so that the timbre
+ * changes a little with every semitone rather than in a jump every third one */
+static void gp_modes(int note, gp_mode_t *out)
 {
-    int k = note - 21;
-    return (k < 0 ? 0 : k > 87 ? 87 : k) / 3;
+    int k = note - 21, i, j, n;
+    float t;
+    k = k < 0 ? 0 : k > 87 ? 87 : k;
+    i = k / 3;
+    j = i < GP_KEYS - 1 ? i + 1 : i;
+    t = (float)(k - 3 * i) * (1.0f / 3.0f);
+    for (n = 0; n < GP_MODES; n++) {
+        const gp_mode_t *a = &GP_TABLE[i][n], *b = &GP_TABLE[j][n];
+        out[n].ratio = a->ratio + (b->ratio - a->ratio) * t;
+        out[n].decay = (uint16_t)((float)a->decay + (float)(b->decay - a->decay) * t);
+        out[n].amp = (int16_t)((float)a->amp + (float)(b->amp - a->amp) * t);
+    }
 }
 #define GP_LEVEL 1.8f
 static void gp_coeffs(voice_t *v, gp_slot_t *sl, float f)
 {
     const cfg_t *c = &v->c;
-    const gp_mode_t *md = GP_TABLE[gp_row(v->note)];
+    gp_mode_t md[GP_MODES];
     float damp = c->e[1], stretch = (c->ex[11] - 64.0f) * (1.0f / 64.0f), det = c->ex[10] * (1.0f / 127.0f), dk;
     int k;
     if (sl->key[0] == -f && sl->key[1] == damp && sl->key[2] == stretch && sl->key[3] == det)
@@ -2116,11 +2127,12 @@ static void gp_coeffs(voice_t *v, gp_slot_t *sl, float f)
     sl->key[1] = damp;
     sl->key[2] = stretch;
     sl->key[3] = det;
+    gp_modes(v->note, md);
     dk = fm_exp2f((damp - 0.504f) * 4.0f);
     for (k = 0; k < GP_MODES; k++) {
         float r = md[k].ratio, fk, rr;
         r *= 1.0f + stretch * 0.0005f * fm_minf(r * r, 100.0f);
-        if (k & 2)
+        if (GP_AFTER & (1u << k))
             r *= 1.0f + det * 0.012f;
         fk = f * r;
         if (fk > 0.45f * SY_SR) {
@@ -2135,11 +2147,12 @@ static void gp_coeffs(voice_t *v, gp_slot_t *sl, float f)
 static void gp_strike(voice_t *v, gp_slot_t *sl)
 {
     const cfg_t *c = &v->c;
-    const gp_mode_t *md = GP_TABLE[gp_row(v->note)];
+    gp_mode_t md[GP_MODES];
     float hard = c->e[2], body = c->ex[12] * (1.0f / 127.0f), vb = c->ex[13] * (1.0f / 127.0f);
     float tilt = (c->e[0] - 0.504f) * 1.2f + (hard - 0.63f) * 0.6f + (v->vel - 0.7f) * vb * 1.5f;
     float fund = fm_exp2f((body - 0.504f) * 2.5f), amp[GP_MODES], p0 = 0.0f, p1 = 0.0f, nrm;
     int k;
+    gp_modes(v->note, md);
     for (k = 0; k < GP_MODES; k++) {
         float r = md[k].ratio, a = (float)md[k].amp * (1.0f / 32767.0f);
         amp[k] = 0.0f;
@@ -2154,9 +2167,7 @@ static void gp_strike(voice_t *v, gp_slot_t *sl)
     }
     nrm = p1 > 0.0f ? fm_sqrtf(p0) * fm_rsqrtf(p1) * fm_exp2f((body - 0.504f) * 0.5f) : 0.0f;
     for (k = 0; k < GP_MODES; k++) {
-        float a = amp[k] * nrm, ph = (float)md[k].phase * (1.0f / 65536.0f);
-        sl->re[k] += a * fm_sin_turns(ph + 0.25f);
-        sl->im[k] += a * fm_sin_turns(ph);
+        sl->re[k] += amp[k] * nrm;
     }
 }
 SY_INLINE void gp_two(gp_slot_t *sl, int a, int b, float *acc, int m)

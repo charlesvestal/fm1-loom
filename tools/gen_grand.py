@@ -7,11 +7,20 @@ import re
 import sys
 import numpy as np
 
+# Every slot of the table means the same thing on every key (GP_SLOTS), and each value is
+# smoothed across the keyboard, so neighbouring notes can't differ in timbre by accident
 BAKE_FS = 44100          # The rate Open Grand's gain curves refer to
 MODES = 16
-KEYS = 30                # Every third key; the engine transposes by a semitone either way
-FIT_SECONDS = 4.0
+KEYS = 30                # Every third key; the engine interpolates between them
+PARTIALS = 11            # String partials taken from the model
+AFTER = 4                # The lowest partials also get a slow "aftersound" mode
 TOTAL_MODES = 125664
+LEVEL = 0.75             # The loudest key's summed mode amplitudes
+# slot -> (partial, aftersound); partial 0 is the hammer's knock. Even slots go to one side, odd
+# slots to the other: the order alternates so neither side gets only odd or only even partials
+GP_SLOTS = [(1, 0), (1, 1), (2, 1), (2, 0), (3, 0), (3, 1), (4, 1), (4, 0),
+            (5, 0), (6, 0), (8, 0), (7, 0), (9, 0), (10, 0), (11, 0), (0, 0)]
+TIMES = np.array([.02, .05, .1, .15, .2, .3, .5, .8, 1.2, 1.6, 2.0])
 
 
 def load(root):
@@ -31,83 +40,122 @@ def load(root):
     return curve, branch[2], modes, comp
 
 
-def fit(f, q, target):
-    # Orthogonal matching pursuit over damped (cos, sin) pairs, inner products in closed form
-    z = np.exp((-q + 2j * np.pi * f) / BAKE_FS)
-    n = int(FIT_SECONDS * BAKE_FS)
+def analyse(curve, strikes, modes, comp):
+    level = np.full((88, PARTIALS), 1e-9)
+    fast, slow, share = (np.full((88, PARTIALS), np.nan) for _ in range(3))
+    inharm, tune = np.full(88, np.nan), np.full(88, np.nan)
+    for k in range(88):
+        s = strikes[k]
+        m = modes[s["first"]:s["first"] + s["n"]]
+        m = m[(m[:, 1] > 0) & (m[:, 0] < 20000)]
+        f, q = m[:, 0], m[:, 1]
+        c = ((m[:, 2] + m[:, 4]) - 1j * (m[:, 3] + m[:, 5])) / 2
+        r = f / (440.0 * 2 ** ((k + 21 - 69) / 12))
+        weight = np.abs(c) / np.sqrt(1 + q)
+        b, f1 = 3e-4, 1.0
+        for it in range(4):
+            n = np.round(r / f1)
+            n = np.where(n > 0, np.round(r / (f1 * np.sqrt(1 + b * n * n))), 0)
+            ok = (n >= 1) & (n <= PARTIALS) & (q < 6)
+            ok &= np.abs(r / (np.maximum(n, 1) * f1 * np.sqrt(1 + b * n * n)) - 1) < (0.02 if it < 2 else 0.008)
+            if len(set(n[ok])) < 3:
+                break
+            w = weight[ok]
+            co = np.linalg.lstsq(np.stack([w, w * n[ok] ** 2], 1), w * (r[ok] / n[ok]) ** 2, rcond=None)[0]
+            f1, b = np.sqrt(co[0]), max(co[1] / co[0], 0)
+        if k < 70:
+            inharm[k], tune[k] = max(b, 3e-5), f1
+        gain = curve[k]["gain"][99] / comp[k][3]
+        for p in range(1, PARTIALS + 1):
+            sel = (np.abs(r / (p * f1 * np.sqrt(1 + b * p * p)) - 1) < 0.015) & (q < 60)
+            if not sel.any():
+                continue
+            t = (TIMES[:, None] + np.linspace(-.015, .015, 61)).ravel()
+            sig = np.exp((-q[sel] + 2j * np.pi * f[sel]) * t[:, None]) @ c[sel]
+            a = gain * np.sqrt((np.abs(sig) ** 2).reshape(len(TIMES), -1).mean(axis=1)) + 1e-12
+            level[k, p - 1] = np.sqrt(np.mean(a[:6] ** 2))
+            d1 = -np.polyfit(TIMES[1:7], np.log(a[1:7]), 1)[0]
+            d2 = -np.polyfit(TIMES[7:], np.log(a[7:]), 1)[0]
+            d2 = np.clip(d2, 0.25, 60)
+            d1 = np.clip(d1, d2, 80)
+            fast[k, p - 1], slow[k, p - 1] = d1, d2
+            late = np.exp(np.mean(np.log(a[7:]) + d2 * TIMES[7:]))
+            share[k, p - 1] = np.clip(late / level[k, p - 1], 0.1, 0.5)
+    return level, fast, slow, share, inharm, tune
 
-    def series(x):
-        near = np.abs(1 - x) < 1e-12
-        return np.where(near, n, (1 - x ** n) / np.where(near, 1, 1 - x))
 
-    p, m = series(np.outer(z, z)), series(np.outer(z, z.conj()))
-    cs = 0.5 * (p - m).imag
-    G = np.block([[0.5 * (m + p).real, cs], [cs.T, 0.5 * (m - p).real]])
-    size = len(f)
-    b = G @ target
-    ridge = 1e-7 * np.mean(np.diag(G))
-    a, d = np.diag(G)[:size] + ridge, np.diag(G)[size:] + ridge
-    cross = np.diag(G[:size, size:])
-    chosen, residual = [], b.copy()
-    for _ in range(MODES):
-        x, y = residual[:size], residual[size:]
-        score = (d * x * x - 2 * cross * x * y + a * y * y) / (a * d - cross * cross)
-        score[chosen] = -np.inf
-        chosen.append(int(np.argmax(score)))
-        idx = chosen + [k + size for k in chosen]
-        coef = np.linalg.solve(G[np.ix_(idx, idx)] + ridge * np.eye(len(idx)), b[idx])
-        residual = b - G[:, idx] @ coef
-    total = target @ b
-    error = total - 2 * coef @ b[idx] + coef @ G[np.ix_(idx, idx)] @ coef
-    return np.array(chosen), coef[:MODES], coef[MODES:], max(error, 0) / total
+def smooth(y, sigma, keys=np.arange(88)):
+    x = np.arange(88.0)
+    have = np.isfinite(y)
+    xs, ys = x[have], y[have]
+    ys = np.array([np.median(ys[max(i - 2, 0):i + 3]) for i in range(len(ys))])
+    out = []
+    for k in keys:
+        at = min(max(k, xs[0]), xs[-1])
+        w = np.exp(-0.5 * ((xs - at) / sigma) ** 2)
+        d = xs - at
+        s0, s1, s2 = w.sum(), (w * d).sum(), (w * d * d).sum()
+        out.append((s2 * (w * ys).sum() - s1 * (w * d * ys).sum()) / (s0 * s2 - s1 * s1))
+    return np.array(out)
 
 
 def main():
     root, out = sys.argv[1], sys.argv[2]
-    curve, strikes, modes, comp = load(root)
-    keys, errors = [], []
-    for i in range(KEYS):
-        k = min(3 * i + 1, 87)
-        s = strikes[k]
-        m = modes[s["first"]:s["first"] + s["n"]]
-        m = m[(m[:, 1] > 0) & (m[:, 0] < BAKE_FS / 2)]
-        f, q = m[:, 0], m[:, 1]
-        # One resonator a mode: fit the mean of the two channels, keep each mode's side apart as its pan
-        target = np.concatenate([(m[:, 2] + m[:, 4]) / 2, (m[:, 3] + m[:, 5]) / 2])
-        chosen, a, b, error = fit(f, q, target)
-        errors.append(error)
-        t = np.arange(int(0.5 * BAKE_FS))[:, None] / BAKE_FS
-        x = np.exp(-q[chosen] * t) * (a * np.cos(2 * np.pi * f[chosen] * t) + b * np.sin(2 * np.pi * f[chosen] * t))
-        peak = np.abs(x.sum(axis=1)).max()
-        loud = curve[k]["gain"][99] / comp[k][3] * peak
-        left, right = np.hypot(m[chosen, 2], m[chosen, 3]), np.hypot(m[chosen, 4], m[chosen, 5])
-        pan = (left - right) / (left + right + 1e-12)
-        keys.append((k, f[chosen], q[chosen], a, b, peak, loud, pan))
-    top = max(x[6] for x in keys)
+    level, fast, slow, share, inharm, tune = analyse(*load(root))
+    keys = np.arange(KEYS) * 3
+    top = level.max(axis=1, keepdims=True)
+    db = 20 * np.log10(np.maximum(level / top, 10 ** (-50 / 20)))
+    db = np.stack([smooth(db[:, p], 6, keys) for p in range(PARTIALS)], 1)
+    fast = np.exp(np.stack([smooth(np.log(fast[:, p]), 7, keys) for p in range(PARTIALS)], 1))
+    slow = np.exp(np.stack([smooth(np.log(slow[:, p]), 7, keys) for p in range(PARTIALS)], 1))
+    share = np.stack([smooth(share[:, p], 7, keys) for p in range(PARTIALS)], 1)
+    inharm = np.exp(smooth(np.log(inharm), 6, keys))
+    inharm = np.where(keys > 69, inharm * 2 ** ((keys - 69) / 12), inharm)
+    tune = smooth(tune, 8, keys)
+    loud = smooth(np.log(np.sqrt((level ** 2).sum(axis=1))), 9, keys)
+    loud = np.exp(0.5 * (loud - loud.max()))
     rows = []
-    for k, f, q, a, b, peak, loud, pan in keys:
-        # Half the model's loudness spread across the keyboard; the loudest key's peak at 0.6
-        scale = 0.6 * (loud / top) ** 0.5 / peak
-        note_hz = 440.0 * 2 ** ((k + 21 - 69) / 12)
-        # The engine's even places go to one side, its odd places to the other: the left-leaning half first
-        order = np.argsort(-pan)
-        order = [x for pair in zip(order[:MODES // 2], order[MODES // 2:]) for x in pair]
+    for i, k in enumerate(keys):
+        hz = 440.0 * 2 ** ((k + 21 - 69) / 12)
+        x = k / 87.0
+        lin = 10 ** (db[i] / 20)
+        lin *= loud[i] / np.sqrt((lin ** 2).sum())
         row = []
-        for j in order:
-            amp = int(round(min(np.hypot(a[j], b[j]) * scale * 32767, 32767)))
-            phase = int(round(np.arctan2(a[j], b[j]) / (2 * np.pi) * 65536)) & 0xFFFF
-            row.append("{%.6ff,%d,%d,%du}" % (f[j] / note_hz, min(int(round(q[j] * 100)), 65535), amp, phase))
-        rows.append("{" + ",".join(row) + "},\n")
+        for p, after in GP_SLOTS:
+            if p == 0:
+                ratio = 140.0 * 4 ** x / hz
+                amp, decay = loud[i] * (0.05 + 0.2 * x * x), 55 + 60 * x
+            else:
+                b, j = inharm[i], p - 1
+                ratio = tune[i] * p * np.sqrt((1 + b * p * p) / (1 + b))
+                amp = lin[j]
+                decay = fast[i, j]
+                if p <= AFTER:
+                    if after:
+                        ratio *= 1 + np.clip(0.5 / (hz * p), 2e-4, 2e-3)
+                        amp, decay = amp * share[i, j], min(slow[i, j], fast[i, j])
+                    else:
+                        amp *= 1 - share[i, j]
+                elif decay > 0:
+                    decay = np.sqrt(fast[i, j] * slow[i, j])
+            row.append((ratio, decay, amp))
+        rows.append(row)
+    scale = LEVEL / max(sum(a for _, _, a in row) for row in rows)
     with open(out, "w") as h:
         h.write("/* SPDX-License-Identifier: MPL-2.0 */\n"
                 "/* generated by tools/gen_grand.py, do not edit. Reduced from Open Grand (MIT, Open Grand\n"
                 " * contributors); calibration from the bitKlavier Grand (CC BY 4.0): LICENSING.md */\n")
         h.write("#define GP_MODES %d\n#define GP_KEYS %d\n" % (MODES, KEYS))
-        h.write("/* ratio: to the note's equal-tempered pitch; decay: 1/100 s; amp Q15; phase: of the sine, 1/65536 turn */\n")
-        h.write("typedef struct { float ratio; uint16_t decay; int16_t amp; uint16_t phase; } gp_mode_t;\n")
-        h.write("static const gp_mode_t GP_TABLE[GP_KEYS][GP_MODES] = {\n" + "".join(rows) + "};\n")
-    db = 10 * np.log10(np.array(errors) + 1e-12)
-    print("%d keys x %d modes: fit error median %.1f dB, worst %.1f dB" % (KEYS, MODES, np.median(db), db.max()))
+        h.write("/* the slots that are a partial's second (aftersound) mode: DETUNE moves these */\n")
+        h.write("#define GP_AFTER 0x%04Xu\n" % sum(1 << n for n, (_, a) in enumerate(GP_SLOTS) if a))
+        h.write("/* ratio: to the note's equal-tempered pitch; decay: 1/100 s; amp Q15 */\n")
+        h.write("typedef struct { float ratio; uint16_t decay; int16_t amp; } gp_mode_t;\n")
+        h.write("static const gp_mode_t GP_TABLE[GP_KEYS][GP_MODES] = {\n")
+        for row in rows:
+            h.write("{" + ",".join("{%.6ff,%d,%d}" % (r, min(int(round(d * 100)), 65535),
+                                                   int(round(a * scale * 32767))) for r, d, a in row) + "},\n")
+        h.write("};\n")
+    print("%d keys x %d modes" % (KEYS, MODES))
 
 
 main()

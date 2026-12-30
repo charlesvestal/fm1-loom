@@ -106,8 +106,9 @@ const char *ms_inst_name(int v);                     /* instrument v's name (app
 #define LC_MODES 12
 enum { LX_MALLET, LX_NOISE, LX_BOW, NLX };
 /* EG_GRAND: a modal concert grand, reduced from Open Grand's "Lune Physical" model (MIT; calibration from the
- * bitKlavier Grand, CC BY 4.0): GP_MODES decaying sines a note, fitted to the model's keys (grand_tables.h, made
- * by tools/gen_grand.py). Its Engine page E1 bright (the higher partials' share, from the next note), E2 damp (how
+ * bitKlavier Grand, CC BY 4.0): GP_MODES decaying sines a note (grand_tables.h, made by tools/gen_grand.py).
+ * Eleven string partials, a second slower mode for the lowest four and the hammer's knock, smoothed
+ * across the keyboard and interpolated between every third key. Its Engine page E1 bright (the higher partials' share, from the next note), E2 damp (how
  * fast they die, live: 64 as the model), E3 hardness (the hammer: brighter and faster), E4 width; its Strings page
  * (TP_X1..X4) detune (honky-tonk), stretch (64 as the model), body (the fundamental), vel (velocity to brightness).
  * Its voices play from lace's slots (lc_mem: CN_SLOTS shared by the two), so it takes no RAM of its own */
