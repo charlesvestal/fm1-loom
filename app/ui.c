@@ -2551,7 +2551,8 @@ static void tk_predict(void)
         tk_route[k] = key_plays(k, &t, &n) ? TK_PACK(t, n) : 0;
     }
 }
-/* Mix's keys, on Mix or with GLO held: 1 when k is one of them (FX 1 and 2's, and the track picked, on Mix alone) */
+/* Mix's keys, on Mix or with GLO held: 1 when k is one of them (FX 1 and 2's on Mix alone; the track
+ * is picked on Mix with GLO up) */
 static int mix_key(int k, int b, int w)
 {
     static const uint8_t T[11] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_FX1, AUX_FX2, 0xFF};
@@ -2562,7 +2563,7 @@ static int mix_key(int k, int b, int w)
         ui.kmode[k] = KM_SOLO;                   /* a tap mutes its audio, a hold solos it (holds()); FX 1 and 2:
                                                   * picked only (no mute) */
         ui.knote[k] = T[b];
-        if (on_mix)
+        if (on_mix && !(T[b] < NTRK && (ui.btn >> B_GLO & 1u)))   /* (GLO held: the knobs stay on their track) */
             track_select(T[b]);
         if (T[b] < NTRK && home_held()) {         /* HOME held: its solo on or off (it stays: SOLO; several: together) */
             ui.kmode[k] = KM_IDLE;

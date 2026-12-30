@@ -1225,7 +1225,7 @@ Turn **ALGORITHM** to choose a track. The knobs set its sends to FX 1 and FX 2, 
 
 These mutes belong to the project, so they stay as they are when the scene changes.
 
-Hold **GLO** to do all this from any other page. You can turn a knob with one hand and mute with the other.
+Hold **GLO** to do all this from any page. The knobs stay on the track you chose, so you can turn up a synth's reverb with one hand and mute the drums with the other. On Mix, a black key without **GLO** also chooses its track.
 
 ### The master
 
