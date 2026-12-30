@@ -254,12 +254,18 @@ export function remoteSession(io, now = () => performance.now()) {
 }
 
 function realPanel(ctx) {
-  const bar = document.querySelector(".bar"), btn = document.createElement("button"), said = document.createElement("span");
-  if (!bar || document.getElementById("fm1-connect")) return;
+  const bar = document.createElement("div"), btn = document.createElement("button"), said = document.createElement("span");
+  const pick = document.createElement("select"), box = document.querySelector(".devicebox"), more = document.createElement("small");
+  if (!box || document.getElementById("fm1-connect")) return;
+  bar.style.cssText = "display:flex;flex-wrap:wrap;gap:.5rem .9rem;align-items:center;margin:0 0 .8rem;padding:.7rem 1rem;border:2px solid #c98a00;border-radius:12px;font-weight:600";
+  more.style.cssText = "flex-basis:100%;font-weight:400;overflow-wrap:anywhere";
+  more.id = "fm1-more"; pick.id = "fm1-pick"; pick.hidden = true;
+  pick.setAttribute("aria-label", "The FM-1's MIDI port");
+  box.before(bar);
   btn.type = "button"; btn.id = "fm1-connect"; btn.textContent = "Connect FM-1";
   said.id = "fm1-said"; said.setAttribute("role", "status");
-  bar.append(btn, said);
-  let access = null, links = [], was = null;
+  bar.append(btn, said, pick, more);
+  let access = null, links = [], was = null, chosen = "";
   const tell = (t) => { said.textContent = t; };
   const hold = (map, id, on, v) => { if (on) map.set(id, v); else map.delete(id); };
   function letAllGo() {
@@ -271,11 +277,20 @@ function realPanel(ctx) {
     was = v;
     turn(knobs.MASTER, (v - master) / 64);
   }
+  /** what is plugged in and what it said: for whoever looks for the fault */
+  function details() {
+    if (!access) return;
+    const names = (m) => [...m.values()].map((p) => `"${p.name}"${p.state === "disconnected" ? " (unplugged)" : ""}`).join(", ") || "none";
+    const on = links.some((l) => l.full || l.rf.state === "on");
+    bar.style.borderColor = on ? "#1a9a50" : "#c98a00";
+    more.textContent = `MIDI in: ${names(access.inputs)}. MIDI out: ${names(access.outputs)}.` +
+      links.map((l) => ` ${l.input.name}: ${l.output ? "asked " + l.tried + "x" : "no way to answer it"}, ${l.got} messages came, ${l.rf.state}${l.err ? ", " + l.err : ""}.`).join("");
+  }
   const live = (m) => [...m.values()].filter((p) => p.state !== "disconnected" && !/bluetooth/i.test(p.name || ""));
 
   function open(input, output) {
-    const L = { input, output, full: false, seq: 0, notes: new Map(), sx: [], inSx: false, tried: 0 };
-    const out = (b) => { try { if (output) output.send(b); } catch { /* unplugged: onstatechange says so */ } };
+    const L = { input, output, full: false, seq: 0, notes: new Map(), sx: [], inSx: false, tried: 0, got: 0, err: "" };
+    const out = (b) => { try { if (output) output.send(b); } catch (e) { L.err = String(e && e.message || e); } };
     L.rf = remoteSession({
       send: out,
       state(s) {
@@ -327,6 +342,7 @@ function realPanel(ctx) {
     L.onMidi = (e) => {
       const d = e.data;
       if (!d || !d.length) return;
+      if (d[0] < 0xF8) L.got++;
       if (d[0] !== 0xF0 && !L.inSx) { whole(d); return; }
       for (const v of d) {                   // (a SysEx may come in pieces)
         if (v >= 0xF8) continue;
@@ -336,38 +352,50 @@ function realPanel(ctx) {
     };
     L.tick = () => {
       if (L.rf.state === "off" || L.rf.state === "asking") {
-        if (!L.full && L.tried < 5) { L.tried++; L.rf.hello(); }   // RemoteFM1? it answers at once
-        if (L.tried >= 2) out(frame(MR_REQ, [1]));                 // else fm1-base's mirror, asked and kept on
-        if (L.tried === 3 && !L.full) tell(`${input.name}: only its keys play here. For its buttons and knobs it needs RemoteFM1.`);
+        if (!L.full && (L.tried < 6 || ++L.wait % 6 === 0)) { L.tried++; L.rf.hello(); }   // RemoteFM1? it answers at once
+        if (L.tried >= 3) out(frame(MR_REQ, [1]));                 // else fm1-base's mirror, asked and kept on
+        if (L.tried === 5 && !L.full) tell(`"${input.name}" is there, but RemoteFM1 doesn't answer. Is it running on the FM-1, and is every other RemoteFM1 page or app closed?`);
       } else L.rf.tick();
+      details();
     };
     L.close = () => { clearInterval(L.timer); L.rf.stop(); if (L.full) out(frame(MR_REQ, [0])); input.onmidimessage = null; };
     input.onmidimessage = L.onMidi;
+    L.wait = 0;
     L.tick();
     L.timer = setInterval(L.tick, 500);
     return L;
   }
+  function outputOf(i, outs) {               // an input's output: its name, its name but for a number or In / Out, the only one
+    const bare = (n) => String(n || "").toLowerCase().replace(/\b(in|out|input|output|midi|port)\b|[\s\d]+$/g, "").trim();
+    return outs.find((o) => o.name === i.name) || outs.find((o) => bare(o.name) === bare(i.name)) ||
+      outs.find((o) => FM1_NAMES.test(o.name || "")) || (outs.length === 1 ? outs[0] : null);
+  }
   function find() {
-    const ins = live(access.inputs).filter((p) => FM1_NAMES.test(p.name || "")), outs = live(access.outputs);
+    const all = live(access.inputs), outs = live(access.outputs);
+    let ins = chosen ? all.filter((p) => p.id === chosen) : all.filter((p) => FM1_NAMES.test(p.name || ""));
+    if (!ins.length && all.length === 1) ins = all;          // (macOS may show the FM-1 under a name it had once)
     const gone = links.filter((l) => !ins.includes(l.input));
     for (const l of gone) l.close();
     links = links.filter((l) => !gone.includes(l));
     if (gone.length) letAllGo();
-    for (const i of ins)
-      if (!links.some((l) => l.input === i)) links.push(open(i, outs.find((o) => o.name === i.name) || (outs.length === 1 ? outs[0] : null)));
-    if (!links.length) {
-      const names = live(access.inputs).map((p) => p.name).join(", ");
-      tell("No FM-1 found. Plug it in by USB: it is picked up by itself." + (names ? ` (MIDI devices here: ${names})` : ""));
-    }
+    for (const i of ins) if (!links.some((l) => l.input === i)) links.push(open(i, outputOf(i, outs)));
+    pick.replaceChildren(new Option("find it by itself", ""), ...all.map((p) => new Option(p.name, p.id)));
+    pick.value = all.some((p) => p.id === chosen) ? chosen : "";
+    pick.hidden = !all.length;
+    if (!links.length)
+      tell(all.length ? "Which of these is the FM-1? Choose it:" : "The browser sees no MIDI device. Is the cable a data cable, and the FM-1 switched on?");
+    details();
   }
+  pick.addEventListener("change", () => { chosen = pick.value; tell("Asking…"); find(); });
   async function connect() {
     if (!navigator.requestMIDIAccess) { tell("This browser has no Web MIDI: open this page in Chrome or Edge."); return; }
-    tell("Allow MIDI in the browser's question…");
+    if (!access) tell("The browser asks whether this page may use MIDI: press Allow (top left).");
     try { access = access || await navigator.requestMIDIAccess({ sysex: true }); }
-    catch { tell("MIDI wasn't allowed. Press Connect FM-1 again and allow it."); return; }
-    try { localStorage.setItem("loom-emu-fm1", "1"); } catch { /* private window */ }
+    catch (e) { tell("The browser refused MIDI. Allow it in the page's settings (left of the address), then reload."); more.textContent = String(e && (e.name + ": " + e.message) || e); return; }
     access.onstatechange = find;
-    for (const l of links) if (l.rf.state === "taken") l.rf.again();
+    const taken = links.filter((l) => l.rf.state === "taken");
+    for (const l of taken) l.rf.again();
+    if (!taken.length) { for (const l of links) if (l.rf.state !== "on") { l.close(); } links = links.filter((l) => l.rf.state === "on"); }
     find();
   }
   btn.addEventListener("click", connect);
@@ -378,9 +406,7 @@ function realPanel(ctx) {
     for (const l of links) { l.rf.leds(m.buttons, m.keys, m.dimButtons, m.dimKeys); if (m.fb) l.rf.screen(m.fb); }
   });
   addEventListener("pagehide", () => { for (const l of links) l.close(); });
-  let before = false;
-  try { before = localStorage.getItem("loom-emu-fm1") === "1"; } catch { /* private window */ }
-  if (before) connect();                     // (connected here before: at once)
+  connect();                                 // (at once: the click on Switch on is the page's leave to ask)
 }
 
 export function attach(ctx) {
