@@ -77,6 +77,21 @@ def main():
     if "end" in parts:
         page = once(page, "</main>", parts["end"] + "\n</main>", "</main>")
     PAGE.write_text(page)
+    # the worklet's answer to "how many environment variables": none. fm1-base's stub said yes and wrote no numbers, so
+    # the wasm's C library read what was on its stack and, more often than not, ended the program at its first getenv
+    # (engine.c work_enabled): the page said "On." and stayed black
+    w = PAGE.parent / "worklet.js"
+    t = once(w.read_text(), "        fd_prestat_get: () => 8,", """        environ_sizes_get: (count, size) => {
+          const v = new DataView(this.mem.buffer);
+          v.setUint32(count, 0, true); v.setUint32(size, 0, true);
+          return 0;
+        },
+        fd_prestat_get: () => 8,""", "the worklet's WASI calls")
+    w.write_text(once(t, "    this.ex.web_render(n);", """    try { this.ex.web_render(n); } catch (e) {
+      this.port.postMessage({ type: "app", trap: String(e && e.message || e) });
+      this.ex = null;                                 // (silent from here on; the page says so)
+      return true;
+    }""", "the worklet's render"))
     print(f"emu      page: fm1-base's, with {', '.join(parts)} from {PARTS.relative_to(ROOT)}")
 
 

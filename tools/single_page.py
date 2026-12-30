@@ -50,9 +50,40 @@ const FM1_WASM = "%s";
 const fm1Wasm = async () => ({ ok: true, arrayBuffer: async () => Uint8Array.from(atob(FM1_WASM), (c) => c.charCodeAt(0)).buffer });
 </script>
 """ % (json.dumps(files).replace("</", "<\\/"), wasm)
+    head += """<script>
+// the worklet's scripts as a plain function: run on the page itself when the browser takes no AudioWorklet here
+function fm1WorkletCode(AudioWorkletProcessor, registerProcessor) {
+%s
+}
+async function fm1Node(ac, name, opts) {
+  const late = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("no answer")), 4000))]);
+  if (ac.audioWorklet && !window.FM1_PLAIN)
+    for (const url of [FM1_URL["worklet.js"], URL.createObjectURL(new Blob([FM1_FILES.find((f) => f[0] === "worklet.js")[1]], { type: "text/javascript" }))])
+      try { await late(ac.audioWorklet.addModule(url)); return new AudioWorkletNode(ac, name, opts); }
+      catch (e) { console.warn("worklet:", e && e.message); }
+  let Made = null, here = null, frames = 0;
+  Object.defineProperty(window, "currentTime", { configurable: true, get: () => frames / ac.sampleRate });
+  Object.defineProperty(window, "sampleRate", { configurable: true, get: () => ac.sampleRate });
+  fm1WorkletCode(class { constructor() { this.port = here; } }, (_, c) => { Made = c; });
+  const ch = new MessageChannel(), node = ac.createScriptProcessor(1024, 0, 2);
+  here = ch.port2;
+  const proc = new Made(opts);
+  node.onaudioprocess = (e) => {
+    const l = e.outputBuffer.getChannelData(0), r = e.outputBuffer.getChannelData(1);
+    for (let i = 0; i < l.length; i += 128) { proc.process([], [[l.subarray(i, i + 128), r.subarray(i, i + 128)]], {}); frames += 128; }
+  };
+  Object.defineProperty(node, "port", { value: ch.port1 });
+  return node;
+}
+</script>
+""" % joined.replace("</", "<\\/")
     page = (EMU / "index.html").read_text()
     for old, new in (('fetch("app.wasm")', "fm1Wasm()"), ('ac.audioWorklet.addModule("app_worklet.js")', 'Promise.resolve()'),
-                     ('addModule("worklet.js")', 'addModule(FM1_URL["worklet.js"])'), ('import("./app.js")', 'import(FM1_URL["app.js"])'),
+                     ('.then(() => ac.audioWorklet.addModule("worklet.js"))', ''),
+                     ('new AudioWorkletNode(ac, "fm1",', 'await fm1Node(ac, "fm1",'),
+                     ('function showAlert(t) { $("alert").textContent = t; }',
+                      'function showAlert(t) { $("alert").textContent = t; let w = $("why"); if (!w) { w = document.createElement("p"); w.id = "why"; '
+                      'w.style.cssText = "position:absolute;left:5%;right:5%;bottom:4%;margin:0;padding:.6rem;background:#fff;color:#a00;font-weight:600"; $("start").append(w); } w.textContent = t; w.hidden = !t; }'), ('import("./app.js")', 'import(FM1_URL["app.js"])'),
                      ('import("./reader/words.js")', 'Promise.reject(new Error("no reader here"))')):
         if page.count(old) != 1:
             raise SystemExit(f"single_page: {old} is in the page {page.count(old)} times, not once")
