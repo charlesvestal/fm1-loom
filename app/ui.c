@@ -1806,8 +1806,11 @@ static int step_lock_clear(int trk, int pt, int p, int s, int ln, int type)
         }
         if (p == TP_LX) {
             const int lm = lfind(trk, pt, TP_LDEST, s);
-            if (lm >= 0 && pats.lane[lm].val[LV(s)] != LOCK_NONE)
-                pats.lane[lm].val[LV(s)] = (uint8_t)((pats.lane[lm].val[LV(s)] & LD_FREE) | (base & 3));
+            uint8_t *m = lm >= 0 ? &pats.lane[lm].val[LV(s)] : 0;
+            if (m && *m != LOCK_NONE)            /* (its Start stays only where it differs from the track's) */
+                *m = (*m ^ base) & LD_FREE ? (uint8_t)((*m & LD_FREE) | (base & 3)) : LOCK_NONE;
+            if (m)
+                lane_drop_empty(lm);
         }
     }
     *v = LOCK_NONE;
