@@ -41,6 +41,8 @@ REVIEWED = {
         "lanes_get": 1, "lanes_set": 1, "act_clear_notes": 1, "pat_copy_lanes": 2, "paste_steps": 2, "mv_put": 1, "step_add": 1, "step_locks_add": 1, "step_vals_off": 1,
         "act_clear_bar": 1, "act_double": 1,
         "act_del_bar": 2,
+        "set_tp": 1,                                              # (a track's Player locks: param TP_PLAYER, never cuts;
+                                                                  # randompoollocks.xy)
         "eu_rotate": 3},                                          # (Euclid's lane by trk and LANE_EUC: never a cut's;
                                                                   # euclidrot.xy; other entries: track 0..9's, never cuts)
 }

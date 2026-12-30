@@ -1,0 +1,21 @@
+# A step-only Square exposes Shape at 64 and its explicit Shape survives a reload.
+wait 300
+turn ALGO 1
+knob 2 engine knit
+expect par2.o2wave 0
+notes 2 1 1 4 100 60
+key w0 down
+tap EDIT
+turn SELECT 1
+turn K3 2
+expect lock 2 1 1 o2wave 2
+expect lock 2 1 1 o2shape -1
+turn K4 1
+expect lock 2 1 1 o2shape 65
+key w0 up
+# Exercise reload with the same saved value even if editing from the default failed.
+lock 2 1 1 o2shape 65
+projsave 1
+reboot
+wait 300
+expect lock 2 1 1 o2shape 65

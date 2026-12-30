@@ -1,0 +1,78 @@
+# Choice locks can clear one click left of their first value. Holding SEL keeps the selected steps.
+wait 300
+turn ALGO 1
+notes 2 1 1 1 100 60
+lock 2 1 1 player 1
+lock 2 1 2 player 1
+lock 2 1 3 player 1
+lock 2 1 1 ap1 65
+# Off is an explicit override. A fast turn stops there, and one more click clears it.
+key w0 down
+tap ARP
+turn SELECT 2
+turn K1 -1
+expect lock 2 1 1 player 0
+spin K1 -8
+expect lock 2 1 1 player 0
+wait 80
+turn K1 -1
+expect lock 2 1 1 player 255
+expect lock 2 1 2 player 1
+turn K1 1
+expect lock 2 1 1 player 1
+key w0 up
+# Clear only the Player locks on steps 1 and 2 after letting go of both keys.
+key w0 down
+key w1 down
+tap ARP
+turn SELECT 2
+press SEL
+key w0 up
+key w1 up
+turn K1 1
+release SEL
+expect lock 2 1 1 player 255
+expect lock 2 1 2 player 255
+expect lock 2 1 3 player 1
+expect lock 2 1 1 ap1 65
+expect note 2 1 1 60
+# A numeric lock stays at its minimum.
+lock 2 1 1 a 0
+key w0 down
+tap ENV
+turn K1 -1
+expect lock 2 1 1 a 0
+key w0 up
+# An unset ARP gate edits from 50%. A saved zero displays and edits from the minimum.
+lock 2 1 1 player 1
+lock 2 1 1 ap1 255
+key w0 down
+tap ARP
+turn SELECT 3
+expect lockpage Players_2
+turn K1 1
+expect lock 2 1 1 ap1 65
+lock 2 1 1 ap1 0
+listen
+where
+said gate 1%
+turn K1 -1
+expect lock 2 1 1 ap1 1
+key w0 up
+
+# OCT cannot move the steps captured for a held-SEL clear.
+notes 2 1 2 1 100 62
+lock 2 1 1 a 35
+lock 2 1 2 a 65
+key w0 down
+key w1 down
+tap ENV
+press SEL
+tap OCT+
+turn K1 1
+release SEL
+expect note 2 1 1 60
+expect note 2 1 2 62
+expect note 2 1 3 0
+expect lock 2 1 1 a -1
+expect lock 2 1 2 a -1

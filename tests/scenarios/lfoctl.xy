@@ -110,12 +110,12 @@ press SEL
 turn K4 1
 release SEL
 expect lock 2 1 1 ldest 7
-expect lock 2 1 1 lx 255
+expect lock 2 1 1 lx -1
 turn SELECT 1
 press SEL
 turn K1 1
 release SEL
-expect lock 2 1 1 ldest 255
+expect lock 2 1 1 ldest -1
 key w0 up
 wait 100
 expect par2.ldest 3

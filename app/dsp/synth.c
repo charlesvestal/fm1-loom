@@ -31,6 +31,9 @@
 #include "drumline.h"
 #include "sample.h"
 #include "wavetables.h"
+#if !__has_include("names_at.h")
+#include <string.h>
+#endif
 #if FM1B_SD
 #include "cards/cstream.h"
 #include "../sfz.h"                              /* (multi: its loop modes) */
@@ -433,6 +436,14 @@ static inline int P(const synth_t *s, int trk, int p)      /* the knob, or its l
 {
     uint8_t l = s->t[trk].lock[p];
     return l != LOCK_NONE ? l : s->par[trk][p];
+}
+static inline int lfo_value(const synth_t *s, int trk, int p, int type)
+{
+    const uint8_t *par = s->par[trk];
+    const uint8_t lock = s->t[trk].lock[p];
+    if (lock != LOCK_NONE)
+        return lock;
+    return type == par[TP_LTYPE] ? par[p] : tp_lfo_base(par, p, type);
 }
 static inline int lock_at(int p)                           /* a parameter's place in lock[], -1 none */
 {
@@ -4128,8 +4139,8 @@ static void lfo_retrigger(synth_t *s, int trk)
 {
     trk_t *t = &s->t[trk];
     int type = P(s, trk, TP_LTYPE);
-    if ((type != LT_WAVE && type != LT_DRIFT) ||
-        (P(s, trk, TP_ENGINE) == EG_MIDI ? P(s, trk, TP_LDEST) != 0 : P(s, trk, TP_LDEST) >= LD_FREE))
+    if (!tp_lfo_aims(type) ||
+        lfo_value(s, trk, TP_LDEST, type) >= (P(s, trk, TP_ENGINE) == EG_MIDI ? 1 : LD_FREE))
         return;
     t->lfo_ph = 0.0f;
     if (type == LT_DRIFT) {
@@ -4289,14 +4300,8 @@ void synth_note_off(synth_t *s, int trk, uint32_t tag)
         }
     if (trk_vmode(s, trk) != VM_POLY && t->mono_voice >= 0) {
         voice_t *v = &s->v[t->mono_voice];
-        if (v->trk != trk)
-            return;
-        if (v->steal_phase == 1 && v->pend_tag == tag) {
-            v->pend_held = 0;
-            return;
-        }
-        if (v->tag != tag)
-            return;
+        if (v->trk != trk || v->tag != tag || !v->held || v->steal_phase == 1)
+            goto poly;                           /* (a key held since the mode was poly: its own voice's) */
         if (t->mono_n > 0) {                     /* back to the note still held */
             int k = t->mono_n - 1;
             v->note = t->mono_note[k];
@@ -4310,6 +4315,7 @@ void synth_note_off(synth_t *s, int trk, uint32_t tag)
         }
         return;
     }
+poly:;
     int rn = -1, rv = 0, ri = 0;                 /* (a multi note let go: its release region, if it has one) */
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &s->v[i];
@@ -4503,9 +4509,9 @@ void synth_duck_trigger(synth_t *s, int src)
     if (s->par[SY_GLFO_TRK][TP_LTYPE] == 1 + GS_PUMP && s->par[SY_GLFO_TRK][TP_LSPEED] == src)
         s->g_sh = 1.0f, s->g_ph = 0.01f;         /* (the shared LFO's pump: its duck, held 10 ms) */
     for (i = 0; i < NTRK; i++)
-        if (P(s, i, TP_LTYPE) == LT_PUMP && P(s, i, TP_LSPEED) == src) {
+        if (P(s, i, TP_LTYPE) == LT_PUMP && lfo_value(s, i, TP_LSPEED, LT_PUMP) == src) {
             s->t[i].duck = 1.0f;
-            s->t[i].duck_hold = env_seconds((float)P(s, i, TP_LDEST) * (1.0f / 127.0f));
+            s->t[i].duck_hold = env_seconds((float)lfo_value(s, i, TP_LDEST, LT_PUMP) * (1.0f / 127.0f));
         }
 }
 
@@ -4595,7 +4601,7 @@ void synth_glfo_restart(synth_t *s) { s->g_reset = 1; }
 float synth_glfo_now(const synth_t *s) { return s->g_now; }
 float synth_duck_now(const synth_t *s, int trk)
 {
-    return s->t[trk].duck * (float)P(s, trk, TP_LAMT) * (1.0f / 127.0f);
+    return s->t[trk].duck * (float)lfo_value(s, trk, TP_LAMT, P(s, trk, TP_LTYPE)) * (1.0f / 127.0f);
 }
 void synth_midi_lfo(const synth_t *s, int trk, synth_mlfo_t *o)
 {
@@ -4673,7 +4679,7 @@ static void mod_publish(const synth_t *s, const voice_t *v, int trk)
     m->ast = m->fst = m->mst[0] = m->mst[1] = 0;
     m->mp[0] = m->mp[1] = -1;
     if (!v) {
-        if (P(s, trk, TP_LDEST) < LD_FREE)
+        if (lfo_value(s, trk, TP_LDEST, P(s, trk, TP_LTYPE)) < LD_FREE)
             lenv = 0.0f;
     } else if (t->lf_in > 0.0f)
         lenv = fm_minf(v->tsec / t->lf_in, 1.0f);
@@ -4771,9 +4777,10 @@ void synth_prepare(synth_t *s, uint32_t n)
     }
     for (i = 0; i < NTRK; i++) {
         trk_t *t = &s->t[i];
-        int type = P(s, i, TP_LTYPE), lx = P(s, i, TP_LX), lx2 = P(s, i, TP_LX2), engine = P(s, i, TP_ENGINE);
-        float hz = type == LT_PUMP ? 0.0f : lfo_hz(P(s, i, TP_LSPEED), s->bpm), dph = hz * CHUNK_S;
-        float amt = (float)P(s, i, TP_LAMT), pk = 0.0f, vib = 0.0f, vol = 0.0f;
+        int type = P(s, i, TP_LTYPE), engine = P(s, i, TP_ENGINE);
+        int ld = lfo_value(s, i, TP_LDEST, type), lx = lfo_value(s, i, TP_LX, type), lx2 = lfo_value(s, i, TP_LX2, type);
+        float hz = type == LT_PUMP ? 0.0f : lfo_hz(lfo_value(s, i, TP_LSPEED, type), s->bpm), dph = hz * CHUNK_S;
+        float amt = (float)lfo_value(s, i, TP_LAMT, type), pk = 0.0f, vib = 0.0f, vol = 0.0f;
         {   /* the performance pitch: from the last stretch's value to this one's over the chunks (one stretch
              * behind, smooth); a note on the track since: at its value at once */
             float to = (float)t->perf.pitch_c;
@@ -4787,9 +4794,9 @@ void synth_prepare(synth_t *s, uint32_t n)
         lfo_x[i][0] = 0;
         t->lscale = 0.0f;
         t->lf_in = t->lf_out = 0.0f;
-        if (type == LT_WAVE || type == LT_DRIFT) {
+        if (tp_lfo_aims(type)) {
             int d = engine == EG_MIDI ? midi_lfo_knob(lx > 8 ? 8 : lx)   /* (a MIDI track's: its knobs, the bend) */
-                    : lx < 4 ? LD_TP[P(s, i, TP_LDEST) & 3][lx] : lfo_ext(engine, P(s, i, TP_LDEST) & 3, lx - 4);
+                    : lx < 4 ? LD_TP[ld & 3][lx] : lfo_ext(engine, ld & 3, lx - 4);
             t->ldest = (int16_t)d;
             if (engine == EG_MIDI) {
                 t->lscale = 1.0f;                /* (0..127: as a CC) */
@@ -4807,7 +4814,7 @@ void synth_prepare(synth_t *s, uint32_t n)
         } else if (type == LT_WOBBLE) {
             fade_secs(lx, &t->lf_in, &t->lf_out);
             vib = (amt - 64.0f) * (100.0f / 63.0f);                 /* cents */
-            vol = ((float)P(s, i, TP_LDEST) - 64.0f) * (1.0f / 63.0f);
+            vol = ((float)ld - 64.0f) * (1.0f / 63.0f);
         }
         me_prepare(s, i, engine);
         for (k = 0; k < nck; k++) {
@@ -4882,7 +4889,15 @@ static inline int PS(const synth_t *s, int trk, int p) { return p < NTP_LOCK ? P
 static inline int PL(const uint8_t *lk, const synth_t *s, int trk, int at, int p)   /* (at: p's lock's place) */
 {
     uint8_t l = lk[at];
-    return l != LOCK_NONE ? l : s->par[trk][p];
+    if (l != LOCK_NONE)
+        return l;
+    const uint8_t *par = s->par[trk];
+    if (p == TP_O2SHAPE) {
+        const uint8_t wave = lk[NTP_LOCK + TP_O2WAVE - TP_O2FINE];
+        if (wave != LOCK_NONE)
+            return o2_shape_base(par, wave);
+    }
+    return par[p];
 }
 static inline float pfl(const uint8_t *lk, const synth_t *s, int trk, int p, int dest, float off)
 {
@@ -4919,7 +4934,7 @@ static __attribute__((noinline)) float me_chunk(const synth_t *s, voice_t *v, ui
                 copied = 1;
                 *lk = ml;
             }
-            ml[at] = (uint8_t)(int)(fm_clampf((float)(ml[at] != LOCK_NONE ? ml[at] : s->par[v->trk][d]) +
+            ml[at] = (uint8_t)(int)(fm_clampf((float)PL(ml, s, v->trk, at, d) +
                                               e->level * t->me_amt[i], (float)t->me_lo[i], (float)t->me_hi[i]) + 0.5f);
         }
     }
@@ -4936,7 +4951,7 @@ static __attribute__((noinline)) void lfo_lock(const synth_t *s, const trk_t *t,
             ml[j] = t->lock[j];
         *lk = ml;
     }
-    ml[at] = (uint8_t)(int)(fm_clampf((float)(ml[at] != LOCK_NONE ? ml[at] : s->par[trk][t->ldest]) + off,
+    ml[at] = (uint8_t)(int)(fm_clampf((float)PL(ml, s, trk, at, t->ldest) + off,
                                       (float)lfo_x[trk][1], (float)lfo_x[trk][2]) + 0.5f);
 }
 static inline float pfs(const synth_t *s, int trk, int p, int dest, float off)   /* pf for any of a slot's */
@@ -6570,8 +6585,8 @@ static const tp_info_t FIXED[NTP_SOUND + 13] = {
     {NM(octave), 0, 4, 2, PK_NAMES, OCT_N},                /* TP_OCT */
     /* TP_PLAYER .. TP_CHAN */
     {NM(player), 0, NPL - 1, PL_OFF, PK_NAMES, PLAYER_N}, {NM(rate), 0, NARPSPD - 1, ARP_1_16, PK_NAMES, ARPSPD_N},
-    {NM(pattern), 0, 7, 0, PK_NAMES, ARPPAT_N},           {NM(range), 1, 4, 1, PK_NUM, 0},
-    {NM(hold), 0, 1, 0, PK_SWITCH, 0},                    {NM(gate), ARP_GATE_LO, 127, 64, PK_PCT, 0},
+    {NM(pattern), 0, 7, 0, PK_NAMES, ARPPAT_N},           {NM(range), 1, 4, ARP_RANGE_DEF, PK_NUM, 0},
+    {NM(hold), 0, 1, 0, PK_SWITCH, 0},                    {NM(gate), ARP_GATE_LO, 127, ARP_GATE_DEF, PK_PCT, 0},
     {NM(style), 0, 6, 0, PK_NAMES, ARPSTY_N},             {NM(glide), 0, 2, 0, PK_NAMES, ARPGLD_N},
     {NM(stereo), 0, 2, 0, PK_NAMES, ARPSTE_N},            {NM(level), 0, 127, 100, PK_FADER, 0},
     {NM(pan), 0, 127, 64, PK_BIP, 0},                     {NM(follow), 0, NBM - 1, 1, PK_NAMES, BRAIN_N},
@@ -6707,16 +6722,16 @@ static const tp_info_t MIDI_CC_P[8] = {{NM(knob_1), 0, NMIDI_CC - 1, 74, PK_NUM,
                                        {NM(knob_3), 0, NMIDI_CC - 1, 73, PK_NUM, 0}, {NM(knob_4), 0, NMIDI_CC - 1, 72, PK_NUM, 0},
                                        {NM(knob_5), 0, NMIDI_CC - 1, 1, PK_NUM, 0},  {NM(knob_6), 0, NMIDI_CC - 1, 75, PK_NUM, 0},
                                        {NM(knob_7), 0, NMIDI_CC - 1, 91, PK_NUM, 0}, {NM(knob_8), 0, NMIDI_CC - 1, 93, PK_NUM, 0}};
-static const tp_info_t STRUM_P[4] = {{NM(roll), 0, 63, 30, PK_NUM, 0}, {NM(pattern), 0, 3, 0, PK_NAMES, MPAT_N},
+static const tp_info_t STRUM_P[4] = {{NM(roll), 0, 63, STRUM_ROLL_DEF, PK_NUM, 0}, {NM(pattern), 0, 3, 0, PK_NAMES, MPAT_N},
                                        {NM(chord), 0, NCHORD - 1, CH_HELD, PK_NAMES, CHORD_N}, {NM(hold), 0, 1, 0, PK_SWITCH, 0}};
 /* random: P1..P4 page 1 (TP_P1..TP_AP4 are contiguous); AP1..AP4 page 2 (seq.c rand_notes) */
 static const tp_info_t RAND_P[8] = {
-    {NM(density), 0, 127, 64, PK_PCT, 0},   /* P1: chance a grid step sounds */
-    {NM(new_note), 0, 127, 32, PK_PCT, 0},  /* P2: chance the pitch phrase re-rolls each cycle */
-    {NM(new_beat), 0, 127, 32, PK_PCT, 0}, /* P3: chance the rhythm phrase re-rolls each cycle */
+    {NM(density), 0, 127, RAND_DENSITY_DEF, PK_PCT, 0},   /* P1: chance a grid step sounds */
+    {NM(new_note), 0, 127, RAND_NOTE_DEF, PK_PCT, 0},  /* P2: chance the pitch phrase re-rolls each cycle */
+    {NM(new_beat), 0, 127, RAND_BEAT_DEF, PK_PCT, 0}, /* P3: chance the rhythm phrase re-rolls each cycle */
     {NM(oct_down), 0, 3, 0, PK_NUM, 0},     /* P4: octaves below the step's (synth.h rand_oct_lo) */
     {NM(late), 0, 127, 0, PK_PCT, 0},   /* AP1: chance the next step is pushed late */
-    {NM(length), 1, 64, 16, PK_NUM, 0},    /* AP2: the generator cycle in grid steps */
+    {NM(length), 1, 64, RAND_LENGTH_DEF, PK_NUM, 0},    /* AP2: the generator cycle in grid steps */
     {NM(vel), 0, 127, 0, PK_PCT, 0},    /* AP3: chance the velocity is scaled */
     {NM(gate), 0, 127, 0, PK_PCT, 0}};  /* AP4: chance the gate is scaled */
 /* the LFO's knobs per type (synth.h): speed / amount / dest / x / x2 */
@@ -7115,6 +7130,47 @@ const tp_info_t *tp_player_info(int p, int player)
     return &NONE_P;
 }
 
+/* For Wave and Drift, the target's range and names are supplied by its module. */
+static const tp_info_t *lfo_info(int p, int engine, int type)
+{
+    if ((unsigned)type >= NLT)
+        type = LT_OFF;
+    switch (p) {
+    case TP_LSPEED: return type == LT_OFF ? &NONE_P : type == LT_PUMP ? &LFO_SPEED_DUCK : &FIXED[p];
+    case TP_LAMT: return &LFO_AMT[type];
+    case TP_LDEST:
+        if (tp_lfo_aims(type))
+            return engine == EG_MIDI ? &MIDI_RUN : &LFO_START;
+        return type == LT_WOBBLE ? &LFO_DEST_TREM : type == LT_PUMP ? &LFO_DEST_DUCK : &NONE_P;
+    case TP_LX:
+        return tp_lfo_aims(type) ? &LFO_PARAM_ENV
+             : type == LT_WOBBLE ? &LFO_X_TREM : type == LT_PUMP ? &LFO_X_DUCK : &NONE_P;
+    case TP_LX2:
+        return type == LT_WAVE ? &FIXED[p] : type == LT_WOBBLE ? &LFO_X2_TREM : type == LT_DRIFT ? &LFO_X2_RAND : &NONE_P;
+    default: return &NONE_P;
+    }
+}
+
+int tp_lfo_same_control(int p, int engine, int type, int other)
+{
+    const tp_info_t *in = lfo_info(p, engine, type);
+    return !NM_IS_NONE(in->name) && in == lfo_info(p, engine, other);
+}
+
+int tp_lfo_base(const uint8_t *par, int p, int type)
+{
+    const int old = par[TP_LTYPE], v = par[p], engine = par[TP_ENGINE];
+    if (old == type || (p == TP_LX && tp_lfo_aims(old) && tp_lfo_aims(type)))
+        return v;
+    const tp_info_t *from = lfo_info(p, engine, old), *to = lfo_info(p, engine, type);
+#if __has_include("names_at.h")
+    const int same = from->name == to->name;
+#else
+    const int same = strcmp(from->name, to->name) == 0;
+#endif
+    return same && v >= to->lo && v <= to->hi ? v : to->def;
+}
+
 const tp_info_t *tp_info_par(int p, const uint8_t *par)
 {
     int engine = par[TP_ENGINE], lt = par[TP_LTYPE];
@@ -7148,26 +7204,10 @@ const tp_info_t *tp_info_par(int p, const uint8_t *par)
         i->name = NM_CC(par[midi_cc_par(midi_knob(p))] % NMIDI_CC);
         return i;
     }
-    if (lt >= NLT)
-        lt = LT_OFF;
-    switch (p) {
-    case TP_LSPEED: return lt == LT_OFF ? &NONE_P : lt == LT_PUMP ? &LFO_SPEED_DUCK : &FIXED[p];
-    case TP_LAMT: return &LFO_AMT[lt];
-    case TP_LDEST:
-        if (engine == EG_MIDI && (lt == LT_WAVE || lt == LT_DRIFT))
-            return &MIDI_RUN;
-        return lt == LT_WAVE || lt == LT_DRIFT ? &LFO_START : lt == LT_WOBBLE ? &LFO_DEST_TREM
-               : lt == LT_PUMP ? &LFO_DEST_DUCK : &NONE_P;
-    case TP_LX:
-        if (engine == EG_MIDI && (lt == LT_WAVE || lt == LT_DRIFT))
-            return lparam_midi(par);
-        if (lt == LT_WAVE || lt == LT_DRIFT)
-            return lparam_mod(par, engine, par[TP_LDEST] & 3);
-        return lt == LT_WOBBLE ? &LFO_X_TREM : lt == LT_PUMP ? &LFO_X_DUCK : &NONE_P;
-    case TP_LX2:
-        return lt == LT_WAVE ? &FIXED[p] : lt == LT_WOBBLE ? &LFO_X2_TREM : lt == LT_DRIFT ? &LFO_X2_RAND : &NONE_P;
-    default: break;
-    }
+    if (p == TP_LX && tp_lfo_aims(lt))
+        return engine == EG_MIDI ? lparam_midi(par) : lparam_mod(par, engine, par[TP_LDEST] & 3);
+    if (p >= TP_LSPEED && p <= TP_LX2)
+        return lfo_info(p, engine, lt);
     return tp_info(p, engine);
 }
 
@@ -7205,10 +7245,26 @@ static char *put_f1(char *b, float x)           /* one decimal */
     *b++ = '.';
     return put_i(b, t % 10);
 }
+static void put_decimal(char *b, int v, int scale)    /* nonnegative fixed point, without trailing zeros */
+{
+    char *e = put_i(b, v / scale);
+    int frac = v % scale;
+    if (frac) {
+        *e++ = '.';
+        for (scale /= 10; frac; scale /= 10) {
+            *e++ = (char)('0' + frac / scale);
+            frac %= scale;
+        }
+        *e = 0;
+    }
+}
+
 static void ms_text(float secs, char *num, char *unit)
 {
     if (secs < 1.0f) {
-        put_i(num, (int)(secs * 1000.0f + 0.5f));
+        const float ms = secs * 1000.0f;
+        const int scale = ms < 2.0f ? 100 : ms < 20.0f ? 10 : 1;
+        put_decimal(num, (int)(ms * (float)scale + 0.5f), scale);
         put_s(unit, T(ms));
     } else {
         put_f1(num, secs);
@@ -7261,11 +7317,7 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
         }
         ms = p == TP_A ? 0.3f * fm_exp2f(n * 13.28771238f) : p == TP_D ? 200.0f * fm_exp2f(n * 3.321928095f)
            : p == TP_E3 ? 2.0f + 358.0f * n : 30.0f + 2970.0f * n;
-        if (ms < 1.0f) {                         /* (the attack's tenths) */
-            put_f1(num, ms);
-            put_s(unit, T(ms));
-        } else
-            ms_text(0.001f * ms, num, unit);
+        ms_text(0.001f * ms, num, unit);
         return;
     }
     if (p == TP_RRATIO) {                        /* rayon's op 3: "3.5:1" */
@@ -7401,7 +7453,7 @@ static void tp_text_i(const tp_info_t *i, int p, int v, int engine, char *num, c
             ms_text(env_seconds((float)v * (1.0f / 127.0f)), num, unit);
         break;
     case PK_LAGMS:
-        put_i(num, (v * 60 + 63) / 127);
+        put_decimal(num, (v * 600 + 63) / 127, 10);
         put_s(unit, T(ms));
         break;
     default: put_i(num, v); break;

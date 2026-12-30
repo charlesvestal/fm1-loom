@@ -1,0 +1,23 @@
+# After turning the track's ARP off, a step-only ARP edits from the rate and gate defaults.
+wait 300
+turn ALGO 1
+knob 2 player arp
+knob 2 p1 4
+knob 2 ap1 51
+knob 2 player off
+expect par2.p1 0
+expect par2.ap1 0
+notes 2 1 1 4 100 60
+key w0 down
+tap ARP
+turn SELECT 2
+turn K1 1
+expect lock 2 1 1 player 1
+expect lock 2 1 1 p1 -1
+expect lock 2 1 1 ap1 -1
+turn K2 -1
+expect lock 2 1 1 p1 6
+turn SELECT 1
+turn K1 1
+expect lock 2 1 1 ap1 65
+key w0 up

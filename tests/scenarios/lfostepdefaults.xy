@@ -1,0 +1,26 @@
+# With the track LFO off, a step selecting Wobble exposes Rate and Volume at their own defaults.
+wait 300
+turn ALGO 1
+notes 2 1 1 4 100 60
+notes 2 1 2 4 100 62
+key w0 down
+tap LFO
+turn K1 2
+expect lock 2 1 1 ltype 2
+expect lock 2 1 1 lspeed -1
+expect lock 2 1 1 ldest -1
+turn K2 1
+expect lock 2 1 1 lspeed 4
+turn K4 1
+expect lock 2 1 1 ldest 97
+key w1 down
+turn SELECT 1
+expect lockpage LFO_2
+turn K1 1
+expect lock 2 1 1 lx 65
+key w0 up
+expect lockpage LFO
+key w1 up
+tap LFO
+turn SELECT 1
+expect page LFO

@@ -7,7 +7,8 @@
 //   2. no room as they are: asked; "Make room": the 32 kHz one put at 22 kHz, the other kept; it all fits
 //   3. no room even at 11 kHz: asked, "Install without them": nothing sent
 //   4. no LOOM-8 answering before (another firmware, or an old one): looked at after, from the one installed
-//   5. the factory set already there: nothing asked, nothing sent; "Cancel" before: the install stops (false)
+//   5. a bank with none of the user's samples: the breaks and the set, once; nothing asked, nothing sent again; the set
+//      alone when the breaks can't be fetched, and they come with the next install; "Cancel" before: the install stops (false)
 //   6. a bank from 0.18 (made for 216 KB) too full for 0.19's 200 KB, the set in it: asked; "Make room": the 32 kHz
 //      sample at 22 kHz, the set kept; "Install without my samples": the set alone
 //   8. a bank that can't be read (before, after or both): nothing is written, and it says so; a good read after a
@@ -32,11 +33,16 @@ const APP = new Function(PORTS + "\n" + LIB + "\n" + readFileSync("app/web/insta
 const L = new Function(LIB + "\nreturn { BANK_HDR, BANK_SIZE, BLK, BLK_V2, HDR_USED, NFENT, E_FACTORY, userBank, " +
   "pack7, unpack7, crc32, parseHeader, keptOf, isFactory, sampleBytes, readBank };")();
 
-// the factory set as the site publishes it (samples/factory.bin): fetch() answers it
-const FACTORY = new Uint8Array(execFileSync(PY, ["-c", `import sys; sys.path.insert(0, "tools")
+// the factory set and the breaks as the site publishes them (samples/factory.bin, breaks.bin): fetch() answers them
+const [FACTORY, PACK] = ["factory_set", "breaks"].map((set) => new Uint8Array(execFileSync(PY, ["-c", `import sys; sys.path.insert(0, "tools")
 import gen_samples, sampleio
-sys.stdout.buffer.write(sampleio.user_bank(gen_samples.factory_set()))`], { maxBuffer: 1 << 24 }));
-globalThis.fetch = async (url) => ({ ok: /factory\.bin$/.test(url), status: 200, arrayBuffer: async () => FACTORY.buffer.slice(0) });
+sys.stdout.buffer.write(sampleio.user_bank(gen_samples.${set}()))`], { maxBuffer: 1 << 24 })));
+const BREAKS = ["classic", "heat", "choke", "ecstasy"];
+let noBreaks = false;                                // (the site's breaks.bin doesn't come)
+globalThis.fetch = async (url) => {
+  const f = /factory\.bin$/.test(url) ? FACTORY : /breaks\.bin$/.test(url) && !noBreaks ? PACK : null;
+  return { ok: !!f, status: f ? 200 : 404, arrayBuffer: async () => f.buffer.slice(0) };
+};
 
 let bad = 0;
 const check = (what, ok) => { console.log(`  ${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) bad++; };
@@ -130,6 +136,9 @@ const run = async (dev, answer, before = true) => {
   return { u, st };
 };
 
+// (what it ends with when the user's samples kept the breaks out)
+const saysNoBreaks = (said) => /^LOOM-8 is installed, with its sounds\. The breaks .* aren't in the sample bank.*samples page\.$/.test(said);
+
 console.log("installer: LOOM-8's sounds into the sample bank");
 {
   const img = oldBank([["kick2", 9000, 22050], ["loop", 30000, 16000]]);
@@ -142,7 +151,7 @@ console.log("installer: LOOM-8's sounds into the sample bank");
     same(now[0].adpcm, was[0].adpcm) && same(now[1].adpcm, was[1].adpcm) && same(now[1].ckb, was[1].ckb));
   check(`   then the factory set's ${L.NFENT}, marked, as factory.bin has them`,
     h.count === 2 + L.NFENT && now.slice(2).every(L.isFactory) &&
-    same(now[2].adpcm, L.keptOf(FACTORY)[0].adpcm) && u.said.at(-1) === "LOOM-8 is installed, with its sounds.");
+    same(now[2].adpcm, L.keptOf(FACTORY)[0].adpcm) && saysNoBreaks(u.said.at(-1)));
 }
 {
   const img = oldBank([["big", 230000, 32000], ["small", 20000, 16000]]);   // 126 + 11 KB: + the set's 109 does not fit
@@ -174,9 +183,20 @@ console.log("installer: LOOM-8's sounds into the sample bank");
 {
   const dev = new Fake(null);
   await run(dev, "cancel");
-  const sent = dev.sent;
+  const sent = dev.sent, got = L.keptOf(dev.image()), pack = L.keptOf(PACK);
+  check("5. an empty bank: the four breaks as breaks.bin has them, as the user's, then the set", got.length === 4 + L.NFENT &&
+    got.slice(0, 4).every((x, i) => x.name === BREAKS[i] && !L.isFactory(x) && x.bars === pack[i].bars && same(x.adpcm, pack[i].adpcm)) &&
+    got.slice(4).every(L.isFactory));
   const { u } = await run(dev, "cancel");
-  check("5. the set already there: nothing asked, nothing sent again", sent === 1 && dev.sent === 1 && u.asked.length === 0);
+  check("   all there already: nothing asked, nothing sent again", sent === 1 && dev.sent === 1 && u.asked.length === 0);
+  const slow = new Fake(null);
+  noBreaks = true;
+  const { u: u2 } = await run(slow, "cancel");
+  noBreaks = false;
+  const alone = L.keptOf(slow.image()).length, said = u2.said.at(-1);
+  await run(slow, "cancel");
+  check("   the breaks can't be fetched: the set alone, and the breaks with the next install", alone === L.NFENT &&
+    said === "LOOM-8 is installed, with its sounds." && slow.sent === 2 && L.keptOf(slow.image()).length === 4 + L.NFENT);
   const full = new Fake(oldBank([["big", 230000, 32000], ["small", 20000, 16000]]));
   const { st } = await run(full, "cancel");
   check("   \"Cancel\": before returns false (the install stops), nothing sent", st === false && full.sent === 0);
@@ -229,12 +249,12 @@ const wrote = (dev) => Object.entries(WRITES).map(([c, nm]) => [nm, dev.cmds.fil
     const { dev, u, err, was } = await go(k, null), now = L.keptOf(dev.image()), old = L.keptOf(was);
     check(`8. a read that fails before (${k}) and works after: the user's samples kept byte for byte, the set added`, !err && dev.sent === 1 &&
       !u.asked.length && now.length === 2 + L.NFENT && now.slice(0, 2).every((x, i) => x.name === old[i].name && same(x.adpcm, old[i].adpcm)) &&
-      now.slice(2).every(L.isFactory) && u.said.at(-1) === "LOOM-8 is installed, with its sounds.");
+      now.slice(2).every(L.isFactory) && saysNoBreaks(u.said.at(-1)));
   }
   for (const b of [null, "none"]) {
     const { dev, u, err } = await go(b, null, null), now = L.keptOf(dev.image());
-    check(`8. a really empty bank (${b ? "no LOOM-8 before" : "read before"}): gets the set`, !err && dev.sent === 1 && now.length === L.NFENT &&
-      now.every(L.isFactory) && u.said.at(-1) === "LOOM-8 is installed, with its sounds.");
+    check(`8. a really empty bank (${b ? "no LOOM-8 before" : "read before"}): gets the breaks and the set`, !err && dev.sent === 1 &&
+      now.length === 4 + L.NFENT && now.slice(0, 4).every((x, i) => x.name === BREAKS[i]) && now.slice(4).every(L.isFactory) && u.said.at(-1) === "LOOM-8 is installed, with its sounds.");
   }
 }
 { // 9. readBank

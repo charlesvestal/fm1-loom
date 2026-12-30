@@ -163,6 +163,13 @@ void app_panic(void)
     engine_transport(0);
     engine_panic();
 }
+int app_update_begin(void)                          /* the lights off: the update's flash erases hold up their scan, and
+                                                     * the lit keys flickered */
+{
+    plat_lights(0, 0, 0, 0, 0);
+    plat_lights_mid(0, 0);
+    return 0;
+}
 #if LOOM_CARD
 #define CARD_CACHE_NB 2                             /* pool blocks lent to the card's sector cache while it starts (4 KB:
                                                      * 7 sectors and their tags; its start's reads 3,008 -> ~700 with

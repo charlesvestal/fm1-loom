@@ -1,15 +1,40 @@
-# several steps held: an edit is on them all. A later step held with the first alone and let go with nothing
-# edited is the first's length (as before); turn a knob meanwhile and it was a pair instead, and no release
-# toggles a step. An earlier step, or a third, is always held with the others
+# A quick second-step tap sets the first step's length. A longer hold or an edit keeps both steps selected.
+# An earlier step or a third step always joins the selection.
 wait 300
 turn ALGO 1
 expect trk 2
 notes 2 1 1 1 100 60
 notes 2 1 5 1 100 62
 notes 2 1 9 1 100 64
-# the length gesture, unchanged: hold step 1, tap step 4
+# A long overlap leaves both steps intact in either release order.
 key w0 down
-wait 60
+key w4 down
+wait 750
+key w4 up
+key w0 up
+expect slen 2 1 4
+key w0 down
+key w4 down
+wait 750
+key w0 up
+key w4 up
+expect slen 2 1 4
+expect slen 2 5 4
+expect note 2 1 1 60
+expect note 2 1 5 62
+# Releasing SEL drops the released step and cancels its pending length gesture.
+key w0 down
+key w4 down
+tap ENV
+press SEL
+key w4 up
+release SEL
+tapkey w2
+key w0 up
+expect slen 2 1 12
+# The tap is timed from step 4 even if step 1 has been held for a while.
+key w0 down
+wait 750
 tapkey w3
 key w0 up
 expect slen 2 1 16

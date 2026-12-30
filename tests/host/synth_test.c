@@ -1463,8 +1463,8 @@ static void acid_tests(void)
     check("acid's decay 127 shows 2.0 s", !strcmp(tp_info(TP_D, EG_ACID)->name, "decay") && !strcmp(num, "2.0") &&
                                               !strcmp(unit, "s"));
     tp_text(TP_A, 32, EG_ACID, num, unit);
-    check("acid's attack defaults to the stock 3 ms", tp_info(TP_A, EG_ACID)->def == 32 && !strcmp(num, "3") &&
-                                                          !strcmp(unit, "ms"));
+    check("acid's stock attack setting shows 3.1 ms", tp_info(TP_A, EG_ACID)->def == 32 && !strcmp(num, "3.1") &&
+                                                       !strcmp(unit, "ms"));
     tp_text(TP_R, 51, EG_ACID, num, unit);
     check("acid's length defaults to the stock 1.2 s", !strcmp(tp_info(TP_R, EG_ACID)->name, "length") &&
                                                            tp_info(TP_R, EG_ACID)->def == 51 && !strcmp(num, "1.2"));
@@ -2707,6 +2707,45 @@ static void insert_tests(void)
                   "echo on the beat after the note", slot_room(S, 0, 1) && finite &&
                   (q ? echo > 1e-6f : echo > before * 30.0f && echo > 1e-4f));
         }
+        for (int md = 0; md < NRV; md++) {   /* a slot's reverb on a loud track (peaks at 2, before its volume): eight
+                                              * times a quiet one's sound, its lines not clipped (#183) */
+            static float w[2][2 * 44100 / 32 * 32];
+            static int16_t rm[EFX_NB * EFX_INS_N] __attribute__((aligned(8)));
+            double e = 0.0, q = 0.0;
+            const int nb = efx_need(EF_REVERB, md, 0);
+            if (md == 8)                         /* (chaos echo: its feedback alone fills its lines) */
+                continue;
+            for (int g = 0; g < 2; g++) {
+                efx_ins_t st;
+                float ph = 0.0f, kn[3];
+                uint8_t xt[4] = {(uint8_t)md, 0, 0, 0}, pr[NTP];
+                memset(&st, 0, sizeof st);
+                memset(rm, 0, sizeof rm);
+                memcpy(pr, par[0], sizeof pr);
+                pr[TP_SLOT[1][SL_EF]] = EF_REVERB;
+                pr[TP_SLOT[1][SL_X1]] = (uint8_t)md;
+                for (int j = 0; j < 3; j++)
+                    kn[j] = (float)tp_info_par(TP_SLOT[1][SL_K1 + j], pr)->def;
+                xt[1] = (uint8_t)tp_info_par(TP_SLOT[1][SL_X2], pr)->def;
+                for (uint32_t b = 0; b < sizeof w[0] / sizeof w[0][0]; b += 32) {
+                    float bl[32], br[32];
+                    for (int i = 0; i < 32; i++) {   /* (a chord of two, on for a second) */
+                        const float t = (float)(b + (uint32_t)i) / 44100.0f;
+                        bl[i] = br[i] = t > 1.0f ? 0.0f : (g ? 0.125f : 1.0f) *
+                                        (sinf(6.2831853f * 261.6f * t) + sinf(6.2831853f * 392.0f * t));
+                    }
+                    efx_insert(EF_REVERB, &st, &ph, rm, nb, kn, xt, 127, 0.0f, 120.0f, 0, bl, br, 32);
+                    memcpy(w[g] + b, bl, sizeof bl);
+                }
+            }
+            for (uint32_t i = 0; i < sizeof w[0] / sizeof w[0][0]; i++) {
+                const double d = (double)w[0][i] - 8.0 * (double)w[1][i];
+                e += d * d;
+                q += 64.0 * (double)w[1][i] * (double)w[1][i];
+            }
+            printf("    a loud track's %s: %.1f dB off a quiet one's\n", RV_NAME[md], 10.0 * log10(e / q + 1e-20));
+            check("a reverb in a slot does not clip on a loud track", nb <= EFX_NB && q > 1e-3 && e < q * 1e-2);
+        }
         {   /* rumble: a short low note, then its tail after the voice has ended: low (few zero crossings) */
             int zc = 0, nn = 0;
             float prev = 0.0f;
@@ -3250,8 +3289,37 @@ int main(void)
     }
     tp_text(TP_LSPEED, 127, 0, num, unit);
     check("LFO speed 127 shows 30.0 Hz", !strcmp(num, "30.0") && !strcmp(unit, "Hz"));
+    {
+        int same = 1;
+        for (int player = 0; player < NPL; player++) {
+            for (int p = TP_P1; p <= TP_AP4; p++)
+                same &= tp_player_default(p, player) == tp_player_info(p, player)->def;
+            same &= tp_player_default(TP_RUP, player) == tp_player_info(TP_RUP, player)->def;
+        }
+        check("step-only Players use the same defaults as track Players", same);
+    }
     tp_text(TP_A, 0, 0, num, unit);
     check("attack 0 shows 1 ms", !strcmp(num, "1") && !strcmp(unit, "ms"));
+    {   /* The short part of each attack curve, and the full linear drum delay. */
+        static const int engines[] = {EG_KNIT, EG_ACID, EG_DRUMLINE};
+        static const int params[] = {TP_A, TP_A, TP_DRUM(0, DP_LAG)};
+        static const int end[] = {41, 55, 127};
+        static const char *const label[] = {"short amp attack clicks show different times",
+                                             "short Acid attack clicks show different times",
+                                             "every drum delay click shows a different time"};
+        for (size_t j = 0; j < sizeof engines / sizeof engines[0]; j++) {
+            uint8_t par[NTP];
+            char was[16] = "";
+            int distinct = 1;
+            sound_default(par, engines[j]);
+            for (int v = 0; v <= end[j]; v++) {
+                tp_text_par(params[j], v, par, num, unit);
+                distinct &= !strcmp(unit, "ms") && strcmp(num, was) != 0;
+                strcpy(was, num);
+            }
+            check(label[j], distinct);
+        }
+    }
     tp_text(TP_LDEST, LD_FILTER, 0, num, unit);
     check("LFO destination shows the module", !strcmp(num, "filter"));
     tp_text(TP_LDEST, LD_FILTER + LD_FREE, 0, num, unit);
@@ -3508,6 +3576,30 @@ int main(void)
         check("every preset value is inside its knob's range", ok);
     }
 
+    {
+        /* A Square lock sounds like track Square unless the step also overrides Shape. */
+        float square[N];
+        int matches = 0, overrides = 0;
+        for (int pass = 0; pass < 3; pass++) {
+            reset();
+            par[0][TP_X2] = 127;
+            par[0][TP_O2WAVE] = pass == 0 ? O2W_SQUARE : O2W_SAW;
+            par[0][TP_O2SHAPE] = pass == 0 ? 64 : 0;
+            if (pass > 0)
+                synth_lock(S, 0, TP_O2WAVE, O2W_SQUARE);
+            if (pass == 2)
+                synth_lock(S, 0, TP_O2SHAPE, 0);
+            synth_note_on(S, 0, 60, 100, 0, 1);
+            block(N, &finite);
+            if (pass == 0)
+                memcpy(square, L, sizeof square);
+            else if (pass == 1)
+                matches = memcmp(square, L, sizeof square) == 0;
+            else
+                overrides = memcmp(square, L, sizeof square) != 0;
+        }
+        check("Osc 2 wave locks use the selected wave's Shape unless it is locked", matches && overrides);
+    }
     /* every engine, default sound */
     reset();
     for (e = 0; e < NENGINE; e++) {
@@ -3742,6 +3834,66 @@ int main(void)
         }
         check("legato: a note on a held note does not retrigger", mn > before * 0.7f && synth_voices_used(S) == 1);
     }
+    /* PLAY MODE turned while keys are held: a key's note ends when it is let go, whatever the mode is by then */
+    for (k = 0; k < 3; k++) {
+        static const char *const W[3] = {"a poly chord let go in legato ends", "the same, the mono voice another track's since",
+                                         "the same, the mono voice still ringing from one of its keys"};
+        reset();
+        par[0][TP_R] = k == 2 ? 100 : 0;
+        par[0][TP_VMODE] = VM_MONO;                  /* (a note in mono first: the track has its mono voice) */
+        synth_note_on(S, 0, 60, 100, 0, 1);
+        block(N, &finite);
+        synth_note_off(S, 0, 1);
+        for (b = 0; k < 2 && b < 400 && synth_sounding(S, 0, NVOICE); b++)
+            block(N, &finite);
+        if (k == 1)
+            synth_note_on(S, 1, 72, 100, 0, 9);
+        par[0][TP_VMODE] = VM_POLY;
+        for (t = 0; t < 3; t++)
+            synth_note_on(S, 0, 60 + 4 * t, 100, 0, (uint32_t)(1 + t));
+        block(N, &finite);
+        t = synth_held_trk(S, 0);
+        par[0][TP_VMODE] = VM_LEGATO;
+        for (b = 0; b < 3; b++)
+            synth_note_off(S, 0, (uint32_t)(1 + b));
+        check(W[k], t == 3 && synth_held_trk(S, 0) == 0);
+    }
+    {   /* any keys and modes in any order, another track taking voices: with every key up no voice is held */
+        uint32_t r = 1;
+        int left = 0, rounds = 0;
+        reset();
+        for (k = 0; k < 200; k++) {
+            uint32_t on = 0;
+            for (b = 0; b < 60; b++) {
+                r = r * 1664525u + 1013904223u;
+                t = (int)(r >> 8 & 7u);
+                if (on >> t & 1u)
+                    synth_note_off(S, 0, (uint32_t)(1 + t));
+                else
+                    synth_note_on(S, 0, 48 + (int)(r >> 14 & 15u), 100, 0, (uint32_t)(1 + t));
+                on ^= 1u << t;
+                if ((r >> 18 & 7u) == 0)
+                    par[0][TP_VMODE] = (uint8_t)(r >> 28 & 3u);
+                if ((r >> 21 & 7u) == 0) {
+                    synth_note_on(S, 1, 60, 100, 0, 100);
+                    synth_note_off(S, 1, 100);
+                }
+                if (r >> 27 & 1u)
+                    block(N, &finite);
+            }
+            for (t = 0; t < 8; t++)
+                if (on >> t & 1u)
+                    synth_note_off(S, 0, (uint32_t)(1 + t));
+            t = synth_held_trk(S, 0);
+            left += t;
+            rounds += t > 0;
+            synth_all_off(S, -1);                    /* (each round on its own) */
+            for (b = 0; b < 8; b++)
+                block(N, &finite);
+        }
+        printf("    play mode turned as keys are played: %d voices left held, in %d of 200 rounds\n", left, rounds);
+        check("play mode turned at any time: no key's note stays on", finite && left == 0);
+    }
 
     /* the pool: 16 voices, stealing (jacquard: no cap of its own) */
     reset();
@@ -3939,6 +4091,36 @@ int main(void)
     par[0][TP_LX] = 64;
     synth_note_on(S, 0, 48, 100, 0, 1);
     check("a wobble's volume amount moves the level", swing(40, 172, &finite) > 1.5f);
+    {
+        /* A Wobble lock must not read Wave's Start as its Volume. */
+        synth_mlfo_t factory, locked, override;
+        reset();
+        par[0][TP_LTYPE] = LT_WOBBLE;
+        par[0][TP_LSPEED] = 3;
+        par[0][TP_LAMT] = 64;
+        par[0][TP_LDEST] = 96;
+        par[0][TP_LX] = 64;
+        par[0][TP_LX2] = 0;
+        synth_prepare(S, N);
+        synth_midi_lfo(S, 0, &factory);
+
+        reset();
+        par[0][TP_LTYPE] = LT_WAVE;
+        par[0][TP_LSPEED] = 3;
+        par[0][TP_LDEST] = LD_FILTER | LD_FREE;
+        par[0][TP_LX2] = 0;
+        synth_lock(S, 0, TP_LTYPE, LT_WOBBLE);
+        synth_prepare(S, N);
+        synth_midi_lfo(S, 0, &locked);
+        synth_lock(S, 0, TP_LDEST, 64);
+        synth_prepare(S, N);
+        synth_midi_lfo(S, 0, &override);
+        check("a step's Wobble defaults Volume and honors its explicit lock",
+              factory.gain == locked.gain && locked.gain < 1.0f && override.gain == 1.0f);
+        check("Wave and Drift share the same track rate and target",
+              tp_lfo_base(par[0], TP_LSPEED, LT_DRIFT) == par[0][TP_LSPEED] &&
+              tp_lfo_base(par[0], TP_LDEST, LT_DRIFT) == par[0][TP_LDEST]);
+    }
     {
         int sh, ok = 1;
         for (sh = 0; sh < 5; sh++) {

@@ -274,6 +274,14 @@ enum { RO_OFF, RO_STACK, RO_LAYER, NRO };
 #define RO_NRATIO 24
 extern const float RO_RATIO[RO_NRATIO];            /* op 3's ratios (op 4 at op 3's frequency) */
 static inline int o2w_shaped(int w) { return w >= O2W_SAW && w <= O2W_PULSE; }   /* the shape knob counts */
+static inline int o2_shape_default(int wave)
+{
+    return wave == O2W_SQUARE ? 64 : wave == O2W_PULSE ? 127 : 0;
+}
+static inline int o2_shape_base(const uint8_t *par, int wave)
+{
+    return wave == par[TP_O2WAVE] ? par[TP_O2SHAPE] : o2_shape_default(wave);
+}
 /* the random player's octave range: how many octaves below (TP_P4, "oct down") and above (TP_RUP, "oct up") the
  * step's own a note may land, each 0..3 (0 and 0: the step's own octave only) */
 static inline int rand_oct_lo(int v) { return v < 0 ? 0 : v > 3 ? 3 : v; }
@@ -364,6 +372,13 @@ enum { PL_OFF, PL_ARP, PL_STRUM, PL_HOLD, PL_RAND, NPL };
 #define ARP_STEPS 16                               /* the arp's STEPS, the most (and a new arp's): HITS spread over them */
 #define ARP_GATE_LO 1                              /* the arp's shortest gate: 1/127 of its period, ~1 % (TP_AP1 / 127;
                                                     * 5 % was not short enough: the user, 2026-12-05) */
+#define ARP_RANGE_DEF 1
+#define ARP_GATE_DEF 64                            /* about half the arp's period */
+#define STRUM_ROLL_DEF 30
+#define RAND_DENSITY_DEF 64
+#define RAND_NOTE_DEF 32
+#define RAND_BEAT_DEF 32
+#define RAND_LENGTH_DEF 16
 /* arp: P1 speed (1/4D 1/4 1/8D 1/4T 1/8 1/16D 1/8T 1/16 1/16T 1/32 1/32T 1/64; before project
  * format 21 no dotted ones, before 33 no 1/4D: project.c migrates), P2 pattern (up, down, bounce (up and down, the
  * ends once), bounce+ (the ends repeated), as played, random, converge (the outer notes inward), diverge (the middle
@@ -387,6 +402,10 @@ enum { PK_NUM, PK_PCT, PK_BIP, PK_NAMES, PK_SEMI, PK_SWITCH, PK_MS, PK_HZ_SYNC, 
        PK_CENT,                                    /* cents about 64: "+12 ct" */
        PK_LOWCUT,                                  /* the low cut: 0 = "off", else 20 Hz .. 2 kHz */
        PK_INST };                                  /* a multisample's instrument: its name (ms_inst_name) */
+static inline int pk_is_choice(int kind)
+{
+    return kind == PK_NAMES || kind == PK_SWITCH || kind == PK_SAMPLE || kind == PK_INST;
+}
 typedef struct {
     name_t name;                      /* short, as on the knob row (<= 60 px) */
     uint8_t lo, hi, def;
@@ -404,8 +423,31 @@ static inline int tp_is_player_control(int p)
 {
     return (p >= TP_P1 && p <= TP_AP4) || p == TP_RUP;
 }
+/* p is a Player control and player is a valid PL_* value. */
+static inline int tp_player_default(int p, int player)
+{
+    static const uint8_t defaults[NPL][TP_AP4 - TP_P1 + 1] = {
+        [PL_ARP] = {ARP_1_16, 0, ARP_RANGE_DEF, 0, ARP_GATE_DEF},
+        [PL_STRUM] = {STRUM_ROLL_DEF},
+        [PL_RAND] = {RAND_DENSITY_DEF, RAND_NOTE_DEF, RAND_BEAT_DEF, 0, 0, RAND_LENGTH_DEF},
+    };
+    return p == TP_RUP ? 0 : defaults[player][p - TP_P1];
+}
+/* An unset Player control inherits the track's knob only when it belongs to the same Player. */
+static inline int tp_player_base(const uint8_t *par, int p, int player)
+{
+    return par[TP_PLAYER] == player ? par[p] : tp_player_default(p, player);
+}
 /* p is a Player control (see tp_is_player_control). player is the selected PL_* value. */
 const tp_info_t *tp_player_info(int p, int player);
+/* The track's value or the effective LFO type's default. p is TP_LSPEED..TP_LX2. */
+int tp_lfo_base(const uint8_t *par, int p, int type);
+/* Whether p (TP_LSPEED..TP_LX2) controls the same setting for both LFO types. */
+int tp_lfo_same_control(int p, int engine, int type, int other);
+static inline int tp_lfo_aims(int type)
+{
+    return type == LT_WAVE || type == LT_DRIFT;
+}
 void tp_text_par(int p, int v, const uint8_t *par, char *num, char *unit);
 /* the LFO's targets (wave, drift) in the order KNOB 4 turns through them: place i's module and control (TP_LDEST's
  * LD_*, TP_LX) and its name, 0 when the track has none there */

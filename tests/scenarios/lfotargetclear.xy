@@ -1,0 +1,32 @@
+# A step's LFO Target turned and cleared again (SEL + the knob) leaves no lock behind: its module's goes with it where
+# the step's Start is the track's, and a Start of its own stays.
+wait 300
+track 2
+knob 2 ltype wave
+notes 2 1 1 1 100 60
+notes 2 1 2 1 100 60
+key w0 down
+tap LFO
+turn K4 1
+turn K4 1
+turn K4 1
+turn K4 1
+turn K4 1
+turn K4 1
+press SEL
+turn K4 1
+release SEL
+key w0 up
+expect lock 2 1 1 lx -1
+expect lock 2 1 1 ldest -1
+expect lanes 0
+lock 2 1 2 ldest 5
+lock 2 1 2 lx 1
+key w1 down
+tap LFO
+press SEL
+turn K4 1
+release SEL
+key w1 up
+expect lock 2 1 2 lx -1
+expect lock 2 1 2 ldest 6

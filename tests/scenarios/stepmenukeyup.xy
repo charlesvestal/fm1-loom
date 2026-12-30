@@ -1,0 +1,31 @@
+# After a song transition cancels a step menu, releasing its still-held key must leave the new pattern alone.
+wait 300
+bpm 120
+turn ALGO 1
+scenedef 1 1 1 1 1 1 1 1 1 1 1
+scenedef 2 1 2 1 1 1 1 1 1 1 1
+notes 2 1 1 4 100 60
+notes 2 2 1 4 100 65
+notes 2 2 2 4 100 67
+song 1:1 2:4
+songloop 0
+tap HOME
+tap HOME
+expect page Song
+tap PLAY
+tap SEQ
+expect page Steps
+wait 1570
+expect scene 1
+key w0 down
+tap SEL
+row REMOVE C4
+wait 410
+expect scene 2
+expect spat2.2 2
+norow REMOVE C4
+key w1 down
+key w0 up
+expect note 2 2 1 65
+key w1 up
+expect note 2 2 2 0

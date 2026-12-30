@@ -1,0 +1,17 @@
+# Releasing the original key after a step move keeps SEL clearing on the moved step.
+wait 300
+turn ALGO 1
+notes 2 1 1 1 100 60
+lock 2 1 1 a 35
+lock 2 1 3 a 65
+key w0 down
+tap ENV
+tap OCT+
+expect note 2 1 2 60
+expect lock 2 1 2 a 35
+press SEL
+key w0 up
+turn K1 1
+release SEL
+expect lock 2 1 2 a 255
+expect lock 2 1 3 a 65
