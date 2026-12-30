@@ -55,7 +55,9 @@ static const uint8_t E_GLIDE[NENGINE] = {
     0x0,                                                   /* acid (bass303_set: its own) */
     0xE,                                                   /* tulle: position, spray, scan (not the sample) */
     0xE,                                                   /* lace: not the material */
-    0x8};                                                  /* tartan: detune (the chord's steps jump) */
+    0x8,                                                   /* tartan: detune (the chord's steps jump) */
+    0x0,                                                   /* multi */
+    0xA};                                                  /* grand: damp, width */
 static inline float glide_to(float from, float to)
 {
     float d = to - from;
@@ -73,7 +75,7 @@ static inline float glide_to(float from, float to)
 NAMES(RL_NAME, NRL, "bass", "lead", "pad", "keys", "pluck", "bell", "stab", "strings", "brass", "voice",
                     "chord", "fx", "drum", "loop");
 NAMES(EG_NAME, NENGINE, "knit", "rayon", "jacquard", "bellows", "cane", "voile", "sample", "slice",
-                        "kit", "midi", "acid", "tulle", "lace", "tartan", "multi");
+                        "kit", "midi", "acid", "tulle", "lace", "tartan", "multi", "grand");
 NAMES(EG_KNOB, NENGINE * 4,
     "wave", "detune", "voices", "width",   "bright", "ratio", "edge", "tine",     "table", "scan", "bend", "ripple",
     "stops", "pedal", "rotor", "rate",     "model", "timbre", "color", "damp",    "model", "timbre", "color", "breath",
@@ -81,7 +83,7 @@ NAMES(EG_KNOB, NENGINE * 4,
     "cc", "cc", "cc", "cc",                      /* (midi: each knob named by its CC, tp_info_par) */
     "wave", "accent", "slide", "tune",     "sample", "position", "spray", "scan",
     "material", "bright", "damp", "position",    "chord", "spread", "rotate", "detune",
-    "instrument", "vel", "tune", "mod");
+    "instrument", "vel", "tune", "mod",     "bright", "damp", "hardness", "width");
 /* each engine's plain sound (INIT), 0..127; bellows' four are discrete 1..8, knit's voices 1..7, the Braids engines'
  * models a name each (synth.h NCANE ...) */
 static const uint8_t EG_DEF[NENGINE][4] = {{0, 20, 1, 0},  {40, 25, 0, 0}, {0, 40, 0, 0},  {3, 4, 2, 5},
@@ -90,7 +92,8 @@ static const uint8_t EG_DEF[NENGINE][4] = {{0, 20, 1, 0},  {40, 25, 0, 0}, {0, 4
                                            {SMP_TEXTURE, 40, 30, 0},        /* (tulle: the bowl, its texture) */
                                            {0, 64, 50, 30},                 /* (lace: a bar) */
                                            {6, 64, 0, 10},    /* (tartan: Chordism's major, as it was) */
-                                           {0, 0, 64, 0}};    /* (multi: no instrument, the note's velocity) */
+                                           {0, 0, 64, 0},     /* (multi: no instrument, the note's velocity) */
+                                           {64, 64, 80, 64}};  /* (grand: the model as it is) */
 NAMES(VMODE_N, 4, "poly", "mono", "legato", "retrig");
 NAMES(FTYPE_N, NFT, "lp24", "ladder", "lp12", "hp12", "bp12", "off");   /* FT_DYNAMIC: no
                                                                           * filter on a synth track; the kit's
@@ -460,6 +463,7 @@ static inline float pf(const synth_t *s, int trk, int p, int dest, float off)
 static void knit_init(voice_t *v);
 static void cn_init(voice_t *v);
 static void lc_init(voice_t *v);
+static void gp_init(voice_t *v);
 static void vo_init(voice_t *v);
 static void eng_init(voice_t *v)
 {
@@ -483,6 +487,8 @@ static void eng_init(voice_t *v)
         cn_init(v);
     else if (v->engine == EG_LACE)
         lc_init(v);
+    else if (v->engine == EG_GRAND)
+        gp_init(v);
     else if (v->engine == EG_TARTAN)
         for (i = 0; i < 5; i++)                  /* (tartan: its voices, its sway from points of their own) */
             v->o[i] = (float)(xs(&v->rng) >> 8) * (1.0f / 16777216.0f);
@@ -2072,6 +2078,156 @@ static __attribute__((noinline)) void lc_run(voice_t *v, float *xl, float *xr, i
     }
 }
 
+/* grand (synth.h EG_GRAND). Each mode is a rotating phasor shrinking by r a sample: (re, im) turned by
+ * (c, s) = r (cos w, sin w), its output im. (Not lace's two-pole recursion: in float that mistunes the piano's
+ * bass by tens of cents, and it would not take a struck note's phase as simply.) A strike adds each mode's
+ * phasor from the table, so the strings keep ringing under a repeated note. The state is in lace's slots, the
+ * size of one. o[0] a strike due, o[1] samples since a strike from silence, o[2] the modes sounding */
+#include "grand_tables.h"
+typedef struct {
+    float re[GP_MODES], im[GP_MODES], c[GP_MODES], s[GP_MODES];
+    float key[4];
+} gp_slot_t;
+_Static_assert(sizeof(gp_slot_t) <= sizeof(lc_slot_t), "grand's state in a lace slot");
+static void gp_init(voice_t *v)
+{
+    int i;
+    float *z = v->tws < CN_SLOTS ? (float *)&lc_mem[v->tws] : 0;
+    for (i = 0; z && i < (int)(sizeof(lc_slot_t) / sizeof(float)); i++)
+        z[i] = 0.0f;
+    v->o[0] = 1.0f;
+    v->o[1] = v->o[2] = 0.0f;
+}
+static int gp_row(int note)
+{
+    int k = note - 21;
+    return (k < 0 ? 0 : k > 87 ? 87 : k) / 3;
+}
+#define GP_LEVEL 1.8f
+static void gp_coeffs(voice_t *v, gp_slot_t *sl, float f)
+{
+    const cfg_t *c = &v->c;
+    const gp_mode_t *md = GP_TABLE[gp_row(v->note)];
+    float damp = c->e[1], stretch = (c->ex[11] - 64.0f) * (1.0f / 64.0f), det = c->ex[10] * (1.0f / 127.0f), dk;
+    int k;
+    if (sl->key[0] == -f && sl->key[1] == damp && sl->key[2] == stretch && sl->key[3] == det)
+        return;
+    sl->key[0] = -f;
+    sl->key[1] = damp;
+    sl->key[2] = stretch;
+    sl->key[3] = det;
+    dk = fm_exp2f((damp - 0.504f) * 4.0f);
+    for (k = 0; k < GP_MODES; k++) {
+        float r = md[k].ratio, fk, rr;
+        r *= 1.0f + stretch * 0.0005f * fm_minf(r * r, 100.0f);
+        if (k & 2)
+            r *= 1.0f + det * 0.012f;
+        fk = f * r;
+        if (fk > 0.45f * SY_SR) {
+            sl->c[k] = sl->s[k] = sl->re[k] = sl->im[k] = 0.0f;
+            continue;
+        }
+        rr = fm_expf(-(float)md[k].decay * 0.01f * dk * INV_SR);
+        sl->c[k] = rr * fm_cosf(FM_TWO_PI * fk * INV_SR);
+        sl->s[k] = rr * fm_sin_turns(fk * INV_SR);
+    }
+}
+static void gp_strike(voice_t *v, gp_slot_t *sl)
+{
+    const cfg_t *c = &v->c;
+    const gp_mode_t *md = GP_TABLE[gp_row(v->note)];
+    float hard = c->e[2], body = c->ex[12] * (1.0f / 127.0f), vb = c->ex[13] * (1.0f / 127.0f);
+    float tilt = (c->e[0] - 0.504f) * 1.2f + (hard - 0.63f) * 0.6f + (v->vel - 0.7f) * vb * 1.5f;
+    float fund = fm_exp2f((body - 0.504f) * 2.5f), amp[GP_MODES], p0 = 0.0f, p1 = 0.0f, nrm;
+    int k;
+    for (k = 0; k < GP_MODES; k++) {
+        float r = md[k].ratio, a = (float)md[k].amp * (1.0f / 32767.0f);
+        amp[k] = 0.0f;
+        if (sl->c[k] == 0.0f && sl->s[k] == 0.0f)
+            continue;
+        p0 += a * a;
+        a *= fm_exp2f(tilt * fm_clampf(fm_log2f(fm_maxf(r, 0.5f)), 0.0f, 3.0f));
+        if (r < 1.5f)
+            a *= fund;
+        p1 += a * a;
+        amp[k] = a;
+    }
+    nrm = p1 > 0.0f ? fm_sqrtf(p0) * fm_rsqrtf(p1) * fm_exp2f((body - 0.504f) * 0.5f) : 0.0f;
+    for (k = 0; k < GP_MODES; k++) {
+        float a = amp[k] * nrm, ph = (float)md[k].phase * (1.0f / 65536.0f);
+        sl->re[k] += a * fm_sin_turns(ph + 0.25f);
+        sl->im[k] += a * fm_sin_turns(ph);
+    }
+}
+SY_INLINE void gp_two(gp_slot_t *sl, int a, int b, float *acc, int m)
+{
+    float xr = sl->re[a], xi = sl->im[a], yr = sl->re[b], yi = sl->im[b];
+    const float ac = sl->c[a], as = sl->s[a], bc = sl->c[b], bs = sl->s[b];
+    int j;
+    for (j = 0; j < m; j++) {
+        const float x = ac * xr - as * xi, y = bc * yr - bs * yi;
+        acc[j] += xi + yi;
+        xi = as * xr + ac * xi;
+        xr = x;
+        yi = bs * yr + bc * yi;
+        yr = y;
+    }
+    sl->re[a] = fm_flush(xr);
+    sl->im[a] = fm_flush(xi);
+    sl->re[b] = fm_flush(yr);
+    sl->im[b] = fm_flush(yi);
+}
+static __attribute__((noinline)) void gp_run(voice_t *v, float *xl, float *xr, int m)
+{
+    const cfg_t *c = &v->c;
+    gp_slot_t *sl = v->tws < CN_SLOTS ? (gp_slot_t *)(void *)&lc_mem[v->tws] : 0;
+    float ev[SUB], od[SUB], f = fm_clampf(c->freq, 16.0f, 12000.0f), sp = 1.0f - c->e[3], n = v->o[1];
+    int i, k, on = 0;
+    for (i = 0; i < m; i++)
+        ev[i] = od[i] = 0.0f;
+    if (sl) {
+        int fresh = sl->key[0] == 0.0f;
+        if (v->o[0] > 0.5f && !fresh && sl->key[0] != -f) {
+            for (k = 0; k < GP_MODES; k++)
+                sl->re[k] = sl->im[k] = 0.0f;
+            fresh = 1;
+        }
+        gp_coeffs(v, sl, f);
+        if (v->o[0] > 0.5f) {
+            gp_strike(v, sl);
+            v->o[0] = 0.0f;
+            n = fresh ? 0.0f : 1e6f;
+        }
+        for (k = 0; k < GP_MODES; k += 4) {
+            for (i = 0; i < 2; i++) {
+                int a = k + i, b = a + 2;
+                int la = fm_fabsf(sl->re[a]) + fm_fabsf(sl->im[a]) > 3e-5f;
+                int lb = fm_fabsf(sl->re[b]) + fm_fabsf(sl->im[b]) > 3e-5f;
+                if (!la && !lb) {
+                    sl->re[a] = sl->im[a] = sl->re[b] = sl->im[b] = 0.0f;
+                    continue;
+                }
+                on += 2;
+                gp_two(sl, a, b, i ? od : ev, m);
+            }
+        }
+    }
+    v->o[2] = (float)on;
+    if (!on) {
+        v->amp.stage = ENV_OFF;
+        v->amp.level = 0.0f;
+    }
+    {
+        float len = 24.0f + (1.0f - c->e[2]) * (1.0f - c->e[2]) * 900.0f, il = 1.0f / len;
+        for (i = 0; i < m; i++) {
+            float g = fm_minf((n + (float)i) * il, 1.0f) * GP_LEVEL;
+            xl[i] = (ev[i] + sp * od[i]) * g;
+            xr[i] = (od[i] + sp * ev[i]) * g;
+        }
+    }
+    v->o[1] = fm_minf(n + (float)m, 1e6f);
+}
+
 /* tartan: Chordism (schwung-chordism, the user's, MIT: its chords, morphs and oscillators; synth.h EG_TARTAN). A
  * note is a chord of four oscillators in one voice: the chord's intervals (its type's, scaled by spread and rounded
  * to semitones, rotated), each voice detuned on by its place, its wave from the set, its level by the level morph
@@ -3626,6 +3782,7 @@ static void eng_prep(voice_t *v, const synth_t *s)
     case EG_LACE: lc_prep(v); break;
     case EG_TARTAN: tt_prep(v); break;
     case EG_MULTI: ms_prep(v); break;
+    case EG_GRAND: v->c.stereo = 1; break;
     default: knit_prep(v); break;
     }
 }
@@ -3645,6 +3802,7 @@ static void eng_run(voice_t *v, float *xl, float *xr, int m)
     case EG_LACE: lc_run(v, xl, xr, m); break;
     case EG_TARTAN: tt_run(v, xl, xr, m); break;
     case EG_MULTI: ms_run(v, xl, xr, m); break;
+    case EG_GRAND: gp_run(v, xl, xr, m); break;
     default: knit_run(v, xl, xr, m); break;
     }
 }
@@ -3711,6 +3869,8 @@ static void voice_start(synth_t *s, voice_t *v, int note, int vel, int glide_ms,
         v->o[2] = 1.0f;
     if (v->engine == EG_LACE)                    /* lace: struck again (its modes ring on: a mallet on a ringing bar) */
         v->o[0] = 0.0f;
+    if (v->engine == EG_GRAND)                   /* struck (gp_run) */
+        v->o[0] = 1.0f;
     if (v->engine == EG_CANE)                    /* the Braids engines: a strike (Braids' trigger) */
         cn_strike(v, 1);
     else if (v->engine == EG_VOILE)
@@ -3817,14 +3977,16 @@ static int knit_find(const synth_t *s, int trk) /* the knit voice to take when t
 /* cane's cap: its waveguides play from CN_SLOTS line slots (dsp/braids.h cn_mem), so at most CN_SLOTS of its
  * voices: one that plays cane (sounding) or will (a steal's pending note that voice_take kept a slot for). Tulle's the
  * same way, CN_SLOTS slots of its own (tl_mem), and lace (lc_mem): eg says which engine's slots */
-static inline int sl_engine(int e) { return e == EG_CANE || e == EG_TULLE || e == EG_LACE; }
+static inline int sl_family(int e) { return e == EG_GRAND ? EG_LACE : e; }   /* (grand in lace's slots) */
+static inline int sl_engine(int e) { e = sl_family(e); return e == EG_CANE || e == EG_TULLE || e == EG_LACE; }
 static int cn_voice(const voice_t *v, int eg)
 {
-    return (v->engine == eg && v_sounding(v)) || (v->steal_phase == 1 && v->tws_pend != CN_NONE && v->tws_eng == eg);
+    return (sl_family(v->engine) == eg && v_sounding(v)) ||
+           (v->steal_phase == 1 && v->tws_pend != CN_NONE && v->tws_eng == eg);
 }
 static int cn_holds(const voice_t *v, int j, int eg)   /* the voice plays from eg's slot j, or will */
 {
-    return (v->engine == eg && v_sounding(v) && v->tws == j) ||
+    return (sl_family(v->engine) == eg && v_sounding(v) && v->tws == j) ||
            (v->steal_phase == 1 && v->tws_pend == j && v->tws_eng == eg);
 }
 static int cn_find(const synth_t *s, int trk, int eg)   /* the voice of eg to take when its cap is reached; -1 */
@@ -3869,12 +4031,12 @@ static int cn_find(const synth_t *s, int trk, int eg)   /* the voice of eg to ta
 static void cn_reserve(synth_t *s, int vi, int trk)
 {
     voice_t *v = &s->v[vi];
-    int j, i, eg = P(s, trk, TP_ENGINE);
+    int j, i, eg = sl_family(P(s, trk, TP_ENGINE));
     v->tws_pend = CN_NONE;
     if (!sl_engine(eg))
         return;
     v->tws_eng = (uint8_t)eg;
-    if (v->engine == eg && v_sounding(v) && v->tws < CN_SLOTS) {
+    if (sl_family(v->engine) == eg && v_sounding(v) && v->tws < CN_SLOTS) {
         v->tws_pend = v->tws;
         return;
     }
@@ -4025,7 +4187,7 @@ static int find_voice(synth_t *s, int trk)
     uint32_t oldest = 0xFFFFFFFFu;
     if (P(s, trk, TP_ENGINE) == EG_KNIT && (best = knit_find(s, trk)) >= 0)
         return best;
-    if (sl_engine(P(s, trk, TP_ENGINE)) && (best = cn_find(s, trk, P(s, trk, TP_ENGINE))) >= 0)
+    if (sl_engine(P(s, trk, TP_ENGINE)) && (best = cn_find(s, trk, sl_family(P(s, trk, TP_ENGINE)))) >= 0)
         return best;
     if (P(s, trk, TP_ENGINE) == EG_ACID && (best = acid_find(s, trk)) >= 0)
         return best;
@@ -4486,6 +4648,9 @@ int synth_voice_cost(const synth_t *s, int vi)
     if (v->engine == EG_LACE)                    /* (the host's count against rayon's 5, 2026-11-23: struck about 6; the
                                                   * bow's a sample at a time, an estimate; not yet the FM-1's) */
         return (int)v->c.ex[3] == LX_BOW ? 8 : 6;
+    if (v->engine == EG_GRAND)                   /* (an estimate from its arithmetic beside lace's: 16 rotating
+                                                  * modes, two thirds again lace's struck 6; not measured on the FM-1) */
+        return 3 + ((int)v->o[2] + 1) / 2;
     if (v->engine == EG_TARTAN) {                /* (the FM-1, 2026-11-23: a chord of four saws 18 % of a block on its
                                                   * core, of sines 15 %, of the harmonic table 24 %: rayon's 7.9 % is 5) */
         const uint8_t *ws = TT_WAVES[(int)v->c.ex[4] < TT_NWAVES ? (int)v->c.ex[4] : 0];
@@ -5058,7 +5223,7 @@ static __attribute__((noinline)) int voice_pages(synth_t *s, voice_t *v, const u
             c->ex[15] = rf;
         }
     }
-    if (v->engine == EG_LACE || v->engine == EG_TARTAN)   /* their Sub page (lc_prep:
+    if (v->engine == EG_LACE || v->engine == EG_TARTAN || v->engine == EG_GRAND)   /* their Sub page (lc_prep:
                                               * exciter, stretch, spread, hardness;
                                               * tt_prep: waves, shape, width, FM) */
         for (i = 0; i < 4; i++) {
@@ -6691,6 +6856,9 @@ static const tp_info_t TULLE_X_P[4] = {{NM(size), 0, 127, 80, PK_NN, 0}, {NM(den
 /* lace's Exciter page (lc_prep): the exciter, stretch (about 64), spread, hardness */
 static const tp_info_t LACE_X_P[4] = {{NM(exciter), 0, NLX - 1, LX_MALLET, PK_NAMES, LACEX_N}, {NM(stretch), 0, 127, 64, PK_BIP, 0},
                                       {NM(spread), 0, 127, 64, PK_PCT, 0}, {NM(hardness), 0, 127, 80, PK_NN, 0}};
+/* grand's Strings page (gp_coeffs, gp_strike) */
+static const tp_info_t GRAND_X_P[4] = {{NM(detune), 0, 127, 0, PK_NN, 0}, {NM(stretch), 0, 127, 64, PK_BIP, 0},
+                                       {NM(body), 0, 127, 64, PK_PCT, 0}, {NM(vel), 0, 127, 64, PK_PCT, 0}};
 /* tartan's Sub page (tt_prep): the waves, shape, width, FM; its Morph page (knit's Mod page's bytes) */
 static const tp_info_t TARTAN_X_P[4] = {{NM(waves), 0, TT_NWAVES - 1, 0, PK_NAMES, TT_WAVES_N}, {NM(shape), 0, 127, 0, PK_NN, 0},
                                         {NM(width), 0, 127, 90, PK_PCT, 0}, {NM(fm), 0, 127, 0, PK_NN, 0}};
@@ -6955,7 +7123,7 @@ const tp_info_t *tp_info(int p, int engine)
         return engine == EG_MIDI ? &MIDI_X_P[p - TP_X1] : engine == EG_RAYON ? &RAYON_X_P[p - TP_X1]
              : engine == EG_KNIT ? &KNIT_X_P[p - TP_X1] : engine == EG_SAMPLE ? &SAMPLE_X_P[p - TP_X1]
              : engine == EG_ACID ? &ACID_X_P[p - TP_X1] : engine == EG_TULLE ? &TULLE_X_P[p - TP_X1]
-             : engine == EG_LACE ? &LACE_X_P[p - TP_X1]
+             : engine == EG_LACE ? &LACE_X_P[p - TP_X1] : engine == EG_GRAND ? &GRAND_X_P[p - TP_X1]
              : engine == EG_TARTAN ? &TARTAN_X_P[p - TP_X1] : &NONE_P;
     if (engine == EG_ACID) {                     /* its 303's filter and envelope; no glide, one mode, one filter */
         if (p >= TP_CUT && p <= TP_KTRK)

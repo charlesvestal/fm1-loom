@@ -34,16 +34,17 @@ tapkey w0
 tapkey w1
 wait 50
 shot proj_song.png
-# RANDOMIZE PRESETS (after NEW PROJECT on GLO's list), asked first: T2 a bass, mono (with the simulator's clock: voile's,
-# made mono); T3 polyphonic; T5 a lead (here an acid lead, mono by its nature, its mode left as it is)
+# RANDOMIZE PRESETS (after NEW PROJECT on GLO's list), asked first: T2 a bass, mono; T3 polyphonic; T5 a lead (here an acid
+# lead, mono by its nature, its mode left as it is)
 tap SEL
 row RANDOMIZE T2 TO T8
 tap SEL
-wait 100
+wait 132
 shot proj_random_ask.png
 tap SEL
 wait 200
-expect par2.engine 5
+# (grand's keys presets moved the draws: T2 is rayon's bass now; the wait above keeps T5 an acid lead)
+expect par2.engine 1
 expect par2.vmode 1
 expect par3.vmode 0
 expect par5.engine 10

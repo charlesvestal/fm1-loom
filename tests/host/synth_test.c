@@ -3056,6 +3056,126 @@ static void lace_tests(void)
           !strcmp(tp_info(TP_X1, EG_LACE)->name, "exciter") && tp_info(TP_X1, EG_LACE)->hi == NLX - 1 &&
           !strcmp(tp_info(TP_X4, EG_LACE)->name, "hardness"));
 }
+static float gd_buf[44 * 1024];
+static void gd_render(int note, int vel, int off_at, int blocks, int *finite)
+{
+    char_sound(EG_GRAND, CT_OFF, 0, 64, 127);
+    synth_init(S, par);
+    synth_tempo(S, 120.0f);
+    synth_note_on(S, 0, note, vel, 0, 1);
+    for (int b = 0; b < blocks; b++) {
+        if (b == off_at)
+            synth_note_off(S, 0, 1);
+        block(N, finite);
+        memcpy(gd_buf + b * N, L, sizeof L);
+    }
+}
+static float gd_power(int from, int n, double hz)
+{
+    double re = 0.0, im = 0.0;
+    for (int i = 0; i < n; i++) {
+        double w = 0.5 - 0.5 * cos(2.0 * 3.14159265358979 * i / (n - 1)), a = 2.0 * 3.14159265358979 * hz * i / 44100.0;
+        re += w * (double)gd_buf[from + i] * (double)cosf((float)a);
+        im += w * (double)gd_buf[from + i] * (double)sinf((float)a);
+    }
+    return (float)(re * re + im * im);
+}
+static float gd_energy(int from, int n)
+{
+    double e = 0.0;
+    for (int i = from; i < from + n; i++)
+        e += (double)gd_buf[i] * (double)gd_buf[i];
+    return (float)e;
+}
+static void grand_tests(void)
+{
+    static const int KEY[] = {21, 33, 45, 60, 72, 84, 96, 108};
+    const int blocks = 40 * 1024 / N;
+    int finite = 1, ok = 1;
+    float top = 0.0f;
+    for (int k = 0; k < 8; k++) {
+        float pk = 0.0f;
+        gd_render(KEY[k], 127, -1, blocks, &finite);
+        for (int i = 0; i < blocks * N; i++)
+            pk = fabs_f(gd_buf[i]) > pk ? fabs_f(gd_buf[i]) : pk;
+        top = pk > top ? pk : top;
+        float a = gd_energy(1024, 8192), z = gd_energy(blocks * N - 8192, 8192);
+        printf("    grand: note %3d peak %.3f, energy %g then %g\n", KEY[k], (double)pk, (double)a, (double)z);
+        if (!(a > 1e-4f) || pk >= 1.0f || z >= a)
+            ok = 0;
+    }
+    check("grand: every register sounds, finite, under full scale, ringing down while held", ok && finite);
+    top = 0.0f;
+    for (int k = 0; k < 8; k++) {
+        char_sound(EG_GRAND, CT_OFF, 0, 64, 127);
+        par[0][TP_E1] = par[0][TP_E3] = par[0][TP_E4] = par[0][TP_X1] = par[0][TP_X3] = par[0][TP_X4] = 127;
+        par[0][TP_X2] = 127, par[0][TP_E2] = 0;
+        synth_init(S, par);
+        synth_note_on(S, 0, KEY[k], 127, 0, 1);
+        for (int b = 0; b < blocks; b++) {
+            block(N, &finite);
+            for (int i = 0; i < N; i++)
+                top = fabs_f(L[i]) > top ? fabs_f(L[i]) : top;
+        }
+    }
+    printf("    grand: every knob at its top, the loudest %.2f\n", (double)top);
+    check("grand: knobs at their top, finite, under full scale", finite && top < 1.0f);
+    ok = 1;
+    for (int k = 1; k <= 4; k++) {
+        const double et = 440.0 * pow(2.0, (KEY[k] - 69) / 12.0);
+        double best = 0.0, cents = 0.0;
+        gd_render(KEY[k], 100, -1, blocks, &finite);
+        int h = 1;
+        for (int j = 2; j <= 4; j++)
+            if (gd_power(2048, 32768, et * j) > gd_power(2048, 32768, et * h))
+                h = j;
+        for (int c = -60; c <= 60; c++) {
+            double p = gd_power(2048, 32768, et * h * pow(2.0, c / 1200.0));
+            if (p > best)
+                best = p, cents = c;
+        }
+        printf("    grand: note %d partial %d is %+.0f cents from equal temperament\n", KEY[k], h, cents);
+        if (fabs(cents) > 20.0)
+            ok = 0;
+    }
+    check("grand: in tune, the bass too", ok && finite);
+    gd_render(60, 100, 4, blocks, &finite);
+    check("grand: let go, it falls silent", finite && gd_energy(blocks * N - 8192, 8192) < 1e-5f);
+    {
+        float before = 0.0f, after = 0.0f;
+        char_sound(EG_GRAND, CT_OFF, 0, 64, 127);
+        synth_init(S, par);
+        for (int b = 0; b < 60; b++) {
+            static float last;
+            if (b == 0 || b == 30)
+                synth_note_on(S, 0, 48, 127, 0, (uint32_t)(1 + b));
+            block(N, &finite);
+            for (int i = 0; i < N; i++) {
+                float d = fabs_f(L[i] - last);
+                last = L[i];
+                if (b < 30)
+                    before = d > before ? d : before;
+                else if (b < 33)
+                    after = d > after ? d : after;
+            }
+        }
+        printf("    grand: largest step %.3f playing, %.3f struck again\n", (double)before, (double)after);
+        check("grand: struck again, no click", finite && after < before * 2.0f);
+    }
+    char_sound(EG_GRAND, CT_OFF, 0, 64, 127);
+    sound_default(par[1], EG_LACE);
+    synth_init(S, par);
+    for (int k = 0; k < 4; k++)
+        synth_note_on(S, 0, 48 + 4 * k, 100, 0, (uint32_t)(1 + k));
+    for (int k = 0; k < 4; k++)
+        synth_note_on(S, 1, 60 + 3 * k, 100, 0, (uint32_t)(10 + k));
+    for (int b = 0; b < 40; b++)
+        block(N, &finite);
+    check("grand: with lace, at most their five slots' voices", finite && synth_voices_used(S) <= CN_SLOTS &&
+          synth_voices_used(S) >= 1);
+    check("grand: its pages' names", !strcmp(tp_info(TP_E1, EG_GRAND)->name, "bright") &&
+          !strcmp(tp_info(TP_X1, EG_GRAND)->name, "detune") && !strcmp(tp_info(TP_X4, EG_GRAND)->name, "vel"));
+}
 static void kit_char_tests(void)
 {
     static float l[4096], r[4096], l0[4096];
@@ -4380,6 +4500,7 @@ int main(void)
     tulle_tests();
     lace_tests();
     tartan_tests();
+    grand_tests();
     bus_split_tests();
     insert_tests();
     lowcut_tests();

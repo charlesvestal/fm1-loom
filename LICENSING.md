@@ -49,6 +49,7 @@ endorsed by or derived from teenage engineering; the name is only used descripti
 | The idea of building the code that never runs per sample for size (`tools/size_fns.py`) | Melodee's (`tools/size_fns.py` there); no code from it | credit only |
 | What the second core and the tests' timing learned on the device | Melodee's dual-core audio (keremimo) and Jangada (zednaked); no code from them in LOOM-8 (fm1-base's second core is keremimo's, by his agreement: felucca-bsp#5) | credit only |
 | knit's unison in `app/dsp/synth.c` (the detune offsets and curve, the pans, the keytracked high-pass) | after [NuSaw](https://github.com/charlesvestal/nusaw-plugin) (the plugin's `dsp/nusaw_engine.cpp`, through its FM-1 port fm1-nusaw), Copyright (c) 2026 Charles Vestal | MIT (below) |
+| grand in `app/dsp/synth.c` (`gp_*`), its table `app/dsp/grand_tables.h` (made by `tools/gen_grand.py`) | reduced from [Open Grand](https://github.com/o-zhu/open_grand)'s "Lune Physical" model (`src/audio/lune.bin`, `lune/touch.h`), Copyright (c) 2026 Open Grand contributors; its calibration was fitted from the bitKlavier Grand sample library, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: 30 keys, 16 partials a note, one velocity layer, one channel with a pan | MIT (below); CC BY 4.0 for the calibration |
 | the gate in `app/dsp/efx.c` (its patterns: GT_LV, GT_PAT; its vary: efx_gate_levels) | after Open-XY's Trance Gate, Copyright (c) 2026 Open-XY contributors | MIT |
 | tartan in `app/dsp/synth.c` (its chord types, level and pan morphs, wave sets and oscillators: TT_*, tt_osc) | after [Chordism](https://github.com/charlesvestal/schwung-chordism) (through its FM-1 port fm1-chordism), Copyright (c) 2026 Charles Vestal | MIT (as NuSaw's, below) |
 | `app/dsp/braids.h` (the engines cane and voile: their models) | ported from [Mutable Instruments Braids](https://github.com/pichenettes/eurorack/tree/master/braids) (`digital_oscillator.cc`, `macro_oscillator.cc`, the tables of `resources/`), Copyright 2012 Emilie Gillet | MIT (below) |
@@ -219,4 +220,30 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+```
+
+- grand's table is reduced from Open Grand, under the MIT License:
+
+```
+MIT License
+
+Copyright (c) 2026 Open Grand contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```

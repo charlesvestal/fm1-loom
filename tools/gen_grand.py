@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# grand's mode table, reduced from Open Grand's "Lune Physical" model (MIT; calibration from the
+# bitKlavier Grand, CC BY 4.0: LICENSING.md). Needs numpy. Usage:
+# python3 tools/gen_grand.py <open_grand checkout> app/dsp/grand_tables.h
+import re
+import sys
+import numpy as np
+
+BAKE_FS = 44100          # The rate Open Grand's gain curves refer to
+MODES = 16
+KEYS = 30                # Every third key; the engine transposes by a semitone either way
+FIT_SECONDS = 4.0
+TOTAL_MODES = 125664
+
+
+def load(root):
+    raw = open(root + "/src/audio/lune.bin", "rb").read()
+    course = np.dtype([("freq", "<f4"), ("gain", "<f4", 127)])
+    strike = np.dtype([("first", "<i4"), ("n", "<i4"), ("contact", "<f4"), ("flight", "<f4"), ("life", "<f4")])
+    curve = np.frombuffer(raw, course, 88)
+    branch = np.frombuffer(raw, strike, 440, 88 * course.itemsize).reshape(5, 88)
+    offset = 88 * course.itemsize + 440 * strike.itemsize
+    assert len(raw) == offset + TOTAL_MODES * 24, "unexpected model layout"
+    modes = np.frombuffer(raw, "<f4", TOTAL_MODES * 6, offset).reshape(-1, 6).astype(np.float64)
+    text = open(root + "/src/audio/lune/touch.h").read()
+    table = text[text.index("compensation[88][5]"):]
+    table = table[:table.index("};")]
+    comp = np.array([[float(x.strip().rstrip("f")) for x in r.split(",")] for r in re.findall(r"\{([^{}]+)\}", table)])
+    assert comp.shape == (88, 5)
+    return curve, branch[2], modes, comp
+
+
+def fit(f, q, target):
+    # Orthogonal matching pursuit over damped (cos, sin) pairs, inner products in closed form
+    z = np.exp((-q + 2j * np.pi * f) / BAKE_FS)
+    n = int(FIT_SECONDS * BAKE_FS)
+
+    def series(x):
+        near = np.abs(1 - x) < 1e-12
+        return np.where(near, n, (1 - x ** n) / np.where(near, 1, 1 - x))
+
+    p, m = series(np.outer(z, z)), series(np.outer(z, z.conj()))
+    cs = 0.5 * (p - m).imag
+    G = np.block([[0.5 * (m + p).real, cs], [cs.T, 0.5 * (m - p).real]])
+    size = len(f)
+    b = G @ target
+    ridge = 1e-7 * np.mean(np.diag(G))
+    a, d = np.diag(G)[:size] + ridge, np.diag(G)[size:] + ridge
+    cross = np.diag(G[:size, size:])
+    chosen, residual = [], b.copy()
+    for _ in range(MODES):
+        x, y = residual[:size], residual[size:]
+        score = (d * x * x - 2 * cross * x * y + a * y * y) / (a * d - cross * cross)
+        score[chosen] = -np.inf
+        chosen.append(int(np.argmax(score)))
+        idx = chosen + [k + size for k in chosen]
+        coef = np.linalg.solve(G[np.ix_(idx, idx)] + ridge * np.eye(len(idx)), b[idx])
+        residual = b - G[:, idx] @ coef
+    total = target @ b
+    error = total - 2 * coef @ b[idx] + coef @ G[np.ix_(idx, idx)] @ coef
+    return np.array(chosen), coef[:MODES], coef[MODES:], max(error, 0) / total
+
+
+def main():
+    root, out = sys.argv[1], sys.argv[2]
+    curve, strikes, modes, comp = load(root)
+    keys, errors = [], []
+    for i in range(KEYS):
+        k = min(3 * i + 1, 87)
+        s = strikes[k]
+        m = modes[s["first"]:s["first"] + s["n"]]
+        m = m[(m[:, 1] > 0) & (m[:, 0] < BAKE_FS / 2)]
+        f, q = m[:, 0], m[:, 1]
+        # One resonator a mode: fit the mean of the two channels, keep each mode's side apart as its pan
+        target = np.concatenate([(m[:, 2] + m[:, 4]) / 2, (m[:, 3] + m[:, 5]) / 2])
+        chosen, a, b, error = fit(f, q, target)
+        errors.append(error)
+        t = np.arange(int(0.5 * BAKE_FS))[:, None] / BAKE_FS
+        x = np.exp(-q[chosen] * t) * (a * np.cos(2 * np.pi * f[chosen] * t) + b * np.sin(2 * np.pi * f[chosen] * t))
+        peak = np.abs(x.sum(axis=1)).max()
+        loud = curve[k]["gain"][99] / comp[k][3] * peak
+        left, right = np.hypot(m[chosen, 2], m[chosen, 3]), np.hypot(m[chosen, 4], m[chosen, 5])
+        pan = (left - right) / (left + right + 1e-12)
+        keys.append((k, f[chosen], q[chosen], a, b, peak, loud, pan))
+    top = max(x[6] for x in keys)
+    rows = []
+    for k, f, q, a, b, peak, loud, pan in keys:
+        # Half the model's loudness spread across the keyboard; the loudest key's peak at 0.6
+        scale = 0.6 * (loud / top) ** 0.5 / peak
+        note_hz = 440.0 * 2 ** ((k + 21 - 69) / 12)
+        # The engine's even places go to one side, its odd places to the other: the left-leaning half first
+        order = np.argsort(-pan)
+        order = [x for pair in zip(order[:MODES // 2], order[MODES // 2:]) for x in pair]
+        row = []
+        for j in order:
+            amp = int(round(min(np.hypot(a[j], b[j]) * scale * 32767, 32767)))
+            phase = int(round(np.arctan2(a[j], b[j]) / (2 * np.pi) * 65536)) & 0xFFFF
+            row.append("{%.6ff,%d,%d,%du}" % (f[j] / note_hz, min(int(round(q[j] * 100)), 65535), amp, phase))
+        rows.append("{" + ",".join(row) + "},\n")
+    with open(out, "w") as h:
+        h.write("/* SPDX-License-Identifier: MPL-2.0 */\n"
+                "/* generated by tools/gen_grand.py, do not edit. Reduced from Open Grand (MIT, Open Grand\n"
+                " * contributors); calibration from the bitKlavier Grand (CC BY 4.0): LICENSING.md */\n")
+        h.write("#define GP_MODES %d\n#define GP_KEYS %d\n" % (MODES, KEYS))
+        h.write("/* ratio: to the note's equal-tempered pitch; decay: 1/100 s; amp Q15; phase: of the sine, 1/65536 turn */\n")
+        h.write("typedef struct { float ratio; uint16_t decay; int16_t amp; uint16_t phase; } gp_mode_t;\n")
+        h.write("static const gp_mode_t GP_TABLE[GP_KEYS][GP_MODES] = {\n" + "".join(rows) + "};\n")
+    db = 10 * np.log10(np.array(errors) + 1e-12)
+    print("%d keys x %d modes: fit error median %.1f dB, worst %.1f dB" % (KEYS, MODES, np.median(db), db.max()))
+
+
+main()

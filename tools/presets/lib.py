@@ -56,14 +56,15 @@ files list them (gen_presets.py FILES); an engine's first preset is its sound in
 ROLES = ["bass", "lead", "pad", "keys", "pluck", "bell", "stab", "strings", "brass", "voice", "chord", "fx", "drum",
          "loop"]                                      # synth.h RL_*, in order
 ENGINES = ["knit", "rayon", "jacquard", "bellows", "cane", "voile", "sample", "slice", "kit", "midi", "acid", "tulle", "lace",
-           "tartan"]   # synth.h EG_*, in order
+           "tartan", "grand"]   # synth.h EG_*, in order
 KNOBS = {"knit": ["wave", "detune", "voices", "width"], "rayon": ["bright", "ratio", "edge", "tine"],
          "jacquard": ["table", "scan", "bend", "ripple"], "bellows": ["stops", "pedal", "rotor", "rate"],
          "cane": ["model", "timbre", "color", "damp"], "voile": ["model", "timbre", "color", "breath"],
          "sample": ["sample", "start", "length", "mode"], "slice": ["sample", "slices", "pitch", "length"],
          "acid": ["wave", "accent", "slide", "tune"], "tulle": ["sample", "position", "spray", "scan"],
          "lace": ["material", "bright", "damp", "position"],
-         "tartan": ["chord", "spread", "rotate", "detune"]}
+         "tartan": ["chord", "spread", "rotate", "detune"],
+         "grand": ["bright", "damp", "hardness", "width"]}
 MODES = ["poly", "mono", "legato"]                    # VM_*
 FILTERS = ["lp24", "ladder", "lp12", "hp12", "dynamic", "bp12"]   # FT_*
 LFOS = ["off", "wave", "wobble", "drift", "pump"]    # LT_*
@@ -81,7 +82,7 @@ OPS = ["off", "stack", "layer"]
 RO_RATIOS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 1.41, 1.73, 2.24, 2.76, 3.46, 5.19]   # synth.c RO_RATIO
 NOOPS = ("off", 1, 0, 0)
 X_DEF = {"knit": (64, 0, 0, 0), "acid": (0, 1, 27, 0), "tulle": (80, 70, 0, 90), "lace": (0, 64, 64, 80),
-         "tartan": (0, 0, 114, 0)}   # the engines' second pages as sound_default leaves them
+         "tartan": (0, 0, 114, 0), "grand": (0, 64, 64, 64)}   # the engines' second pages as sound_default leaves them
 NOLFO = ("off", 3, 64, "filter", 0, 1)
 ME_TARGETS = ["pitch", "E1", "E2", "E3", "E4", "X1", "X2", "X3", "X4", "O2FINE", "O2SHAPE", "KSYNC", "KSWEEP", "KCROSS",
               "KSUB", "RDEPTH", "RFB", "CUT", "RES", "FENV", "KTRK", "PAN", "HPF"]   # synth.c ME_TARGET, in order

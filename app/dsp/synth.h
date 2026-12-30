@@ -50,7 +50,7 @@
  * velocity ACID_ACCENT or more is accented; a note that starts while the last one is still held slides to it, and so
  * does a note with a glide (a step's glide trick, the arp's glide) after a short one: on the same pitch, a tie. */
 enum { EG_KNIT, EG_RAYON, EG_JACQUARD, EG_BELLOWS, EG_CANE, EG_VOILE, EG_SAMPLE, EG_SLICE, EG_DRUMLINE, EG_MIDI,
-       EG_ACID, EG_TULLE, EG_LACE, EG_TARTAN, EG_MULTI, NENGINE };                           /* (saved by number: PROJ_FORMAT 10 renumbered them; a new one
+       EG_ACID, EG_TULLE, EG_LACE, EG_TARTAN, EG_MULTI, EG_GRAND, NENGINE };                           /* (saved by number: PROJ_FORMAT 10 renumbered them; a new one
                                                       * goes last) */
 /* EG_MULTI (the card build, 2026-12-08): a multisample, an SFZ file on the card (app/lmulti.c, app/sfz.c). E1 the
  * instrument (the project's MS_NINST, 1.., 0 none: its file's name; the knob goes through the card's .sfz files), E2
@@ -105,6 +105,12 @@ const char *ms_inst_name(int v);                     /* instrument v's name (app
 #define NLACE 9
 #define LC_MODES 12
 enum { LX_MALLET, LX_NOISE, LX_BOW, NLX };
+/* EG_GRAND: a modal concert grand, reduced from Open Grand's "Lune Physical" model (MIT; calibration from the
+ * bitKlavier Grand, CC BY 4.0): GP_MODES decaying sines a note, fitted to the model's keys (grand_tables.h, made
+ * by tools/gen_grand.py). Its Engine page E1 bright (the higher partials' share, from the next note), E2 damp (how
+ * fast they die, live: 64 as the model), E3 hardness (the hammer: brighter and faster), E4 width; its Strings page
+ * (TP_X1..X4) detune (honky-tonk), stretch (64 as the model), body (the fundamental), vel (velocity to brightness).
+ * Its voices play from lace's slots (lc_mem: CN_SLOTS shared by the two), so it takes no RAM of its own */
 /* EG_TARTAN (2026-11-23): Chordism (schwung-chordism, the user's, MIT) as an engine: each note a chord of four
  * oscillators, each its own wave, level and place in the stereo field. Its Engine page E1 the chord (TT_NCHORD types),
  * E2 spread (the intervals scaled, 64 as the type has them), E3 rotation (the inversions, 0..3), E4 detune (each voice

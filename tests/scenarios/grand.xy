@@ -1,0 +1,57 @@
+# grand: the engine loaded on track 3, its two pages, a chord, a phrase struck and let go
+wait 300
+spin ALGO 2
+expect trk 3
+preset 3 grand
+wait 100
+tap EDIT
+wait 300
+key b4 down
+key b8 down
+key b11 down
+wait 120
+shot grand_engine.png
+key b4 up
+key b8 up
+key b11 up
+spin SELECT 1
+wait 100
+expect page Strings
+wait 300
+shot grand_strings.png
+wait 800
+stats reset
+wav grand.wav
+key b0 down
+key b7 down
+wait 900
+key b4 down
+wait 450
+key b11 down
+wait 900
+key b0 up
+key b7 up
+key b4 up
+key b11 up
+wait 500
+preset 3 felt_piano
+key b0 down
+key b4 down
+key b7 down
+wait 1600
+key b0 up
+key b4 up
+key b7 up
+wait 400
+preset 3 honky_tonk
+key b4 down
+wait 300
+key b4 up
+key b7 down
+wait 300
+key b7 up
+key b11 down
+wait 1200
+key b11 up
+wait 1500
+wavstop

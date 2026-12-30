@@ -1089,6 +1089,7 @@ static const char *page_name_of(int p, int trk)
         {EG_DRUMLINE, P_SUB, NM(Engine_2)}, {EG_MIDI, P_SUB, NM(Engine_2)}, {EG_SAMPLE, P_SUB, NM(Loop)},
         {EG_KNIT, P_SUB, NM(Levels)}, {EG_RAYON, P_KMOD, NM(Ops)}, {EG_TULLE, P_KMOD, NM(Grain)},
         {EG_LACE, P_SUB, NM(Exciter)}, {EG_TARTAN, P_SUB, NM(Voices)}, {EG_TARTAN, P_KMOD, NM(Morph)},
+        {EG_GRAND, P_SUB, NM(Strings)},
     };
     if (trk == AUX_WEAVE && p == P_ENGINE)
         return T(Weave);
@@ -1251,7 +1252,7 @@ static int x_page(int t)                             /* the engine has a second 
 {
     int e = t < NTRK ? proj.trk[t].par[TP_ENGINE] : -1, m = t < NTRK ? proj.trk[t].par[TP_E4] % NSM : 0;
     return e == EG_RAYON || e == EG_KNIT || e == EG_MIDI || e == EG_ACID || e == EG_TULLE || e == EG_LACE ||
-           e == EG_TARTAN || (e == EG_SAMPLE && (m == SM_LOOP || m == SM_PINGPONG)) ||   /* (the
+           e == EG_TARTAN || e == EG_GRAND || (e == EG_SAMPLE && (m == SM_LOOP || m == SM_PINGPONG)) ||   /* (the
                                                                                      * sample's loop page: looping) */
            slices_on(t) || kit_x_page(t);
 }
@@ -7373,6 +7374,26 @@ static void kit_silent_veil(void)
     ui_t(bx + bw / 2, by + (LARGE ? 8 : 6), T(SILENT), FSPEC(FT_B, AL_C, CK_REC));
     ui_tb(bx + bw / 2, by + (LARGE ? 36 : 26), S_ONLY_3_KITS_PLAY, FSPEC(FT_S, AL_C, CK_TEXT));
 }
+/* grand: three strings (separated to indicate detune) between bridges with a felt hammer under them */
+static void pic_grand(const uint8_t *p)
+{
+    const float lv = pic_lvl, x0 = 30.0f, len = 180.0f, cy = 24.0f + (float)PIC_H * 0.38f;
+    const float sh = lv * fm_sin_turns((float)pic_f * 0.37f), det = (float)p[TP_X1] / 127.0f;
+    const float hr = 6.0f + 6.0f * (1.0f - (float)p[TP_E3] / 127.0f), hx = x0 + len * 0.14f;
+    const float hy = cy + 14.0f + hr + (1.0f - lv) * 16.0f;
+    ui_r((int32_t)x0 - 6, (int32_t)cy - 14, 6, HRC(28, 2, CK_DIM));
+    ui_r((int32_t)(x0 + len), (int32_t)cy - 14, 6, HRC(28, 2, CK_DIM));
+    for (int s = 0; s < 3; s++) {
+        pen_t a = {0};
+        const float y = cy + (float)(s - 1) * (7.0f + 4.0f * det), ph = det * (float)s * 0.3f;
+        for (int k = 0; k <= 24; k++) {
+            float u = (float)k / 24.0f;
+            pen_to(&a, x0 + u * len, y + 6.0f * sh * fm_sin_turns(ph + 0.25f) * fm_sin_turns(0.5f * u), K_NOW);
+        }
+    }
+    cv_linef(hx + 34.0f, hy + 14.0f, hx, hy, K_DIM, 3.0f);
+    cv_dotf(hx, hy, hr, K_NOW);
+}
 static void draw_engine(int trk)
 {
     int eg = proj.trk[trk].par[TP_ENGINE] % NENGINE;
@@ -7436,6 +7457,7 @@ static void draw_engine(int trk)
         h = hash_bytes(h, p + TP_KSYNC, 4);
         /* fall through */
     case EG_LACE:
+    case EG_GRAND:
         h = hash_bytes(h, p + TP_X1, 4);
         break;
     case EG_KNIT:                                    /* (osc 2 and which page: Engine and Osc 2 share the picture) */
@@ -7497,6 +7519,7 @@ static void draw_engine(int trk)
     case EG_TULLE: pic_tulle(p); break;
     case EG_CANE: pic_cane(p); break;
     case EG_LACE: pic_lace(p); break;
+    case EG_GRAND: pic_grand(p); break;
     case EG_TARTAN: pic_tartan(p); break;
     case EG_VOILE: pic_voile(p); break;
     case EG_KNIT: pic_knit(p, ui.page == P_OSC2); break;
@@ -8002,7 +8025,7 @@ static void draw_sub(int trk)
     else if (eg == EG_ACID)
         draw_acid_x();
     else if (eg == EG_SAMPLE || eg == EG_SLICE || eg == EG_MIDI || eg == EG_TULLE || eg == EG_LACE || eg == EG_TARTAN ||
-             eg == EG_MULTI)
+             eg == EG_MULTI || eg == EG_GRAND)
         draw_engine(trk);                           /* (the sample's Loop page: the waveform, its loop marked; Slices; MIDI's
                                                   * knobs 5..8: its eight bars) */
     else

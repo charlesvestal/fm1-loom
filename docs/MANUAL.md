@@ -432,7 +432,7 @@ Press **EDIT** to see a track's sound, and turn **PRESETS** to go through the pr
 
 What makes the sound is called an engine, and every track can use any of them. To change it, hold **EDIT** and turn **ALGORITHM**. You can also press **SEL** and use the ENGINE row.
 
-LOOM-8 has nine synth engines (knit, rayon, jacquard, bellows, tartan, cane, lace, voile and acid), three that play samples (sample, slice and tulle), a drum kit, and midi for playing other instruments. 176 presets come with it.
+LOOM-8 has ten synth engines (knit, rayon, jacquard, bellows, tartan, cane, lace, grand, voile and acid), three that play samples (sample, slice and tulle), a drum kit, and midi for playing other instruments. 181 presets come with it.
 
 The **SEL** list on the sound pages has the rest:
 
@@ -564,7 +564,22 @@ Lace is a resonator. Something strikes, blows or bows an object, and the object 
 | Engine | MATERIAL is what rings: bar, marimba, church, glass, plate, string, wood, gong or bowl. BRIGHT sets its overtones, DAMP how fast it dies away, and POSITION where it's struck |
 | Exciter | EXCITER chooses a mallet, noise or a bow, and HARDNESS how hard it is. STRETCH makes the overtones more glassy or metallic, and SPREAD widens them |
 
-Lace rings during the release, so give its amp envelope a long one. It can play five notes at once.
+Lace rings during the release, so give its amp envelope a long one. It can play five notes at once, shared with grand.
+
+### Grand
+
+A concert grand piano: every note is 16 decaying partials, taken from [Open Grand](https://github.com/o-zhu/open_grand)'s model of one. It is in the engine list before midi.
+
+| Knob | What it does |
+| --- | --- |
+| BRIGHT | How much the higher partials sound, from the next note |
+| DAMP | How fast the strings die away. 50% is the piano as modelled |
+| HARDNESS | The hammer: harder is brighter and quicker |
+| WIDTH | How far the partials spread across the stereo field |
+
+The **Strings** page has DETUNE (honky-tonk), STRETCH (the upper partials sharp or flat), BODY (the fundamental) and VEL (how much playing harder brightens the note).
+
+At most five notes sound at once, and grand shares those five with lace.
 
 ### Voile
 
