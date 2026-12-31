@@ -675,7 +675,7 @@ Every key can use any of these 30 models. Choose one with MODEL on the Sound pag
 | hat | pitch, length, metal, focus |
 | clap | tone, length, spread, tail |
 | shaker | color, length, swell, return |
-| tambourine | tone, length, jingle, hiss |
+| tamb (tambourine) | tone, length, jingle, hiss |
 | string | pitch, length, bright, pluck |
 | conga | pitch, length, slide, drive |
 | tom | pitch, length, sweep, rate |

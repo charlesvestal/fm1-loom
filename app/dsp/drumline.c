@@ -49,7 +49,7 @@
 #define NRESO 2                       /* strings: string sounds past two steal the older's line */
 _Static_assert((RESO_LEN & (RESO_LEN - 1)) == 0, "a string's line wraps by a mask");
 
-NAMES(DM_NAME, NDM, "kick", "snare", "hat", "clap", "shaker", "tambourine", "string",
+NAMES(DM_NAME, NDM, "kick", "snare", "hat", "clap", "shaker", "tamb", "string",
                     "conga", "tom", "fm", "sample", "x kick", "x snare", "x hat", "x clap", "x tom",
                     "x rim", "x fm", "x noise", "clang", "sophie", "909 kick", "909 snare", "909 tom",
                     "909 rim", "909 clap", "909 hat", "909 open", "909 ride", "909 crash");
