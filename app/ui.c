@@ -935,6 +935,7 @@ static __attribute__((noinline)) void do_undo(int redo)
             engine_set_all(tr);
             if (is_aux(tr))
                 apply_aux(tr);
+            weave_apply(tr);                     /* (its weave is in what came back) */
         }
         apply_brain();
         if (grp_index(ui.page) < 0)              /* (a kit has a page more under ENV: off it, back to the first) */
