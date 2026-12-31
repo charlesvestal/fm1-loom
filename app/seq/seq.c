@@ -2576,6 +2576,29 @@ static void restart(seq_t *s, uint32_t tracks)   /* tracks whose pattern switche
 }
 
 /* ------------------------------------------------------------- a step --- */
+/* extend: a take at step p, the last of its pattern (not of a crop of it): a bar more (0: the pattern doesn't grow) */
+static int ext_grow(seq_t *s, int t, int p, int commit)
+{
+    tpat_t *tp = tpat(s, t);
+    const int len = pat_len(tp);
+    int f, e;
+    if (!((s->rec_extend || s->ext_ok) && s->ext_noted && s->rec && s->playing && !s->count_in && !s->rec_wait &&
+          t == s->rec_target && !(t < NTRK && s->t[t].loop_on)))
+        return 0;
+    pat_loop(tp, &f, &e);
+    if (f != 0 || e != len || p + 1 != len || len >= NSTEP)
+        return 0;
+    if (commit) {
+        const int b = bar_steps(s, tp), n = len / b * b + b;
+        if (!s->ext_len0) {
+            s->ext_len0 = (uint8_t)len;
+            s->ext_trk = (uint8_t)t;
+            s->ext_pat = s->ppat[t];
+        }
+        tp_len_set(tp, n > NSTEP ? NSTEP : n);
+    }
+    return 1;
+}
 /* the next step: a jump, the punch loop's span, or the next one; wrapped = a new pass begins (the
  * pattern's end, the loop going back to its start, or a jump back or stay: a jump loop counts its passes, so
  * the conditions, skips and ramps keep moving inside it) */
@@ -2609,25 +2632,8 @@ static int next_pos(seq_t *s, int t, int *wrapped, int commit)
         *wrapped = n <= p;
         return n;
     }
-    if ((s->rec_extend || s->ext_ok) && s->ext_noted && s->rec && s->playing && !s->count_in && !s->rec_wait &&
-        t == s->rec_target &&
-        !(t < NTRK && tr->loop_on)) {                 /* extend: at the pattern's end (not a crop of it) a bar more */
-        tpat_t *tp = tpat(s, t);
-        int f, e;
-        pat_loop(tp, &f, &e);
-        if (f == 0 && e == len && p + 1 == len && len < NSTEP) {
-            if (commit) {
-                if (!s->ext_len0) {
-                    s->ext_len0 = (uint8_t)len;
-                    s->ext_trk = (uint8_t)t;
-                    s->ext_pat = s->ppat[t];
-                }
-                const int b = bar_steps(s, tp), n = len / b * b + b;
-                tp_len_set(tp, n > NSTEP ? NSTEP : n);
-            }
-            return p + 1;
-        }
-    }
+    if (ext_grow(s, t, p, commit))
+        return p + 1;
     if (t < NTRK && tr->loop_on) {
         int from = tr->loop_from % len, end = from + (tr->loop_span ? tr->loop_span : 1);
         n = p + 1;
@@ -3987,6 +3993,7 @@ static void rec_key_on(seq_t *s, int t, int note, int vel)
     if (trk_off(s, t))
         return;
     tpat_t *tp = tpat(s, t);
+    const int first = t == s->rec_target && !s->ext_noted;
     if (t == s->rec_target)
         s->ext_noted = 1;              /* (the take has a note: from here a pattern may grow, extend and auto) */
     seq_trk_t *tr = &s->t[t];
@@ -4005,7 +4012,12 @@ static void rec_key_on(seq_t *s, int t, int note, int vel)
             age = 0;
     }
     if ((uint32_t)age > L / 2u) {     /* nearer the next step */
-        p = loop_after(tp, p, 0);
+        if (first && p + 1 == pat_len(tp))
+            s->ext_noted = 0;         /* (the take's first note, just ahead of step 1: there, and it goes round once more) */
+        if (ext_grow(s, t, p, 1))     /* (a take that grows the pattern: into the bar to come, not back on step 1) */
+            p++;
+        else
+            p = loop_after(tp, p, 0);
         age -= (int32_t)L;
         early = 1;
     }

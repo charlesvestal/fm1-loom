@@ -1,0 +1,25 @@
+# a note just ahead of the second bar of a take that grows the pattern: on step 17, not on step 1 (record_test.c)
+wait 300
+bpm 120
+master 0
+turn ALGO 1
+expect trk 2
+tap EDIT
+press REC
+tap PLAY
+release REC
+expect playing 1
+wait 300
+key 5 down
+wait 100
+key 5 up
+wait 1480
+key 7 down
+wait 100
+key 7 up
+wait 900
+tap PLAY
+wait 100
+expect plen2 32
+expect note 2 1 17 60
+expect note 2 1 1 0
