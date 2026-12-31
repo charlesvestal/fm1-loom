@@ -1694,7 +1694,11 @@ static __attribute__((noinline)) void draw_header(void)
     h = hash_u(h, (uint32_t)cnt | (uint32_t)playing() << 8 | (uint32_t)is_drum(sel_trk()) << 9 |
                       (uint32_t)page_trk(ui.page) << 10 | (uint32_t)trk_ink(page_trk(ui.page)) << 16);
     h = hash_u(h, (uint32_t)cur_scene() | (uint32_t)seq.rec_wait << 8 | (uint32_t)ui.held << 16);   /* (held: page_title) */
-    h = hash_u(h, ui.bar);
+    {                                                /* (page_name_of: its engine's, player's or slices' own name) */
+        const int trk = sel_trk();
+        h = hash_u(h, ui.bar | (uint32_t)proj.trk[trk].par[TP_ENGINE] << 8 | (uint32_t)slices_on(trk) << 15 |
+                          (uint32_t)proj.trk[trk].par[TP_PLAYER] << 16);
+    }
     if (msg)
         h = hash_u(h, ui.msg_until ^ (uint32_t)ui.msg_no << 31);
     if (ask)
@@ -3400,6 +3404,7 @@ static __attribute__((noinline)) void draw_knobs(void)
         h = hash_s(h, k[i].val);
         h = hash_s(h, k[i].name);
         h = hash_u(h, (uint32_t)k[i].num << 8 | (uint32_t)(k[i].name != 0) | (uint32_t)(k[i].live + 1) << 20);
+        h = hash_u(h, (uint32_t)k[i].max);
         if (k[i].mod)
             h = hash_u(h, (uint32_t)k[i].mod);
     }
@@ -5732,9 +5737,9 @@ static void draw_arrange(int trk)
     }
     char t[16];
     for (int tr = 0; tr < NSEQT; tr++)                 /* "-" can leave the sequencer's pattern index at P1 */
-        h = hash_u(h, (uint32_t)seq.ppat[tr] | (uint32_t)pat_none(tr) << 7 | (uint32_t)eng_step[tr] << 8 |
-                          (uint32_t)(seq.mute >> tr & 1u) << 16 |
-                          (uint32_t)tp_len(tpat(tr)) << 20 | (uint32_t)tpat(tr)->lstart << 24 | (uint32_t)tpat(tr)->lend << 16);
+        h = hash_u(hash_u(h, (uint32_t)seq.ppat[tr] | (uint32_t)pat_none(tr) << 7 | (uint32_t)eng_step[tr] << 8 |
+                                 (uint32_t)(seq.mute >> tr & 1u) << 16),
+                   (uint32_t)tp_len(tpat(tr)) | (uint32_t)tpat(tr)->lstart << 16 | (uint32_t)tpat(tr)->lend << 24);
     for (int i = 0; i < NSCENE; i++)
         h = hash_u(h, pats.scene[i].used);
     h = hash_u(h, (uint32_t)pats.scene_mod[sc] | (uint32_t)seq.mod_pos << 8 | (uint32_t)seq.mod_pat << 16 |
@@ -6085,7 +6090,7 @@ static void draw_weave_steps(void)
     const wvpat_t *wp = &pats.weave[pats.scene[cur_scene()].weave % NPATT];
     int len = wp->len < 1 ? 16 : wp->len, pos = playing() ? (int)((seq.step_tick + (uint32_t)len - 1u) % (uint32_t)len) : -1;
     uint32_t h = hash_tag2(0x5Bu, (uint32_t)ui.bar | (uint32_t)(pos + 1) << 4 | (uint32_t)ui.wv_step << 12 |
-                                          (uint32_t)len << 20);
+                                          (uint32_t)len << 20 | (uint32_t)pats.scene[cur_scene()].weave << 27);
     char t[24];
     for (int i = 0; i < WV_NSTEP; i++)
         h = hash_u(h, wv_mask(&wp->st[i]) | (uint32_t)wp->st[i].len << 16);
@@ -7263,9 +7268,10 @@ static int32_t slv_col(const slv_t *v, int32_t at)   /* sample at's column: a cu
 static uint32_t slv_make(slv_t *v, const uint8_t *p, int trk)   /* what the picture shows: all of it is in the hash */
 {
     const int page = ui.page == P_SUB, e2 = page ? SL_CUSTOM : p[TP_E2];
-    uint32_t h = 0;
+    uint32_t h;
     synth_slice_t q;
-    v->idx = smp_index(page ? proj.trk[trk].par : p);   /* (the page's: the knob's, as its edits are for) */
+    h = (uint32_t)(v->idx = smp_index(page ? proj.trk[trk].par : p));   /* (the page's: the knob's, as its edits are
+                                                  * for; one that is missing has a name too) */
     v->sm = smp_get(v->idx);
     if (!v->sm)
         return h;
@@ -7578,8 +7584,11 @@ static void draw_engine(int trk)
             h = hash_u(h, p[TP_DRUM(k, DP_MODEL)] | pad_a(k) << 8);
         h = hash_u(h, eng_kit_silent >> trk & 1u);
         break;
-    case EG_TARTAN:                                  /* (its Morph page and second page are drawn too) */
+    case EG_JACQUARD: h = hash_u(h, smp_gen); break;  /* (a user table's bank) */
+    case EG_TARTAN:                                  /* (its Morph page and second page are drawn too, the conductor's
+                                                      * chord) */
         h = hash_bytes(h, p + TP_KSYNC, 4);
+        h = hash_u(hash_u(h, seq.brain_chord), (uint32_t)seq.brain_key | (uint32_t)seq.brain_scale << 8);
         /* fall through */
     case EG_LACE:
         h = hash_bytes(h, p + TP_X1, 4);
@@ -7856,7 +7865,8 @@ static void draw_punch(void)
 static void draw_play(int trk)
 {
     const uint8_t *p = par_now(trk);
-    uint32_t h = hash_tag2(0x9Au, (uint32_t)trk | (uint32_t)p[TP_VMODE] << 4 | (uint32_t)eng_voices << 24);
+    uint32_t h = hash_tag2(0x9Au, (uint32_t)trk | (uint32_t)p[TP_VMODE] << 4 | (uint32_t)p[TP_ENGINE] << 16 |
+                                      (uint32_t)eng_voices << 24);
     char t[40];
     if (!begin_main(h))
         return;
@@ -8715,14 +8725,12 @@ static void duck_trace(int key, float v, int32_t x0, int32_t top, int32_t w, int
     uint32_t n = now - at;
     uint8_t q = (uint8_t)(v <= 0.0f ? 0 : v >= 1.0f ? 255 : (int)(v * 255.0f));
     pen_t pn = {0};
-    if (key != who) {
+    if (key != who || n > 8u) {                      /* (or the page was away: how far it ducked then is not known) */
         who = (int16_t)key;
         memset(rec, 0, sizeof rec);
         n = 1;
     }
     at = now;
-    if (n > (uint32_t)w)
-        n = (uint32_t)w;
     if (n) {
         for (int32_t x = 0; x < w; x++)
             rec[x] = x + (int32_t)n < w ? rec[x + n] : q;
@@ -8892,9 +8900,10 @@ static void draw_players(int trk)
     h = hash_bytes(h, pr->chord, SN * 2);
     for (int i = 0; i < 4; i++) {
         h = hash_u(h, pr->phys[i]);
-        h = hash_u(h, play_m[i]);
+        h = hash_u(h, play_m[i] << 16 | play_m[i] >> 16);   /* (turned: note 63's top bit twice left h as it was) */
     }
-    h = hash_u(h, (uint32_t)ui.oct + 8u | (uint32_t)proj.trk[trk].par[TP_P3] << 8 | (uint32_t)LARGE << 16);   /* (strum's chord knob: its line) */
+    h = hash_u(h, (uint32_t)ui.oct + 8u | (uint32_t)proj.trk[trk].par[TP_P3] << 8 | (uint32_t)LARGE << 16 |
+                      (uint32_t)arp_chords(trk) << 17);   /* (strum's chord knob, the arp's KEYS: their lines) */
     if (!begin_main(h))
         return;
     if (is_drum(trk)) {
@@ -9392,7 +9401,7 @@ static void draw_status(void)
     uint32_t cpu = plat_cpu_pct(), peak = plat_cpu_peak_pct(), xr = plat_xruns();
     if (peak > status_peak)
         status_peak = peak;
-    uint32_t h = hash_tag(0x57A00u | cpu | peak << 8 | (uint32_t)eng_voices << 16 | (uint32_t)eng_voices_max << 24);
+    uint32_t h = hash_tag2(0x57Au, cpu | peak << 8 | (uint32_t)eng_voices << 16 | (uint32_t)eng_voices_max << 24);
     h = hash_u(h, xr ^ eng_guard_count << 8 ^ (uint32_t)engine_core2_state() << 28 ^ (uint32_t)CYMBALS_OK() << 31);
     if (!begin_main(h))
         return;
@@ -9476,8 +9485,12 @@ static void draw_weave(int trk)
                                           (uint32_t)((seq.wv_live | seq.wv_rec) >> trk & 1u) << 24 |
                                           (uint32_t)wv_cued(trk) << 25 | (uint32_t)ui.bar << 26);
     char t[56], an[12], bn[12], *e;
-    if (f)
-        h = hash_pat(hash_pat(h, tpat(trk)), &pats.pat[f - 1][wv_pat(trk)]);
+    if (f) {
+        const tpat_t *a = tpat(trk), *b = &pats.pat[f - 1][wv_pat(trk)];
+        h = hash_pat(hash_pat(h, a), b);
+        for (int i = 0; i < tp_len(a) || i < tp_len(b); i++)   /* (and their steps: one written here, an undo) */
+            h = hash_bytes(hash_bytes(h, (const uint8_t *)pst(a, i), sizeof(step_t)), (const uint8_t *)pst(b, i), sizeof(step_t));
+    }
     if (!begin_main(h))
         return;
     if (!f) {
@@ -9630,8 +9643,8 @@ static __attribute__((noinline)) void draw_mod(void)
     const lane_t *L = l >= 0 ? &pats.lane[l] : 0;
     const int tg = L ? lane_mod_tgt(L) : 0, v0 = L ? mod_val(tg, L->param) : 0;
     const int32_t gx = 0, gw = 240, gy = LY(20, 18), fy = MAIN_H - F_CAP->h - 1, gh = fy - gy - 7;
-    uint32_t h = hash_tag2(0x4Du, (uint32_t)pt | (uint32_t)(l + 1) << 4 | (uint32_t)len << 12 |
-                                          (uint32_t)(pos + 1) << 20 | (uint32_t)ui.bar << 28);
+    uint32_t h = hash_u(hash_tag2(0x4Du, (uint32_t)pt | (uint32_t)(l + 1) << 4 | (uint32_t)ui.bar << 12),
+                        (uint32_t)len | (uint32_t)(pos + 1) << 16);
     int16_t cv[MOD_STEPS];
     uint8_t mv[MOD_STEPS];                           /* (the lane's values, its pages' lanes together) */
     char t[40];
