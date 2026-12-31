@@ -6600,7 +6600,7 @@ static void pic_multi(const uint8_t *p, int trk)
             root[g->root >> 5] |= 1u << (g->root & 31);
     }
     if (!in || !n) {
-        ui_tb(x0 + w / 2, y0 + h / 2 - 6, in ? S_READING : S_NO_INSTRUMENT, FSPEC(FT_S, AL_C, CK_DIM));
+        ui_tb(x0 + w / 2, y0 + h / 2 - 6, S_NO_INSTRUMENT, FSPEC(FT_S, AL_C, CK_DIM));
         return;
     }
     const int all = ms_inst_regions(in);
