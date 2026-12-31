@@ -756,7 +756,7 @@ static void s_bend(void *x, int trk, int cents)
 /* the live FX state: per track, its group's mask (drum tracks the drum FX, the rest the melodic) into
  * the track's performance state (a slice track takes the drums': seq.c is_perc). Both masks arrive as bits PX_*
  * (the sequencer shifts the melodic octave down; eng_punch_mel is the same). Here: mute, wobble (drums: the high-pass and a wobble on what is long;
- * melodic: a short vibrato), pan (the pan LFO), ring (the drums' tails). Stutter, repeat, echo, the fills,
+ * melodic: a short vibrato), pan (the pan LFO), ring (the drums' tails). Stutter, repeat, fade, the fills,
  * octave and the note lengths are the sequencer's own (but a slice track's octave up, here: its pitch). */
 static uint32_t punch_d, punch_m;
 static void s_punch(void *x, uint32_t drum_mask, uint32_t mel_mask)

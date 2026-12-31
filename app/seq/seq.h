@@ -24,7 +24,7 @@
  * chord, transposed, rolled), hold; the brain shifts routed tracks' notes diatonically (its degree
  * from its keys or its steps; its link track plays its keys in parallel). Punch-in FX are a bit mask
  * per group, from held keys (seq_punch_key, group-wide or aimed at one track) or the punch track's
- * steps; the sequencer runs the ones that change the sequence (mute, stutter, repeat, echo, the fills,
+ * steps; the sequencer runs the ones that change the sequence (mute, stutter, repeat, fade, the fills,
  * octave, chop, ring) and hands the engine the masks for the rest (warble, pan).
  *
  * Clock: internal (BPM) or MIDI clock in (24 ppqn, seq_ext_clock); clock and transport out through
@@ -40,7 +40,7 @@
 enum { SEQ_CLK_INTERNAL, SEQ_CLK_SEND, SEQ_CLK_RECEIVE, SEQ_NCLK };
 enum { SEQ_METRO_OFF, SEQ_METRO_REC, SEQ_METRO_ON, SEQ_METRO_COUNT, SEQ_NMETRO };
 /* throws (punch-in FX): twelve, the same in both octaves. White keys 1..7 of an octave: mute, stutter (a
- * two-sixteenth loop), repeat (a four-sixteenth loop), echo (a fading loop), build, floor, jumble (fills); its
+ * two-sixteenth loop), repeat (a four-sixteenth loop), fade (a fading loop), build, floor, jumble (fills); its
  * black keys 1..5: warble (a vibrato; on drums a high-pass too), pan (an auto-pan), octave (drums up, melodic
  * down), chop (short notes), ring (long notes and tails). The bit order is stored in throw steps: keep it. Bits 0..11 = the lower octave (percussive tracks: the kit and
  * slice tracks), 16..27 = the upper
@@ -59,7 +59,7 @@ int punch_key_of(int fx);
  *   mute      the group's (or the track's) steps and keys do not sound (mute wins over everything)
  *   stutter   the step playing at the punch-in and the next ones over two sixteenths repeat while held
  *   repeat    the same over a beat (four sixteenths)
- *   echo      stutter's span, its velocity falling to 70 % every pass
+ *   fade      stutter's span, its velocity falling to 70 % every pass
  *   build     drums: snares in eighths over the first half of the bar, sixteenths over the second;
  *             synths: the pattern's own notes (every distinct note it holds, sorted) climbing in sixteenths
  *   floor     drums: a kick on every beat and hats in sixteenths; synths: the notes alternating low / high

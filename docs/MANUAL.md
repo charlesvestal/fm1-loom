@@ -1110,7 +1110,7 @@ A throw is an effect you hold for a moment, such as a stutter or a drum build. W
 Press **FX** on any track and turn **SELECT** to Throws. The next time you press **FX**, it opens Throws again. The lower octave works on the drums and the upper one on the melodic tracks. These are the keys of each octave:
 
 ```keys
-white   mute | stutter | repeat | echo | build | floor | jumble
+white   mute | stutter | repeat | fade | build | floor | jumble
 black   warble | pan | octave | chop | ring
 ```
 
@@ -1119,7 +1119,7 @@ black   warble | pan | octave | chop | ring
 | mute | Silence |
 | stutter | A fast loop |
 | repeat | A slower loop |
-| echo | A loop that fades |
+| fade | A loop that fades |
 | build | A fill that builds up |
 | floor | Four on the floor |
 | jumble | Shuffles the pattern |
@@ -1653,7 +1653,7 @@ Press **GLO**, press **SEL** and choose SETTINGS. These belong to the FM-1, so t
 | LARGE TYPE | on, **off** | Bigger text |
 | SHOW MODULATION | **on**, off | Shows what LFOs and envelopes do to the knobs |
 | AUTOSAVE | **on**, off | Saves by itself when you stop |
-| LOOP THROWS | **back in time**, where it left | Where a track goes after a stutter, a repeat or an echo |
+| LOOP THROWS | **back in time**, where it left | Where a track goes after a stutter, a repeat or a fade |
 | AUDITION | off, **when stopped**, on | Plays a sample as you browse |
 
 ### MIDI CCs

@@ -230,9 +230,9 @@ knob 3 cut 86
 bars 2
 knob 3 cut 92
 bars 3.75
-throw echo on perc
+throw fade on perc
 bars 0.25
-throw echo off perc
+throw fade off perc
 # breakdown 4
 bars 4
 # main 8

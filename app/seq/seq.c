@@ -30,7 +30,7 @@
  * mirrors the timing: early instead of late, narrow instead of wide). The random types roll each hit
  * within their table's range.
  *
- * Throws (punch-in FX) that change the sequence run here (mute, stutter, repeat, echo, the fills, octave,
+ * Throws (punch-in FX) that change the sequence run here (mute, stutter, repeat, fade, the fills, octave,
  * chop and ring); the engine gets the union of held and sequenced FX through the sink (and seq_punch_mask per
  * track) and does the rest (wobble, pan). */
 #include "seq.h"
@@ -98,7 +98,7 @@ static const int8_t SIN32[32] = {0, 25, 49, 71, 90, 106, 117, 125, 127, 125, 117
 static const uint8_t ARP_NUM[NARPSPD] = {6, 4, 3, 8, 2, 3, 4, 1, 2, 1, 1, 1},
                      ARP_DEN[NARPSPD] = {1, 1, 1, 3, 1, 2, 3, 1, 3, 2, 3, 4};
 
-NAMES(PUNCH_NAME, NPUNCH, "mute", "stutter", "repeat", "echo", "build", "floor", "jumble",
+NAMES(PUNCH_NAME, NPUNCH, "mute", "stutter", "repeat", "fade", "build", "floor", "jumble",
                           "warble", "pan", "octave", "chop", "ring");
 /* an octave's keys in chromatic order (F F# G G# A A# B C C# D D# E) to their effect */
 static const uint8_t KEY2PX[12] = {PX_MUTE, PX_WARBLE, PX_STUTTER, PX_PAN, PX_REPEAT, PX_OCTAVE, PX_ECHO,
