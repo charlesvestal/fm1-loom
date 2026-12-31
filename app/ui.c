@@ -7250,6 +7250,11 @@ static void input(void)
                 continue;
             }
 
+            if (lst.step_sel && !ui.ask && (ui.sel_steps & ~ui.sel_released) &&
+                (i == B_ARP || i == B_EDIT || i == B_ENV || i == B_FX || i == B_LFO)) {
+                lst.open = 0;                    /* the step menu open, a step still held: to its locks or tricks */
+                step_sel_end();
+            }
             if (!lst.step_sel && ui.held && steps_page(ui.page) && i == B_ARP && is_seqt(sel_trk())) {   /* the held steps' tricks */
                 ui.trickpg = 1;
                 ui.lockpg = 0;
@@ -7460,6 +7465,7 @@ static uint32_t kit_held_keys(uint32_t off)
             m |= 1u << WHITE_K[i];
     return m;
 }
+#define STEP_FLASH_MS 100u
 static void leds(void)
 {
     uint32_t b = 0, k = 0, dim = 0, mid = 0, i;
@@ -7640,6 +7646,15 @@ static void leds(void)
                 else
                     dim |= 1u << PXB_KEY;
             }
+        }
+        if (ui.sel_steps) {                      /* the steps SEL works on flash, held or let go */
+            uint32_t m = 0;
+            for (i = 0; i < 16; i++)
+                if (ui.held >> i & 1u)
+                    m |= 1u << WHITE_K[i];
+            k &= ~m, mid &= ~m, dim &= ~m;
+            if (plat_ms() / STEP_FLASH_MS & 1u)
+                k |= m;
         }
     }
     loom_lights(b, k, proj.lights == 1, (dim | mid) & ~k, rec);
