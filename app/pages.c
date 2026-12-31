@@ -9051,7 +9051,7 @@ static void draw_step_chord(int trk)
             break;
         }
     s = (ui.chord_anchor & ~15) + first;
-    st = chord_step(trk, first);
+    st = pst(&pats.pat[is_seqt(trk) ? trk : 0][ui.chord_pat % NPATT], s);   /* (only read: chord_step takes a page) */
     h = step_chord_hash(hash_bytes(hash_tag2(0xC2u, (uint32_t)trk | (uint32_t)s << 5 | (uint32_t)ui.oct << 13),
                                    st->note, SN));
     char t[48], *e;
