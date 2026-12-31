@@ -1404,6 +1404,14 @@ static void step_pitch(int trk, int s, int e)
         kit_pitch(trk, s, e);
         return;
     }
+    if (trk == AUX_PUNCH) {                       /* a throw: the next effect of the same group (drums or melodic), a click each */
+        for (int i = 0; i < SN; i++)
+            if (st->note[i]) {
+                const int fx = st->note[i] - 1;
+                st->note[i] = (uint8_t)((fx & PX_MEL) + clampi((fx & 15) + (e > 0 ? 1 : -1), 0, NPUNCH - 1) + 1);
+            }
+        return;
+    }
     for (int i = 0; i < SN; i++)
         if (st->note[i] && (st->note[i] + e < 1 || st->note[i] + e > 127))
             return;
@@ -4722,7 +4730,7 @@ static void knob_do(int k, int32_t e)
     }
     if (steps_page(ui.page) && ui.held) {
         if (!ui.held_pg)
-            step_knob(k, e);
+            step_knob(k, k == 3 && sel_trk() == AUX_PUNCH ? one : e);
         else if (!k)
             step_knob(4, one);                   /* (a tick a click, however fast) */
         return;

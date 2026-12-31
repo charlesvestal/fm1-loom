@@ -2621,6 +2621,12 @@ static void step_knobs(knob_t *k)
         int n = 0;
         for (int i = 0; i < SN && !n; i++)
             n = st->note[i];
+        if (sel_trk() == AUX_PUNCH) {                 /* (a throw: its effect, #186) */
+            const int fx = PX_VALID(n - 1) ? (n - 1) & 15 : 0;
+            kv(&k[3], T(EFFECT), n ? nm_at(PUNCH_NAME, fx) : "-", fx, NPUNCH - 1);
+            k[3].lst = 1;
+            return;
+        }
         if (n && pl_type(sel_trk()) == PL_RAND)
             s_cat(t, T(on));                           /* (a random slot: its pitch is drawn) */
         else if (n)
@@ -3807,7 +3813,7 @@ static uint16_t page_footer_str(int trk)
         if (ui.held & (ui.held - 1u))
             return (uint16_t)S_WHITE_ADD_STEPS_ARP_TRICKS_EDIT_ENV_FX_L;
         if (ui.held)
-            return (uint16_t)S_OCT_MOVE_WHITE_LENGTH_ARP_TRICKS_EDIT_EN;
+            return (uint16_t)(is_aux(trk) ? S_OCT_MOVE_WHITE_LENGTH_ARP_TRICKS_SEQ : S_OCT_MOVE_WHITE_LENGTH_ARP_TRICKS_EDIT_EN);
         if (ui.rec_armed)
             return (uint16_t)S_KEYS_WRITE_OCT_MOVE_REC_OCT_CLEAR_REC_DO;
         if (seq.rec || seq.rec_wait)

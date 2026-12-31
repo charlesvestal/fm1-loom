@@ -1,0 +1,25 @@
+# A step of THROW held: KNOB 4 is its effect, by name, and stays in its group (drums or melodic) at both ends (#186)
+wait 300
+turn ALGO 9
+press SEQ
+tapkey w1
+release SEQ
+tapkey w0
+wait 100
+expect note 10 1 1 2
+key w0 down
+wait 200
+shot throwstep.png
+turn K4 1
+wait 100
+expect note 10 1 1 3
+turn K4 -1
+turn K4 -1
+turn K4 -1
+turn K4 -1
+wait 100
+expect note 10 1 1 1
+turn K4 20
+wait 400
+expect note 10 1 1 12
+key w0 up
