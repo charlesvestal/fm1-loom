@@ -880,7 +880,7 @@ Delays, reverbs, choruses, lofi and rumble share one pool of memory. When there 
 
 ## Players
 
-A player changes what a track does with the notes you hold or write. Press **ARP** and turn **KNOB 1** to choose arp, strum, hold or random. The other pages are further along **SELECT**. Weave is always the second page, so turn past it.
+A player changes what a track does with the notes you hold or write. Press **ARP** and turn **KNOB 1** to choose arp, strum, hold, random, echo or harmony. The other pages are further along **SELECT**. Weave is always the second page, so turn past it.
 
 Players work on a synth track's steps as well as its keys. Give a step a chord and a long length, and the arp plays it.
 
@@ -956,6 +956,41 @@ Random makes up a phrase and repeats it. The steps you've written say when it ca
 - OCT DOWN and OCT UP set how far it can wander.
 
 To choose its notes, go to Steps, hold a step and press **SEQ**. The keys then switch notes on and off for this pattern. If you choose none, it uses all twelve.
+
+### Echo
+
+Echo repeats each note, quieter each time. It repeats the note itself, so the repeats go through the filter and the effects like any other note, and a MIDI track sends them too.
+
+- TIMES is how many repeats, from 1 to 16.
+- EVERY is the time between them, from a 1/32 to a 1/2.
+- FADE is how much quieter each one is. At 0 %, they are all as loud as the note.
+- PITCH moves each repeat up or down from the one before, by up to 24 semitones.
+- SPEED brings the repeats closer together, or spreads them out.
+- GATE is how long each repeat is, as a part of the time between them.
+- CHANCE is how likely each one is to play.
+
+TIMES, EVERY and FADE are on the first page, and the rest on the third:
+
+```steps
+#          1  2 3  4 5  6 7  8
+C, 1/8     C4 . C4 . C4 . C4 .
+pitch +3   C4 . D#4 . F#4 . A4 .
+```
+
+### Harmony
+
+Harmony adds up to three notes to each one you play or write. NOTE 1, NOTE 2 and NOTE 3 each choose how far from yours: a 3rd up to a 10th above, a 3rd to an octave below, or off. The notes are in the conductor's key and scale. LEVEL, on the third page, sets how loud they are.
+
+```notes
+             C         | D         | E
+3rd, 5th     C4 E4 G4  | D4 F4 A4  | E4 G4 B4
+```
+
+A mono sound plays one note at a time, so it keeps your melody and adds nothing. Set MODE on the Notes page to poly to hear the harmony.
+
+### A player for one step
+
+Hold a step and turn to the Players page, and **KNOB 1** gives that step a player of its own. One note in a line can echo while the rest play dry, or one can have a harmony. The step's other knobs there are its own too.
 
 ## The conductor
 

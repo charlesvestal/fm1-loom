@@ -1515,6 +1515,8 @@ static int tp_page_param(int p, int k, int trk)
         if (p == P_PLAYERS3)
             return k == 0 ? TP_P4 : k == 1 ? TP_RUP : -1;   /* the octaves down and up */
     }
+    if (p == P_PLAYERS2 && pl_type(trk) == PL_ECHO)   /* the echo's: pitch, speed, gate, chance */
+        return k ? TP_AP1 + k - 1 : TP_P4;
     if (p == P_PLAYERS2 && pl_type(trk) != PL_ARP)
         return k == 0 ? TP_P4 : -1;
     if (p == P_PLAYERS3 && pl_type(trk) != PL_ARP)
@@ -8906,7 +8908,9 @@ static void draw_players(int trk)
     int32_t ty = title_sub_b(nm_at(tp_info_par(TP_PLAYER, proj.trk[trk].par)->names, pl),
                              pl == PL_OFF ? S_KEYS_PLAY_NORMALLY : pl == PL_ARP ? arp_chords(trk) ? S_EACH_KEY_ADDS_ITS_CHORD_S_NOTES : S_HELD_NOTES_PLAY_ONE_AFTER_ANOTHER
                              : pl == PL_STRUM ? S_ONE_KEY_STRUMS_THE_CHORD_SEVERAL_SET_IT
-                             : pl == PL_RAND ? S_PLAYS_NOTES_FROM_THE_POOL_AT_RANDOM : S_EACH_NOTE_HOLDS_UNTIL_THE_NEXT, K_DIM);
+                             : pl == PL_RAND ? S_PLAYS_NOTES_FROM_THE_POOL_AT_RANDOM : pl == PL_ECHO ? S_EACH_NOTE_REPEATS_AS_IT_FADES
+                             : pl == PL_HARM ? seq_one_voice(&seq, trk) ? S_SET_NOTES_MODE_TO_POLY : S_ADDS_NOTES_OF_THE_SCALE
+                             : S_EACH_NOTE_HOLDS_UNTIL_THE_NEXT, K_DIM);
     const int dial = pl == PL_STRUM ? proj.trk[trk].par[TP_P3] : CH_HELD;   /* (KNOB 4's shape: no held chord shown) */
     for (int n = 0; n < 128; n++)
         if (play_m[n >> 5] >> (n & 31) & 1u) {

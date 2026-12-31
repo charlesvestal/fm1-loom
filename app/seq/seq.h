@@ -111,6 +111,8 @@ typedef struct {
 } seq_sink_t;
 
 #define SEQ_PENDING 16                /* note-offs a track may have waiting */
+#define SEQ_ECHOES 20                 /* notes echoing at once */
+#define SEQ_HARM_KEYS 8               /* keys held with a harmony */
 typedef struct {
     uint32_t off_at;                  /* samples left, Q8 (counted down; due under SEQ_DUE: seq.c) */
     uint32_t tag;
@@ -275,6 +277,9 @@ typedef struct {                      /* sequencer state: scalars first so every
     volatile uint8_t wv_from[NSEQT], wv_pat[NSEQT], wv_rule[NSEQT];
     uint8_t wv_left[NSEQT], wv_rec_at[NSEQT];
     uint8_t pl_lock[NTRK][10];
+    uint8_t echo_hi, echoing;         /* the echoes past echo_hi are free; a repeat is being played (none of its own) */
+    uint8_t harm_step, harming;       /* harm_seen counts; a harmony's note is being played (none of its own) */
+    uint32_t harm_seen[4];            /* the notes the step being played has already (a harmony adds none of them) */
     volatile uint32_t kq[32];
     uint8_t heard[128];
     /* large runtime arrays last */
@@ -282,9 +287,16 @@ typedef struct {                      /* sequencer state: scalars first so every
     kit_rt_t krt[NTRK][NDRUM];
     lane_rt_t lrt[NLANE];
     player_t player[NTRK];
+    struct { uint8_t trk, key, note[3]; } harm_key[SEQ_HARM_KEYS];   /* the harmony under each key held (key 0: free; note 0:
+                                       * none): let go with it, whatever the knobs and the conductor say by then */
+    struct { uint32_t at, gap; uint8_t trk, note, vel, left, quiet; echo_set_t e; } echo[SEQ_ECHOES];   /* the
+                                       * repeats to come (seq.c echo_*): samples to it and between them, Q8; note and vel: as
+                                       * it sounds; left: with this one (0: free); e: its settings,
+                                       * e.on 2: a step's own, else the knobs' as they are at each repeat */
 } seq_t;
 
 void seq_init(seq_t *s, patterns_t *P, uint8_t (*par)[NTP_ALL]);
+int seq_one_voice(const seq_t *s, int t);      /* track t's sound is mono: no voice for a harmony */
 uint32_t seq_until_event(seq_t *s, uint32_t n);
 void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o);
 /* the look-ahead: the keys (and what they make due now: a player's first note) played at once through o, while the

@@ -39,6 +39,7 @@ REVIEWED = {
     "app/seq/seq.h": {"": 1},                                     # (the lanes' runtime)
     "app/ui.c": {
         "lanes_get": 1, "lanes_set": 1, "act_clear_notes": 1, "pat_copy_lanes": 2, "paste_steps": 2, "mv_put": 1, "step_add": 1, "step_locks_add": 1, "step_vals_off": 1,
+        "step_player_off": 1,                                     # (a track 1..8's, TP_PLAYER and its settings: never a cut's)
         "act_clear_bar": 1, "act_double": 1,
         "act_del_bar": 2,
         "set_tp": 1,                                              # (a track's Player locks: param TP_PLAYER, never cuts;

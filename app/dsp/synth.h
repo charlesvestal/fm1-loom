@@ -366,7 +366,7 @@ static inline int glfo_dest(const uint8_t *g)     /* the shared LFO's destinatio
 #define SY_GLFO_TRK NTRK                         /* the track holding its knobs: the conductor (pattern.h AUX_BRAIN) */
 enum { LD_SYNTH, LD_ENV, LD_FILTER, LD_AMP, LD_FREE = 4, NLD = 8 };   /* TP_LDEST: module (LD_AMP: "voice"), + LD_FREE = free-running */
 #define LS_SYNC_N 8                                /* TP_LSPEED values below this are synced divisions */
-enum { PL_OFF, PL_ARP, PL_STRUM, PL_HOLD, PL_RAND, NPL };
+enum { PL_OFF, PL_ARP, PL_STRUM, PL_HOLD, PL_RAND, PL_ECHO, PL_HARM, NPL };
 #define NARPSPD 12
 #define ARP_1_16 7                                 /* the arp's speed 1/16 (its default) */
 #define ARP_STEPS 16                               /* the arp's STEPS, the most (and a new arp's): HITS spread over them */
@@ -387,7 +387,19 @@ enum { PL_OFF, PL_ARP, PL_STRUM, PL_HOLD, PL_RAND, NPL };
  * short / medium / long, 0..2: project.c arp_gate), style (off, pedal, thirds, double, skip, swap, hi pedal (pedal on the
  * last note): seq.c arp_style_pos), glide (off low high), stereo (mono narrow wide). strum: P1 roll 0..63 (63 = a note per sequencer step of the
  * track), P2 pattern (up down up-down random), P3 -, P4 hold. random: P1 note %, P2 pitch %, P3 rhythm %,
- * P4 octave span; page 2 is TP_AP1..AP4 = late, length, velocity, gate (seq.c rand_notes) */
+ * P4 octave span; page 2 is TP_AP1..AP4 = late, length, velocity, gate (seq.c rand_notes). echo: P1 times, P2 every
+ * (pattern.h EC_TICKS), P3 fade 0..EC_FADE_MAX / 127, P4 pitch (semitones a repeat, about 64); page 2 speed (% about 64),
+ * gate and chance (/ 127) (seq.c echo_now). harmony: P1..P3 an interval each (HARM_IV, 0 off), P4 level / 127 (seq.c
+ * harm_notes) */
+#define EC_FADE_MAX 121
+#define EC_TIMES_DEF 3
+#define EC_EVERY_DEF 5                             /* 1/8 */
+#define EC_FADE_DEF 38                             /* 30 % */
+#define NHARM 14
+#define HARM_3RD 6
+#define HARM_5TH 8
+#define HARM_LEVEL_DEF 89                          /* 70 % */
+extern const int8_t HARM_IV[NHARM][2];             /* (seq.c) scale steps, and semitones in a scale that has not seven notes */
 
 /* how a value is shown: a number, a percentage, bipolar (64 = 0), a name from the list, semitones, on / off,
  * milliseconds / seconds, the LFO speed (a division or Hz), 00..99 (the engine knobs),
@@ -430,6 +442,8 @@ static inline int tp_player_default(int p, int player)
         [PL_ARP] = {ARP_1_16, 0, ARP_RANGE_DEF, 0, ARP_GATE_DEF},
         [PL_STRUM] = {STRUM_ROLL_DEF},
         [PL_RAND] = {RAND_DENSITY_DEF, RAND_NOTE_DEF, RAND_BEAT_DEF, 0, 0, RAND_LENGTH_DEF},
+        [PL_ECHO] = {EC_TIMES_DEF, EC_EVERY_DEF, EC_FADE_DEF, 64, 64, 64, 127},
+        [PL_HARM] = {HARM_3RD, HARM_5TH, 0, HARM_LEVEL_DEF},
     };
     return p == TP_RUP ? 0 : defaults[player][p - TP_P1];
 }
@@ -559,9 +573,9 @@ void synth_bend(synth_t *s, int trk, int cents);    /* performance bend (the ben
 perf_t *synth_perf(synth_t *s, int trk);            /* the track's performance state (write from the interrupt) */
 #ifndef LOCK_NONE
 #define LOCK_NONE 0xFFu               /* seq/pattern.h's: no lock */
+#endif
 #define ENV_HI 146                    /* the envelopes' attack, decay and release (amp, filter): to ~40 s (127: 10 s, as
                                        * before; past it by hand: a CC and the dice reach 127) */
-#endif
 void synth_lock(synth_t *s, int trk, int param, int val);   /* a parameter lock in effect (LOCK_NONE: the knob's) */
 #define DUCK_METRO 10                 /* the pump's source numbers: 0..7 tracks, 8 brain, 9 punch, 10 the metronome */
 #define DUCK_KICK 11                  /* 11 any kit's kick (its first key, or a key on the kick model: the master's

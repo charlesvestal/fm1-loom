@@ -23,6 +23,7 @@
  * models (Copyright 2012 Emilie Gillet, MIT), ported in dsp/braids.h (MIT), included below. acid is X0X's TB-303
  * (dsp/bass303.c, GPL-3.0-only: its own unit, so a LOOM-8 built with it is GPL-3.0 as a whole). */
 #include "../seq/chords.h"
+#include "../seq/pattern.h"
 #include "synth.h"
 #include "../diag.h"
 #include "efx.h"
@@ -110,7 +111,7 @@ NAMES(MRUN_N, NLD, "per note", "free", "free", "free", "free", "free", "free", "
 NAMES(DUCK_N, DUCK_KICK + 1, "track 1", "track 2", "track 3", "track 4", "track 5", "track 6", "track 7",
                              "track 8", "cond", "throws", "metro", "kicks");   /* ("cond": as ALGORITHM's COND;
                                        * "conductor" did not fit the knob) */
-NAMES(PLAYER_N, NPL, "off", "arp", "strum", "hold", "random");
+NAMES(PLAYER_N, NPL, "off", "arp", "strum", "hold", "random", "echo", "harmony");
 NAMES(ARPSPD_N, NARPSPD, "1/4D", "1/4", "1/8D", "1/4T", "1/8", "1/16D", "1/8T", "1/16", "1/16T", "1/32",
                          "1/32T", "1/64");
 NAMES(ARPPAT_N, 8, "up", "down", "bounce", "bounce+", "played", "random", "converge", "diverge");
@@ -6734,6 +6735,15 @@ static const tp_info_t RAND_P[8] = {
     {NM(length), 1, 64, RAND_LENGTH_DEF, PK_NUM, 0},    /* AP2: the generator cycle in grid steps */
     {NM(vel), 0, 127, 0, PK_PCT, 0},    /* AP3: chance the velocity is scaled */
     {NM(gate), 0, 127, 0, PK_PCT, 0}};  /* AP4: chance the gate is scaled */
+NAMES(EVERY_N, NEC_EVERY, "1/32", "1/16T", "1/16", "1/8T", "1/16.", "1/8", "1/4T", "1/8.", "1/4", "1/4.", "1/2");
+NAMES(HARM_N, NHARM, "off", "-octave", "-6th", "-5th", "-4th", "-3rd", "3rd", "4th", "5th", "6th", "7th", "octave", "9th", "10th");
+static const tp_info_t ECHO_P[8] = {
+    {NM(times), 1, EC_TIMES, EC_TIMES_DEF, PK_NUM, 0}, {NM(every), 0, NEC_EVERY - 1, EC_EVERY_DEF, PK_NAMES, EVERY_N},
+    {NM(fade), 0, EC_FADE_MAX, EC_FADE_DEF, PK_PCT, 0}, {NM(pitch), 64 - 24, 64 + 24, 64, PK_BIPST, 0},
+    {NM(speed), 64 - 50, 64 + 50, 64, PK_BIP, 0}, {NM(gate), 6, 127, 64, PK_PCT, 0},
+    {NM(chance), 0, 127, 127, PK_PCT, 0}, {NM_NONE, 0, 0, 0, PK_NUM, 0}};
+static const tp_info_t HARM_P[4] = {{NM(note_1), 0, NHARM - 1, HARM_3RD, PK_NAMES, HARM_N}, {NM(note_2), 0, NHARM - 1, HARM_5TH, PK_NAMES, HARM_N},
+                                    {NM(note_3), 0, NHARM - 1, 0, PK_NAMES, HARM_N}, {NM(level), 0, 127, HARM_LEVEL_DEF, PK_PCT, 0}};
 /* the LFO's knobs per type (synth.h): speed / amount / dest / x / x2 */
 static const tp_info_t LFO_SPEED_DUCK = {NM(source), 0, DUCK_KICK, 0, PK_NAMES, DUCK_N};
 static const tp_info_t LFO_AMT[NLT] = {{NM_NONE, 0, 0, 0, PK_NUM, 0}, {NM(amount), 0, 127, 64, PK_BIP, 0},
@@ -7127,6 +7137,10 @@ const tp_info_t *tp_player_info(int p, int player)
         return &STRUM_P[p - TP_P1];
     if (player == PL_RAND)
         return &RAND_P[p - TP_P1];
+    if (player == PL_ECHO)
+        return &ECHO_P[p - TP_P1];
+    if (player == PL_HARM && p <= TP_P4)
+        return &HARM_P[p - TP_P1];
     return &NONE_P;
 }
 

@@ -3239,6 +3239,13 @@ int main(void)
     float pk;
     char num[16], unit[8];
     static float fp1[N], fp2[N];
+    for (int ty = PL_ECHO; ty <= PL_HARM; ty++)      /* a step's own echo or harmony starts as a track's */
+        for (int p = TP_P1; p < TP_P1 + 8; p++) {
+            uint8_t par[NTP] = {0};
+            par[TP_PLAYER] = (uint8_t)ty;
+            if (tp_info_par(p, par)->def != tp_player_default(p, ty))
+                printf("FAIL player %d knob %d starts at %d, not %d\n", ty, p - TP_P1, tp_player_default(p, ty), tp_info_par(p, par)->def), exit(1);
+        }
 
     {
         int synth_sizeof(void);

@@ -1825,6 +1825,17 @@ static int step_lock_clear(int trk, int pt, int p, int s, int ln, int type)
     return 1;
 }
 
+/* step s's own player settings off */
+static void step_player_off(int trk, int pt, int s)
+{
+    for (int k = 0; k < NLANE; k++) {
+        lane_t *l = &pats.lane[k];
+        if (l->trk == trk && l->pat == pt && lane_on(l, s) && l->val[LV(s)] != LOCK_NONE && tp_is_player_control(l->param)) {
+            l->val[LV(s)] = LOCK_NONE;
+            lane_drop_empty(k);
+        }
+    }
+}
 static void lock_knob(int k, int32_t e)
 {
     int trk = sel_trk(), pt = cur_pat(trk), pg = ui.lockpg - 1, step = step_shown(ui.held_first), ln;
@@ -1892,6 +1903,11 @@ static void lock_knob(int k, int32_t e)
             }
             if (v == LOCK_NONE)
                 v = base;
+            if (p == TP_PLAYER) {                  /* (to or from the echo or the harmony: another's settings mean nothing there) */
+                const int to = clampi(v + e, in->lo, in->hi);
+                if (to != v && (to >= PL_ECHO || v >= PL_ECHO))
+                    step_player_off(trk, pt, s);
+            }
             if (p == TP_AP1 && player == PL_ARP && v < ARP_GATE_LO)
                 v = ARP_GATE_LO;
             if (aim) {                             /* (the LFO's target: its module's lock with it) */
