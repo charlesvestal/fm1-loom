@@ -1844,9 +1844,11 @@ static inline void lu_interp(const float *u, uint32_t w, float *o0, float *o1)  
 /* (spu_rd, spu_wr, but a value in the line's own steps, 1/32768: a tick scales on its way in and out, not at each of its
  * ~40 reads and writes; a power of two, so every sum and product comes out the same, to the bit) */
 static inline float lu_get(const int16_t *p) { return (float)*p; }
-static inline int32_t lu_put(int16_t *p, float v)
+static inline int32_t lu_put(int16_t *p, float v)   /* (rounded a little, 0.2 of a step: 3 dB less grain than cut towards 0.
+                                                  * No more: from 0.25 a value of a step or two comes back round the
+                                                  * allpasses as itself, and a tail never ends) */
 {
-    int32_t k = (int32_t)v;
+    int32_t k = (int32_t)(v < 0.0f ? v - 0.2f : v + 0.2f);
     k = k > 32767 ? 32767 : k < -32768 ? -32768 : k;
     *p = (int16_t)k;
     return k;
@@ -2210,9 +2212,11 @@ static void ins_nums(float *p, int ef, const float *kn, const uint8_t *xt)   /* 
 #define DL_WET 1.26f                             /* a track's delay's echoes made up (+2 dB: as loud as the dry on a
                                                   * held sound at its defaults) */
 #define RVI_WET 1.12f                            /* its reverb's (+1 dB) */
-#define RVI_IN 0.125f                            /* lush's and the PSX modes' input here, made up after: their lines
+#define RVI_IN 0.0625f                           /* lush's and the PSX modes' input here, made up after: their lines
                                                   * clip at 1, and a slot has the track before its volume, chords at 2 and
-                                                  * more (the plate's lines hold 2 and its combs take less: as it was) */
+                                                  * more (1/8 until 0.47: it clipped on loud chords, #183; the plate's
+                                                  * lines hold 16: as it was) */
+#define RVI_HALF 0.03125f                        /* PSX half echo's: its lines ring twice as loud as the others' */
 #define CHO_WET 1.19f                            /* its chorus's (+1.5 dB) */
 #define BIG_GLIDE 0.07f                          /* (fx.c's GLIDE: a block's share, ~10 ms) */
 static __attribute__((noinline)) void big_run(int ef, efx_ins_t *st, int16_t *mem, int nb, const float *kn,
@@ -2228,8 +2232,9 @@ static __attribute__((noinline)) void big_run(int ef, efx_ins_t *st, int16_t *me
                                                   * memory's; none said: the longest) */
     const int mode = dl ? (int)dlen : xt[0] >= NRV ? RV_PLATE : xt[0];
     const uint8_t k[4] = {(uint8_t)kn[0], dl ? xt[0] : (uint8_t)kn[1], (uint8_t)kn[dl ? 1 : 2], dl ? (uint8_t)kn[2] : xt[1]};
-    const float mx = (float)mix * (1.0f / 127.0f), mu = mix_up(mx), in = dl || mode == RV_PLATE ? 0.5f : 0.5f * RVI_IN,
-                wu = dl ? DL_WET : mode == RV_PLATE ? RVI_WET : RVI_WET / RVI_IN;
+    const float mx = (float)mix * (1.0f / 127.0f), mu = mix_up(mx),
+                rg = mode == RV_HALF_ECHO ? RVI_HALF : RVI_IN, in = dl || mode == RV_PLATE ? 0.5f : 0.5f * rg,
+                wu = dl ? DL_WET : mode == RV_PLATE ? RVI_WET : mode == RV_HALF_ECHO ? RVI_WET / RVI_HALF : RVI_WET / RVI_IN;
     float shm = 0.0f;
     if (!hold) {
         efx_nums(g->pt, &shm, ef, mode, k, bpm, dl ? xt[2] : 0, dl ? xt[3] : 0);
