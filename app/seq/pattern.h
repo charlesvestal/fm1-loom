@@ -469,6 +469,7 @@ int lane_count(const lane_t *L);
 int step_has_lock(const lane_t *L, int trk, int pat, int step);
 void step_clear_locks(lane_t *L, int trk, int pat, int step);
 void kp_get(const lane_t *L, int trk, int sound, kp_t *p);          /* sound 0..; no lane: off, the players as new */
+void kp_of(const lane_t *l, int sound, kp_t *p);                    /* the same of the lane itself, 0 none */
 int lane_val(const lane_t *L, int n, int trk, int pat, unsigned param, int step);   /* a lane's value on a step, of
                                                           * the n lanes at L: LOCK_NONE none */
 int step_tune(const lane_t *L, int trk, int pat, int step);       /* a drum step's note: semitones, 0 = none */

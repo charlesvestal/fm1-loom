@@ -362,20 +362,22 @@ int lane_val(const lane_t *L, int n, int trk, int pat, unsigned param, int step)
 }
 
 /* ------------------------------------------------- a drum's players --- */
-void kp_get(const lane_t *L, int trk, int sound, kp_t *p)
+void kp_of(const lane_t *l, int sound, kp_t *p)
 {
     static const uint8_t NEW[KP_N] = {KP_OFF, 10, 5, KF_4 | 1 << 3, 12};      /* (50 %, 30 %, all; every 4 bars, 2 beats, 60 %) */
     uint8_t b[KP_N];
-    const uint8_t *v = 0;
-    for (int k = 0; k < NLANE && !v; k++)
-        if (L[k].used && L[k].param == LANE_KPL && L[k].trk == trk && L[k].pat == KP_PAT)
-            v = L[k].val + KP_AT(sound);
+    const uint8_t *v = l ? l->val + KP_AT(sound) : 0;
     for (int f = 0; f < KP_N; f++)
         b[f] = v && v[f] != LOCK_NONE ? v[f] : NEW[f];
     p->type = b[KP_TYPE] % NKP;
     p->amount = b[KP_AMOUNT] > 20 ? 20 : b[KP_AMOUNT], p->density = b[KP_DENSITY] > 20 ? 20 : b[KP_DENSITY];
     p->level = (b[KP_LEVEL] & 31) > 19 ? 19 : b[KP_LEVEL] & 31, p->where = b[KP_LEVEL] >> 5 & 3;
     p->every = (b[KP_EVERY] & 7) % NKF, p->len = b[KP_EVERY] >> 3 & 3;
+}
+void kp_get(const lane_t *L, int trk, int sound, kp_t *p)
+{
+    const int k = lane_find(L, trk, KP_PAT, LANE_KPL, 0);
+    kp_of(k < 0 ? 0 : &L[k], sound, p);
 }
 uint8_t kp_byte(const kp_t *p, int f)
 {

@@ -2948,14 +2948,17 @@ static __attribute__((noinline)) void kit_players(seq_t *s, int t, const step_t 
 {
     seq_trk_t *tr = &s->t[t];
     const tpat_t *tp = tpat(s, t);
-    const lane_t *const eu = eu_lane(s, t);
-    for (int i = 0; i < NDRUM; i++) {
+    const lane_t *const eu = eu_lane(s, t), *l = 0;
+    for (int k = lane_next(t, 0); k >= 0 && !l; k = lane_next(t, k + 1))
+        if (s->P->lane[k].used && s->P->lane[k].param == LANE_KPL && s->P->lane[k].trk == t)
+            l = &s->P->lane[k];
+    for (int i = 0; l && i < NDRUM; i++) {
         kp_t e;
         const step_t *st = all;
         int n, sp, lo = 0, v, ref;
         if ((cov | tr->eu_mask) >> i & 1u)
             continue;
-        kp_get(s->P->lane, t, i, &e);
+        kp_of(l, i, &e);
         if (!e.type)
             continue;
         if ((sp = drum_at(s, t, i, &n)) >= 0)
