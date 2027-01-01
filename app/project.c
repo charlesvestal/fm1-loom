@@ -745,7 +745,7 @@ static void patterns_clamp(void)
             }
             continue;
         }
-        if (l->used && (l->trk >= NALLTRK || l->pat >= NPATT || (l->param >= NTP && !lane_is_note(l->param))))
+        if (l->used && (l->trk >= NALLTRK || (l->param == LANE_KPL ? l->pat != KP_PAT || l->trk >= NTRK : l->pat >= NPATT) || (l->param >= NTP && !lane_is_note(l->param))))
             l->used = 0;                  /* (a drum step's tune lane is no parameter: kept; it was dropped before 10) */
         if (l->used && lane_is_hit(l->param))                   /* a kit hit's settings: an index into pats.hit */
             for (int st = 0; st < PAGE_STEPS; st++)

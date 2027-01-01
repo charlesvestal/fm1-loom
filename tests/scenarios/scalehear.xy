@@ -1,0 +1,64 @@
+# the conductor's KEY or SCALE knob at rest plays the scale once, up an octave, on HEAR's track; nothing without HEAR or while
+# the pattern plays; another turn starts over, PLAY cuts it, and the track's arp leaves it alone
+wait 300
+spin ALGO 8
+expect trk 9
+tap EDIT
+wait 100
+turn K2 1
+expect par9.e3 1
+wait 2000
+expect noteons 0
+# HEAR on T3: minor to dorian, seven notes and the octave, then silence
+knob 9 e4 3
+turn K2 1
+expect par9.e3 2
+wait 100
+expect noteons 0
+wait 2000
+expect noteons 8
+expect held3 0
+# turned on before its end: the next scale from its start
+turn K2 1
+wait 450
+expect noteons 10
+turn K2 1
+wait 2000
+expect noteons 18
+# a key of the conductor's ends it
+turn K2 1
+wait 250
+expect noteons 19
+key b4 down
+wait 600
+key b4 up
+wait 1500
+expect noteons 20
+turn K2 -1
+wait 420
+expect noteons 22
+key b4 down
+wait 600
+key b4 up
+wait 1500
+expect noteons 23
+# T3's arp leaves it as it is
+knob 3 player 1
+turn K2 1
+wait 2000
+expect noteons 31
+# KEY too: phrygian from C sharp
+turn K1 1
+expect par9.e2 1
+wait 100
+expect noteons 31
+wait 2000
+expect noteons 39
+# PLAY: none while it plays (AUDITION when stopped)
+tap PLAY
+wait 100
+turn K2 1
+wait 1500
+expect noteons 39
+tap PLAY
+wait 300

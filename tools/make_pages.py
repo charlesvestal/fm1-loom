@@ -207,7 +207,7 @@ firmware, and the installer can always put M-VAVE's own firmware back. Install a
   <li><b>Weave</b> two patterns together. They can take turns bar by bar or step by step, or one can play its rhythm with the other's notes.</li>
   <li>Use the <b>players</b> to arpeggiate, to strum a recorded chord from a single key, or to hold notes.</li>
   <li>Use <b>the conductor</b> to lead your tracks through a key, a scale and a chord progression.</li>
-  <li>Hold a key for a <b>throw</b>: a stutter, an echo, a build-up or another momentary effect, on the drums or the rest of the band. There are twelve for each, and you can record them as you play.</li>
+  <li>Hold a key for a <b>throw</b>: a stutter, a fade, a build-up or another momentary effect, on the drums or the rest of the band. There are twelve for each, and you can record them as you play.</li>
   <li>Mix it with two <b>send effects</b> (the reverb's modes include the PlayStation's own reverbs), EQ and a compressor on the master. Then arrange it into a <b>song</b> of up to thirty-two <b>scenes</b>.</li>
   <li>The FM-1 can read its screen aloud with <a href="https://charlesvestal.github.io/fm1-reader/">FM-1 Screen Reader</a>.</li>
 </ul>

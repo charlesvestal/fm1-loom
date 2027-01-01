@@ -442,7 +442,7 @@ void bass303_all_off(bass303_t *b) { b->gate = 0; }
 
 /* polyBLEP residual for a unit (2-high) step at phase 0, t in [0, 1), dt = increment. The
  * divides happen only on the two samples per period next to the step. */
-static inline float blep(float t, float dt)
+static BASS303_COLD float blep(float t, float dt)
 {
     float x;
     if (t < dt) {
@@ -790,21 +790,36 @@ static inline __attribute__((always_inline)) void osc_samples(bass303_t *b, cons
     const int lite = BASS303_LITE && b->lite;
     const float hp1_b0 = lite ? bass303_k.hp1l_b0 : bass303_k.hp1_b0, hp1_a1 = lite ? bass303_k.hp1l_a1 : bass303_k.hp1_a1;
     const float sq_dc = b->sq_dc, sq_h2 = 0.5f * b->sq_h, sq_f = b->sq_f;
-    float phase = b->phase, hp1x = b->hp1_x1, hp1y = b->hp1_y1;
+    float phase = b->phase, hp1x = b->hp1_x1, hp1y = b->hp1_y1, reach = (float)(nos + 1);
     int i, q;
+    /* (a step of a turn and more, far above hearing, takes the phase out of 0..1, and smaller ones back later: then the jump
+     * is near all the way. The note's slew goes one way through a call, so its longest step is the first, the first control
+     * step's last or the last) */
+    if (!square && fm_maxf(fm_maxf(cs[0].inc, cs[n < BASS303_CTRL ? 0 : BASS303_CTRL - 1].inc), fm_maxf(cs[n - 1].inc, phase)) >= 1.0f)
+        reach = 1e30f;
     for (i = 0; i < n; i++) {
         const float inc = cs[i].inc;
+        /* the jump (the saw's at p = .5, the square's at 0) nearer than this sample's oversamples and one more go, before
+         * it or since: else no polyBLEP in any of them (it is 0), as in most samples */
+        const float away = fm_fabsf(phase - 0.5f), span = reach * inc;
+        const int near = square ? away >= 0.5f - span : away <= span;
         for (q = 0; q < nos; q++) {
             float s, t, ym;
             if (!square) {
                 t = phase + 0.5f;                               /* Saw303: rises -1..1, jump at p = .5 */
                 if (t >= 1.0f)
                     t -= 1.0f;
-                s = -(t + t - 1.0f - blep(t, inc));             /* Open303 inverts the osc */
+                s = t + t - 1.0f;
+                if (near)
+                    s -= blep(t, inc);
+                s = -s;                                         /* Open303 inverts the osc */
             } else {
                 /* Square303 (shaped saw, minus its mean, polyBLEP on the hard rising edge
                  * at p = 0), times 0.5 as BlendOscillator scales it, inverted */
-                s = 0.5f * (fm_tanhf(sq_f * (phase + phase - 1.0f) + 4.37f) + sq_dc - sq_h2 * blep(phase, inc));
+                s = fm_tanhf(sq_f * (phase + phase - 1.0f) + 4.37f) + sq_dc;
+                if (near)
+                    s -= sq_h2 * blep(phase, inc);
+                s *= 0.5f;
             }
             phase += inc;
             if (phase >= 1.0f)

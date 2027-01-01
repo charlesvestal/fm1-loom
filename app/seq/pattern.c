@@ -361,6 +361,72 @@ int lane_val(const lane_t *L, int n, int trk, int pat, unsigned param, int step)
     return LOCK_NONE;
 }
 
+/* ------------------------------------------------- a drum's players --- */
+void kp_of(const lane_t *l, int sound, kp_t *p)
+{
+    static const uint8_t NEW[KP_N] = {KP_OFF, 10, 5, KF_4 | 1 << 3, 12};      /* (50 %, 30 %, all; every 4 bars, 2 beats, 60 %) */
+    uint8_t b[KP_N];
+    const uint8_t *v = l ? l->val + KP_AT(sound) : 0;
+    for (int f = 0; f < KP_N; f++)
+        b[f] = v && v[f] != LOCK_NONE ? v[f] : NEW[f];
+    p->type = b[KP_TYPE] % NKP;
+    p->amount = b[KP_AMOUNT] > 20 ? 20 : b[KP_AMOUNT], p->density = b[KP_DENSITY] > 20 ? 20 : b[KP_DENSITY];
+    p->level = (b[KP_LEVEL] & 31) > 19 ? 19 : b[KP_LEVEL] & 31, p->where = b[KP_LEVEL] >> 5 & 3;
+    p->every = (b[KP_EVERY] & 7) % NKF, p->len = b[KP_EVERY] >> 3 & 3;
+}
+void kp_get(const lane_t *L, int trk, int sound, kp_t *p)
+{
+    const int k = lane_find(L, trk, KP_PAT, LANE_KPL, 0);
+    kp_of(k < 0 ? 0 : &L[k], sound, p);
+}
+uint8_t kp_byte(const kp_t *p, int f)
+{
+    return f == KP_TYPE ? p->type : f == KP_AMOUNT ? p->amount : f == KP_LEVEL ? (uint8_t)(p->level | p->where << 5)
+         : f == KP_EVERY ? (uint8_t)(p->every | p->len << 3) : p->density;
+}
+static unsigned kp_hash(unsigned at, unsigned sound, unsigned n)      /* 0..n-1, the same for a place and a sound every time */
+{
+    uint32_t x = (at + 1u) * 73856093u ^ (sound + 1u) * 19349663u;
+    x ^= x >> 13, x *= 0x5BD1E995u, x ^= x >> 15;
+    return x % n;
+}
+/* of the places set in on (bits: a bar's sixteenths), share twentieths of them, at least one: the same for a sound every
+ * time, more share adding to the same ones; odd: the sixteenths between the eighths first */
+uint32_t kp_share(uint32_t on, int sound, int share, int odd)
+{
+    uint32_t out = 0;
+    int w[32], m = 0;
+    for (int i = 0; i < 32; i++)
+        if (on >> i & 1u)
+            w[i] = (int)kp_hash((unsigned)i, (unsigned)sound, 65u) + (odd && !(i & 1) ? 35 : 0), m++;
+    for (int i = 0; i < 32; i++)
+        if (on >> i & 1u) {
+            int r = 0;
+            for (int j = 0; j < 32; j++)
+                r += (on >> j & 1u) && (w[j] < w[i] || (w[j] == w[i] && j < i));
+            if (r * 20 < (int)share * m)
+                out |= 1u << i;
+        }
+    return out;
+}
+int ghost_ok(const kp_t *p, int at, int hit, int before, int after)
+{
+    return !hit && (p->where != GW_BEFORE || after) && (p->where != GW_AFTER || before) && (p->where != GW_OFF || (at & 1));
+}
+int fill_len(const kp_t *p, int beat, int bar)
+{
+    const int n = (p->len + 1) * beat;
+    return p->len == 3 || n > bar ? bar : n;
+}
+int fill_at(const kp_t *p, int sound, int len, int left, int ref)
+{
+    if (left < 1 || left > len || len > 32 || !(kp_share(0xFFFFFFFFu >> (32 - len), sound, p->density, 0) >> (len - left) & 1u))
+        return 0;
+    if (len > 1)
+        ref -= ref * (left - 1) / (2 * (len - 1));       /* (from half) */
+    return ref < 1 ? 1 : ref;
+}
+
 int drum_len(const lane_t *L, int trk, int pat, int sound)
 {
     int v = lane_val(L, NLANE, trk, pat, LANE_DLEN, sound);

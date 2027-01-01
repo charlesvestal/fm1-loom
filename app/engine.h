@@ -70,6 +70,7 @@ int engine_key_heard(int note);                          /* the note that key's 
 void engine_keys_off(int trk);
 void engine_punch(int fx, int on, int target_trk);
 void engine_brain_key(int note, int on);
+void engine_scale_key(int trk, int note, int on);    /* a note as it is, past the player and the conductor */
 void engine_master(int p, int val);
 int engine_fx_room(int slot);                            /* the send's memory holds its effect (fx.h fx_room) */
 int engine_master_room(void);                            /* the master's slot's memory holds its effect (fx.h) */

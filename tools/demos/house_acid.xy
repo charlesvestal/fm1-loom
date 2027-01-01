@@ -256,9 +256,9 @@ knob 3 cut 92
 knob 2 cut 70
 knob 2 fenv 85
 bars 3.75
-throw echo on perc
+throw fade on perc
 bars 0.25
-throw echo off perc
+throw fade off perc
 # breakdown 4
 bars 4
 # main 8: the 303 wide open, then closing

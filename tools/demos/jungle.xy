@@ -414,9 +414,9 @@ throw repeat off mel 1
 # outro, 4 bars: echo out on the last bar
 knob 1 cut 80
 bars 3
-throw echo on mel
+throw fade on mel
 bars 1
-throw echo off mel
+throw fade off mel
 wait 3000
 wavstop
 stats

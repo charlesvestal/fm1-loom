@@ -332,14 +332,14 @@ static const float d9s_step[32] = {
     1.56250000e-02f, 2.20970865e-02f, 3.12500000e-02f, 4.41941731e-02f, 6.25000000e-02f, 8.83883461e-02f,
     1.25000000e-01f, 1.76776692e-01f, 2.50000000e-01f, 3.53553385e-01f, 5.00000000e-01f, 7.07106769e-01f,
     1.00000000e+00f, 1.41421354e+00f};
+#if FM1B_SD
+#include "cards/cdd.h"
 static inline float d9s_at(const uint8_t *blk, uint32_t i)   /* sample i, -1 .. 1 */
 {
     const uint8_t *b = blk + (i >> 5) * D9S_BLOCK_B;
     const uint32_t bit = (i & 31u) * 5u, c = ((uint32_t)b[1 + (bit >> 3)] | (uint32_t)b[2 + (bit >> 3)] << 8) >> (bit & 7u);
     return (float)((int32_t)(c & 31u) - 16) * d9s_step[b[0] & 31u];
 }
-#if FM1B_SD
-#include "cards/cdd.h"
 /* a packed sample (mono, as the card store keeps it: base/lib/cards cdd.h): units of 128 samples, 7 to a 512-byte
  * sector. Decoded forward, a sample at a time: the voice keeps the last three */
 static void d9d_to(d909_t *v, uint32_t i)            /* the decoder at sample i: s1 it, pv the one before (i > 0) */
@@ -363,27 +363,6 @@ static inline float d9v_at(d909_t *v, uint32_t i)    /* sample i, -1 .. 1 */
         return d9s_at(v->smp.blk, i);
     d9d_to(v, i);
     return (float)v->smp.s1 * (1.0f / 32768.0f);
-}
-static inline void d9v_pair(d909_t *v, uint32_t i, uint32_t len, float *a, float *b)   /* samples i and i + 1 (0 past) */
-{
-    if (!v->smp.dd) {
-        *a = d9s_at(v->smp.blk, i);
-        *b = i + 1u < len ? d9s_at(v->smp.blk, i + 1u) : 0.0f;
-    } else if (i + 1u < len) {
-        d9d_to(v, i + 1u);
-        *a = (float)v->smp.pv * (1.0f / 32768.0f);
-        *b = (float)v->smp.s1 * (1.0f / 32768.0f);
-    } else {
-        *a = d9v_at(v, i);
-        *b = 0.0f;
-    }
-}
-#else
-#define d9v_at(v, i) d9s_at((v)->smp.blk, (i))
-static inline void d9v_pair(d909_t *v, uint32_t i, uint32_t len, float *a, float *b)
-{
-    *a = d9s_at(v->smp.blk, i);
-    *b = i + 1u < len ? d9s_at(v->smp.blk, i + 1u) : 0.0f;
 }
 #endif
 
@@ -525,39 +504,6 @@ void d909_start(d909_t *v, int which, const float *k, float semi, float lscale, 
 }
 
 /* ---- the renders (drum909.c d9_render_*), into out[] ---- */
-static void render_kick(d909_t *v, float *out, int m)
-{
-    int i;
-    const float attack = v->bt.attack, g = v->out_gain;
-    d9_env_anchor(&v->bt.amp);
-    d9_env_anchor(&v->bt.click_env);
-    for (i = 0; i < m; ++i) {
-        const float f = v->bt.bd_base + v->bt.bd_df;
-        float o, amp, body, click = 0.0f;
-        if (v->bt.bd_phold > 0)
-            --v->bt.bd_phold;
-        else
-            v->bt.bd_df *= v->bt.bd_mult;
-        if (v->bt.amp_hold_left > 0 && --v->bt.amp_hold_left == 0)
-            d9_env_exp(&v->bt.amp, 0.00001f, v->bt.decay * D9_MS);
-        amp = d9_env_tick(&v->bt.amp);
-        v->bt.ph += d9_inc(f);
-        o = d9_diode16(d9_tri(v->bt.ph));
-        o += 0.05f * o * o;
-        o = d9_biquad_tick(&v->bt.dc_block, o);
-        body = d9_shape(&v->shape, o, v->crush_st) * amp;
-        if (v->bt.impulse > 0 || v->bt.click_env.left) {   /* the beater: past its 3 ms, skipped */
-            if (v->bt.impulse > 0) {
-                click += 1.0f;
-                v->bt.impulse--;
-            }
-            click += d9_biquad_tick(&v->bt.click_lp, d9_noise(&v->rng));
-            click *= d9_env_tick(&v->bt.click_env) * attack;
-        }
-        out[i] = (body + click) * g;
-    }
-    d9_biquad_flush(&v->bt.dc_block);
-}
 static void render_snare(d909_t *v, float *out, int m)
 {
     int i;
@@ -624,6 +570,83 @@ static __attribute__((noinline)) void d9_shape_post(const d9_shape_t *s, float *
     }
     if (bq)
         d9_biquad_flush(bq);
+}
+static __attribute__((noinline)) void d9_biquad_pass(d9_biquad_t *f, float *out, int m)
+{
+    const float b0 = f->b0, b1 = f->b1, b2 = f->b2, a1 = f->a1, a2 = f->a2;
+    float x1 = f->x1, x2 = f->x2, y1 = f->y1, y2 = f->y2;
+    for (; m > 0; m--, out++) {
+        const float x = *out, y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1; x1 = x; y2 = y1; y1 = y;
+        *out = y;
+    }
+    f->x1 = fm_flush(x1); f->x2 = fm_flush(x2); f->y1 = fm_flush(y1); f->y2 = fm_flush(y2);
+}
+/* the kick's triangle, its frequency falling (df x mult a sample), rounded to a sine */
+static __attribute__((noinline)) void kick_osc(d909_t *v, float *out, int m, float mult)
+{
+    const float base = v->bt.bd_base;
+    float df = v->bt.bd_df;
+    uint32_t ph = v->bt.ph;
+    for (; m > 0; m--, out++) {
+        float o;
+        ph += d9_inc(base + df);
+        df *= mult;
+        o = d9_diode16(d9_tri(ph));
+        *out = o + 0.05f * o * o;
+    }
+    v->bt.bd_df = df;
+    v->bt.ph = ph;
+}
+/* the kick in passes: its triangle, its high-pass, the shaper all share, its envelope (d9_env_tick, a run at a time), and
+ * while it sounds, the beater */
+static void render_kick(d909_t *v, float *out, int m)
+{
+    d9_env_t *const a = &v->bt.amp;
+    d9_biquad_t *const f = &v->bt.dc_block;
+    const int beater = v->bt.impulse > 0 || v->bt.click_env.left;
+    const float g = v->out_gain, ga = beater ? 1.0f : g;
+    int i = v->bt.bd_phold < m ? v->bt.bd_phold : m;
+    d9_env_anchor(a);
+    d9_env_anchor(&v->bt.click_env);
+    kick_osc(v, out, i, 1.0f);                        /* (its sweep held: x 1) */
+    v->bt.bd_phold -= i;
+    kick_osc(v, out + i, m - i, v->bt.bd_mult);
+    d9_biquad_pass(f, out, m);
+    d9_shape_post(&v->shape, v->crush_st, 0, out, m, 1.0f);
+    for (i = 0; i < m; ) {                            /* held 40 ms (at its start: as cur, which the fall starts from), */
+        int n = m - i;                                /* then falling, past the hit's end (its decay + 20 ms) */
+        float e = a->v, r = 1.0f;
+        if (v->bt.amp_hold_left == 1) {
+            v->bt.amp_hold_left = 0;
+            d9_env_exp(a, 0.00001f, v->bt.decay * D9_MS);
+        } else if (v->bt.amp_hold_left > 0) {
+            n = v->bt.amp_hold_left - 1 < n ? v->bt.amp_hold_left - 1 : n;
+            v->bt.amp_hold_left -= n;
+        }
+        if (a->left) {
+            a->left -= n;
+            r = a->r;
+        }
+        for (; n > 0; n--, i++) {
+            out[i] = out[i] * e * ga;
+            e *= r;
+        }
+        a->v = e;
+    }
+    if (beater)                                       /* past its 3 ms, skipped */
+        for (i = 0; i < m; ++i) {
+            float click = 0.0f;
+            if (v->bt.impulse > 0 || v->bt.click_env.left) {
+                if (v->bt.impulse > 0) {
+                    click += 1.0f;
+                    v->bt.impulse--;
+                }
+                click += d9_biquad_tick(&v->bt.click_lp, d9_noise(&v->rng));
+                click *= d9_env_tick(&v->bt.click_env) * v->bt.attack;
+            }
+            out[i] = (out[i] + click) * g;
+        }
 }
 static void render_tom(d909_t *v, float *out, int m)
 {
@@ -700,11 +723,88 @@ static void render_clap(d909_t *v, float *out, int m)
     d9_shape_post(&v->shape, v->crush_st, &v->clap.hp, out, m, v->out_gain);
 }
 
-static void render_smp(d909_t *v, float *out, int m)
+/* n samples from i on into b (0 past its end): each unpacked once, for the reads of two neighbours a sample */
+#define SMP_RUN 34
+static __attribute__((noinline)) void smp_unpack(d909_t *v, float *b, uint32_t i, int n)
+{
+    int left = i < v->smp.len ? (v->smp.len - i < (uint32_t)n ? (int)(v->smp.len - i) : n) : 0;
+    for (n -= left; n > 0; n--)
+        b[left + n - 1] = 0.0f;
+#if FM1B_SD
+    if (v->smp.dd) {                                  /* (the decoder keeps two: where the last run left it, it goes on) */
+        if (left == 1)
+            b[0] = d9v_at(v, i);
+        else if (left > 1) {
+            d9d_to(v, i + 1u);
+            b[0] = (float)v->smp.pv * (1.0f / 32768.0f);
+            b[1] = (float)v->smp.s1 * (1.0f / 32768.0f);
+            for (n = 2; n < left; n++) {
+                d9d_to(v, i + (uint32_t)n);
+                b[n] = (float)v->smp.s1 * (1.0f / 32768.0f);
+            }
+        }
+        return;
+    }
+#endif
+    while (left > 0) {                                /* the block's step, then its codes: a block at a time */
+        const uint8_t *const blk = v->smp.blk + (i >> 5) * D9S_BLOCK_B;
+        const float step = d9s_step[blk[0] & 31u];
+        uint32_t bit = (i & 31u) * 5u + 8u;
+        n = 32 - (int)(i & 31u);
+        n = n < left ? n : left;
+        i += (uint32_t)n;
+        left -= n;
+        for (; n > 0; n--) {
+            const uint8_t *const c = blk + (bit >> 3);
+            *b++ = (float)((int32_t)(((uint32_t)c[0] | (uint32_t)c[1] << 8) >> (bit & 7u) & 31u) - 16) * step;
+            bit += 5u;
+        }
+    }
+}
+/* the sampler: a run at a time, unpacked, then read between its samples (linear, as 9W9's
+ * playbackRate) */
+static __attribute__((noinline)) void smp_run(d909_t *v, float *out, int m)
+{
+    const uint32_t inc = v->smp.inc, incf = v->smp.incf;
+    const float pre = v->smp.pre;
+    d9_env_t *const a = &v->smp.out;
+    const uint32_t most = (SMP_RUN - 2u) / (inc + 1u);  /* (n of them reach over (n - 1) (inc + 1) + 3 at most) */
+    float buf[SMP_RUN];
+    while (m > 0) {
+        int n = most ? (int)most : 1, i;
+        uint32_t frac = v->smp.frac;
+        const float *b = buf;
+        float e = a->v;
+        const float r = a->left ? a->r : 1.0f;
+        n = n < m ? n : m;
+        if (a->left && a->left < n)
+            n = a->left;
+        {   /* the last sample's place: frac + (n - 1) incf over 2^32, in halves */
+            const uint32_t k = (uint32_t)n - 1u, lo = (incf & 0xFFFFu) * k + (frac & 0xFFFFu);
+            smp_unpack(v, buf, v->smp.pos, (int)(k * inc + (((incf >> 16) * k + (frac >> 16) + (lo >> 16)) >> 16)) + 2);
+        }
+        for (i = 0; i < n; i++) {
+            const float x = b[0], y = x + (b[1] - x) * ((float)frac * (1.0f / 4294967296.0f));
+            const uint32_t f2 = frac + incf;
+            out[i] = y * e * pre;
+            e *= r;
+            b += inc + (f2 < frac);
+            frac = f2;
+        }
+        v->smp.pos += (uint32_t)(b - buf);            /* (past its end it stays past it, silent) */
+        v->smp.frac = frac;
+        a->v = e;
+        if (a->left && !(a->left -= n))
+            a->v = a->v1;
+        out += n;
+        m -= n;
+    }
+}
+static __attribute__((noinline)) void render_smp(d909_t *v, float *out, int m)
 {
     int i;
     const uint32_t len = v->smp.len;
-    const float g = v->out_gain, pre = v->smp.pre;
+    const float g = v->out_gain;
     if (v->smp.pos >= len && v->shape.type != 6) {   /* past the sample's end (after Optimist 537fbf00): the shape's */
         const float z = (v->shape.type == 0 ? 0.0f : d9_shape_other(&v->shape, 0.0f, v->crush_st)) * g;
         for (i = 0; i < m; ++i)                       /* hold count runs on); the envelope is not read again before */
@@ -712,32 +812,7 @@ static void render_smp(d909_t *v, float *out, int m)
         return;
     }
     d9_env_anchor(&v->smp.out);
-    if (v->smp.incf == 0u && v->smp.frac == 0u) {    /* a whole-number rate: on the samples, a + (b - a) 0 = a */
-        const uint32_t inc = v->smp.inc;
-        uint32_t p = v->smp.pos;
-        for (i = 0; i < m; ++i) {
-            float y = 0.0f;
-            if (p < len) {
-                y = d9v_at(v, p);
-                p += inc;
-            }
-            out[i] = y * d9_env_tick(&v->smp.out) * pre;
-        }
-        v->smp.pos = p;
-    } else {
-        for (i = 0; i < m; ++i) {
-            float y = 0.0f;
-            if (v->smp.pos < len) {                   /* linear, as 9W9's playbackRate */
-                float a, b;
-                d9v_pair(v, v->smp.pos, len, &a, &b);
-                const uint32_t f2 = v->smp.frac + v->smp.incf;
-                y = a + (b - a) * ((float)v->smp.frac * (1.0f / 4294967296.0f));
-                v->smp.pos += v->smp.inc + (f2 < v->smp.frac);
-                v->smp.frac = f2;
-            }
-            out[i] = y * d9_env_tick(&v->smp.out) * pre;
-        }
-    }
+    smp_run(v, out, m);
     d9_shape_post(&v->shape, v->crush_st, 0, out, m, g);
 }
 

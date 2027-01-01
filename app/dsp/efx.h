@@ -10,6 +10,14 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "../names.h"
+/* two turns of a short loop in one (a jump back costs the FM-1's CPU as much as three operations) */
+#ifdef __clang__
+#define LOOP_X2 _Pragma("clang loop unroll_count(2)")
+#define LOOP_ONE _Pragma("clang loop unroll(disable)")
+#else
+#define LOOP_X2
+#define LOOP_ONE
+#endif
 
 /* ---- the catalog: numbers fixed, a new effect only ever appended ---- */
 enum { EF_OFF, EF_DRIVE, EF_RAT, EF_FOLD, EF_CRUSH, EF_RING, EF_TILT, EF_TAPE, EF_SAMPLER, EF_LOFI, EF_TREMOLO,
@@ -176,7 +184,7 @@ void efx_delay_width(float *wa, float *wb, int w);   /* PING WIDTH 0..127: a sid
 typedef struct { int32_t w; float ph, s1, s2, hl, hr, fz, rg, sd, fb; } efx_chorus_t;   /* (rg, sd, fb: the depth, the
                                               * width's side and the feedback as they ramp; rg 0: fresh) */
 typedef struct { int32_t w; float ph, hold, in1, out1, wph, late; } efx_lofi_t;   /* (late: the width's, ramping) */
-typedef struct { float xl, yl[4], xr, yr[4], ph, zl, zr, al, ar, fb; } efx_phaser_t;   /* (fb: the feedback, ramping) */
+typedef struct { float s[2][5], ph, z[2], a[2], fb; } efx_phaser_t;   /* (fb: the feedback, ramping) */
 typedef struct {
     int16_t *l, *r;                           /* its lines (len a side) */
     int32_t len;                              /* a line's length: what its memory gives (efx_delay_len), FX_DLY_LEN at
@@ -198,31 +206,37 @@ typedef struct {
                                                * wait's */
 } efx_delay_t;
 #define EFX_SPU_NREG 30
+#define EFX_SPU_NAT 28                         /* what a tick reads and writes on the ring (psxrev.h spu_ticks) */
+#define EFX_SPU_T 16                           /* a call's ticks (32 frames) */
 typedef struct {                              /* an SPU mode's (psxrev.h) */
-    int32_t a[EFX_SPU_NREG];                  /* the addresses at the size now (samples) and the dAPF displacements */
+    int16_t at[EFX_SPU_NAT];                  /* its places at the size now, from where the ring is, as a tick takes them; */
+    int32_t left;                             /* the ticks till one of them comes to the ring's end (spu_wrap) */
     float viir, vwall, vapf1, vapf2, vcomb[4];
-    float in[128];                            /* the decimator's input, 44.1 kHz (mono): a ring of 64, each sample written
-                                               * twice (at ip and ip + 64) so the taps read it straight, without a mask */
-    float up[2][64];                          /* the interpolators' input, 22.05 kHz: rings of 32, written twice the same
-                                               * way */
-    float out[2][2];                          /* the two samples a tick gives, a side */
+    float was[3];                             /* the size, the decay and the damp these are from (0: none yet) */
+    float in[38 + 2 * EFX_SPU_T];             /* to 22.05 kHz: the last 38 frames (mono), then a call's */
+    float up[2][19 + EFX_SPU_T], out[2][2];   /* and back: a side's last 19 ticks, then a call's; the last tick's two
+                                               * (both in the area's steps) */
     float tl, th, tr, thr;                    /* the tone's states */
     uint32_t base;
     int32_t clear;                            /* samples of the work area still to clear */
     int32_t quiet;                            /* 44.1 kHz samples since anything but zero was written or came in */
-    uint8_t ip, up_w, phase, mode;
+    uint8_t phase, mode;
 } efx_spu_t;
 #define EFX_LU_N 13
+#define EFX_LU_NQ (2 * EFX_LU_N + 14)          /* its places on the ring: each line's write and read, the taps */
+#define EFX_LU_T 16                            /* a call's ticks (32 frames) */
 typedef struct {                              /* lush's */
     int32_t len[EFX_LU_N];                    /* the lines' lengths at the size now, 22.05 kHz samples */
     uint32_t base;
     int32_t clear, quiet;                     /* (as the SPU's) */
-    float lp, lfo, dmp[2], fb[2], cur[2], tl, th, tr, thr, scale, pre;   /* (scale, pre: the size and the pre-delay
-                                              * as they glide; 0: fresh) */
+    uint16_t at[EFX_LU_NQ];                   /* its size still: its places (lu_places), the ticks they have moved down */
+    int32_t gone, left;                       /* since, the ticks they still hold (0: to be worked out) */
+    float lp, lfo, dmp[2], fb[2], tl, th, tr, thr, scale, pre;   /* (scale, pre: the size and the pre-delay as they
+                                              * glide; 0: fresh) */
     float sh_d, sh_lp, sh_hp, sh_x1;          /* shimmer: its heads' distance, its low-pass, its high-pass */
-    float in[128], up[2][64], out[2][2];      /* to 22.05 kHz and back through the SPU's half-band filter, as an SPU
-                                              * mode's rings (the same room in the union: lush's own stays smaller) */
-    uint8_t phase, ip, up_w;
+    float in[14 + 2 * EFX_LU_T];              /* to 22.05 kHz: the last 14 frames, then a call's */
+    float up[2][7 + EFX_LU_T], out[2][2];     /* and back: a side's last 7 ticks, then a call's; the last tick's two */
+    uint8_t phase;
 } efx_lush_t;
 _Static_assert(sizeof(efx_lush_t) <= sizeof(efx_spu_t), "lush's state in the SPU's room (efx_reverb_t's union)");
 typedef struct {
@@ -278,7 +292,10 @@ typedef struct {                                 /* a track's delay or reverb: a
         efx_reverb_t r;
     } u;
 } efx_big_t;
-#define EFX_BIG_N ((int32_t)((sizeof(efx_big_t) + 7u) / 8u * 4u))   /* (int16 words: the lines after it, 8-aligned; */
+#define EFX_BIG_N ((int32_t)((offsetof(efx_big_t, u) + offsetof(efx_reverb_t, spu) + 1224u + 7u) / 8u * 4u))   /* (int16
+                                                  * words: the lines after it, 8-aligned: where they were when a reverb's
+                                                  * states took 1,224 B, so its line is as long and takes no other blocks; */
+_Static_assert(sizeof(efx_big_t) <= 2 * EFX_BIG_N, "a slot's reverb lies over its line");
 #define EFX_BIG_DN ((int32_t)((offsetof(efx_big_t, u) + sizeof(efx_delay_t) + 7u) / 8u * 4u))   /* a delay's, smaller) */
 int efx_big_awake(const int16_t *mem, int ef);   /* a track's delay or reverb still rings (its slot's tail) */
 typedef union {
@@ -330,7 +347,7 @@ typedef struct {
  * a kit's has none); the rest efx_insert's, their LFO's rate the first knob's at bpm, rumble hearing in (0: the pair's
  * middle). mem: its memory (0: none, an effect that needs it passes dry); sl->clr: not yet clear, dry */
 #define EFX_RING_C4 261.63f
-#define EFX_WOW_N 128                            /* tape's wow's line (int16 a side) and its centre: 1.5 ms, the pair */
+#define EFX_WOW_N 128                            /* tape's wow's line (frames) and its centre: 1.5 ms, the pair */
 #define EFX_WOW_AT 64.0f                         /* that late while tape is on (as the master color's was) */
 #define EFX_GLIDE_N 441.0f                       /* the glides' time, frames (10 ms): a call of n frames goes
                                                   * n / (n + EFX_GLIDE_N) of the way */

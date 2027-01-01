@@ -310,9 +310,9 @@ bars 4
 knob 4 lspeed 76
 # hook 4
 bars 3.5
-throw echo on mel 5
+throw fade on mel 5
 bars 0.5
-throw echo off mel 5
+throw fade off mel 5
 # outro 2: the break into the filter
 knob 1 cut 90
 bars 1

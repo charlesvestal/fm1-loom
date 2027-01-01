@@ -127,3 +127,11 @@ play 2 70 off
 play 2 73 off
 play 2 75 off
 wait 120
+
+# a key alone on note 63 (the top bit of its word, in the keys down and in what the player holds): its line and its key
+play 2 63 on
+wait 120
+expect playnotes 63
+expect playline Held Eb4
+expect playhi
+play 2 63 off

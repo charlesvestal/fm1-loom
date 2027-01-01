@@ -298,6 +298,9 @@ STRS_CORE = [
     ('S_DUPLICATED', 'DUPLICATED'),
     ('S_EACH_KEY_ADDS_ITS_CHORD_S_NOTES', "each key adds its chord's notes"),
     ('S_EACH_NOTE_HOLDS_UNTIL_THE_NEXT', 'each note holds until the next'),
+    ('S_EACH_NOTE_REPEATS_AS_IT_FADES', 'each note repeats as it fades'),
+    ('S_ADDS_NOTES_OF_THE_SCALE', 'adds notes of the scale'),
+    ('S_SET_NOTES_MODE_TO_POLY', 'set MODE on Notes to poly'),
     ('S_EDITED', ', edited'),
     ('S_EFFECT', 'EFFECT'),
     ('S_EIGHT_LANES', 'EIGHT LANES'),
@@ -321,7 +324,7 @@ STRS_CORE = [
     ('S_FORGET', 'FORGET '),
     ('S_FORGOTTEN', 'FORGOTTEN'),
     ('S_FORWARD', 'forward'),
-    ('S_FOR_HEADPHONES_OR_SPEAKERS', 'for headphones or speakers'),
+    ('S_FOR_AUDIO_DEVICES', 'for audio devices'),
     ('S_FOR_THIS_ENGINE', 'for this engine'),
     ('S_FOR_THIS_SCENE', 'for this scene'),
     ('S_FROM_A_KNOB', 'from a knob'),
@@ -374,10 +377,9 @@ STRS_CORE = [
     ('S_KIT_2', 'kit'),
     ('S_KIT_FILTER', 'KIT FILTER'),
     ('S_KIT_FILTER_LOW_CUT_COMPRESSION_DRIVE_HI', 'kit filter: low cut, compression, drive, high cut'),
-    ('S_KITS_PLAY_SOUNDS_NOT_NOTES_SO_THEY_HAVE_NO', 'Kits play sounds, not notes, so they have no player.'),
     ('S_KIT_SAVED', 'KIT SAVED'),
     ('S_KIT_SOUND', 'KIT SOUND'),
-    ('S_KNOBS_LOCK_SELECT_PAGE_SEL_HOLD_AND_TURN', 'KNOBS lock|SELECT page|SEL hold and turn to clear'),
+    ('S_KNOBS_LOCK_SELECT_PAGE_SEL_HOLD_AND_TURN', 'KNOBS lock|SEL hold and turn to clear'),
     ('S_KNOBS_RECORD_MOTION_KEYS_NOTES_PLAY_KEEP', 'KNOBS record motion|KEYS notes|PLAY keep recording'),
     ('S_KNOBS_SET_LOCKS_SEL_HOLD_AND_TURN_TO_CLE', 'KNOBS set locks|SEL hold and turn to clear'),
     ('S_KNOBS_SET_UP_RECORDING_KEYS_RECORD_PLAY', 'KNOBS set up recording|KEYS record|PLAY keep recording'),
@@ -479,7 +481,9 @@ STRS_CORE = [
     ('S_NO_MOD_PATTERN_IN_THIS_SCENE_KNOB_1_PICK', 'no MOD pattern in this scene, knob 1 picks one'),
     ('S_NO_MOD_PATTERN_YET', 'NO MOD PATTERN YET'),
     ('S_NO_OCTAVES', 'NO OCTAVES'),
-    ('S_NO_PLAYER', 'no player'),
+    ('S_QUIET_HITS_BETWEEN_ITS_OWN', 'Quiet hits between its own'),
+    ('S_EXTRA_HITS_BEFORE_A_BAR_LINE', 'Extra hits before a bar line'),
+    ('S_TURN_PLAYER_FOR_GHOST_OR_FILL', 'Turn player for ghost or fill'),
     ('S_NO_PRESETS', 'NO PRESETS'),
     ('S_NO_ROOM', 'NO ROOM'),
     ('S_NO_SAMPLE', 'NO SAMPLE'),
@@ -520,6 +524,7 @@ STRS_CORE = [
     ('S_OCTAVE_DOWN', 'OCTAVE DOWN'),
     ('S_OCTAVE_UP', 'OCTAVE UP'),
     ('S_OCT_MOVE_BLACK_ADD_SOUND_ARP_TRICKS_EDIT', 'OCT move|BLACK add sound|ARP tricks|EDIT ENV FX LFO lock'),
+    ('S_OCT_MOVE_WHITE_LENGTH_ARP_TRICKS_SEQ', 'OCT move|WHITE length|ARP tricks|SEQ notes'),
     ('S_OCT_MOVE_WHITE_LENGTH_ARP_TRICKS_EDIT_EN', 'OCT move|WHITE length|ARP tricks|EDIT ENV FX LFO lock|SEQ notes'),
     ('S_OCT_UP', 'oct up'),
     ('S_OFF', 'off'),
@@ -591,7 +596,6 @@ STRS_CORE = [
     ('S_PRESS_BLACK_KEYS_1_TO_8_TO_ROUTE_TRACKS', 'press black keys 1 to 8 to route tracks'),
     ('S_ONE_KEY_STRUMS_THE_CHORD_SEVERAL_SET_IT', 'one key strums the chord, several set it'),
     ('S_PRESS_REC_TO_STOP', 'press REC to stop'),
-    ('S_PRESS_SELECT_FOR_WEAVE', 'Press SELECT for Weave.'),
     ('S_PRESS_SEL_TO_ADD_ONE', 'Press SEL to add one'),
     ('S_PRESS_SEL_TO_ADD_ONE_2', 'press SEL to add one'),
     ('S_PRESS_SEL_TO_CHOOSE_A_TARGET', 'press SEL to choose a target'),
@@ -835,10 +839,8 @@ STRS_CARD = [
     ('S_PLAYING_2', ', playing'),
     ('S_PREPARING', 'preparing '),
     ('S_PREPARING_SAMPLES', 'PREPARING SAMPLES'),
-    ('S_PUT_SFZ_FILES_IN_SAMPLES_ON_THE_CARD', 'put .sfz files in /samples on the card'),
     ('S_PUT_THE_M_CARD_IN', 'put the m-card in'),
     ('S_PUT_WAVS_IN_SAMPLES_ON_THE_CARD', 'put WAVs in /samples on the card'),
-    ('S_READING', 'reading'),
     ('S_READING_THE_CARD', 'Reading the card'),
     ('S_RECORD_SAMPLE', 'RECORD SAMPLE'),
     ('S_REGION', ' region'),
@@ -857,6 +859,8 @@ STRS_CARD = [
     ('S_SET_CARD_TO_M_CARD', 'set CARD to m-card'),
     ('S_TOO_DEEP', 'TOO DEEP'),
     ('S_VELOCITY_2', ', velocity '),
+    ('S_WAVS_GO_IN_SAMPLES', 'WAVs go in /samples'),
+    ('S_SFZ_IN_SAMPLES', '.sfz in /samples'),
 ]
 
 # Tier 2 (#if FM1B_USB_HOST || FM1B_USB_DRIVE || LOOM_DIAG || defined(PLAT_HOST)): optional/host strings
@@ -970,7 +974,7 @@ READ = re.compile(rf"(?P<a>{PACKED})\s*\[|(?:[(,=!&|?:;{{}}]|\breturn)\s*\*\s*(?
                   rf"\b(?:str|mem)\w+\((?:[^()]*,)?\s*(?P<c>{PACKED})")                 # ... read by the character
 NOT_SHOWN = re.compile(r"^[ \t]*#[ \t]*(?:ifdef|if defined)\W*(?:PLAT_HOST|GFX_AUDIT)\b.*?^[ \t]*#[ \t]*(?:else|endif)|"
                        r"^[ \t]*#[ \t]*(?:include|error)[^\n]*|\bNAMES(?:_H)?\([^;]*;|\b_Static_assert\b[^;]*;|"
-                       r"\bvolatile\s*\([^;]*;", re.S | re.M)
+                       r"\bvolatile\s*\([^;]*;|\b_Pragma\([^\n]*?\"\)", re.S | re.M)
 WORDS = re.compile(r"(?=(?:[^A-Za-z]*[A-Za-z]){5})[A-Za-z][A-Za-z0-9 ,.:;()'+>?!-]*[A-Za-z0-9.?!)]")   # (five letters or more)
 
 

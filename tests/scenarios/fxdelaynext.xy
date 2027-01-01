@@ -1,0 +1,20 @@
+# the Master FX changed from an effect with a small memory to a delay with smear while it plays: the delay
+# waits for a memory of its own (it ran in the old one's: a crash). fx_test.c has it block by block, and for a send
+wait 300
+master 0
+mst cx4 127
+play 4 80 on 4
+mst color 14
+wait 30
+mst color 16
+wait 120
+mst color 7
+wait 30
+mst color 16
+mst color 13
+wait 30
+mst color 16
+wait 300
+play 4 80 off
+wait 300
+expect voices 0

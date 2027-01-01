@@ -87,6 +87,7 @@ static void reset(void)
 
 static void run(uint32_t n)
 {
+    seq_advance(&S, 0, &sink);        /* (as engine_render: what was set since is looked at here) */
     while (n) {
         uint32_t k = seq_until_event(&S, n);
         now += k;
@@ -1396,6 +1397,184 @@ static void t_brain(void)
     seq_set_scene(&S, 1);
     run(17 * L16);
     CHECK(on_n(1)->a == 67);
+    printf("ok %s\n", cur);
+}
+
+/* HEAR (the conductor's KNOB 3): its steps' chords on that track as written, through its player, where the track's own
+ * follow; live recording on the conductor's steps alone */
+static int heard(int trk, int from, int a, int b, int c)   /* the three notes on from event from on, in any order */
+{
+    int got = 0;
+    for (int i = 0; i < 3; i++) {
+        const ev_t *e = nth(E_ON, trk, from + i);
+        got |= e ? (e->a == a) | (e->a == b) << 1 | (e->a == c) << 2 : 0;
+    }
+    return got == 7;
+}
+static int steps_with_notes(int trk)
+{
+    int n = 0;
+    for (int i = 0; i < 16; i++)
+        n += pat_stw(&P, &P.pat[trk][0], i)->note[0] != 0;
+    return n;
+}
+static void cond_chord(int step, int a, int b, int c)
+{
+    step_t *q = pat_stw(&P, &P.pat[AUX_BRAIN][0], step);
+    q->note[0] = (uint8_t)a, q->note[1] = (uint8_t)b, q->note[2] = (uint8_t)c, q->vel = 100;
+}
+static void cond_keys(int a, int b, int c, int on)
+{
+    seq_brain_key(&S, a, on), seq_brain_key(&S, b, on), seq_brain_key(&S, c, on);
+}
+static void t_hear(void)
+{                                      /* (the conductor's steps: a quarter note each) */
+    cur = "hear";
+    for (int set = 0; set < 2; set++) {
+        reset();
+        par[2][TP_BRAIN] = 1;             /* (T3 follows: its own notes move, the chords do not) */
+        par[AUX_BRAIN][TP_E4] = set ? 3 : 0;
+        cond_chord(0, 60, 64, 67), cond_chord(1, 69, 72, 76);
+        note(2, 6, 60, 100);
+        start();
+        run(8 * L16);
+        CHECK(count(E_ON, 2) == (set ? 7 : 1) && count(E_OFF, 2) == count(E_ON, 2));
+        if (set) {
+            CHECK(heard(2, 0, 60, 64, 67) && heard(2, 3, 69, 72, 76));
+            CHECK(near(nth(E_ON, 2, 3)->t, 4 * L16, 2));
+            CHECK(nth(E_ON, 2, 6)->a % 12 == 9);      /* (T3's own C under the A minor: an A) */
+        }
+        stop();
+    }
+    /* quiet: T3 muted, a kit there, the chords from another track */
+    for (int k = 0; k < 3; k++) {
+        const int eng = par[2][TP_ENGINE];
+        nev = 0;
+        if (k == 0) P.scene[0].used = 1, P.scene[0].mute = 4, seq_set_scene(&S, 0);
+        if (k == 1) par[2][TP_ENGINE] = EG_DRUMLINE;
+        if (k == 2) par[AUX_BRAIN][TP_E1] = 1;
+        note(2, 6, 0, 0);
+        start();
+        run(8 * L16);
+        CHECK(!count(E_ON, 2) && !count(E_DRUM, 2));
+        stop();
+        P.scene[0].mute = 0, seq_set_scene(&S, 0), par[2][TP_ENGINE] = (uint8_t)eng, par[AUX_BRAIN][TP_E1] = 0;
+    }
+    /* T3's players take the chord: the strum all of it, the arp a note at a time */
+    for (int pl = 0; pl < 2; pl++) {
+        nev = 0;
+        par[2][TP_PLAYER] = pl ? PL_ARP : PL_STRUM;
+        start();
+        run(4 * L16 - 10);
+        CHECK(count(E_ON, 2) >= (pl ? 1 : 3));
+        for (int i = 0; i < count(E_ON, 2); i++)
+            CHECK(nth(E_ON, 2, i)->a % 12 == 0 || nth(E_ON, 2, i)->a % 12 == 4 || nth(E_ON, 2, i)->a % 12 == 7);
+        stop();
+        run(L16);
+        CHECK(count(E_OFF, 2) == count(E_ON, 2));
+    }
+    /* a live take: a chord in the middle; one just ahead of its step is not sounded twice */
+    for (int early = 0; early < 2; early++) {
+        reset();
+        par[2][TP_BRAIN] = 1, par[AUX_BRAIN][TP_E4] = 3;
+        S.rec_target = AUX_BRAIN;
+        S.rec = 1;
+        start();
+        run(early ? 4 * L16 - L16 / 4 : 4 * L16 + 100);
+        nev = 0;
+        cond_keys(69, 72, 76, 1);
+        run(2 * L16);
+        cond_keys(69, 72, 76, 0);
+        run(L16);
+        CHECK(count(E_ON, 2) == 3 && count(E_OFF, 2) == 3 && heard(2, 0, 69, 72, 76));
+        CHECK(steps_with_notes(AUX_BRAIN) == 1 && steps_with_notes(2) == 0);
+        const step_t *q = pat_stw(&P, &P.pat[AUX_BRAIN][0], 1);
+        CHECK(q->note[0] == 69 && q->note[1] == 72 && q->note[2] == 76 && q->len == 2);
+        S.rec = 0;
+        nev = 0;
+        run(64 * L16);
+        CHECK(count(E_ON, 2) == 3 && heard(2, 0, 69, 72, 76));
+        stop();
+    }
+    /* the first key starts the take: step 1's old chord goes, the new one sounds once */
+    reset();
+    par[AUX_BRAIN][TP_E4] = 3;
+    cond_chord(0, 60, 64, 67);
+    S.rec_target = AUX_BRAIN;
+    seq_rec(&S, 2);
+    start();
+    run(L16);
+    nev = 0;
+    cond_keys(67, 71, 74, 1);
+    run(2 * L16);
+    cond_keys(67, 71, 74, 0);
+    run(L16);
+    const step_t *q = pat_stw(&P, &P.pat[AUX_BRAIN][0], 0);
+    CHECK(q->note[0] == 67 && q->note[1] == 71 && q->note[2] == 74 && !q->note[3] && q->len == 2);
+    CHECK(count(E_ON, 2) == 3 && count(E_OFF, 2) == 3 && steps_with_notes(2) == 0);
+    stop();
+    /* in the count-in's last half step, and let go before the downbeat: on step 1, sounding once, its length kept */
+    reset();
+    par[AUX_BRAIN][TP_E4] = 3;
+    cond_chord(0, 60, 64, 67);
+    S.rec_target = AUX_BRAIN;
+    S.rec = 1;
+    S.count_in = 1;
+    start();
+    run_to(16 * L16 - L16 * 4 / 10);
+    cond_keys(67, 71, 74, 1);
+    run(L16 * 2 / 10);
+    cond_keys(67, 71, 74, 0);
+    run_to(18 * L16);
+    CHECK(q->note[0] == 67 && q->note[1] == 71 && q->note[2] == 74 && !q->note[3] && q->len);
+    CHECK(count(E_ON, 2) == 3 && count(E_OFF, 2) == 3 && steps_with_notes(2) == 0);
+    stop();
+    printf("ok %s\n", cur);
+}
+
+/* a chord that starts a take (REC, then a key): all of it on step 1, its keys landing together or not, added or replacing */
+static void t_rec_chord(void)
+{
+    cur = "rec-chord";
+    for (int k = 0; k < 4; k++) {
+        static const int C[3] = {67, 71, 74};
+        reset();
+        note(2, 0, 40, 100);
+        S.rec_replace = k & 1;
+        S.rec_target = 2;
+        seq_rec(&S, 2);
+        start();
+        run(L16);
+        for (int i = 0; i < 3; i++) {
+            seq_key(&S, 2, C[i], 1, 99);
+            if (k & 2)
+                run(300);
+        }
+        run(2 * L16);
+        const step_t *q = st(2, 0);
+        const int at = k & 1 ? 0 : 1;
+        CHECK(q->note[at] == 67 && q->note[at + 1] == 71 && q->note[at + 2] == 74 && q->note[0] == (at ? 40 : 67) && (at || !q->note[3]));
+        CHECK(count(E_ON, 2) == (at ? 4 : 3));
+        stop();
+    }
+    /* a chord across the beat: a key just ahead of step 5, two just after it; the old note there goes, in replace */
+    for (int k = 0; k < 2; k++) {
+        const int trk = k ? AUX_BRAIN : 2, at = k ? 1 : 4;
+        reset();
+        pat_stw(&P, &P.pat[trk][0], at)->note[0] = 40, pat_stw(&P, &P.pat[trk][0], at)->vel = 100;
+        S.rec_replace = !k;
+        S.rec_target = trk;
+        S.rec = 1;
+        start();
+        run(4 * L16 - 300);
+        if (k) seq_brain_key(&S, 67, 1); else seq_key(&S, trk, 67, 1, 99);
+        run(600);
+        if (k) seq_brain_key(&S, 71, 1), seq_brain_key(&S, 74, 1); else seq_key(&S, trk, 71, 1, 99), seq_key(&S, trk, 74, 1, 99);
+        run(L16);
+        const step_t *q = pat_stw(&P, &P.pat[trk][0], at);
+        CHECK(q->note[0] == 67 && q->note[1] == 71 && q->note[2] == 74 && !q->note[3]);
+        stop();
+    }
     printf("ok %s\n", cur);
 }
 
@@ -5841,6 +6020,75 @@ static void t_drift(void)
     printf("ok %s\n", cur);
 }
 
+/* DRIFT with LOOM-8's players (Ghost, Fill, Echo, Harmony): what a player adds goes with the drifted step, and neither spoils the other */
+static void kpl(int trk, int sound, int type, int amount, int level, int where, int every, int len, int density)
+{
+    int k = lane_alloc(P.lane, trk, (int)KP_PAT, LANE_KPL, 0);
+    const kp_t p = {(uint8_t)type, (uint8_t)amount, (uint8_t)level, (uint8_t)where, (uint8_t)every, (uint8_t)len, (uint8_t)density};
+    for (int f = 0; f < KP_N; f++)
+        P.lane[k].val[KP_AT(sound) + f] = kp_byte(&p, f);
+}
+static void t_drift_players(void)
+{
+    cur = "drift with the players";
+    /* a kit: no drum twice at a time, kick and snare as written, and a fill as loud as without drift */
+    for (int ty = KP_GHOST; ty <= KP_FILL; ty++) {
+        int quiet = 0, drifted = 0;
+        for (int k = 0; k < 100; k++) {
+            int snare = 0, kick = 0, fill = 0;
+            reset();
+            par[0][TP_ENGINE] = EG_DRUMLINE;
+            for (int i = 0; i < 16; i++) {
+                if (i % 4 == 0)
+                    note(0, i, 1, 110);
+                if (i == 4)
+                    note(0, i, 2, 110);
+                if (i % 2 == 0)
+                    note(0, i, 3, 110);
+            }
+            kpl(0, 1, ty, 20, 5, GW_ALL, KF_1, 0, 20);      /* (a fill: the bar's last beat, every sixteenth) */
+            S.drift[0] = 100;
+            S.drift_seed[0] = (uint32_t)k * 65537u;
+            start();
+            run(16 * 5512 - 200);
+            for (int i = 0; i < nev; i++) {
+                if (ev[i].kind != E_DRUM)
+                    continue;
+                for (int j = 0; j < i; j++)
+                    CHECK(ev[j].kind != E_DRUM || ev[j].t != ev[i].t || ev[j].a != ev[i].a);
+                kick += ev[i].a == 0 && ev[i].b == 110;
+                snare += ev[i].a == 1 && near(ev[i].t, 4 * L16, 8) && ev[i].b == 110;
+                drifted += ev[i].a == 1 && ev[i].b >= 24 && ev[i].b < 40 && ty == KP_FILL;
+                if (ty == KP_FILL && ev[i].a == 1 && near(ev[i].t, 14 * L16, 40))
+                    fill = ev[i].b;
+            }
+            CHECK(kick == 4 && snare == 1);
+            quiet += ty == KP_FILL && fill < 70;
+        }
+        if (ty == KP_FILL)
+            printf("   fill at step 15 softer than it should be: %d of 100 (drift's ghost snares: %d)\n", quiet, drifted);
+        CHECK(!quiet);
+    }
+    /* Harmony and Echo: what they add to a drifted note is in the key too, and the pattern stays as written */
+    for (int pl = PL_ECHO; pl <= PL_HARM; pl++)
+        for (int k = 0; k < 100; k++) {
+            static patterns_t was;
+            drift_tune();
+            was = P;
+            par[0][TP_PLAYER] = (uint8_t)pl;
+            par[0][TP_P1] = pl == PL_HARM ? 2 : 0;
+            S.drift[0] = 100;
+            S.drift_seed[0] = (uint32_t)k * 7919u;
+            start();
+            run(32 * 5512 - 200);
+            CHECK(count(E_ON, 0) >= 32);
+            for (int i = 0; i < nev; i++)
+                CHECK(ev[i].kind != E_ON || in_major(ev[i].a));
+            CHECK(!memcmp(&was, &P, sizeof P));
+        }
+    printf("ok %s\n", cur);
+}
+
 int main(void)
 {
     t_note_zero();
@@ -5878,6 +6126,8 @@ int main(void)
     t_chord();
     t_pulse();
     t_pulse_kit();
+    t_hear();
+    t_rec_chord();
     t_follow();
     t_harmony();
     t_hold();
@@ -5948,6 +6198,7 @@ int main(void)
     t_count_in();
     t_aux_tracks();
     t_drift();
+    t_drift_players();
     printf("all sequencer tests passed\n");
     return 0;
 }

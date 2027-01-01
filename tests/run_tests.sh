@@ -40,6 +40,7 @@ run sample-bank sh -c "'$PY' tools/loom_samples.py build build/gen/user_bank.bin
 run bank-tool "$PY" tests/host/bank_test.py
 # every loop over the lanes looked at with a track's slice points in one (pattern.h LANE_CUTS)
 run lane-loops "$PY" tests/host/lane_loops_test.py
+run loops "$PY" tests/host/loops_test.py
 # a bank with slice points of its own (tests/scenarios/customslice.xy): "cut" (five uneven slices) and "plain" (none)
 run cuts-bank "$PY" -c "import sys, math; sys.path.insert(0, 'tools'); import sampleio as s
 x = [int(12000 * math.sin(i * (0.05 + 0.02 * (i // 2048)))) for i in range(16384)]
@@ -102,6 +103,7 @@ else
 fi
 run host-build sh build.sh --host
 run pan "$PY" tests/host/pan_test.py $B/host/loom_host $OUT/pan    # (both ends of a track's pan: #170)
+run manual "$PY" tools/make_manual.py docs/MANUAL.md $OUT/manual.html    # (the site's page: every link has its heading)
 run core2-handoff "$PY" tests/host/c2_test.py $B/host/loom_host
 run lookahead sh tests/host/lookahead_test.sh    # (needs the simulator just built)
 run chordhead-speak sh tests/host/chordhead_speak.sh
@@ -141,6 +143,8 @@ fi
 run usb-channels "$PY" tests/usbtracks_check.py "$B/scenarios/usbtracks"
 # the slice engine's picture with a sample's own slice points (customslice.xy's screenshots): the cuts on the stored points
 run custom-slice-picture "$PY" tests/customslice_check.py "$B/scenarios/customslice"
+# pages drawn again when what they show changes (redraw.xy's screenshots): each the same as drawn afresh
+run redraw-pictures "$PY" tests/redraw_check.py "$B/scenarios/redraw"
 # the Slices page: the slice a key selects is the one heard, held keys always end; its picture, and Engine's, as the
 # stored points say
 run slices-keys "$PY" tests/slices_keys.py $B/host/loom_host "$B/scenarios/slices_keys"

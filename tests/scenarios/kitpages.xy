@@ -26,17 +26,10 @@ tapkey b3
 release SEQ
 wait 20
 expect drumhits 2
-# (ARP: a kit has no players, so its Weave page, where a black key is a track to weave in: no sound)
+# (ARP: its drums' players, as EDIT; then its Weave page, where a black key is a track to weave in: no sound)
 tap ARP
 wait 30
-expect page Weave
-tapkey b1
-wait 20
-expect drumhits 2
-tapkey b1
-wait 20
-tap FX
-wait 30
+expect page Players
 tapkey b1
 wait 20
 expect drumhits 3
@@ -45,3 +38,21 @@ tapkey b3
 release SEQ
 wait 20
 expect drumhits 3
+turn SELECT 1
+wait 30
+expect page Weave
+tapkey b1
+wait 20
+expect drumhits 3
+tapkey b1
+wait 20
+tap FX
+wait 30
+tapkey b1
+wait 20
+expect drumhits 4
+press SEQ
+tapkey b3
+release SEQ
+wait 20
+expect drumhits 4

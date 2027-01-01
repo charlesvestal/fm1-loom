@@ -40,6 +40,7 @@ import re
 import sys
 from pathlib import Path
 
+import loops
 import ram_far
 
 SRC = Path(__file__).resolve().parents[1]
@@ -57,7 +58,11 @@ COLD = {
     "dsp/drumline.c": ["start", "control", "knob", "drumline_filter", "drumline_hit", "reso_set", "drumline_init",
                        # (2026-11-26: the x models' and sophie's set-up at a hit, a choke: once a hit)
                        "x_start", "sophie_start", "drumline_choke",
-                       "drumline_release", "drumline_cs"],
+                       "drumline_release", "drumline_cs",
+                       # (what only a hit's start, a moving pan or a voice's end runs)
+                       "mix_wait", "mix_attack", "mix_ramp", "voice_end",
+                       # (the x models around their passes, 32 samples at a time)
+                       "x_drum", "x_hat", "x_rise", "x_rim", "x_bursts", "x_end"],
     "dsp/fx.c": ["fx_derive", "eq_coefs", "fx_filter", "master_set", "master_init", "comp_coefs",
                  "fx_set", "fx_init", "fx_delay_halves", "slot_set", "master_room", "biq_shelf",
                  "fx_clear", "master_clear", "coef_ms", "master_pump_ms", "fx_pick_slot",
@@ -90,7 +95,9 @@ COLD = {
                     # character's coefficients, the buses' and inserts' per block)
                     "eng_prep", "wt_prep", "rayon_prep", "organ_prep", "knit_prep", "tl_prep", "lc_prep", "tt_prep",
                     "smp_prep", "slc_prep", "cn_prep", "vo_prep", "eng_init", "knit_init",
-                    "bus_prepare", "ins_alloc", "synth_slots_mark", "synth_slot_wait",
+                    "bus_prepare", "ins_alloc", "ins_take", "slot_grows", "slots_clear", "synth_slots_mark", "synth_slot_wait",
+                    # (a sample's and a slice's calls near an end, a loop, a switch: smp_on does the others)
+                    "smp_rest", "slc_rest", "smp_over", "smp_fade", "organ_glide",   # (and bellows' bars on their way)
                     # (the pages' pictures, the presets' loading; tp_info: a knob's range, from synth_prepare a track's
                     # LFO's destination once a block)
                     "wt_value", "tartan_voices", "tp_info", "preset_sound", "preset_first", "preset_eng",
@@ -107,6 +114,10 @@ COLD = {
                     "voice_steal", "voice_start", "dknob_of", "synth_bus_reset", "slc_find",
                     # (voice_chunk rare/change-only helpers: pitch/prep refresh on moved!=0, env exp on knob move)
                     "voice_pitch", "env_seconds", "env_coef",
+                    # (2026-12-31: a voice's paths beside its whole chunks: a chunk cut short, a steal, gains that move,
+                    # silence, the filters' coefficients and character's when they move, a stretch's pages)
+                    "voice_pieces", "out_voice", "out_part", "v_quiet", "ramp_on", "flt_coefs", "flt_channel",
+                    "char_make", "analog_draw", "voice_pages",
                     # (UI/control-plane queries never called in the per-block audio render path)
                     "lfo_target_at", "lparam_mod", "lfo_ext", "lparam_midi",
                     "synth_voices_used", "synth_choke_all", "synth_slot_nb",
@@ -122,7 +133,9 @@ COLD = {
                   "slot_moving", "efx_slot_run", "rb_gate",
                   # (and the memory's and the lines' bookkeeping, a block's or a change's at most)
                   "rv_reset", "efx_rumble_secs", "efx_meets", "efx_send_reset", "efx_delay_width", "efx_mark", "efx_need",
-                  "spu_top", "spu_derive", "efx_send_awake", "efx_big_awake", "efx_fit"],
+                  "spu_top", "spu_derive", "efx_send_awake", "efx_big_awake", "efx_fit",
+                  # (lush's: with nothing sent, a size reached; the console's: a place at the ring's end)
+                  "lu_quiet", "lu_lens", "spu_wrap"],
     "seq/pattern.c": ["pattern_init", "patterns_init", "lane_alloc", "lane_clear", "lane_count", "lane_pool_set",
                       "lane_pool_free", "step_clear_locks", "pattern_clear_locks", "step_set_notes",
                       "step_toggle_note", "kit_set", "kit_toggle", "kit_add", "pattern_woven", "weave_step",
@@ -148,8 +161,8 @@ COLD = {
                   "fire_step", "six_tick", "fire_sub", "step_arp_end", "stop_now", "ext_ticks",
                   # (and seq_advance's bookkeeping once a block, most of it a look and out: the keys' queue, the
                   # throws, the players' and FOLLOW's settings, a track's grid, its bend, the locks' ramps)
-                  "keys_play", "punch_update", "players_follow_par", "brain_follow_par", "resync", "bend_tick",
-                  "locks_tick",
+                  "keys_play", "punch_look", "players_follow_par", "brain_follow_par", "resync", "bends_tick",
+                  "locks_tick", "ramp_send", "mod_change",
                   # (2026-11-26: the MOD track's, a sixteenth's at most: its steps, a scene's lanes, a knob let go)
                   "mod_tick", "mod_step", "mod_read", "mod_let_go", "mod_hands", "mod_now", "mod_under", "mod_active",
                   "seq_mod_hand",
@@ -162,7 +175,7 @@ COLD = {
                   "arp_again", "seq_ext_from", "rec_step1", "rec_go", "origins_zero", "kit_rt_clear", "fire_aux", "midi_flush",
                   "chord_snap", "skip_add", "seq_step_add_notes", "seq_step_rec",
                   # (and what runs a few times a block, never a sample)
-                  "seq_until_event", "seq_punch_mask", "seq_advance",
+                  "seq_until_event", "seq_punch_look", "seq_advance", "count", "fire_due", "settings_same", "take_asked",
                   # (2026-12-13: a drum's own length: a step's)
                   "drum_at", "grid_go", "lock_step",
                   "fire_fills", "weave_tick", "riser_plan", "pedal_set", "cond_plays",
@@ -205,7 +218,18 @@ NOINLINE = """
 OPTSIZE = {
     "dsp/synth.c": ["voice_chunk"],
     "dsp/efx.c": ["spu_tick_m"],
+    # (loops as fast or faster so: what holds a sine is not, its call stays out of line)
+    "dsp/drumline.c": ["v_kick", "v_hat", "v_clap", "v_tom", "noise_band", "dynf_bus", "dynf_cuts", "dynf_lo", "dynf_hi",
+                       "x_noise", "x_lp", "x_add", "x_metal"],
 }
+# Functions built for size that a block of sound runs often all the same (they prepare a block, or read what is held): the
+# outliner's shared runs are not for them, as a jump to a run and back costs more than its bytes save. These ran in a tenth
+# of the demo songs' blocks or more. On an FM-1 (2027-01-01) all of 12 songs were faster with them, by 0.15 points of a
+# block on average, for some 200 bytes. (A build without the SD card lacks some of them.)
+NO_OUTLINE = set("""
+    cn_prep cs_rings efx_nums flt_coefs lane_shape lc_prep lock_put ramp_send rayon_prep seq_keys_live tl_prep vo_prep
+    voice_pages voice_pieces wt_prep
+""".split())
 NOINLINE_FM = re.compile(
     r'(call [^\n@(]*@"?fm_(?:exp2f|expf|cosf|sinf|sin_turns)\.(?:o2|cold)"?\([^\n]*\))(?: #(\d+))?'
 )
@@ -214,7 +238,8 @@ NOINLINE_FM = re.compile(
 # the master's per-sample code (in RAM since 2026-10-18; the effects joined it then and left it 2026-10-23: they run on the
 # second core at the block's start, beside the first core's sequencer, where its time hides; their 14 KB went to the
 # kit's voices below, the first core's)
-RAM_DSP = ["master_process", "master_clip", "master_line"]
+RAM_DSP = ["master_process", "master_line", "master_sum", "master_gain", "master_comp", "biq_block", "master_knee",
+           "line_still", "line_gains"]
 RAM_INLINE = ["fx_states", "zero16"]
 # (a synth note's start was here too, 4.3 KB, until 2026-12-27. voice_chunk, which every voice runs each block, has that
 # room now, tools/ram_far.py: on an FM-1 1.7 to 2.3 points less load in the three densest songs)
@@ -284,8 +309,11 @@ def reachable(funcs, glob):
 
 
 # what only COLD functions call but runs once a sample, kept -O2 (cold_helpers would take it along): a moving slot's
-# ramp, the tape's wow
-HOT = {"char_ramp", "wow_run"}
+# ramp, the tape's wow; the sequencer's looks whether there is anything to do, inlined where they are asked; and what only
+# OPTSIZE ones call and is slower so, a sine or a tanh a sample: a kick's body, the kit's drive
+HOT = {"char_ramp", "wow_run", "punch_update", "asked", "less_q8", "mod_update",
+       "kick_body", "dynf_gain", "x_wave", "x_fm", "x_noise", "x_lp", "x_add",
+       "x_metal", "x_post", "x_gain", "x_shape_env", "x_squares", "x_over"}
 
 
 def cold_helpers(funcs, glob, cold):
@@ -404,11 +432,28 @@ def ram_place(ir, names, inl, groups, made, kept=None, extra_maps=()):
     return ir
 
 
+def no_outline(ir):
+    """NO_OUTLINE's definitions get attribute groups of their own: the old ones plus nooutline"""
+    groups = dict(re.findall(r"^attributes #(\d+) = \{ (.*) \}$", ir, re.M))
+    new, nxt = {}, max(map(int, groups), default=-1) + 1
+
+    def mark(m):
+        if IR_DEF.match(m[0]).group(1).split(".")[0] not in NO_OUTLINE or "nooutline" in groups[m[2]].split():
+            return m[0]
+        return m[1] + str(new.setdefault(m[2], nxt + len(new))) + m[3]
+    ir = re.sub(r"^(define [^\n]* #)(\d+)( [^\n]*\{)$", mark, ir, flags=re.M)
+    return ir + "".join(f"\nattributes #{n} = {{ nooutline {groups[g]} }}\n" for g, n in new.items())
+
+
 def main(src, dst, unit=None):
     ir = Path(src).read_text()
     if os.environ.get("XY_SIZE") == "0":
         Path(dst).write_text(ir)
         return 0
+    if unit and os.environ.get("LOOPS") != "0":
+        ir, n = loops.to_zero(ir)
+        if n:
+            print(f"loops: {unit}: {n} count down to 0")
     funcs, glob = ir_bodies(ir)
     if unit:
         names, hot = set(COLD[unit]), set()
@@ -517,6 +562,7 @@ def main(src, dst, unit=None):
     for g, new in call_noinl.items():
         a = groups[g] if g in groups else 'nounwind "no-builtins"'
         ir += f"\nattributes #{new} = {{ noinline {a} }}\n"
+    ir = no_outline(ir)
     ir = ram_far.place(ir, unit)       # (the functions run from RAM, and the calls to and from them)
     Path(dst).write_text(ir)
     if unit:

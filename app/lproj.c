@@ -89,9 +89,82 @@ static void lp_forget(int slot)                       /* what project.c knew of 
         stored_known[OBJ_SLOT(slot, k)] = 0;
     slot_known = 0;
 }
+/* the open project's files written from outside (the iOS app replacing a project over USB, files.c): told by their
+ * lengths and CRCs, against those of its files as last written or read here. They are taken (lp_take) when a restore is
+ * confirmed, which the app asks for next, and when another project opens; a save here after them writes over them */
+static uint8_t lp_due;                                /* slot + 1 saved and not yet copied; 0 none */
+static uint32_t lp_sig, lp_seen;                      /* the files' mark; plat_card_files_changed() then */
+static uint32_t lp_mark(int slot)
+{
+    uint32_t m = 0;
+    for (int k = 0; k < PROJ_NOBJ; k++) {
+        char p[LP_NAME];
+        FIL f;
+        uint8_t c[4] = {0};
+        UINT got;
+        uint32_t len = 0;
+        lp_name(p, slot, k, 0);
+        if (f_open(&f, p, FA_READ) == FR_OK) {
+            len = (uint32_t)f_size(&f);
+            f_read(&f, c, 4, &got);
+            f_close(&f);
+        }
+        m = (m ^ get32(c) ^ len) * 16777619u + 1u;
+    }
+    return m;
+}
+static void lp_note(int slot)
+{
+    lp_sig = lp_mark(slot);
+    lp_seen = plat_card_files_changed();
+}
+static int lp_foreign(int slot)
+{
+    const uint32_t c = plat_card_files_changed();
+    if (c == lp_seen)
+        return 0;
+    if (lp_mark(slot) != lp_sig)
+        return 1;
+    lp_seen = c;
+    return 0;
+}
+static int lp_whole(int slot)                         /* its files a project this build loads, none damaged */
+{
+    for (int k = 0; k < PROJ_NOBJ; k++) {
+        char p[LP_NAME];
+        FILINFO fi;
+        const int n = lp_file_load(slot, k, io_buf, PLAT_STORE_MAX, 0);
+        lp_name(p, slot, k, 0);
+        if (n < 0 && (!k || f_stat(p, &fi) != FR_NO_FILE))
+            return 0;
+        if (!k && (n < (int)TAG_AT + 1 || get32(io_buf) != PROJ_MAGIC || !FORMAT_OK(get32(io_buf + 4))))
+            return 0;
+    }
+    return 1;
+}
+/* the slot's flash copies erased, the settings last: till then the slot is the flash's */
+static int lp_drop(int slot)
+{
+    lp_forget(slot);
+    for (int k = PROJ_NOBJ - 1; k >= 0; k--)
+        if (loom_store_save(OBJ_SLOT(slot, k), io_buf, 0))
+            return -1;
+    return 0;
+}
+/* files from outside for the open slot, whole: the flash's copy goes, and project_load reads them */
+static void lp_take(int slot)
+{
+    if (!lp_card || slot >= NPROJ || !lp_in_flash(slot) || !lp_foreign(slot) || !lp_whole(slot))
+        return;
+    if (lp_due == slot + 1)
+        lp_due = 0;
+    lp_drop(slot);
+}
 /* the slot from the flash to the card: every object's file written and read back, then its flash copies erased */
 static int lp_out(int slot)
 {
+    if (slot == proj_slot && lp_due != slot + 1 && lp_foreign(slot) && lp_whole(slot))
+        return lp_drop(slot);                         /* (files from outside there: they stay) */
     for (int k = 0; k < PROJ_NOBJ; k++) {
         int n = plat_store_load(OBJ_SLOT(slot, k), io_buf, PLAT_STORE_MAX);
         if (n < 0)
@@ -102,16 +175,11 @@ static int lp_out(int slot)
         if (n && (lp_file_load(slot, k, io_buf, PLAT_STORE_MAX, 0) != n || crc32_of(io_buf, (uint32_t)n) != c))
             return -1;
     }
-    lp_forget(slot);
-    for (int k = PROJ_NOBJ - 1; k >= 0; k--)          /* (the settings last: till then the slot is the flash's) */
-        if (loom_store_save(OBJ_SLOT(slot, k), io_buf, 0))
-            return -1;
-    return 0;
+    return lp_drop(slot);
 }
 /* the open project copied to the card too, after each save (2026-12-15: it lived in the flash alone, so an install of
  * the standard build and back, which erases the other build's data, lost it; the card kept an older copy). Not while a
  * card sample streams or the song plays (lproj_tick): the card's bus is theirs. The copy is checked as lp_out's */
-static uint8_t lp_due;                                /* slot + 1 saved and not yet copied; 0 none */
 static int lp_copy(int slot)
 {
     for (int k = 0; k < PROJ_NOBJ; k++) {
@@ -124,15 +192,24 @@ static int lp_copy(int slot)
         if (n && (lp_file_load(slot, k, io_buf, PLAT_STORE_MAX, 0) != n || crc32_of(io_buf, (uint32_t)n) != c))
             return -1;
     }
+    lp_note(slot);
     return 0;
 }
 static void lproj_saved(int slot) { lp_due = (uint8_t)(slot + 1); }
 void lproj_flush(void) { lproj_tick(0); }         /* the copy due, now (a restore erases the flash's projects) */
 void lproj_tick(int busy)                             /* the main loop: a copy due, now, unless the card is busy */
 {
+    static uint32_t seen, at;
     const int s = lp_due - 1;
+    const uint32_t c = plat_card_files_changed();
+    if (c != seen) {
+        seen = c;
+        at = plat_ms();
+    }
     if (!lp_due || busy || !lp_card)
         return;
+    if (s < NPROJ && plat_ms() - at < 10000u && lp_foreign(s))
+        return;                                       /* (files for it just came from outside: their question is next) */
     if (s < NPROJ && lp_in_flash(s) && lp_copy(s))
         return;                                       /* (tried again on the next pass) */
     lp_due = 0;
@@ -149,6 +226,7 @@ static int lp_in(int slot)
         if (loom_store_save(OBJ_SLOT(slot, sk), io_buf, (uint32_t)n))
             return -1;
     }
+    lp_note(slot);
     return 0;
 }
 /* every slot in the flash but keep to the card (the card in); 0: keep alone is there */
@@ -236,6 +314,29 @@ void lproj_gone(void)
     lp_card = 0;
     slot_known = 0;
 }
+/* whose folder this is, for somebody looking at the card on a computer: written when it is missing or its length is not
+ * this one's (an update's new words) */
+static void lp_ident(void)
+{
+    static const char t[] =
+        "LOOM-8 SD\r\n"
+        "A groovebox for the M-VAVE FM-1\r\n\r\n"
+        "LOOM-8 SD made this folder and keeps your projects in it.\r\n"
+        "Please don't rename or delete it. To back up your work, copy the\r\n"
+        "FM1 and samples folders to your computer.\r\n\r\n"
+        "Website: https://charlesvestal.github.io/fm1-loom/\r\n"
+        "Manual:  https://charlesvestal.github.io/fm1-loom/manual/\r\n"
+        "GitHub:  https://github.com/charlesvestal/fm1-loom\r\n";
+    FILINFO fi;
+    FIL f;
+    UINT put;
+    if (f_stat(CS_DIR "/IDENT.TXT", &fi) == FR_OK && fi.fsize == sizeof t - 1u)
+        return;
+    if (f_open(&f, CS_DIR "/IDENT.TXT", FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
+        return;
+    f_write(&f, t, sizeof t - 1u, &put);
+    f_close(&f);
+}
 /* the card read (app_ui_init): a restore's staged projects settled, then any project the flash holds but the open one
  * moved to the card */
 int lproj_mount(void)
@@ -244,10 +345,13 @@ int lproj_mount(void)
     lp_card = 1;
     cs_mkdirs();                                      /* (/FM1, CS_DIR: fm1-base's cards) */
     f_mkdir(LP_DIR);
+    lp_ident();
     for (int s = 0; s < NPROJ; s++)
         any |= lp_in_flash(s);
     lp_staged(!any);                                  /* (a committed restore erased the flash's: its projects current) */
     lp_settle(proj_slot);
+    if (proj_slot < NPROJ)
+        lp_note(proj_slot);
     slot_known = 0;
     for (int s = 0; s < NPROJ && !any; s++)           /* none in the flash, one on the card: app.c opens the newest */
         any = lp_file_load(s, 0, io_buf, 4, 0) == 4 ? 2 : 0;

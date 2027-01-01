@@ -1,0 +1,43 @@
+# the conductor's white keys play its chord on every page of its rack, heard on HEAR's track; on Routing and Follow black keys
+# 1-8 still choose tracks, and sound nothing
+wait 300
+spin ALGO 8
+expect trk 9
+tap EDIT
+knob 9 e4 3
+expect page Engine
+key w0 down
+wait 60
+expect held3 1
+key w0 up
+wait 300
+turn SELECT 1
+expect page Routing
+key w0 down
+key w2 down
+wait 60
+expect held3 2
+key w0 up
+key w2 up
+wait 300
+expect noteons 3
+tapkey b4
+wait 60
+expect noteons 3
+turn SELECT 1
+expect page Follow
+key w0 down
+wait 60
+expect held3 1
+key w0 up
+wait 300
+expect noteons 4
+tapkey b4
+expect par9.e1 5
+expect noteons 4
+tapkey b4
+expect par9.e1 0
+# a black key past the tracks: nothing
+tapkey b8
+expect par9.e1 0
+expect noteons 4

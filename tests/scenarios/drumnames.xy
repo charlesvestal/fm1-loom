@@ -1,0 +1,19 @@
+# every drum model's name on the Sound page, in both type sizes: none cut on its knob (the layout audit's CUT TO FIT)
+wait 300
+track 1
+tap EDIT
+turn SELECT 1
+expect page Sound
+expect par1.d1.model 0
+turn K1 29 120
+expect par1.d1.model 29
+large 1
+turn K1 -29 120
+expect par1.d1.model 0
+large 0
+param 1 d1.model 5
+wait 100
+shot tamb.png
+large 1
+wait 100
+shot tamb_large.png
