@@ -3850,6 +3850,54 @@ static void debug_knob(int k, int32_t e)         /* Debug: KNOB 1 the cores */
     plat_cpu2_set(!proj.one_core);
     mark_dirty();
 }
+/* the conductor's KEY or SCALE knob at rest: its scale heard once, up an octave from the key, on HEAR's track (SETTINGS >
+ * PLAYING's AUDITION says when, as for a sample). Another turn, a key, PLAY or leaving COND ends it */
+#define SCALE_REST_MS 200u                       /* the knob's rest before it */
+#define SCALE_NOTE_MS 170u                       /* a note */
+static struct { uint8_t on, trk, base, note; int8_t semi; uint32_t t; } scl;
+static void scale_stop(void)
+{
+    if (scl.note)
+        engine_scale_key(scl.trk, scl.note, 0);
+    scl.note = scl.on = 0;
+}
+static void scale_soon(void)
+{
+    const uint8_t *p = proj.trk[AUX_BRAIN].par;
+    const int link = p[TP_E4] % 9;
+    scale_stop();
+    if (!link || is_drum(link - 1))
+        return;
+    scl.on = 1;
+    scl.trk = (uint8_t)(link - 1);
+    scl.base = (uint8_t)(60 + p[TP_E2] % 12);
+    scl.semi = -1;
+    scl.t = plat_ms() + SCALE_REST_MS;
+}
+static void scale_tick(void)
+{
+    if (!scl.on)
+        return;
+    if (ui.keys || audition() <= playing() || sel_trk() != AUX_BRAIN) {
+        scale_stop();
+        return;
+    }
+    if ((int32_t)(plat_ms() - scl.t) < 0)
+        return;
+    if (scl.note)
+        engine_scale_key(scl.trk, scl.note, 0);
+    scl.note = 0;
+    do
+        scl.semi++;
+    while (scl.semi < 12 && !(BRAIN_SCALE[proj.trk[AUX_BRAIN].par[TP_E3] % NBS] >> scl.semi & 1u));
+    if (scl.semi > 12) {                         /* (the octave was the last) */
+        scl.on = 0;
+        return;
+    }
+    scl.note = (uint8_t)(scl.base + scl.semi);
+    engine_scale_key(scl.trk, scl.note, 1);
+    scl.t += SCALE_NOTE_MS;
+}
 static void aux_knob(int trk, int k, int32_t e)
 {
     const uint8_t *par = proj.trk[trk].par;
@@ -3860,7 +3908,10 @@ static void aux_knob(int trk, int k, int32_t e)
         hi = p == TP_E2 ? 11 : p == TP_E3 ? NBS - 1 : p == TP_BSNAP ? 1 : 8;   /* key, scale, snap; link and FOLLOW: off, T1-T8 */
     else if (trk == AUX_PUNCH || trk == AUX_WEAVE)
         hi = 1;
+    const int was = par[p];
     set_tp(trk, p, clampi(par[p] + e, 0, hi));
+    if (trk == AUX_BRAIN && (p == TP_E2 || p == TP_E3) && par[p] != was)
+        scale_soon();
 }
 /* ---------------------------------------------------------- the MOD track --- */
 static int mod_row_lane(void)                    /* the SEL list's row picked: which of the pattern's lanes */
@@ -8563,6 +8614,7 @@ void ui_frame(void)
     prep_tick();
 #endif
     hear_tick();
+    scale_tick();
     kit_tick();
     sl_tick();
     tk_predict();
