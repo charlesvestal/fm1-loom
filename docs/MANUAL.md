@@ -1526,7 +1526,7 @@ This works in both versions. Set USB PORT to host (in LOOM-8 SD, also set CARD t
 
 ### Back up the card
 
-The backup page saves projects 1 to 3, your presets and your kits. Projects 4 to 16 and your samples are only on the card, so copy its `FM1` and `samples` folders to your computer as well.
+The backup page saves projects 1 to 3, your presets and your kits. Projects 4 to 16 and your samples are only on the card, so copy its `FM1` and `samples` folders to your computer as well. LOOM-8's own folder is `FM1/FM-1_16`. The file `IDENT.TXT` in it says so.
 
 ## Cheat sheet
 

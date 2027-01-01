@@ -8,6 +8,8 @@ expect projat 1 0
 projnew
 bpm 101
 wait 20
+# whose folder it is, in words
+fget /FM1/FM-1_16/IDENT.TXT build/card/ident.txt
 projsave 1
 expect projat 1 1
 # saving into slot 2 moves project 1 to the card first

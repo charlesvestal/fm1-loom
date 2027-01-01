@@ -27,6 +27,8 @@ grep -c "  ok" build/card/lib.txt | sed "s/^/lib.xy: /; s/$/ checks ok/"
 app/build/host/loom-card_host tests/card/proj.xy build/card > build/card/proj.txt 2>&1 || { cat build/card/proj.txt; exit 1; }
 if grep -q FAIL build/card/proj.txt; then grep FAIL build/card/proj.txt; exit 1; fi
 grep -c "  ok" build/card/proj.txt | sed "s/^/proj.xy: /; s/$/ checks ok/"
+grep -q "^LOOM-8 SD" build/card/ident.txt && grep -q "github.com/charlesvestal/fm1-loom" build/card/ident.txt \
+    || { echo "FAIL the card's IDENT.TXT"; exit 1; }   # (proj.xy got it)
 "$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
 app/build/host/loom-card_host tests/card/projback.xy build/card > build/card/projback.txt 2>&1 || { cat build/card/projback.txt; exit 1; }
 if grep -q FAIL build/card/projback.txt; then grep FAIL build/card/projback.txt; exit 1; fi

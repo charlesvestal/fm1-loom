@@ -314,6 +314,29 @@ void lproj_gone(void)
     lp_card = 0;
     slot_known = 0;
 }
+/* whose folder this is, for somebody looking at the card on a computer: written when it is missing or its length is not
+ * this one's (an update's new words) */
+static void lp_ident(void)
+{
+    static const char t[] =
+        "LOOM-8 SD\r\n"
+        "A groovebox for the M-VAVE FM-1\r\n\r\n"
+        "LOOM-8 SD made this folder and keeps your projects in it.\r\n"
+        "Please don't rename or delete it. To back up your work, copy the\r\n"
+        "FM1 and samples folders to your computer.\r\n\r\n"
+        "Website: https://charlesvestal.github.io/fm1-loom/\r\n"
+        "Manual:  https://charlesvestal.github.io/fm1-loom/manual/\r\n"
+        "GitHub:  https://github.com/charlesvestal/fm1-loom\r\n";
+    FILINFO fi;
+    FIL f;
+    UINT put;
+    if (f_stat(CS_DIR "/IDENT.TXT", &fi) == FR_OK && fi.fsize == sizeof t - 1u)
+        return;
+    if (f_open(&f, CS_DIR "/IDENT.TXT", FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
+        return;
+    f_write(&f, t, sizeof t - 1u, &put);
+    f_close(&f);
+}
 /* the card read (app_ui_init): a restore's staged projects settled, then any project the flash holds but the open one
  * moved to the card */
 int lproj_mount(void)
@@ -322,6 +345,7 @@ int lproj_mount(void)
     lp_card = 1;
     cs_mkdirs();                                      /* (/FM1, CS_DIR: fm1-base's cards) */
     f_mkdir(LP_DIR);
+    lp_ident();
     for (int s = 0; s < NPROJ; s++)
         any |= lp_in_flash(s);
     lp_staged(!any);                                  /* (a committed restore erased the flash's: its projects current) */
