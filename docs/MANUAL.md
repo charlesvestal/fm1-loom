@@ -1597,8 +1597,8 @@ Turn **SELECT** to go from one page to the next, in this order.
 | | Sound | model, random, pan, volume |
 | | Sends | to FX 1, to FX 2 |
 | **EDIT**, COND | Engine | key, scale, hear, snap |
-| | Routing | black keys choose which tracks follow |
-| | Follow | the track the chords come from |
+| | Routing | black keys choose which tracks follow, white keys play chords |
+| | Follow | black keys choose the track the chords come from, white keys play chords |
 | **EDIT**, THROW | Throws | latch, drum filter, melodic filter, mix filter |
 | **ENV** | Amp Env | attack, decay, sustain, release |
 | | Filter | cutoff, resonance, envelope, key tracking |

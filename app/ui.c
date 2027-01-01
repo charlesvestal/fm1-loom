@@ -2904,18 +2904,16 @@ static void key_down(int k)
         keyboard_down(k);
         return;
     }
-    if (trk == AUX_BRAIN && p == P_PLAY) {       /* the brain's routing page: black keys toggle the followers */
-        if (b >= 0 && b < NTRK) {
-            ui.kmode[k] = KM_ROUTE;
+    if (trk == AUX_BRAIN && (p == P_PLAY || p == P_SUB) && b >= 0) {   /* Routing and Follow: black keys 1-8 choose tracks
+                                                  * (the white keys play the conductor's chords, as on its first page) */
+        if (b >= NTRK)
+            return;
+        ui.kmode[k] = KM_ROUTE;
+        if (p == P_PLAY) {                       /* Routing: those that follow */
             set_tp(b, TP_BRAIN, proj.trk[b].par[TP_BRAIN] ? 0 : 1);
             say_sb(nm_at(TRACK_NAME, b), proj.trk[b].par[TP_BRAIN] ? S_FOLLOWS_CONDUCTOR : S_NOT_FOLLOWING);
-        }
-        return;
-    }
-    if (trk == AUX_BRAIN && p == P_SUB) {        /* the Follow page: a black key picks the chords' track (again: off) */
-        if (b >= 0 && b < NTRK) {
+        } else {                                 /* Follow: the one the chords come from (again: off) */
             int src = proj.trk[AUX_BRAIN].par[TP_E1] % 9u == (unsigned)b + 1u ? 0 : b + 1;
-            ui.kmode[k] = KM_ROUTE;
             set_tp(AUX_BRAIN, TP_E1, src);
             say_bs(S_FOLLOW, src ? nm_at(TRACK_NAME, b) : T(off));
         }
