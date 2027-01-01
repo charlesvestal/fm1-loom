@@ -257,8 +257,8 @@ def block(md_text, tag="p", cls=""):
     return out + shots
 
 
-def slug(t):
-    return re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-")
+def slug(t):                          # (as GitHub's: an apostrophe goes, "A drum's player" is a-drums-player)
+    return re.sub(r"[^a-z0-9]+", "-", re.sub(r"['\u2019]|&#x27;|&#39;", "", t.lower())).strip("-")
 
 
 def render(md):
