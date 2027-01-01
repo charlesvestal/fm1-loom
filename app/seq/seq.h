@@ -260,6 +260,13 @@ typedef struct {                      /* sequencer state: scalars first so every
     volatile uint32_t in_lead;
     uint32_t pll_now, pll_phi, pll_last, pll_p, pll_six, pll_r, pll_sum;
     uint32_t rng, bar_six, bar_len, live_lead;
+    volatile uint32_t run_q8;         /* time run since the timers were counted down (seq.c count): theirs less this is now */
+    uint32_t ev_q8, off_q8;           /* the soonest event and note-off at that count, NEVER none (counted: still so) */
+    uint8_t arps, counted;            /* bit t: its arp's next note has a time */
+    uint8_t steady;                   /* nothing ran since the settings were last found as they were (seq_advance) */
+    uint8_t ramps;                    /* a lane may be ramping */
+    uint16_t bends;                   /* bit t: a bend was started on it (and may be over) */
+    uint32_t lanes_live[(NLANE + 31) / 32];   /* bit i: lrt[i] may hold a value or a ramp */
     /* small arrays */
     volatile uint8_t ppat[NSEQT];
     volatile uint8_t pcue[NSEQT];
@@ -298,6 +305,8 @@ typedef struct {                      /* sequencer state: scalars first so every
 void seq_init(seq_t *s, patterns_t *P, uint8_t (*par)[NTP_ALL]);
 int seq_one_voice(const seq_t *s, int t);      /* track t's sound is mono: no voice for a harmony */
 uint32_t seq_until_event(seq_t *s, uint32_t n);
+/* k samples on, playing through o what falls due. A render's first call is with k 0: the settings and patterns changed
+ * since the last are looked at then */
 void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o);
 /* the look-ahead: the keys (and what they make due now: a player's first note) played at once through o, while the
  * sequencer is lead (samples Q8) ahead of the sound; seq_advance then finds none */
@@ -359,9 +368,13 @@ int seq_brain_root(const seq_t *s);   /* the note the degree stands for: the key
 void seq_punch_key(seq_t *s, int fx, int on, int target_trk);
 int punch_group_of(const seq_t *s, int trk);        /* 0 percussive (a kit, or a synth track in the drums group), 1 melodic */
 int seq_is_perc(const seq_t *s, int trk);           /* a kit, or a synth track in the drums group (seq_trk_t perc) */
-uint32_t seq_punch_mask(const seq_t *s, int trk);   /* the 12 PX_* bits in force on track trk now (held keys aimed at
-                                                     * it or its group, and the sequenced ones); the engine's per-track
-                                                     * view, finer than the two masks the punch sink gets */
+/* the 12 PX_* bits in force on track trk now (held keys aimed at it or its group, and the sequenced ones); the
+ * engine's per-track view, finer than the two masks the punch sink gets */
+uint32_t seq_punch_look(const seq_t *s, int trk);
+static inline uint32_t seq_punch_mask(const seq_t *s, int trk)
+{
+    return (s->punch_keys | s->punch_seq) ? seq_punch_look(s, trk) : 0u;
+}
 
 /* the MOD track. A lane plays from its first value: at a step with a value a step lane sets it, a glide lane sets it
  * and ramps to the lane's next value (in this pass) over the steps between; past the last value it holds; before the

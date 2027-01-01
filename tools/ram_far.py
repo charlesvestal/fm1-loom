@@ -44,9 +44,9 @@ RAM_FAR = {
         "synth_conductor", "synth_idle", "synth_kit_scratch", "synth_kit_slots", "synth_load_hint", "synth_order",
         "synth_perf", "synth_prepare", "synth_slots_mark", "synth_tap_trk", "synth_voice_trk", "tp_auto_hi",
         "v_sounding", "voice_pitch", "voice_samples", "voice_render", "synth_render_on", "bus_out", "voice_chunk"],
-    'seq/seq.c': ["arp_speed", "bar_len_update", "bend_tick", "brain_follow_par", "brain_follows", "brain_src", "fx_on",
-        "grp_oct", "is_perc", "locks_tick", "players_follow_par", "s_pp", "seq_advance", "seq_song_six", "seq_step_q8",
-        "ts_halves"],
+    'seq/seq.c': ["arp_speed", "bar_len_update", "locks_tick", "s_pp", "seq_advance",
+        "seq_is_perc", "seq_song_six", "seq_step_q8", "seq_until_event", "settings_same", "ts_halves", "loop_len",
+        "s_player", "six_q8"],
 }
 STANDARD = {}                               # (the standard build's besides)
 if os.environ.get("LOOM_CARD") != "1":        # (build.sh --card)

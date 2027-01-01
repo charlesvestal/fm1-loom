@@ -149,8 +149,8 @@ COLD = {
                   "fire_step", "six_tick", "fire_sub", "step_arp_end", "stop_now", "ext_ticks",
                   # (and seq_advance's bookkeeping once a block, most of it a look and out: the keys' queue, the
                   # throws, the players' and FOLLOW's settings, a track's grid, its bend, the locks' ramps)
-                  "keys_play", "punch_update", "players_follow_par", "brain_follow_par", "resync", "bend_tick",
-                  "locks_tick",
+                  "keys_play", "punch_look", "players_follow_par", "brain_follow_par", "resync", "bends_tick",
+                  "locks_tick", "ramp_send", "mod_change",
                   # (2026-11-26: the MOD track's, a sixteenth's at most: its steps, a scene's lanes, a knob let go)
                   "mod_tick", "mod_step", "mod_read", "mod_let_go", "mod_hands", "mod_now", "mod_under", "mod_active",
                   "seq_mod_hand",
@@ -163,7 +163,7 @@ COLD = {
                   "arp_again", "seq_ext_from", "rec_step1", "rec_go", "origins_zero", "kit_rt_clear", "fire_aux", "midi_flush",
                   "chord_snap", "skip_add", "seq_step_add_notes", "seq_step_rec",
                   # (and what runs a few times a block, never a sample)
-                  "seq_until_event", "seq_punch_mask", "seq_advance",
+                  "seq_until_event", "seq_punch_look", "seq_advance", "count", "fire_due", "settings_same", "take_asked",
                   # (2026-12-13: a drum's own length: a step's)
                   "drum_at", "grid_go", "lock_step",
                   "fire_fills", "weave_tick", "riser_plan", "pedal_set", "cond_plays",

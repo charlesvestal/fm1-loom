@@ -87,6 +87,7 @@ static void reset(void)
 
 static void run(uint32_t n)
 {
+    seq_advance(&S, 0, &sink);        /* (as engine_render: what was set since is looked at here) */
     while (n) {
         uint32_t k = seq_until_event(&S, n);
         now += k;
