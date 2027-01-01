@@ -427,6 +427,71 @@ static void switch_test(void)
     check("a reverb left at any block: nothing but numbers comes out", !wild);
 }
 
+/* a delay set while the old effect's memory (a block) is still there, as the engine leaves it for some blocks while it
+ * looks for a delay's: it has no line in it, so it plays nothing and writes nothing outside, on a send and as the master's;
+ * and a delay left for another effect keeps its memory till it has faded out, whatever the other's knobs are */
+static void delay_mem_test(void)
+{
+    static const uint8_t OLD[4] = {EF_TAPE, EF_LOFI, EF_CHORUS, EF_JUNO}, A[3] = {100, 90, 64};
+    static const uint8_t DX[4] = {64, 100, 0, 127};   /* (fine, width, wobble, smear) */
+    static float l[256], r[256];
+    int wild = 0, loud = 0, outside = 0, lost = 0;
+    for (int o = 0; o < 4; o++) {
+        memset(sw_room, 0, sizeof sw_room);
+        for (int i = 0; i < SW_ROOM; i++)          /* (what lies beside the memory: not zeros, to hear it if it is played) */
+            sw_room[i] = i < SW_AT || i >= SW_AT + EFX_INS_N ? 12345 : 0;
+        fx_init(fx);
+        for (int b = 0; b < 24; b++) {
+            const int dl = b >= 20;
+            fx_set(fx, dl ? EF_DELAY : OLD[o], A, DX);
+            fx_memory(fx, sw_room + SW_AT, 1);
+            memset(l, 0, sizeof l), memset(r, 0, sizeof r);
+            float in[256];
+            for (int i = 0; i < 256; i++)
+                in[i] = 0.5f * noise();
+            fx_process_lag(fx, in, l, r, 128, 256);
+            fx_process_lag(fx, in + 128, l + 128, r + 128, 128, 256);
+            for (int i = 0; i < 256; i++) {
+                wild += !(fm_fabsf(l[i]) < 4.0f && fm_fabsf(r[i]) < 4.0f);
+                loud += b > 20 && (l[i] != 0.0f || r[i] != 0.0f);   /* (b 20: the old one fades out) */
+            }
+        }
+        MS_INIT();
+        master_set(ms, MS_CMIX, 127);
+        for (int k = 0; k < 4; k++)
+            master_set(ms, MS_CX1 + k, DX[k]);
+        for (int b = 0; b < 24; b++) {
+            static float z[2][256], pl[256], pr[256];
+            master_set(ms, MS_CTYPE, b >= 20 ? EF_DELAY : OLD[o]);
+            master_memory(ms, sw_room + SW_AT, 1);
+            for (int i = 0; i < 256; i++)
+                pl[i] = pr[i] = 0.3f * noise(), z[0][i] = z[1][i] = 0.0f;
+            master_process(ms, pl, pr, z[0], z[1], l, r, 256);
+            for (int i = 0; i < 256; i++)
+                wild += !(fm_fabsf(l[i]) < 4.0f && fm_fabsf(r[i]) < 4.0f);
+        }
+        for (int i = 0; i < SW_ROOM; i++)
+            outside += (i < SW_AT || i >= SW_AT + EFX_INS_N) && sw_room[i] != 12345;
+    }
+    for (int b = EF_OFF + 1; b < NEF; b++)
+        for (int k0 = 0; k0 < 128; k0 += 9) {
+            const uint8_t d[3] = {20, 90, 64}, k[3] = {(uint8_t)k0, 40, 64};
+            if (b == EF_DELAY)
+                continue;
+            fx_init(fx);
+            for (int i = 0; i < 12; i++)
+                sw_block(EF_DELAY, 0, d, 120.0f, 0);
+            const int held = fx_need(fx);
+            fx_set(fx, b, k, DX);
+            lost += fx_need(fx) != held;
+        }
+    printf("-- a delay in the old effect's memory: %d words written outside it, %d frames wild, %d not silent; a delay left\n"
+           "   for another effect: its memory not kept for its fade in %d cases\n", outside, wild, loud, lost);
+    check("a delay without a line yet: nothing written outside its memory", !outside);
+    check("a delay without a line yet: silent, nothing but numbers comes out", !wild && !loud);
+    check("a delay left for another effect keeps its memory while it fades", !lost);
+}
+
 /* the gate (EF_GATE): each open step starts on its place in the song, at any rate and swing, whatever pieces the render
  * comes in; the sound the same cut in pieces or whole; its mix its depth; vary takes steps away and never adds one */
 static void gate_test(void)
@@ -556,6 +621,7 @@ int main(void)
     run_t r;
 
     switch_test();
+    delay_mem_test();
     gate_test();
     jet_test();
 

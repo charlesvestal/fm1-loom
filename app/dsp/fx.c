@@ -124,10 +124,10 @@ void fx_clear(fxslot_t *f)
 /* another effect (or reverb mode) set while one plays: the old one runs a block more, its return fading out, and
  * keeps its memory till then (fx_need, fx_lags: the running one's); then the new one from rest, its return fading in */
 /* effect ef (the reverb in mode) has what it needs in the send's memory: a delay, any (it plays what its line holds,
- * its time halved if it is too short: efx_delay_secs) */
+ * its time halved if it is too short: efx_delay_secs), but for the one block of the effect before it: no line in that) */
 static int fx_has(const fxslot_t *f, int ef, int mode)
 {
-    return ef == EF_DELAY ? f->mem != 0 && f->mnb > 0 : efx_need(ef, mode, 1) <= (f->mem ? f->mnb : 0);
+    return ef == EF_DELAY ? f->mem != 0 && efx_delay_len(f->mnb, 1) > 0 : efx_need(ef, mode, 1) <= (f->mem ? f->mnb : 0);
 }
 static int fx_fading(const fxslot_t *f)
 {
@@ -141,6 +141,9 @@ static int fx_delay_ask(const fxslot_t *f)
 }
 int fx_need(const fxslot_t *f)
 {
+    if (f->type == EF_DELAY && fx_fading(f))      /* (a delay left: what it holds till it has faded out; the knobs are the
+                                                   * next one's already) */
+        return f->mnb;
     const int ef = fx_fading(f) ? f->type : f->type_t, md = fx_fading(f) ? f->mode : f->mode_t;
     return ef == EF_DELAY ? fx_delay_ask(f) : efx_need(ef, md, 1);
 }
@@ -546,9 +549,10 @@ int master_need(const master_t *m)               /* (a delay: what its time need
         return efx_delay_blocks((int)sl->k[0], sl->xt[0], m->bpm, m->mem && sl->mef == EF_DELAY ? m->mnb : 0, 2);
     return sl->ef != EF_OFF ? efx_need(sl->ef, slot_mode(sl), 2) : 0;
 }
-int master_room(const master_t *m)               /* (a delay plays in any memory: its time halved if it is short) */
+int master_room(const master_t *m)               /* (a delay plays in any memory with a line: its time halved if it is
+                                                  * short; the one block of the effect before it has none) */
 {
-    return m->sl.ef == EF_DELAY ? m->mem != 0 && m->mnb > 0 : master_need(m) <= (m->mem ? m->mnb : 0);
+    return m->sl.ef == EF_DELAY ? m->mem != 0 && efx_delay_len(m->mnb, 2) > 0 : master_need(m) <= (m->mem ? m->mnb : 0);
 }
 int master_memory(master_t *m, int16_t *mem, int nb)
 {
