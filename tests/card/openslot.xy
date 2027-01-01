@@ -1,0 +1,75 @@
+# files for the open project written from outside (app/lproj.c lp_take): the iOS app replaces project 16 over USB while
+# it is open, then asks for a restore that leaves everything as it is
+sd build/gen/card.img
+cardin
+projnew
+bpm 105
+wait 20
+projsave 5
+projnew
+bpm 116
+wait 20
+projsave 16
+wait 300
+expect projat 16 3
+# nothing came: a restore that leaves everything leaves the open one
+restore build/card/openslot/keep.loom8
+wait 300
+expect tempo 116
+expect projslot 16
+# the new files: not before the question is answered, then at once
+fput build/card/openslot/S16K1 /FM1/FM-1_16/PROJ/S16K1
+fput build/card/openslot/S16K0 /FM1/FM-1_16/PROJ/S16K0
+wait 1500
+expect tempo 116
+restore build/card/openslot/keep.loom8
+wait 300
+expect tempo 120
+expect projslot 16
+# it saves as ever after
+bpm 121
+wait 20
+projsave 16
+wait 300
+projload 5
+expect tempo 105
+projload 16
+expect tempo 121
+# a save just after the files came does not write over them before the question
+fput build/card/openslot/S16K1 /FM1/FM-1_16/PROJ/S16K1
+fput build/card/openslot/S16K0 /FM1/FM-1_16/PROJ/S16K0
+bpm 99
+wait 20
+projsave 16
+wait 500
+restore build/card/openslot/keep.loom8
+wait 300
+expect tempo 120
+# no answer (HOME): the files are there once another project was opened
+bpm 98
+wait 20
+projsave 16
+wait 300
+fput build/card/openslot/S16K1 /FM1/FM-1_16/PROJ/S16K1
+fput build/card/openslot/S16K0 /FM1/FM-1_16/PROJ/S16K0
+wait 1500
+projload 5
+expect tempo 105
+projload 16
+expect tempo 120
+# no answer, and the project here saved after: that one, on the card too
+fput build/card/openslot/S16K1 /FM1/FM-1_16/PROJ/S16K1
+fput build/card/openslot/S16K0 /FM1/FM-1_16/PROJ/S16K0
+bpm 97
+wait 20
+projsave 16
+wait 12000
+projload 5
+projload 16
+expect tempo 97
+# a damaged file: not taken
+fput build/card/openslot/bad /FM1/FM-1_16/PROJ/S16K1
+restore build/card/openslot/keep.loom8
+wait 300
+expect tempo 97
+expect projslot 16

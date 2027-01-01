@@ -875,6 +875,7 @@ void app_backup_restored(void)
 #if LOOM_CARD
     if (lp_card)
         lp_staged(1);                               /* (the projects it staged on the card: current, lproj.c) */
+    lp_take(proj_slot);                             /* (the open one's files new: those) */
 #endif
     memset(stored_known, 0, sizeof stored_known);  /* (what project.c knew of the flash is stale) */
     slot_known = 0;
@@ -882,6 +883,10 @@ void app_backup_restored(void)
         proj_slot = 0;
     presets_load();
     after_load();
+#if LOOM_CARD
+    if (proj_slot < NPROJ && lp_card)
+        lcard_project(proj_slot);                   /* (and its card samples) */
+#endif
     ui.dirty = 0;
 }
 
