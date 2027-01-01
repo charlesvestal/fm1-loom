@@ -503,7 +503,7 @@ static inline int P2(const synth_t *s, int trk, int p)     /* P for one past the
 /* P and P2 with the track's locks and knobs at hand: the loops over the tracks each stretch, about 25 reads a
  * track (nl: 0xFF passes the locks by, a kit's in the engine's copy; else 0). A macro: tools/size_fns.py gives a helper
  * of its cold functions a copy of its own, called */
-#define LP_AT(p) ((p) < NTP_LOCK ? (p) : NTP_LOCK + (p) - TP_O2FINE)
+#define LP_AT(p) ((int)(p) < (int)NTP_LOCK ? (int)(p) : NTP_LOCK + (int)(p) - TP_O2FINE)
 #define LP(lk, par, p, nl) (((lk)[LP_AT(p)] | (nl)) != LOCK_NONE ? (lk)[LP_AT(p)] : (par)[p])
 /* ----------------------------------------------------------- the engines --- */
 /* each: eng_prep() turns c.e[] / c.ek[] and c.freq into c.ex[] once a chunk (or after a steal);
@@ -5770,7 +5770,7 @@ static void voice_chunk(synth_t *s, voice_t *v, chunks_t *ch)
         ch->todo |= CK_ENVS;
 #endif
     uint32_t todo = ch->todo & CK_ALL, next = 0;   /* (CK_*: this chunk's parts, and those the next has to do whatever moves) */
-    float lenv = 1.0f, off, lg, mpitch = 0.0f, was;
+    float lenv = 1.0f, off = 0.0f, lg, mpitch = 0.0f, was;   /* (off: read only with work in todo; set for gcc) */
     const uint8_t *lk = t->lock;                 /* the locks this voice reads (P, P2, pf below): the track's, or with a mod
                                                   * envelope running theirs and its values (me_chunk) */
     uint8_t mlk[NTP_LOCK + NTP_LOCK2];

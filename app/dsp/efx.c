@@ -1587,6 +1587,7 @@ static __attribute__((noinline)) void do_lofi(efx_lofi_t *f, int16_t *cho, int32
         ol[i] += v;
     }
     f->out1 = fm_flush(out1);
+    d[0] = lt;                                /* (m is 1 at least; gcc cannot tell) */
     for (i = 0; i < m; i++)
         d[i] = lt += dlt;
     cho_tap(r, d, m, cho, len - 1, f->w);
