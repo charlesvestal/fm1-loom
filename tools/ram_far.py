@@ -29,16 +29,20 @@ from pathlib import Path
 
 SECTION = ".c1_text.dsp"
 RAM_FAR = {
-    None: ["add_glide", "add_in", "app_render", "copyf", "out_conv", "zerof", "engine_core2_state", "engine_duck_now",
-        "engine_render", "eu_entry", "fm1_cpu1_wait", "meter", "midi_due", "mst_finish", "plat_bta_job_pending",
+    None: ["add_peak", "app_render", "out_conv", "zerof", "engine_core2_state", "engine_duck_now",
+        "engine_render", "eu_entry", "fm1_cpu1_wait", "midi_due", "mst_finish", "plat_bta_job_pending",
         "plat_cpu2_busy", "plat_cpu2_run", "plat_cpu2_wait", "plat_sysex_send", "plat_usb_ch", "render_block",
-        "ua_clear_app"],
+        "ua_clear_app", "ret_after", "fx_done", "eng_midi_out", "c2_late", "pool_sends",
+        "mel_side", "meter_put", "c2_in", "fx_job_timed", "engine_load"],
     'dsp/bass303.c': ["run_decim"],
     'dsp/drumline.c': ["drumline_render", "drumline_render_kick", "mix_1", "mix_2", "drumline_sounding",
         "dynf_bus"],
-    'dsp/efx.c': ["efx_delay_blocks", "efx_lfo_hz", "efx_mark", "efx_need", "efx_slot_run", "efx_slot_want", "in_exp2"],
+    'dsp/efx.c': ["efx_delay_blocks", "efx_lfo_hz", "efx_need", "efx_slot_run", "efx_slot_want", "in_exp2",
+        "efx_delay_secs", "efx_word", "efx_send_run", "rv_need16", "lu_taps",
+        "lu_line", "lu_two", "lu_wander", "lu_tank", "lu_half"],
     'dsp/fx.c': ["fx_delay_ask", "fx_lags", "fx_memory", "fx_need", "master_filters_block", "master_memory",
-        "master_need", "master_room", "mf_on"],
+        "master_need", "master_room", "mf_on", "in_hp", "master_group_on", "fx_add", "fx_add_glide",
+        "fx_fading"],
     
     'dsp/synth.c': ["mod_publish", "P", "P2", "PK", "bus_prepare", "cs_cost", "eng_prep", "eng_run", "ins_alloc",
         "ins_tail_set", "pf", "pfs", "slot_awake", "slot_ef", "slot_need", "slot_run", "slots_clear", "synth_bus_join",

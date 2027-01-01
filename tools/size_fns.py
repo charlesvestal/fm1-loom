@@ -127,7 +127,9 @@ COLD = {
                   "slot_moving", "efx_slot_run", "rb_gate",
                   # (and the memory's and the lines' bookkeeping, a block's or a change's at most)
                   "rv_reset", "efx_rumble_secs", "efx_meets", "efx_send_reset", "efx_delay_width", "efx_mark", "efx_need",
-                  "spu_top", "spu_derive", "efx_send_awake", "efx_big_awake", "efx_fit"],
+                  "spu_top", "spu_derive", "efx_send_awake", "efx_big_awake", "efx_fit",
+                  # (lush's: with nothing sent, a size reached; the console's: a place at the ring's end)
+                  "lu_quiet", "lu_lens", "spu_wrap"],
     "seq/pattern.c": ["pattern_init", "patterns_init", "lane_alloc", "lane_clear", "lane_count", "lane_pool_set",
                       "lane_pool_free", "step_clear_locks", "pattern_clear_locks", "step_set_notes",
                       "step_toggle_note", "kit_set", "kit_toggle", "kit_add", "pattern_woven", "weave_step",
@@ -230,7 +232,8 @@ NOINLINE_FM = re.compile(
 # the master's per-sample code (in RAM since 2026-10-18; the effects joined it then and left it 2026-10-23: they run on the
 # second core at the block's start, beside the first core's sequencer, where its time hides; their 14 KB went to the
 # kit's voices below, the first core's)
-RAM_DSP = ["master_process", "master_clip", "master_line"]
+RAM_DSP = ["master_process", "master_line", "master_sum", "master_gain", "master_comp", "biq_block", "master_knee",
+           "line_still", "line_gains"]
 RAM_INLINE = ["fx_states", "zero16"]
 # (a synth note's start was here too, 4.3 KB, until 2026-12-27. voice_chunk, which every voice runs each block, has that
 # room now, tools/ram_far.py: on an FM-1 1.7 to 2.3 points less load in the three densest songs)
