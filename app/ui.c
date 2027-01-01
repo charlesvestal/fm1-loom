@@ -935,6 +935,7 @@ static __attribute__((noinline)) void do_undo(int redo)
             engine_set_all(tr);
             if (is_aux(tr))
                 apply_aux(tr);
+            weave_apply(tr);                     /* (its weave is in what came back) */
         }
         apply_brain();
         if (grp_index(ui.page) < 0)              /* (a kit has a page more under ENV: off it, back to the first) */
@@ -4490,9 +4491,9 @@ static void fb_open(int trk, int p)
     }
     if (!cfb.n) {
         if (cfb.sfz)
-            say_no_bb(S_NO_INSTRUMENTS, S_PUT_SFZ_FILES_IN_SAMPLES_ON_THE_CARD);
+            say_no_bb(S_NO_INSTRUMENTS, S_SFZ_IN_SAMPLES);
         else
-            say_no_bb(S_NO_SAMPLES, S_PUT_WAVS_IN_SAMPLES_ON_THE_CARD);
+            say_no_bb(S_NO_SAMPLES, S_WAVS_GO_IN_SAMPLES);
         return;
     }
     fb_pick_pos(at < 0 ? 0xFFFFFFFFu : (uint32_t)at);
@@ -7092,7 +7093,7 @@ static void action_run(int a)
             BTA(hangup)();                       /* (looking ends the link: the radio does one or the other) */
         BTA(on)(1);
         BTA(scan)(1);
-        say_bb(S_LOOKING_2, S_FOR_HEADPHONES_OR_SPEAKERS);
+        say_bb(S_LOOKING_2, S_FOR_AUDIO_DEVICES);
         return;
     case A_BT_FORGET: {
         char q[32], nm[17];

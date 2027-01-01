@@ -323,7 +323,7 @@ STRS_CORE = [
     ('S_FORGET', 'FORGET '),
     ('S_FORGOTTEN', 'FORGOTTEN'),
     ('S_FORWARD', 'forward'),
-    ('S_FOR_HEADPHONES_OR_SPEAKERS', 'for headphones or speakers'),
+    ('S_FOR_AUDIO_DEVICES', 'for audio devices'),
     ('S_FOR_THIS_ENGINE', 'for this engine'),
     ('S_FOR_THIS_SCENE', 'for this scene'),
     ('S_FROM_A_KNOB', 'from a knob'),
@@ -838,10 +838,8 @@ STRS_CARD = [
     ('S_PLAYING_2', ', playing'),
     ('S_PREPARING', 'preparing '),
     ('S_PREPARING_SAMPLES', 'PREPARING SAMPLES'),
-    ('S_PUT_SFZ_FILES_IN_SAMPLES_ON_THE_CARD', 'put .sfz files in /samples on the card'),
     ('S_PUT_THE_M_CARD_IN', 'put the m-card in'),
     ('S_PUT_WAVS_IN_SAMPLES_ON_THE_CARD', 'put WAVs in /samples on the card'),
-    ('S_READING', 'reading'),
     ('S_READING_THE_CARD', 'Reading the card'),
     ('S_RECORD_SAMPLE', 'RECORD SAMPLE'),
     ('S_REGION', ' region'),
@@ -860,6 +858,8 @@ STRS_CARD = [
     ('S_SET_CARD_TO_M_CARD', 'set CARD to m-card'),
     ('S_TOO_DEEP', 'TOO DEEP'),
     ('S_VELOCITY_2', ', velocity '),
+    ('S_WAVS_GO_IN_SAMPLES', 'WAVs go in /samples'),
+    ('S_SFZ_IN_SAMPLES', '.sfz in /samples'),
 ]
 
 # Tier 2 (#if FM1B_USB_HOST || FM1B_USB_DRIVE || LOOM_DIAG || defined(PLAT_HOST)): optional/host strings

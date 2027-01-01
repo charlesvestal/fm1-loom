@@ -1,0 +1,27 @@
+# chord mode only looked at (a step held, SEQ) takes no page of the pattern memory: a chord written there does
+wait 300
+turn ALGO 1
+expect trk 2
+expect page Steps
+expect pagesfree 80
+key w3 down
+wait 30
+tap SEQ
+wait 30
+key w3 up
+wait 300
+shot chord.png
+expect pagesfree 80
+tap SEQ
+wait 300
+expect pagesfree 80
+key w3 down
+wait 30
+tap SEQ
+wait 30
+key w3 up
+wait 30
+tapkey 9
+wait 30
+expect note 2 1 4 62
+expect pagesfree 79

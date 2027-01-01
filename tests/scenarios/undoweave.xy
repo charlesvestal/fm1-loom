@@ -1,0 +1,26 @@
+# an undo of a sound picked before its track was woven into (T3's preset, then WEAVE's From): the sound comes back as it
+# was, with no weave, and the sequencer stops weaving with it (it went on with no pattern to weave: the FM-1 hung)
+wait 300
+track 3
+tap EDIT
+turn PRESET 1
+wait 500
+tap ARP
+turn SELECT 1
+expect page Weave
+turn K1 1
+wait 500
+shot woven.png
+press HOME
+wait 50
+tap REC
+wait 50
+release HOME
+wait 500
+expect page Weave
+shot undone.png
+tap SEL
+rowval FROM = off
+tap PLAY
+wait 2000
+tap PLAY

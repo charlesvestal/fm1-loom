@@ -8,7 +8,7 @@
   {"name": "hat", "knobs": ["pitch", "length", "metal", "focus"], "def": [93, 23, 64, 88], "def2": [0, 0, 0, 0]},
   {"name": "clap", "knobs": ["tone", "length", "spread", "tail"], "def": [100, 64, 64, 38], "def2": [0, 0, 0, 0]},
   {"name": "shaker", "knobs": ["color", "length", "swell", "return"], "def": [31, 64, 64, 101], "def2": [0, 0, 0, 0]},
-  {"name": "tambourine", "knobs": ["tone", "length", "jingle", "hiss"], "def": [80, 34, 72, 56], "def2": [0, 0, 0, 0]},
+  {"name": "tamb", "knobs": ["tone", "length", "jingle", "hiss"], "def": [80, 34, 72, 56], "def2": [0, 0, 0, 0]},
   {"name": "string", "knobs": ["pitch", "length", "bright", "pluck"], "def": [36, 70, 70, 100], "def2": [0, 0, 0, 0]},
   {"name": "conga", "knobs": ["pitch", "length", "slide", "drive"], "def": [109, 46, 64, 0], "def2": [0, 0, 0, 0]},
   {"name": "tom", "knobs": ["pitch", "length", "sweep", "rate"], "def": [70, 46, 38, 64], "def2": [0, 0, 0, 0]},

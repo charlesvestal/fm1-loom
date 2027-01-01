@@ -1,3 +1,40 @@
 # a blank card: the first boot makes the /samples folder for the user's files (run.sh checks the image after)
 wait 2000
 expect trk 1
+# nothing on it to browse: SEL on a sample's knob, and on an instrument's, says where the files go, in the header's
+# width in both type sizes (a message too wide or cut fails)
+track 3
+param 3 0 7
+param 3 1 17
+tap EDIT
+wait 300
+listen
+tap SEL
+wait 300
+listgo sample
+tap SEL
+wait 200
+said NO SAMPLES WAVs go in /samples
+shot blank_wavs.png
+large 1
+wait 100
+tap SEL
+wait 200
+large 0
+tap EDIT
+param 3 0 14
+param 3 1 0
+tap EDIT
+wait 300
+tap SEL
+wait 300
+listgo instrument
+tap SEL
+wait 200
+said NO INSTRUMENTS .sfz in /samples
+shot blank_sfz.png
+large 1
+wait 100
+tap SEL
+wait 200
+large 0
