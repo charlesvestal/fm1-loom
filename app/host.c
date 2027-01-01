@@ -1421,6 +1421,15 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             host_fails++;
         } else
             printf("  ok pool %s %s == 0x%03x\n", t, pt, got);
+    } else if (!strcmp(what, "kpl")) {             /* expect kpl T SOUND FIELD VALUE: a drum's player, the knobs' places: FIELD 0
+                                                     * which, 1 amount, 2 level, 3 where, 4 every, 5 length, 6 density */
+        int t = 0, sd = 0, f = 0, v = 0, got;
+        kp_t e;
+        sscanf(plat_host_line, "%*s %*s %d %d %d %d", &t, &sd, &f, &v);
+        kp_get(pats.lane, t - 1, sd - 1, &e);
+        got = ((const uint8_t *)&e)[f % 7];
+        printf("%s T%d's sound %d, player %d: %d%s\n", got == v ? "  ok" : "FAIL", t, sd, f, got, got == v ? "" : " (not as expected)");
+        host_fails += got != v;
     } else if (!strcmp(what, "euc")) {             /* expect euc T PAT E FIELD VALUE: Euclid's entry E (from 1), FIELD 0 pulses,
                                                      * 1 length, 2 rotate, 3 velocity, 4 the note; none: 0 */
         int t = 0, pt = 0, e = 0, f = 0, want = 0;
@@ -2394,6 +2403,13 @@ static int song_cmd(const char *cmd)
                 if (vel > st->vel)
                     st->vel = (uint8_t)vel;
             }
+    } else if (!strcmp(cmd, "kpl")) {               /* kpl T SOUND TYPE AMOUNT LEVEL WHERE EVERY LEN DENSITY: a drum's player (pattern.h
+                                                     * LANE_KPL), its settings as their knobs' places */
+        if (n < 10)
+            host_die("kpl T SOUND TYPE AMOUNT LEVEL WHERE EVERY LEN DENSITY", "");
+        kp_t p = {(uint8_t)atoi(w[3]), (uint8_t)atoi(w[4]), (uint8_t)atoi(w[5]), (uint8_t)atoi(w[6]), (uint8_t)atoi(w[7]), (uint8_t)atoi(w[8]), (uint8_t)atoi(w[9])};
+        for (int f = 0; f < KP_N; f++)
+            step_val_put(atoi(w[1]) - 1, KP_PAT, LANE_KPL, KP_AT(atoi(w[2]) - 1) + f, kp_byte(&p, f));
     } else if (!strcmp(cmd, "euc")) {               /* euc T PAT E PULSES LEN ROT VEL [NOTE]: Euclid's entry E (a kit's
                                                      * sound 1..11, a synth track's 1) on pattern PAT (pattern.h LANE_EUC) */
         const int t = atoi(w[1]) - 1, pt = atoi(w[2]) - 1, e = atoi(w[3]) - 1;

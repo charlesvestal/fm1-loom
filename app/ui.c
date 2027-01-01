@@ -604,7 +604,8 @@ static int lanes_get(int trk, int pt, lane_t *out, int max)   /* a pattern's lan
 {
     int n = 0;
     for (int k = 0; k < NLANE; k++)
-        if (pats.lane[k].used && pats.lane[k].trk == trk && pats.lane[k].pat == pt) {
+        if (pats.lane[k].used && pats.lane[k].trk == trk && (pats.lane[k].pat == pt || pats.lane[k].param == LANE_KPL)) {      /* (a kit's
+                                                      * players are the track's: kept with any of its patterns) */
             if (n < max)
                 out[n] = pats.lane[k];
             n++;
@@ -614,7 +615,7 @@ static int lanes_get(int trk, int pt, lane_t *out, int max)   /* a pattern's lan
 static void lanes_set(int trk, int pt, const lane_t *src, int n)   /* a pattern's lanes become these */
 {
     for (int k = 0; k < NLANE; k++)
-        if (pats.lane[k].used && pats.lane[k].trk == trk && pats.lane[k].pat == pt) {
+        if (pats.lane[k].used && pats.lane[k].trk == trk && (pats.lane[k].pat == pt || pats.lane[k].param == LANE_KPL)) {
             int keep = 0;
             for (int i = 0; i < n; i++)
                 keep |= src[i].param == pats.lane[k].param && lane_page(&src[i]) == lane_page(&pats.lane[k]);
@@ -622,7 +623,7 @@ static void lanes_set(int trk, int pt, const lane_t *src, int n)   /* a pattern'
                 lclear(k);
         }
     for (int i = 0; i < n; i++) {
-        int k = lalloc(trk, pt, src[i].param, lane_page(&src[i]) * PAGE_STEPS);
+        int k = lalloc(trk, src[i].param == LANE_KPL ? (int)KP_PAT : pt, src[i].param, lane_page(&src[i]) * PAGE_STEPS);
         if (k >= 0)
             memcpy(pats.lane[k].val, src[i].val, PAGE_STEPS);
     }
@@ -3567,6 +3568,31 @@ static void eu_put(int trk, int f, int v)
     if (!step_val_put(trk, cur_pat(trk), LANE_EUC, f == EU_NOTE ? EU_NOTE : EU_AT(eu_entry(trk)) + f, v ? v : LOCK_NONE))
         say_no_bb(S_NO_LANE_LEFT, S_CLEAR_LOCKS_FIRST);
 }
+/* a kit's Players page: KNOB 1 the key shown's player, 2..4 its settings (e 0: back to new) */
+static void kp_knob(int k, int32_t e)
+{
+    const int trk = sel_trk(), snd = ui.dsound % NDRUM, n = (int)e;
+    kp_t p, d;
+    int f = KP_TYPE;
+    kp_get(pats.lane, trk, snd, &p);
+    kp_get(pats.lane, NALLTRK, snd, &d);             /* (no lane: as new) */
+#define KP_TURN(x, top) (p.x = (uint8_t)(n ? clampi(p.x + n, 0, top) : d.x))
+    if (k == 0)
+        KP_TURN(type, NKP - 1);
+    else if (p.type == KP_GHOST) {
+        f = k == 1 ? KP_AMOUNT : KP_LEVEL;
+        if (k == 1) KP_TURN(amount, 20); else if (k == 2) KP_TURN(level, 19); else KP_TURN(where, NGW - 1);
+    } else if (p.type == KP_FILL) {
+        f = k == 3 ? KP_DENSITY : KP_EVERY;
+        if (k == 1) KP_TURN(every, NKF - 1); else if (k == 2) KP_TURN(len, 3); else KP_TURN(density, 20);
+    } else
+        return;
+#undef KP_TURN
+    undo_keep();
+    if (!step_val_put(trk, KP_PAT, LANE_KPL, KP_AT(snd) + f, kp_byte(&p, f) == KP_OFF && f == KP_TYPE ? LOCK_NONE : kp_byte(&p, f)))
+        say_no_bb(S_NO_LANE_LEFT, S_CLEAR_LOCKS_FIRST);
+    mark_dirty();
+}
 static void eu_knob(int k, int32_t e)
 {
     const int trk = sel_trk();
@@ -4671,7 +4697,9 @@ static __attribute__((noinline)) int knob_reset(int k)
     if (sl_page()) {
         if (!sl_reset(k))
             return 1;
-    } else if (slot_pg(pg) >= 0 || (pg == P_ENGINE && is_fx(trk))) {   /* a slot's three knobs and its mix */
+    } else if (kp_page(trk, pg))
+        kp_knob(k, 0);
+    else if (slot_pg(pg) >= 0 || (pg == P_ENGINE && is_fx(trk))) {   /* a slot's three knobs and its mix */
         uint8_t mp[NTP];
         int st, q, v;
         const int sp = slot_pg(pg) >= 0 ? pg : fx_pg(trk), j = k == 3 ? SL_MIX : SL_K1 + k;
@@ -4756,6 +4784,10 @@ static void knob_do(int k, int32_t e)
     }
     if (slot_pg(ui.page) >= 0 || (ui.page == P_ENGINE && is_fx(trk))) {   /* a slot's knobs: its three, its mix */
         slot_turn(slot_pg(ui.page) >= 0 ? ui.page : fx_pg(trk), k == 3 ? SL_MIX : SL_K1 + k, e);
+        return;
+    }
+    if (kp_page(trk, ui.page) && !drum_held()) {
+        kp_knob(k, k == 0 ? (e > 0) - (e < 0) : e);
         return;
     }
     if (k == 1 && drum_held()) {                 /* a kit's black key held: its length */
@@ -7937,6 +7969,11 @@ static void sp_main(void)
             sp_cat_b(S_SPREAD_ACROSS_YOUR_PATTERN);
         } else
             sp_cat_b(S_OFF_TURN_PULSES_TO_ADD_HITS);
+    } else if (kp_page(trk, ui.page)) {
+        kp_t p;
+        kp_get(pats.lane, trk, ui.dsound % NDRUM, &p);
+        sp_cat2(nm_at(DL_SOUND_NAME, ui.dsound % DL_NSOUND), ": ");
+        sp_cat(nm_at(KP_NAME, p.type));
     } else if (steps_page(ui.page) && pat_none(trk)) {  /* (as its page says: "No pattern", why, what to do) */
         sp_cat2(TXT(S_NO_PATTERN_DOT), nm_at(TRACK_NAME, trk));
         sp_cat_b(S_IS_STOPPED_IN_THIS_SCENE);

@@ -1332,8 +1332,8 @@ static __attribute__((noinline)) int grp_pages(int g, const uint8_t **out)
         *out = P_GLP;
         return DEBUG_PAGE ? (int)sizeof P_GLP : (int)sizeof P_GLP - 1;
     case B_ARP:
-        if (is_aux(trk) || is_drum(trk)) { *out = P_WVO; return 1; }
-        if (pl_type(trk) == PL_OFF) { *out = P_ARPK; return 2; }
+        if (is_aux(trk)) { *out = P_WVO; return 1; }
+        if (is_drum(trk) || pl_type(trk) == PL_OFF) { *out = P_ARPK; return 2; }
         if (pl_type(trk) == PL_ARP || pl_type(trk) == PL_RAND) { *out = P_ARPP; return 4; }
         *out = P_ARPO; return 3;
     default:
@@ -1483,7 +1483,7 @@ static int tp_page_param(int p, int k, int trk)
             return k < 2 ? -1 : M[p - P_ENGINE][k];
         if (p == P_ENV2)                             /* the key's filter envelope: attack, decay, its reach (Filter's env) */
             return k < 2 ? TP_DFE(key, k) : k == 2 ? TP_DRUM(key, DP_FENV) : -1;
-        if (p >= P_PLAYERS && p <= P_PLAYERS3)       /* a kit: no player (its page shows it off) */
+        if (p >= P_PLAYERS && p <= P_PLAYERS3)       /* a kit: its drums' players are no parameters (kp_knobs) */
             return -1;
     }
     if (p == P_SUB && (!x_page(trk) || slices_on(trk)))   /* (the Slices page's are the track's points: sl_knobs) */
@@ -1991,6 +1991,28 @@ static int eu_step(int trk, int s)
     if (s < f || s >= e)
         return 0;
     return eu_hit(k, own ? own : e - f, eu_get(trk, EU_ROT), own ? (s - f) % own : s - f);
+}
+/* the Players page of a kit: the key shown's player (pattern.h LANE_KPL) */
+NAMES(KP_NAME, NKP, "off", "ghost", "fill");
+NAMES(GHOST_AT, NGW, "all", "before", "after", "offbeat");
+NAMES(FILL_AT, NKF, "1 bar", "2 bars", "4 bars", "8 bars", "16 bars", "scene");
+NAMES(FILL_LEN, 4, "1 beat", "2 beats", "3 beats", "1 bar");
+static int kp_page(int trk, int pg) { return pg == P_PLAYERS && trk < NTRK && is_drum(trk); }
+static void kp_knobs(knob_t *k, int trk)
+{
+    kp_t e;
+    char t[8];
+    kp_get(pats.lane, trk, ui.dsound % NDRUM, &e);
+    kv(&k[0], T(PLAYER), nm_at(KP_NAME, e.type), e.type, NKP - 1);
+    if (e.type == KP_GHOST) {
+        s_cat(num_s(e.amount * 5u, t), "%"), kv(&k[1], T(AMOUNT), t, e.amount, 20);
+        s_cat(num_s(e.level * 5u + 5u, t), "%"), kv(&k[2], T(LEVEL), t, e.level, 19);
+        kv(&k[3], T(WHERE), nm_at(GHOST_AT, e.where), e.where, NGW - 1);
+    } else if (e.type == KP_FILL) {
+        kv(&k[1], T(EVERY), nm_at(FILL_AT, e.every), e.every, NKF - 1);
+        kv(&k[2], T(LENGTH), nm_at(FILL_LEN, e.len), e.len, 3);
+        s_cat(num_s(e.density * 5u, t), "%"), kv(&k[3], T(DENSITY), t, e.density, 20);
+    }
 }
 static int eu_len(int trk)
 {
@@ -3201,6 +3223,10 @@ static void page_knobs(knob_t *k)
         k[0].lst = 1;
         break;
     default:                                         /* the sound pages: every knob through tp_info_par */
+        if (kp_page(trk, p)) {
+            kp_knobs(k, trk);
+            break;
+        }
         if (!is_aux(trk))
             ktp_page(k, trk, p);
         if (p == P_PLAY2 && grp_knob(trk)) {         /* KNOB 1: the track's group (trk_drums) */
@@ -3527,6 +3553,12 @@ static void page_tag(char *t)
     case P_MASTER: case P_MFILT: case P_MASTER3: case P_GLFO: case P_SETUP: case P_VOICES: case P_STATUS:
         bpe_cat(t, S_ALL_TRACKS);
         break;
+    case P_PLAYERS:                                  /* (a kit: the drum whose player it is) */
+        if (is_drum(sel_trk())) {
+            s_cat2(trk_eng(t, sel_trk()), ">", nm_at(DL_SOUND_NAME, ui.dsound % DL_NSOUND));
+            break;
+        }
+        /* fall through */
     default:
         track_crumb(t);
         break;
@@ -3865,7 +3897,7 @@ static uint16_t page_footer_str(int trk)
             return (uint16_t)S_PRESET_TYPE_BLACK_CHOOSE_SOUND;
         if (is_drum(trk) && ui.page == P_KITF)
             return (uint16_t)S_PRESET_TURN_ON_OR_OFF_KEYS_PLAY;
-        if (is_drum(trk) && ui.page <= P_LFO2)
+        if (is_drum(trk) && (ui.page <= P_LFO2 || ui.page == P_PLAYERS))
             return (uint16_t)(!kit_edit_steps() ? S_BLACK_CHOOSE_SOUND_KEYS_PLAY
                               : ui.held ? S_KNOBS_SET_LOCKS_SEL_HOLD_AND_TURN_TO_CLE : S_BLACK_CHOOSE_SOUND_WHITE_SET_ITS_STEPS);
         if (ui.page == P_ENGINE)
@@ -8886,8 +8918,47 @@ static void play_notes_take(void)
         return;
     engine_trk_held(trk, play_m);
 }
+/* a kit's Players page: the key shown's player, and a bar of it: its hits bright, the player's less */
+static __attribute__((noinline)) void draw_kit_players(int trk)
+{
+    const int snd = ui.dsound % NDRUM, cs = LARGE ? 10 : 13, lane = drum_len_plays(drum_len(pats.lane, trk, cur_pat(trk), snd), tpat(trk));
+    uint32_t hit = 0, add = 0;
+    int f = 0, to, n;
+    kp_t e;
+    kp_get(pats.lane, trk, snd, &e);
+    pat_loop(tpat(trk), &f, &to);
+    if (lane)
+        f = 0, to = lane;
+    n = to - f < 16 ? to - f : 16;
+    if (e.type == KP_FILL) {                         /* (the bar it plays in, by itself) */
+        const int b = (int)seq_bar_six(&pats), m = meter_beat(meter_of(pats.song.meter));
+        n = b < 16 ? b : 16;
+        for (int i = 0; i < n; i++)
+            add |= (uint32_t)(fill_at(&e, snd, fill_len(&e, m, b), n - i, 100) > 0) << i;
+    } else {
+#define KHIT(q) (kit_has(pst(tpat(trk), f + (q)), snd + 1) || eu_step(trk, f + (q)))
+        int any = 0;
+        for (int i = 0; i < to - f && !(any && i >= n); i++)
+            if (KHIT(i))
+                any = 1, hit |= i < 16 ? 1u << i : 0;
+        for (int i = 0; any && e.type == KP_GHOST && i < n; i++)
+            add |= (uint32_t)ghost_ok(&e, i, hit >> i & 1, KHIT((i + to - f - 1) % (to - f)), KHIT((i + 1) % (to - f))) << i;
+        add = kp_share(add, snd, e.amount, e.where == GW_ALL);
+#undef KHIT
+    }
+    if (!begin_main(hash_u(hash_u(hash_tag2(0x4Bu, (uint32_t)trk | (uint32_t)snd << 8 | (uint32_t)n << 16 | (uint32_t)LARGE << 24), hit | add << 16),
+                           e.type | (uint32_t)e.level << 8)))
+        return;
+    title_sub_b(nm_at(KP_NAME, e.type), e.type == KP_GHOST ? S_QUIET_HITS_BETWEEN_ITS_OWN : e.type == KP_FILL ? S_EXTRA_HITS_BEFORE_A_BAR_LINE : S_TURN_PLAYER_FOR_GHOST_OR_FILL, K_DIM);
+    for (int i = 0; i < n; i++)
+        ui_r(1 + i * (cs + 2), LY(64, 52), cs, HRC(cs, LARGE ? 2 : 3, hit >> i & 1u ? CK_TEXT : add >> i & 1u ? CK_DIM : CK_PANEL));
+}
 static void draw_players(int trk)
 {
+    if (is_drum(trk)) {
+        draw_kit_players(trk);
+        return;
+    }
     int pl = pl_type(trk);
     const player_t *pr = &seq.player[trk < NTRK ? trk : 0];
     uint32_t h = hash_tag2(0x9Cu, (uint32_t)trk | (uint32_t)pl << 4 | (uint32_t)pr->nheld << 8 |
@@ -8908,12 +8979,6 @@ static void draw_players(int trk)
                       (uint32_t)arp_chords(trk) << 17);   /* (strum's chord knob, the arp's KEYS: their lines) */
     if (!begin_main(h))
         return;
-    if (is_drum(trk)) {
-        ui_tb(1, 4, S_NO_PLAYER, FSPEC(FT_B, AL_L, CK_DIM));
-        ui_tb(1, 24, S_KITS_PLAY_SOUNDS_NOT_NOTES_SO_THEY_HAVE_NO, FSPEC(FT_LXS, AL_L, CK_DIM));
-        ui_tb(1, LY(48, 40), S_PRESS_SELECT_FOR_WEAVE, FSPEC(FT_S_CAP, AL_L, CK_DIM));
-        return;
-    }
     int32_t ty = title_sub_b(nm_at(tp_info_par(TP_PLAYER, proj.trk[trk].par)->names, pl),
                              pl == PL_OFF ? S_KEYS_PLAY_NORMALLY : pl == PL_ARP ? arp_chords(trk) ? S_EACH_KEY_ADDS_ITS_CHORD_S_NOTES : S_HELD_NOTES_PLAY_ONE_AFTER_ANOTHER
                              : pl == PL_STRUM ? S_ONE_KEY_STRUMS_THE_CHORD_SEVERAL_SET_IT

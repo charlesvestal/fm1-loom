@@ -882,7 +882,7 @@ Delays, reverbs, choruses, lofi and rumble share one pool of memory. When there 
 
 A player changes what a track does with the notes you hold or write. Press **ARP** and turn **KNOB 1** to choose arp, strum, hold, random, echo or harmony. The other pages are further along **SELECT**. Weave is always the second page, so turn past it.
 
-Players work on a synth track's steps as well as its keys. Give a step a chord and a long length, and the arp plays it.
+A kit's drums have [players of their own](#a-drums-player). Players work on a synth track's steps as well as its keys. Give a step a chord and a long length, and the arp plays it.
 
 A step with a Player lock uses the track's settings when it has the same Player as the track. If it selects a
 different Player, its unset controls use that Player's defaults. For example, an ARP locked onto a step on a track
@@ -991,6 +991,22 @@ A mono sound plays one note at a time, so it keeps your melody and adds nothing.
 ### A player for one step
 
 Hold a step and turn to the Players page, and **KNOB 1** gives that step a player of its own. One note in a line can echo while the rest play dry, or one can have a harmony. The step's other knobs there are its own too.
+
+### A drum's player
+
+On a kit, each drum has a player of its own. Press **ARP**, choose the drum with a black key, and turn **KNOB 1**. It adds hits on the steps the drum leaves empty, in every pattern of the track, and never writes them into the steps.
+
+Ghost plays quiet hits between the drum's own. They fall in the same places every time, and a drum with no hits gets none.
+
+- AMOUNT is how many of the free places get one. Above 0 %, there is always at least one.
+- LEVEL is how loud they are, as a part of the drum's own hits.
+- WHERE is all of the gaps, only the step before or after a hit, or only the offbeats.
+
+Fill plays extra hits before a bar line, louder toward it. It works on a drum with no hits too, so a tom can play only the fills.
+
+- EVERY is how often: every 1, 2, 4, 8 or 16 bars, or before the scene changes.
+- LENGTH is how long it is, from one beat to a bar.
+- DENSITY is how many of its sixteenths get a hit.
 
 ## The conductor
 

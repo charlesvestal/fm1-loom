@@ -1342,7 +1342,7 @@ static void step_strum(seq_t *s, int t, const uint8_t *nt, int n, int vel, uint3
 #define LANE_W ((NLANE + 31) / 32)
 static uint32_t lane_mask[NSEQT][LANE_W];
 static uint8_t lane_masks_ok, lane_in_call;
-static uint16_t lane_dlens, lane_eucs;    /* bit t: a lane of track t's is drum lengths, Euclid's (most have none: no scan) */
+static uint16_t lane_dlens, lane_eucs, lane_kpls;    /* bit t: a lane of track t's is drum lengths, Euclid's (most have none: no scan) */
 _Static_assert(NSEQT <= 16, "lane_dlens: a bit a track");
 static void lane_masks_make(const seq_t *s)
 {
@@ -1351,7 +1351,7 @@ static void lane_masks_make(const seq_t *s)
     for (t = 0; t < NSEQT; t++)
         for (k = 0; k < LANE_W; k++)
             lane_mask[t][k] = 0;
-    lane_dlens = lane_eucs = 0;
+    lane_dlens = lane_eucs = lane_kpls = 0;
     for (k = 0; k < NLANE; k++) {
         const lane_t *l = &s->P->lane[k];
         if (l->used && l->trk < NSEQT) {
@@ -1360,6 +1360,8 @@ static void lane_masks_make(const seq_t *s)
                 lane_dlens |= (uint16_t)(1u << l->trk);
             else if (l->param == LANE_EUC)
                 lane_eucs |= (uint16_t)(1u << l->trk);
+            else if (l->param == LANE_KPL)
+                lane_kpls |= (uint16_t)(1u << l->trk);
         }
     }
 }
@@ -2940,6 +2942,59 @@ static void kit_group(seq_t *s, int t, const step_t *st, int p, uint32_t L, uint
 }
 /* a kit track's step: the sounds a pulse or hold of their own covers give way (a pulse plays them again), the others
  * play by their hits */
+/* the hits the drums' players (pattern.h LANE_KPL) add on this step, where a drum has none of its own (all: the step as it
+ * plays, cov: the sounds a pulse or a hold covers) */
+static __attribute__((noinline)) void kit_players(seq_t *s, int t, const step_t *all, int p, uint32_t cov, uint32_t L, const seq_sink_t *o)
+{
+    seq_trk_t *tr = &s->t[t];
+    const tpat_t *tp = tpat(s, t);
+    const lane_t *const eu = eu_lane(s, t);
+    for (int i = 0; i < NDRUM; i++) {
+        kp_t e;
+        const step_t *st = all;
+        int n, sp, lo = 0, v, ref;
+        if ((cov | tr->eu_mask) >> i & 1u)
+            continue;
+        kp_get(s->P->lane, t, i, &e);
+        if (!e.type)
+            continue;
+        if ((sp = drum_at(s, t, i, &n)) >= 0)
+            st = pat_st(s->P, tp, sp);           /* (a length of its own: its own step) */
+        else
+            sp = p, lo = loop_from(tp), n = loop_len(tp);
+        if (kit_has(st, i + 1) || n < 1)
+            continue;
+        ref = s->krt[t][i].svel ? s->krt[t][i].svel : 100;
+        if (e.type == KP_GHOST) {
+            const int at = sp - lo, k = eu ? eu_v(eu, EU_AT(i) + EU_PULSES) : 0, own = eu ? eu_v(eu, EU_AT(i) + EU_LEN) : 0;
+#define DHIT(q) (kit_has(pat_st(s->P, tp, lo + (q)), i + 1) || (k && eu_hit(k, own ? own : n, eu_v(eu, EU_AT(i) + EU_ROT), own ? (q) % own : (q))))
+            int any = 0, was, is, next;
+            uint32_t ok = 0;
+            if (at < 0 || at >= n || !ghost_ok(&e, at, DHIT(at), DHIT((at + n - 1) % n), DHIT((at + 1) % n)))
+                continue;
+            for (int q = 0; q < n && !any; q++)      /* (a drum with no hits has no ghosts) */
+                any = DHIT(q);
+            if (!any)
+                continue;
+            was = DHIT(((at & ~15) + n - 1) % n), is = DHIT(at & ~15);
+            for (int q = at & ~15; q < n && q < (at & ~15) + 16; q++) {
+                next = DHIT((q + 1) % n);
+                ok |= (uint32_t)ghost_ok(&e, q, is, was, next) << (q & 15);
+                was = is, is = next;
+            }
+#undef DHIT
+            if (!(kp_share(ok, i, e.amount, e.where == GW_ALL) >> (at & 15) & 1u))
+                continue;
+            v = ref * (e.level * 5 + 5) / 100;
+        } else {                                 /* (this sixteenth: step_tick counts it already) */
+            const uint32_t bar = bar_now(s), now = s->step_tick ? s->step_tick - 1u : 0;
+            const uint32_t left = e.every == KF_SCENE ? s->to_change : (bar << e.every) - now % (bar << e.every);
+            if (!(v = fill_at(&e, i, fill_len(&e, meter_beat(meter_of(s->P->song.meter)), (int)bar), left > 999u ? 999 : (int)left, ref)))
+                continue;
+        }
+        emit_drum(s, t, i, echo_vel(s, t, v < 1 ? 1 : v), 0, TAG_STEP, L / 100u * (tp->nlen > 100 ? 100u : tp->nlen), o);
+    }
+}
 static void kit_step(seq_t *s, int t, const step_t *st, int p, uint32_t L, uint32_t carry, const seq_sink_t *o)
 {
     seq_trk_t *tr = &s->t[t];
@@ -3008,6 +3063,8 @@ static void kit_step(seq_t *s, int t, const step_t *st, int p, uint32_t L, uint3
                 emit_drum(s, t, i, r->svel, kit_tune(s, t, r->sp, i), TAG_STEP,
                           L / 100u * (tpat(s, t)->nlen > 100 ? 100u : tpat(s, t)->nlen), o);
         }
+    if (!quiet && lane_kpls >> t & 1u)   /* (up to date: drum_at, above) */
+        kit_players(s, t, st, p, cov, L, o);
     kit_sub_next(s, t);
 }
 
