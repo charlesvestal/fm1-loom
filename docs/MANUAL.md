@@ -408,7 +408,7 @@ Turn it all the way up to PAT to follow the pattern's length again. A sound can'
 
 ### Live
 
-Hold **REC** and press **PLAY**. The pattern starts from step 1, and what you play is written onto its steps. Press **PLAY** to stop.
+Hold **REC** and press **PLAY**, or tap **REC** and then press **PLAY**. The pattern starts from step 1, and what you play is written onto its steps. Press **PLAY** to stop.
 
 If the pattern is already playing, tap **REC** to start recording and tap it again to stop. To record only for a moment, hold **REC** while you play.
 
@@ -418,7 +418,7 @@ While you record, the knobs you turn on a sound page are recorded too, as locks 
 
 With the song stopped, tap **REC** on Steps. A red cursor shows where the next note goes. Play a note or chord to write it. On a melodic track, keep it held and tap **OCT+** to tie it through the next step without writing another attack. Tap again for each extra step. Release the last key to move to the next entry.
 
-With no key held, press **OCT+** to skip a step or **OCT−** to go back. Hold **REC** while you press them to clear a step as well. Tap **REC** to finish.
+With no key held, press **OCT+** to skip a step or **OCT−** to go back. Hold **REC** while you press them to clear a step as well. Tap **REC** to finish. If you press **PLAY** while the cursor is showing, live recording starts, so tap **REC** first when you only want to listen.
 
 ### The record settings
 

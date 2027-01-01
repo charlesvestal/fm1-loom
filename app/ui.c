@@ -1051,8 +1051,10 @@ static void play_press(void)
         engine_scene(pats.song.slot[from].scene % NSCENE, 0);
     } else if (!twice)
         seq.song_on = 0;
-    if (rec_down) {                              /* REC + PLAY stopped: live recording from step 1, at once */
-        ui.btn_used |= 1u << B_REC;
+    if (rec_down || ui.rec_armed) {              /* REC + PLAY stopped, or REC tapped, then PLAY: live recording from
+                                                  * step 1, at once */
+        if (rec_down)
+            ui.btn_used |= 1u << B_REC;
         ui.rec_armed = 0;
         ui.rec_latched = 1;
         seq.count_in = (uint8_t)(count_in() == CIN_NOTE ? 0 : count_in());
@@ -1063,14 +1065,6 @@ static void play_press(void)
             say_bb(seq.count_in ? S_COUNT_IN_2 : S_RECORDING, seq.count_in ? S_THEN_RECORDING : S_PRESS_REC_TO_STOP);
         engine_transport(3);
         return;
-    }
-    if (ui.rec_armed) {
-        ui.rec_armed = 0;
-        if (count_in()) {
-            seq.count_in = (uint8_t)(count_in() == CIN_NOTE ? 0 : count_in());
-            rec_begin();
-            ui.rec_latched = 1;
-        }
     }
     if ((ui.btn >> B_SEQ & 1u) && steps_page(ui.page) && is_seqt(sel_trk()) && ui.bar && !seq.rec && !seq.rec_wait) {
         char t[8];                               /* SEQ + PLAY: from the bar on screen (each track where it would be) */
