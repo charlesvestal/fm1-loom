@@ -2707,7 +2707,7 @@ static void insert_tests(void)
                   "echo on the beat after the note", slot_room(S, 0, 1) && finite &&
                   (q ? echo > 1e-6f : echo > before * 30.0f && echo > 1e-4f));
         }
-        for (int md = 0; md < NRV; md++) {   /* a slot's reverb on a loud track (peaks at 2, before its volume): eight
+        for (int md = 0; md < NRV; md++) {   /* a slot's reverb on a loud track (peaks at 4, before its volume): eight
                                               * times a quiet one's sound, its lines not clipped (#183) */
             static float w[2][2 * 44100 / 32 * 32];
             static int16_t rm[EFX_NB * EFX_INS_N] __attribute__((aligned(8)));
@@ -2731,7 +2731,7 @@ static void insert_tests(void)
                     float bl[32], br[32];
                     for (int i = 0; i < 32; i++) {   /* (a chord of two, on for a second) */
                         const float t = (float)(b + (uint32_t)i) / 44100.0f;
-                        bl[i] = br[i] = t > 1.0f ? 0.0f : (g ? 0.125f : 1.0f) *
+                        bl[i] = br[i] = t > 1.0f ? 0.0f : (g ? 0.25f : 2.0f) *
                                         (sinf(6.2831853f * 261.6f * t) + sinf(6.2831853f * 392.0f * t));
                     }
                     efx_insert(EF_REVERB, &st, &ph, rm, nb, kn, xt, 127, 0.0f, 120.0f, 0, bl, br, 32);
@@ -2744,7 +2744,7 @@ static void insert_tests(void)
                 q += 64.0 * (double)w[1][i] * (double)w[1][i];
             }
             printf("    a loud track's %s: %.1f dB off a quiet one's\n", RV_NAME[md], 10.0 * log10(e / q + 1e-20));
-            check("a reverb in a slot does not clip on a loud track", nb <= EFX_NB && q > 1e-3 && e < q * 1e-2);
+            check("a reverb in a slot does not clip on a loud track", nb <= EFX_NB && q > 1e-3 && e < q * 1e-3);
         }
         {   /* rumble: a short low note, then its tail after the voice has ended: low (few zero crossings) */
             int zc = 0, nn = 0;
@@ -3239,6 +3239,13 @@ int main(void)
     float pk;
     char num[16], unit[8];
     static float fp1[N], fp2[N];
+    for (int ty = PL_ECHO; ty <= PL_HARM; ty++)      /* a step's own echo or harmony starts as a track's */
+        for (int p = TP_P1; p < TP_P1 + 8; p++) {
+            uint8_t par[NTP] = {0};
+            par[TP_PLAYER] = (uint8_t)ty;
+            if (tp_info_par(p, par)->def != tp_player_default(p, ty))
+                printf("FAIL player %d knob %d starts at %d, not %d\n", ty, p - TP_P1, tp_player_default(p, ty), tp_info_par(p, par)->def), exit(1);
+        }
 
     {
         int synth_sizeof(void);

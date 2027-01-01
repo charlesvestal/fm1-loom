@@ -344,9 +344,9 @@ knob 11 e1 85
 # hook 2, 8
 bars 8
 # outro 2: the voice echoes away
-throw echo on mel 4
+throw fade on mel 4
 bars 2
-throw echo off mel 4
+throw fade off mel 4
 wait 2500
 wavstop
 stats

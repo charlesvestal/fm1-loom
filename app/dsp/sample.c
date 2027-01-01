@@ -237,9 +237,11 @@ void smp_card_put(int j, const smp_t *t)
 static void ima_run(const uint8_t *a, uint32_t i, uint32_t n, int32_t *ppred, int32_t *pidx, int16_t *out)
 {
     int32_t pred = *ppred, idx = *pidx;
-    uint32_t k;
-    for (k = 0; k < n; k++, i++) {
-        uint32_t code = (uint32_t)(a[i >> 1] >> ((i & 1u) * 4u)) & 15u;
+    uint32_t half = (i & 1u) * 4u;                   /* (the byte's half: 0 the low one, first, or 4) */
+    for (a += i >> 1; n; n--) {
+        uint32_t code = (uint32_t)*a >> half;
+        a += half >> 2;
+        half ^= 4u;
         int32_t step = IMA_STEP[idx], vd = step >> 3;
         if (code & 4u)
             vd += step;
@@ -252,7 +254,7 @@ static void ima_run(const uint8_t *a, uint32_t i, uint32_t n, int32_t *ppred, in
         idx += IMA_IDX[code & 7u];
         idx = idx < 0 ? 0 : idx > 88 ? 88 : idx;
         if (out)
-            out[k] = (int16_t)pred;
+            *out++ = (int16_t)pred;
     }
     *ppred = pred;
     *pidx = idx;
@@ -332,66 +334,65 @@ void smp_fill_h(smp_cache_t *c, const smp_t *s, int32_t w, int16_t *h)
     c->idx = (uint8_t)idx;
 }
 
-int smp_play(smp_cache_t *c, const smp_t *s, int32_t *ppos, float *pfr, float inc, int dir, int32_t lo, int32_t hi,
-             float *out, int m)
-{
-    return smp_play_h(c, 0, s, ppos, pfr, inc, dir, lo, hi, out, m);
-}
+/* a stretch at a time, inside the window decoded and the region. Forwards below the sample's rate an output passes one of
+ * its samples at most: the pair it lies between is read only then (a the first, nx the next, d between them), and most
+ * often used twice. Else each output reads its pair, and fr (backwards inc is taken from it) gives it its whole part */
 int smp_play_h(smp_cache_t *c, int16_t *h, const smp_t *s, int32_t *ppos, float *pfr, float inc, int dir, int32_t lo,
                int32_t hi, float *out, int m)
 {
-    int32_t pos = *ppos, base = c->s == s && c->w >= 0 ? c->w : -0x40000000;
-    const int16_t *b = c->b;
-    float fr = *pfr;
-    int i;
+    int32_t pos = *ppos;
+    float fr = *pfr, a, nx, d, *o = out, *const oe = out + m;
+    const int slow = dir > 0 && inc < 0.999f;        /* (fr is below 1, or 1 after a turn: its sum below 2) */
     if (hi > (int32_t)s->n)
         hi = (int32_t)s->n;
     if (lo < 0)
         lo = 0;
-    if (dir > 0) {
-        for (i = 0; i < m; i++) {
-            uint32_t k;
-            if (pos < lo || pos >= hi)
-                break;
-            k = (uint32_t)(pos - base);
-            if (k >= SMP_WIN) {                      /* the next window (b[SMP_WIN] is its first: the interpolation's) */
-                base = pos & ~(SMP_WIN - 1);
-                smp_fill_h(c, s, base, h);
-                k = (uint32_t)(pos - base);
-            }
-            out[i] = ((float)b[k] + (float)(b[k + 1] - b[k]) * fr) * (1.0f / 32768.0f);
-            fr += inc;
-            if (fr >= 1.0f) {
-                int32_t w = (int32_t)fr;
-                pos += w;
-                fr -= (float)w;
-            }
-        }
-    } else {
-        for (i = 0; i < m; i++) {
-            uint32_t k;
-            if (pos < lo || pos >= hi)
-                break;
-            k = (uint32_t)(pos - base);
-            if (k >= SMP_WIN) {
-                base = pos & ~(SMP_WIN - 1);
-                smp_fill_h(c, s, base, h);
-                k = (uint32_t)(pos - base);
-            }
-            out[i] = ((float)b[k] + (float)(b[k + 1] - b[k]) * fr) * (1.0f / 32768.0f);
-            fr -= inc;
-            if (fr < 0.0f) {                         /* floor of a small negative number */
-                int32_t w = (int32_t)fr;
-                if ((float)w > fr)
+    if (dir <= 0)
+        inc = -inc;
+    while (o < oe && pos >= lo && pos < hi) {
+        const int16_t *p, *pe;
+        if (c->s != s || c->w < 0 || (uint32_t)(pos - c->w) >= SMP_WIN)   /* the next window (b[SMP_WIN] is its first:
+                                                                           * the interpolation's) */
+            smp_fill_h(c, s, pos & ~(SMP_WIN - 1), h);
+        p = c->b + (pos - c->w);
+        pe = c->b + (hi - c->w < SMP_WIN ? hi - c->w : SMP_WIN);
+        if (slow) {
+            a = (float)p[0];
+            nx = (float)*++p;                        /* (p at the pair's second: pe one on too) */
+            d = nx - a;
+            do {
+                *o++ = (a + d * fr) * (1.0f / 32768.0f);
+                fr += inc;
+                if (fr >= 1.0f) {
+                    fr -= 1.0f;
+                    if (++p > pe)
+                        break;
+                    a = nx;
+                    nx = (float)*p;
+                    d = nx - a;
+                }
+            } while (o < oe);
+            p--;
+        } else {
+            const int16_t *const ps = c->b + (lo > c->w ? lo - c->w : 0);
+            do {
+                int32_t w;
+                a = (float)p[0];
+                d = (float)(p[1] - p[0]);
+                *o++ = (a + d * fr) * (1.0f / 32768.0f);
+                fr += inc;
+                w = (int32_t)fr;
+                if ((float)w > fr)                   /* (its floor below 0 too) */
                     w--;
-                pos += w;
                 fr -= (float)w;
-            }
+                p += w;
+            } while (o < oe && p >= ps && p < pe);
         }
+        pos = c->w + (int32_t)(p - c->b);
     }
     *ppos = pos;
     *pfr = fr;
-    return i;
+    return (int)(o - out);
 }
 
 /* ---- the user bank ---- */

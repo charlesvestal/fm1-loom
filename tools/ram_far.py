@@ -16,8 +16,11 @@ those are rewritten in the IR that is then built. The linker refuses any call th
 The same code, moved: every sample is the same.
 
 Which ones: what 10,000 samples a second of both cores' program counters found while the eight test songs played on an
-FM-1 (2026-12-27), by time for the bytes. What never came up there is not here. RAM is short: look at the free SRAM of
-both builds before adding one."""
+FM-1 (2026-12-27), and then, of what still ran from the flash, what waited longest for its code for each of its bytes in
+three busy songs (2026-12-31; tools/ram_rank.py makes that list again from a new measurement). What never came up
+there is not here. A function that runs once a block is worth its room as much as a loop: its 64-byte lines have left the
+cache by the next block, about 600 cycles each. RAM is short: look at the free SRAM of both builds before adding one, and
+leave 1.5 KB."""
 import os
 import re
 import subprocess
@@ -26,24 +29,36 @@ from pathlib import Path
 
 SECTION = ".c1_text.dsp"
 RAM_FAR = {
-    None: ["add_glide", "add_in", "app_render", "copyf", "out_conv", "zerof", "engine_core2_state", "engine_duck_now",
-        "engine_render", "eu_entry", "fm1_cpu1_wait", "meter", "midi_due", "mst_finish", "plat_bta_job_pending",
+    None: ["add_peak", "app_render", "out_conv", "zerof", "engine_core2_state", "engine_duck_now",
+        "engine_render", "eu_entry", "fm1_cpu1_wait", "midi_due", "mst_finish", "plat_bta_job_pending",
         "plat_cpu2_busy", "plat_cpu2_run", "plat_cpu2_wait", "plat_sysex_send", "plat_usb_ch", "render_block",
-        "ua_clear_app"],
+        "ua_clear_app", "ret_after", "fx_done", "eng_midi_out", "c2_late", "pool_sends",
+        "mel_side", "meter_put", "c2_in", "fx_job_timed", "engine_load"],
     'dsp/bass303.c': ["run_decim"],
-    'dsp/drumline.c': ["control", "drumline_render", "drumline_render_kick", "volume_lin"],
-    'dsp/efx.c': ["efx_delay_blocks", "efx_lfo_hz", "efx_mark", "efx_need", "efx_slot_run", "efx_slot_want", "in_exp2"],
+    'dsp/drumline.c': ["drumline_render", "drumline_render_kick", "mix_1", "mix_2", "drumline_sounding",
+        "dynf_bus"],
+    'dsp/efx.c': ["efx_delay_blocks", "efx_lfo_hz", "efx_need", "efx_slot_run", "efx_slot_want", "in_exp2",
+        "efx_delay_secs", "efx_word", "efx_send_run", "rv_need16", "lu_taps",
+        "lu_line", "lu_two", "lu_wander", "lu_tank", "lu_half"],
     'dsp/fx.c': ["fx_delay_ask", "fx_lags", "fx_memory", "fx_need", "master_filters_block", "master_memory",
-        "master_need", "master_room", "mf_on"],
-    'dsp/synth.c': ["mod_publish", "P", "P2", "PK", "bus_prepare", "cs_cost", "eng_prep", "eng_run", "ins_alloc",
-        "ins_tail_set", "pf", "pfs", "slot_awake", "slot_ef", "slot_need", "slot_run", "slots_clear", "synth_bus_join",
+        "master_need", "master_room", "mf_on", "in_hp", "master_group_on", "fx_add", "fx_add_glide",
+        "fx_fading"],
+    'dsp/sample.c': ["smp_get", "ima_span"],
+    'dsp/synth.c': ["mod_publish", "P", "P2", "bus_prepare", "cs_cost", "eng_prep", "eng_run", "ins_alloc",
+        "ins_tail_set", "slot_awake", "slot_need", "slot_run", "synth_bus_join",
         "synth_conductor", "synth_idle", "synth_kit_scratch", "synth_kit_slots", "synth_load_hint", "synth_order",
-        "synth_perf", "synth_prepare", "synth_slots_mark", "synth_tap_trk", "synth_voice_trk", "tp_auto_hi",
-        "v_sounding", "voice_pitch", "voice_samples", "voice_render", "synth_render_on", "bus_out", "voice_chunk"],
-    'seq/seq.c': ["arp_speed", "bar_len_update", "bend_tick", "brain_follow_par", "brain_follows", "brain_src", "fx_on",
-        "grp_oct", "is_perc", "locks_tick", "players_follow_par", "s_pp", "seq_advance", "seq_song_six", "seq_step_q8",
-        "ts_halves"],
+        "synth_perf", "synth_prepare", "synth_tap_trk", "synth_voice_trk", "v_sounding", "voice_pitch",
+        "voice_samples", "voice_render", "synth_render_on", "bus_out", "voice_chunk", "voice_knobs", "lfo_wave_value", "wrap1",
+        "synth_voices_used", "tt_prep", "synth_split_ready", "organ_prep", "flt_lp", "out_mid", "out_two", "out_sends",
+        "smp_on", "eng_ahead", "flt_run", "lfo_value", "lfo_hz", "synth_drum_tracks", "synth_tempo",
+        "lfo_make", "lfo_wave_trem", "synth_slots_ring", "synth_bus_joins"],
+    'seq/seq.c': ["arp_speed", "bar_len_update", "locks_tick", "s_pp", "seq_advance",
+        "seq_is_perc", "seq_song_six", "seq_step_q8", "seq_until_event", "settings_same", "ts_halves", "loop_len",
+        "s_player", "six_q8"],
 }
+STANDARD = {}                               # (the standard build's besides)
+if os.environ.get("LOOM_CARD") != "1":        # (build.sh --card)
+    RAM_FAR = {u: v + STANDARD.get(u, []) for u, v in RAM_FAR.items()}
 CARD_ONLY = {"cs_cost"}                    # (the SD build's: the standard one has none)
 LEVEL = {None: "-Oz", "seq/pattern.c": "-Os", "seq/seq.c": "-Os"}   # (fm1.toml unity_opt, os; the others -O2)
 

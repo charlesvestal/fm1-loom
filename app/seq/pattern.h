@@ -205,7 +205,27 @@ static inline int eu_hit(int k, int n, int rot, int i)
     i = ((i - rot) % n + n) % n;
     return i * k % n < k;
 }
-static inline int lane_is_pool(unsigned param) { return param == LANE_POOL || param == LANE_DLEN || param == LANE_EUC; }   /* (no steps' values) */
+/* a kit track's drum players (2026-01-01): hits of their own on the steps a drum leaves empty, never written into them. One
+ * lane for the whole track, its pattern KP_PAT; a firmware before it drops the lane when it loads the project. Sound k + 1's
+ * at KP_AT(k): which player, then each player's settings as their knobs' places (none: KP_NEW's), kept while another plays */
+#define LANE_KPL 0xFFF9u
+#define KP_PAT 0xFFu
+#define KP_AT(k) ((k) * KP_N)
+enum { KP_TYPE, KP_AMOUNT, KP_LEVEL, KP_EVERY, KP_DENSITY, KP_N };      /* KP_LEVEL: | where << 5; KP_EVERY: | length << 3 */
+enum { KP_OFF, KP_GHOST, KP_FILL, NKP };
+enum { GW_ALL, GW_BEFORE, GW_AFTER, GW_OFF, NGW };                  /* a ghost's where: before or after a hit, off the beat */
+enum { KF_1, KF_2, KF_4, KF_8, KF_16, KF_SCENE, NKF };              /* a fill's every: bars, or before the scene changes */
+typedef struct { uint8_t type, amount, level, where, every, len, density; } kp_t;   /* amount, density 0..20 and level 0..19: 5 %
+                                                                     * a place (level from 5 %); len: beats - 1, 3 the bar */
+uint8_t kp_byte(const kp_t *p, int f);                              /* field f (KP_*) as the lane has it */
+/* a ghost may play on place at (0..) of a loop: the drum has no hit there, one before or after it; of a bar's (16) such places
+ * kp_share picks: twentieths of them, at least one, the same every time, odd: the sixteenths between the eighths first */
+int ghost_ok(const kp_t *p, int at, int hit, int before, int after);
+uint32_t kp_share(uint32_t on, int sound, int share, int odd);
+/* a fill's sixteenths, a bar being bar of them and a beat beat; its velocity (of ref) left of them before the line, 0 none */
+int fill_len(const kp_t *p, int beat, int bar);
+int fill_at(const kp_t *p, int sound, int len, int left, int ref);
+static inline int lane_is_pool(unsigned param) { return param == LANE_POOL || param == LANE_DLEN || param == LANE_EUC || param == LANE_KPL; }   /* (no steps' values) */
 static inline int lane_is_note(unsigned param)   /* a lane of notes, not locks (project keeps these) */
 {
     return lane_is_step_note(param) || lane_is_pool(param);
@@ -357,6 +377,18 @@ static inline uint8_t lane_shape_bits(int sh)  /* a shape's bits in pat */
     return sh <= LS_STEP || sh >= NLS ? 0u : (uint8_t)(LANE_GLIDE | (unsigned)(sh - LS_LINEAR) << 4);
 }
 
+/* the echo player: a note again and again, `times` of them (0: never set up), every
+ * EC_TICKS[every] twelfths of a sixteenth; each one quieter by fade %, moved by pitch semitones, coming sooner (speed > 0)
+ * or later by speed %, gate % of the time between two long, with chance % of sounding */
+typedef struct {
+    uint8_t on, times, every, fade;
+    int8_t pitch, speed;
+    uint8_t gate, chance;
+} echo_set_t;
+#define NEC_EVERY 11
+#define EC_TIMES 16
+extern const uint8_t EC_TICKS[NEC_EVERY];
+
 /* the whole pattern store: the project's (in the pool) */
 typedef struct {
     tpat_t pat[NSEQT][NPATT];
@@ -436,6 +468,8 @@ void lane_clear(lane_t *L, int k);
 int lane_count(const lane_t *L);
 int step_has_lock(const lane_t *L, int trk, int pat, int step);
 void step_clear_locks(lane_t *L, int trk, int pat, int step);
+void kp_get(const lane_t *L, int trk, int sound, kp_t *p);          /* sound 0..; no lane: off, the players as new */
+void kp_of(const lane_t *l, int sound, kp_t *p);                    /* the same of the lane itself, 0 none */
 int lane_val(const lane_t *L, int n, int trk, int pat, unsigned param, int step);   /* a lane's value on a step, of
                                                           * the n lanes at L: LOCK_NONE none */
 int step_tune(const lane_t *L, int trk, int pat, int step);       /* a drum step's note: semitones, 0 = none */

@@ -27,6 +27,8 @@ grep -c "  ok" build/card/lib.txt | sed "s/^/lib.xy: /; s/$/ checks ok/"
 app/build/host/loom-card_host tests/card/proj.xy build/card > build/card/proj.txt 2>&1 || { cat build/card/proj.txt; exit 1; }
 if grep -q FAIL build/card/proj.txt; then grep FAIL build/card/proj.txt; exit 1; fi
 grep -c "  ok" build/card/proj.txt | sed "s/^/proj.xy: /; s/$/ checks ok/"
+grep -q "^LOOM-8 SD" build/card/ident.txt && grep -q "github.com/charlesvestal/fm1-loom" build/card/ident.txt \
+    || { echo "FAIL the card's IDENT.TXT"; exit 1; }   # (proj.xy got it)
 "$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
 app/build/host/loom-card_host tests/card/projback.xy build/card > build/card/projback.txt 2>&1 || { cat build/card/projback.txt; exit 1; }
 if grep -q FAIL build/card/projback.txt; then grep FAIL build/card/projback.txt; exit 1; fi
@@ -35,6 +37,16 @@ grep -c "  ok" build/card/projback.txt | sed "s/^/projback.xy: /; s/$/ checks ok
 app/build/host/loom-card_host tests/card/proj16.xy build/card > build/card/proj16.txt 2>&1 || { cat build/card/proj16.txt; exit 1; }
 if grep -q FAIL build/card/proj16.txt; then grep FAIL build/card/proj16.txt; exit 1; fi
 grep -c "  ok" build/card/proj16.txt | sed "s/^/proj16.xy: /; s/$/ checks ok/"
+# the open project replaced from outside, as the iOS app does (tests/card/openslot.xy)
+"$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
+rm -rf build/card/openslot && mkdir -p build/card/openslot
+app/build/host/loom-card_host tests/card/openslot_make.xy build/card > build/card/openslot.txt 2>&1 || { cat build/card/openslot.txt; exit 1; }
+mcopy -n -i build/gen/card.img '::/FM1/FM-1_16/PROJ/S16K*' build/card/openslot/
+"$PY" tests/card/keep_image.py build/card/keep_src.loom8 build/card/openslot
+"$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
+app/build/host/loom-card_host tests/card/openslot.xy build/card >> build/card/openslot.txt 2>&1 || { cat build/card/openslot.txt; exit 1; }
+if grep -q FAIL build/card/openslot.txt; then grep FAIL build/card/openslot.txt; exit 1; fi
+grep -c "  ok" build/card/openslot.txt | sed "s/^/openslot.xy: /; s/$/ checks ok/"
 # the sends' memory on a project opened after another (tests/card/sendmem.xy)
 "$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
 app/build/host/loom-card_host tests/card/sendmem.xy build/card > build/card/sendmem.txt 2>&1 || { cat build/card/sendmem.txt; exit 1; }

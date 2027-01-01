@@ -112,6 +112,46 @@ static void record_first(int countin, int off)
     printf("ok %s, %s\n", cur, off ? "no pattern" : "scene switch");
 }
 
+/* A take that grows its pattern: a note a little ahead of a new bar goes on that bar's step 1, not the pattern's, and
+ * sounds once. The take's first note, just ahead of the pattern's start, goes on step 1 and the pattern stays a bar. */
+static void record_early_bar(int mode)
+{
+    cur = "record-early-bar";
+    reset();
+    S.rec_target = 0;
+    S.rec_auto = mode == 0;
+    S.rec_extend = mode == 1;
+    seq_rec(&S, 1);
+    start();
+    for (int i = 0; i < 16; i++) {                /* quarter notes, four bars, each a quarter step early */
+        run_to((uint32_t)(i * 4 * 11025 / 2) - (i ? L16 / 4 : 0));
+        seq_key(&S, 0, 48 + i, 1, 100);
+        run(L16);
+        seq_key(&S, 0, 48 + i, 0, 0);
+    }
+    run(L16);
+    CHECK(count(E_ON, 0) == 16);
+    stop();
+    CHECK(tp_len(&P.pat[0][0]) == 64);
+    for (int i = 0; i < 64; i++)
+        CHECK(st(0, i)->note[0] == (i % 4 ? 0 : 48 + i / 4) && !st(0, i)->note[1]);
+    reset();
+    S.rec_target = 0;
+    S.rec_auto = mode == 0;
+    S.rec_extend = mode == 1;
+    seq_rec(&S, 1);
+    start();
+    run(16 * L16 - L16 / 4);
+    seq_key(&S, 0, 60, 1, 100);
+    run(L16);
+    seq_key(&S, 0, 60, 0, 0);
+    run(L16);
+    CHECK(count(E_ON, 0) == 1 && st(0, 0)->note[0] == 60 && tp_len(&P.pat[0][0]) == 16);
+    stop();
+    CHECK(st(0, 0)->note[0] == 60 && tp_len(&P.pat[0][0]) == 16);
+    printf("ok %s, %s\n", cur, mode ? "extend" : "auto");
+}
+
 int main(void)
 {
     int failed = record_across_scene(0, 0, 60);
@@ -119,6 +159,8 @@ int main(void)
     failed |= record_across_scene(0, 1, 62);
     failed |= record_across_scene(1, PAT_NONE, 60);
     record_across_pattern();
+    record_early_bar(0);
+    record_early_bar(1);
     for (int countin = 0; countin < 2; countin++)
         for (int off = 0; off < 2; off++)
             record_first(countin, off);

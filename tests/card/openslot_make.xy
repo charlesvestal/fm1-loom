@@ -1,0 +1,10 @@
+# another project 16 for openslot.xy: its files taken from the card by run.sh
+sd build/gen/card.img
+cardin
+projnew
+bpm 120
+wait 20
+projsave 16
+wait 300
+expect projat 16 3
+backup out:keep_src.loom8

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 """tests/card/multi.xy's recordings: each note sounding at the pitch of the region it should play (the strongest
-frequency of each channel while held), and steadily (no gap: the stream kept up).
+frequency of each channel while held), and steadily (no gap: the stream kept up). And its last two screenshots: a number
+with no instrument in it has the picture of none.
    tests/card/check_multi.py DIR"""
 import sys, wave
 import numpy as np
+from PIL import Image
 
 def peak(path, t0, t1):
     w = wave.open(path)
@@ -29,4 +31,8 @@ for name, held, fl, fr in CASES:
     print('%s %s: L %.1f Hz R %.1f Hz (want %.1f%s), level %.1f .. %.1f dB' %
           ('  ok' if ok else 'FAIL', name, f[0], f[1], fl, ' / %.1f' % fr if fr else '', lo, hi))
     bad += not ok
+none, empty = (Image.open(sys.argv[1] + '/card_multi_%s.png' % n).convert('RGB').crop((0, 40, 240, 150)) for n in ('none', 'empty'))
+ok = none.tobytes() == empty.tobytes()
+print('%s card_multi_empty.png: %s' % ('  ok' if ok else 'FAIL', 'no instrument' if ok else 'not what none shows'))
+bad += not ok
 sys.exit(1 if bad else 0)

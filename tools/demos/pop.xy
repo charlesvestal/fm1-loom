@@ -475,14 +475,14 @@ knob 6 p4 0
 play 6 C4 on 1
 play 6 C4 off
 bars 3.5
-throw echo on mel 5
+throw fade on mel 5
 bars 0.5
-throw echo off mel 5
+throw fade off mel 5
 # outro 2: the hook through the echo
 bars 1
-throw echo on mel 4
+throw fade on mel 4
 bars 1
-throw echo off mel 4
+throw fade off mel 4
 wait 3000
 wavstop
 stats

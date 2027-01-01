@@ -177,11 +177,11 @@ bars 1
 knob 2 cut 50
 bars 1
 knob 2 cut 42
-throw echo on mel 5
+throw fade on mel 5
 bars 1
 knob 2 cut 34
 bars 1
-throw echo off mel 5
+throw fade off mel 5
 wait 12000
 wavstop
 stats

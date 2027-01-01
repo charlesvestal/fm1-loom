@@ -24,9 +24,9 @@
  * the wall's feedback (0.5x .. x1 at 64 .. as far as it stays stable). */
 typedef struct fxslot fxslot_t;
 #ifdef PLAT_HOST
-#define FXSLOT_BYTES 2056             /* (the host's pointers are wider) */
+#define FXSLOT_BYTES 1480             /* (the host's pointers are wider) */
 #else
-#define FXSLOT_BYTES 2032             /* (fx.c checks it: 2,032 B, 2026-12-16: the delay's filters, #91) */
+#define FXSLOT_BYTES 1448             /* (fx.c checks it: 1,444 B, all of it used; 2,032 B till the reverbs' rings went) */
 #endif
 void fx_init(fxslot_t *f);
 void fx_set(fxslot_t *f, int ef, const uint8_t k[3], const uint8_t x[4]);   /* the effect (EF_*), its knobs and extras
@@ -49,6 +49,21 @@ void fx_process(fxslot_t *f, const float *in, float *out_l, float *out_r, uint32
  * lag, but for the lines' rounding); the SPU modes and lush take it as that much more pre-delay. fx_lags: the effect
  * is one of those (the rest have no line to hide it in: the engine runs them in time) */
 void fx_process_lag(fxslot_t *f, const float *in, float *out_l, float *out_r, uint32_t n, int lag);
+/* the mix's sums (engine.c; here for the CPU's own loops: tools/loops.py): src into dst, and src at a gain into dst */
+void fx_add(float *dst, const float *src, uint32_t n);
+/* a gain that glides to its target (one pole, ~10 ms) instead of stepping each block, which zippered
+ * on quick turns of a level or pan (X0X). cur < 0: never used, takes the target at once (no fade-in
+ * at boot); settled, cur IS the target, so the product is the unsmoothed one exactly */
+typedef struct { float cur, tgt; } glide_t;
+#define GLIDE_A 0.0022651f                                /* 1 - exp(-1 / (10 ms * 44.1 kHz)) */
+/* will it change no more? It is at its target, or as near as it gets: some 1.3e-5 from one of 0.5 or more a step rounds to
+ * nothing, and fx_add_glide takes only what is within 1e-5 for there. Every gain sent that high ends so */
+static inline int glide_rests(const glide_t *g)
+{
+    const float c = g->cur, d = g->tgt - c;
+    return d == 0.0f || (c + d * GLIDE_A == c && (d >= 1e-5f || d <= -1e-5f));
+}
+void fx_add_glide(float *dst, const float *src, glide_t *g, uint32_t n);
 int fx_lags(const fxslot_t *f);
 void fx_clear(fxslot_t *f);                                 /* its memory and states at rest, its settings kept */
 int fx_awake(const fxslot_t *f);                            /* the slot works this block: its input heard, or its line

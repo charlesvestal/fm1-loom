@@ -1,0 +1,66 @@
+# The step menu open: its steps' keys flash, held or let go, and stop when it closes. With a step still held, EDIT goes
+# to that step's locks, and a knob there leaves the track's sound alone; ARP goes to its tricks
+wait 300
+turn ALGO 1
+notes 2 1 1 1 100 60 64
+notes 2 1 5 1 100 62
+key w0 down
+key w4 down
+wait 60
+tap SEL
+key w0 up
+key w4 up
+wait 60
+expect ledkey 0 2
+expect ledkey 7 2
+wait 100
+expect ledkey 0 0
+expect ledkey 7 0
+wait 100
+expect ledkey 0 2
+expect ledkey 7 2
+tap HOME
+wait 250
+expect ledkey 0 1
+wait 100
+expect ledkey 0 1
+# a step still held: EDIT is its locks
+key w0 down
+wait 60
+tap SEL
+wait 60
+tap EDIT
+wait 60
+expect page Steps
+expect lockpage Engine
+turn K1 3
+wait 60
+expect par2.e1 0
+expect lock 2 1 1 e1 3
+expect lock 2 1 5 e1 255
+key w0 up
+wait 60
+expect page Steps
+expect note 2 1 1 60
+# and with one of two let go in the menu, only the one still held
+key w0 down
+key w4 down
+wait 60
+tap SEL
+key w4 up
+wait 60
+tap EDIT
+turn K1 2
+wait 60
+key w0 up
+expect page Steps
+expect lock 2 1 1 e1 5
+expect lock 2 1 5 e1 255
+# all let go: EDIT leaves for the track's page, as from any list
+key w0 down
+wait 60
+tap SEL
+key w0 up
+tap EDIT
+wait 60
+expect page Engine

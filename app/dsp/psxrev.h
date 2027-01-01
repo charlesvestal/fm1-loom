@@ -89,12 +89,23 @@ _Static_assert(NREG == EFX_SPU_NREG, "efx.h EFX_SPU_NREG: the SPU's registers");
 /* the registers at a size (x1 .. x4) and the volumes at decay / damp */
 static void spu_derive(spu_t *s, int mode, float size, float decay, float damp)
 {
+    static const uint8_t AT[20] = {R_DLSAME, R_MLSAME, R_DRSAME, R_MRSAME, R_DRDIFF, R_MLDIFF, R_DLDIFF, R_MRDIFF,
+                                   R_MLCOMB1, R_MLCOMB2, R_MLCOMB3, R_MLCOMB4, R_MRCOMB1, R_MRCOMB2, R_MRCOMB3, R_MRCOMB4,
+                                   R_MLAPF1, R_MRAPF1, R_MLAPF2, R_MRAPF2};
     const uint16_t *R = spu_reg(mode);
     float w = mode >= NSPU ? 0.0f : (float)(int16_t)R[R_VWALL] * (1.0f / 32768.0f), aw = fm_fabsf(w), mx, sc;
+    int16_t *t = s->at;
     int i;
-    for (i = 0; i < NREG; i++)
-        if (i >= R_MLSAME || i == R_DAPF1 || i == R_DAPF2)
-            s->a[i] = (int32_t)((float)R[i] * size + 0.5f);
+    for (i = 0; i < (int)sizeof AT; i++) {       /* (spu_ticks' order; a reflection's last sample, an allpass's delay) */
+#define AT_SIZE(r) (int16_t)((float)R[r] * size + 0.5f)
+        const int16_t p = AT_SIZE(AT[i]);
+        if (i < 8 && (i & 1))
+            *t++ = (int16_t)(p - 1);
+        if (i >= 16)
+            *t++ = (int16_t)(p - AT_SIZE(i < 18 ? R_DAPF1 : R_DAPF2));
+        *t++ = p;
+#undef AT_SIZE
+    }
     mx = aw > 1e-5f ? fm_clampf(0.99f / aw, 0.5f, 10.0f) : 1.0f;        /* psxverb's v2_update_decay */
     sc = decay <= 0.5f ? 0.5f + decay : 1.0f + (decay - 0.5f) * 2.0f * (mx - 1.0f);
     s->vwall = fm_clampf(w * sc, -0.995f, 0.995f);
@@ -107,27 +118,20 @@ static void spu_derive(spu_t *s, int mode, float size, float decay, float damp)
 
 static void spu_reset(spu_t *s, int mode)
 {
-    int i;
-    for (i = 0; i < 128; i++)
-        s->in[i] = 0.0f;
-    for (i = 0; i < 64; i++)
-        s->up[0][i] = s->up[1][i] = 0.0f;
-    s->out[0][0] = s->out[0][1] = s->out[1][0] = s->out[1][1] = 0.0f;
-    s->tl = s->th = s->tr = s->thr = 0.0f;
-    s->base = 0;
-    s->ip = s->up_w = s->phase = 0;
+    uint8_t *z = (uint8_t *)s;
+    for (int i = 0; i < (int)sizeof *s; i++)
+        z[i] = 0;
     s->mode = (uint8_t)mode;
     s->clear = FX_RV_LEN;
     s->quiet = FX_RV_LEN * 2;
 }
 
-/* an address (base + off, both 0 .. n - 1) on a ring of n (lush's too; spu_tick's "-1" reads made so: spu_m1) */
+/* an address (base + off, both 0 .. n - 1) on a ring of n (lush's too) */
 static inline uint32_t spu_at(uint32_t n, uint32_t base, int32_t off)
 {
     uint32_t i = base + (uint32_t)off;
     return i >= n ? i - n : i;
 }
-static inline int32_t spu_m1(int32_t a, uint32_t n) { return a > 0 ? a - 1 : (int32_t)n - 1; }   /* (a - 1 on the ring) */
 static inline float spu_rd(const int16_t *w, uint32_t n, uint32_t base, int32_t off)
 {
     return (float)w[spu_at(n, base, off)] * (1.0f / 32768.0f);
@@ -140,70 +144,101 @@ static inline int32_t spu_wr(int16_t *w, uint32_t n, uint32_t base, int32_t off,
     return k;
 }
 
-/* one 22.05 kHz tick: x the decimated send (vLIN applied); the two outputs, before the interpolators.
- * Returns the bits of everything written (0: the tick wrote only zeros) */
-static inline int32_t spu_tick(spu_t *s, int16_t *w, uint32_t n, float x, float *lo, float *ro)
+/* The work area's own steps, 1/32768, from the send's decimation to the return's level: a power of two, so every sum
+ * and product comes out the same, to the bit */
+static inline float spu_get(const int16_t *p) { return (float)*p; }
+static inline int32_t spu_put(int16_t *p, float v)
 {
-    const int32_t *a = s->a;
-    const uint32_t b = s->base;
+    int32_t k = (int32_t)v;
+    k = k > 32767 ? 32767 : k < -32768 ? -32768 : k;
+    *p = (int16_t)k;
+    return k;
+}
+/* the places again where one has come to the ring's end, or the ring has gone round: each lies on the ring as it is, from
+ * its base, so a tick has nothing to look at till the next one does. (As the ring goes round none lies past its base: each
+ * comes out below 0 or at it) */
+static __attribute__((noinline)) void spu_wrap(spu_t *s, uint32_t n)
+{
+    const int32_t b = s->base >= n ? 0 : (int32_t)s->base;
+    int32_t most = b;
+    s->base = (uint32_t)b;
+    for (int i = 0; i < EFX_SPU_NAT; i++) {
+        int32_t p = b + s->at[i];
+        p = p >= (int32_t)n ? p - (int32_t)n : p < 0 ? p + (int32_t)n : p;
+        s->at[i] = (int16_t)(p - b);
+        most = p > most ? p : most;
+    }
+    s->left = (int32_t)n - most;
+}
+/* nt ticks at 22.05 kHz: x the decimated send (vLIN applied); the two outputs, before the interpolators. Counts the frames
+ * since anything but zeros was written or came in (any) */
+static __attribute__((noinline)) void spu_ticks(spu_t *s, int16_t *w, uint32_t n, const float *x, float *lo, float *ro,
+                                                int nt, int any)
+{
     const float vw = s->vwall, vi = s->viir;
-    float iir, l, r, d;
-    int32_t any = 0;
-    iir = spu_rd(w, n, b, spu_m1(a[R_MLSAME], n));
-    any |= spu_wr(w, n, b, a[R_MLSAME], (x + spu_rd(w, n, b, a[R_DLSAME]) * vw - iir) * vi + iir);
-    iir = spu_rd(w, n, b, spu_m1(a[R_MRSAME], n));
-    any |= spu_wr(w, n, b, a[R_MRSAME], (x + spu_rd(w, n, b, a[R_DRSAME]) * vw - iir) * vi + iir);
-    iir = spu_rd(w, n, b, spu_m1(a[R_MLDIFF], n));
-    any |= spu_wr(w, n, b, a[R_MLDIFF], (x + spu_rd(w, n, b, a[R_DRDIFF]) * vw - iir) * vi + iir);
-    iir = spu_rd(w, n, b, spu_m1(a[R_MRDIFF], n));
-    any |= spu_wr(w, n, b, a[R_MRDIFF], (x + spu_rd(w, n, b, a[R_DLDIFF]) * vw - iir) * vi + iir);
-    l = s->vcomb[0] * spu_rd(w, n, b, a[R_MLCOMB1]) + s->vcomb[1] * spu_rd(w, n, b, a[R_MLCOMB2]) +
-        s->vcomb[2] * spu_rd(w, n, b, a[R_MLCOMB3]) + s->vcomb[3] * spu_rd(w, n, b, a[R_MLCOMB4]);
-    r = s->vcomb[0] * spu_rd(w, n, b, a[R_MRCOMB1]) + s->vcomb[1] * spu_rd(w, n, b, a[R_MRCOMB2]) +
-        s->vcomb[2] * spu_rd(w, n, b, a[R_MRCOMB3]) + s->vcomb[3] * spu_rd(w, n, b, a[R_MRCOMB4]);
-    d = spu_rd(w, n, b, a[R_MLAPF1] - a[R_DAPF1]);
-    l -= s->vapf1 * d;
-    any |= spu_wr(w, n, b, a[R_MLAPF1], l);
-    l = l * s->vapf1 + d;
-    d = spu_rd(w, n, b, a[R_MRAPF1] - a[R_DAPF1]);
-    r -= s->vapf1 * d;
-    any |= spu_wr(w, n, b, a[R_MRAPF1], r);
-    r = r * s->vapf1 + d;
-    d = spu_rd(w, n, b, a[R_MLAPF2] - a[R_DAPF2]);
-    l -= s->vapf2 * d;
-    any |= spu_wr(w, n, b, a[R_MLAPF2], l);
-    l = l * s->vapf2 + d;
-    d = spu_rd(w, n, b, a[R_MRAPF2] - a[R_DAPF2]);
-    r -= s->vapf2 * d;
-    any |= spu_wr(w, n, b, a[R_MRAPF2], r);
-    r = r * s->vapf2 + d;
-    s->base = b + 1u < n ? b + 1u : 0u;
-    *lo = l;
-    *ro = r;
-    return any;
+    int32_t quiet = s->quiet;
+    while (nt > 0) {
+        int16_t *p = w + s->base;
+        int c = nt < s->left ? nt : s->left;
+        nt -= c, s->left -= c, s->base += (uint32_t)c;
+        for (; c > 0; c--, p++) {
+            const int16_t *a = s->at;
+            const float in = *x++;
+            float l, r;
+            int32_t wrote = any;
+#define RD(i) spu_get(p + a[i])
+#define WR(i, v) (wrote |= spu_put(p + a[i], (v)))
+            for (int k = 0; k < 4; k++, a += 3) {        /* the reflections: the wall's, its own last, the write */
+                const float iir = RD(1);
+                WR(2, (in + RD(0) * vw - iir) * vi + iir);
+            }
+            l = s->vcomb[0] * RD(0) + s->vcomb[1] * RD(1) + s->vcomb[2] * RD(2) + s->vcomb[3] * RD(3);
+            r = s->vcomb[0] * RD(4) + s->vcomb[1] * RD(5) + s->vcomb[2] * RD(6) + s->vcomb[3] * RD(7);
+            a += 8;
+            for (int k = 0; k < 2; k++, a += 4) {        /* the allpasses, a side after the other: the read, the write */
+                const float v = k ? s->vapf2 : s->vapf1;
+                float d = RD(0);
+                l -= v * d;
+                WR(1, l);
+                l = l * v + d;
+                d = RD(2);
+                r -= v * d;
+                WR(3, r);
+                r = r * v + d;
+            }
+#undef RD
+#undef WR
+            *lo++ = l;
+            *ro++ = r;
+            quiet = wrote ? 0 : quiet + 2;
+        }
+        if (s->left == 0)
+            spu_wrap(s, n);
+    }
+    s->quiet = quiet;
 }
 
-/* the decimator: the 39 taps over the last 39 inputs of a doubled ring of 64 (the newest at ip - 1); lush's too */
-static inline float spu_decim_at(const float *in, uint32_t ip)
+/* the decimator: the send's m frames in, a tick each second one: the 39 taps over the last 39 of them (a row: the 38
+ * before these, then these), in the area's steps, less (vLIN = 8000h: -1): -32768 in the taps */
+static __attribute__((noinline)) void spu_decimate(spu_t *s, const float *x, int m, float *o)
 {
-    const float *z = in + ip + 64u - 20u;                            /* the centre: 19 samples back (z[-19..19] lie
-                                                                      * in the doubled ring) */
-    float y = 0.5f * z[0];
-    int k;
-    for (k = 0; k < 10; k++)
-        y += SPU_HB[k] * (z[-1 - 2 * k] + z[1 + 2 * k]);
-    return y;
+    const float *z = s->in + 20 - s->phase;   /* (the first tick's centre, 19 frames back) */
+    int j;
+    for (j = 0; j < m; j++)
+        s->in[38 + j] = x[j];
+#define TAP(k) (-32768.0f * SPU_HB[k]) * (z[-1 - 2 * (k)] + z[1 + 2 * (k)])
+    for (j = (m + s->phase) >> 1; j > 0; j--, z += 2)
+        *o++ = -16384.0f * z[0] + TAP(0) + TAP(1) + TAP(2) + TAP(3) + TAP(4) + TAP(5) + TAP(6) + TAP(7) + TAP(8) + TAP(9);
+#undef TAP
+    LOOP_X2
+    for (j = 0; j < 38; j++)
+        s->in[j] = s->in[m + j];
 }
-static inline float spu_decimate(const spu_t *s) { return spu_decim_at(s->in, s->ip); }
 /* an interpolator: the zero-stuffed 22.05 kHz side through the same FIR, x2: one output is the side taps'
  * sum (between two inputs), the next the input 10 ticks back (the centre tap, 0.5 x 2) */
-static inline void spu_interp(const float *u, uint32_t w, float *o0, float *o1)
+static inline float spu_mid(const float *z)
 {
-    const float *z = u + w + 31u - 9u;                               /* (z[-9..9]: in the doubled ring) */
-    float y = 0.0f;
-    int k;
-    for (k = 0; k < 10; k++)
-        y += SPU_HB[k] * (z[k] + z[-1 - k]);
-    *o0 = 2.0f * y;
-    *o1 = z[0];
+#define TAP(k) (2.0f * SPU_HB[k]) * (z[k] + z[-1 - (k)])
+    return TAP(0) + TAP(1) + TAP(2) + TAP(3) + TAP(4) + TAP(5) + TAP(6) + TAP(7) + TAP(8) + TAP(9);
+#undef TAP
 }
