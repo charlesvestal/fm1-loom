@@ -118,17 +118,6 @@ static inline float bd_atan(float x)
  * compares and selects take four */
 static inline float bd_clamp(float x, float lo, float hi) { return fm_minf(fm_maxf(x, lo), hi); }
 static inline int16_t bd_s16(float x) { return (int16_t)bd_clamp(x, -32767.0f, 32767.0f); }
-/* a ring's tap di (+ fr) samples behind p, linearly interpolated (Braids' Mix of the two) */
-SY_INLINE float bd_tap(const int16_t *d, int n, int p, int di, float fr)
-{
-    int a = p - di, b;
-    if (a < 0)
-        a += n;
-    b = a - 1;
-    if (b < 0)
-        b += n;
-    return (float)d[a] + (float)(d[b] - d[a]) * fr;
-}
 static inline float bd_od(float x) { return fm_tanhf(2.0f * x) * 1.0373147f; }   /* ws_moderate_overdrive */
 /* bd_od for |x| <= 1 (voile's vowel and whisper): below |2x| = 0.5 fm_tanhf's own Taylor branch (the same value),
  * above it a polynomial in |2x| - 1.25 (within 1.3e-7 of tanh to |2x| = 2: fm_tanhf's exp2 and divide are
@@ -136,7 +125,7 @@ static inline float bd_od(float x) { return fm_tanhf(2.0f * x) * 1.0373147f; }  
 static inline float vo_od(float x)
 {
     float y = 2.0f * x, a = fm_fabsf(y), u, r;
-    if (a < 0.5f)
+    if (__builtin_expect(a < 0.5f, 1))
         return fm_tanhf(y) * 1.0373147f;
     u = a - 1.25f;
     r = 1.690596691e-03f;
@@ -353,290 +342,386 @@ static void cn_chunk(voice_t *v)
         }
 }
 
-static void cn_pluck(voice_t *v, int16_t *dl, float *xl, int m, float g)
+/* A call may be a whole chunk's rest (voice_samples), up to SY_CHUNK samples: what a sub-block's end does (a state's flush,
+ * a partial's decay) each loop does where it falls: at the sub-blocks' ends (the first q samples in) and the call's */
+static inline int bd_first(const voice_t *v) { return SUB - (v->pos & (SUB - 1)); }
+static inline int bd_least(int a, int b) { return a < b ? a : b; }
+
+/* the pluck: noise into the line, played as it goes in; then the string: the averaging chases the read head round the line
+ * (n long), each place it passes averaged with the next: every one, at a loss (keep; timbre's lower half: cn_prep), or some,
+ * by the noise, at none (keep 32768, which changes nothing). The samples beside the read head are kept: the next place's (at)
+ * and the last two as it left them (p1, p2). dl[n] is a copy of dl[0], made as that is written */
+static __attribute__((noinline)) void cn_pluck(voice_t *v, float *xl, int m)
 {
     const cfg_t *c = &v->c;
-    int n = (int)v->o[12], w = (int)v->o[10], ini = (int)v->o[11], i;
-    float ph = v->o[9], step = c->ex[0], nlp = v->o[8], kn = c->ex[3];
-    int32_t loss = (int32_t)c->ex[1];
-    uint32_t up = (uint32_t)c->ex[2], r = v->rng;
+    int16_t *dl = cn_mem[v->tws].s, *q, *turn;
+    const float g = CN_GAIN[CN_PLUCK], step = c->ex[0], fn = v->o[12];
+    const int32_t keep = 32768 - (int32_t)c->ex[1];
+    const uint32_t up = (uint32_t)c->ex[2];
+    const int n = (int)fn, w = (int)v->o[10];
+    int ini = (int)v->o[11], k1;
+    float ph = v->o[9], nlp = v->o[8];
+    uint32_t r = v->rng;
+    int32_t at, p1, p2;
     if (n < 8) {
-        for (i = 0; i < m; i++)
-            xl[i] = 0.0f;
+        for (; m > 0; m--)
+            *xl++ = 0.0f;
         return;
     }
-    for (i = 0; i < m; i++) {
-        float out;
-        if (ini > 0) {                           /* the pluck: noise into the line, played as it goes in */
-            int32_t x;
-            ini--;
-            nlp += kn * (frand(&r) - nlp);
-            x = ((int32_t)dl[ini] + 3 * (int32_t)(nlp * 32767.0f)) >> 2;
-            dl[ini] = (int16_t)x;
-            if (ini == 0)
-                dl[n] = dl[0];
-            out = (float)x;
-        } else {
-            int rd, k;
-            ph += step;
-            if (ph >= (float)n)
-                ph -= (float)n;
-            rd = (int)ph + 2;
-            if (rd >= n)
-                rd -= n;
-            while (w != rd) {                    /* the averaging chases the read head */
-                int nx = w + 1 == n ? 0 : w + 1;
-                if ((xs(&r) & 0xFFFFu) <= up) {
-                    int32_t s = ((int32_t)dl[w] + dl[nx]) / 2;
-                    if (loss)
-                        s = s * (32768 - loss) >> 15;
-                    dl[w] = (int16_t)s;
-                }
-                if (w == 0)
-                    dl[n] = dl[0];
-                w = nx;
+    for (; m > 0 && ini > 0; m--) {
+        ini--;
+        nlp += c->ex[3] * (frand(&r) - nlp);
+        at = ((int32_t)dl[ini] + 3 * (int32_t)(nlp * 32767.0f)) >> 2;
+        dl[ini] = (int16_t)at;
+        *xl++ = (float)at * (1.0f / 32768.0f) * g;
+        if (ini == 0)
+            dl[n] = (int16_t)at;
+    }
+    v->o[8] = nlp;
+    v->o[11] = (float)ini;
+    q = dl + w;
+    turn = w ? dl + n - 1 : dl;                  /* (the line's next end, its last place or its first) */
+    k1 = w > 1 ? w - 2 : w - 2 + n;              /* (the read place it has caught up with) */
+    at = *q;
+    p1 = dl[k1 + 1];
+    p2 = dl[k1];
+    for (; m > 0; m--) {
+        int k, j;
+        ph += step;
+        if (ph >= fn)
+            ph -= fn;
+        k = (int)ph;
+        j = k - k1;
+        if (j < 0)
+            j += n;
+        k1 = k;
+        for (; j > 0; j--) {
+            const int32_t nx = q[1];
+            const uint32_t x = xs(&r);
+            p2 = p1;
+            p1 = at;
+            if ((x & 0xFFFFu) <= up) {
+                p1 = (at + nx) / 2 * keep >> 15;
+                *q = (int16_t)p1;
             }
-            k = (int)ph;
-            out = (float)dl[k] + (float)(dl[k + 1] - dl[k]) * (ph - (float)k);
+            at = nx;
+            if (__builtin_expect(q == turn, 0)) {
+                turn = dl;
+                if (q == dl) {
+                    dl[n] = (int16_t)p1;
+                    turn += n - 1;
+                } else
+                    q = dl - 1;
+            }
+            q++;
         }
-        xl[i] = out * (1.0f / 32768.0f) * g;
+        *xl++ = ((float)p2 + (float)(p1 - p2) * (ph - (float)k)) * (1.0f / 32768.0f) * g;
     }
     v->rng = r;
-    v->o[8] = nlp;
     v->o[9] = ph;
-    v->o[10] = (float)w;
-    v->o[11] = (float)ini;
+    v->o[10] = (float)(q - dl);
+}
+/* The bow's, the reed's and the flute's lines: the first n0 places of the slot, and the rest (the reed: one line). Each is
+ * written at a place (o[1], o[2]) and read some samples behind it (c.ex[0], c.ex[2]; between two samples there, the model's
+ * part of the way). cn_span: how many samples, k at most, can run before a place wraps: their pointers, the sample read
+ * before the first, and the places moved on. (A delay under a sample reads what the sample before wrote: one at a time) */
+typedef struct { int16_t *w; const int16_t *r; float old; } cn_tap_t;
+static __attribute__((noinline)) int cn_span(voice_t *v, cn_tap_t *l, int n0, int k)
+{
+    int16_t *d = cn_mem[v->tws].s;
+    int i, n = n0, lines = n0 < CN_LEN ? 2 : 1;
+    for (i = 0; i < lines; i++, d += n, n = CN_LEN - n0) {
+        const int p = (int)v->o[1 + i], di = (int)v->c.ex[2 * i], a = p - di < 0 ? p - di + n : p - di;
+        k = di < 1 ? 1 : bd_least(k, bd_least(n - p, n - a));
+        l[i].w = d + p;
+        l[i].r = d + a;
+        l[i].old = (float)d[a > 0 ? a - 1 : n - 1];
+    }
+    for (i = 0, n = n0; i < lines; i++, n = CN_LEN - n0) {
+        const int p = (int)v->o[1 + i] + k;
+        v->o[1 + i] = (float)(p >= n ? 0 : p);
+    }
+    return k;
 }
 #define BOW_ATT (0.025f * SY_SR)                 /* the bow's speed: up over 25 ms, back to 80 % over 5 */
 #define BOW_DEC (0.005f * SY_SR)
-static void cn_bow(voice_t *v, int16_t *dl, float *xl, int m, float g)
+static __attribute__((noinline)) void cn_bow(voice_t *v, float *xl, int m)
 {
     const cfg_t *c = &v->c;
-    int16_t *dn = dl, *db = dl + CN_NECK;
-    const int nb = CN_LEN - CN_NECK;
-    int pn = (int)v->o[1], pb = (int)v->o[2], ni = (int)c->ex[0], bi = (int)c->ex[2], i;
-    float nf = c->ex[1], bf = c->ex[3], ks = c->ex[4], bp = c->ex[5], bg = c->ex[6];
+    const float nf = c->ex[1], bf = c->ex[3], ks = c->ex[4], bp = c->ex[5], bg = c->ex[6];
     float t = v->o[3], lp = v->o[4], y0 = v->o[5], y1 = v->o[6];
-    for (i = 0; i < m; i++) {
-        float bv = bd_tap(db, nb, pb, bi, bf), nv = bd_tap(dn, CN_NECK, pn, ni, nf), br, nr, bow, vd, d, nw, tmp;
-        lp = bv * bg + lp * bp;
-        br = -lp;
-        nr = -nv;
-        bow = t < BOW_ATT ? t * (6553.6f / BOW_ATT)
-                          : t < BOW_ATT + BOW_DEC ? 6553.6f - (t - BOW_ATT) * (1310.7f / BOW_DEC) : 5242.9f;
-        t = fm_minf(t + 1.0f, BOW_ATT + BOW_DEC);
-        vd = bow - (br + nr);
-        d = fm_minf(fm_fabsf(vd) * ks, 3.99f) + 0.75f;   /* the friction: 1 / (|dv| + 0.75)^4, at most 1 */
-        d *= d;
-        nw = fm_minf(1.0f / (d * d), 1.0f) * vd;
-        dn[pn] = bd_s16(br + nw);
-        db[pb] = bd_s16(nr + nw);
-        if (++pn >= CN_NECK)
-            pn = 0;
-        if (++pb >= nb)
-            pb = 0;
-        tmp = bv * 0.19998f + y0 * 1.671405f - y1 * 0.701929f;   /* the body: Braids' at 48 kHz, moved */
-        xl[i] = bd_clamp((tmp - y1) * (1.0f / 32768.0f), -1.0f, 1.0f) * g;
-        y1 = y0;
-        y0 = tmp;
+    int q = bd_first(v);
+    while (m > 0) {
+        cn_tap_t l[2];
+        int k = cn_span(v, l, CN_NECK, bd_least(m, q));
+        int16_t *wn = l[0].w, *wb = l[1].w;
+        const int16_t *rn = l[0].r, *rb = l[1].r;
+        float on = l[0].old, ob = l[1].old;
+        m -= k;
+        q -= k;
+        do {
+            const float an = (float)*rn++, ab = (float)*rb++;
+            const float bv = ab + (ob - ab) * bf, nv = an + (on - an) * nf;   /* (whole numbers: their difference exact) */
+            float br, nr, bow = 5242.9f, vd, d, nw, tmp;
+            ob = ab;
+            on = an;
+            lp = bv * bg + lp * bp;
+            br = -lp;
+            nr = -nv;
+            if (__builtin_expect(t < BOW_ATT + BOW_DEC, 0)) {
+                bow = t < BOW_ATT ? t * (6553.6f / BOW_ATT) : 6553.6f - (t - BOW_ATT) * (1310.7f / BOW_DEC);
+                t = fm_minf(t + 1.0f, BOW_ATT + BOW_DEC);
+            }
+            vd = bow - (br + nr);
+            d = fm_minf(fm_fabsf(vd) * ks, 3.99f) + 0.75f;   /* the friction: 1 / (|dv| + 0.75)^4, at most 1 */
+            d *= d;
+            nw = fm_minf(1.0f / (d * d), 1.0f) * vd;
+            *wn++ = bd_s16(br + nw);
+            *wb++ = bd_s16(nr + nw);
+            tmp = bv * 0.19998f + y0 * 1.671405f - y1 * 0.701929f;   /* the body: Braids' at 48 kHz, moved */
+            *xl++ = bd_clamp((tmp - y1) * (1.0f / 32768.0f), -1.0f, 1.0f) * CN_GAIN[CN_BOW];
+            y1 = y0;
+            y0 = tmp;
+        } while (--k > 0);
+        if (!q || !m) {
+            lp = fm_flush(lp);
+            y0 = fm_flush(y0);
+            y1 = fm_flush(y1);
+            q = SUB;
+        }
     }
-    v->o[1] = (float)pn;
-    v->o[2] = (float)pb;
     v->o[3] = t;
-    v->o[4] = fm_flush(lp);
-    v->o[5] = fm_flush(y0);
-    v->o[6] = fm_flush(y1);
+    v->o[4] = lp;
+    v->o[5] = y0;
+    v->o[6] = y1;
 }
-static void cn_reed(voice_t *v, int16_t *dl, float *xl, int m, float g)
+static __attribute__((noinline)) void cn_reed(voice_t *v, float *xl, int m)
 {
     const cfg_t *c = &v->c;
-    int p = (int)v->o[1], di = (int)c->ex[0], i;
-    float fr = c->ex[1], k = c->ex[2], nd = c->ex[3], rf = c->ex[4];
+    const float fr = c->ex[1], kb = c->ex[2], nd = c->ex[3], rf = c->ex[4];
     float lp = v->o[4], bo = v->o[7], dx = v->o[14], dy = v->o[15];
     uint32_t r = v->rng;
-    for (i = 0; i < m; i++) {
-        float br = 26214.0f + frand(&r) * nd, dv = bd_tap(dl, CN_LEN, p, di, fr), pd, reed, out;
-        pd = dv * 0.5f + lp;                     /* the bore's two-tap average */
-        lp = dv * 0.5f;
-        pd = pd * rf - br;
-        reed = bd_clamp(pd * -0.30005f + 22938.0f, -32767.0f, 32767.0f);
-        out = bd_clamp(pd * reed * (1.0f / 32768.0f) + br, -32767.0f, 32767.0f);
-        dl[p] = bd_s16(out);
-        if (++p >= CN_LEN)
-            p = 0;
-        bo += k * (out - bo);                    /* the body */
-        dy = bo - dx + 0.9985f * dy;             /* (and its DC) */
-        dx = bo;
-        xl[i] = dy * (1.0f / 32768.0f) * g;
+    int q = bd_first(v);
+    while (m > 0) {
+        cn_tap_t l[1];
+        int k = cn_span(v, l, CN_LEN, bd_least(m, q));
+        int16_t *w = l[0].w;
+        const int16_t *rd = l[0].r;
+        float old = l[0].old;
+        m -= k;
+        q -= k;
+        do {
+            const float br = 26214.0f + frand(&r) * nd, at = (float)*rd++, dv = at + (old - at) * fr;
+            float pd, reed, out;
+            old = at;
+            pd = dv * 0.5f + lp;                 /* the bore's two-tap average */
+            lp = dv * 0.5f;
+            pd = pd * rf - br;
+            reed = bd_clamp(pd * -0.30005f + 22938.0f, -32767.0f, 32767.0f);
+            out = bd_clamp(pd * reed * (1.0f / 32768.0f) + br, -32767.0f, 32767.0f);
+            *w++ = (int16_t)out;
+            bo += kb * (out - bo);               /* the body */
+            dy = bo - dx + 0.9985f * dy;         /* (and its DC) */
+            dx = bo;
+            *xl++ = dy * (1.0f / 32768.0f) * CN_GAIN[CN_REED];
+        } while (--k > 0);
+        if (!q || !m) {
+            dy = fm_flush(dy);
+            q = SUB;
+        }
     }
     v->rng = r;
-    v->o[1] = (float)p;
     v->o[4] = lp;
     v->o[7] = bo;
     v->o[14] = dx;
-    v->o[15] = fm_flush(dy);
+    v->o[15] = dy;
 }
 #define FL_ATT (0.005f * SY_SR / 3.0f)           /* the breath: Braids' 1.7 ms up, 3.3 ms to 80 % */
 #define FL_DEC (0.01f * SY_SR / 3.0f)
-static void cn_flute(voice_t *v, int16_t *dl, float *xl, int m, float g)
+static __attribute__((noinline)) void cn_flute(voice_t *v, float *xl, int m)
 {
     const cfg_t *c = &v->c;
-    int16_t *db = dl, *dj = dl + CN_BORE;
-    const int nj = CN_LEN - CN_BORE;
-    int pb = (int)v->o[1], pj = (int)v->o[2], bi = (int)c->ex[0], ji = (int)c->ex[2], i;
-    float bf = c->ex[1], jf = c->ex[3], k = c->ex[4], bn = c->ex[5], bp = c->ex[6];
+    const float bf = c->ex[1], jf = c->ex[3], kl = c->ex[4], k1 = 1.0f - kl, bn = c->ex[5], b0 = 34078.7f * c->ex[6];
     float t = v->o[3], lp = v->o[4], dx = v->o[5], dy = v->o[6], ox = v->o[14], oy = v->o[15];
     uint32_t r = v->rng;
-    for (i = 0; i < m; i++) {
-        float bv = bd_tap(db, CN_BORE, pb, bi, bf) * 2.0f, jv = bd_tap(dj, nj, pj, ji, jf) * 2.0f, br, rf, pd, xj;
-        br = t < FL_ATT ? t * (42598.4f / FL_ATT) : t < FL_ATT + FL_DEC ? 42598.4f - (t - FL_ATT) * (8519.7f / FL_DEC) : 34078.7f;
-        t = fm_minf(t + 1.0f, FL_ATT + FL_DEC);
-        br *= bp;
-        br += frand(&r) * bn * br;
-        lp = -k * bv + (1.0f - k) * lp;          /* the bore's end: an inverting low-pass, then its DC out */
-        dy = FL_DCP * dy + lp - dx;
-        dx = lp;
-        rf = dy;
-        pd = br - rf * 0.5f;
-        dj[pj] = bd_s16(pd * 0.5f);
-        xj = bd_clamp(jv, 0.0f, 65535.0f) * (1.0f / 32768.0f);
-        pd = fm_minf(xj * xj * xj - xj, 1.0f) * 32767.0f + rf * 0.5f;   /* the jet: x^3 - x */
-        db[pb] = bd_s16(pd * 0.5f);
-        if (++pb >= CN_BORE)
-            pb = 0;
-        if (++pj >= nj)
-            pj = 0;
-        oy = bv - ox + 0.9985f * oy;             /* the output's DC (the breath's) out */
-        ox = bv;
-        xl[i] = bd_clamp(oy * (0.5f / 32768.0f), -1.0f, 1.0f) * g;
+    int q = bd_first(v);
+    while (m > 0) {
+        cn_tap_t l[2];
+        int k = cn_span(v, l, CN_BORE, bd_least(m, q));
+        int16_t *wb = l[0].w, *wj = l[1].w;
+        const int16_t *rb = l[0].r, *rj = l[1].r;
+        float ob = l[0].old, oj = l[1].old;
+        m -= k;
+        q -= k;
+        do {
+            const float ab = (float)*rb++, aj = (float)*rj++;
+            const float bv = (ab + (ob - ab) * bf) * 2.0f, jv = (aj + (oj - aj) * jf) * 2.0f;
+            float br = b0, rf, pd, xj;
+            ob = ab;
+            oj = aj;
+            if (__builtin_expect(t < FL_ATT + FL_DEC, 0)) {
+                br = (t < FL_ATT ? t * (42598.4f / FL_ATT) : 42598.4f - (t - FL_ATT) * (8519.7f / FL_DEC)) * c->ex[6];
+                t = fm_minf(t + 1.0f, FL_ATT + FL_DEC);
+            }
+            br += frand(&r) * bn * br;
+            lp = -kl * bv + k1 * lp;             /* the bore's end: an inverting low-pass, then its DC out */
+            dy = FL_DCP * dy + lp - dx;
+            dx = lp;
+            rf = dy;
+            pd = br - rf * 0.5f;
+            *wj++ = bd_s16(pd * 0.5f);
+            xj = bd_clamp(jv, 0.0f, 65535.0f) * (1.0f / 32768.0f);
+            pd = fm_minf(xj * xj * xj - xj, 1.0f) * 32767.0f + rf * 0.5f;   /* the jet: x^3 - x */
+            *wb++ = bd_s16(pd * 0.5f);
+            oy = bv - ox + 0.9985f * oy;         /* the output's DC (the breath's) out */
+            ox = bv;
+            *xl++ = bd_clamp(oy * (0.5f / 32768.0f), -1.0f, 1.0f) * CN_GAIN[CN_FLUTE];
+        } while (--k > 0);
+        if (!q || !m) {
+            lp = fm_flush(lp);
+            dy = fm_flush(dy);
+            oy = fm_flush(oy);
+            q = SUB;
+        }
     }
     v->rng = r;
-    v->o[14] = ox;
-    v->o[15] = fm_flush(oy);
-    v->o[1] = (float)pb;
-    v->o[2] = (float)pj;
     v->o[3] = t;
-    v->o[4] = fm_flush(lp);
+    v->o[4] = lp;
     v->o[5] = dx;
-    v->o[6] = fm_flush(dy);
+    v->o[6] = dy;
+    v->o[14] = ox;
+    v->o[15] = oy;
 }
-/* the partials over m samples: each a phasor turning, at its amplitude; the decays a sub-block at a time
- * (PT_D holds the decay of SUB samples: 0.36 ms steps, far under a step's hearing). Two partials at a time over
- * the m samples, added into xl in the partials' order (the same sums as a partial after another each sample):
- * their state stays in registers (the FM-1's floats share its sixteen general registers; eleven at once spilled
- * nearly all of them every sample) */
-SY_INLINE void cn_part2(float *pt, int j, float *xl, int m, float g, const int two, const int first, const int last)
+/* a partial's decay over k samples (PT_D holds that of SUB: 0.36 ms steps, far under a step's hearing) */
+static __attribute__((noinline)) float cn_part_dec(float d, int k) { return fm_exp2f(fm_log2f(d) * (float)k * (1.0f / SUB)); }
+/* two of the bell's or the drum's partials (two 0: pt's own, the bell's last) over m samples: each a phasor turning, at its
+ * amplitude in units of 1 / u, added into xl, the first before the second. Their state stays in registers (all eleven at once
+ * spilled nearly all of it every sample): so two samples a turn, and a function of its own for the drum's noise: its mix t
+ * takes the first times h->a too, and the second times the noise n2, h->sc and h->ng */
+typedef struct { float *t; const float *n2; float a, sc, ng; } cn_hit_t;
+#define CN_TURN(i)                                                                            \
+    do {                                                                                      \
+        float nr = r0 * c0 - i0 * s0;                                                         \
+        i0 = r0 * s0 + i0 * c0;                                                               \
+        r0 = nr;                                                                              \
+        nr = r1 * c1 - i1 * s1;                                                               \
+        i1 = r1 * s1 + i1 * c1;                                                               \
+        r1 = nr;                                                                              \
+        xl[i] = xl[i] + i0 * a0 + i1 * a1;                                                    \
+    } while (0)
+SY_INLINE void cn_turned(float *pt, float *xl, int q, int m, const int two, const float u, const float iu, const cn_hit_t *h, const int noisy)
 {
-    float r0 = pt[PT_RE + j], i0 = pt[PT_IM + j], a0 = pt[PT_AMP + j], c0 = pt[PT_C + j], s0 = pt[PT_S + j];
-    float r1 = two ? pt[PT_RE + j + 1] : 0.0f, i1 = two ? pt[PT_IM + j + 1] : 0.0f, a1 = two ? pt[PT_AMP + j + 1] : 0.0f;
-    float c1 = two ? pt[PT_C + j + 1] : 0.0f, s1 = two ? pt[PT_S + j + 1] : 0.0f;
-    int i;
-    for (i = 0; i < m; i++) {
-        float nr = r0 * c0 - i0 * s0, x;
-        i0 = r0 * s0 + i0 * c0;
-        r0 = nr;
-        x = (first ? 0.0f : xl[i]) + i0 * a0;
-        if (two) {
-            nr = r1 * c1 - i1 * s1;
-            i1 = r1 * s1 + i1 * c1;
-            r1 = nr;
-            x += i1 * a1;
+    float *pb = pt + two, r0 = pt[PT_RE], i0 = pt[PT_IM], a0 = pt[PT_AMP], r1 = pb[PT_RE], i1 = pb[PT_IM], a1 = two ? pb[PT_AMP] : 0.0f;
+    const float c0 = pt[PT_C], s0 = pt[PT_S], c1 = pb[PT_C], s1 = pb[PT_S];
+    float *t = noisy ? h->t : 0;
+    const float *n2 = noisy ? h->n2 : 0, a = noisy ? h->a : 0.0f, sc = noisy ? h->sc : 0.0f, ng = noisy ? h->ng : 0.0f;
+    while (m > 0) {
+        const int k = bd_least(m, q);
+        int j;
+        a0 *= u;
+        a1 *= u;
+        for (j = noisy ? 0 : k >> 1; j > 0; j--, xl += 2) {
+            CN_TURN(0);
+            CN_TURN(1);
         }
-        xl[i] = last ? bd_clamp(x, -1.0f, 1.0f) * g : x;
+        for (j = noisy ? k : k & 1; j > 0; j--, xl++) {
+            CN_TURN(0);
+            if (noisy) {
+                *t = *t + i0 * a0 * a + i1 * a1 * *n2++ * sc * ng;
+                t++;
+            }
+        }
+        a0 = fm_flush(a0 * iu * (k == SUB ? pt[PT_D] : cn_part_dec(pt[PT_D], k)));
+        a1 = fm_flush(a1 * iu * (k == SUB ? pb[PT_D] : cn_part_dec(pb[PT_D], k)));
+        m -= k;
+        q = SUB;
     }
-    pt[PT_RE + j] = r0;
-    pt[PT_IM + j] = i0;
     if (two) {
-        pt[PT_RE + j + 1] = r1;
-        pt[PT_IM + j + 1] = i1;
+        pb[PT_RE] = r1;
+        pb[PT_IM] = i1;
+        pb[PT_AMP] = a1;
     }
+    pt[PT_RE] = r0;
+    pt[PT_IM] = i0;
+    pt[PT_AMP] = a0;
 }
-/* the bell's eleven partials (the last pass clips the sum and gives it the gain g) */
-static void cn_bell(voice_t *v, float *pt, float *xl, int m, float g)
+static __attribute__((noinline)) void cn_pair(float *pt, float *xl, int q, int m, int two, float u)
 {
-    int j;
-    (void)v;
-    cn_part2(pt, 0, xl, m, g, 1, 1, 0);
-    for (j = 2; j < 10; j += 2)
-        cn_part2(pt, j, xl, m, g, 1, 0, 0);
-    cn_part2(pt, 10, xl, m, g, 0, 0, 1);
-    for (j = 0; j < 11; j++)
-        pt[PT_AMP + j] = fm_flush(pt[PT_AMP + j] * (m == SUB ? pt[PT_D + j] : fm_exp2f(fm_log2f(pt[PT_D + j]) * (float)m * (1.0f / SUB))));
+    cn_turned(pt, xl, q, m, two, u, u > 1.0f ? 1.0f / 32767.0f : 1.0f, 0, 0);
 }
-/* the drum's partial j over m samples (in Braids' int16 units): its phasor turned, its sample into the partials'
- * sum hs and the mix t (the noise's share on partials 1 and 3, n2 the noise); the last one makes the output */
-SY_INLINE void cn_dpart(voice_t *v, float *pt, const int j, const float *n2, float *hs, float *t, float *xl, int m,
-                        float g)
+static __attribute__((noinline)) void cn_noisy(float *pt, float *xl, int q, int m, const cn_hit_t *h)
 {
-    float re = pt[PT_RE + j], im = pt[PT_IM + j], am = pt[PT_AMP + j] * 32767.0f, co = pt[PT_C + j], sn = pt[PT_S + j];
-    float hg = v->c.ex[1], ng = v->c.ex[2];
+    cn_turned(pt, xl, q, m, 1, 32767.0f, 1.0f / 32767.0f, h, 1);
+}
+static __attribute__((noinline)) void cn_bell(voice_t *v, float *xl, int m)
+{
+    float *pt = cn_mem[v->tws].f;
     int i;
-    for (i = 0; i < m; i++) {
-        float nr = re * co - im * sn, p;
-        im = re * sn + im * co;
-        re = nr;
-        p = im * am;
-        if (j == 0) {
-            hs[i] = 0.0f + p;
-            t[i] = p;
-        } else if (j == 5) {
-            float h = hs[i] + p;
-            xl[i] = bd_clamp((t[i] + h * hg) * (1.0f / 32768.0f), -1.0f, 1.0f) * g;
-        } else {
-            hs[i] += p;
-            if (j == 1)
-                t[i] = t[i] + p * n2[i] * (1.0f / 256.0f) * (0.75f - ng);
-            else if (j == 3)
-                t[i] = t[i] + p * n2[i] * (1.0f / 512.0f) * ng;
-        }
-    }
-    pt[PT_RE + j] = re;
-    pt[PT_IM + j] = im;
-    pt[PT_AMP + j] = fm_flush(am * (1.0f / 32767.0f) *
-                              (m == SUB ? pt[PT_D + j] : fm_exp2f(fm_log2f(pt[PT_D + j]) * (float)m * (1.0f / SUB))));
+    for (i = 0; i < m; i++)
+        xl[i] = 0.0f;
+    for (i = 0; i < 11; i += 2)                  /* (two at nothing: they add zeros to a sum begun at 0, never -0, and stay
+                                                  * there until a strike, which sets their phasors: left out) */
+        if (pt[PT_AMP + i] != 0.0f || pt[PT_AMP + i + 1] != 0.0f)
+            cn_pair(pt + i, xl, bd_first(v), m, i < 10, 1.0f);
+    for (i = 0; i < m; i++)
+        xl[i] = bd_clamp(xl[i], -1.0f, 1.0f) * CN_GAIN[CN_BELL];
 }
-/* the noise, then the six partials a pass each (their state in registers, not spilled each sample): every sum in
- * Braids' order (s = p0 + p1 x noise + p3 x noise + their sum x hg), so the same samples as all six each sample */
-static void cn_drum(voice_t *v, float *pt, float *xl, int m, float g)
+/* the noise, then the six partials (in Braids' int16 units) by twos: every sum in Braids' order (s = p0 + p1 x noise +
+ * p3 x noise + their sum x hg), so the same samples as all six each sample. xr, which a voice in mono has no use for, holds
+ * the mix */
+static __attribute__((noinline)) void cn_drum(voice_t *v, float *xl, float *xr, int m)
 {
-    float f = v->c.ex[0], l0 = v->o[8], l1 = v->o[9], l2 = v->o[10], n2[SUB], hs[SUB], t[SUB];
+    const cfg_t *c = &v->c;
+    float *pt = cn_mem[v->tws].f, f = c->ex[0], l0 = v->o[8], l1 = v->o[9], l2 = v->o[10], n2[SY_CHUNK];
+    cn_hit_t hit = {xr, n2, 1.0f, 1.0f / 256.0f, 0.75f - c->ex[2]};
     uint32_t r = v->rng;
-    int i;
+    int i, q = bd_first(v), left = q;
     for (i = 0; i < m; i++) {
         float nz = bd_clamp(frand(&r) * 32768.0f, -16384.0f, 16384.0f);
         l0 += (nz - l0) * f;
         l1 += (l0 - l1) * f;
         l2 += (l1 - l2) * f;
         n2[i] = l2;
+        xl[i] = xr[i] = 0.0f;
+        if (--left == 0 || i == m - 1) {         /* (a sub-block's end, or the call's) */
+            l0 = fm_flush(l0);
+            l1 = fm_flush(l1);
+            l2 = fm_flush(l2);
+            left = SUB;
+        }
     }
     v->rng = r;
-    v->o[8] = fm_flush(l0);
-    v->o[9] = fm_flush(l1);
-    v->o[10] = fm_flush(l2);
-    cn_dpart(v, pt, 0, n2, hs, t, xl, m, g);
-    cn_dpart(v, pt, 1, n2, hs, t, xl, m, g);
-    cn_dpart(v, pt, 2, n2, hs, t, xl, m, g);
-    cn_dpart(v, pt, 3, n2, hs, t, xl, m, g);
-    cn_dpart(v, pt, 4, n2, hs, t, xl, m, g);
-    cn_dpart(v, pt, 5, n2, hs, t, xl, m, g);
+    v->o[8] = l0;
+    v->o[9] = l1;
+    v->o[10] = l2;
+    cn_noisy(pt, xl, q, m, &hit);
+    hit.a = 0.0f;
+    hit.sc = 1.0f / 512.0f;
+    hit.ng = c->ex[2];
+    if (hit.ng != 0.0f)
+        cn_noisy(pt + 2, xl, q, m, &hit);
+    else                                         /* (color's lower half: zeros into the mix, which could at most turn a -0
+                                                  * into 0; the last step adds it to what is never -0) */
+        cn_pair(pt + 2, xl, q, m, 1, 32767.0f);
+    cn_pair(pt + 4, xl, q, m, 1, 32767.0f);
+    for (i = 0; i < m; i++)
+        xl[i] = bd_clamp((xr[i] + xl[i] * c->ex[1]) * (1.0f / 32768.0f), -1.0f, 1.0f) * CN_GAIN[CN_DRUM];
 }
 static __attribute__((noinline)) void cn_run(voice_t *v, float *xl, float *xr, int m)
 {
     int md = (int)v->c.ex[19], i;
-    float g = CN_GAIN[md];
-    (void)xr;
     if (v->tws >= CN_SLOTS || (int)v->o[0] != md + 1) {   /* no slot (never expected): silence */
         for (i = 0; i < m; i++)
             xl[i] = 0.0f;
         return;
     }
     switch (md) {
-    case CN_PLUCK: cn_pluck(v, cn_mem[v->tws].s, xl, m, g); break;   /* (each model's gain at its last step) */
-    case CN_BOW: cn_bow(v, cn_mem[v->tws].s, xl, m, g); break;
-    case CN_REED: cn_reed(v, cn_mem[v->tws].s, xl, m, g); break;
-    case CN_FLUTE: cn_flute(v, cn_mem[v->tws].s, xl, m, g); break;
-    case CN_BELL: cn_bell(v, cn_mem[v->tws].f, xl, m, g); break;
-    default: cn_drum(v, cn_mem[v->tws].f, xl, m, g); break;
+    case CN_PLUCK: cn_pluck(v, xl, m); break;    /* (each model's gain at its last step) */
+    case CN_BOW: cn_bow(v, xl, m); break;
+    case CN_REED: cn_reed(v, xl, m); break;
+    case CN_FLUTE: cn_flute(v, xl, m); break;
+    case CN_BELL: cn_bell(v, xl, m); break;
+    default: cn_drum(v, xl, xr, m); break;
     }
 }
 
@@ -802,37 +887,44 @@ static void vo_chunk(voice_t *v)
     }
     v->o[7] = 0.0f;
 }
-/* the two formants as rotating phasors (o[2] / o[8] and o[3] / o[9]: cos / sin), back to 1 + 0i each period
+/* (each model takes a call of any length up to SY_CHUNK, as cane's do: a sub-block's end where it falls)
+ * the two formants as rotating phasors (o[2] / o[8] and o[3] / o[9]: cos / sin), back to 1 + 0i each period
  * (Braids' phases reset); a rotation is four multiplies where a sine is a polynomial */
-static void vo_vosim(voice_t *v, float *xl, int m, float g)
+static __attribute__((noinline)) void vo_vosim(voice_t *v, float *xl, int m)
 {
     const cfg_t *c = &v->c;
     float p = v->o[1], ar = v->o[2], ai = v->o[8], br_ = v->o[3], bi = v->o[9], dx = v->o[4], dy = v->o[5];
-    float d = c->ex[0], ca = c->ex[3], sa = c->ex[4], cb = c->ex[5], sb = c->ex[6], br = c->ex[18];
+    const float d = c->ex[0], ca = c->ex[3], sa = c->ex[4], cb = c->ex[5], sb = c->ex[6], br = c->ex[18], g = VO_GAIN[VO_VOSIM];
     uint32_t r = v->rng;
-    int i;
-    for (i = 0; i < m; i++) {
-        float s, w, t;
-        p += d;
-        t = ar * ca - ai * sa;
-        ai = ar * sa + ai * ca;
-        ar = t;
-        t = br_ * cb - bi * sb;
-        bi = br_ * sb + bi * cb;
-        br_ = t;
-        if (p >= 1.0f) {                         /* a period: the formants start again */
-            p -= 1.0f;
-            ar = br_ = 1.0f;
-            ai = bi = 0.0f;
-            s = 0.0f;
-        } else {
-            w = vo_bell(p);
-            s = (0.75f + 0.5f * ai + 0.25f * bi) * w;
-            s = s + (frand(&r) * w - s) * br;    /* breath: noise under the window */
-        }
-        dy = (s - 0.75f) - dx + 0.9985f * dy;
-        dx = s - 0.75f;
-        xl[i] = dy * g;
+    int q = bd_first(v);
+    while (m > 0) {
+        int k = bd_least(m, q);
+        m -= k;
+        q = SUB;
+        do {
+            float s, w, t;
+            p += d;
+            t = ar * ca - ai * sa;
+            ai = ar * sa + ai * ca;
+            ar = t;
+            t = br_ * cb - bi * sb;
+            bi = br_ * sb + bi * cb;
+            br_ = t;
+            if (__builtin_expect(p >= 1.0f, 0)) {   /* a period: the formants start again */
+                p -= 1.0f;
+                ar = br_ = 1.0f;
+                ai = bi = 0.0f;
+                s = 0.0f;
+            } else {
+                w = vo_bell(p);
+                s = (0.75f + 0.5f * ai + 0.25f * bi) * w;
+                s = s + (frand(&r) * w - s) * br;   /* breath: noise under the window */
+            }
+            dy = (s - 0.75f) - dx + 0.9985f * dy;
+            dx = s - 0.75f;
+            *xl++ = dy * g;
+        } while (--k > 0);
+        dy = fm_flush(dy);
     }
     v->rng = r;
     v->o[1] = p;
@@ -841,52 +933,82 @@ static void vo_vosim(voice_t *v, float *xl, int m, float g)
     v->o[3] = br_;
     v->o[9] = bi;
     v->o[4] = dx;
-    v->o[5] = fm_flush(dy);
+    v->o[5] = dy;
 }
-static void vo_vowel(voice_t *v, float *xl, int m, float g)
+/* the vowel's three formants over k samples, before the overdrive: their sum (t1, t2: the sine's column at the amplitude; sq:
+ * the square's) under the period's window, their phases back to 0 as a period starts; nz: with noisy resets (two of the
+ * consonants) */
+typedef struct { float p, f1, f2, f3; uint32_t r; } vowel_t;
+static __attribute__((noinline)) void vo_formants(vowel_t *f, float d, const float *inc, float nz, float *x, int k)
+{
+    const float *amp = inc + 3, i1 = inc[0], i2 = inc[1], i3 = inc[2];
+    const int8_t *t1 = FMT_SINE + (int)amp[0], *t2 = FMT_SINE + (int)amp[1];
+    const int sq = FMT_SQ[(int)amp[2]];
+    float p = f->p, f1 = f->f1, f2 = f->f2, f3 = f->f3;
+    for (; k > 0; k--) {
+        float o;
+        int s;
+        p = step1s(p, d);
+        f1 = step1s(f1, i1);
+        f2 = step1s(f2, i2);
+        f3 = step1s(f3, i3);
+        s = t1[(int)(f1 * 16.0f) << 4] + t2[(int)(f2 * 16.0f) << 4] + (f3 < 0.5f ? sq : -sq);
+        o = (float)(s < -128 ? -128 : s > 128 ? 128 : s) * (float)(255 - (int)(p * 256.0f));   /* (floats: a -0 stays one) */
+        if (__builtin_expect(p < d || nz > 0.0f, 0)) {
+            const float pn = nz > 0.0f ? p + frand(&f->r) * nz : p;
+            if ((pn >= 0.0f && pn < d) || (pn >= 1.0f && pn < 1.0f + d)) {
+                f1 = f2 = f3 = 0.0f;
+                o = 0.0f;
+            }
+        }
+        *x++ = o;
+    }
+    f->p = p;
+    f->f1 = f1;
+    f->f2 = f2;
+    f->f3 = f3;
+}
+static __attribute__((noinline)) void vo_vowel(voice_t *v, float *xl, int m)
 {
     const cfg_t *c = &v->c;
-    float p = v->o[1], f1 = v->o[2], f2 = v->o[3], f3 = v->o[4], left = v->o[5], d = c->ex[0], dx = v->o[8], dy = v->o[9];
-    int cons = left > 0.0f, i;
-    const float *inc = cons ? c->ex + 7 : c->ex + 1, *amp = cons ? c->ex + 10 : c->ex + 4;
-    int a1 = (int)amp[0], a2 = (int)amp[1], a3 = (int)amp[2];
-    float nz = cons ? c->ex[13] : 0.0f;
-    uint32_t r = v->rng;
-    for (i = 0; i < m; i++) {
-        int s, k3;
-        float x, pn;
-        p += d;
-        if (p >= 1.0f)
-            p -= 1.0f;
-        f1 = step1(f1, inc[0]);
-        f2 = step1(f2, inc[1]);
-        f3 = step1(f3, inc[2]);
-        k3 = (int)(f3 * 16.0f);
-        s = FMT_SINE[((int)(f1 * 16.0f) << 4) | a1] + FMT_SINE[((int)(f2 * 16.0f) << 4) | a2] + (k3 < 8 ? FMT_SQ[a3] : -FMT_SQ[a3]);
-        x = (float)(s < -128 ? -128 : s > 128 ? 128 : s) * (float)(255 - (int)(p * 256.0f));
-        pn = nz > 0.0f ? p + frand(&r) * nz : p;
-        if ((pn >= 0.0f && pn < d) || (pn >= 1.0f && pn < 1.0f + d)) {   /* the period: the formants' phases back to 0 */
-            f1 = f2 = f3 = 0.0f;
-            x = 0.0f;
-        }
-        x = vo_od(x * (1.0f / 32768.0f));
-        dy = x - dx + 0.995f * dy;              /* its DC out (the window's ramp makes it one-sided) */
-        dx = x;
-        xl[i] = dy * g;
+    float left = v->o[5], dx = v->o[8], dy = v->o[9];
+    vowel_t f = {v->o[1], v->o[2], v->o[3], v->o[4], v->rng};
+    int q = bd_first(v), k, i;
+    for (k = 0, i = q; k < m && left > 0.0f; i += SUB) {   /* the consonant: to the end of the sub-block it ends in */
+        i = bd_least(i, m);
+        left = fm_maxf(left - (float)(i - k), 0.0f);
+        k = i;
     }
-    if (cons) {
-        left -= (float)m;
-        if (left < 0.0f)
-            left = 0.0f;
+    vo_formants(&f, c->ex[0], c->ex + 7, c->ex[13], xl, k);
+    vo_formants(&f, c->ex[0], c->ex + 1, 0.0f, xl + k, m - k);
+    while (m > 0) {
+        k = bd_least(m, q);
+        m -= k;
+        q = SUB;
+        do {
+            const float x = vo_od(*xl * (1.0f / 32768.0f));
+            dy = x - dx + 0.995f * dy;           /* its DC out (the window's ramp makes it one-sided) */
+            dx = x;
+            *xl++ = dy * VO_GAIN[VO_VOWEL];
+        } while (--k > 0);
+        dy = fm_flush(dy);
     }
-    v->rng = r;
-    v->o[1] = p;
-    v->o[2] = f1;
-    v->o[3] = f2;
-    v->o[4] = f3;
+    v->rng = f.r;
+    v->o[1] = f.p;
+    v->o[2] = f.f1;
+    v->o[3] = f.f2;
+    v->o[4] = f.f3;
     v->o[5] = left;
     v->o[8] = dx;
-    v->o[9] = fm_flush(dy);
+    v->o[9] = dy;
+}
+/* a saw at phase p less its edge's residual (top: 1 - d): most samples are clear of both edges, their residual 0 */
+SY_INLINE float vo_saw(float p, float d, float id, float top)
+{
+    float e = 0.0f;
+    if (__builtin_expect(p < d || p > top, 0))
+        e = blep(p, d, id);
+    return 2.0f * p - 1.0f - e;
 }
 /* Braids' SVF (Q 64): its band-pass */
 SY_INLINE float vo_svf(float *lp, float *bp, float k, float in)
@@ -897,84 +1019,102 @@ SY_INLINE float vo_svf(float *lp, float *bp, float k, float in)
     *bp = bd_clamp(*bp + k * h, -32767.0f, 32767.0f);
     return *bp;
 }
-/* the choir's formants j and j + 1 over the m samples into acc (the last pair: the output, at gain g). Two at a
+/* the choir's formants j and j + 1 over the m samples into acc (the last pair: the output there, at the gain). Two at a
  * time keep their state in registers (the FM-1's floats share its sixteen general registers: five at once
  * spilled most of them every sample); the sum in the order of five at once, so the same samples */
-SY_INLINE void vo_fof2(voice_t *v, int j, const float *ins, float *acc, float *xl, int m, float g, const int last)
+SY_INLINE void vo_fof2(voice_t *v, int j, const float *ins, float *acc, int q, int m, const int last)
 {
-    float l0 = v->o[2 + j], b0 = v->o[7 + j], k0 = v->c.ex[1 + j], l1 = v->o[3 + j], b1 = v->o[8 + j], k1 = v->c.ex[2 + j];
-    int i;
-    for (i = 0; i < m; i++) {
-        float in = ins[i], s = acc[i] + vo_svf(&l0, &b0, k0, in);
-        s += vo_svf(&l1, &b1, k1, in);
-        if (last)
-            xl[i] = bd_clamp(s * (1.0f / (8.0f * 32768.0f)), -1.0f, 1.0f) * g;
-        else
-            acc[i] = s;
+    float l0 = v->o[2 + j], b0 = v->o[7 + j], l1 = v->o[3 + j], b1 = v->o[8 + j];
+    const float k0 = v->c.ex[1 + j], k1 = v->c.ex[2 + j], g = VO_GAIN[VO_CHOIR];
+    while (m > 0) {
+        int k = bd_least(m, q);
+        m -= k;
+        q = SUB;
+        do {
+            const float in = *ins++;
+            float s = *acc + vo_svf(&l0, &b0, k0, in);
+            s += vo_svf(&l1, &b1, k1, in);
+            *acc++ = last ? bd_clamp(s * (1.0f / (8.0f * 32768.0f)), -1.0f, 1.0f) * g : s;
+        } while (--k > 0);
+        l0 = fm_flush(l0);
+        b0 = fm_flush(b0);
+        l1 = fm_flush(l1);
+        b1 = fm_flush(b1);
     }
-    v->o[2 + j] = fm_flush(l0);
-    v->o[7 + j] = fm_flush(b0);
-    v->o[3 + j] = fm_flush(l1);
-    v->o[8 + j] = fm_flush(b1);
+    v->o[2 + j] = l0;
+    v->o[7 + j] = b0;
+    v->o[3 + j] = l1;
+    v->o[8 + j] = b1;
 }
-static void vo_choir(voice_t *v, float *xl, int m, float g)
+static __attribute__((noinline)) void vo_choir(voice_t *v, float *xl, float *ins, int m)   /* (ins: a buffer to use) */
 {
     const cfg_t *c = &v->c;
-    float p = v->o[1], d = c->ex[0], id = 1.0f / d, br = c->ex[18], lp = v->o[2], bp = v->o[7], k = c->ex[1];
-    float ins[SUB], acc[SUB];
+    float p = v->o[1], lp = v->o[2], bp = v->o[7];
+    const float d = c->ex[0], id = 1.0f / d, br = c->ex[18], kf = c->ex[1];
     uint32_t r = v->rng;
-    int i;
-    for (i = 0; i < m; i++) {                    /* the saw (and the breath), and the first formant */
-        float in;
-        p = step1(p, d);
-        in = (2.0f * p - 1.0f - blep(p, d, id)) * 16384.0f;
-        in += (frand(&r) * 16384.0f - in) * br;  /* breath */
-        ins[i] = in;
-        acc[i] = 0.0f + vo_svf(&lp, &bp, k, in);
+    int i = 0, k, q = bd_first(v);
+    for (k = q; i < m; k += SUB) {
+        k = bd_least(k, m);
+        for (; i < k; i++) {                     /* the saw (and the breath), and the first formant */
+            float in;
+            p = step1s(p, d);
+            in = (2.0f * p - 1.0f - blep(p, d, id)) * 16384.0f;
+            in += (frand(&r) * 16384.0f - in) * br;   /* breath */
+            ins[i] = in;
+            xl[i] = 0.0f + vo_svf(&lp, &bp, kf, in);
+        }
+        lp = fm_flush(lp);
+        bp = fm_flush(bp);
     }
     v->rng = r;
     v->o[1] = p;
-    v->o[2] = fm_flush(lp);
-    v->o[7] = fm_flush(bp);
-    vo_fof2(v, 1, ins, acc, xl, m, g, 0);
-    vo_fof2(v, 3, ins, acc, xl, m, g, 1);
+    v->o[2] = lp;
+    v->o[7] = bp;
+    vo_fof2(v, 1, ins, xl, q, m, 0);
+    vo_fof2(v, 3, ins, xl, q, m, 1);
 }
-static void vo_whisper(voice_t *v, float *xl, int m, float g)
+static __attribute__((noinline)) void vo_whisper(voice_t *v, float *xl, int m)
 {
     const cfg_t *c = &v->c;
-    float y11 = v->o[2], y12 = v->o[3], y21 = v->o[4], y22 = v->o[5], ph = v->o[6], d = c->ex[0], id = 1.0f / d;
-    float c1 = c->ex[1], c2 = c->ex[2], s1 = c->ex[3], s2 = c->ex[4], q2 = c->ex[5], mk = c->ex[6], br = c->ex[18];
-    float gb = c->ex[7] * (1.0f - br);
+    float y11 = v->o[2], y12 = v->o[3], y21 = v->o[4], y22 = v->o[5], ph = v->o[6];
+    const float d = c->ex[0], id = 1.0f / d, top = 1.0f - d, c1 = c->ex[1], c2 = c->ex[2], s1 = c->ex[3], s2 = c->ex[4], q2 = c->ex[5];
+    const float mk = c->ex[6], br = c->ex[18], gb = c->ex[7] * (1.0f - br), g = VO_GAIN[VO_WHISPER];
     uint32_t r = v->rng;
-    int i;
-    for (i = 0; i < m; i++) {
-        float x, a, b;
-        ph = step1(ph, d);
-        x = frand(&r) * 0.5f * br + (2.0f * ph - 1.0f - blep(ph, d, id)) * gb;   /* (Braids' noise >> 1) */
-        a = x * s1 + y11 * c1 - y12 * q2;
-        b = x * s2 + y21 * c2 - y22 * q2;
-        y12 = y11;
-        y11 = a;
-        y22 = y21;
-        y21 = b;
-        xl[i] = vo_od(bd_clamp((a + b) * 0.1f * mk, -1.0f, 1.0f)) * g;
+    int q = bd_first(v);
+    while (m > 0) {
+        int k = bd_least(m, q);
+        m -= k;
+        q = SUB;
+        do {
+            float x, a, b;
+            ph = step1s(ph, d);
+            x = frand(&r) * 0.5f * br + vo_saw(ph, d, id, top) * gb;   /* (Braids' noise >> 1) */
+            a = x * s1 + y11 * c1 - y12 * q2;
+            b = x * s2 + y21 * c2 - y22 * q2;
+            y12 = y11;
+            y11 = a;
+            y22 = y21;
+            y21 = b;
+            *xl++ = vo_od(bd_clamp((a + b) * 0.1f * mk, -1.0f, 1.0f)) * g;
+        } while (--k > 0);
+        y11 = fm_flush(y11);
+        y12 = fm_flush(y12);
+        y21 = fm_flush(y21);
+        y22 = fm_flush(y22);
     }
     v->rng = r;
-    v->o[2] = fm_flush(y11);
-    v->o[3] = fm_flush(y12);
-    v->o[4] = fm_flush(y21);
-    v->o[5] = fm_flush(y22);
+    v->o[2] = y11;
+    v->o[3] = y12;
+    v->o[4] = y21;
+    v->o[5] = y22;
     v->o[6] = ph;
 }
 static __attribute__((noinline)) void vo_run(voice_t *v, float *xl, float *xr, int m)   /* (each model's gain at its last step) */
 {
-    int md = (int)v->c.ex[19];
-    float g = VO_GAIN[md];
-    (void)xr;
-    switch (md) {
-    case VO_VOSIM: vo_vosim(v, xl, m, g); break;
-    case VO_VOWEL: vo_vowel(v, xl, m, g); break;
-    case VO_CHOIR: vo_choir(v, xl, m, g); break;
-    default: vo_whisper(v, xl, m, g); break;
+    switch ((int)v->c.ex[19]) {
+    case VO_VOSIM: vo_vosim(v, xl, m); break;
+    case VO_VOWEL: vo_vowel(v, xl, m); break;
+    case VO_CHOIR: vo_choir(v, xl, xr, m); break;   /* (xr: a voice in mono has no use for it) */
+    default: vo_whisper(v, xl, m); break;
     }
 }

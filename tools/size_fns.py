@@ -95,7 +95,9 @@ COLD = {
                     # character's coefficients, the buses' and inserts' per block)
                     "eng_prep", "wt_prep", "rayon_prep", "organ_prep", "knit_prep", "tl_prep", "lc_prep", "tt_prep",
                     "smp_prep", "slc_prep", "cn_prep", "vo_prep", "eng_init", "knit_init",
-                    "bus_prepare", "ins_alloc", "synth_slots_mark", "synth_slot_wait",
+                    "bus_prepare", "ins_alloc", "ins_take", "slot_grows", "slots_clear", "synth_slots_mark", "synth_slot_wait",
+                    # (a sample's and a slice's calls near an end, a loop, a switch: smp_on does the others)
+                    "smp_rest", "slc_rest", "smp_over", "smp_fade", "organ_glide",   # (and bellows' bars on their way)
                     # (the pages' pictures, the presets' loading; tp_info: a knob's range, from synth_prepare a track's
                     # LFO's destination once a block)
                     "wt_value", "tartan_voices", "tp_info", "preset_sound", "preset_first", "preset_eng",
@@ -112,6 +114,10 @@ COLD = {
                     "voice_steal", "voice_start", "dknob_of", "synth_bus_reset", "slc_find",
                     # (voice_chunk rare/change-only helpers: pitch/prep refresh on moved!=0, env exp on knob move)
                     "voice_pitch", "env_seconds", "env_coef",
+                    # (2026-12-31: a voice's paths beside its whole chunks: a chunk cut short, a steal, gains that move,
+                    # silence, the filters' coefficients and character's when they move, a stretch's pages)
+                    "voice_pieces", "out_voice", "out_part", "v_quiet", "ramp_on", "flt_coefs", "flt_channel",
+                    "char_make", "analog_draw", "voice_pages",
                     # (UI/control-plane queries never called in the per-block audio render path)
                     "lfo_target_at", "lparam_mod", "lfo_ext", "lparam_midi",
                     "synth_voices_used", "synth_choke_all", "synth_slot_nb",
