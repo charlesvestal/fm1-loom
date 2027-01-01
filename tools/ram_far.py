@@ -16,8 +16,11 @@ those are rewritten in the IR that is then built. The linker refuses any call th
 The same code, moved: every sample is the same.
 
 Which ones: what 10,000 samples a second of both cores' program counters found while the eight test songs played on an
-FM-1 (2026-12-27), by time for the bytes. What never came up there is not here. RAM is short: look at the free SRAM of
-both builds before adding one."""
+FM-1 (2026-12-27), and then, of what still ran from the flash, what waited longest for its code for each of its bytes in
+three busy songs (2026-12-31; tools/ram_rank.py makes that list again from a new measurement). What never came up
+there is not here. A function that runs once a block is worth its room as much as a loop: its 64-byte lines have left the
+cache by the next block, about 600 cycles each. RAM is short: look at the free SRAM of both builds before adding one, and
+leave 1.5 KB."""
 import os
 import re
 import subprocess
@@ -35,6 +38,7 @@ RAM_FAR = {
     'dsp/efx.c': ["efx_delay_blocks", "efx_lfo_hz", "efx_mark", "efx_need", "efx_slot_run", "efx_slot_want", "in_exp2"],
     'dsp/fx.c': ["fx_delay_ask", "fx_lags", "fx_memory", "fx_need", "master_filters_block", "master_memory",
         "master_need", "master_room", "mf_on"],
+    
     'dsp/synth.c': ["mod_publish", "P", "P2", "PK", "bus_prepare", "cs_cost", "eng_prep", "eng_run", "ins_alloc",
         "ins_tail_set", "pf", "pfs", "slot_awake", "slot_ef", "slot_need", "slot_run", "slots_clear", "synth_bus_join",
         "synth_conductor", "synth_idle", "synth_kit_scratch", "synth_kit_slots", "synth_load_hint", "synth_order",
@@ -44,6 +48,9 @@ RAM_FAR = {
         "grp_oct", "is_perc", "locks_tick", "players_follow_par", "s_pp", "seq_advance", "seq_song_six", "seq_step_q8",
         "ts_halves"],
 }
+STANDARD = {}                               # (the standard build's besides)
+if os.environ.get("LOOM_CARD") != "1":        # (build.sh --card)
+    RAM_FAR = {u: v + STANDARD.get(u, []) for u, v in RAM_FAR.items()}
 CARD_ONLY = {"cs_cost"}                    # (the SD build's: the standard one has none)
 LEVEL = {None: "-Oz", "seq/pattern.c": "-Os", "seq/seq.c": "-Os"}   # (fm1.toml unity_opt, os; the others -O2)
 

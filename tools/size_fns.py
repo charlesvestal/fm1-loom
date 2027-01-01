@@ -40,6 +40,7 @@ import re
 import sys
 from pathlib import Path
 
+import loops
 import ram_far
 
 SRC = Path(__file__).resolve().parents[1]
@@ -205,7 +206,17 @@ NOINLINE = """
 OPTSIZE = {
     "dsp/synth.c": ["voice_chunk"],
     "dsp/efx.c": ["spu_tick_m"],
+    # (loops as fast or faster so: what holds a sine is not, its call stays out of line)
+    
 }
+# Functions built for size that a block of sound runs often all the same (they prepare a block, or read what is held): the
+# outliner's shared runs are not for them, as a jump to a run and back costs more than its bytes save. These ran in a tenth
+# of the demo songs' blocks or more. On an FM-1 (2027-01-01) all of 12 songs were faster with them, by 0.15 points of a
+# block on average, for some 200 bytes. (A build without the SD card lacks some of them.)
+NO_OUTLINE = set("""
+    cn_prep cs_rings efx_nums flt_coefs lane_shape lc_prep lock_put ramp_send rayon_prep seq_keys_live tl_prep vo_prep
+    voice_pages voice_pieces wt_prep
+""".split())
 NOINLINE_FM = re.compile(
     r'(call [^\n@(]*@"?fm_(?:exp2f|expf|cosf|sinf|sin_turns)\.(?:o2|cold)"?\([^\n]*\))(?: #(\d+))?'
 )
@@ -284,8 +295,11 @@ def reachable(funcs, glob):
 
 
 # what only COLD functions call but runs once a sample, kept -O2 (cold_helpers would take it along): a moving slot's
-# ramp, the tape's wow
-HOT = {"char_ramp", "wow_run"}
+# ramp, the tape's wow; the sequencer's looks whether there is anything to do, inlined where they are asked; and what only
+# OPTSIZE ones call and is slower so, a sine or a tanh a sample: a kick's body, the kit's drive
+HOT = {"char_ramp", "wow_run", "punch_update", "asked", "less_q8", "mod_update",
+       "kick_body", "dynf_gain", "x_wave", "x_fm", "x_noise", "x_lp", "x_add",
+       "x_metal", "x_post", "x_gain", "x_shape_env", "x_squares", "x_over"}
 
 
 def cold_helpers(funcs, glob, cold):
@@ -404,11 +418,28 @@ def ram_place(ir, names, inl, groups, made, kept=None, extra_maps=()):
     return ir
 
 
+def no_outline(ir):
+    """NO_OUTLINE's definitions get attribute groups of their own: the old ones plus nooutline"""
+    groups = dict(re.findall(r"^attributes #(\d+) = \{ (.*) \}$", ir, re.M))
+    new, nxt = {}, max(map(int, groups), default=-1) + 1
+
+    def mark(m):
+        if IR_DEF.match(m[0]).group(1).split(".")[0] not in NO_OUTLINE or "nooutline" in groups[m[2]].split():
+            return m[0]
+        return m[1] + str(new.setdefault(m[2], nxt + len(new))) + m[3]
+    ir = re.sub(r"^(define [^\n]* #)(\d+)( [^\n]*\{)$", mark, ir, flags=re.M)
+    return ir + "".join(f"\nattributes #{n} = {{ nooutline {groups[g]} }}\n" for g, n in new.items())
+
+
 def main(src, dst, unit=None):
     ir = Path(src).read_text()
     if os.environ.get("XY_SIZE") == "0":
         Path(dst).write_text(ir)
         return 0
+    if unit and os.environ.get("LOOPS") != "0":
+        ir, n = loops.to_zero(ir)
+        if n:
+            print(f"loops: {unit}: {n} count down to 0")
     funcs, glob = ir_bodies(ir)
     if unit:
         names, hot = set(COLD[unit]), set()
@@ -517,6 +548,7 @@ def main(src, dst, unit=None):
     for g, new in call_noinl.items():
         a = groups[g] if g in groups else 'nounwind "no-builtins"'
         ir += f"\nattributes #{new} = {{ noinline {a} }}\n"
+    ir = no_outline(ir)
     ir = ram_far.place(ir, unit)       # (the functions run from RAM, and the calls to and from them)
     Path(dst).write_text(ir)
     if unit:
