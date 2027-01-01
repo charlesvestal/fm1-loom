@@ -66,6 +66,8 @@
  *   cutsweep                     points on every track, then each action of the lists but PASTE SOUND, Slices' own and those that
  *                                save, load, pair or change the FM-1's settings, on the track picked, with an undo and a
  *                                redo of each: no track's points may change (then they are gone)
+ *   bootanim                     the start animation from its first moment, as at a start (the simulator leaves it out at
+ *                                its own); expect bootanim 1 while it runs
  *   undo, redo                   as HOME + REC, HOME + PLAY; undosize N fails unless the undo's stage is N bytes
  * The demos' stems and taps (tools/demos/render.sh --stems), from the environment:
  *   LOOM_SOLO=1,3,fx1,fx2        only these tracks (dry and their sends) and FX returns sound
@@ -634,6 +636,8 @@ int app_expect(const char *what, int *got)
         *got = epar[t][p];
     } else if (!strcmp(what, "large"))              /* large type as it shows: its faces and its bands (not the setting) */
         *got = lt_on && LARGE;
+    else if (!strcmp(what, "bootanim"))             /* the start animation runs */
+        *got = sting_on != 0;
     else if (!strcmp(what, "bigface"))              /* the biggest face's letters are the resource region's own (0:
                                                      * missing, the 15 px bold face enlarged) */
         *got = loom_src(&LFONT_L) == &LFONT_L;
@@ -2185,6 +2189,8 @@ static int song_cmd(const char *cmd)
     } else if (!strcmp(cmd, "large")) {             /* large 0|1: large type (Setup > SEL > LARGE TYPE) off or on */
         large_type_set(n > 1 && atoi(w[1]) != 0);
         run_ms(40);
+    } else if (!strcmp(cmd, "bootanim")) {          /* bootanim: the start animation (boot_anim.c) from its first moment */
+        sting_start();
     } else if (!strcmp(cmd, "webtables")) {         /* webtables FILE: what the presets page needs to make a knit preset
                                                      * of a Juno or Prophet patch (app/web/presets/convert.js), as JSON:
                                                      * knit's defaults, a preset's layout, the converters' parameters'
