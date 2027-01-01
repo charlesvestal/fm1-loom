@@ -7,7 +7,8 @@
  * sides; the master is bit-transparent with the EQ flat (apart from the
  * limiter's 64-sample lookahead), its limiter never passes 1.0, its compressor pulls loud input down, its
  * EQ moves the bands; its PUMP ducks by its depth on its source's hits and swells back with the release (at 0
- * it changes nothing, sample for sample; accented hits deeper); and the cost of each in instructions a sample (macOS: proc_pid_rusage). Each effect's
+ * it changes nothing, sample for sample; accented hits deeper); a send's effect changed for another leaves the old one's
+ * last block its own; and the cost of each in instructions a sample (macOS: proc_pid_rusage). Each effect's
  * burst at its defaults is written to build/host/fx_<name>.wav for inspection (nothing here plays audio).
  *   tests/host/fx_test.sh */
 #include <stdio.h>
@@ -341,6 +342,91 @@ static void level_match(void)
     check("every effect at its defaults as loud as the dry (within 1.5 dB)", ok);
 }
 
+/* another effect set on a send while one plays (fx.c: the old one runs a block more, fading out): the old one's last
+ * block is its own, whatever comes next: the same to the bit as before none (off), by another tempo too. And a reverb
+ * left at any block after it was set, its first one with sound above all (it takes its size as it finds it), and taken
+ * again a block later: nothing written outside the send's memory, nothing but numbers comes out */
+#define SW_AT 65536                               /* (the send's memory in a room of zeros, int16) */
+#define SW_ROOM (SW_AT + (1 << 22))
+static int16_t sw_room[SW_ROOM] __attribute__((aligned(8)));
+static float sw_l[256], sw_r[256];
+static int sw_nb;                                 /* (the most blocks given) */
+static void sw_block(int ef, int mode, const uint8_t k[3], float bpm, int keep)   /* a block as the engine has it: set,
+                                                   * given its memory (keep: as it is), the tempo, run */
+{
+    const uint8_t x[4] = {(uint8_t)(ef == EF_REVERB ? mode : 100), (uint8_t)(ef == EF_PHASER ? 0 : 64), 40, 40};
+    float in[256];
+    fx_set(fx, ef, k, x);
+    if (!keep) {
+        const int nb = fx_need(fx);
+        sw_nb = nb > sw_nb ? nb : sw_nb;
+        fx_memory(fx, nb ? sw_room + SW_AT : 0, nb);
+    }
+    fx_tempo(fx, bpm);
+    for (int i = 0; i < 256; i++)
+        in[i] = 0.5f * noise(), sw_l[i] = sw_r[i] = 0.0f;
+    fx_process_lag(fx, in, sw_l, sw_r, 256, 256);
+}
+static void switch_test(void)
+{
+    static const uint8_t A[3] = {100, 90, 64}, B[3] = {0, 0, 64};
+    static const uint8_t OWN[5] = {EF_CHORUS, EF_LOFI, EF_PHASER, EF_DELAY, EF_REVERB};   /* (the sends' own, on its numbers) */
+    static uint8_t was[FXSLOT_BYTES] __attribute__((aligned(8)));
+    static int16_t mem[EFX_NB * EFX_INS_N];
+    static float l0[256], r0[256];
+    int pairs = 0, other = 0, outside = 0, wild = 0, left = 0;
+    for (int o = 0; o < 5; o++)
+        for (int am = 0; am < (OWN[o] == EF_REVERB ? NRV : 1); am++) {
+            uint32_t seed;
+            fx_init(fx);
+            for (int i = 0; i < 40; i++)
+                sw_block(OWN[o], am, A, 120.0f, 0);
+            memcpy(was, fxb, sizeof was);
+            memcpy(mem, sw_room + SW_AT, sizeof mem);
+            seed = rng;
+            for (int b = EF_OFF; b < NEF; b++)
+                for (int bm = 0; bm < (b == EF_REVERB ? NRV : 1); bm++) {
+                    if (b == OWN[o] && bm == am)
+                        continue;
+                    memcpy(fxb, was, sizeof was);
+                    memcpy(sw_room + SW_AT, mem, sizeof mem);
+                    rng = seed;
+                    sw_block(b, bm, B, 97.0f, 1);
+                    if (b == EF_OFF)
+                        memcpy(l0, sw_l, sizeof l0), memcpy(r0, sw_r, sizeof r0);
+                    other += memcmp(l0, sw_l, sizeof l0) || memcmp(r0, sw_r, sizeof r0);
+                    pairs++;
+                }
+        }
+    printf("-- a send's effect changed for another: %d pairs, the old one's last block not its own in %d\n", pairs, other);
+    check("another effect set: the old one's last block its own, whatever comes next", !other);
+    memset(sw_room, 0, sizeof sw_room);
+    for (int am = 0; am < NRV; am++)
+        for (int o = 0; o < 5; o++) {
+            int out = 0;
+            sw_nb = 0;
+            for (int d = 1; d < 24; d++, left++) {
+                fx_init(fx);
+                for (int b = 0; b < 4; b++)
+                    sw_block(EF_CHORUS, 0, A, 240.0f, 0);      /* (the send sounds already) */
+                for (int b = 0; b < d + 4; b++) {
+                    const int to = b == d, rv = !to || OWN[o] == EF_REVERB;
+                    sw_block(rv ? EF_REVERB : OWN[o], to ? (am + 1) % NRV : am, to ? B : A, 240.0f, 0);
+                    for (int i = 0; i < 256; i++)
+                        wild += !(fm_fabsf(sw_l[i]) < 100.0f && fm_fabsf(sw_r[i]) < 100.0f);
+                }
+            }
+            for (int i = 0; i < SW_ROOM; i++)
+                out |= (i < SW_AT || i >= SW_AT + sw_nb * EFX_INS_N) && sw_room[i] != 0;
+            outside += out;
+            memset(sw_room, 0, sizeof sw_room);
+        }
+    printf("  a reverb left 1 to 23 blocks after it was set, %d times: outside its memory for %d of %d, %d frames wild\n",
+           left, outside, NRV * 5, wild);
+    check("a reverb left at any block: nothing written outside the send's memory", !outside);
+    check("a reverb left at any block: nothing but numbers comes out", !wild);
+}
+
 /* the gate (EF_GATE): each open step starts on its place in the song, at any rate and swing, whatever pieces the render
  * comes in; the sound the same cut in pieces or whole; its mix its depth; vary takes steps away and never adds one */
 static void gate_test(void)
@@ -469,6 +555,7 @@ int main(void)
     char name[160];
     run_t r;
 
+    switch_test();
     gate_test();
     jet_test();
 

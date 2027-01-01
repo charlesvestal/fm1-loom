@@ -197,14 +197,16 @@ void fx_set(fxslot_t *f, int ef, const uint8_t k[3], const uint8_t x[4])
      * line cleared a slice a block) */
     f->mode_t = (uint8_t)(ef == EF_REVERB && f->x[0] < NRV ? f->x[0] : ef == EF_PHASER && f->x[1] <= 2 ? f->x[1] : RV_PLATE);
     f->type_t = (uint8_t)ef;
-    fx_derive(f);
+    if (f->type_t == f->type && f->mode_t == f->mode)   /* (another one: its numbers when it is taken, in fx_process_lag;
+                                               * the one that runs keeps its own till it has faded out) */
+        fx_derive(f);
 }
 
 void fx_tempo(fxslot_t *f, float bpm)
 {
     if (bpm > 20.0f && bpm != f->bpm) {
         f->bpm = bpm;
-        if (f->type_t == EF_DELAY) {
+        if (f->type_t == EF_DELAY && f->type == EF_DELAY) {   /* (as fx_set) */
             int h;
             f->e.pt[0] = efx_delay_secs(f->knob[0], f->knob[1], f->bpm, f->e.delay.len, &h) * SR;
         }
@@ -258,6 +260,7 @@ void fx_process_lag(fxslot_t *f, const float *in, float *out_l, float *out_r, ui
             f->fresh = 0;
             f->fo = 0;
             f->lv = f->live ? 0.0f : 1.0f;     /* (live: its return from silence) */
+            fx_derive(f);
             fx_states(f, wipe);
         }
     }
