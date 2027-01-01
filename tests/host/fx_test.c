@@ -498,6 +498,7 @@ static void juno_line_test(void)
     static int16_t m[2][2 * EFX_INS_N];
     static float l[2][256], r[2][256];
     int diff = 0;
+    float pk = 0.0f;
     for (int jm = 0; jm < 3; jm++) {
         efx_ins_t st[2];
         float ph[2] = {0.0f, 0.0f};
@@ -512,10 +513,14 @@ static void juno_line_test(void)
             for (int w = 0; w < 2; w++)
                 efx_insert(EF_JUNO, &st[w], &ph[w], m[w], 1, kn, xt, 127, 0.0f, 120.0f, 0, l[w], r[w], 256);
             diff += memcmp(l[0], l[1], sizeof l[0]) || memcmp(r[0], r[1], sizeof r[0]);
+            for (int i = 0; i < 256; i++)
+                pk = fm_maxf(pk, fm_maxf(fm_fabsf(l[0][i]), fm_fabsf(r[0][i])));
         }
     }
     printf("-- Juno, 4 minutes of each mode: %d blocks with a sample from beside its line\n", diff);
     check("Juno reads nothing beside its line", !diff);
+    printf("  its peak %.2f (0.1 in)\n", (double)pk);
+    check("Juno never spikes where its line wraps", pk < 0.5f);
 }
 
 /* the gate (EF_GATE): each open step starts on its place in the song, at any rate and swing, whatever pieces the render
