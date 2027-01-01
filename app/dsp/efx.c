@@ -3070,7 +3070,8 @@ static __attribute__((noinline)) void ins_juno(float *z, float *php, int16_t *ln
                                                float *br, uint32_t n)
 {
     static const float JR[3] = {0.513f, 0.863f, 9.75f}, JD0[3] = {3.505f, 3.505f, 3.5f}, JDM[3] = {1.845f, 1.845f, 0.2f};
-    const int jm = (int)kn[0] % 3;
+    const int k = (int)kn[0], jm = k - 3 * (k * 171 >> 9);   /* k % 3 (k: 0..127), without the 64-bit multiply the compiler
+                                              * makes of it beside a load (felucca-bsp docs/CPU.md) */
     const float dph = JR[jm] * INV_SR;
     const float d0 = JD0[jm] * 0.001f * EFX_SR, dm = JDM[jm] * 0.001f * EFX_SR;
     const float kt = efx_op_coef(3000.0f + 9000.0f * (kn[1] * (1.0f / 127.0f))), mu = mix_up(mx);
