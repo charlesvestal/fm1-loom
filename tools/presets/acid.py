@@ -20,7 +20,7 @@ P("acid line", "bass", "acid", knobs=dict(wave=SAW, accent=80, slide=21, tune=64
 P("squelch", "bass", "acid", knobs=dict(wave=SQUARE, accent=100, slide=21, tune=64), volume=100,
   amp=(32, 30, 7, 51), filter=("lp24", 51, 115, 100, 86), x=(40, SOFT, 27, 0), genres=("house",))
 # rubber: a round, short saw bass, little resonance, more low end in it, for under house chords and garage
-P("rubber", "bass", "acid", knobs=dict(wave=SAW, accent=50, slide=21, tune=64), volume=88,
+P("rubber", "bass", "acid", knobs=dict(wave=SAW, accent=50, slide=21, tune=64), volume=112,
   amp=(32, 15, 7, 30), filter=("lp24", 47, 30, 40, 110), x=(0, SOFT, 27, 0), genres=("house", "garage"))
 # rat acid: driven hard through the RAT, the resonance biting
 P("rat acid", "bass", "acid", knobs=dict(wave=SAW, accent=90, slide=21, tune=64), volume=84,

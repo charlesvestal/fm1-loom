@@ -23,7 +23,7 @@ P("vocal lead", "lead", "voile", knobs=dict(model=VOWEL, timbre=50, color=64, br
   glide=10, volume=110, amp=(20, 70, 115, 60), fenv=(0, 64, 0, 64), filter=("lp12", 88, 0, 64, 64),
   sends=(20, 15), lfo=("wave", 26, 84, "synth free", 1, 1), genres=("garage", "house"))
 # a vocal chop: a short sung stab, the garage way, with a delay throw
-P("vocal chop", "stab", "voile", knobs=dict(model=VOWEL, timbre=30, color=70, breath=40), volume=124,
+P("vocal chop", "stab", "voile", knobs=dict(model=VOWEL, timbre=30, color=70, breath=40), volume=127,
   amp=(0, 66, 0, 50), fenv=(0, 64, 0, 64), filter=("lp12", 80, 0, 64, 64), sends=(35, 15),
   genres=("garage", "house"))
 # a VOSIM bass: two low formants (low: body; higher, it was thin), buzzing

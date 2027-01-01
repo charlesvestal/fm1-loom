@@ -357,6 +357,18 @@ static inline uint8_t lane_shape_bits(int sh)  /* a shape's bits in pat */
     return sh <= LS_STEP || sh >= NLS ? 0u : (uint8_t)(LANE_GLIDE | (unsigned)(sh - LS_LINEAR) << 4);
 }
 
+/* the echo player: a note again and again, `times` of them (0: never set up), every
+ * EC_TICKS[every] twelfths of a sixteenth; each one quieter by fade %, moved by pitch semitones, coming sooner (speed > 0)
+ * or later by speed %, gate % of the time between two long, with chance % of sounding */
+typedef struct {
+    uint8_t on, times, every, fade;
+    int8_t pitch, speed;
+    uint8_t gate, chance;
+} echo_set_t;
+#define NEC_EVERY 11
+#define EC_TIMES 16
+extern const uint8_t EC_TICKS[NEC_EVERY];
+
 /* the whole pattern store: the project's (in the pool) */
 typedef struct {
     tpat_t pat[NSEQT][NPATT];

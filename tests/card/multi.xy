@@ -80,3 +80,11 @@ wait 1500
 expect msregs 2 4
 expect msregs 1 1
 expect mslist 3 0 b
+# a number with no instrument in it says so, as none does (it said "reading", with nothing being read)
+param 3 1 0
+wait 300
+shot card_multi_none.png
+param 3 1 9
+expect msregs 9 0
+wait 300
+shot card_multi_empty.png

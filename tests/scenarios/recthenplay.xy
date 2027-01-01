@@ -1,0 +1,38 @@
+# REC tapped while stopped, then PLAY, with no count-in: live recording; REC tapped off first: it only plays
+wait 300
+bpm 120
+master 0
+turn ALGO 1
+expect trk 2
+tap EDIT
+tap REC
+wait 100
+tap PLAY
+expect playing 1
+wait 400
+key 5 down
+wait 100
+key 5 up
+wait 600
+tap PLAY
+wait 100
+expect playing 0
+expect note 2 1 5 58
+# armed, then off again: PLAY plays, and a key held is not written
+tap REC
+wait 100
+tap REC
+wait 100
+tap PLAY
+wait 900
+key 7 down
+wait 100
+key 7 up
+wait 300
+tap PLAY
+wait 100
+expect note 2 1 5 58
+expect note 2 1 8 0
+expect note 2 1 9 0
+expect note 2 1 10 0
+expect note 2 1 11 0

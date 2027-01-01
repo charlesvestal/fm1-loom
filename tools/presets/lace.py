@@ -29,11 +29,11 @@ P("glass harp", "pad", "lace", knobs=dict(material=GLASS, bright=70, damp=20, po
 P("air glass", "pad", "lace", knobs=dict(material=GLASS, bright=60, damp=25, position=40), volume=104,
   amp=(80, 64, 127, 96), sends=(0, 50), x=(NOISE, 64, 100, 40), genres=("lofi",))
 # a harp: a plucked string, soft, near the end
-P("harp", "pluck", "lace", knobs=dict(material=STRING, bright=70, damp=56, position=16), volume=116,
+P("harp", "pluck", "lace", knobs=dict(material=STRING, bright=70, damp=56, position=16), volume=127,
   amp=(0, 64, 127, 80), sends=(0, 30), x=(MALLET, 66, 70, 70), genres=("lofi", "synthpop"))
 # a bowed string: the string model bowed, a vibrato coming in
 P("bowed wire", "strings", "lace", knobs=dict(material=STRING, bright=80, damp=40, position=24), mode="mono",
-  volume=104, amp=(50, 64, 127, 70), sends=(0, 30), x=(BOW, 64, 40, 80), lfo=("wobble", 92, 74, 64, 20, 0),
+  volume=127, amp=(50, 64, 127, 70), sends=(0, 30), x=(BOW, 64, 40, 80), lfo=("wobble", 92, 74, 64, 20, 0),
   genres=("synthpop",))
 # a steel plate: hard and bright, struck near the edge
 P("steel plate", "fx", "lace", knobs=dict(material=PLATE, bright=96, damp=36, position=12), volume=100,
@@ -48,8 +48,8 @@ P("gong", "fx", "lace", knobs=dict(material=GONG, bright=50, damp=24, position=4
 P("storm bell", "fx", "lace", knobs=dict(material=CHURCH, bright=40, damp=36, position=30), volume=104,
   amp=(60, 64, 127, 100), sends=(0, 50), x=(NOISE, 64, 110, 50), genres=("lofi",))
 # a prayer bowl: the singing bowl struck soft, its pairs beating as it rings
-P("prayer bowl", "bell", "lace", knobs=dict(material=BOWL, bright=50, damp=20, position=30), volume=110,
+P("prayer bowl", "bell", "lace", knobs=dict(material=BOWL, bright=50, damp=20, position=30), volume=127,
   amp=(0, 64, 127, 118), sends=(0, 40), x=(MALLET, 64, 90, 40), genres=("lofi",))
 # a rubbed bowl: the singing bowl circled with its stick (the bow), swelling, wide
-P("rubbed bowl", "pad", "lace", knobs=dict(material=BOWL, bright=56, damp=16, position=40), volume=106,
+P("rubbed bowl", "pad", "lace", knobs=dict(material=BOWL, bright=56, damp=16, position=40), volume=127,
   amp=(80, 64, 127, 100), sends=(0, 45), x=(BOW, 64, 100, 50), genres=("lofi",))

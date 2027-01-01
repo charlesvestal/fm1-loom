@@ -1690,7 +1690,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *                                mix's filters, 64 off; fres their resonance)
  *   groove NAME                  the project's groove type (swing lilt weave ...)
  *   play T NOTE on|off [VEL]     a key on track T (through its player and the conductor), at any octave
- *   throw NAME on|off perc|mel [T]   a throw (mute stutter repeat echo build floor jumble warble pan octave chop
+ *   throw NAME on|off perc|mel [T]   a throw (mute stutter repeat fade build floor jumble warble pan octave chop
  *                                ring) held or let go, on the percussive or melodic group, or on track T only
  *   forget                       every button but GLO opens its first page again (ui.pg_last)
  *   bars N                       run N bars at the tempo (in sixteenths: 0.25 a beat), counted from the start on the

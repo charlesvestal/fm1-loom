@@ -1,0 +1,282 @@
+# what a page shows is drawn again when it changes: each case changes one thing that a page's hash has to have, waits
+# until the screen is still (NAME_a), then has everything drawn afresh by the large type on and off (NAME_b). The two are
+# the same picture; tests/redraw_check.py compares them. The last two (modstep, pump) it reads by themselves.
+wait 300
+# Scenes: a track muted in a pattern of 5 steps
+patloop 1 1 1 5
+tap HOME
+wait 700
+tapkey b0
+expect mute 1
+wait 3500
+shot mute_a.png
+large 1
+large 0
+wait 100
+shot mute_b.png
+tapkey b0
+# Hold, the arp's KEYS from notes to chords
+projnew
+forget
+track 2
+tap ARP
+turn K1 1
+turn SELECT 3
+expect page Hold
+wait 3500
+turn K2 1
+wait 3500
+shot hold_a.png
+large 1
+large 0
+wait 100
+shot hold_b.png
+# Debug: two voices, one, none
+projnew
+forget
+track 4
+tap GLO
+turn SELECT 8
+expect page Debug
+wait 3500
+key w0 down
+key w2 down
+wait 2500
+expect voices 2
+key w2 up
+wait 3500
+expect voices 1
+key w0 up
+wait 3500
+expect voices 0
+shot debug_a.png
+large 1
+large 0
+wait 100
+shot debug_b.png
+# Engine, jacquard on a user table: its bank replaced
+projnew
+forget
+samples tests/fixtures/wtbank.bin
+knob 2 engine jacquard
+knob 2 e1 9
+track 2
+tap EDIT
+expect page Engine
+wait 700
+samples build/gen/user_bank.bin
+wait 3500
+shot table_a.png
+large 1
+large 0
+wait 100
+shot table_b.png
+# Engine, tartan: the conductor's chord
+projnew
+forget
+knob 3 engine tartan
+track 3
+tap EDIT
+param 3 e1 17
+expect page Engine
+wait 1500
+brainkey 62 on
+brainkey 65 on
+brainkey 70 on
+wait 3500
+shot conductor_a.png
+large 1
+large 0
+wait 100
+shot conductor_b.png
+brainkey 62 off
+brainkey 65 off
+brainkey 70 off
+# Slices of a sample that is not there, another one's name while the steps play a third
+samples build/gen/cuts_bank.bin
+projnew
+forget
+track 3
+knob 3 engine slice
+param 3 e1 20
+param 3 e2 3
+param 3 brain 0
+tap EDIT
+spin K2 1
+turn SELECT 1
+expect page Slices
+lock 3 1 1 e1 25
+lock 3 1 2 e1 25
+lock 3 1 3 e1 25
+lock 3 1 4 e1 25
+lock 3 1 5 e1 25
+lock 3 1 6 e1 25
+lock 3 1 7 e1 25
+lock 3 1 8 e1 25
+lock 3 1 9 e1 25
+lock 3 1 10 e1 25
+lock 3 1 11 e1 25
+lock 3 1 12 e1 25
+lock 3 1 13 e1 25
+lock 3 1 14 e1 25
+lock 3 1 15 e1 25
+lock 3 1 16 e1 25
+step 3 1 1 60
+step 3 1 5 60
+step 3 1 9 60
+step 3 1 13 60
+tap PLAY
+wait 2500
+param 3 e1 21
+wait 3500
+shot missing_a.png
+large 1
+large 0
+wait 100
+shot missing_b.png
+tap PLAY
+# a page named after the track's player: the player changed in its list
+projnew
+forget
+track 4
+tap ARP
+knob 4 player 4
+turn SELECT 3
+expect page Players_3
+wait 3500
+tap SEL
+turn ALGO -3 200
+wait 3500
+shot name_a.png
+large 1
+large 0
+wait 100
+shot name_b.png
+tap SEL
+# WEAVE's steps: another weave pattern
+projnew
+forget
+track 13
+tap SEQ
+wait 700
+turn K1 3
+wait 3500
+shot weavenum_a.png
+large 1
+large 0
+wait 100
+shot weavenum_b.png
+# Notes: the engine changed under it (EDIT held, ALGORITHM)
+projnew
+forget
+param 1 0 13
+track 1
+tap EDIT
+turn SELECT 3
+expect page Notes
+wait 700
+press EDIT
+wait 100
+turn ALGO 1
+wait 100
+release EDIT
+wait 3500
+shot voices_a.png
+large 1
+large 0
+wait 100
+shot voices_b.png
+# Weave: a step written, then taken back by an undo
+projnew
+forget
+weaveset 1 5 1 bars
+tap SEQ
+expect page Steps
+tapkey w0
+wait 2000
+tapkey w14
+expect nsteps 1 2
+tap ARP
+turn SELECT 1
+expect page Weave
+wait 500
+undo
+expect nsteps 1 1
+wait 3500
+shot weavestep_a.png
+large 1
+large 0
+wait 100
+shot weavestep_b.png
+# a knob's bar: Slice of 6, then of 5
+samples build/gen/cuts_bank.bin
+projnew
+forget
+track 3
+knob 3 engine slice
+param 3 e1 17
+param 3 e2 3
+param 3 e3 64
+param 3 e4 127
+param 3 brain 0
+tap EDIT
+spin K2 1
+wait 1500
+turn SELECT 1
+expect page Slices
+turn PRESET 2
+expect sel 3
+key 2 down
+wait 50
+tap OCT+
+key 2 up
+expect cuts 3 6
+turn K1 -1
+expect sel 3
+wait 3000
+undo
+expect cuts 3 5
+wait 3500
+shot bar_a.png
+large 1
+large 0
+wait 100
+shot bar_b.png
+# MOD Lanes, a pattern of 256 steps: the playhead at every step
+projnew
+forget
+modpat 1 256
+modlane 1 1 cut linear
+modval 1 1 cut 1 10 256 100
+scenemod 1 1
+track 14
+expect page Lanes
+tap PLAY
+wait 260
+expect modpos 3
+shot modstep_1.png
+wait 125
+shot modstep_2.png
+wait 125
+shot modstep_3.png
+wait 125
+shot modstep_4.png
+wait 125
+expect modpos 7
+shot modstep_5.png
+tap PLAY
+# LFO on pump, opened again just after a kick: the pump's record starts there, no long dip from before
+projnew
+forget
+track 1
+tap LFO
+turn K1 4
+expect par1.ltype 4
+wait 1000
+tap SEL
+wait 700
+tapkey w0
+tap LFO
+expect page LFO
+wait 60
+shot pump.png

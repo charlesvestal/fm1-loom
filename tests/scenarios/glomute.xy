@@ -138,3 +138,30 @@ wait 200
 leds
 wait 200
 leds
+# on Mix too: GLO held, a mute leaves the track picked and its knobs; without GLO the key picks its track as well
+expect page Mix
+tapkey b4
+wait 100
+tapkey b4
+wait 100
+expect trk 5
+expect mix5 0
+press GLO
+wait 100
+tapkey b0
+wait 100
+expect mix1 1
+expect trk 5
+turn K2 3
+wait 50
+tapkey b0
+wait 100
+expect mix1 0
+expect trk 5
+release GLO
+wait 100
+expect page Mix
+expect trk 5
+tapkey b2
+wait 100
+expect trk 3

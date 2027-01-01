@@ -12,7 +12,7 @@
  *   What was written here reaches it: plat_lock and plat_unlock are barriers to the compiler, and fm1_cpu1_run has a
  *   csync before the job's number, which the second core reads (and a csync after it) before it starts the job.
  * A render thus has one set of points from its start to its end. What sounds reads none: a voice keeps its slice's ends
- * till it starts another (synth.c slc_run). */
+ * till it starts another (synth.c slc_rest). */
 static int cuts_lane(int trk) { return trk >= 0 && trk < NTRK ? lane_find(pats.lane, (int)LANE_CUTS + trk, 0, LANE_CUT, 0) : -1; }
 smp_pts_t engine_cuts_pts(int trk, const smp_t *s, int *from)
 {

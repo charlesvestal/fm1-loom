@@ -213,7 +213,7 @@ You can do more while you hold a step:
 - Press **OCT−** or **OCT+** to move the step left or right.
 - Press a black key on a drum track to add another sound, or take it off.
 - Tap **SEQ** to replace its notes. Play the new chord, then tap **SEQ** again.
-- Tap **SEL** to open the step menu. You may release the step keys while the menu is open. With several steps selected,
+- Tap **SEL** to open the step menu. The keys of the steps you chose flash, and you can let them go while the menu is open. Press **HOME** to close it. With several steps selected,
   the menu lists each distinct note or drum sound. Removing one takes it off every selected step that contains it.
   You can clear or paste to several steps at once. To copy, select one step.
 
@@ -347,7 +347,7 @@ T2      C . . C . . C . . . C . . A . .
 cutoff  20 . . 20 . . 85 . . . 20 . . 60 . .
 ```
 
-To clear a lock, open the step's lock page. While holding **SEL**, you may release the step keys and turn the knob. The selected steps stay held until you release **SEL**. If you start with no steps held, **SEL** and a knob clear that knob's locks in the whole pattern.
+To clear a lock, open the step's lock page. Hold **SEL**, and the steps' keys flash. You can let them go and turn the knob with that hand. The steps stay chosen until you let go of **SEL**. If you start with no steps held, **SEL** and a knob clear that knob's locks in the whole pattern.
 
 For a lock that selects an option, you can also turn one click left from its first option to `-`. For example, turning left from a step's Player set to Off clears that step's Player lock.
 
@@ -408,7 +408,7 @@ Turn it all the way up to PAT to follow the pattern's length again. A sound can'
 
 ### Live
 
-Hold **REC** and press **PLAY**. The pattern starts from step 1, and what you play is written onto its steps. Press **PLAY** to stop.
+Hold **REC** and press **PLAY**, or tap **REC** and then press **PLAY**. The pattern starts from step 1, and what you play is written onto its steps. Press **PLAY** to stop.
 
 If the pattern is already playing, tap **REC** to start recording and tap it again to stop. To record only for a moment, hold **REC** while you play.
 
@@ -418,7 +418,7 @@ While you record, the knobs you turn on a sound page are recorded too, as locks 
 
 With the song stopped, tap **REC** on Steps. A red cursor shows where the next note goes. Play a note or chord to write it. On a melodic track, keep it held and tap **OCT+** to tie it through the next step without writing another attack. Tap again for each extra step. Release the last key to move to the next entry.
 
-With no key held, press **OCT+** to skip a step or **OCT−** to go back. Hold **REC** while you press them to clear a step as well. Tap **REC** to finish.
+With no key held, press **OCT+** to skip a step or **OCT−** to go back. Hold **REC** while you press them to clear a step as well. Tap **REC** to finish. If you press **PLAY** while the cursor is showing, live recording starts, so tap **REC** first when you only want to listen.
 
 ### The record settings
 
@@ -657,7 +657,7 @@ You can also press **SEL** and turn **ALGORITHM** on the KIT row. If a pattern i
 | Burlap | Rough and quick |
 | Sequin | Shiny, with a long boom |
 | Frayed | Crushed and folded |
-| Denim | 909 samples with rubbery toms |
+| Denim | 909 samples with a driven kick and rubbery toms |
 | Linen | Short and dry |
 | Velvet | Deep and round |
 | Twill | The 909 |
@@ -675,7 +675,7 @@ Every key can use any of these 30 models. Choose one with MODEL on the Sound pag
 | hat | pitch, length, metal, focus |
 | clap | tone, length, spread, tail |
 | shaker | color, length, swell, return |
-| tambourine | tone, length, jingle, hiss |
+| tamb (tambourine) | tone, length, jingle, hiss |
 | string | pitch, length, bright, pluck |
 | conga | pitch, length, slide, drive |
 | tom | pitch, length, sweep, rate |
@@ -880,7 +880,7 @@ Delays, reverbs, choruses, lofi and rumble share one pool of memory. When there 
 
 ## Players
 
-A player changes what a track does with the notes you hold or write. Press **ARP** and turn **KNOB 1** to choose arp, strum, hold or random. The other pages are further along **SELECT**. Weave is always the second page, so turn past it.
+A player changes what a track does with the notes you hold or write. Press **ARP** and turn **KNOB 1** to choose arp, strum, hold, random, echo or harmony. The other pages are further along **SELECT**. Weave is always the second page, so turn past it.
 
 Players work on a synth track's steps as well as its keys. Give a step a chord and a long length, and the arp plays it.
 
@@ -956,6 +956,41 @@ Random makes up a phrase and repeats it. The steps you've written say when it ca
 - OCT DOWN and OCT UP set how far it can wander.
 
 To choose its notes, go to Steps, hold a step and press **SEQ**. The keys then switch notes on and off for this pattern. If you choose none, it uses all twelve.
+
+### Echo
+
+Echo repeats each note, quieter each time. It repeats the note itself, so the repeats go through the filter and the effects like any other note, and a MIDI track sends them too.
+
+- TIMES is how many repeats, from 1 to 16.
+- EVERY is the time between them, from a 1/32 to a 1/2.
+- FADE is how much quieter each one is. At 0 %, they are all as loud as the note.
+- PITCH moves each repeat up or down from the one before, by up to 24 semitones.
+- SPEED brings the repeats closer together, or spreads them out.
+- GATE is how long each repeat is, as a part of the time between them.
+- CHANCE is how likely each one is to play.
+
+TIMES, EVERY and FADE are on the first page, and the rest on the third:
+
+```steps
+#          1  2 3  4 5  6 7  8
+C, 1/8     C4 . C4 . C4 . C4 .
+pitch +3   C4 . D#4 . F#4 . A4 .
+```
+
+### Harmony
+
+Harmony adds up to three notes to each one you play or write. NOTE 1, NOTE 2 and NOTE 3 each choose how far from yours: a 3rd up to a 10th above, a 3rd to an octave below, or off. The notes are in the conductor's key and scale. LEVEL, on the third page, sets how loud they are.
+
+```notes
+             C         | D         | E
+3rd, 5th     C4 E4 G4  | D4 F4 A4  | E4 G4 B4
+```
+
+A mono sound plays one note at a time, so it keeps your melody and adds nothing. Set MODE on the Notes page to poly to hear the harmony.
+
+### A player for one step
+
+Hold a step and turn to the Players page, and **KNOB 1** gives that step a player of its own. One note in a line can echo while the rest play dry, or one can have a harmony. The step's other knobs there are its own too.
 
 ## The conductor
 
@@ -1075,7 +1110,7 @@ A throw is an effect you hold for a moment, such as a stutter or a drum build. W
 Press **FX** on any track and turn **SELECT** to Throws. The next time you press **FX**, it opens Throws again. The lower octave works on the drums and the upper one on the melodic tracks. These are the keys of each octave:
 
 ```keys
-white   mute | stutter | repeat | echo | build | floor | jumble
+white   mute | stutter | repeat | fade | build | floor | jumble
 black   warble | pan | octave | chop | ring
 ```
 
@@ -1084,7 +1119,7 @@ black   warble | pan | octave | chop | ring
 | mute | Silence |
 | stutter | A fast loop |
 | repeat | A slower loop |
-| echo | A loop that fades |
+| fade | A loop that fades |
 | build | A fill that builds up |
 | floor | Four on the floor |
 | jumble | Shuffles the pattern |
@@ -1225,7 +1260,7 @@ Turn **ALGORITHM** to choose a track. The knobs set its sends to FX 1 and FX 2, 
 
 These mutes belong to the project, so they stay as they are when the scene changes.
 
-Hold **GLO** to do all this from any other page. You can turn a knob with one hand and mute with the other.
+Hold **GLO** to do all this from any page. The knobs stay on the track you chose, so you can turn up a synth's reverb with one hand and mute the drums with the other. On Mix, a black key without **GLO** also chooses its track.
 
 ### The master
 
@@ -1618,7 +1653,7 @@ Press **GLO**, press **SEL** and choose SETTINGS. These belong to the FM-1, so t
 | LARGE TYPE | on, **off** | Bigger text |
 | SHOW MODULATION | **on**, off | Shows what LFOs and envelopes do to the knobs |
 | AUTOSAVE | **on**, off | Saves by itself when you stop |
-| LOOP THROWS | **back in time**, where it left | Where a track goes after a stutter, a repeat or an echo |
+| LOOP THROWS | **back in time**, where it left | Where a track goes after a stutter, a repeat or a fade |
 | AUDITION | off, **when stopped**, on | Plays a sample as you browse |
 
 ### MIDI CCs

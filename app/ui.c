@@ -935,6 +935,7 @@ static __attribute__((noinline)) void do_undo(int redo)
             engine_set_all(tr);
             if (is_aux(tr))
                 apply_aux(tr);
+            weave_apply(tr);                     /* (its weave is in what came back) */
         }
         apply_brain();
         if (grp_index(ui.page) < 0)              /* (a kit has a page more under ENV: off it, back to the first) */
@@ -1051,8 +1052,10 @@ static void play_press(void)
         engine_scene(pats.song.slot[from].scene % NSCENE, 0);
     } else if (!twice)
         seq.song_on = 0;
-    if (rec_down) {                              /* REC + PLAY stopped: live recording from step 1, at once */
-        ui.btn_used |= 1u << B_REC;
+    if (rec_down || ui.rec_armed) {              /* REC + PLAY stopped, or REC tapped, then PLAY: live recording from
+                                                  * step 1, at once */
+        if (rec_down)
+            ui.btn_used |= 1u << B_REC;
         ui.rec_armed = 0;
         ui.rec_latched = 1;
         seq.count_in = (uint8_t)(count_in() == CIN_NOTE ? 0 : count_in());
@@ -1063,14 +1066,6 @@ static void play_press(void)
             say_bb(seq.count_in ? S_COUNT_IN_2 : S_RECORDING, seq.count_in ? S_THEN_RECORDING : S_PRESS_REC_TO_STOP);
         engine_transport(3);
         return;
-    }
-    if (ui.rec_armed) {
-        ui.rec_armed = 0;
-        if (count_in()) {
-            seq.count_in = (uint8_t)(count_in() == CIN_NOTE ? 0 : count_in());
-            rec_begin();
-            ui.rec_latched = 1;
-        }
     }
     if ((ui.btn >> B_SEQ & 1u) && steps_page(ui.page) && is_seqt(sel_trk()) && ui.bar && !seq.rec && !seq.rec_wait) {
         char t[8];                               /* SEQ + PLAY: from the bar on screen (each track where it would be) */
@@ -1402,6 +1397,14 @@ static void step_pitch(int trk, int s, int e)
     step_t *st = pstw(tpat(trk), s);
     if (is_drum(trk)) {
         kit_pitch(trk, s, e);
+        return;
+    }
+    if (trk == AUX_PUNCH) {                       /* a throw: the next effect of the same group (drums or melodic), a click each */
+        for (int i = 0; i < SN; i++)
+            if (st->note[i]) {
+                const int fx = st->note[i] - 1;
+                st->note[i] = (uint8_t)((fx & PX_MEL) + clampi((fx & 15) + (e > 0 ? 1 : -1), 0, NPUNCH - 1) + 1);
+            }
         return;
     }
     for (int i = 0; i < SN; i++)
@@ -1817,6 +1820,17 @@ static int step_lock_clear(int trk, int pt, int p, int s, int ln, int type)
     return 1;
 }
 
+/* step s's own player settings off */
+static void step_player_off(int trk, int pt, int s)
+{
+    for (int k = 0; k < NLANE; k++) {
+        lane_t *l = &pats.lane[k];
+        if (l->trk == trk && l->pat == pt && lane_on(l, s) && l->val[LV(s)] != LOCK_NONE && tp_is_player_control(l->param)) {
+            l->val[LV(s)] = LOCK_NONE;
+            lane_drop_empty(k);
+        }
+    }
+}
 static void lock_knob(int k, int32_t e)
 {
     int trk = sel_trk(), pt = cur_pat(trk), pg = ui.lockpg - 1, step = step_shown(ui.held_first), ln;
@@ -1884,6 +1898,11 @@ static void lock_knob(int k, int32_t e)
             }
             if (v == LOCK_NONE)
                 v = base;
+            if (p == TP_PLAYER) {                  /* (to or from the echo or the harmony: another's settings mean nothing there) */
+                const int to = clampi(v + e, in->lo, in->hi);
+                if (to != v && (to >= PL_ECHO || v >= PL_ECHO))
+                    step_player_off(trk, pt, s);
+            }
             if (p == TP_AP1 && player == PL_ARP && v < ARP_GATE_LO)
                 v = ARP_GATE_LO;
             if (aim) {                             /* (the LFO's target: its module's lock with it) */
@@ -2551,7 +2570,8 @@ static void tk_predict(void)
         tk_route[k] = key_plays(k, &t, &n) ? TK_PACK(t, n) : 0;
     }
 }
-/* Mix's keys, on Mix or with GLO held: 1 when k is one of them (FX 1 and 2's, and the track picked, on Mix alone) */
+/* Mix's keys, on Mix or with GLO held: 1 when k is one of them (FX 1 and 2's on Mix alone; the track
+ * is picked on Mix with GLO up) */
 static int mix_key(int k, int b, int w)
 {
     static const uint8_t T[11] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_FX1, AUX_FX2, 0xFF};
@@ -2562,7 +2582,7 @@ static int mix_key(int k, int b, int w)
         ui.kmode[k] = KM_SOLO;                   /* a tap mutes its audio, a hold solos it (holds()); FX 1 and 2:
                                                   * picked only (no mute) */
         ui.knote[k] = T[b];
-        if (on_mix)
+        if (on_mix && !(T[b] < NTRK && (ui.btn >> B_GLO & 1u)))   /* (GLO held: the knobs stay on their track) */
             track_select(T[b]);
         if (T[b] < NTRK && home_held()) {         /* HOME held: its solo on or off (it stays: SOLO; several: together) */
             ui.kmode[k] = KM_IDLE;
@@ -4473,9 +4493,9 @@ static void fb_open(int trk, int p)
     }
     if (!cfb.n) {
         if (cfb.sfz)
-            say_no_bb(S_NO_INSTRUMENTS, S_PUT_SFZ_FILES_IN_SAMPLES_ON_THE_CARD);
+            say_no_bb(S_NO_INSTRUMENTS, S_SFZ_IN_SAMPLES);
         else
-            say_no_bb(S_NO_SAMPLES, S_PUT_WAVS_IN_SAMPLES_ON_THE_CARD);
+            say_no_bb(S_NO_SAMPLES, S_WAVS_GO_IN_SAMPLES);
         return;
     }
     fb_pick_pos(at < 0 ? 0xFFFFFFFFu : (uint32_t)at);
@@ -4723,7 +4743,7 @@ static void knob_do(int k, int32_t e)
     }
     if (steps_page(ui.page) && ui.held) {
         if (!ui.held_pg)
-            step_knob(k, e);
+            step_knob(k, k == 3 && sel_trk() == AUX_PUNCH ? one : e);
         else if (!k)
             step_knob(4, one);                   /* (a tick a click, however fast) */
         return;
@@ -7075,7 +7095,7 @@ static void action_run(int a)
             BTA(hangup)();                       /* (looking ends the link: the radio does one or the other) */
         BTA(on)(1);
         BTA(scan)(1);
-        say_bb(S_LOOKING_2, S_FOR_HEADPHONES_OR_SPEAKERS);
+        say_bb(S_LOOKING_2, S_FOR_AUDIO_DEVICES);
         return;
     case A_BT_FORGET: {
         char q[32], nm[17];
@@ -7251,6 +7271,11 @@ static void input(void)
                 continue;
             }
 
+            if (lst.step_sel && !ui.ask && (ui.sel_steps & ~ui.sel_released) &&
+                (i == B_ARP || i == B_EDIT || i == B_ENV || i == B_FX || i == B_LFO)) {
+                lst.open = 0;                    /* the step menu open, a step still held: to its locks or tricks */
+                step_sel_end();
+            }
             if (!lst.step_sel && ui.held && steps_page(ui.page) && i == B_ARP && is_seqt(sel_trk())) {   /* the held steps' tricks */
                 ui.trickpg = 1;
                 ui.lockpg = 0;
@@ -7461,6 +7486,7 @@ static uint32_t kit_held_keys(uint32_t off)
             m |= 1u << WHITE_K[i];
     return m;
 }
+#define STEP_FLASH_MS 100u
 static void leds(void)
 {
     uint32_t b = 0, k = 0, dim = 0, mid = 0, i;
@@ -7651,6 +7677,15 @@ static void leds(void)
             for (i = 0; i < 27; i++)
                 if (key_sounds((int)i, &t, &n) || (ui.page == P_STEPS && ui.chordmode))
                     dim |= 1u << i;
+        }
+        if (ui.sel_steps) {                      /* the steps SEL works on flash, held or let go */
+            uint32_t m = 0;
+            for (i = 0; i < 16; i++)
+                if (ui.held >> i & 1u)
+                    m |= 1u << WHITE_K[i];
+            k &= ~m, mid &= ~m, dim &= ~m;
+            if (plat_ms() / STEP_FLASH_MS & 1u)
+                k |= m;
         }
     }
     plat_dim_ns(proj.lights == 3 ? 1000u : 0u);   /* (night: many keys lit, so a fainter glow, and the notes stand out) */

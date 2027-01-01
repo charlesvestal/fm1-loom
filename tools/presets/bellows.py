@@ -18,7 +18,7 @@ P("gospel", "chord", "bellows", knobs=dict(stops=GOSPEL, pedal=3, rotor=6, rate=
   amp=(0, 64, 127, 46), fenv=(0, 64, 0, 64), filter=("lp12", 100, 0, 64, 64), sends=(0, 20),
   fx1=("tape", 30, 80, 127), genres=("house", "garage"))
 # the garage organ stab: combo bars, short, a delay throw
-P("organ stab", "stab", "bellows", knobs=dict(stops=COMBO, pedal=1, rotor=1, rate=1), volume=104,
+P("organ stab", "stab", "bellows", knobs=dict(stops=COMBO, pedal=1, rotor=1, rate=1), volume=122,
   amp=(0, 66, 0, 50), fenv=(0, 64, 0, 64), filter=("lp12", 96, 0, 64, 64), sends=(35, 20), genres=("garage", "house"))
 # church: the full chorus and the pedal, swelling in, a big room
 P("church", "pad", "bellows", knobs=dict(stops=CHURCH, pedal=6, rotor=1, rate=1), volume=92,

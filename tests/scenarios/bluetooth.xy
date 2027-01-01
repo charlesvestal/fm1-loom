@@ -24,6 +24,14 @@ said Audio Devices list. looking for devices...
 wait 600
 said choose one and press SEL. Speaker new
 shot bt_audio_list.png
+# LOOK AGAIN: another look, said in the header (as wide as it has room for)
+row LOOK AGAIN
+tap SEL
+wait 100
+said LOOKING for audio devices
+shot bt_look.png
+wait 600
+row Speaker
 # SEL: connect it (audio turns on, kept in the project)
 tap SEL
 wait 600

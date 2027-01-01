@@ -49,12 +49,12 @@ CARDS = [
     ("B_LFO", "PG_ANY", "LFO",
      "Turn KNOB 1 for the type and the others to shape it.",
      "Turn SELECT for two more knobs."),
-    ("B_ARP", "PG_ANY", "Players",
-     "Plays the notes you hold as an arp, a strum, held or at random.",
-     "Random: tap steps on or off. Hold one and press SEQ for the pool."),
     ("B_ARP", "PG_STEPS", "Tricks",
      "Hold a step and press ARP. Turn KNOB 1 and 3 to choose tricks,",
      "KNOB 2 and 4 to set them. SELECT locks the step's player."),
+    ("B_ARP", "PG_ANY", "Players",
+     "Plays the notes you hold as an arp, a strum, held or at random.",
+     "Random: tap steps on or off. Hold one and press SEQ for the pool."),
     ("B_GLO", "PG(P_MFILT)", "Master Filter",
      "KNOB 1 for drums, KNOB 2 for melodic, KNOB 3 for the mix.",
      "Left is low-pass, right high-pass. KNOB 4 sets resonance."),
@@ -297,6 +297,9 @@ STRS_CORE = [
     ('S_DUPLICATED', 'DUPLICATED'),
     ('S_EACH_KEY_ADDS_ITS_CHORD_S_NOTES', "each key adds its chord's notes"),
     ('S_EACH_NOTE_HOLDS_UNTIL_THE_NEXT', 'each note holds until the next'),
+    ('S_EACH_NOTE_REPEATS_AS_IT_FADES', 'each note repeats as it fades'),
+    ('S_ADDS_NOTES_OF_THE_SCALE', 'adds notes of the scale'),
+    ('S_SET_NOTES_MODE_TO_POLY', 'set MODE on Notes to poly'),
     ('S_EDITED', ', edited'),
     ('S_EFFECT', 'EFFECT'),
     ('S_EIGHT_LANES', 'EIGHT LANES'),
@@ -320,7 +323,7 @@ STRS_CORE = [
     ('S_FORGET', 'FORGET '),
     ('S_FORGOTTEN', 'FORGOTTEN'),
     ('S_FORWARD', 'forward'),
-    ('S_FOR_HEADPHONES_OR_SPEAKERS', 'for headphones or speakers'),
+    ('S_FOR_AUDIO_DEVICES', 'for audio devices'),
     ('S_FOR_THIS_ENGINE', 'for this engine'),
     ('S_FOR_THIS_SCENE', 'for this scene'),
     ('S_FROM_A_KNOB', 'from a knob'),
@@ -376,7 +379,7 @@ STRS_CORE = [
     ('S_KITS_PLAY_SOUNDS_NOT_NOTES_SO_THEY_HAVE_NO', 'Kits play sounds, not notes, so they have no player.'),
     ('S_KIT_SAVED', 'KIT SAVED'),
     ('S_KIT_SOUND', 'KIT SOUND'),
-    ('S_KNOBS_LOCK_SELECT_PAGE_SEL_HOLD_AND_TURN', 'KNOBS lock|SELECT page|SEL hold and turn to clear'),
+    ('S_KNOBS_LOCK_SELECT_PAGE_SEL_HOLD_AND_TURN', 'KNOBS lock|SEL hold and turn to clear'),
     ('S_KNOBS_RECORD_MOTION_KEYS_NOTES_PLAY_KEEP', 'KNOBS record motion|KEYS notes|PLAY keep recording'),
     ('S_KNOBS_SET_LOCKS_SEL_HOLD_AND_TURN_TO_CLE', 'KNOBS set locks|SEL hold and turn to clear'),
     ('S_KNOBS_SET_UP_RECORDING_KEYS_RECORD_PLAY', 'KNOBS set up recording|KEYS record|PLAY keep recording'),
@@ -519,6 +522,7 @@ STRS_CORE = [
     ('S_OCTAVE_DOWN', 'OCTAVE DOWN'),
     ('S_OCTAVE_UP', 'OCTAVE UP'),
     ('S_OCT_MOVE_BLACK_ADD_SOUND_ARP_TRICKS_EDIT', 'OCT move|BLACK add sound|ARP tricks|EDIT ENV FX LFO lock'),
+    ('S_OCT_MOVE_WHITE_LENGTH_ARP_TRICKS_SEQ', 'OCT move|WHITE length|ARP tricks|SEQ notes'),
     ('S_OCT_MOVE_WHITE_LENGTH_ARP_TRICKS_EDIT_EN', 'OCT move|WHITE length|ARP tricks|EDIT ENV FX LFO lock|SEQ notes'),
     ('S_OCT_UP', 'oct up'),
     ('S_OFF', 'off'),
@@ -834,10 +838,8 @@ STRS_CARD = [
     ('S_PLAYING_2', ', playing'),
     ('S_PREPARING', 'preparing '),
     ('S_PREPARING_SAMPLES', 'PREPARING SAMPLES'),
-    ('S_PUT_SFZ_FILES_IN_SAMPLES_ON_THE_CARD', 'put .sfz files in /samples on the card'),
     ('S_PUT_THE_M_CARD_IN', 'put the m-card in'),
     ('S_PUT_WAVS_IN_SAMPLES_ON_THE_CARD', 'put WAVs in /samples on the card'),
-    ('S_READING', 'reading'),
     ('S_READING_THE_CARD', 'Reading the card'),
     ('S_RECORD_SAMPLE', 'RECORD SAMPLE'),
     ('S_REGION', ' region'),
@@ -856,6 +858,8 @@ STRS_CARD = [
     ('S_SET_CARD_TO_M_CARD', 'set CARD to m-card'),
     ('S_TOO_DEEP', 'TOO DEEP'),
     ('S_VELOCITY_2', ', velocity '),
+    ('S_WAVS_GO_IN_SAMPLES', 'WAVs go in /samples'),
+    ('S_SFZ_IN_SAMPLES', '.sfz in /samples'),
 ]
 
 # Tier 2 (#if FM1B_USB_HOST || FM1B_USB_DRIVE || LOOM_DIAG || defined(PLAT_HOST)): optional/host strings
@@ -969,7 +973,7 @@ READ = re.compile(rf"(?P<a>{PACKED})\s*\[|(?:[(,=!&|?:;{{}}]|\breturn)\s*\*\s*(?
                   rf"\b(?:str|mem)\w+\((?:[^()]*,)?\s*(?P<c>{PACKED})")                 # ... read by the character
 NOT_SHOWN = re.compile(r"^[ \t]*#[ \t]*(?:ifdef|if defined)\W*(?:PLAT_HOST|GFX_AUDIT)\b.*?^[ \t]*#[ \t]*(?:else|endif)|"
                        r"^[ \t]*#[ \t]*(?:include|error)[^\n]*|\bNAMES(?:_H)?\([^;]*;|\b_Static_assert\b[^;]*;|"
-                       r"\bvolatile\s*\([^;]*;", re.S | re.M)
+                       r"\bvolatile\s*\([^;]*;|\b_Pragma\([^\n]*?\"\)", re.S | re.M)
 WORDS = re.compile(r"(?=(?:[^A-Za-z]*[A-Za-z]){5})[A-Za-z][A-Za-z0-9 ,.:;()'+>?!-]*[A-Za-z0-9.?!)]")   # (five letters or more)
 
 

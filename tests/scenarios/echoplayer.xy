@@ -1,0 +1,120 @@
+# the echo and the harmony players: their pages, what they play, and a step's own
+wait 300
+master 0
+listen
+turn ALGO 1
+expect trk 2
+tap ARP
+expect page Players
+# KNOB 1 to it from random: its settings start as its own
+knob 2 player random
+turn K1 1
+expect par2.player 5
+expect par2.p1 3
+expect par2.p2 5
+expect par2.ap3 127
+wait 40
+shot echo_players.png
+turn SELECT 2
+expect page Players_2
+wait 40
+shot echo_players2.png
+# a C on step 1, 1/8 apart, three repeats up a third each: C, E, G#
+knob 2 p4 68
+notes 2 1 1 2 100 60
+tap PLAY
+wait 40
+expect chordon 60
+wait 230
+expect chordon 64
+wait 240
+expect chordon 68
+tap PLAY
+wait 300
+# STOP ends the repeats: stopped after the first, none comes
+tap PLAY
+wait 60
+expect chordon 60
+tap PLAY
+wait 210
+expect chordon
+wait 250
+expect chordon
+# the harmony: a sound on mono keeps its melody; on poly a third and a fifth of C major are added
+knob 2 player harmony
+expect par2.player 6
+turn SELECT -2
+expect page Players
+wait 40
+shot harmony_players.png
+knob 2 p1 6
+knob 2 p2 8
+knob 2 p3 0
+knob 2 vmode poly
+wait 40
+shot harmony_poly.png
+notes 2 1 1 3 100 62
+tap PLAY
+wait 40
+expect chordon 62 65 69
+tap PLAY
+wait 300
+turn SELECT 2
+expect page Players_2
+wait 40
+shot harmony_players2.png
+# a step's own: the track's player off, step 9 with its own harmony, step 1 plain
+knob 2 player off
+notes 2 1 9 3 100 60
+tap SEQ
+wait 40
+key w8 down
+wait 30
+tap ARP
+wait 30
+turn SELECT 2
+wait 60
+turn K1 6
+wait 400
+said player harmony
+shot harmony_lock.png
+turn K1 -1
+wait 400
+said player echo
+shot echo_lock.png
+turn K1 1
+key w8 up
+wait 60
+expect par2.player 0
+expect lane 2 1 player 1
+tap PLAY
+wait 40
+expect chordon 62
+wait 1060
+expect chordon 60 64 67
+wait 960
+expect chordon 62
+tap PLAY
+# a step locked to random with a setting of its own: turned on to the echo, the echo starts with its own settings
+lock 2 1 1 player 4
+lock 2 1 1 p1 9
+key w0 down
+wait 30
+tap ARP
+turn SELECT 2
+wait 60
+expect lockpage Players
+turn K1 1
+expect lock 2 1 1 player 5
+expect lock 2 1 1 p1 -1
+key w0 up
+# back to its harmony-less self
+lock 2 1 1 player 255
+# saved and loaded as they are: no format change
+knob 2 player harmony
+projsave 1
+reboot
+wait 400
+expect par2.player 6
+expect par2.p2 8
+expect lane 2 1 player 1

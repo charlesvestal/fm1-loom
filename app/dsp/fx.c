@@ -124,10 +124,10 @@ void fx_clear(fxslot_t *f)
 /* another effect (or reverb mode) set while one plays: the old one runs a block more, its return fading out, and
  * keeps its memory till then (fx_need, fx_lags: the running one's); then the new one from rest, its return fading in */
 /* effect ef (the reverb in mode) has what it needs in the send's memory: a delay, any (it plays what its line holds,
- * its time halved if it is too short: efx_delay_secs) */
+ * its time halved if it is too short: efx_delay_secs), but for the one block of the effect before it: no line in that) */
 static int fx_has(const fxslot_t *f, int ef, int mode)
 {
-    return ef == EF_DELAY ? f->mem != 0 && f->mnb > 0 : efx_need(ef, mode, 1) <= (f->mem ? f->mnb : 0);
+    return ef == EF_DELAY ? f->mem != 0 && efx_delay_len(f->mnb, 1) > 0 : efx_need(ef, mode, 1) <= (f->mem ? f->mnb : 0);
 }
 static int fx_fading(const fxslot_t *f)
 {
@@ -141,6 +141,9 @@ static int fx_delay_ask(const fxslot_t *f)
 }
 int fx_need(const fxslot_t *f)
 {
+    if (f->type == EF_DELAY && fx_fading(f))      /* (a delay left: what it holds till it has faded out; the knobs are the
+                                                   * next one's already) */
+        return f->mnb;
     const int ef = fx_fading(f) ? f->type : f->type_t, md = fx_fading(f) ? f->mode : f->mode_t;
     return ef == EF_DELAY ? fx_delay_ask(f) : efx_need(ef, md, 1);
 }
@@ -197,14 +200,16 @@ void fx_set(fxslot_t *f, int ef, const uint8_t k[3], const uint8_t x[4])
      * line cleared a slice a block) */
     f->mode_t = (uint8_t)(ef == EF_REVERB && f->x[0] < NRV ? f->x[0] : ef == EF_PHASER && f->x[1] <= 2 ? f->x[1] : RV_PLATE);
     f->type_t = (uint8_t)ef;
-    fx_derive(f);
+    if (f->type_t == f->type && f->mode_t == f->mode)   /* (another one: its numbers when it is taken, in fx_process_lag;
+                                               * the one that runs keeps its own till it has faded out) */
+        fx_derive(f);
 }
 
 void fx_tempo(fxslot_t *f, float bpm)
 {
     if (bpm > 20.0f && bpm != f->bpm) {
         f->bpm = bpm;
-        if (f->type_t == EF_DELAY) {
+        if (f->type_t == EF_DELAY && f->type == EF_DELAY) {   /* (as fx_set) */
             int h;
             f->e.pt[0] = efx_delay_secs(f->knob[0], f->knob[1], f->bpm, f->e.delay.len, &h) * SR;
         }
@@ -243,6 +248,52 @@ void fx_process(fxslot_t *f, const float *in, float *out_l, float *out_r, uint32
 {
     fx_process_lag(f, in, out_l, out_r, n, 0);
 }
+void fx_add(float *dst, const float *src, uint32_t n)
+{
+    for (; n; n--)
+        *dst++ += *src++;
+}
+void fx_add_glide(float *dst, const float *src, glide_t *g, uint32_t n)
+{
+    float c = g->cur, t = g->tgt;
+    if (glide_rests(g)) {
+        if (c != 0.0f)
+            for (; n; n--)
+                *dst++ += *src++ * c;
+        return;
+    }
+    for (; n; n--) {
+        c += (t - c) * GLIDE_A;
+        *dst++ += *src++ * c;
+    }
+    if (fm_fabsf(t - c) < 1e-5f)
+        c = t;
+    g->cur = c;
+}
+/* the send's filter page: n frames of in high-passed into x; x low-passed (the state in and out). A pass each */
+static __attribute__((noinline)) float in_hp(float *x, const float *in, float s, float c, int n)
+{
+    for (int i = 0; i < n; i++) {
+        const float v = in[i];
+        s += c * (v - s);
+        x[i] = v - s;
+    }
+    return s;
+}
+/* (no high-pass: in as it is; in the caller its loop would count an index, not a `rep`) */
+static __attribute__((noinline)) void in_as_is(float *x, const float *in, int n)
+{
+    for (; n > 0; n--)
+        *x++ = *in++;
+}
+static __attribute__((noinline)) float in_lp(float *x, float s, float c, int n)
+{
+    for (int i = 0; i < n; i++) {
+        s += c * (x[i] - s);
+        x[i] = s;
+    }
+    return s;
+}
 void fx_process_lag(fxslot_t *f, const float *in, float *out_l, float *out_r, uint32_t n, int lag)
 {
     uint32_t o;
@@ -258,6 +309,7 @@ void fx_process_lag(fxslot_t *f, const float *in, float *out_l, float *out_r, ui
             f->fresh = 0;
             f->fo = 0;
             f->lv = f->live ? 0.0f : 1.0f;     /* (live: its return from silence) */
+            fx_derive(f);
             fx_states(f, wipe);
         }
     }
@@ -267,27 +319,18 @@ void fx_process_lag(fxslot_t *f, const float *in, float *out_l, float *out_r, ui
         return;                                /* (no memory, or its memory not yet clear: silent) */
     for (o = 0; o < n; o += SUB) {
         float x[2 * SUB];
-        int m = (int)(n - o < SUB ? n - o : SUB), i, any = 0;
-        const int hp_on = f->hpv > 0, lp_on = f->lpv < 127;
-        float hps = f->hps, lps = f->lps;
-        const float hpc = f->hpc, lpc = f->lpc;
+        int m = (int)(n - o < SUB ? n - o : SUB), i, any;
         for (i = 0; i < 6; i++)
             f->e.pc[i] += (f->e.pt[i] - f->e.pc[i]) * GLIDE;
-        for (i = 0; i < m; i++) {
-            float v = in[o + i];
-            any |= v != 0.0f;
-            if (hp_on) {
-                hps += hpc * (v - hps);
-                v -= hps;
-            }
-            if (lp_on) {
-                lps += lpc * (v - lps);
-                v = lps;
-            }
-            x[i] = v;
-        }
-        f->hps = fm_flush(hps);
-        f->lps = fm_flush(lps);
+        for (i = 0; i < m && in[o + i] == 0.0f; i++)
+            ;
+        any = i < m;
+        if (f->hpv > 0)
+            f->hps = fm_flush(in_hp(x, in + o, f->hps, f->hpc, m));
+        else
+            in_as_is(x, in + o, m);
+        if (f->lpv < 127)
+            f->lps = fm_flush(in_lp(x, f->lps, f->lpc, m));
         if (send_own(f->type, f->mode) && !out && f->lv >= 1.0f) {
             efx_send_run(&f->e, f->type, x, out_l + o, out_r + o, m, any, lag);
         } else {
@@ -383,7 +426,8 @@ struct master {
     biqs_t eqs[2][3];
     uint8_t eq_on, comp_on;                   /* eq_on: bit b, band b moved off flat (a flat band is not run) */
     /* compressor (X0X's master.c) */
-    float thr_db, slope, knee, a_att, a_rel, makeup, gr, ms, a_det, want, g_lin, g_step, gr_view;
+    float thr_db, slope, under, a_att, a_rel, makeup, gr, ms, a_det, want, g_lin, g_step, gr_view;   /* (under: the mean
+                                              * square that wants no reduction for certain: comp_coefs) */
     uint8_t cr;
     /* PUMP (X0X's): its depth (dB), its envelope (dB) and the target it rises to; the rise and the release
      * as coefficients of MST_CR samples (it moves where the gain is computed) */
@@ -478,6 +522,7 @@ static void eq_coefs(master_t *m)
 
 /* X0X's one-knob COMP: the threshold falls (-4 .. -32 dB), the ratio climbs (1.5:1 .. 6:1), the
  * makeup follows (0.85 of the reduction at the threshold); attack 2.6 ms, release 106 ms */
+#define COMP_KNEE 6.0f                         /* dB */
 static void comp_coefs(master_t *m)
 {
     static const float R[6] = {1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f};
@@ -487,7 +532,8 @@ static void comp_coefs(master_t *m)
     mk = ri ? fm_minf(-thr * (1.0f - 1.0f / R[ri]) * 0.85f, 24.0f) : 0.0f;
     m->thr_db = thr;
     m->slope = 1.0f - 1.0f / R[ri];
-    m->knee = 6.0f;
+    m->under = 0.495f * fm_exp2f((thr - 0.5f * COMP_KNEE) * (1.0f / 3.0103f));   /* (gr_of's 0, less 0.04 dB: no
+                                                  * rounding of the logarithm's comes near) */
     m->a_att = coef_ms(2.6f);
     m->a_rel = coef_ms(106.0f);
     m->a_det = coef_ms(8.0f);
@@ -543,9 +589,10 @@ int master_need(const master_t *m)               /* (a delay: what its time need
         return efx_delay_blocks((int)sl->k[0], sl->xt[0], m->bpm, m->mem && sl->mef == EF_DELAY ? m->mnb : 0, 2);
     return sl->ef != EF_OFF ? efx_need(sl->ef, slot_mode(sl), 2) : 0;
 }
-int master_room(const master_t *m)               /* (a delay plays in any memory: its time halved if it is short) */
+int master_room(const master_t *m)               /* (a delay plays in any memory with a line: its time halved if it is
+                                                  * short; the one block of the effect before it has none) */
 {
-    return m->sl.ef == EF_DELAY ? m->mem != 0 && m->mnb > 0 : master_need(m) <= (m->mem ? m->mnb : 0);
+    return m->sl.ef == EF_DELAY ? m->mem != 0 && efx_delay_len(m->mnb, 2) > 0 : master_need(m) <= (m->mem ? m->mnb : 0);
 }
 int master_memory(master_t *m, int16_t *mem, int nb)
 {
@@ -669,35 +716,54 @@ void master_key(master_t *m, int src, int vel, int kit)
 
 static inline float gr_of(const master_t *m, float lv)       /* the static curve, soft knee (dB) */
 {
-    float over = lv - m->thr_db, h = 0.5f * m->knee;
+    float over = lv - m->thr_db, h = 0.5f * COMP_KNEE;
     if (over <= -h)
         return 0.0f;
     if (over >= h)
         return m->slope * over;
     over += h;
-    return m->slope * over * over / (2.0f * m->knee);
+    return m->slope * over * over / (2.0f * COMP_KNEE);
 }
-static inline float soft_ceiling(float s)
+/* a side through a soft knee: as it is up to th, then rounding towards th + range (CLIP's, from 0.5 towards the limiter's
+ * 0.8: odd harmonics only; and the limiter's ceiling, from 0.89 towards 1). One copy of its tanh for both: RAM. Both
+ * signs go through it: each step is as exact negated */
+static __attribute__((noinline)) void master_knee(float *x, uint32_t n, float th, float range, float slope)
 {
-    if (s > 0.89f || s < -0.89f)
-        s = s > 0.0f ? 0.89f + 0.11f * fm_tanhf((s - 0.89f) * 9.0f) : -0.89f - 0.11f * fm_tanhf((-s - 0.89f) * 9.0f);
-    return s;
-}
-/* CLIP: a symmetric soft knee, flat to 0.5, then rounding towards the limiter's 0.8 (odd harmonics only) */
-static inline float clip_knee(float s)
-{
-    if (s > 0.5f || s < -0.5f)
-        s = s > 0.0f ? 0.5f + 0.3f * fm_tanhf((s - 0.5f) * (1.0f / 0.3f))
-                     : -0.5f - 0.3f * fm_tanhf((-s - 0.5f) * (1.0f / 0.3f));
-    return s;
+    const fm_bits_t from = {th};
+    while (n > 0) {                              /* (a run's largest first, by its bits without the sign: most runs stay
+                                                  * under. A NaN is above all: its run goes the long way, as it did) */
+        uint32_t run = n < 16u ? n : 16u, j;
+        const float *p = x;
+        int32_t most = 0;
+        n -= run;
+        for (j = run; j > 0; j--) {
+            fm_bits_t b;
+            b.f = *p++;
+            b.i &= 0x7FFFFFFF;
+            most = b.i > most ? b.i : most;
+        }
+        if (most <= from.i) {
+            x += run;
+            continue;
+        }
+        for (; run > 0; run--) {
+            float s = *x;
+            const float a = fm_fabsf(s);
+            if (a > th) {
+                const float y = th + range * fm_tanhf((a - th) * slope);
+                s = s > 0.0f ? y : -y;
+            }
+            *x++ = s;
+        }
+    }
 }
 static inline float glide1(float cur, float tgt)             /* a level knob: ~10 ms, then exact */
 {
-    if (cur == tgt)
-        return cur;
     cur += (tgt - cur) * 0.0022651f;
     return fm_fabsf(tgt - cur) < 1e-5f ? tgt : cur;
 }
+/* does it stay where it is? There, or as near as it gets: from some 1.3e-5 off, a step rounds to nothing, for good */
+static inline int glide1_done(float cur, float tgt) { return glide1(cur, tgt) == cur; }
 
 #ifdef PLAT_HOST
 int fx_host_stage = 9;                        /* the host's taps (host.c LOOM_MST): 0 the groups only, 1 + EQ, 2 + the slot,
@@ -707,12 +773,14 @@ int fx_host_stage = 9;                        /* the host's taps (host.c LOOM_MS
 #define STAGE(k) 1
 #endif
 /* one biquad over a block, its state in registers (the band-major order of master_process: each band's samples
- * are the same as the sample-major loop's, operation for operation) */
-static inline void biq_block(const biq_t *q, biqs_t *st, float *x, uint32_t n)
+ * are the same as the sample-major loop's, operation for operation). Its own function: inside master_process its values
+ * and that one's were more than the registers hold */
+static __attribute__((noinline)) void biq_block(const biq_t *q, biqs_t *st, float *x, uint32_t n)
 {
     const float b0 = q->b0, b1 = q->b1, b2 = q->b2, a1 = q->a1, a2 = q->a2;
     float x1 = st->x1, x2 = st->x2, y1 = st->y1, y2 = st->y2;
     uint32_t i;
+    LOOP_X2
     for (i = 0; i < n; i++) {
         float in = x[i], y = b0 * in + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
         x2 = x1;
@@ -941,98 +1009,183 @@ static void mf_stage(master_t *m, float *L, float *R, uint32_t n)
 }
 #define MF_STAGE(m, L, R, n) ((__typeof__(&mf_stage))dsp_far((void *)&mf_stage))(m, L, R, n)
 
+/* a side of the bus: a at ga and b at gb into to, which may be b (n from 1). A sample is read beside the sums of the one
+ * before it, as in efx.c's side_mix */
+static __attribute__((noinline)) void master_sum(float *to, const float *a, const float *b, uint32_t n, float ga, float gb)
+{
+    float x = *a++, y = *b++;
+    for (n--; n > 0; n--) {
+        float o = x * ga;
+        x = *a++;
+        y *= gb;
+        o += y;
+        y = *b++;
+        *to++ = o;
+    }
+    *to = x * ga + y * gb;
+}
+/* a side (to and x the same; n from 1) at the gain cur, which glides to tgt; returns the gain reached */
+static __attribute__((noinline)) float master_gain(float *to, const float *x, uint32_t n, float cur, float tgt)
+{
+    if (glide1_done(cur, tgt)) {
+        float v = *x++;
+        for (n--; n > 0; n--) {
+            const float o = v * cur;
+            v = *x++;
+            *to++ = o;
+        }
+        *to = v * cur;
+    } else
+        for (; n > 0; n--) {
+            cur = glide1(cur, tgt);
+            *to++ = *x++ * cur;
+        }
+    return cur;
+}
+/* the compressor. Its level: mean square over ~8 ms of both sides, x2 so a sine reads its peak; the static curve every
+ * MST_CR samples; the reduction smoothed (attack / release) and ramped as a linear gain (X0X's master.c: read every
+ * sample, the gain chased each cycle of a bass). In runs of up to MST_CR samples: the first one's level, the curve, the
+ * reduction through the run, then the gain and the next one's level, a sample at a time. Returns the largest reduction */
+static __attribute__((noinline)) float master_comp(master_t *m, float *mel_l, float *mel_r, uint32_t n)
+{
+    const float a_det = m->a_det, kd = 0.5f * (1.0f - a_det);
+    float *pl = mel_l, *pr = mel_r, ms = m->ms, want = m->want, gr = m->gr, g_lin = m->g_lin, g_step = m->g_step;
+    float at = -1.0f, lin = 0.0f, grmax = 0.0f;  /* (at, lin: a reduction and its gain, as last worked out) */
+    uint32_t cr = m->cr, run, i, j;
+#define COMP_LEVEL (s = *pl, sr = *pr, ms = a_det * ms + (kd * s * s + kd * sr * sr), ms = ms < 1e-20f ? 0.0f : ms)
+    for (i = n; i > 0; i -= run) {
+        const int head = cr == 0;
+        float s, sr, first;
+        COMP_LEVEL;
+        if (head) {
+            want = ms < m->under ? 0.0f : gr_of(m, 3.0103f * fm_log2f(2.0f * ms));
+            cr = MST_CR;
+        }
+        run = cr < i ? cr : i;
+        if (run == MST_CR && want == 0.0f) { /* (nearly always: nothing to take off, what there is let go) */
+            gr = first = m->a_rel * gr;
+            for (j = 1; j < MST_CR; j++)
+                gr *= m->a_rel;
+            grmax = first > grmax ? first : grmax;
+        } else {                                 /* (a step's outcome rises with what it starts from: the run's all rise or
+                                                  * all fall, so the largest is the first or the last. And if the first and
+                                                  * the last start on one side of what is wanted, so do the others) */
+            const float from = gr, k = want > gr ? m->a_att : m->a_rel, w = (1.0f - k) * want;
+            float was = gr;
+            first = gr = k * gr + w;
+            for (j = run - 1; j > 0; j--) {
+                was = gr;
+                gr = k * gr + w;
+            }
+            if ((want > was) != (want > from)) { /* (across it: again, the side looked at for each) */
+                gr = from;
+                for (j = run; j > 0; j--) {
+                    const float k1 = want > gr ? m->a_att : m->a_rel;
+                    gr = k1 * gr + (1.0f - k1) * want;
+                    grmax = gr > grmax ? gr : grmax;
+                }
+            }
+            grmax = first > grmax ? first : grmax;
+            grmax = gr > grmax ? gr : grmax;
+        }
+        if (head) {
+            if (first != at)
+                at = first, lin = m->makeup * fm_db2lin(-first);
+            g_step = (lin - g_lin) * (1.0f / MST_CR);
+        }
+        cr -= run;
+        for (j = run;;) {
+            g_lin += g_step;
+            *pl++ = s * g_lin;
+            *pr++ = sr * g_lin;
+            if (--j == 0)
+                break;
+            COMP_LEVEL;
+        }
+    }
+#undef COMP_LEVEL
+    m->ms = ms;
+    m->want = want;
+    m->gr = gr;
+    m->g_lin = g_lin;
+    m->g_step = g_step;
+    m->cr = (uint8_t)cr;
+    return grmax;
+}
+/* n samples (from 1) of the limiter's line: what went in MST_LA samples ago out at the gain c, x in (to and p: the same) */
+static __attribute__((noinline)) void line_still(float *to, const float *p, const float *x, float *out, int n, float c)
+{
+    float d = *p++;
+    for (n--; n > 0; n--) {
+        const float v = d * c;
+        d = *p++;
+        *to++ = *x++;
+        *out++ = v;
+    }
+    *to = *x;
+    *out = d * c;
+}
+/* ... and each at its gain */
+static __attribute__((noinline)) void line_gains(float *to, const float *p, const float *x, float *out, int n, const float *g)
+{
+    float d = *p++, c = *g++;
+    for (n--; n > 0; n--) {
+        const float v = d * c;
+        d = *p++;
+        *to++ = *x++;
+        *out++ = v;
+        c = *g++;
+    }
+    *to = *x;
+    *out = d * c;
+}
+/* the limiter's line, a channel: x in, what went in MST_LA samples ago out at the gain g, under the ceiling; g 0: at the
+ * gain c, nothing in the line near the ceiling (master_tail). In runs to the line's end */
+static __attribute__((noinline)) void master_line(float *la, int32_t pos, const float *x, const float *g, float *out,
+                                                  int k, float c)
+{
+    while (k > 0) {
+        float *p = la + pos;
+        int run = MST_LA - pos;
+        run = run > k ? k : run;
+        k -= run;
+        pos = 0;
+#ifdef PLAT_HOST
+        if (!STAGE(4)) {                         /* (a tap before the limiter: the bus as it comes, unlimited) */
+            for (; run > 0; run--) {
+                const float d = *p;
+                *p++ = *x++;
+                *out++ = d;
+            }
+            continue;
+        }
+#endif
+        if (!g)
+            line_still(p, p, x, out, run, c);
+        else {
+            line_gains(p, p, x, out, run, g);
+            master_knee(out, (uint32_t)run, 0.89f, 0.11f, 9.0f);
+            g += run;
+        }
+        x += run, out += run;
+    }
+}
 /* the compressor, the level, CLIP and the limiter, over mel in place into out; returns the compressor's largest reduction.
  * Each stage is a pass of its own over the block, with only its own values live: one loop with all of them kept most of
  * them on the stack (the CPU has 16 registers; 2026-12-24). The mix's filter (filt) comes between the level and CLIP.
  * Code in RAM (master_process's): the channels take turns in one copy of each pass */
-/* CLIP, a channel: the drive (gliding to cgt) into the knee; returns the drive reached */
-static __attribute__((noinline)) float master_clip(float *x, float cgc, float cgt, uint32_t n)
-{
-    for (uint32_t i = 0; i < n; i++) {
-        cgc = glide1(cgc, cgt);
-        x[i] = clip_knee(x[i] * cgc);
-    }
-    return cgc;
-}
-/* the limiter's line, a channel: x in, what went in MST_LA samples ago out at the gain g, under the ceiling */
-static __attribute__((noinline)) void master_line(float *la, int32_t pos, const float *x, const float *g, float *out,
-                                                  int k)
-{
-    for (int j = 0; j < k; j++) {
-        const float d = la[pos], y = d * g[j];
-        la[pos] = x[j];
-        pos = (pos + 1) & (MST_LA - 1);
-#ifdef PLAT_HOST
-        if (!STAGE(4)) {                         /* (a tap before the limiter: the bus as it comes, unlimited) */
-            out[j] = d;
-            continue;
-        }
-#endif
-        out[j] = soft_ceiling(y);
-    }
-}
 static inline float master_tail(master_t *m, float *mel_l, float *mel_r, float *out_l, float *out_r, uint32_t n,
                                 int filt)
 {
     uint32_t i;
-    const float glv = m->glev;
-    float lev = m->lev_c, grmax = 0.0f;
-    if (m->comp_on && STAGE(3)) {
-        /* the level: mean square over ~8 ms of both sides, x2 so a sine reads its peak; the static curve every MST_CR
-         * samples; the reduction smoothed (attack / release) and ramped as a linear gain (X0X's master.c: read every
-         * sample, the gain chased each cycle of a bass). In runs of up to MST_CR samples, the curve read at the first */
-        const float a_det = m->a_det, a_att = m->a_att, a_rel = m->a_rel;
-        const float lv1 = lev == glv ? lev : 1.0f;      /* (the level at rest: here too) */
-        float ms = m->ms, want = m->want, gr = m->gr, g_lin = m->g_lin, g_step = m->g_step;
-        uint32_t cr = m->cr;
-        for (i = 0; i < n;) {
-            float *const pl = mel_l + i, *const pr = mel_r + i;
-            const int head = cr == 0;
-            uint32_t run = head ? MST_CR : cr, j;
-            if (run > n - i)
-                run = n - i;
-            for (j = 0; j < run; j++) {
-                const float s = pl[j], sr = pr[j];
-                ms = fm_flush(a_det * ms + 0.5f * ((1.0f - a_det) * s * s + (1.0f - a_det) * sr * sr));
-                if (head && j == 0) {
-                    const float lv = 2.0f * ms;
-                    want = (lv > 1e-12f && m->slope > 0.0f) ? gr_of(m, 3.0103f * fm_log2f(lv)) : 0.0f;
-                }
-            }
-            for (j = 0; j < run; j++) {
-                gr = want > gr ? a_att * gr + (1.0f - a_att) * want : a_rel * gr + (1.0f - a_rel) * want;
-                if (gr > grmax)
-                    grmax = gr;
-                if (head && j == 0) {
-                    g_step = (m->makeup * fm_db2lin(-gr) - g_lin) * (1.0f / MST_CR);
-                    cr = MST_CR;
-                }
-            }
-            for (j = 0; j < run; j++) {
-                g_lin += g_step;
-                pl[j] = pl[j] * g_lin * lv1;
-                pr[j] = pr[j] * g_lin * lv1;
-            }
-            cr -= run;
-            i += run;
-        }
-        m->ms = ms;
-        m->want = want;
-        m->gr = gr;
-        m->g_lin = g_lin;
-        m->g_step = g_step;
-        m->cr = (uint8_t)cr;
-        if (lev == glv)
-            goto levelled;
+    const float glv = m->glev, lev = m->lev_c;
+    float grmax = 0.0f;
+    if (m->comp_on && STAGE(3))
+        grmax = master_comp(m, mel_l, mel_r, n);
+    if (lev != glv || lev != 1.0f) {
+        (void)master_gain(mel_l, mel_l, n, lev, glv);
+        m->lev_c = master_gain(mel_r, mel_r, n, lev, glv);
     }
-    if (lev != glv || lev != 1.0f)
-        for (i = 0; i < n; i++) {
-            lev = glide1(lev, glv);
-            mel_l[i] *= lev;
-            mel_r[i] *= lev;
-        }
-levelled:
-    m->lev_c = lev;
     if (filt)                                    /* the mix's filter: after the compressor and the pump, before CLIP
                                                    * and the limiter (it times itself: MP_MFILT) */
         MF_STAGE(m, mel_l, mel_r, n);
@@ -1040,8 +1193,10 @@ levelled:
         const float cgt = m->cg != 0.0f ? m->cg : 1.0f, cgc = m->cg_c != 0.0f ? m->cg_c : 1.0f;
         m->cg_c = cgc;
         if ((m->cg != 0.0f || cgc != 1.0f) && STAGE(4)) {
-            (void)master_clip(mel_l, cgc, cgt, n);
-            m->cg_c = master_clip(mel_r, cgc, cgt, n);
+            (void)master_gain(mel_l, mel_l, n, cgc, cgt);
+            master_knee(mel_l, n, 0.5f, 0.3f, 1.0f / 0.3f);
+            m->cg_c = master_gain(mel_r, mel_r, n, cgc, cgt);
+            master_knee(mel_r, n, 0.5f, 0.3f, 1.0f / 0.3f);
         }
     }
     {   /* X0X's limiter: a peak is seen MST_LA samples before it comes out of the line; the gain eases down over those
@@ -1049,29 +1204,56 @@ levelled:
         float env = m->env, inv_env = m->inv_env, gain = m->gain, cpk = 0.0f;
         int32_t la_pos = m->la_pos, hold = m->hold;
         for (i = 0; i < n; i += 32) {
-            float g[32];
+            float g[32], top;
             const float *const pl = mel_l + i, *const pr = mel_r + i;
             const int k = n - i < 32 ? (int)(n - i) : 32;
-            for (int j = 0; j < k; j++) {
-                float a = fm_maxf(fm_fabsf(pl[j]), fm_fabsf(pr[j])), w;
-                cpk = fm_maxf(cpk, a);           /* (CLIP's meter: the block's peak out of its knee) */
-                if (a >= env) {
-                    float r = 1.0f / fm_maxf(a, 0.8f);   /* safe on its own: a clamp inside the branch is folded away */
-                    env = a;
-                    hold = MST_LA;
-                    inv_env = a > 0.8f ? r : 0.0f;
-                } else if (hold) {
-                    hold--;
-                } else {
-                    env *= 0.99985f;
-                    inv_env *= 1.0001500225f;
+            int j, still = 0;
+            {                                    /* (the bits without the sign, compared as integers: the same order) */
+                const float *l = pl, *r = pr;
+                fm_bits_t a, b, most = {0};
+                for (j = k; j > 0; j--) {
+                    a.f = *l++;
+                    b.f = *r++;
+                    a.i &= 0x7FFFFFFF;
+                    b.i &= 0x7FFFFFFF;
+                    most.i = a.i > most.i ? a.i : most.i;
+                    most.i = b.i > most.i ? b.i : most.i;
                 }
-                w = env > 0.8f ? 0.8f * inv_env : 1.0f;
-                gain += (w - gain) * (w < gain ? (5.0f / MST_LA) : 0.002f);
-                g[j] = gain;
+                top = most.f;
             }
-            master_line(m->la, la_pos, pl, g, out_l + i, k);
-            master_line(m->la_r, la_pos, pr, g, out_r + i, k);
+            cpk = fm_maxf(cpk, top);             /* (CLIP's meter: the block's peak out of its knee) */
+            if (env <= 0.8f && top < 0.995f * env && inv_env == 0.0f && gain + (1.0f - gain) * 0.002f == gain) {
+                /* under the limiter, no peak up to the envelope, though it fell all through (0.99985 ^ 32 = 0.9952):
+                 * the gain it wants is 1 throughout, and its own is there, or so near that a step rounds to nothing.
+                 * Nothing in the line reaches the ceiling either: every sample of it was at most the envelope as it
+                 * went in, and that falls by 1 % at most in the line's length (0.8 / 0.99985 ^ 64 = 0.81) */
+                still = 1;
+                j = hold < k ? hold : k;
+                hold -= j;
+                LOOP_X2
+                for (; j < k; j++)
+                    env *= 0.99985f;
+            } else
+                for (j = 0; j < k; j++) {
+                    const float a = fm_maxf(fm_fabsf(pl[j]), fm_fabsf(pr[j]));
+                    float w;
+                    if (a >= env) {
+                        float r = 1.0f / fm_maxf(a, 0.8f);   /* safe on its own: a clamp inside the branch is folded away */
+                        env = a;
+                        hold = MST_LA;
+                        inv_env = a > 0.8f ? r : 0.0f;
+                    } else if (hold) {
+                        hold--;
+                    } else {
+                        env *= 0.99985f;
+                        inv_env *= 1.0001500225f;
+                    }
+                    w = env > 0.8f ? 0.8f * inv_env : 1.0f;
+                    gain += (w - gain) * (w < gain ? (5.0f / MST_LA) : 0.002f);
+                    g[j] = gain;
+                }
+            master_line(m->la, la_pos, pl, still ? 0 : g, out_l + i, k, gain);
+            master_line(m->la_r, la_pos, pr, still ? 0 : g, out_r + i, k, gain);
             la_pos = (la_pos + k) & (MST_LA - 1);
         }
         m->env = env;
@@ -1100,10 +1282,9 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
         float pump = m->pump, pump_tgt = m->pump_tgt, pg = m->pg, pg_step = m->pg_step;
         int pcr = m->pcr;
         const int mel_only = m->duck_mel;
-        for (i = 0; i < n; i++) {
-            float pp, ml = mel_l[i], mr = mel_r[i];   /* (both read first: a caller may pass one buffer for both) */
-            gp = glide1(gp, tgp);
-            gm = glide1(gm, tgm);
+        const int glides = !glide1_done(gp, tgp) || !glide1_done(gm, tgm);
+        for (i = 0; i < n;) {
+            uint32_t run;
             if (pcr == 0) {
                 if (pump_tgt > pump) {            /* rise to the hit's depth ... */
                     pump = a_up * pump + (1.0f - a_up) * pump_tgt;
@@ -1116,13 +1297,44 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
                     pmax = pump;
                 pg_step = (fm_db2lin(-pump) - pg) * (1.0f / MST_CR);
                 pcr = MST_CR;
+                if (pump == 0.0f && pump_tgt <= 0.0f && pg_step == 0.0f)   /* (let go, its gain there: worked out
+                                              * again, it would come out the same: all the rest at once) */
+                    pcr += (int)((n - i) & ~(MST_CR - 1u));
             }
-            pcr--;
-            pg += pg_step;
-            pp = mel_only ? gp : gp * pg;
-            mel_l[i] = perc_l[i] * pp + ml * gm * pg;
-            mel_r[i] = perc_r[i] * pp + mr * gm * pg;
+            run = (uint32_t)pcr < n - i ? (uint32_t)pcr : n - i;
+            pcr -= (int)run;
+            i += run;
+            if (!glides && pg == 1.0f && pg_step == 0.0f) {   /* (a gain of 1 left out: it changes no sample) */
+                if (mel_l != mel_r)              /* (a caller may pass one buffer for both: the right's stays) */
+                    master_sum(mel_l, perc_l, mel_l, run, gp, gm);
+                master_sum(mel_r, perc_r, mel_r, run, gp, gm);
+                mel_l += run, mel_r += run, perc_l += run, perc_r += run;
+                continue;
+            }
+            if (!glides && mel_only) {           /* (a kit's duck, the levels there: the drums' gain stays) */
+                LOOP_ONE
+                for (; run > 0; run--) {
+                    const float ml = *mel_l, mr = *mel_r;
+                    pg += pg_step;
+                    *mel_l++ = *perc_l++ * gp + ml * gm * pg;
+                    *mel_r++ = *perc_r++ * gp + mr * gm * pg;
+                }
+                continue;
+            }
+            LOOP_ONE
+            for (; run > 0; run--) {
+                const float ml = *mel_l, mr = *mel_r;
+                float pp;
+                gp = glide1(gp, tgp);
+                gm = glide1(gm, tgm);
+                pg += pg_step;
+                pp = mel_only ? gp : gp * pg;
+                *mel_l++ = *perc_l++ * pp + ml * gm * pg;
+                *mel_r++ = *perc_r++ * pp + mr * gm * pg;
+            }
         }
+        mel_l -= n, mel_r -= n;
+        pcr &= MST_CR - 1;                        /* (all the rest at once: less the whole runs over) */
         m->pump = pump;
         m->pump_tgt = pump_tgt;
         m->pg = pg;
@@ -1133,10 +1345,10 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
     if (eq_on && STAGE(1)) {
         int b;
         for (b = 0; b < 3; b++)
-            if (eq_on >> b & 1) {
-                biq_block(&m->eq[b], &m->eqs[0][b], mel_l, n);
-                biq_block(&m->eq[b], &m->eqs[1][b], mel_r, n);
-            }
+            if (eq_on >> b & 1)
+                LOOP_ONE                         /* (one copy of its loop: RAM) */
+                for (int c = 0; c < 2; c++)
+                    biq_block(&m->eq[b], &m->eqs[c][b], c ? mel_r : mel_l, n);
     }
     tk[1 + MP_EQ] = MP_CLK();
     if (m->sl.ef != EF_OFF && STAGE(2))          /* the slot (dsp/efx.c, from the flash) */
