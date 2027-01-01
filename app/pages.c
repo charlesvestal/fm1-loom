@@ -8949,7 +8949,10 @@ static __attribute__((noinline)) void draw_kit_players(int trk)
     if (!begin_main(hash_u(hash_u(hash_tag2(0x4Bu, (uint32_t)trk | (uint32_t)snd << 8 | (uint32_t)n << 16 | (uint32_t)LARGE << 24), hit | add << 16),
                            e.type | (uint32_t)e.level << 8)))
         return;
-    title_sub_b(nm_at(KP_NAME, e.type), e.type == KP_GHOST ? S_QUIET_HITS_BETWEEN_ITS_OWN : e.type == KP_FILL ? S_EXTRA_HITS_BEFORE_A_BAR_LINE : S_TURN_PLAYER_FOR_GHOST_OR_FILL, K_DIM);
+    /* the player, and whose it is beside it, dimmer (as the kit and its key on Steps) */
+    const int ty = LY(4, cap_y(0, 26, &FONT_B)), tx = ui_t(1, ty, nm_at(KP_NAME, e.type), FSPEC(FT_B, AL_L, CK_TEXT));
+    ui_t(tx + 8, ty, nm_at(DL_SOUND_NAME, snd), FSPEC(FT_B, AL_L, CK_DIM));
+    cv_text(1, LY(24, 25), F_CAP, TXT(e.type == KP_GHOST ? S_QUIET_HITS_BETWEEN_ITS_OWN : e.type == KP_FILL ? S_EXTRA_HITS_BEFORE_A_BAR_LINE : S_TURN_PLAYER_FOR_GHOST_OR_FILL), K_DIM);
     for (int i = 0; i < n; i++)
         ui_r(1 + i * (cs + 2), LY(64, 52), cs, HRC(cs, LARGE ? 2 : 3, hit >> i & 1u ? CK_TEXT : add >> i & 1u ? CK_DIM : CK_PANEL));
 }
