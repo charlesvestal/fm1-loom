@@ -1,0 +1,48 @@
+# the start animation (app/boot_anim.c): it runs to its end and the page is there; anything touched ends it at once and
+# does what it does; PLAY too (the simulator leaves it out at its own start: bootanim runs it)
+wait 300
+expect bootanim 0
+bootanim
+shot bootanim_strings.png
+wait 700
+expect bootanim 1
+shot bootanim_drift.png
+wait 1700
+expect bootanim 1
+shot bootanim_name.png
+wait 700
+expect bootanim 0
+expect page Steps
+shot bootanim_after.png
+# a button
+bootanim
+wait 500
+tap GLO
+wait 50
+expect bootanim 0
+expect page Mix
+# a knob
+bootanim
+wait 500
+turn SELECT 1
+wait 50
+expect bootanim 0
+# a key, heard
+bootanim
+wait 500
+track 2
+peakreset
+key w4 down
+wait 200
+expect bootanim 0
+expect peak_db_min -40
+key w4 up
+wait 600
+# PLAY
+bootanim
+wait 500
+tap PLAY
+wait 50
+expect bootanim 0
+expect playing 1
+tap PLAY

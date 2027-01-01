@@ -214,7 +214,7 @@ void app_tick(void);
 void app_say(const char *a, const char *b);
 #define APP_UPDATE_BEGIN                 /* an update starts: the lights off first (app.c) */
 #define APP_BTDEV                       /* Bluetooth MIDI devices (fm1-base lib/btdev.h): GLO's BT DEVICE list (bt.c) */
-#define APP_SPLASH                      /* the name over the eight tracks' inks woven as threads */
+#define APP_SPLASH                      /* the start animation's first moment (boot_anim.c) */
 void app_splash(void);
 #define APP_REDRAW                      /* the screen mirror lost a part (or a viewer came): every band again */
 void app_redraw(void);

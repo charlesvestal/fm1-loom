@@ -12,6 +12,7 @@
 #include "pages.c"
 #include "ui.c"
 #include "midicc.c"
+#include "boot_anim.c"                                /* the start animation */
 #if LOOM_CARD
 extern cs_stream_t smp_cs[NCS];                       /* (dsp/synth.c: the voices' and the kits' streams) */
 extern volatile uint32_t cs_play_t, cs_play_n;        /* (dsp/synth.c: measuring) */
@@ -772,6 +773,8 @@ void app_frame(void)
 #if FM1B_USB_DRIVE
     drive_poll();
 #endif
+    if (sting_frame())                                 /* (the start animation, until it ends or something is touched) */
+        return;
 #if LOOM_CARD
     const uint32_t t0 = plat_cycles();
     ui_frame();
@@ -806,28 +809,14 @@ void app_redraw(void) { ui_redraw(); }
 #endif
 int app_sysex(const uint8_t *p, uint32_t n) { return smp_frame(p, n); }
 
-/* the name, the eight tracks' inks woven as threads and the version, in the default theme (pages.c THEME_BW: the splash comes
- * before the project, so before the theme picked) */
+/* the first screen: the start animation's first moment (boot_anim.c); the rest of it runs in app_frame */
 void app_splash(void)
 {
-    const theme_t *t = &THEMES[THEME_BW];
     res_load();
-    lcd_fill(0, 0, 240, 240, t->bg);
-    for (int32_t r0 = 0; r0 < 112; r0 += CV_ROWS) {   /* (taller than the canvas: in strips) */
-        strip_begin(112, r0, t->bg);
-#if LOOM_CARD
-        const char *nm = "LOOM-8 SD";                /* (the card build's name: LOOM-8 SD) */
-#else
-        const char *nm = "LOOM-8";
+    sting_start();
+#if defined(PLAT_HOST) && !defined(PLAT_WEB)
+    sting_on = 0;                                      /* (the simulator's scripts begin at the first page: bootanim runs it) */
 #endif
-        int32_t w = text_w(&FONT_L, nm);
-        cv_text((240 - w) / 2, 0, &FONT_L, nm, t->text);
-        for (int i = 0; i < 8; i++)                  /* the warp: eight threads, each over and under the weft */
-            for (int j = 0; j < 12; j++)
-                cv_rect(56 + i * 16, 44 + j * 3, 8, (i + j) & 1 ? 3 : 2, (i + j) & 1 ? t->ink[i] : t->panel2);
-        cv_text((240 - text_w(&FONT_S, APP_VERSION)) / 2, 88, &FONT_S, APP_VERSION, t->dim);
-        cv_blit(0, (uint32_t)(76 + r0));
-    }
 }
 
 #if LOOM_CARD

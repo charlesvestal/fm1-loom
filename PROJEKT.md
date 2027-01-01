@@ -46,6 +46,10 @@ Stand: 1. Januar 2027. Diese Datei zuerst lesen, wenn eine neue Unterhaltung ode
 - Bedienung: SEQ, dann SEL. Ganz oben: DRIFT, NEW DRIFT EVERY, NEW DRIFT NOW, KEEP DRIFT. Ändern mit ALGORITHM, Zeile
   mit SELECT. KEEP DRIFT schreibt die Variation ins Pattern, HOME + REC macht es rückgängig.
 
+**Startanimation** (`app/boot_anim.c`): Acht Saiten in den Farben der acht Spuren schwingen und setzen sich zu DRIFT
+zusammen, darunter „by mace“. Dauert 3 Sekunden; jede Taste und jeder Regler beendet sie sofort. Der Start wird nicht
+verzögert. Im Simulator läuft sie nur auf den Befehl `bootanim` (Test: `tests/scenarios/bootanim.xy`).
+
 **FM-1 als Bedienfeld der Browser-Version** (`app/web/emu/app.js`)
 - Mit der Firmware [RemoteFM1](https://github.com/Quixotic7/RemoteFM1): alle Tasten, Drehregler und MASTER, Bild und
   Lichter zurück zum Gerät. Ton kommt aus dem Computer.
