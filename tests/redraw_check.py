@@ -22,7 +22,10 @@ def main(d):
         return Image.open(f"{d}/{name}.png").convert("RGB")
 
     for name in PAIRS:
-        box = ImageChops.difference(pic(name + "_a"), pic(name + "_b")).getbbox()
+        diff = ImageChops.difference(pic(name + "_a"), pic(name + "_b"))
+        if name == "debug":         # (its first line is the computer's own load, another number at any moment)
+            diff.paste((0, 0, 0), (0, 20, 240, 39))
+        box = diff.getbbox()
         print(f"redraw: {name}: {'as drawn afresh' if not box else f'old in {box}'}")
         if box:
             fails.append(f"{name}: not drawn again in {box}")
