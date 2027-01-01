@@ -42,6 +42,8 @@ Stand: 1. Januar 2027. Diese Datei zuerst lesen, wenn eine neue Unterhaltung ode
   Töne der Conductor-Tonleiter. Der erste Schritt bleibt. Bei Akkorden bewegt sich nur der oberste Ton.
 - Passt das Pattern nicht zur Conductor-Tonart, nutzt Drift nur die Töne, die im Pattern vorkommen.
 - Drums: Kick, Snare und Clap bleiben. Hi-Hat, Shaker und Conga variieren, dazu leise Ghost-Snares.
+- Drum-Player Ghost und Fill (neu aus LOOM-8) laufen zusammen mit Drift: kein Schlag doppelt. Treffer, die Drift hinzufügt,
+  ändern nicht, wie laut ein Fill oder Ghost spielt. Echo und Harmony arbeiten mit den Noten, die Drift gerade spielt.
 - Ausgenommen: Slice-Spuren, Spuren mit Random-Player und die Spur, aus der die Conductor-Akkorde kommen.
 - Bedienung: SEQ, dann SEL. Ganz oben: DRIFT, NEW DRIFT EVERY, NEW DRIFT NOW, KEEP DRIFT. Ändern mit ALGORITHM, Zeile
   mit SELECT. KEEP DRIFT schreibt die Variation ins Pattern, HOME + REC macht es rückgängig.
@@ -86,12 +88,12 @@ Diagnose kann für den Programmbereich zu groß sein. Die Nummer 0.90 ist selbst
 
 Gemessen am 1. Januar 2027:
 
-| | LOOM-8 (b4e1893) | mit Drift | Grenze |
+| | LOOM-8 (abd6a6f) | mit Drift | Grenze |
 |---|---|---|---|
-| Programm | 549.300 B | 551.644 B | rund 598.000 B |
-| Arbeitsspeicher | 483.376 B | 483.408 B | 487.168 B, davon 1.520 B Reserve |
+| Programm | 558.624 B | 560.996 B | rund 598.000 B |
+| Arbeitsspeicher | 483.928 B | 483.960 B | 487.168 B, davon 1.520 B Reserve |
 
-**Der Arbeitsspeicher ist die enge Stelle:** rund 2 KB sind noch nutzbar.
+**Der Arbeitsspeicher ist die enge Stelle:** rund 1,7 KB sind noch nutzbar.
 
 ### Aufspielen
 `base/tools/fm1_install.py loom-0.90.fwsc` (braucht `mido` und `python-rtmidi`), die `-res.bin` muss daneben liegen.
@@ -124,8 +126,7 @@ Gemessen am 1. Januar 2027:
 
 1. Geräte-Fassung auf dem FM-1 testen: Drift auf mehreren Spuren auf 100 %, auf Knackser und Aussetzer achten
 2. Rückmeldung zum Klang: zu zahm, zu wild oder richtig?
-3. Neue Änderungen aus LOOM-8 übernehmen: `main` ist 38 Commits weiter, der Sequencer wurde stark umgebaut. Neu dort
-   sind unter anderem die Player Ghost, Fill, Echo und Harmony. Prüfen, ob sie sich mit Drift überschneiden.
+3. Erledigt am 1. Januar 2027: Änderungen aus LOOM-8 bis abd6a6f übernommen (38 Commits)
 4. Drift-Einstellung mit dem Projekt speichern (geht bisher beim Ausschalten verloren)
 5. Anschlagstärke vom FM-1 an die Browser-Version übertragen
 6. Bedienung und Display vereinfachen
