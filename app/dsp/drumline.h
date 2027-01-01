@@ -101,12 +101,13 @@ void drumline_choke(drumline_t *d);
  * keys are summed; the sends are taken before it. Call it from the audio context when a knob changes (a few
  * exps; nothing to do per block). */
 void drumline_filter(drumline_t *d, int type, int locut, int comp, int drive, int hicut);
-/* render n frames: dry L/R (through the dynamic filter when on) and sends (the track's TP_SEND*), added into
- * the buffers. Stack: about 400 bytes (three 32-sample sub-block buffers) */
-void drumline_render(drumline_t *d, float *l, float *r, float *s1, float *s2, uint32_t n);
+/* render n frames: dry L/R (through the dynamic filter when on), added into the buffers (zeros), and the keys' sends,
+ * written: returns which (1: s1, 2: s2). A send that no key sounding goes to is not written at all: it is silent.
+ * Stack: about 400 bytes (three 32-sample sub-block buffers) */
+uint32_t drumline_render(drumline_t *d, float *l, float *r, float *s1, float *s2, uint32_t n);
 /* and the kicks alone (the first key, any key of the kick model: mono, before pan, the bus filter and the sends),
  * added into kick: what a rumble insert on the kit hears */
-void drumline_render_kick(drumline_t *d, float *l, float *r, float *s1, float *s2, float *kick, uint32_t n);
+uint32_t drumline_render_kick(drumline_t *d, float *l, float *r, float *s1, float *s2, float *kick, uint32_t n);
 void drumline_amute(drumline_t *d, uint32_t keys);     /* the keys muted at the mixer (bit k: key k), faded ~5 ms */
 int drumline_sounding(const drumline_t *d);
 int drumline_voices(const drumline_t *d);              /* the voices sounding (the engine's core split) */

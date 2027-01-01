@@ -973,7 +973,7 @@ READ = re.compile(rf"(?P<a>{PACKED})\s*\[|(?:[(,=!&|?:;{{}}]|\breturn)\s*\*\s*(?
                   rf"\b(?:str|mem)\w+\((?:[^()]*,)?\s*(?P<c>{PACKED})")                 # ... read by the character
 NOT_SHOWN = re.compile(r"^[ \t]*#[ \t]*(?:ifdef|if defined)\W*(?:PLAT_HOST|GFX_AUDIT)\b.*?^[ \t]*#[ \t]*(?:else|endif)|"
                        r"^[ \t]*#[ \t]*(?:include|error)[^\n]*|\bNAMES(?:_H)?\([^;]*;|\b_Static_assert\b[^;]*;|"
-                       r"\bvolatile\s*\([^;]*;", re.S | re.M)
+                       r"\bvolatile\s*\([^;]*;|\b_Pragma\([^\n]*?\"\)", re.S | re.M)
 WORDS = re.compile(r"(?=(?:[^A-Za-z]*[A-Za-z]){5})[A-Za-z][A-Za-z0-9 ,.:;()'+>?!-]*[A-Za-z0-9.?!)]")   # (five letters or more)
 
 

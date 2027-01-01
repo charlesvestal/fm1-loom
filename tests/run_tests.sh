@@ -40,6 +40,7 @@ run sample-bank sh -c "'$PY' tools/loom_samples.py build build/gen/user_bank.bin
 run bank-tool "$PY" tests/host/bank_test.py
 # every loop over the lanes looked at with a track's slice points in one (pattern.h LANE_CUTS)
 run lane-loops "$PY" tests/host/lane_loops_test.py
+run loops "$PY" tests/host/loops_test.py
 # a bank with slice points of its own (tests/scenarios/customslice.xy): "cut" (five uneven slices) and "plain" (none)
 run cuts-bank "$PY" -c "import sys, math; sys.path.insert(0, 'tools'); import sampleio as s
 x = [int(12000 * math.sin(i * (0.05 + 0.02 * (i // 2048)))) for i in range(16384)]

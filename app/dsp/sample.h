@@ -190,13 +190,18 @@ static inline float smp_one(smp_cache_t *c, const smp_t *s, int32_t i)
  * sample (dir +1 forward, -1 backward) while the position stays in [lo, hi) (clipped to the sample); returns
  * how many it wrote: fewer than m when the position left the range (the caller loops, bounces or ends).
  * *pos and *fr are left where it stopped */
-int smp_play(smp_cache_t *c, const smp_t *s, int32_t *pos, float *fr, float inc, int dir, int32_t lo, int32_t hi,
-             float *out, int m);
+static inline int smp_play(smp_cache_t *c, const smp_t *s, int32_t *pos, float *fr, float inc, int dir, int32_t lo,
+                           int32_t hi, float *out, int m);
 /* smp_play and smp_fill with h, a reader's own decoder history (6 int16, its validity in c->pred): a card sample's
  * windows read one after another carry on from it, stereo too (fm1-base cs_win_on: tulle's grains); 0 as without */
 int smp_play_h(smp_cache_t *c, int16_t *h, const smp_t *s, int32_t *pos, float *fr, float inc, int dir, int32_t lo,
                int32_t hi, float *out, int m);
 void smp_fill_h(smp_cache_t *c, const smp_t *s, int32_t w, int16_t *h);
+static inline int smp_play(smp_cache_t *c, const smp_t *s, int32_t *pos, float *fr, float inc, int dir, int32_t lo,
+                           int32_t hi, float *out, int m)
+{
+    return smp_play_h(c, 0, s, pos, fr, inc, dir, lo, hi, out, m);
+}
 
 #if FM1B_SD
 /* the card build (docs/card/STREAMING.md): the user slots are samples on the SD card, played from their start in flash

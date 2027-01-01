@@ -200,9 +200,17 @@ typedef struct {
             float c1, c2, c3;         /* filter coefficients */
             float a, b;               /* two model amounts */
             uint32_t mp[6], mi[6];    /* the hat's / tambourine's six square phases and increments */
-            int32_t len, w;           /* the string: its length, write position (the sample: position, its start) */
-            float fr, lp, fb, damp, pk;   /* its fractional length, loop filter, feedback, damping, peak (the
-                                           * sample: the position's fraction) */
+            union {
+                struct {
+                    int32_t len, w;   /* the string: its length, write position (the sample: position, its start) */
+                    float fr, lp, fb, damp, pk;   /* its fractional length, loop filter, feedback, damping, peak (the
+                                                   * sample: the position's fraction) */
+                };
+                struct {
+                    uint32_t mn[6];   /* the hat's squares: the samples until each turns, which are high (sq_next) */
+                    uint8_t hsq;
+                };
+            };
         };
         struct {                      /* the x models (x_start), the hat's apart: oscillator 1 is ph / inc, layer 1
                                        * env2 / k2, the attack's samples left cnt; env / k the choke's gate */
@@ -246,7 +254,7 @@ typedef struct {
         };
     };
     /* the key's own stage (DP_ATTACK..DP_FTYPE) */
-    uint32_t et;                      /* samples since the hit began (after the lag) */
+    uint32_t ctl;                     /* the key's pan, volume and sends its gains stand at (ctl_key), CTL_NONE on the way */
     float eatt, ehold, edec;          /* the attack's end, the hold's end (samples); the decay's log a sample (0: off) */
     float eg;                         /* the envelope now (at the sub-block's start) */
     float fz1, fz2;                   /* the filter's states */
@@ -299,10 +307,13 @@ _Static_assert(sizeof(struct drumline) <= DRUMLINE_BYTES, "drumline_t does not f
 int drumline_sizeof(void) { return (int)sizeof(struct drumline); }
 #endif
 
+#define NOISE_A 1664525u
+#define NOISE_C 1013904223u
+#define NOISE_1 (1.0f / 2147483648.0f)
 static inline float noise(uint32_t *r)
 {
-    *r = *r * 1664525u + 1013904223u;
-    return (float)(int32_t)*r * (1.0f / 2147483648.0f);
+    *r = *r * NOISE_A + NOISE_C;
+    return (float)(int32_t)*r * NOISE_1;
 }
 /* a key's envelope time from its knob: 0 = none, else 1 ms .. 10 s (as the synth's envelopes, synth.c
  * env_seconds; the screen prints the same) */
@@ -540,25 +551,14 @@ static void xsvf_set(xsvf_t *f, float hz, float q)
     f->a1 = 1.0f / (1.0f + g * (g + k));
     f->s1 = f->s2 = 0.0f;
 }
-/* one sample: the high-pass's output in *h, the band's (unscaled) in *b, the low-pass's returned */
-static inline float xsvf(xsvf_t *f, float x, float *h, float *b)
-{
-    float hp = (x - f->gk * f->s1 - f->s2) * f->a1, v1 = f->g * hp, bp = v1 + f->s1, v2, lp;
-    f->s1 = bp + v1;
-    v2 = f->g * bp;
-    lp = v2 + f->s2;
-    f->s2 = lp + v2;
-    *h = hp;
-    *b = bp;
-    return lp;
-}
-static inline float xsvf_lp(xsvf_t *f, float x) { float h, b; return xsvf(f, x, &h, &b); }
-static inline float xsvf_hp(xsvf_t *f, float x) { float h, b; xsvf(f, x, &h, &b); return h; }
-static inline float xsvf_bp(xsvf_t *f, float x) { float h, b; xsvf(f, x, &h, &b); return b * (f->gk - f->g); }
 /* drums.js's noise buffer: an LCG, x / 2^31 - 1 */
+#define XN_A 1664525u
+#define XN_C 1013904223u
+#define XN_A32 666245249u               /* 32 steps of it at once */
+#define XN_C32 95141024u
 static inline float xnoise(uint32_t *r)
 {
-    *r = *r * 1664525u + 1013904223u;
+    *r = *r * XN_A + XN_C;
     return (float)*r * (1.0f / 2147483648.0f) - 1.0f;
 }
 /* a layer: level, then -100 dB (drums.js: 0.00001) len seconds after the hit, from the rise's end (att seconds) */
@@ -773,8 +773,9 @@ static void sophie_start(dvoice_t *v, float note, float dec, const float *kn, co
 /* drive 58: Sophie's curve (its units 66, a gain of 5.95), and the gain that brings a full output back to 1 */
 #define SPH_DG 5.95f
 #define SPH_DN 1.14600f
-static __attribute__((noinline)) void sophie_render(dvoice_t *v, float *t, int m, float *envp)
+static __attribute__((noinline)) void sophie_render(drumline_t *d, dvoice_t *v, float *t, int m)
 {
+    (void)d;
     const int model = v->smodel, kick = v->skick, shaped = model >= SPH_PIPE;
     const int need_m2 = kick || model <= SPH_SPLIT, need_m3 = !kick && (model == SPH_STACK || model == SPH_SPLIT);
     const float color = v->scol, metal = v->smet, fbk = v->sfbk, sk = v->ssk, r1 = v->sr1, r2 = v->sr2, r3 = v->sr3;
@@ -785,7 +786,7 @@ static __attribute__((noinline)) void sophie_render(dvoice_t *v, float *t, int m
     float pm16 = v->spm * v->spm;
     const float fbgain = fbk * (2.0f + metal * 10.0f) * SPH_IT, m2gain = metal * 2.5f * SPH_IT, m2sq = metal * metal * SPH_IT;
     const float crl = v->scl, crs = v->scs;
-    float env = *envp, pe = v->spe, me = v->sme, att = v->sat, fz = v->sfz, nz = v->snz, fl = v->sfl, fb = v->sfb;
+    float env = v->env, pe = v->spe, me = v->sme, att = v->sat, fz = v->sfz, nz = v->snz, fl = v->sfl, fb = v->sfb;
     float c = v->ph, inc = v->inc, di = v->sdi, m1p = v->sm1, m2p = v->sm2, m3p = v->sm3, ch = v->sch, y = v->slast;
     int i, ctl = v->sctl, cc = v->scc, cd = v->scd > 1 ? (v->scd + 1) / 2 : 1, tog = v->stog;
     uint32_t rng = v->rng;
@@ -899,7 +900,7 @@ static __attribute__((noinline)) void sophie_render(dvoice_t *v, float *t, int m
     v->sctl = (uint8_t)ctl;
     v->stog = (uint8_t)tog;
     v->rng = rng;
-    *envp = env;
+    v->env = env;
 }
 /* clang: digisophie's core, its controls from the knobs (pitch the note; model, sweep, feedback, fold on the
  * second page) */
@@ -923,6 +924,28 @@ static void dl_partials(dvoice_t *v, const float *hz, float ratio, uint32_t bias
     for (int i = 0; i < 6; i++) {
         v->mi[i] = (uint32_t)(hz[i] * ratio * (4294967296.0f / SR));
         v->mp[i] = v->rng * ((uint32_t)i * 0x3C6EF372u + bias);
+    }
+}
+/* the hat's six squares (v->hsq: a bit each, high), each the top bit of its phase: a pitch of a few hundred Hz turns one
+ * over every 50 samples or so, so they are counted from turn to turn and not a sample at a time. v->mn: the samples until
+ * each turns; v->mp: its phase then */
+static inline uint32_t sq_next(uint32_t p, uint32_t inc)   /* steps of inc from phase p to where its top bit turns */
+{
+    const uint32_t low = p & 0x7FFFFFFFu;
+    if (inc - 1u < 0x80000000u)                       /* (1 .. half a turn: past the top of this half, once) */
+        return (0x7FFFFFFFu - low) / inc + 1u;
+    return inc ? low / (0u - inc) + 1u : 0x7FFFFFFFu;   /* (over half a turn: as many steps back, past its bottom) */
+}
+#define BITS3 0x32212110u                             /* the bits set in 0 .. 7, a digit each */
+static void sq_start(dvoice_t *v)
+{
+    int i;
+    v->hsq = 0;
+    for (i = 0; i < 6; i++) {
+        const uint32_t n = sq_next(v->mp[i], v->mi[i]);
+        v->hsq |= (v->mp[i] >> 31) << i;
+        v->mp[i] += n * v->mi[i];
+        v->mn[i] = n - 1u;                            /* (the first sample is a step on already) */
     }
 }
 static void dl_drop(dvoice_t *v, float pda, float pdk_sec)
@@ -1003,7 +1026,6 @@ static void start(drumline_t *d, dvoice_t *v, int sound, int vel, int pitch_semi
         v->ehold = a + hd;
         v->edec = dk > 0.0f ? -6.9078f / (fm_maxf(dk, 0.001f) * SR) : 0.0f;
         v->eg = a > 0.0f ? 0.0f : 1.0f;
-        v->et = 0;
         {   /* the filter's own: a rise, a fall (127: the key's) */
             const uint8_t *q = par + TP_DFE(sound, 0);
             v->fea = q[DFE_A];
@@ -1047,6 +1069,7 @@ static void start(drumline_t *d, dvoice_t *v, int sound, int vel, int pitch_semi
                                                        * to a bandpass focus (right) */
         float ratio = fm_exp2f((k1 - 0.73f) * 2.0f + semi * (1.0f / 12.0f));
         dl_partials(v, METAL_HZ, ratio, 0u);
+        sq_start(v);
         v->pdk = lp_c(3000.0f * fm_sqrtf(ratio));    /* the high-passes' coefficient (no pitch drop here) */
         v->k2 = dec_k(0.003f);                        /* a touch of click at the start */
         v->a = k3;
@@ -1272,29 +1295,20 @@ static inline float x_blep(uint32_t p, uint32_t i)
     }
     return 0.0f;
 }
-/* Cold edge-crossing PolyBLEP pair kept out of line so DM_XHAT's 6 squares share one copy. */
+/* a square's band-limiting, added to its naive + 1 or - 1: 0 but on the samples beside its edges (x_squares) */
 static __attribute__((noinline)) float x_blep_pair(uint32_t p, uint32_t i)
 {
     return x_blep(p, i) - x_blep(p ^ 0x80000000u, i);
-}
-/* a square's band-limiting, added to its naive +1 / -1 (the six naive squares are counted from their top bits): 0
- * unless an edge is within a step (p and p +- i straddle one), the usual case */
-static inline float x_sqfix(uint32_t p, uint32_t i)
-{
-    if (!(((p ^ (p + i)) | (p ^ (p - i))) >> 31))
-        return 0.0f;
-    return x_blep_pair(p, i);
 }
 /* Shared waveshaper + 15 Hz DC blocker + gain stage for x-models (DM_XHAT/XKICK/XSNARE/XFM). */
 static __attribute__((noinline)) void x_post(float *t, int m, float sa, float sn, float *dxp, float *dyp, float g)
 {
     float dx = *dxp, dy = *dyp;
-    for (int i = 0; i < m; i++) {
-        float y = x_shape(t[i], sa, sn);
-        float o = y - dx + XDC_R * dy;
+    for (; m > 0; m--, t++) {
+        const float y = x_shape(*t, sa, sn), o = y - dx + XDC_R * dy;
         dx = y;
         dy = o;
-        t[i] = o * g;
+        *t = o * g;
     }
     *dxp = dx;
     *dyp = fm_flush(dy);
@@ -1302,187 +1316,389 @@ static __attribute__((noinline)) void x_post(float *t, int m, float sa, float sn
 #define XWRAP2(ph) do { if ((ph) >= 0.5f || (ph) < -0.5f) (ph) -= fm_floorf((ph) + 0.5f); } while (0)   /* (an FM'd
                                                                                  * phase may move a turn or more) */
 
-/* the x models, m samples into t[]: env / k the gate (a choke), env2 / k2 layer 1, ph / inc oscillator 1. Returns
- * with env 0 when the layers have all faded (the voice ends) */
-static __attribute__((noinline)) void x_render(dvoice_t *v, float *t, int m, float *envp, float *env2p, float *php)
+/* ---- the x models, 32 samples at most a call (voice_fn): each part of the sound a pass of its own over t[], few enough
+ * values in each to stay in the registers. env / k: the gate (a choke), env2 / k2: layer 1. Each returns with env 0 when its
+ * layers have all faded (the voice ends) ---- */
+/* a layer's rise at the hit: cnt samples of it left, of 1 / s */
+static __attribute__((noinline)) void x_rise(float *t, int m, int32_t cnt, float s)
 {
-    int i, model = v->model;
-    float env = *envp, k = v->k, env2 = *env2p, k2 = v->k2, ph = *php, inc = v->inc, g = v->g;
-    int32_t cnt = v->cnt;
-    uint32_t rng = v->rng;
-    if (model == DM_XHAT) {
-        uint32_t p0 = v->hp[0], p1 = v->hp[1], p2 = v->hp[2], p3 = v->hp[3], p4 = v->hp[4], p5 = v->hp[5];
-        const uint32_t i0 = v->hi[0], i1 = v->hi[1], i2 = v->hi[2], i3 = v->hi[3], i4 = v->hi[4], i5 = v->hi[5];
-        xsvf_t f0 = v->hf[0], f1 = v->hf[1], f2 = v->hf[2];
-        float he = v->he, hk = v->hk;
-        for (i = 0; i < m; i++) {
-            float r = XRISE(cnt, XA_DRUM), sq;
-            if (cnt > 0)
-                cnt--;
-            else {
-                env2 *= k2;
-                he *= hk;
-            }
-            sq = (float)(6 - 2 * (int32_t)((p0 >> 31) + (p1 >> 31) + (p2 >> 31) + (p3 >> 31) + (p4 >> 31) + (p5 >> 31))) +
-                 x_sqfix(p0, i0) + x_sqfix(p1, i1) + x_sqfix(p2, i2) + x_sqfix(p3, i3) + x_sqfix(p4, i4) + x_sqfix(p5, i5);
-            p0 += i0; p1 += i1; p2 += i2; p3 += i3; p4 += i4; p5 += i5;
-            t[i] = xsvf_bp(&f1, xsvf_hp(&f0, sq * env2 * r)) + xsvf_hp(&f2, xnoise(&rng) * he * r);
-        }
-        x_post(t, m, v->hsa, v->hsn, &v->hdx, &v->hdy, g);
-        v->hp[0] = p0; v->hp[1] = p1; v->hp[2] = p2; v->hp[3] = p3; v->hp[4] = p4; v->hp[5] = p5;
-        f0.s1 = fm_flush(f0.s1); f0.s2 = fm_flush(f0.s2); f1.s1 = fm_flush(f1.s1); f1.s2 = fm_flush(f1.s2);
-        f2.s1 = fm_flush(f2.s1); f2.s2 = fm_flush(f2.s2);
-        v->hf[0] = f0; v->hf[1] = f1; v->hf[2] = f2;
-        v->he = he;
-        if (cnt == 0 && env2 < 2e-5f && he < 2e-5f)
-            env = 0.0f;
-    } else {
-        float ph2 = v->xph2, inc2 = v->xinc2, m1 = v->xm1, m2 = v->xm2;
-        int32_t n1 = v->xn1, n2 = v->xn2;
-        float e0 = v->xe[0], e1 = v->xe[1], e2 = v->xe[2], k0 = v->xk[0], k1 = v->xk[1], kk2 = v->xk[2];
-        xsvf_t f0 = v->xf[0], f1 = v->xf[1], f2 = v->xf[2];
-        float sa = v->xsa, sn = v->xsn;
-        int dc_post = 1;
-        switch (model) {
-        case DM_XKICK:
-            for (i = 0; i < m; i++) {
-                float r = XRISE(cnt, XA_DRUM);
-                if (cnt > 0)
-                    cnt--;
-                else {
-                    env2 *= k2;
-                    e0 *= k0;
-                    e1 *= k1;
-                }
-                if (n1 > 0) { inc *= m1; n1--; }
-                if (n2 > 0) { inc2 *= m2; n2--; }
-                ph += inc;
-                WRAP(ph);
-                ph2 += inc2;
-                WRAP(ph2);
-                t[i] = xsvf_lp(&f0, (sin_t(ph) * env2 + x_tri(ph2) * e0) * r) + xsvf_hp(&f1, xnoise(&rng) * e1 * r);
-            }
-            if (cnt == 0 && env2 < 2e-5f && e0 < 2e-5f && e1 < 2e-5f)
-                env = 0.0f;
-            break;
-        case DM_XSNARE:
-            for (i = 0; i < m; i++) {
-                float r = XRISE(cnt, XA_DRUM), n;
-                if (cnt > 0)
-                    cnt--;
-                else {
-                    env2 *= k2;
-                    e0 *= k0;
-                    e1 *= k1;
-                    e2 *= kk2;
-                }
-                if (n1 > 0) { inc *= m1; n1--; }
-                if (n2 > 0) { inc2 *= m2; n2--; }
-                ph += inc;
-                WRAP(ph);
-                ph2 += inc2;
-                WRAP(ph2);
-                n = xnoise(&rng) * r;
-                t[i] = xsvf_lp(&f0, (x_tri(ph) * env2 + sin_t(ph2) * e0) * r) + xsvf_bp(&f1, n * e1) + xsvf_hp(&f2, n * e2);
-            }
-            if (cnt == 0 && env2 < 2e-5f && e0 < 2e-5f && e1 < 2e-5f && e2 < 2e-5f)
-                env = 0.0f;
-            break;
-        case DM_XFM:
-            for (i = 0; i < m; i++) {
-                float r = XRISE(cnt, XA_DRUM), mo;
-                if (cnt > 0)
-                    cnt--;
-                else {
-                    env2 *= k2;
-                    e1 *= k1;
-                }
-                mo = sin_t(ph2);
-                ph2 += inc2;
-                WRAP(ph2);
-                t[i] = xsvf_lp(&f0, sin_t(ph) * env2 * r) + xsvf_hp(&f1, xnoise(&rng) * e1 * r);
-                ph += inc + e0 * mo;                  /* the carrier's frequency, modulated in Hz */
-                XWRAP2(ph);
-                e0 *= k0;
-            }
-            if (cnt == 0 && env2 < 2e-5f && e1 < 2e-5f)
-                env = 0.0f;
-            break;
-        default: {                                    /* audio.js's voice: the sources, the low-pass, the shaper,
-                                                       * the envelope */
-            int32_t tt = n2;
-            float lv = e1;
-            dc_post = 0;
-            for (i = 0; i < m; i++) {
-                float r = XRISE(cnt, XA_SIMPLE), x = 0.0f, y, nl = lv;
-                if (cnt > 0)
-                    cnt--;
-                else
-                    env2 *= k2;
-                if (model == DM_XTOM) {
-                    if (n1 > 0) { inc *= m1; n1--; }
-                    x = sin_t(ph);
-                    ph += inc + e0 * sin_t(ph2);
-                    XWRAP2(ph);
-                    ph2 += inc2;
-                    WRAP(ph2);
-                    e0 *= k0;
-                } else if (model == DM_XRIM) {
-                    if (n1 > 0) { inc *= m1; n1--; }
-                    x = x_tri(ph) * 0.65f + sin_t(ph2) * 0.3f;
-                    ph += inc;
-                    WRAP(ph);
-                    ph2 += inc2;
-                    WRAP(ph2);
-                } else if (model == DM_XCLAP) {       /* three bursts 12 ms apart (each a 9 ms fall to 0.01), the
-                                                       * tail from 38 ms */
-                    if (tt >= 1676)
-                        nl = lv * 0.65f;
-                    else {
-                        int32_t u = tt - (tt >= 1058 ? 1058 : tt >= 529 ? 529 : 0);
-                        nl = u < 397 ? lv + (0.01f - lv) * (float)u * (1.0f / 397.0f) : 0.01f;
-                    }
-                    tt++;
-                }
-                x += noise(&rng) * nl;
-                y = x_shape(xsvf_lp(&f0, x), sa, sn);
-                t[i] = y * env2 * r * g;
-            }
-            n2 = tt;
-            if (cnt == 0 && env2 < 1e-4f)
-                env = 0.0f;
-            break;
-        }
-        }
-        if (dc_post)
-            x_post(t, m, sa, sn, &v->xdx, &v->xdy, g);
-        v->xph2 = ph2;
-        v->xinc2 = inc2;
-        v->xn1 = n1;
-        v->xn2 = n2;
-        v->xe[0] = e0; v->xe[1] = e1; v->xe[2] = e2;
-        f0.s1 = fm_flush(f0.s1); f0.s2 = fm_flush(f0.s2); f1.s1 = fm_flush(f1.s1); f1.s2 = fm_flush(f1.s2);
-        f2.s1 = fm_flush(f2.s1); f2.s2 = fm_flush(f2.s2);
-        v->xf[0] = f0; v->xf[1] = f1; v->xf[2] = f2;
+    int i;
+    for (i = 0; i < m; i++)
+        t[i] *= 1.0f - (float)(cnt - i) * s;
+}
+static __attribute__((noinline)) float x_gain(float *t, int m, float e, float k)
+{
+    for (; m > 0; m--, t++) {
+        e *= k;
+        *t *= e;
     }
-    if (k != 1.0f)                                    /* a choke: the gate falls (it is 1 otherwise) */
+    return e;
+}
+/* how many of m samples come before a glide's end: left of it, its factor mul a sample (then it is held: x 1) */
+static inline int x_glide_run(int32_t *left, float *mul, int m)
+{
+    int n = *left;
+    if (n <= 0) {
+        *mul = 1.0f;
+        return m;
+    }
+    n = n < m ? n : m;
+    *left -= n;
+    return n;
+}
+/* oscillator 1 (o 0: ph, xm1, xn1, at the level env2) or 2 (o 1: xph2, xm2, xn2, xe[0]), its level falling or (stand) not:
+ * a sine, written, or a triangle, added */
+static __attribute__((noinline)) void x_wave(dvoice_t *v, int o, int tri, float *t, int m, int stand)
+{
+    float *const osc = o ? &v->xph2 : &v->ph, *const lv = o ? &v->xe[0] : &v->env2;   /* (the phase, then its step) */
+    const float k = stand ? 1.0f : o ? v->xk[0] : v->k2;
+    float ph = osc[0], inc = osc[1], e = *lv, mul = o ? v->xm2 : v->xm1;
+    while (m > 0) {
+        int n = x_glide_run(o ? &v->xn2 : &v->xn1, &mul, m);
+        m -= n;
+#define P(op, wave) do { inc *= mul; ph += inc; WRAP(ph); e *= k; *t++ op wave(ph) * e; } while (--n > 0)
+        if (tri)
+            P(+=, x_tri);
+        else
+            P(=, sin_t);
+#undef P
+    }
+    osc[0] = ph;
+    osc[1] = inc;
+    *lv = e;
+}
+/* a sine whose frequency a second one moves, by a depth (xe[0]) falling on its own; at a falling level, written */
+static __attribute__((noinline)) float x_fm(dvoice_t *v, float *t, int m, float e, float k)
+{
+    float mul = v->xm1, ph = v->ph, inc = v->inc, ph2 = v->xph2, dep = v->xe[0];
+    const float inc2 = v->xinc2, kd = v->xk[0];
+    while (m > 0) {
+        int n = x_glide_run(&v->xn1, &mul, m);
+        m -= n;
+        for (; n > 0; n--) {
+            const float mo = sin_t(ph2);
+            inc *= mul;
+            ph2 += inc2;
+            WRAP(ph2);
+            e *= k;
+            *t++ = sin_t(ph) * e;
+            ph += inc + dep * mo;                 /* the carrier's frequency, modulated in Hz */
+            XWRAP2(ph);
+            dep *= kd;
+        }
+    }
+    v->ph = ph;
+    v->inc = inc;
+    v->xph2 = ph2;
+    v->xe[0] = dep;
+    return e;
+}
+/* drums.js's noise, at a level that stands */
+static __attribute__((noinline)) void x_noise(float *n, int m, uint32_t *rng, float e)
+{
+    uint32_t r = *rng;
+    for (; m > 0; m--, n++)
+        *n = xnoise(&r) * e;
+    *rng = r;
+}
+static uint32_t x_noise_skip(uint32_t r, int m)
+{
+    if (m == 32)
+        return r * XN_A32 + XN_C32;
+    for (; m > 0; m--)
+        r = r * XN_A + XN_C;
+    return r;
+}
+/* the filters (xsvf_set): the low-pass in place; the high-pass and the band of n[] at a falling level, added to t[] */
+#define XSVF_IN(f) const float g = (f)->g, gk = (f)->gk, a1 = (f)->a1; float s1 = (f)->s1, s2 = (f)->s2, hp, bp, lp, v1, v2
+#define XSVF(x) do { hp = ((x) - gk * s1 - s2) * a1; v1 = g * hp; bp = v1 + s1; s1 = bp + v1; v2 = g * bp; lp = v2 + s2; \
+                     s2 = lp + v2; } while (0)
+#define XSVF_OUT(f) do { (f)->s1 = s1; (f)->s2 = s2; } while (0)
+static __attribute__((noinline)) void x_lp(xsvf_t *f, float *t, int m)
+{
+    XSVF_IN(f);
+    for (; m > 0; m--, t++) {
+        XSVF(*t);
+        *t = lp;
+    }
+    XSVF_OUT(f);
+}
+static __attribute__((noinline)) float x_add(xsvf_t *f, int band, const float *n, float *t, int m, float e, float k)
+{
+    XSVF_IN(f);
+    const float gb = gk - g;
+#define P(y) for (; m > 0; m--, n++, t++) { e *= k; XSVF(*n * e); *t += y; }
+    if (band)
+        P(bp * gb)
+    else
+        P(hp)
+#undef P
+    XSVF_OUT(f);
+    return e;
+}
+/* the hat's metal: a high-pass, then a band */
+static __attribute__((noinline)) void x_metal(xsvf_t *f, float *t, int m)
+{
+    int o;
+    for (o = 0; o < 2; o++, f++) {
+        XSVF_IN(f);
+        const float gb = gk - g;
+        int i;
+        for (i = 0; i < m; i++) {
+            XSVF(t[i]);
+            t[i] = o ? bp * gb : hp;
+        }
+        XSVF_OUT(f);
+    }
+}
+/* a burst of noise long over: can what it still adds to t[] change a sample? Not with a level e under 1e-24, its high-pass's
+ * states at 0 (x_flush: they were under 1e-20, and end this call so again: such an input brings them to 1e-22 at most), when
+ * each sample is over 1e-12, 2^25 times what is added and more. Then 1, and its level is moved on */
+static __attribute__((noinline)) int x_over(const xsvf_t *f, float *e, float k, const float *t, int m)
+{
+    float x = *e;
+    fm_bits_t b, low;                                 /* (sizes compared as bits: the same order) */
+    if (!(x < 1e-24f && f->s1 == 0.0f && f->s2 == 0.0f))
+        return 0;
+    low.f = 1.0f;
+    for (; m > 0; m--, t++) {
+        b.f = fm_fabsf(*t);
+        low.u = b.u < low.u ? b.u : low.u;
+        x *= k;
+    }
+    if (!(low.f > 1e-12f))
+        return 0;
+    *e = x;
+    return 1;
+}
+static void x_flush(xsvf_t *f, int n)
+{
+    for (; n > 0; n--, f++) {
+        f->s1 = fm_flush(f->s1);
+        f->s2 = fm_flush(f->s2);
+    }
+}
+/* the end of an x model: over (its layers under their floor), and a choke: the gate falls (it is 1 otherwise) */
+static __attribute__((noinline)) void x_end(dvoice_t *v, float *t, int m, int over)
+{
+    float env = over ? 0.0f : v->env;
+    const float k = v->k;
+    int i;
+    if (k != 1.0f)
         for (i = 0; i < m; i++) {
             t[i] *= env;
             env *= k;
         }
+    v->env = env;
+}
+
+/* kick: a sine and a triangle through a low-pass, a high-passed click; snare: the same two the other way round, the wires in a
+ * band and the snap high-passed, one noise; FM: a sine moved by a sine, a high-passed click */
+static __attribute__((noinline)) void x_drum(drumline_t *d, dvoice_t *v, float *t, int m)
+{
+    const int model = v->model, snare = model == DM_XSNARE, up = v->cnt < m ? v->cnt : m;
+    float n[SUB], *const e = v->xe;
+    int at = 0, len;
+    (void)d;
+    for (; at < m; at += len) {                       /* the rise at the hit (the levels stand), then the fall */
+        const int rise = at < up;
+        float *const p = t + at, *const q = n + at;
+        len = rise ? up : m - at;
+        if (model == DM_XFM)
+            v->env2 = x_fm(v, p, len, v->env2, rise ? 1.0f : v->k2);
+        else {
+            x_wave(v, snare, 0, p, len, rise);
+            x_wave(v, !snare, 1, p, len, rise);
+        }
+        if (snare || rise)
+            x_noise(q, len, &v->rng, snare ? 1.0f : e[1]);
+        if (rise) {
+            x_rise(p, len, v->cnt, 1.0f / (float)XA_DRUM);
+            x_rise(q, len, v->cnt, 1.0f / (float)XA_DRUM);
+            v->cnt -= len;
+        }
+    }
+    x_lp(&v->xf[0], t, m);
+    for (at = 0; at < m; at += len) {
+        const int rise = at < up;
+        float *const p = t + at, *const q = n + at;
+        len = rise ? up : m - at;
+        if (snare) {
+            e[1] = x_add(&v->xf[1], 1, q, p, len, e[1], rise ? 1.0f : v->xk[1]);
+            if (rise || !x_over(&v->xf[2], &e[2], v->xk[2], p, len))
+                e[2] = x_add(&v->xf[2], 0, q, p, len, e[2], rise ? 1.0f : v->xk[2]);
+        } else if (rise)                              /* (its level: before the rise, above) */
+            x_add(&v->xf[1], 0, q, p, len, 1.0f, 1.0f);
+        else if (x_over(&v->xf[1], &e[1], v->xk[1], p, len))
+            v->rng = x_noise_skip(v->rng, len);
+        else {
+            x_noise(q, len, &v->rng, 1.0f);
+            e[1] = x_add(&v->xf[1], 0, q, p, len, e[1], v->xk[1]);
+        }
+    }
+    x_post(t, m, v->xsa, v->xsn, &v->xdx, &v->xdy, v->g);
+    x_flush(v->xf, 3);
+    x_end(v, t, m, v->cnt == 0 && v->env2 < 2e-5f && e[1] < 2e-5f && (model == DM_XFM || e[0] < 2e-5f) &&
+                       (!snare || e[2] < 2e-5f));
+}
+
+/* the hat's six squares (their sum: the naive ones counted, + 1 or - 1 each, and each one's band-limiting on the samples
+ * beside its edges, added in their order) */
+#define XHALF 0x7FFFFFFFu
+static __attribute__((noinline)) void x_squares(dvoice_t *v, float *t, int m)
+{
+    uint8_t turn[6][SUB + 1];                         /* each one's turns: the first samples past them, then 255 */
+    int8_t step[SUB + 1];
+    int k, j, sum = 6;
+    for (j = 0; j <= m; j++)
+        step[j] = 0;
+    for (k = 0; k < 6; k++) {
+        const uint32_t p = v->hp[k], inc = v->hi[k];
+        uint8_t *q = turn[k];
+        int s = p >> 31 ? 2 : -2;
+        uint32_t at = (XHALF - (p & XHALF)) / inc + 1u;
+        sum -= (int)(p >> 31) * 2;
+        while (at <= (uint32_t)m) {
+            *q++ = (uint8_t)at;
+            step[at] = (int8_t)(step[at] + s);
+            s = -s;
+            at += (XHALF - ((p + at * inc) & XHALF)) / inc + 1u;
+        }
+        *q = 255;
+    }
+    for (j = 0; j < m; j++) {
+        sum += step[j];
+        t[j] = (float)sum;
+    }
+    for (k = 0; k < 6; k++) {
+        const uint32_t p = v->hp[k], inc = v->hi[k];
+        const uint8_t *q = turn[k];
+        int done = -1;
+        if ((p ^ (p - inc)) >> 31) {                  /* (it turned at the last call's end) */
+            t[0] += x_blep_pair(p, inc);
+            done = 0;
+        }
+        for (; *q != 255; q++) {
+            j = *q - 1;
+            if (j != done)
+                t[j] += x_blep_pair(p + (uint32_t)j * inc, inc);
+            if (++j < m)
+                t[j] += x_blep_pair(p + (uint32_t)j * inc, inc);
+            done = j;
+        }
+        v->hp[k] = p + (uint32_t)m * inc;
+    }
+}
+/* the hat: the squares through a high-pass and a band, and high-passed noise */
+static __attribute__((noinline)) void x_hat(drumline_t *d, dvoice_t *v, float *t, int m)
+{
+    const int up = v->cnt < m ? v->cnt : m;
+    float n[SUB];
+    (void)d;
+    x_squares(v, t, m);
+    if (up > 0) {
+        x_gain(t, up, v->env2, 1.0f);
+        x_rise(t, up, v->cnt, 1.0f / (float)XA_DRUM);
+    }
+    v->env2 = x_gain(t + up, m - up, v->env2, v->k2);
+    x_metal(v->hf, t, m);
+    if (up > 0) {
+        x_noise(n, up, &v->rng, v->he);
+        x_rise(n, up, v->cnt, 1.0f / (float)XA_DRUM);
+        x_add(&v->hf[2], 0, n, t, up, 1.0f, 1.0f);
+        v->cnt -= up;
+    }
+    x_noise(n, m - up, &v->rng, 1.0f);
+    v->he = x_add(&v->hf[2], 0, n, t + up, m - up, v->he, v->hk);
+    x_post(t, m, v->hsa, v->hsn, &v->hdx, &v->hdy, v->g);
+    x_flush(v->hf, 3);
+    x_end(v, t, m, v->cnt == 0 && v->env2 < 2e-5f && v->he < 2e-5f);
+}
+
+/* audio.js's voice (clap, tom, rim, noise): the sources, the low-pass, the shaper, the envelope */
+static __attribute__((noinline)) void x_rim(dvoice_t *v, float *t, int m)   /* a triangle, gliding, and a sine */
+{
+    float ph = v->ph, inc = v->inc, ph2 = v->xph2;
+    int i;
+    for (i = 0; i < m; i++) {
+        if (v->xn1 > 0) {
+            inc *= v->xm1;
+            v->xn1--;
+        }
+        t[i] = x_tri(ph) * 0.65f + sin_t(ph2) * 0.3f;
+        ph += inc;
+        WRAP(ph);
+        ph2 += v->xinc2;
+        WRAP(ph2);
+    }
+    v->ph = ph;
     v->inc = inc;
-    v->cnt = cnt;
-    v->rng = rng;
-    *envp = env;
-    *env2p = env2;
-    *php = ph;
+    v->xph2 = ph2;
+}
+/* the clap's noise, tt samples after the hit: three bursts 12 ms apart (each a 9 ms fall to 0.01), the tail from 38 ms */
+static __attribute__((noinline)) void x_bursts(float *t, int m, uint32_t *rng, float lv, int32_t tt)
+{
+    int i;
+    for (i = 0; i < m; i++, tt++) {
+        float nl;
+        if (tt >= 1676)
+            nl = lv * 0.65f;
+        else {
+            const int32_t u = tt - (tt >= 1058 ? 1058 : tt >= 529 ? 529 : 0);
+            nl = u < 397 ? lv + (0.01f - lv) * (float)u * (1.0f / 397.0f) : 0.01f;
+        }
+        t[i] = 0.0f + noise(rng) * nl;
+    }
+}
+static __attribute__((noinline)) float x_shape_env(float *t, int m, float sa, float sn, float e, float k, float g)
+{
+    for (; m > 0; m--, t++) {
+        e *= k;
+        *t = x_shape(*t, sa, sn) * e * g;
+    }
+    return e;
+}
+static __attribute__((noinline)) void x_simple(drumline_t *d, dvoice_t *v, float *t, int m)
+{
+    const int model = v->model, up = v->cnt < m ? v->cnt : m;
+    int i;
+    (void)d;
+    if (model == DM_XTOM)
+        x_fm(v, t, m, 1.0f, 1.0f);
+    else if (model == DM_XRIM)
+        x_rim(v, t, m);
+    if (model == DM_XCLAP && v->xn2 < 1676) {
+        x_bursts(t, m, &v->rng, v->xe[1], v->xn2);
+        v->xn2 += m;
+    } else {
+        const float nl = model == DM_XCLAP ? v->xe[1] * 0.65f : v->xe[1];
+        uint32_t rng = v->rng;
+        if (model == DM_XTOM || model == DM_XRIM)
+            for (i = 0; i < m; i++)
+                t[i] += noise(&rng) * nl;
+        else
+            for (i = 0; i < m; i++)
+                t[i] = 0.0f + noise(&rng) * nl;       /* (+ 0: a noise at no level is 0, never - 0) */
+        v->rng = rng;
+    }
+    x_lp(&v->xf[0], t, m);
+    if (up > 0) {
+        x_shape_env(t, up, v->xsa, v->xsn, v->env2, 1.0f, 1.0f);
+        x_rise(t, up, v->cnt, 1.0f / (float)XA_SIMPLE);
+        x_gain(t, up, v->g, 1.0f);
+        v->cnt -= up;
+    }
+    v->env2 = x_shape_env(t + up, m - up, v->xsa, v->xsn, v->env2, v->k2, v->g);
+    x_flush(v->xf, 1);
+    x_end(v, t, m, v->cnt == 0 && v->env2 < 1e-4f);
 }
 /* clang, m samples: digisophie's core (its 24 kHz pairs, its fold), times the key's length (env / k) */
-static void clang_render(dvoice_t *v, float *t, int m, float *envp)
+static __attribute__((noinline)) void clang_render(drumline_t *d, dvoice_t *v, float *t, int m)
 {
+    (void)d;
     int32_t buf[SUB];
     int i;
-    float env = *envp, k = v->k, g = v->g * (1.0f / 2147483648.0f);
+    float env = v->env, k = v->k, g = v->g * (1.0f / 2147483648.0f);
     ds_voice_render(&v->ds, &v->dp, v->dtrig, buf, (uint32_t)m);
     v->dtrig = 0;
     ds_fold_block(buf, (uint32_t)m, v->dfold);
@@ -1490,124 +1706,263 @@ static void clang_render(dvoice_t *v, float *t, int m, float *envp)
         t[i] = (float)buf[i] * env * g;
         env *= k;
     }
-    *envp = env;
+    v->env = env;
 }
 
 #define D9_QUIET 1e-5f                                /* (-100 dB) */
 #define D9_QUIET_N 1323                               /* (30 ms) */
-/* ---- one voice, m samples (<= SUB) of mono into t[] (nine: its 909 slot, held; else 0) ---- */
-/* (out of line, and x_render, sophie_render and dynf_run: inlined into drumline_render_kick, the -O2 build came to
- * 2 KB more for the same loops; a call a voice every 32 samples) */
-static __attribute__((noinline)) void render_voice(dvoice_t *v, int16_t *line, smp_cache_t *sc, int ks, d909_t *nine,
-                                                   float *t, int m)
+/* ---- one voice, m samples (<= SUB) of mono into t[]: a function a model, the voice ending (drumline_render_kick)
+ * once both its envelopes are under 1e-4 ---- */
+typedef void voice_fn(drumline_t *d, dvoice_t *v, float *t, int m);
+/* a kick's body, through its low-pass (the tone), x g. 0, and v as it was: a sample of it no larger than least */
+static __attribute__((noinline)) int kick_body(dvoice_t *v, float *t, int m, float g, float least)
+{
+    const float k = v->k, k2 = v->k2, inc = v->inc, drive = v->a, c = v->c1, pdk = v->pdk, pda = v->pda;
+    float ph = v->ph, env = v->env, env2 = v->env2, f1 = v->f1, pd = v->pd;
+    fm_bits_t b, low;                                 /* (sizes compared as bits: the same order) */
+    float *const e = t + m;
+    low.u = 0x7F800000u;
+    for (; t < e; t++) {
+        pd *= pdk;
+        ph += inc * (1.0f + pda * pd);
+        WRAP(ph);
+        f1 += c * (clip3(sin_t(ph) * env * drive) - f1);
+        b.f = f1;
+        b.u &= 0x7FFFFFFFu;
+        low.u = b.u < low.u ? b.u : low.u;
+        *t = f1 * g;
+        env *= k;
+        env2 *= k2;
+    }
+    if (!(low.f > least))
+        return 0;
+    v->pd = pd;
+    v->f1 = f1;
+    v->ph = ph;
+    v->env = env;
+    v->env2 = env2;
+    return 1;
+}
+static __attribute__((noinline)) void v_kick(drumline_t *d, dvoice_t *v, float *t, int m)
+{
+    float env2 = v->env2, f2 = v->f2, f3 = v->f3, f4 = v->f4;
+    const float g = v->g, k2 = v->k2, click = v->b, ch = v->c2, cl = v->c3, at = env2 * click;
+    uint32_t rng = v->rng;
+    int i;
+    (void)d;
+    /* past its click, the body alone: the click's band is at rest and its level is at or less, so each of its states stays
+     * under that (and under 1e-20: fm_flush would leave them at 0), and a float stays as it is when what is added is less
+     * than 2^-25 of it: unless the body comes nearer to 0 than 1e8 x at (some 1e-12 at most, not met yet) */
+    if (f2 == 0.0f && f3 == 0.0f && f4 == 0.0f && at < 0.9e-20f && kick_body(v, t, m, g, at * 1e8f)) {
+        if (m == 32)                                  /* (the noise it did not hear: the next hit's goes on from there) */
+            rng = rng * XN_A32 + XN_C32;              /* (noise's generator is xnoise's) */
+        else
+            for (i = 0; i < m; i++)
+                rng = rng * NOISE_A + NOISE_C;
+        v->rng = rng;
+        return;
+    }
+    kick_body(v, t, m, 1.0f, -1.0f);
+    for (i = 0; i < m; i++) {                         /* and the click, in its band */
+        const float n = noise(&rng) * env2 * click;
+        f3 += cl * (n - f3);
+        f4 += cl * (f3 - f4);
+        f2 += ch * (f4 - f2);
+        t[i] = (t[i] + f4 - f2) * g;
+        env2 *= k2;
+    }
+    v->f2 = fm_flush(f2);
+    v->f3 = fm_flush(f3);
+    v->f4 = fm_flush(f4);
+    v->rng = rng;
+}
+static __attribute__((noinline)) void v_hat(drumline_t *d, dvoice_t *v, float *t, int m)
+{
+    const float era = v->a, nz = (1.0f - era) * NOISE_1, mt = era * 0.6f, rm = era * 0.4f;
+    uint32_t turn = 0, sq = v->hsq;                   /* turn: bit 31 - i: a square turns at sample i; which: at[i] */
+    uint8_t at[SUB];
+    int i, o;
+    (void)d;
+    for (o = 0; o < 6; o++) {
+        uint32_t n = v->mn[o];                        /* (up to 2^31, for a step of 1) */
+        while (n < (uint32_t)m) {
+            const uint32_t b = 0x80000000u >> n, p = v->mp[o], c = sq_next(p, v->mi[o]);
+            at[n] = (uint8_t)((turn & b ? at[n] : 0) ^ 1u << o);
+            turn |= b;
+            v->mp[o] = p + c * v->mi[o];
+            n += c;
+        }
+        v->mn[o] = n - (uint32_t)m;
+    }
+    {   /* the metal (it stands between two turns) and the noise, through two one-pole high-passes */
+        const float c = v->pdk;
+        float f1 = v->f1, f2 = v->f2;
+        uint32_t rng = v->rng;
+        for (i = 0;;) {
+            const int e = turn ? __builtin_clz(turn) : m;
+            const uint32_t cnt = (BITS3 >> 4 * (sq & 7u) & 7u) + (BITS3 >> 4 * (sq >> 3) & 7u);   /* (how many are high) */
+            float x = (float)(int32_t)(6 - 2 * (int32_t)cnt) * (1.0f / 6.0f) * mt;
+            x += (float)(int32_t)(1 - 2 * (int32_t)((sq ^ sq >> 3) & 1u)) * rm;   /* the ring-mod of two */
+#define HP(j) do { \
+        float y; \
+        rng = rng * NOISE_A + NOISE_C; \
+        y = x + (float)(int32_t)rng * nz; \
+        f1 += c * (y - f1); \
+        y -= f1; \
+        f2 += c * (y - f2); \
+        t[j] = y - f2; \
+    } while (0)
+            for (; i < e; i++)
+                HP(i);
+#undef HP
+            if (!turn)
+                break;
+            sq ^= at[e];
+            turn &= ~(0x80000000u >> e);
+        }
+        v->f1 = f1;
+        v->f2 = f2;
+        v->rng = rng;
+        v->hsq = (uint8_t)sq;
+    }
+    {   /* the bandpass focus, the envelope with its click */
+        const float c1 = v->c1, c2 = v->c2, c3 = v->c3, tone = v->b, k = v->k, k2 = v->k2, g = v->g;
+        float f3 = v->f3, f4 = v->f4, env = v->env, env2 = v->env2;
+        if (env2 < env * 1e-12f && k2 <= k)
+            env2 = 0.0f;                              /* the click, too low to change the sum, and falling no slower */
+#define FOCUS(j, a, b, e) (b = t[j] * c3 + c1 * a + c2 * b, t[j] = (t[j] + (b - t[j]) * tone) * (e) * g, env *= k)
+        if (env2 == 0.0f)
+            for (; m >= 2; m -= 2, t += 2) {
+                FOCUS(0, f3, f4, env);
+                FOCUS(1, f4, f3, env);
+            }
+        for (; m > 0; m--, t++) {
+            float n;
+            FOCUS(0, f3, f4, env + 0.5f * env2);
+            n = f4; f4 = f3; f3 = n;
+            env2 *= k2;
+        }
+#undef FOCUS
+        v->f3 = fm_flush(f3);
+        v->f4 = fm_flush(f4);
+        v->env = env;
+        v->env2 = env2;
+    }
+}
+/* noise in a resonator's band (reso_set: c1 .. c3, states f1, f2), m samples into t. The noise's scale is
+ * in c3: a power of two, so the products are the same */
+#define BAND(j, a, b, x) (rng = rng * NOISE_A + NOISE_C, b = (x) * c3 + c1 * a + c2 * b, t[j] = b)
+static __attribute__((noinline)) void noise_band(dvoice_t *v, float *t, int m)
+{
+    const float c1 = v->c1, c2 = v->c2, c3 = v->c3 * NOISE_1;
+    float f1 = v->f1, f2 = v->f2;
+    uint32_t rng = v->rng;
+    for (; m > 0; m--, t++) {
+        const float n = f1;
+        BAND(0, f1, f2, (float)(int32_t)rng);
+        f1 = f2;
+        f2 = n;
+    }
+    v->f1 = f1;
+    v->f2 = f2;
+    v->rng = rng;
+}
+static __attribute__((noinline)) void v_snare(drumline_t *d, dvoice_t *v, float *t, int m)
+{
+    const float g = v->g, k = v->k, k2 = v->k2, inc = v->inc, inc2 = v->inc2, pdk = v->pdk, pda = v->pda;
+    const float body = v->a, snap = v->b;
+    float ph = v->ph, ph2 = v->ph2, env = v->env, env2 = v->env2, pd = v->pd;
+    float *const e = t + m;
+    (void)d;
+    noise_band(v, t, m);                              /* the wires */
+    for (; t < e; t++) {
+        float r = 1.0f + pda * pd, y;
+        pd *= pdk;
+        ph += inc * r;
+        ph2 += inc2 * r;
+        WRAP(ph);
+        WRAP(ph2);
+        y = clip3((sin_t(ph) * 0.6f + sin_t(ph2) * 0.4f) * env2 * body) + *t * env * snap;
+        *t = y * g;
+        env *= k;
+        env2 *= k2;
+    }
+    v->pd = pd;
+    v->ph = ph;
+    v->ph2 = ph2;
+    v->env = env;
+    v->env2 = env2;
+}
+static __attribute__((noinline)) void v_clap(drumline_t *d, dvoice_t *v, float *t, int m)
+{
+    const float g = v->g, k = v->k, k2 = v->k2, tail = v->b;
+    float env = v->env, env2 = v->env2;
+    int32_t cnt = v->cnt, bursts = v->bursts;
+    (void)d;
+    noise_band(v, t, m);
+    if (!bursts && env2 < tail * env * 1e-12f && k2 <= k)
+        env2 = 0.0f;                                  /* the last burst, too low to change the sum with the tail, and
+                                                       * falling no slower */
+#define EV(j, e) (t[j] = t[j] * (e) * 0.45f * g, env *= k)
+    if (!bursts && env2 == 0.0f) {
+        for (; m > 0; m--, t++)
+            EV(0, tail * env);
+    } else
+        while (m > 0) {
+            int i, n = bursts && cnt <= m ? cnt - 1 : m;   /* up to the next burst (cnt >= 1: a gap is 5 ms or more) */
+            for (i = 0; i < n; i++) {
+                EV(i, env2 + tail * env);
+                env2 *= k2;
+            }
+            t += n;
+            m -= n;
+            if (bursts)
+                cnt -= n;
+            if (m > 0) {                              /* the burst, on this sample: the next one a gap after it */
+                cnt = (int32_t)v->a + 1;
+                bursts--;
+                env2 = 1.0f;
+            }
+        }
+#undef EV
+    v->cnt = cnt;
+    v->bursts = bursts;
+    v->env = env;
+    v->env2 = env2;
+}
+static __attribute__((noinline)) void v_tom(drumline_t *d, dvoice_t *v, float *t, int m)
+{
+    int i;
+    const float g = v->g, k = v->k, k2 = v->k2, inc = v->inc;
+    float ph = v->ph, env = v->env, env2 = v->env2;
+    uint32_t rng = v->rng;
+    (void)d;
+    float pd = v->pd, pdk = v->pdk, pda = v->pda, c = v->c1, f1 = v->f1;
+    for (i = 0; i < m; i++) {
+        float y;
+        pd *= pdk;
+        ph += inc * (1.0f + pda * pd);
+        WRAP(ph);
+        f1 += c * (noise(&rng) - f1);
+        y = sin_t(ph) * env + f1 * env2 * 0.25f;
+        t[i] = y * g;
+        env *= k;
+        env2 *= k2;
+    }
+    v->pd = pd;
+    v->f1 = f1;
+    v->ph = ph;
+    v->env = env;
+    v->env2 = env2;
+    v->rng = rng;
+}
+/* the models that few songs play, one function for them all */
+static __attribute__((noinline)) void render_voice(drumline_t *d, dvoice_t *v, float *t, int m)
 {
     int i;
     float env = v->env, k = v->k, env2 = v->env2, k2 = v->k2, ph = v->ph, inc = v->inc, g = v->g;
     uint32_t rng = v->rng;
     switch (v->model) {
-    case DM_KICK: {
-        float pd = v->pd, pdk = v->pdk, pda = v->pda, drive = v->a, click = v->b, c = v->c1, f1 = v->f1;
-        float ch = v->c2, cl = v->c3, f2 = v->f2, f3 = v->f3, f4 = v->f4;
-        for (i = 0; i < m; i++) {
-            float y, n;
-            pd *= pdk;
-            ph += inc * (1.0f + pda * pd);
-            WRAP(ph);
-            y = clip3(sin_t(ph) * env * drive);
-            f1 += c * (y - f1);                       /* tone: the body's low-pass */
-            n = noise(&rng) * env2 * click;
-            f3 += cl * (n - f3);                      /* the click, in its band */
-            f4 += cl * (f3 - f4);
-            f2 += ch * (f4 - f2);
-            t[i] = (f1 + f4 - f2) * g;
-            env *= k;
-            env2 *= k2;
-        }
-        v->pd = pd;
-        v->f1 = f1;
-        v->f2 = fm_flush(f2);
-        v->f3 = fm_flush(f3);
-        v->f4 = fm_flush(f4);
-        break;
-    }
-    case DM_SNARE: {
-        float pd = v->pd, pdk = v->pdk, pda = v->pda, ph2 = v->ph2, inc2 = v->inc2;
-        float c1 = v->c1, c2 = v->c2, c3 = v->c3, f1 = v->f1, f2 = v->f2, body = v->a, snap = v->b;
-        for (i = 0; i < m; i++) {
-            float r = 1.0f + pda * pd, y, n;
-            pd *= pdk;
-            ph += inc * r;
-            ph2 += inc2 * r;
-            WRAP(ph);
-            WRAP(ph2);
-            n = noise(&rng) * c3 + c1 * f1 + c2 * f2;
-            f2 = f1;
-            f1 = n;
-            y = clip3((sin_t(ph) * 0.6f + sin_t(ph2) * 0.4f) * env2 * body) + n * env * snap;
-            t[i] = y * g;
-            env *= k;
-            env2 *= k2;
-        }
-        v->pd = pd;
-        v->ph2 = ph2;
-        v->f1 = f1;
-        v->f2 = f2;
-        break;
-    }
-    case DM_HIHAT: {
-        uint32_t p0 = v->mp[0], p1 = v->mp[1], p2 = v->mp[2], p3 = v->mp[3], p4 = v->mp[4], p5 = v->mp[5];
-        const uint32_t i0 = v->mi[0], i1 = v->mi[1], i2 = v->mi[2], i3 = v->mi[3], i4 = v->mi[4], i5 = v->mi[5];
-        float c = v->pdk, f1 = v->f1, f2 = v->f2, f3 = v->f3, f4 = v->f4, c1 = v->c1, c2 = v->c2, c3 = v->c3;
-        float era = v->a, tone = v->b, nz = 1.0f - era, mt = era * 0.6f, rm = era * 0.4f;
-        for (i = 0; i < m; i++) {
-            uint32_t cnt;
-            float x, y, bp;
-            p0 += i0; p1 += i1; p2 += i2; p3 += i3; p4 += i4; p5 += i5;
-            cnt = (p0 >> 31) + (p1 >> 31) + (p2 >> 31) + (p3 >> 31) + (p4 >> 31) + (p5 >> 31);
-            x = (float)(int32_t)(6 - 2 * (int32_t)cnt) * (1.0f / 6.0f) * mt;
-            x += (float)(int32_t)(1 - 2 * (int32_t)((p0 ^ p3) >> 31)) * rm;   /* the ring-mod of two */
-            x += noise(&rng) * nz;
-            f1 += c * (x - f1);                       /* two one-pole high-passes */
-            y = x - f1;
-            f2 += c * (y - f2);
-            y -= f2;
-            bp = y * c3 + c1 * f3 + c2 * f4;          /* the bandpass focus */
-            f4 = f3;
-            f3 = bp;
-            y += (bp - y) * tone;
-            t[i] = y * (env + 0.5f * env2) * g;
-            env *= k;
-            env2 *= k2;
-        }
-        v->mp[0] = p0; v->mp[1] = p1; v->mp[2] = p2; v->mp[3] = p3; v->mp[4] = p4; v->mp[5] = p5;
-        v->f1 = f1;
-        v->f2 = f2;
-        v->f3 = fm_flush(f3);
-        v->f4 = fm_flush(f4);
-        break;
-    }
-    case DM_CLAP: {
-        float c1 = v->c1, c2 = v->c2, c3 = v->c3, f1 = v->f1, f2 = v->f2, tail = v->b;
-        int32_t cnt = v->cnt, bursts = v->bursts, gap = (int32_t)v->a;
-        for (i = 0; i < m; i++) {
-            float n = noise(&rng) * c3 + c1 * f1 + c2 * f2;
-            f2 = f1;
-            f1 = n;
-            if (bursts && --cnt == 0) {               /* the next burst */
-                cnt = gap;
-                bursts--;
-                env2 = 1.0f;
-            }
-            t[i] = n * (env2 + tail * env) * 0.45f * g;
-            env *= k;
-            env2 *= k2;
-        }
-        v->cnt = cnt;
-        v->bursts = bursts;
-        v->f1 = f1;
-        v->f2 = f2;
-        break;
-    }
     case DM_SHAKER: {
         float c1 = v->c1, c2 = v->c2, c3 = v->c3, f1 = v->f1, f2 = v->f2, x1 = v->a;
         int32_t cnt = v->cnt, bursts = v->bursts;
@@ -1657,6 +2012,7 @@ static __attribute__((noinline)) void render_voice(dvoice_t *v, int16_t *line, s
         break;
     }
     case DM_RESO: {
+        int16_t *const line = dl_line[v->line < NRESO ? v->line : 0];
         int32_t w = v->w, len = v->len;
         float fr = v->fr, lp = v->lp, fb = v->fb, damp = v->damp, pk = 0.0f, bl = v->a, c = v->c1, f1 = v->f1;
         if (env2 > 1e-5f) {                           /* the strike still sounding */
@@ -1693,6 +2049,8 @@ static __attribute__((noinline)) void render_voice(dvoice_t *v, int16_t *line, s
         v->f1 = f1;
         v->pk = fm_maxf(pk, v->pk * 0.7f);            /* held over a period: a quiet stretch of the
                                                        * string is not its end */
+        if (env2 < 1e-3f && v->pk < 1e-4f && v->age + (uint32_t)m > 4u * (uint32_t)v->len)
+            v->on = 0;                                /* (its env stays at 1: this is its end) */
         break;
     }
     case DM_CONGA: {
@@ -1714,23 +2072,6 @@ static __attribute__((noinline)) void render_voice(dvoice_t *v, int16_t *line, s
         v->ph2 = ph2;
         break;
     }
-    case DM_TOM: {
-        float pd = v->pd, pdk = v->pdk, pda = v->pda, c = v->c1, f1 = v->f1;
-        for (i = 0; i < m; i++) {
-            float y;
-            pd *= pdk;
-            ph += inc * (1.0f + pda * pd);
-            WRAP(ph);
-            f1 += c * (noise(&rng) - f1);
-            y = sin_t(ph) * env + f1 * env2 * 0.25f;
-            t[i] = y * g;
-            env *= k;
-            env2 *= k2;
-        }
-        v->pd = pd;
-        v->f1 = f1;
-        break;
-    }
     case DM_FM: {
         float ph2 = v->ph2, inc2 = v->inc2, idx = v->pda, fb = v->a, mo = v->f1;
         for (i = 0; i < m; i++) {
@@ -1747,20 +2088,9 @@ static __attribute__((noinline)) void render_voice(dvoice_t *v, int16_t *line, s
         v->f1 = mo;
         break;
     }
-    case DM_XKICK: case DM_XSNARE: case DM_XHAT: case DM_XCLAP: case DM_XTOM: case DM_XRIM: case DM_XFM:
-    case DM_XNOISE:
-        x_render(v, t, m, &env, &env2, &ph);          /* (it ends the voice with env 0, layer 1 under 2e-5) */
-        rng = v->rng;
-        break;
-    case DM_CLANG:
-        clang_render(v, t, m, &env);
-        break;
-    case DM_SOPHIE:
-        sophie_render(v, t, m, &env);
-        ph = v->ph;                                   /* (its own: written back below) */
-        rng = v->rng;
-        break;
     case DM_SAMPLE: {                                 /* the sample, interpolated, forward or backward */
+        const int vi = (int)(v - d->v), ks = v->sci ? d->cs0 + v->sci - 1 : -1;
+        smp_cache_t *const sc = v->sci && d->sc_owner[v->sci - 1] == vi ? &d->sc[v->sci - 1] : 0;
         const smp_t *sm = smp_get(v->sidx);           /* (0: the user bank is being rewritten: the voice stops) */
         int32_t pos = v->len;
         float fr = v->fr;
@@ -1794,42 +2124,39 @@ static __attribute__((noinline)) void render_voice(dvoice_t *v, int16_t *line, s
         env2 = 0.0f;
         break;
     }
-    case DM_909KICK: case DM_909SNARE: case DM_909TOM: case DM_909RIM: case DM_909CLAP:
-    case DM_909CH: case DM_909OH: case DM_909RIDE: case DM_909CRASH:
+    default: {                                        /* the 909's */
+        d909_t *const nine = v->d9s < N909 && holds(&d9_own[v->d9s], d, (int)(v - d->v)) ? &d9_slot[v->d9s] : 0;
+        float pk = 0.0f;
         if (!nine || !d909_render(nine, t, m))       /* (its slot taken, or the hit done: the voice ends) */
             env = 0.0f;
-        {
-            float pk = 0.0f;
-            for (i = 0; i < m; i++) {                 /* the velocity, and the choke's fade */
-                t[i] *= g * env;
-                env *= k;
-                pk = fm_maxf(pk, fm_fabsf(t[i]));
-            }
-            v->d9q = pk < D9_QUIET ? (uint16_t)(v->d9q + m < 65535 ? v->d9q + m : 65535) : 0;
-            if (v->d9q >= D9_QUIET_N)                 /* under -100 dB for 30 ms: done (9W9's countdown ran on to
-                                                       * its end; a clap's gaps are shorter) */
-                env = 0.0f;
+        for (i = 0; i < m; i++) {                     /* the velocity, and the choke's fade */
+            t[i] *= g * env;
+            env *= k;
+            pk = fm_maxf(pk, fm_fabsf(t[i]));
         }
+        v->d9q = pk < D9_QUIET ? (uint16_t)(v->d9q + m < 65535 ? v->d9q + m : 65535) : 0;
+        if (v->d9q >= D9_QUIET_N)                     /* under -100 dB for 30 ms: done (9W9's countdown ran on to its
+                                                       * end; a clap's gaps are shorter) */
+            env = 0.0f;
         break;
-    default:
-        for (i = 0; i < m; i++)
-            t[i] = 0.0f;
-        env = 0.0f;
-        break;
+    }
     }
     v->env = env;
     v->env2 = env2;
     v->ph = ph;
     v->rng = rng;
-    v->age += (uint32_t)m;
-    if (v->model == DM_RESO) {
-        if (env2 < 1e-3f && v->pk < 1e-4f && v->age > 4u * (uint32_t)v->len)
-            v->on = 0;
-    } else if (env < 1e-4f && env2 < 1e-4f) {
-        v->on = 0;
-    }
 }
-
+/* each model's function (render_voice: the rarer ones share it) */
+enum { F_REST, F_KICK, F_SNARE, F_HAT, F_CLAP, F_TOM, F_XDRUM, F_XHAT, F_X, F_CLANG, F_SOPHIE };
+static voice_fn *const VOICE[] = {
+    [F_REST] = render_voice, [F_KICK] = v_kick, [F_SNARE] = v_snare, [F_HAT] = v_hat, [F_CLAP] = v_clap, [F_TOM] = v_tom,
+    [F_XDRUM] = x_drum, [F_XHAT] = x_hat, [F_X] = x_simple, [F_CLANG] = clang_render, [F_SOPHIE] = sophie_render,
+};
+static const uint8_t VOICE_OF[NDM] = {
+    [DM_KICK] = F_KICK, [DM_SNARE] = F_SNARE, [DM_HIHAT] = F_HAT, [DM_CLAP] = F_CLAP, [DM_TOM] = F_TOM,
+    [DM_XKICK] = F_XDRUM, [DM_XSNARE] = F_XDRUM, [DM_XFM] = F_XDRUM, [DM_XHAT] = F_XHAT, [DM_XCLAP] = F_X, [DM_XTOM] = F_X,
+    [DM_XRIM] = F_X, [DM_XNOISE] = F_X, [DM_CLANG] = F_CLANG, [DM_SOPHIE] = F_SOPHIE,
+};
 
 /* ---- the key's own stage: filter, drive, envelope, after the model ---- */
 /* the key's envelope at t samples after the hit: a linear rise to the attack's end, flat to the hold's end,
@@ -1859,11 +2186,9 @@ static __attribute__((noinline)) void key_post_run(const uint8_t *p, dvoice_t *v
         v->fz1 = v->fz2 = 0.0f;
         v->ftype = (uint8_t)ft;
     }
-    uint32_t t1 = v->et + (uint32_t)m;
-    if (!filt && !drv && v->eatt == 0.0f && v->edec == 0.0f) {
-        v->et = t1;
+    const uint32_t t1 = v->age;                      /* (since the hit began, after the lag: these m counted) */
+    if (!filt && !drv && v->eatt == 0.0f && v->edec == 0.0f)
         return;
-    }
     e1 = key_env(v, (float)t1);
     de = (e1 - e0) * (1.0f / (float)m);
     if (filt) {                                      /* a TPT state-variable section, its cutoff on the envelope */
@@ -1872,19 +2197,22 @@ static __attribute__((noinline)) void key_post_run(const uint8_t *p, dvoice_t *v
         const float f0 = own ? (float)v->feg * (1.0f / 65535.0f) : e0, f1 = own ? key_fenv(v, (float)t1, e1) : e1;
         float oct = (float)p[DP_CUT] * (8.64385619f / 127.0f) + ((float)p[DP_FENV] - 64.0f) * (6.0f / 64.0f) * 0.5f * (f0 + f1);
         float hz = 50.0f * fm_exp2f(oct), g, a1, a2, a3, k = 2.0f * fm_exp2f((float)p[DP_RES] * (-4.3f / 127.0f));
-        float z1 = v->fz1, z2 = v->fz2;
+        float z1 = 0.5f * v->fz1, z2 = v->fz2, d1, d2;   /* (z1 at half its value, what it meets doubled: the same
+                                                  * numbers, an operation less; synth.c lp_run) */
         hz = hz > 0.45f * SR ? 0.45f * SR : hz < 20.0f ? 20.0f : hz;
         g = fm_tanf(FM_PI * hz / SR);
         a1 = 1.0f / (1.0f + g * (g + k));
         a2 = g * a1;
         a3 = g * a2;
+        d1 = 2.0f * a1;
+        d2 = 2.0f * a2;
         for (i = 0; i < m; i++) {
-            float x = t[i], v3 = x - z2, v1 = a1 * z1 + a2 * v3, v2 = z2 + a2 * z1 + a3 * v3;
-            z1 = 2.0f * v1 - z1;
+            float x = t[i], v3 = x - z2, v1 = d1 * z1 + a2 * v3, v2 = z2 + d2 * z1 + a3 * v3;
+            z1 = v1 - z1;
             z2 = 2.0f * v2 - z2;
             t[i] = ft == DF_LP ? v2 : ft == DF_HP ? x - k * v1 - v2 : k * v1;
         }
-        v->fz1 = fm_flush(z1);
+        v->fz1 = fm_flush(2.0f * z1);
         v->fz2 = fm_flush(z2);
         v->feg = (uint16_t)(f1 * 65535.0f + 0.5f);
     }
@@ -1901,17 +2229,14 @@ static __attribute__((noinline)) void key_post_run(const uint8_t *p, dvoice_t *v
         }
     }
     v->eg = e1;
-    v->et = t1;
     if (v->edec < 0.0f && (float)t1 > v->ehold && e1 < 1e-4f)
         v->on = 0;                                   /* the key's decay has run out: the voice ends */
 }
 static inline void key_post(const uint8_t *p, dvoice_t *v, float *t, int m)
 {
     int ft = p[DP_FTYPE] % NDF;
-    if (ft == DF_OFF && v->ftype == DF_OFF && !p[DP_DRIVE] && v->eatt == 0.0f && v->edec == 0.0f) {
-        v->et += (uint32_t)m;
+    if (ft == DF_OFF && v->ftype == DF_OFF && !p[DP_DRIVE] && v->eatt == 0.0f && v->edec == 0.0f)
         return;
-    }
     key_post_run(p, v, t, m);
 }
 
@@ -1925,11 +2250,17 @@ static float volume_lin(int v)
     return fm_db2lin((float)(v - VOL0) * (20.0f / (float)(127 - VOL0)));
 }
 
-/* the chunk's targets from par[]: volume, pan, the key's sends; ramped over m samples. A key muted at the mixer
- * (amute) fades out over ~5 ms, its output and its sends (v->mq: at once on a fresh voice) */
-static void control(const uint8_t *par, dvoice_t *v, int m, uint32_t amute)
+/* what a voice's gains are made of, but for its mute: the key's pan, volume and sends (0..127 each) */
+static inline uint32_t ctl_key(const uint8_t *p)
 {
-    const uint8_t *p = par + TP_DRUM(v->sound, 0);
+    return p[DP_PAN] | (uint32_t)p[DP_VOLUME] << 8 | (uint32_t)p[DP_SEND1] << 16 | (uint32_t)p[DP_SEND2] << 24;
+}
+#define CTL_NONE 0xFFFFFFFFu                          /* (no key's; 0, as start() leaves it, is a volume of 0: gains of 0) */
+/* the chunk's targets from the key's knobs p (key: ctl_key's): volume, pan, sends; ramped over m samples. A key muted at
+ * the mixer (amute) fades out over ~5 ms, its output and its sends (v->mq: at once on a fresh voice). Once the gains stand
+ * at their targets it is not called again until a knob or the mute moves (render: the same numbers, a ramp of 0) */
+static __attribute__((noinline)) void control(const uint8_t *p, uint32_t key, dvoice_t *v, int m, uint32_t amute)
+{
     float a = (float)p[DP_PAN] * (1.0f / 127.0f), lin, l, r, s1, s2, im;
     const int mt = amute >> v->sound & 1u ? 255 : 0, st = (m * 255 + 219) / 220;
     lin = volume_lin(p[DP_VOLUME]);
@@ -1946,6 +2277,7 @@ static void control(const uint8_t *par, dvoice_t *v, int m, uint32_t amute)
     if (v->age == 0) {                                /* a fresh voice starts at its gains */
         v->gl = l; v->gr = r; v->gs1 = s1; v->gs2 = s2;
     }
+    v->ctl = l == v->gl && r == v->gr ? key : CTL_NONE;
     im = 1.0f / (float)m;
     v->dgl = (l - v->gl) * im;
     v->dgr = (r - v->gr) * im;
@@ -1989,58 +2321,71 @@ void drumline_filter(drumline_t *d, int type, int locut, int comp, int drive, in
 
 
 /* a channel through the low cut (two one-poles' high-passes) or the hi cut (two low-passes), its states st[2] */
-static void dynf_lo(float c, float *st, float *x, int m)
+static __attribute__((noinline)) void dynf_lo(float c, float *st, float *x, int m)
 {
-    float a0 = st[0], a1 = st[1];
-    for (int i = 0; i < m; i++) {
-        float y;
-        a0 += c * (x[i] - a0);
-        y = x[i] - a0;
+    float a0 = st[0], a1 = st[1], y;
+    for (; m > 0; m--, x++) {
+        a0 += c * (*x - a0);
+        y = *x - a0;
         a1 += c * (y - a1);
-        x[i] = y - a1;
+        *x = y - a1;
     }
     st[0] = fm_flush(a0);
     st[1] = fm_flush(a1);
 }
-static void dynf_hi(float c, float *st, float *x, int m)
+static __attribute__((noinline)) void dynf_hi(float c, float *st, float *x, int m)
 {
     float a0 = st[0], a1 = st[1];
-    for (int i = 0; i < m; i++) {
-        a0 += c * (x[i] - a0);
+    for (; m > 0; m--, x++) {
+        a0 += c * (*x - a0);
         a1 += c * (a0 - a1);
-        x[i] = a1;
+        *x = a1;
     }
     st[0] = fm_flush(a0);
     st[1] = fm_flush(a1);
 }
-/* m samples (<= SUB) of the dry pair and its two sends (mono) through the filter, in place: the sends as the pair (its
- * cuts, the compressor's gain the pair's, the drive) */
-static __attribute__((noinline)) void dynf_run(dynf_t *f, float *l, float *r, float *s1, float *s2, int m)
+/* the highest |sample| of the pair: the bits without the sign, compared as integers (the same order as the floats') */
+static inline float pair_peak(const float *l, const float *r, int m)
 {
+    fm_bits_t a, b;
+    uint32_t p = 0;
+#define PK1(j) (a.f = l[j], b.f = r[j], a.u &= 0x7FFFFFFFu, b.u &= 0x7FFFFFFFu, \
+                p = a.u > p ? a.u : p, p = b.u > p ? b.u : p)
+    for (; m > 0; m--, l++, r++)
+        PK1(0);
+#undef PK1
+    a.u = p;
+    return a.f;
+}
+static inline void gain_ramp(float *a, float *b, float g, float dg, int m)
+{
+    for (; m > 0; m--, a++, b++) {
+        g += dg;
+        *a *= g;
+        *b *= g;
+    }
+}
+/* the channels of ch (bits: L, R, send 1, send 2) through the cuts that are on */
+static __attribute__((noinline)) void dynf_cuts(dynf_t *f, float *const *x, int m, uint32_t ch)
+{
+    int c;
+    for (c = 0; c < 4; c++)
+        if (ch >> c & 1u) {
+            if (f->lo_on)
+                dynf_lo(f->lc, f->lo + 2 * c, x[c], m);
+            if (f->hi_on)
+                dynf_hi(f->hc, f->hi + 2 * c, x[c], m);
+        }
+}
+/* the compressor's gain (from g0 to g1 over the m samples) and the drive: the pair, then the sends */
+static __attribute__((noinline)) void dynf_gain(const dynf_t *f, float *const *x, int m, uint32_t ch, float g0, float g1)
+{
+    const float dg = (g1 - g0) * (1.0f / (float)m);
     int i, c;
-    float pk = 0.0f, g0 = f->gain, g1, dg;
-    float *x[4] = {l, r, s1, s2};
-    if (f->lo_on)
-        for (c = 0; c < 4; c++)
-            dynf_lo(f->lc, f->lo + 2 * c, x[c], m);
-    if (f->hi_on)
-        for (c = 0; c < 4; c++)
-            dynf_hi(f->hc, f->hi + 2 * c, x[c], m);
-    /* the compressor: a peak follower (instant up, ~100 ms down, stepped per sub-block), the gain
-     * ramped across the block */
-    for (i = 0; i < m; i++)
-        pk = fm_maxf(pk, fm_maxf(fm_fabsf(l[i]), fm_fabsf(r[i])));
-    if (pk > f->env)
-        f->env = pk;
-    else
-        f->env += (pk - f->env) * (0.0073f * (float)m * (1.0f / 32.0f));
-    g1 = f->makeup;
-    if (f->env > f->thr)
-        g1 *= fm_exp2f(-f->slope * fm_log2f(f->env / f->thr));
-    f->gain = g1;
-    dg = (g1 - g0) * (1.0f / (float)m);
-    for (c = 0; c < 4; c += 2) {                 /* (the pair, then the sends) */
+    for (c = 0; c < 4; c += 2) {
         float g = g0, *a = x[c], *b = x[c + 1];
+        if (!(ch >> c & 3u))
+            continue;
         if (f->drv_on) {
             float dv = f->drive, dc = f->dcomp;
             for (i = 0; i < m; i++) {
@@ -2048,14 +2393,141 @@ static __attribute__((noinline)) void dynf_run(dynf_t *f, float *l, float *r, fl
                 a[i] = tanh_r(a[i] * g * dv) * dc;
                 b[i] = tanh_r(b[i] * g * dv) * dc;
             }
-        } else {
-            for (i = 0; i < m; i++) {
-                g += dg;
-                a[i] *= g;
-                b[i] *= g;
-            }
-        }
+        } else
+            gain_ramp(a, b, g, dg, m);
     }
+}
+static __attribute__((noinline)) void send_clear(float *p, uint32_t n)   /* a send's first writer finds zeros */
+{
+    for (; n; n--)
+        *p++ = 0.0f;
+}
+#define ANY_S1 (1u << 16)                              /* (dynf_bus's any, past its 8 sub-blocks: a key sent to s1, to s2) */
+#define ANY_S2 (1u << 17)
+/* the bus of a call: n samples of the dry pair and its two sends (mono) through the filter, in place: the sends as the
+ * pair (its cuts, the compressor's gain the pair's, the drive). A sub-block (<= SUB) at a time where a voice sounded
+ * (any: a bit each) or the follower still rings. A channel of zeros stays so, a cut at rest and any gain leave it as
+ * it is: a send no key wrote to, all four where no voice sounded. Returns the sends with something in them (1, 2) */
+static __attribute__((noinline)) uint32_t dynf_bus(dynf_t *f, float *l, float *r, float *s1, float *s2, uint32_t n,
+                                                   uint32_t any)
+{
+    const uint32_t cuts = f->lo_on | f->hi_on;
+    uint32_t c, ch = 3u, all, i;
+    for (i = 0; i < 2; i++)                           /* (a send with something in it, or in its cuts) */
+        if ((any & ANY_S1 << i) || f->lo[4 + 2 * i] != 0.0f || f->lo[5 + 2 * i] != 0.0f || f->hi[4 + 2 * i] != 0.0f
+            || f->hi[5 + 2 * i] != 0.0f) {
+            ch |= 4u << i;
+            if (!(any & ANY_S1 << i))
+                send_clear(i ? s2 : s1, n);
+        }
+    all = ch;
+    for (c = 0; c < n; c += SUB, any >>= 1) {
+        const int m = (int)(n - c < SUB ? n - c : SUB);
+        float pk = 0.0f, g0, g1, *x[4];
+        if (!(any & 1u) && !(f->env > 1e-5f))
+            continue;
+        x[0] = l + c; x[1] = r + c; x[2] = s1 + c; x[3] = s2 + c;
+        if (cuts)
+            dynf_cuts(f, x, m, ch);
+        /* the compressor: a peak follower (instant up, ~100 ms down, stepped per sub-block), the gain
+         * ramped across the block */
+        if ((any & 1u) || cuts)
+            pk = pair_peak(l + c, r + c, m);
+        if (pk > f->env)
+            f->env = pk;
+        else
+            f->env += (pk - f->env) * (0.0073f * (float)m * (1.0f / 32.0f));
+        g0 = f->gain;
+        g1 = f->makeup;
+        if (f->env > f->thr)
+            g1 *= fm_exp2f(-f->slope * fm_log2f(f->env / f->thr));
+        f->gain = g1;
+        const int low = !(g1 >= 1e-4f);               /* (a signal gone wild, > +60 dB: the ramp's rounding may end it
+                                                       * under 0, and a zero x that is -0: as they are) */
+        if ((!((any & 1u) || cuts) && !low) || (!f->drv_on && g0 == 1.0f && g1 == 1.0f))
+            continue;                                 /* (zeros, or x 1.0) */
+        if (all >> 2 == 1u || all >> 2 == 2u) {       /* (one send: the gain takes the two together) */
+            send_clear(all & 4u ? s2 : s1, n);
+            all = 15u;
+        }
+        dynf_gain(f, x, m, all, g0, g1);
+    }
+    return ch >> 2;
+}
+
+/* ---- a sub-block's mix: m samples t (<= SUB) of a voice into the pair and the sends. What few hits need is out of the
+ * loop in RAM, a call into the flash ---- */
+/* the lag: how many of the m samples the hit still waits, as zeros at the start of t; m: all of them */
+static __attribute__((noinline)) int mix_wait(dvoice_t *v, float *t, int m)
+{
+    int i, from = v->wait;
+    if (from >= m) {
+        v->wait -= m;
+        return m;
+    }
+    v->wait = 0;
+    for (i = 0; i < from; i++)
+        t[i] = 0.0f;
+    return from;
+}
+/* the track envelope's attack */
+static __attribute__((noinline)) void mix_attack(dvoice_t *v, float *t, int m)
+{
+    float att = v->att, attk = v->attk;
+    int i;
+    for (i = 0; i < m; i++) {
+        t[i] *= att;
+        att += attk;
+        if (att > 1.0f)
+            att = 1.0f;
+    }
+    v->att = att;
+}
+/* the pair, its gains on the way */
+static __attribute__((noinline)) void mix_ramp(dvoice_t *v, const float *t, float *pl, float *pr, int m)
+{
+    float gl = v->gl, gr = v->gr;
+    const float dgl = v->dgl, dgr = v->dgr;
+    int i;
+    for (i = 0; i < m; i++) {
+        const float x = t[i];
+        gl += dgl;
+        gr += dgr;
+        pl[i] += x * gl;
+        pr[i] += x * gr;
+    }
+    v->gl = gl;
+    v->gr = gr;
+}
+/* the kicks again, alone (drumline_render_kick) */
+static __attribute__((noinline)) void mix_kick(const float *t, float *pk, int m)
+{
+    int i;
+    for (i = 0; i < m; i++)
+        pk[i] += t[i] * 0.70710678f;
+}
+/* a voice that ended in the sub-block just mixed */
+static __attribute__((noinline)) void voice_end(drumline_t *d, dvoice_t *v)
+{
+    slot_leave(d, v, (int)(v - d->v));
+    if (v->held && v->mode == PM_LOOP)                /* loop: from the start again while held */
+        start(d, v, v->sound, v->hvel, v->hpitch, v->hflags, 0);
+}
+/* one destination, and two (the pair, or both sends). In RAM: tools/ram_far.py */
+static __attribute__((noinline)) void mix_1(const float *t, float *a, float ga, int m)
+{
+#define MX(j) (a[j] += t[j] * ga)
+    for (; m > 0; m--, t++, a++)
+        MX(0);
+#undef MX
+}
+static __attribute__((noinline)) void mix_2(const float *t, float *a, float *b, float ga, float gb, int m)
+{
+    float x;
+#define MX(j) (x = t[j], a[j] += x * ga, b[j] += x * gb)
+    for (; m > 0; m--, t++, a++, b++)
+        MX(0);
+#undef MX
 }
 
 /* a voice at a time over the whole call, then the bus a sub-block at a time: on the FM-1 the models' code runs from
@@ -2063,11 +2535,11 @@ static __attribute__((noinline)) void dynf_run(dynf_t *f, float *l, float *r, fl
  * five models taking turns forty times a block). Each sample's sum is the voices' in the same order as
  * before, the bus sees the same sub-blocks in the same order: the same output. The buffers start at 0 (the bus
  * filters l / r in place) */
-void drumline_render(drumline_t *d, float *l, float *r, float *s1, float *s2, uint32_t n)
+uint32_t drumline_render(drumline_t *d, float *l, float *r, float *s1, float *s2, uint32_t n)
 {
-    drumline_render_kick(d, l, r, s1, s2, 0, n);
+    return drumline_render_kick(d, l, r, s1, s2, 0, n);
 }
-void drumline_render_kick(drumline_t *d, float *l, float *r, float *s1, float *s2, float *kick, uint32_t n)
+uint32_t drumline_render_kick(drumline_t *d, float *l, float *r, float *s1, float *s2, float *kick, uint32_t n)
 {
     uint32_t c, any = 0;
     int vi;
@@ -2075,84 +2547,63 @@ void drumline_render_kick(drumline_t *d, float *l, float *r, float *s1, float *s
         dvoice_t *v = &d->v[vi];
         for (c = 0; c < n && v->on; c += CR) {
             int m = (int)(n - c < CR ? n - c : CR), o;
-            control(d->par, v, m, d->amute);
+            const uint8_t *const p = d->par + TP_DRUM(v->sound, 0);
+            const uint32_t key = ctl_key(p);
+            if (key != v->ctl || v->mq || (d->amute >> v->sound & 1u))
+                control(p, key, v, m, d->amute);
             for (o = 0; o < m && v->on; o += SUB) {
                 float t[SUB];
-                int mm = m - o < SUB ? m - o : SUB, i, from = 0;
+                int mm = m - o < SUB ? m - o : SUB, from = 0;
                 float *pl = l + c + o, *pr = r + c + o, *p1 = s1 + c + o, *p2 = s2 + c + o;
-                float gl, gr, att, attk;
-                const float gs1 = v->gs1, gs2 = v->gs2, dgl = v->dgl, dgr = v->dgr;
                 if (v->wait > 0) {                    /* lag: the hit has not started yet */
-                    if (v->wait >= mm) {
-                        v->wait -= mm;
+                    from = mix_wait(v, t, mm);
+                    if (from == mm)
                         continue;
-                    }
-                    from = v->wait;
-                    v->wait = 0;
-                    for (i = 0; i < from; i++)
-                        t[i] = 0.0f;
                 }
                 any |= 1u << ((c + (uint32_t)o) / SUB);
                 {
                     DHC_T(t0);
-                    render_voice(v, dl_line[v->line < NRESO ? v->line : 0],
-                                 v->sci && d->sc_owner[v->sci - 1] == vi ? &d->sc[v->sci - 1] : 0,
-                                 v->sci ? d->cs0 + v->sci - 1 : -1,
-                                 DM_IS909(v->model) && v->d9s < N909 && holds(&d9_own[v->d9s], d, vi) ? &d9_slot[v->d9s]
-                                                                                                    : 0,
-                                 t + from, mm - from);
-                    key_post(d->par + TP_DRUM(v->sound, 0), v, t + from, mm - from);
+                    VOICE[VOICE_OF[v->model]](d, v, t + from, mm - from);
+                    v->age += (uint32_t)(mm - from);
+                    if (v->env < 1e-4f && v->env2 < 1e-4f)
+                        v->on = 0;
+                    key_post(p, v, t + from, mm - from);
                     DHC_ADD(v->sound, 0, t0);
                 }
-                gl = v->gl;
-                gr = v->gr;
-                att = v->att;
-                attk = v->attk;
-                /* the attack, the pan, the sends: a pass each (one loop kept half of it on the stack) */
-                if (!(att == 1.0f && attk >= 0.0f))   /* (past its attack: x 1.0) */
-                    for (i = 0; i < mm; i++) {
-                        t[i] *= att;
-                        att += attk;
-                        if (att > 1.0f)
-                            att = 1.0f;
+                if (!(v->att == 1.0f && v->attk >= 0.0f))   /* (past its attack: x 1.0) */
+                    mix_attack(v, t, mm);
+                {   /* (a send at 0 adds only zeros; gains that stand: control's ramp is 0) */
+                    const int steady = v->dgl == 0.0f && v->dgr == 0.0f;
+                    if (v->gs1 != 0.0f && !(any & ANY_S1)) {
+                        any |= ANY_S1;
+                        send_clear(s1, n);
                     }
-                for (i = 0; i < mm; i++) {
-                    const float x = t[i];
-                    gl += dgl;
-                    gr += dgr;
-                    pl[i] += x * gl;
-                    pr[i] += x * gr;
+                    if (v->gs2 != 0.0f && !(any & ANY_S2)) {
+                        any |= ANY_S2;
+                        send_clear(s2, n);
+                    }
+                    if (steady)
+                        mix_2(t, pl, pr, v->gl, v->gr, mm);
+                    else
+                        mix_ramp(v, t, pl, pr, mm);
+                    if (v->gs1 != 0.0f && v->gs2 != 0.0f)
+                        mix_2(t, p1, p2, v->gs1, v->gs2, mm);
+                    else if (v->gs1 != 0.0f)
+                        mix_1(t, p1, v->gs1, mm);
+                    else if (v->gs2 != 0.0f)
+                        mix_1(t, p2, v->gs2, mm);
                 }
-                if (gs1 != 0.0f)                      /* (a send at 0 adds only zeros) */
-                    for (i = 0; i < mm; i++)
-                        p1[i] += t[i] * gs1;
-                if (gs2 != 0.0f)
-                    for (i = 0; i < mm; i++)
-                        p2[i] += t[i] * gs2;
-                if (kick && (v->sound == 0 || v->model == DM_KICK)) {   /* (the kicks again, alone: the first key or a
-                                                       * kick model, as the master's PUMP hears them) */
-                    float *pk = kick + c + o;
-                    for (i = 0; i < mm; i++)
-                        pk[i] += t[i] * 0.70710678f;
-                }
-                v->gl = gl;
-                v->gr = gr;
-                v->att = att;
-                if (!v->on) {
-                    slot_leave(d, v, vi);
-                    if (v->held && v->mode == PM_LOOP)   /* loop: from the start again while held */
-                        start(d, v, v->sound, v->hvel, v->hpitch, v->hflags, 0);
-                }
+                if (kick && (v->sound == 0 || v->model == DM_KICK))   /* (the first key or a kick model, as the
+                                                       * master's PUMP hears them) */
+                    mix_kick(t, kick + c + o, mm);
+                if (!v->on)
+                    voice_end(d, v);
             }
         }
     }
-    if (d->f.on)                                  /* the bus: the dynamic filter, a sub-block at a time where a voice
-                                                   * sounded or its envelope still rings */
-        for (c = 0; c < n; c += SUB) {
-            int mm = (int)(n - c < SUB ? n - c : SUB);
-            if ((any >> (c / SUB) & 1u) || d->f.env > 1e-5f)
-                dynf_run(&d->f, l + c, r + c, s1 + c, s2 + c, mm);
-        }
+    if (d->f.on)                                  /* the bus: the dynamic filter */
+        return dynf_bus(&d->f, l, r, s1, s2, n, any);
+    return any >> 16;
 }
 
 void drumline_amute(drumline_t *d, uint32_t keys) { d->amute = (uint16_t)keys; }
