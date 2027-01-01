@@ -337,6 +337,10 @@ void engine_punch(int fx, int on, int target_trk)
 {
     cq_put(C_PUNCH, (uint32_t)fx, (uint32_t)(on != 0), (uint32_t)(target_trk < 0 ? 0xFF : target_trk));
 }
+void engine_scale_key(int trk, int note, int on)
+{
+    cq_put(C_KEY, (uint32_t)trk, (uint32_t)note, 0x100u | (on ? 0x80u : 0u));
+}
 void engine_brain_key(int note, int on) { cq_put(C_BRAIN_KEY, (uint32_t)note, (uint32_t)(on != 0), 0); }
 void engine_master(int p, int val)
 {
@@ -1285,7 +1289,12 @@ static __attribute__((noinline)) void drain_run(void)
         switch (type) {
         case C_PARAM: apply_param((int)a, (int)(b | (v >> 8 & 1u) << 8), (int)(v & 0xFFu)); break;
         case C_ALL: apply_all((int)a); break;
-        case C_KEY: seq_key(&seq, (int)a, (int)b, (int)((v >> 7) & 1u), (int)(v & 0x7Fu)); break;
+        case C_KEY:
+            if (v & 0x100u) {                    /* (engine_scale_key) */
+                seq_scale_key(&seq, (int)a, (int)b, (int)((v >> 7) & 1u));
+                break;
+            }
+            seq_key(&seq, (int)a, (int)b, (int)((v >> 7) & 1u), (int)(v & 0x7Fu)); break;
         case C_KEYS_OFF: seq_keys_let_go(&seq, (int)a); break;   /* (the keys let go: a held arp plays on) */
         case C_PUNCH: seq_punch_key(&seq, (int)a, (int)b, v == 0xFFu ? -1 : (int)v); break;
         case C_BRAIN_KEY: seq_brain_key(&seq, (int)a, (int)b); break;

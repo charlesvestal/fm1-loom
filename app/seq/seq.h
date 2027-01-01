@@ -348,6 +348,8 @@ void seq_key(seq_t *s, int trk, int note, int on, int vel);
 /* a key that came in over MIDI: played and recorded as seq_key's, but nothing of it goes back out (its notes, and
  * what a player makes of it: a DAW monitoring the FM-1 would loop) */
 void seq_key_midi(seq_t *s, int trk, int note, int on, int vel);
+/* a note of the conductor's scale on trk, as it is: past its player, the conductor and a recording */
+void seq_scale_key(seq_t *s, int trk, int note, int on);
 void seq_key_all_off(seq_t *s, int trk);
 /* the sustain pedal (MIDI CC 64) on trk: down, keys let go on a synth track keep sounding, and a recorded note lasts,
  * till it comes up (a kit's keys as before) */

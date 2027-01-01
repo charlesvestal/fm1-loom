@@ -51,6 +51,7 @@
 #define ARP_ARMED 0xFFFFu          /* player_t arp_first */
 #define TAG_PLAYER 0x300u             /* maestro / hold: TAG_PLAYER | note */
 #define TAG_FILL 0x400u               /* punch fills: TAG_FILL | note */
+#define TAG_SCALE 0x500u              /* the conductor's scale, heard (seq_scale_key): TAG_SCALE | note */
 #define TAG_STEP (1u << 16)            /* steps: TAG_STEP | step * 16 + note index + ratchet * 1024 */
 #define FILL_VEL 100
 #define RAMP_MAX 8                    /* lock lanes ramping at once, per track */
@@ -4535,7 +4536,7 @@ static void punch_in(seq_t *s, int fx, int on, int tgt)
 }
 
 /* the main loop's keys, played here */
-enum { KQ_KEY, KQ_ALLOFF, KQ_BRAIN, KQ_PUNCH, KQ_MIDI, KQ_FLUSH, KQ_LETGO, KQ_PEDAL };
+enum { KQ_KEY, KQ_ALLOFF, KQ_BRAIN, KQ_PUNCH, KQ_MIDI, KQ_FLUSH, KQ_LETGO, KQ_PEDAL, KQ_SCALE };
 static void key_queue(seq_t *s, int kind, int trk, int note, int on, int vel)
 {
     uint8_t w = s->kq_w, n = (uint8_t)((w + 1) & 31);
@@ -4571,6 +4572,14 @@ static void keys_play(seq_t *s, const seq_sink_t *o)
             }
             break;
         case KQ_BRAIN: brain_key_in(s, note, on, o); break;
+        case KQ_SCALE:                /* (as it is: not through the player, the conductor or a recording) */
+            if (trk < NTRK && !is_drum(s, trk)) {
+                if (on)
+                    player_note_on(s, trk, note, 100, 0, TAG_SCALE | (uint32_t)note, o);
+                else
+                    player_note_off(s, trk, note, TAG_SCALE | (uint32_t)note, o);
+            }
+            break;
         case KQ_PUNCH: punch_in(s, note, on, trk == 15 ? -1 : trk); break;
         case KQ_FLUSH: midi_flush(s, o); break;
         default: break;
@@ -5633,6 +5642,7 @@ void seq_key_all_off(seq_t *s, int trk) { key_queue(s, KQ_ALLOFF, trk, 0, 0, 0);
 void seq_pedal(seq_t *s, int trk, int on) { key_queue(s, KQ_PEDAL, trk, 0, on, 0); }
 void seq_keys_let_go(seq_t *s, int trk) { key_queue(s, KQ_LETGO, trk, 0, 0, 0); }
 void seq_midi_notes_off(seq_t *s) { key_queue(s, KQ_FLUSH, 0, 0, 0, 0); }
+void seq_scale_key(seq_t *s, int trk, int note, int on) { key_queue(s, KQ_SCALE, trk, note, on, 0); }
 void seq_brain_key(seq_t *s, int note, int on) { key_queue(s, KQ_BRAIN, AUX_BRAIN, note, on, 0); }
 
 void seq_punch_key(seq_t *s, int fx, int on, int target_trk)

@@ -1627,7 +1627,7 @@ Turn **SELECT** to go from one page to the next, in this order.
 | | LFO | shape, rate, amount, target |
 | | Voices (LOOM-8 SD) | none |
 
-"Hear", on the conductor, makes another track play the chords you play on the conductor's keys, so you hear them.
+"Hear", on the conductor, makes another track play the chords you play on the conductor's keys, so you hear them. With it set, the scale plays once on that track when you stop turning KEY or SCALE. AUDITION in [the settings](#settings) says when.
 
 ### Trick values
 
@@ -1670,7 +1670,7 @@ Press **GLO**, press **SEL** and choose SETTINGS. These belong to the FM-1, so t
 | SHOW MODULATION | **on**, off | Shows what LFOs and envelopes do to the knobs |
 | AUTOSAVE | **on**, off | Saves by itself when you stop |
 | LOOP THROWS | **back in time**, where it left | Where a track goes after a stutter, a repeat or a fade |
-| AUDITION | off, **when stopped**, on | Plays a sample as you browse |
+| AUDITION | off, **when stopped**, on | Plays a sample as you browse, and the conductor's scale as you choose its key or scale |
 
 ### MIDI CCs
 
