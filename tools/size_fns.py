@@ -58,7 +58,11 @@ COLD = {
     "dsp/drumline.c": ["start", "control", "knob", "drumline_filter", "drumline_hit", "reso_set", "drumline_init",
                        # (2026-11-26: the x models' and sophie's set-up at a hit, a choke: once a hit)
                        "x_start", "sophie_start", "drumline_choke",
-                       "drumline_release", "drumline_cs"],
+                       "drumline_release", "drumline_cs",
+                       # (what only a hit's start, a moving pan or a voice's end runs)
+                       "mix_wait", "mix_attack", "mix_ramp", "voice_end",
+                       # (the x models around their passes, 32 samples at a time)
+                       "x_drum", "x_hat", "x_rise", "x_rim", "x_bursts", "x_end"],
     "dsp/fx.c": ["fx_derive", "eq_coefs", "fx_filter", "master_set", "master_init", "comp_coefs",
                  "fx_set", "fx_init", "fx_delay_halves", "slot_set", "master_room", "biq_shelf",
                  "fx_clear", "master_clear", "coef_ms", "master_pump_ms", "fx_pick_slot",
@@ -207,7 +211,8 @@ OPTSIZE = {
     "dsp/synth.c": ["voice_chunk"],
     "dsp/efx.c": ["spu_tick_m"],
     # (loops as fast or faster so: what holds a sine is not, its call stays out of line)
-    
+    "dsp/drumline.c": ["v_kick", "v_hat", "v_clap", "v_tom", "noise_band", "dynf_bus", "dynf_cuts", "dynf_lo", "dynf_hi",
+                       "x_noise", "x_lp", "x_add", "x_metal"],
 }
 # Functions built for size that a block of sound runs often all the same (they prepare a block, or read what is held): the
 # outliner's shared runs are not for them, as a jump to a run and back costs more than its bytes save. These ran in a tenth
