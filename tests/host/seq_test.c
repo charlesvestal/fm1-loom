@@ -6020,6 +6020,75 @@ static void t_drift(void)
     printf("ok %s\n", cur);
 }
 
+/* DRIFT with LOOM-8's players (Ghost, Fill, Echo, Harmony): what a player adds goes with the drifted step, and neither spoils the other */
+static void kpl(int trk, int sound, int type, int amount, int level, int where, int every, int len, int density)
+{
+    int k = lane_alloc(P.lane, trk, (int)KP_PAT, LANE_KPL, 0);
+    const kp_t p = {(uint8_t)type, (uint8_t)amount, (uint8_t)level, (uint8_t)where, (uint8_t)every, (uint8_t)len, (uint8_t)density};
+    for (int f = 0; f < KP_N; f++)
+        P.lane[k].val[KP_AT(sound) + f] = kp_byte(&p, f);
+}
+static void t_drift_players(void)
+{
+    cur = "drift with the players";
+    /* a kit: no drum twice at a time, kick and snare as written, and a fill as loud as without drift */
+    for (int ty = KP_GHOST; ty <= KP_FILL; ty++) {
+        int quiet = 0, drifted = 0;
+        for (int k = 0; k < 100; k++) {
+            int snare = 0, kick = 0, fill = 0;
+            reset();
+            par[0][TP_ENGINE] = EG_DRUMLINE;
+            for (int i = 0; i < 16; i++) {
+                if (i % 4 == 0)
+                    note(0, i, 1, 110);
+                if (i == 4)
+                    note(0, i, 2, 110);
+                if (i % 2 == 0)
+                    note(0, i, 3, 110);
+            }
+            kpl(0, 1, ty, 20, 5, GW_ALL, KF_1, 0, 20);      /* (a fill: the bar's last beat, every sixteenth) */
+            S.drift[0] = 100;
+            S.drift_seed[0] = (uint32_t)k * 65537u;
+            start();
+            run(16 * 5512 - 200);
+            for (int i = 0; i < nev; i++) {
+                if (ev[i].kind != E_DRUM)
+                    continue;
+                for (int j = 0; j < i; j++)
+                    CHECK(ev[j].kind != E_DRUM || ev[j].t != ev[i].t || ev[j].a != ev[i].a);
+                kick += ev[i].a == 0 && ev[i].b == 110;
+                snare += ev[i].a == 1 && near(ev[i].t, 4 * L16, 8) && ev[i].b == 110;
+                drifted += ev[i].a == 1 && ev[i].b >= 24 && ev[i].b < 40 && ty == KP_FILL;
+                if (ty == KP_FILL && ev[i].a == 1 && near(ev[i].t, 14 * L16, 40))
+                    fill = ev[i].b;
+            }
+            CHECK(kick == 4 && snare == 1);
+            quiet += ty == KP_FILL && fill < 70;
+        }
+        if (ty == KP_FILL)
+            printf("   fill at step 15 softer than it should be: %d of 100 (drift's ghost snares: %d)\n", quiet, drifted);
+        CHECK(!quiet);
+    }
+    /* Harmony and Echo: what they add to a drifted note is in the key too, and the pattern stays as written */
+    for (int pl = PL_ECHO; pl <= PL_HARM; pl++)
+        for (int k = 0; k < 100; k++) {
+            static patterns_t was;
+            drift_tune();
+            was = P;
+            par[0][TP_PLAYER] = (uint8_t)pl;
+            par[0][TP_P1] = pl == PL_HARM ? 2 : 0;
+            S.drift[0] = 100;
+            S.drift_seed[0] = (uint32_t)k * 7919u;
+            start();
+            run(32 * 5512 - 200);
+            CHECK(count(E_ON, 0) >= 32);
+            for (int i = 0; i < nev; i++)
+                CHECK(ev[i].kind != E_ON || in_major(ev[i].a));
+            CHECK(!memcmp(&was, &P, sizeof P));
+        }
+    printf("ok %s\n", cur);
+}
+
 int main(void)
 {
     t_note_zero();
@@ -6129,6 +6198,7 @@ int main(void)
     t_count_in();
     t_aux_tracks();
     t_drift();
+    t_drift_players();
     printf("all sequencer tests passed\n");
     return 0;
 }

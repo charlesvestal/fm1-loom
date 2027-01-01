@@ -3275,11 +3275,28 @@ volatile uint32_t *seq_prof;                 /* the profiler (engine.c: eng_prof
 #define SQ_T(v) uint32_t v = 0                   /* (a release: not timed, diag.h) */
 #define SQ_ADD(k, v) ((void)(v))
 #endif
+/* a kit's drifted step: a hit the drift put there (softer, a ghost) leaves the drum's own loudness as it was, which its
+ * Ghost and Fill players go by (kit_players: svel); a pulse's keeps its own */
+static __attribute__((noinline)) void drift_kit(seq_t *s, int t, const step_t *wr, const step_t *st, int p, uint32_t L,
+                                                uint32_t carry, const seq_sink_t *o)
+{
+    kit_rt_t *R = s->krt[t];
+    uint32_t added = kit_mask(st) & ~kit_mask(wr);
+    uint8_t was[NDRUM];
+    for (int i = 0; i < NDRUM; i++)
+        was[i] = R[i].svel;
+    kit_step(s, t, st, p, L, carry, o);
+    for (; added; added &= added - 1u) {
+        const int i = __builtin_ctz(added);
+        if (!R[i].stall)
+            R[i].svel = was[i];
+    }
+}
 static void fire_step(seq_t *s, int t, const seq_sink_t *o)
 {
     seq_trk_t *tr = &s->t[t];
     tpat_t *const tp = tpat(s, t);    /* (a step changes no track's pattern) */
-    const step_t *st;
+    const step_t *st, *wr;            /* (wr: as written, before the drift) */
     uint32_t L, carry = tr->to_next < SEQ_DUE ? tr->to_next : 0, nL;
     int p, wrapped = 0, retrig = 1, happens = 0, plays, np, dummy, trig_ok = 1, lock_ok = 1, kind, cover = 0, rep = 0,
         lp, drum = t < NTRK && is_drum(s, t), rnd = rand_track(s, t);
@@ -3326,6 +3343,7 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
         st = weave_at(s, t, tp, p);
     }
     st = eu_at(s, t, tp, lp, st);     /* (Euclid's hits with the steps: pattern.h LANE_EUC) */
+    wr = st;
     st = drift_at(s, t, tp, lp, st);
     if (tr->skip_pos != p)
         skip_clear(tr);
@@ -3341,7 +3359,10 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
     tr->sub_to_next = NEVER;
     if (drum) {
         SQ_T(qc);
-        kit_step(s, t, st, p, L, carry, o);
+        if (st == wr)
+            kit_step(s, t, st, p, L, carry, o);
+        else
+            drift_kit(s, t, wr, st, p, L, carry, o);
         SQ_ADD(5, qc);
         goto next;
     }
