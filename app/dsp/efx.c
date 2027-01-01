@@ -2532,7 +2532,7 @@ static __attribute__((noinline)) void ins_one(int ef, efx_ins_t *st, float *php,
                     float fl, fr;
                     pl += pl < 0.0f ? (float)EFX_INS_N : 0.0f;
                     pr += pr < 0.0f ? (float)EFX_INS_N : 0.0f;
-                    il = (int)pl, ir = (int)pr;
+                    il = (int)pl & (EFX_INS_N - 1), ir = (int)pr & (EFX_INS_N - 1);   /* (just below 0 and the line added: its length, by rounding) */
                     fl = pl - (float)il, fr = pr - (float)ir;
                     yl = ((float)ln[il] + ((float)ln[(il + 1) & (EFX_INS_N - 1)] - (float)ln[il]) * fl) * (1.0f / 8192.0f);
                     yr = ((float)ln[ir] + ((float)ln[(ir + 1) & (EFX_INS_N - 1)] - (float)ln[ir]) * fr) * (1.0f / 8192.0f);

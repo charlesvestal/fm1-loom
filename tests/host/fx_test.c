@@ -492,6 +492,32 @@ static void delay_mem_test(void)
     check("a delay left for another effect keeps its memory while it fades", !lost);
 }
 
+/* Juno reads its line and nothing beside it: what lies after it is never heard */
+static void juno_line_test(void)
+{
+    static int16_t m[2][2 * EFX_INS_N];
+    static float l[2][256], r[2][256];
+    int diff = 0;
+    for (int jm = 0; jm < 3; jm++) {
+        efx_ins_t st[2];
+        float ph[2] = {0.0f, 0.0f};
+        const float kn[3] = {(float)jm, 127.0f, 64.0f};
+        static const uint8_t xt[4] = {0, 0, 0, 0};
+        memset(st, 0, sizeof st), memset(m, 0, sizeof m);
+        for (int i = EFX_INS_N; i < 2 * EFX_INS_N; i++)
+            m[1][i] = 32767;
+        for (int b = 0; b < 4 * 60 * SR / 256; b++) {   /* (4 minutes: one such read or more in them) */
+            for (int i = 0; i < 256; i++)
+                l[0][i] = r[0][i] = l[1][i] = r[1][i] = 0.1f * noise();
+            for (int w = 0; w < 2; w++)
+                efx_insert(EF_JUNO, &st[w], &ph[w], m[w], 1, kn, xt, 127, 0.0f, 120.0f, 0, l[w], r[w], 256);
+            diff += memcmp(l[0], l[1], sizeof l[0]) || memcmp(r[0], r[1], sizeof r[0]);
+        }
+    }
+    printf("-- Juno, 4 minutes of each mode: %d blocks with a sample from beside its line\n", diff);
+    check("Juno reads nothing beside its line", !diff);
+}
+
 /* the gate (EF_GATE): each open step starts on its place in the song, at any rate and swing, whatever pieces the render
  * comes in; the sound the same cut in pieces or whole; its mix its depth; vary takes steps away and never adds one */
 static void gate_test(void)
@@ -622,6 +648,7 @@ int main(void)
 
     switch_test();
     delay_mem_test();
+    juno_line_test();
     gate_test();
     jet_test();
 
