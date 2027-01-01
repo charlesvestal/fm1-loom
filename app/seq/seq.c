@@ -51,8 +51,9 @@
 #define ARP_ARMED 0xFFFFu          /* player_t arp_first */
 #define TAG_PLAYER 0x300u             /* maestro / hold: TAG_PLAYER | note */
 #define TAG_FILL 0x400u               /* punch fills: TAG_FILL | note */
-#define TAG_SCALE 0x500u              /* the conductor's scale, heard (seq_scale_key): TAG_SCALE | note */
+#define TAG_SCALE 0x600u              /* the conductor's scale, heard (seq_scale_key): TAG_SCALE | note */
 #define TAG_STEP (1u << 16)            /* steps: TAG_STEP | step * 16 + note index + ratchet * 1024 */
+#define TAG_CHORD (1u << 17)           /* on a step's tag: a note of the conductor's chord, on HEAR's track (chord_plays) */
 #define FILL_VEL 100
 #define RAMP_MAX 8                    /* lock lanes ramping at once, per track */
 #define ECHO_DECAY 179                /* the echo loop's velocity each pass, Q8 (x 0.7) */
@@ -1549,16 +1550,51 @@ static void ghost_notes(seq_t *s, int t, const step_t *st, const seq_sink_t *o)
             o->ghost(o->ctx, t, i - 1, vel);
 }
 
+/* the conductor's step p on HEAR's track: its chord as written (the track's own follow does not move it), through the
+ * track's player; silent where the track's own steps would be */
+static void chord_plays(seq_t *s, const step_t *st, int p, uint32_t len_q8, const seq_sink_t *o)
+{
+    const int t = s->brain_link - 1, vel = st->vel ? st->vel : 100;
+    const uint32_t tag = TAG_STEP | TAG_CHORD | (uint32_t)(p * 16);
+    uint8_t nt[SN];
+    int n = 0, pl;
+    if (t < 0 || t >= NTRK || is_drum(s, t) || trk_quiet(s, t) || s->t[t].fill_on)
+        return;
+    for (int i = 0; i < SN; i++)
+        if (st->note[i] && !skip_has(&s->t[AUX_BRAIN], p, st->note[i]))   /* (one just played live has sounded) */
+            nt[n++] = st->note[i];
+    if (!n)
+        return;
+    pl = s_player(s, t);
+    if (pl == PL_ARP) {
+        step_arp(s, t, nt, n, vel, len_q8);
+        return;
+    }
+    if (pl == PL_STRUM) {
+        step_strum(s, t, nt, n, vel, len_q8, tag, o);
+        return;
+    }
+    if ((s->harm_step = (uint8_t)harmonized(s, t))) {
+        s->harm_seen[0] = s->harm_seen[1] = s->harm_seen[2] = s->harm_seen[3] = 0;
+        for (int i = 0; i < n; i++)
+            s->harm_seen[nt[i] >> 5 & 3] |= 1u << (nt[i] & 31);
+    }
+    for (int i = 0; i < n; i++)
+        emit_note(s, t, nt[i], vel, 0, tag + (uint32_t)i, len_q8, o);
+    s->harm_step = 0;
+}
+
 /* the aux tracks' steps: brain chords, punch-in bits */
 static void fire_aux(seq_t *s, int t, const step_t *st, int p, uint32_t L, const seq_sink_t *o)
 {
     const tpat_t *tp = tpat(s, t);
     uint32_t len_q8 = st->len ? len_of(L, st->len) : L / 100u * (tp->nlen > 100 ? 100u : tp->nlen);
     int i;
-    (void)p;
     if (t == AUX_BRAIN) {             /* the step's notes are the chord; the lowest is its root */
-        if (brain_src(s) < 0)
+        if (brain_src(s) < 0) {
             brain_set_root_notes(s, st->note, SN);
+            chord_plays(s, st, p, len_q8, o);
+        }
         return;
     }
     for (i = 0; i < SN; i++) {
@@ -3224,6 +3260,7 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
 next:
     if (rnd)
         rand_end(s, t);              /* the generator moves on even through a rest or a mute */
+    s->rec_early = (uint16_t)((s->rec_early & ~(1u << t)) | (uint32_t)(tr->skip_pos == p) << t);
     skip_clear(tr);
     if (!tr->stall)
         tr->stall_kind = 0;
@@ -4120,6 +4157,7 @@ static void rec_hold(seq_t *s, int t, int note, int step)
         }
 }
 
+static void rec_step1(seq_t *s, int t, int note, int vel, int nudge);
 /* live recording: the key into the track's pattern at the quantised step */
 static void rec_key_on(seq_t *s, int t, int note, int vel)
 {
@@ -4133,10 +4171,13 @@ static void rec_key_on(seq_t *s, int t, int note, int vel)
     uint32_t L = tr->step_q8 ? tr->step_q8 : seq_step_q8(s, t);
     int p = tr->pos, i, q = tp->quant > 100 ? 100 : tp->quant;
     int32_t age = (int32_t)(tr->age > L ? L : tr->age) - (int32_t)s->ahead, ticks;
-    int early = 0, own = 0, own_p = -1;
+    int early = 0, own = 0, own_p = -1, chord;
     step_t *st;
-    if (!tr->started)
+    if (!tr->started) {               /* (a take just begun: the rest of the chord that began it, on step 1 too) */
+        if (!tr->to_next)
+            rec_step1(s, t, note, vel, 0);
         return;
+    }
     if (age < 0) {                    /* (the look-ahead: this step has not sounded yet; the key came in the one
                                        * before, which is what the player heard) */
         p = loop_before(tp, p);
@@ -4162,12 +4203,13 @@ static void rec_key_on(seq_t *s, int t, int note, int vel)
         if (at >= 0)
             own_p = (at + (p == tr->pos ? 0 : early ? 1 : own - 1)) % own;
     }
-    if (early && t < NTRK)            /* (the key sounds now: the step, still to come, leaves it out) */
+    chord = (s->rec_early >> t & 1u) && p == tr->pos;   /* (this chord's first notes came just ahead of the step: they stay) */
+    if (early && (t < NTRK || t == AUX_BRAIN))   /* (the key sounds now: the step, still to come, leaves it out) */
         skip_add(tr, p, note, is_drum(s, t));
     if (own_p >= 0)
         p = own_p;
     st = pat_stw(s->P, tp, p);
-    if (own_p < 0 && !(s->rec_written[t][p >> 5 & 1] >> (p & 31) & 1u) && (t == AUX_BRAIN || (s->rec_replace && t == s->rec_target))) {
+    if (own_p < 0 && !chord && !(s->rec_written[t][p >> 5 & 1] >> (p & 31) & 1u) && (t == AUX_BRAIN || (s->rec_replace && t == s->rec_target))) {
         for (i = 0; i < SN; i++)      /* a new chord on the conductor (or replace): the step's old notes go */
             st->note[i] = 0;
     }
@@ -4275,6 +4317,15 @@ static void rec_step1(seq_t *s, int t, int note, int vel, int nudge)   /* the no
     skip_add(&s->t[t], 0, note, is_drum(s, t));
 }
 
+/* a take's first note on step 1: on the conductor (a new chord), or to replace, the step's old notes go, once */
+static void rec_fresh1(seq_t *s, int t)
+{
+    step_t *st = pat_stw(s->P, tpat(s, t), 0);
+    if (!(s->rec_written[t][0] & 1u) && (t == AUX_BRAIN || (s->rec_replace && t == s->rec_target)))
+        for (int i = 0; i < SN; i++)
+            st->note[i] = 0;
+    s->rec_written[t][0] |= 1u;
+}
 static void rec_go(seq_t *s, int t, int note, int vel, const seq_sink_t *o)
 {
     int i;
@@ -4290,8 +4341,11 @@ static void rec_go(seq_t *s, int t, int note, int vel, const seq_sink_t *o)
     s->step_tick = 0;
     origins_zero(s);
     pll_start(s);
-    if (!trk_off(s, t))
+    if (!trk_off(s, t)) {
+        s->rec_written[t][0] &= ~1u;
+        rec_fresh1(s, t);
         rec_step1(s, t, note, vel, 0);
+    }
     if (!s->ext && s->clock == SEQ_CLK_SEND)
         midi(o, 0xFA, 0, 0);
 }
@@ -4308,11 +4362,7 @@ static void rec_count_in(seq_t *s, int t, int note, int vel)
     left = (s->six_to_next < SEQ_DUE ? 0u : s->six_to_next) + (bar_now(s) - s->countin_six) * six;
     if (left > L / 2u)
         return;
-    if (s->rec_replace && t == s->rec_target && !(s->rec_written[t][0] & 1u)) {   /* replace: step 1's old notes go */
-        for (int i = 0; i < SN; i++)
-            pat_stw(s->P, tp, 0)->note[i] = 0;
-    }
-    s->rec_written[t][0] |= 1u;
+    rec_fresh1(s, t);
     ticks = -(int32_t)(left * PPS / L);
     ticks = ticks * (int32_t)(100u - q) / 100;
     rec_step1(s, t, note, vel, ticks < -12 ? -12 : ticks);
@@ -4335,7 +4385,8 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, int raw, const se
         phys_set(pl->phys, &pl->nphys, note, 0);
         return;
     }
-    if (on && s->rec && s->playing && !s->count_in) {
+    if (raw) {                        /* (the conductor's chord: on its own steps alone, brain_key_in) */
+    } else if (on && s->rec && s->playing && !s->count_in) {
         if (s->rec_wait)
             rec_go(s, t, note, vel, o);
         else
@@ -4501,12 +4552,14 @@ static void brain_key_in(seq_t *s, int note, int on, const seq_sink_t *o)
     if (note < 1 || note > 127)
         return;
     phys_set(s->brain_phys, 0, note, on);
-    if (s->rec && s->playing && !s->count_in && !s->rec_wait) {   /* live record: the chords go on its steps */
-        if (on)
-            rec_key_on(s, AUX_BRAIN, note, 100);
-        else
-            rec_key_off(s, AUX_BRAIN, note);
-    }
+    if (!on)
+        rec_key_off(s, AUX_BRAIN, note);      /* (a no-op unless the key was recorded) */
+    else if (s->rec && s->playing && !s->count_in && s->rec_wait)    /* the key that starts the take */
+        rec_go(s, AUX_BRAIN, note, 100, o);
+    else if (s->rec && s->playing && s->count_in && !s->rec_wait)
+        rec_count_in(s, AUX_BRAIN, note, 100);
+    else if (s->rec && s->playing && !s->count_in)   /* live record: the chords go on its steps */
+        rec_key_on(s, AUX_BRAIN, note, 100);
     if (on) {
         uint8_t nt[SN];
         int n = held_notes(s->brain_phys, nt);

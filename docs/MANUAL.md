@@ -1627,7 +1627,9 @@ Turn **SELECT** to go from one page to the next, in this order.
 | | LFO | shape, rate, amount, target |
 | | Voices (LOOM-8 SD) | none |
 
-"Hear", on the conductor, makes another track play the chords you play on the conductor's keys, so you hear them. With it set, the scale plays once on that track when you stop turning KEY or SCALE. AUDITION in [the settings](#settings) says when.
+"Hear", on the conductor, chooses a track to play the conductor's chords, both the ones you play on its keys and the ones on its steps. They play as you wrote them, through the track's player. The track's own steps still follow the chords. Chords you record go on the conductor's steps only, and a muted track stays silent.
+
+With "hear" set, the scale also plays once on that track when you stop turning KEY or SCALE. AUDITION in [the settings](#settings) says when.
 
 ### Trick values
 

@@ -281,6 +281,7 @@ typedef struct {                      /* sequencer state: scalars first so every
     uint8_t rec_note[8], rec_dest[8], rec_step[8];
     uint32_t rec_age[8];
     uint32_t rec_written[NSEQT][2];
+    uint16_t rec_early;               /* bit t: the step track t is on was played early (live): the rest of its chord adds to it */
     volatile uint8_t wv_from[NSEQT], wv_pat[NSEQT], wv_rule[NSEQT];
     uint8_t wv_left[NSEQT], wv_rec_at[NSEQT];
     uint8_t pl_lock[NTRK][10];
