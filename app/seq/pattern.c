@@ -524,6 +524,20 @@ void cond_ab(int k, int *a, int *b)
 }
 
 /* ----------------------------------------------------------------- steps --- */
+int step_add_note(step_t *st, int note)
+{
+    int i;
+    for (i = 0; i < SN; i++)
+        if (st->note[i] == note)
+            return 0;
+    for (i = 0; i < SN; i++)
+        if (!st->note[i]) {
+            st->note[i] = (uint8_t)note;
+            return 1;
+        }
+    return -1;
+}
+
 void step_set_notes(step_t *st, const uint8_t *notes, int n, int vel)
 {
     int i;
@@ -544,32 +558,19 @@ void step_toggle_note(step_t *st, int note)
             st->note[SN - 1] = 0;
             return;
         }
-    for (i = 0; i < SN; i++)
-        if (!st->note[i]) {
-            st->note[i] = (uint8_t)note;
-            if (!st->vel)
-                st->vel = 100;
-            return;
-        }
+    if (step_add_note(st, note) > 0 && !st->vel)
+        st->vel = 100;
 }
 
 int step_empty(const step_t *st)
 {
-    int i;
-    for (i = 0; i < SN; i++)
-        if (st->note[i])
-            return 0;
-    return 1;
+    return !st->notes;
 }
 
-/* the kit's steps (seq.h): the interrupt reads note[0] and note[1] apart, so a change between them plays at
- * most one step half old */
+/* the kit's steps (seq.h) */
 void kit_set(step_t *st, uint32_t mask)
 {
-    mask &= KIT_ALL;
-    st->note[2] = st->note[3] = 0;
-    st->note[1] = (uint8_t)(mask >> 8);
-    st->note[0] = (uint8_t)(mask & 255u);
+    st->notes = mask & KIT_ALL;
 }
 void kit_toggle(step_t *st, int sound)
 {
@@ -619,16 +620,14 @@ static int notes_cross(const step_t *from, int fk, int tk, step_t *out)
 {
     static const uint8_t LADDER[NDRUM] = {0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24};
     if (fk == tk) {
-        for (int j = 0; j < SN; j++)
-            out->note[j] = from->note[j];
+        out->notes = from->notes;
         return 1;
     }
     if (fk == WK_FX || tk == WK_FX)
         return 0;
     if (fk == WK_KIT) {                          /* sounds to notes: the first four */
         int n = 0;
-        for (int j = 0; j < SN; j++)
-            out->note[j] = 0;
+        out->notes = 0;
         for (int k = 1; k <= NDRUM && n < SN; k++)
             if (kit_has(from, k))
                 out->note[n++] = (uint8_t)(48 + LADDER[k - 1]);

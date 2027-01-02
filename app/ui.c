@@ -1558,15 +1558,9 @@ static int step_add(int trk, int pt, int s, const step_t *a, const lane_t *L, in
         if (step_empty(b))
             *b = *a;
         else
-            for (int i = 0; i < SN && a->note[i]; i++) {
-                int j = 0;
-                while (j < SN && b->note[j] && b->note[j] != a->note[i])
-                    j++;
-                if (j == SN)
+            for (int i = 0; i < SN && a->note[i]; i++)
+                if (step_add_note(b, a->note[i]) < 0)
                     r = ADD_FULL;
-                else
-                    b->note[j] = a->note[i];
-            }
     } else if (step_empty(a)) {
         if (step_empty(b))
             *b = *a;                                 /* (its jump) */
@@ -2006,14 +2000,7 @@ static void step_rec_key(int v)
         if (!st->vel)
             st->vel = 100;
     } else {
-        int has = 0, k;
-        for (k = 0; k < SN; k++)
-            has |= st->note[k] == v;
-        for (k = 0; !has && k < SN; k++)
-            if (!st->note[k]) {
-                st->note[k] = (uint8_t)v;
-                break;
-            }
+        step_add_note(st, v);
         if (!st->vel)
             st->vel = 100;
     }
@@ -2089,18 +2076,11 @@ static void step_chord_key(int v)
     for (int i = 0; i < 16; i++)
         if (ui.chord_held >> i & 1u) {
             step_t *st = chord_step(trk, i);
-            int has = 0, k;
             if (!ui.chord_down)
-                memset(st->note, 0, sizeof st->note);
+                st->notes = 0;
             if (!st->vel)
                 st->vel = 100;
-            for (k = 0; k < SN; k++)
-                has |= st->note[k] == v;
-            for (k = 0; !has && k < SN; k++)
-                if (!st->note[k]) {
-                    st->note[k] = (uint8_t)v;
-                    break;
-                }
+            step_add_note(st, v);
         }
     ui.chord_down++;
     ui.held_used = 1;

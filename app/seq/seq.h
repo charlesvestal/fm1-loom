@@ -154,12 +154,10 @@ typedef struct {                      /* one track's runtime (interrupt only; sc
     uint8_t st_cyc, st_step, st_pool_lane, st_cover, st_last_note, st_last_vel;
     uint8_t bend_shape, bend_on, bend_last_set;
     volatile uint8_t bq_go, bq_f, bq_e;
-    uint8_t nlast, last_step, last_vel, last_glide;
     uint8_t ext_ticks;
     uint8_t fill_on, fill_i, fill_kind, nfill;
     uint8_t wv_on;
     /* arrays and nested structs last */
-    uint8_t last_note[SN];
     uint8_t skip_note[SN];
     uint8_t act[NSC];
     uint8_t fill_notes[16];
