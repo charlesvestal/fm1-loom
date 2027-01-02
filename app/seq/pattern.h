@@ -20,7 +20,8 @@ enum { AUX_BRAIN = NTRK, AUX_PUNCH, AUX_FX1, AUX_FX2, AUX_WEAVE, NALLTRK };   /*
 #define NBAR 4                        /* bars shown at once (a group of four: ui.bar / NBAR) */
 #define WV_NSTEP 64                   /* the WEAVE track's steps (wvpat_t): 4 bars */
 #define MOD_STEPS 256                 /* a MOD pattern's most steps (format 37; before: 64) */
-#define SN 4                          /* notes a step may hold */
+#define SN 4                          /* a step's note bytes */
+#define SNOTES 8                      /* notes a step may hold: up to SN are its bytes, more are packed in them (NOTES_WIDE) */
 #define NKITM 4                       /* kit tracks a scene keeps sound mutes for (the first four kits) */
 #define NSCENE 32                     /* two pages of the 16 white keys (OCT on Arrange and Song) */
 #define NSONG 64                      /* scene slots in the song */
@@ -80,7 +81,12 @@ extern const uint8_t SC_DEFAULT[NSC];      /* pulse 3 (= 4), hold 3, multiply 1,
 #define COND_END (COND_NFILL + 1)     /* past the last */
 
 typedef struct {
-    uint8_t note[SN];                 /* MIDI notes, 0 = none (a kit track: its sounds as bits, seq.h kit_*) */
+    union {
+        uint8_t note[SN];             /* MIDI notes, 0 = none; five to eight packed: read them with step_notes (a kit
+                                       * track: its sounds as bits, seq.h kit_*) */
+        uint32_t notes;               /* the four bytes as one (note[0] the lowest), written at once: the interrupt never
+                                       * plays half of a packed step */
+    };
     uint8_t vel;                      /* 1..127 */
     uint8_t len;                      /* 0 = the pattern's note length; 1..64 quarter steps; 65..112 = 17..64 whole
                                        * steps; 113..160 = 68..256 steps, a beat each (a note as long as the pattern:
@@ -91,6 +97,16 @@ typedef struct {
     uint8_t cond;                     /* see COND_* */
     uint8_t comp2, cval2;             /* a second component on the same step (SC_NONE = none) */
 } step_t;                             /* 12 bytes */
+/* a step's notes in its four bytes. One to four are the notes, in the order they came: every step saved before is one.
+ * Five to eight have bit 31 set, which no note sets, the lowest of them in bits 24-30, and in bits 0-23 a bit for each
+ * semitone above it that has one (bit 0: +1). So they read from the lowest up, and span two octaves at most. C4 E4 G4 B4
+ * D5: 48 24 00 BC. A firmware before this plays those bytes as other notes */
+#define NOTES_WIDE 0x80000000u
+#define NOTES_SPAN 24
+int step_notes(const step_t *st, uint8_t *nt);          /* into nt[SNOTES]: its notes, how many */
+int step_put(step_t *st, const uint8_t *nt, int n);     /* its notes are these n now: 1; 0: they don't fit, it keeps its own */
+int step_add_note(step_t *st, int note, int most);      /* 1 added, 0 there already, -1 no room (most: step_most) */
+static inline int step_most(int trk) { return trk == AUX_PUNCH ? SN : SNOTES; }   /* (a THROW step: four effects) */
 /* a kit track's step: any of its NDRUM sounds (1..11), a bit each (bit k: sound k + 1) in note[0] (sounds 1-8) and
  * note[1] (9-11); note[2] and note[3] stay 0, so step_empty holds */
 #define KIT_ALL ((1u << NDRUM) - 1u)
@@ -105,7 +121,7 @@ static inline int step_len_code(int q)   /* quarter steps (1..NSTEP * 4) to a le
     int st = (q + 3) / 4;
     return q <= 64 ? (q < 1 ? 1 : q) : st <= 64 ? st + 48 : (st - 64 + 3) / 4 + 112 > LEN_MAX ? LEN_MAX : (st - 64 + 3) / 4 + 112;
 }
-static inline uint32_t kit_mask(const step_t *st) { return ((uint32_t)st->note[0] | (uint32_t)st->note[1] << 8) & KIT_ALL; }
+static inline uint32_t kit_mask(const step_t *st) { return st->notes & KIT_ALL; }
 static inline int kit_has(const step_t *st, int sound) { return sound >= 1 && sound <= NDRUM && (kit_mask(st) >> (sound - 1) & 1u); }
 void kit_set(step_t *st, uint32_t mask);
 void kit_toggle(step_t *st, int sound);           /* on or off; a fresh step's velocity 100 */

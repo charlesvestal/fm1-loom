@@ -145,10 +145,12 @@ static int render_midi(int t, int k)
         if ((step_empty(st0) && !kit && !ev) || on < at || on >= to)
             continue;
         len = st0->len ? (uint32_t)step_len_q(st0->len) * step / 4u : step * (p->nlen > 100 ? 100u : p->nlen) / 100u;
-        for (int i = 0; i < (kit ? NDRUM : SN); i++) {
+        uint8_t nt[SNOTES] = {0};
+        const int all = kit ? NDRUM : ev ? 1 : step_notes(st0, nt);
+        for (int i = 0; i < all; i++) {
             const int own = kit ? drum_len_plays(drum_len(pats.lane, t, pat, i), p) : 0, q = own ? (int)(j % (uint32_t)own) : q0;
             const step_t *st = own ? pat_st(&pats, p, q) : st0;   /* (a drum with a length of its own: its step) */
-            int note = kit ? (kit_has(st, i + 1) && !(km >> i & 1u) ? kit_note0(proj.trk[t].par) + i : 0) : st->note[i], v = st->vel ? st->vel : 100;
+            int note = kit ? (kit_has(st, i + 1) && !(km >> i & 1u) ? kit_note0(proj.trk[t].par) + i : 0) : nt[i], v = st->vel ? st->vel : 100;
             if (kit && !note && !(km >> i & 1u) && (v = rm_eu(t, pat, i, j, q0, f, e - f)) > 0)
                 note = kit_note0(proj.trk[t].par) + i;                /* (Euclid's sound, its velocity) */
             else if (!kit && ev && !i) {

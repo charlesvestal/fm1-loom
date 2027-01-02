@@ -524,52 +524,90 @@ void cond_ab(int k, int *a, int *b)
 }
 
 /* ----------------------------------------------------------------- steps --- */
+int step_notes(const step_t *st, uint8_t *nt)
+{
+    uint32_t w = st->notes;
+    int n = 0;
+    if (w & NOTES_WIDE) {
+        uint8_t v = nt[n++] = w >> 24 & 127u;
+        for (w &= 0xFFFFFFu; w && v < 127 && n < SNOTES; w >>= 1) {   /* (any four bytes are safe to read) */
+            v++;
+            if (w & 1u)
+                nt[n++] = v;
+        }
+        return n;
+    }
+    for (; w; w >>= 8)
+        if (w & 255u)
+            nt[n++] = (uint8_t)w;
+    return n;
+}
+int step_put(step_t *st, const uint8_t *nt, int n)
+{
+    uint32_t w = 0;
+    int lo = 127;
+    for (int i = n; i-- > 0; ) {
+        w = w << 8 | nt[i];
+        lo = nt[i] < lo ? nt[i] : lo;
+    }
+    if (n > SN) {
+        w = NOTES_WIDE | (uint32_t)lo << 24;
+        while (n-- > 0) {
+            if (nt[n] - lo > NOTES_SPAN)
+                return 0;
+            w |= 1u << (nt[n] - lo) >> 1;
+        }
+    }
+    st->notes = w;
+    return 1;
+}
+int step_add_note(step_t *st, int note, int most)
+{
+    uint8_t nt[SNOTES + 1];
+    const int n = step_notes(st, nt);
+    for (int i = 0; i < n; i++)
+        if (nt[i] == note)
+            return 0;
+    nt[n] = (uint8_t)note;
+    return n < most && step_put(st, nt, n + 1) ? 1 : -1;
+}
+
 void step_set_notes(step_t *st, const uint8_t *notes, int n, int vel)
 {
-    int i;
-    for (i = 0; i < SN; i++)
-        st->note[i] = i < n ? notes[i] : 0;
+    st->notes = 0;
+    for (int i = 0; i < n; i++)                   /* (one that doesn't fit with those before it is left out) */
+        if (notes[i])
+            step_add_note(st, notes[i], SNOTES);
     st->vel = (uint8_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel);
 }
 
 void step_toggle_note(step_t *st, int note)
 {
-    int i;
+    uint8_t nt[SNOTES];
+    int n, i, k = 0;
     if (note <= 0 || note > 127)
         return;
-    for (i = 0; i < SN; i++)
-        if (st->note[i] == note) {    /* there: remove it, close the gap */
-            for (; i < SN - 1; i++)
-                st->note[i] = st->note[i + 1];
-            st->note[SN - 1] = 0;
-            return;
-        }
-    for (i = 0; i < SN; i++)
-        if (!st->note[i]) {
-            st->note[i] = (uint8_t)note;
-            if (!st->vel)
-                st->vel = 100;
-            return;
-        }
+    if (step_add_note(st, note, SNOTES)) {
+        if (!st->vel)
+            st->vel = 100;
+        return;
+    }
+    n = step_notes(st, nt);           /* there: remove it, close the gap */
+    for (i = 0; i < n; i++)
+        if (nt[i] != note)
+            nt[k++] = nt[i];
+    step_put(st, nt, k);
 }
 
 int step_empty(const step_t *st)
 {
-    int i;
-    for (i = 0; i < SN; i++)
-        if (st->note[i])
-            return 0;
-    return 1;
+    return !st->notes;
 }
 
-/* the kit's steps (seq.h): the interrupt reads note[0] and note[1] apart, so a change between them plays at
- * most one step half old */
+/* the kit's steps (seq.h) */
 void kit_set(step_t *st, uint32_t mask)
 {
-    mask &= KIT_ALL;
-    st->note[2] = st->note[3] = 0;
-    st->note[1] = (uint8_t)(mask >> 8);
-    st->note[0] = (uint8_t)(mask & 255u);
+    st->notes = mask & KIT_ALL;
 }
 void kit_toggle(step_t *st, int sound)
 {
@@ -619,26 +657,24 @@ static int notes_cross(const step_t *from, int fk, int tk, step_t *out)
 {
     static const uint8_t LADDER[NDRUM] = {0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24};
     if (fk == tk) {
-        for (int j = 0; j < SN; j++)
-            out->note[j] = from->note[j];
+        out->notes = from->notes;
         return 1;
     }
     if (fk == WK_FX || tk == WK_FX)
         return 0;
     if (fk == WK_KIT) {                          /* sounds to notes: the first four */
         int n = 0;
-        for (int j = 0; j < SN; j++)
-            out->note[j] = 0;
+        out->notes = 0;
         for (int k = 1; k <= NDRUM && n < SN; k++)
             if (kit_has(from, k))
                 out->note[n++] = (uint8_t)(48 + LADDER[k - 1]);
         return n > 0;
     }
     {                                            /* notes to sounds */
+        uint8_t nt[SNOTES];
         uint32_t m = 0;
-        for (int j = 0; j < SN; j++)
-            if (from->note[j])
-                m |= 1u << (from->note[j] % NDRUM);
+        for (int j = step_notes(from, nt); j-- > 0; )
+            m |= 1u << (nt[j] % NDRUM);
         kit_set(out, m);
         return m != 0;
     }

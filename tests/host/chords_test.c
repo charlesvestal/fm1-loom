@@ -7,7 +7,8 @@
 static int fails;
 static const char *const NOTE_NAME[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
 static const char *const SUF[CQ_N - 1] = {"", "m", "7", "maj7", "m7", "dim", "aug", "sus2", "sus4", "dim7",
-                                          "m7b5", "6", "m6", "add9", "madd9", "7sus4", "mMaj7", "5", "9", "m9"};
+                                          "m7b5", "6", "m6", "add9", "madd9", "7sus4", "mMaj7", "5", "9", "m9",
+                                          "maj9", "m11"};
 static const uint8_t FIXED_Q[CH_COND - CH_FIXED] = {
     CQ_MAJ, CQ_MIN, CQ_5, CQ_6, CQ_M6, CQ_7, CQ_MAJ7, CQ_M7, CQ_DIM, CQ_AUG, CQ_9, CQ_M9, CQ_ADD9};
 
@@ -71,7 +72,7 @@ int main(void)
     CHECK(!strcmp(CHORD_N[0], "held") && !strcmp(CHORD_N[6], "maj") && !strcmp(CHORD_N[8], "5"));
     CHECK(!strcmp(CHORD_N[18], "add9") && !strcmp(CHORD_N[19], "cond"));
     CHECK(CH_STEPS[3][2] == 1 && CH_STEPS[4][2] == 3);
-    CHECK(CQ_MAJ == 1 && CQ_MIN == 2 && CQ_5 == 18 && CQ_9 == 19 && CQ_M9 == 20);
+    CHECK(CQ_MAJ == 1 && CQ_MIN == 2 && CQ_5 == 18 && CQ_9 == 19 && CQ_M9 == 20 && CQ_MAJ9 == 21 && CQ_M11 == 22);
     CHECK(CH_SEMI[12][4] == 14 && CH_MASK[CQ_ADD9 - 1] == (1u | 1u << 2 | 1u << 4 | 1u << 7));
     CHECK(!chord_full(CQ_5) && chord_full(CQ_9) && chord_full(CQ_M9) && chord_full(CQ_DIM7));
 
@@ -157,6 +158,27 @@ int main(void)
         full_name(nine_last, 9, nm); CHECK(!strcmp(nm, "C7"));
         full_name(eight, 8, nm); CHECK(!strcmp(nm, "C"));
         full_name(ten_fs, 10, nm); CHECK(nm[0] == 0);
+    }
+
+    {                                                /* five-note shapes at every root; no other shape taken for one */
+        static const uint8_t MAJ9[5] = {60, 64, 67, 71, 74}, M11[5] = {60, 63, 67, 70, 77};
+        int q, o;
+        for (r = 0; r < 12; r++) {
+            for (i = 0; i < 5; i++)
+                nts[i] = (uint8_t)(MAJ9[i] + r);
+            CHECK(chord_find(nts, 5, &root) == CQ_MAJ9 && root == r);
+            for (i = 0; i < 5; i++)
+                nts[i] = (uint8_t)(M11[i] + r);
+            CHECK(chord_find(nts, 5, &root) == CQ_M11 && root == r);
+        }
+        full_name(MAJ9, 5, nm); CHECK(!strcmp(nm, "Cmaj9"));
+        full_name(M11, 5, nm); CHECK(!strcmp(nm, "Cm11"));
+        for (q = CQ_MAJ9; q < CQ_N; q++)
+            for (o = 1; o < CQ_N; o++)
+                for (r = 0; r < 12; r++) {
+                    unsigned m = CH_MASK[o - 1];
+                    CHECK(o == q || ((m << r | m >> (12 - r)) & 0xFFFu) != CH_MASK[q - 1]);
+                }
     }
 
     if (fails) {

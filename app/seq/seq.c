@@ -1183,11 +1183,17 @@ static int step_note(seq_t *s, int t, int note, int tv)
         note -= 12;
     return clamp_note(note);
 }
+/* a random slot's note, which sets the register (C4 for an implicit one) */
+static int slot_note(const step_t *st)
+{
+    uint8_t nt[SNOTES];
+    return step_notes(st, nt) ? nt[0] : 60;
+}
 static void rand_notes(seq_t *s, int t, const step_t *st, int p, int ratchet, int vel, uint32_t len_q8, int glide,
                        int tv, const seq_sink_t *o)
 {
     seq_trk_t *tr = &s->t[t];
-    int src = st->note[0] ? st->note[0] : 60, pc = -1, lo, oct, note;
+    int src = slot_note(st), pc = -1, lo, oct, note;
     uint32_t tag;
     if (tr->st_cover) {                       /* a pulse's covered step: the note that fired stays */
         if (!tr->st_last_note)
@@ -1241,12 +1247,10 @@ static void rand_notes(seq_t *s, int t, const step_t *st, int p, int ratchet, in
     }
     tag = TAG_STEP | (uint32_t)(p * 16 + ratchet * 1024);
     emit_note(s, t, note, vel, glide, tag, len_q8, o);
-    tr->last_note[0] = (uint8_t)note;
-    tr->last_step = (uint8_t)p;
-    tr->last_vel = (uint8_t)vel;
-    tr->last_glide = (uint8_t)(glide > 255 ? 255 : glide);
-    if (!ratchet && t == brain_src(s))
-        brain_set_near_notes(s, tr->last_note, 1);   /* a random FOLLOW source still sets the chords */
+    if (!ratchet && t == brain_src(s)) {
+        const uint8_t nt = (uint8_t)note;
+        brain_set_near_notes(s, &nt, 1);      /* a random FOLLOW source still sets the chords */
+    }
 }
 
 /* a drum hit semi semitones from its key's pitch (a step's note), through the drum punch-in FX (pitch, short, long); len_q8 > 0 schedules its drum_off (the gated and
@@ -1298,7 +1302,7 @@ static int echo_vel(const seq_t *s, int t, int vel)
  * step skips it once */
 static void skip_clear(seq_trk_t *tr)
 {
-    for (int i = 0; i < SN; i++)
+    for (int i = 0; i < SNOTES; i++)
         tr->skip_note[i] = 0;
     tr->skip_kit = 0;
     tr->skip_pos = 0xFFFF;
@@ -1307,7 +1311,7 @@ static int skip_has(const seq_trk_t *tr, int p, int note)
 {
     if (tr->skip_pos != p)
         return 0;
-    for (int i = 0; i < SN; i++)
+    for (int i = 0; i < SNOTES; i++)
         if (tr->skip_note[i] == note)
             return 1;
     return 0;
@@ -1321,7 +1325,7 @@ static void skip_add(seq_trk_t *tr, int pos, int note, int kit)
         tr->skip_kit |= (uint16_t)(1u << (note - 1));
         return;
     }
-    for (int i = 0; i < SN; i++)
+    for (int i = 0; i < SNOTES; i++)
         if (!tr->skip_note[i] || tr->skip_note[i] == note) {
             tr->skip_note[i] = (uint8_t)note;
             return;
@@ -1454,6 +1458,26 @@ static const step_t *eu_at(seq_t *s, int t, const tpat_t *tp, int p, const step_
     tr->eu_st.vel = (uint8_t)(eu_v(l, EU_AT(0) + EU_VEL) ? eu_v(l, EU_AT(0) + EU_VEL) : 100);
     return &tr->eu_st;
 }
+/* a step's n notes together (NO_NOTE: one that has sounded already), the first's tag and on. More than a track's voices:
+ * from the second up and the lowest last, so an inner note makes room, not the bass or the top */
+#define NO_NOTE 0xFFu
+static void notes_out(seq_t *s, int t, const uint8_t *nt, int n, int vel, int glide, uint32_t tag, uint32_t len_q8,
+                      const seq_sink_t *o)
+{
+    if ((s->harm_step = (uint8_t)harmonized(s, t))) {
+        s->harm_seen[0] = s->harm_seen[1] = s->harm_seen[2] = s->harm_seen[3] = 0;
+        for (int i = 0; i < n; i++)
+            if (nt[i] != NO_NOTE)
+                s->harm_seen[nt[i] >> 5 & 3] |= 1u << (nt[i] & 31);
+    }
+    for (int i = 0, k = n > NVOICE_TRK; i < n; i++, k++) {
+        if (k == n)
+            k = 0;
+        if (nt[k] != NO_NOTE)
+            emit_note(s, t, nt[k], vel, glide, tag + (uint32_t)k, len_q8, o);
+    }
+    s->harm_step = 0;
+}
 static void fire_notes(seq_t *s, int t, const step_t *st, int p, uint32_t L, int ratchet, const seq_sink_t *o)
 {
     seq_trk_t *tr = &s->t[t];
@@ -1497,43 +1521,27 @@ static void fire_notes(seq_t *s, int t, const step_t *st, int p, uint32_t L, int
             glide = (int)((L >> 8) * (uint32_t)(pv * 10 + 10) / 4410u);   /* ms: samples * pct / 100 / 44.1 */
     }
     if (rand_track(s, t)) {          /* the random player generates the step's note */
-        if (!skip_has(tr, p, st->note[0] ? st->note[0] : 60))   /* (a slot just recorded live: played already) */
+        if (!skip_has(tr, p, slot_note(st)))   /* (a slot just recorded live: played already) */
             rand_notes(s, t, st, p, ratchet, vel, len_q8, glide, tv, o);
         return;
     }
-    uint8_t nt[SN];
-    if ((s->harm_step = (uint8_t)harmonized(s, t)))
-        s->harm_seen[0] = s->harm_seen[1] = s->harm_seen[2] = s->harm_seen[3] = 0;
-    for (i = 0; i < SN; i++) {
-        nt[i] = 0;
-        if (!st->note[i] || skip_has(tr, p, st->note[i]))
-            continue;
-        nt[i] = (uint8_t)(1 + step_note(s, t, st->note[i], tv));
-        s->harm_seen[(nt[i] - 1) >> 5 & 3] |= 1u << ((nt[i] - 1) & 31);
-    }
-    for (i = 0; i < SN; i++) {
-        int note = nt[i] - 1;
-        uint32_t tag;
-        if (note < 0)
-            continue;
-        tag = TAG_STEP | (uint32_t)(p * 16 + i + ratchet * 1024);
-        pl = s_player(s, t);
-        if (pl != PL_ARP && pl != PL_STRUM)   /* (the arp and the strum play the step's notes: below) */
-            emit_note(s, t, note, vel, glide, tag, len_q8, o);
-        tr->last_note[n++] = (uint8_t)note;
-    }
-    s->harm_step = 0;
+    uint8_t nt[SNOTES];
+    const int all = step_notes(st, nt);
+    for (i = 0; i < all; i++)
+        nt[i] = skip_has(tr, p, nt[i]) ? NO_NOTE : (uint8_t)step_note(s, t, nt[i], tv);
+    pl = s_player(s, t);
+    if (pl != PL_ARP && pl != PL_STRUM)   /* (the arp and the strum play the step's notes: below) */
+        notes_out(s, t, nt, all, vel, glide, TAG_STEP | (uint32_t)(p * 16 + ratchet * 1024), len_q8, o);
+    for (i = 0; i < all; i++)
+        if (nt[i] != NO_NOTE)
+            nt[n++] = nt[i];
     if (n && !ratchet && t == brain_src(s))   /* the FOLLOW track: its notes set the chord */
-        brain_set_near_notes(s, tr->last_note, n);
+        brain_set_near_notes(s, nt, n);
     pl = s_player(s, t);
     if (n && pl == PL_ARP)
-        step_arp(s, t, tr->last_note, n, vel, len_q8);
+        step_arp(s, t, nt, n, vel, len_q8);
     else if (n && pl == PL_STRUM)
-        step_strum(s, t, tr->last_note, n, vel, len_q8, TAG_STEP | (uint32_t)(p * 16 + ratchet * 1024), o);
-    tr->nlast = (uint8_t)n;
-    tr->last_step = (uint8_t)p;
-    tr->last_vel = (uint8_t)vel;
-    tr->last_glide = (uint8_t)(glide > 255 ? 255 : glide);
+        step_strum(s, t, nt, n, vel, len_q8, TAG_STEP | (uint32_t)(p * 16 + ratchet * 1024), o);
 }
 
 /* a muted track's step: what it would have hit, to the sink's ghost (the master's pump), nothing sounding */
@@ -1556,13 +1564,13 @@ static void chord_plays(seq_t *s, const step_t *st, int p, uint32_t len_q8, cons
 {
     const int t = s->brain_link - 1, vel = st->vel ? st->vel : 100;
     const uint32_t tag = TAG_STEP | TAG_CHORD | (uint32_t)(p * 16);
-    uint8_t nt[SN];
+    uint8_t nt[SNOTES];
     int n = 0, pl;
     if (t < 0 || t >= NTRK || is_drum(s, t) || trk_quiet(s, t) || s->t[t].fill_on)
         return;
-    for (int i = 0; i < SN; i++)
-        if (st->note[i] && !skip_has(&s->t[AUX_BRAIN], p, st->note[i]))   /* (one just played live has sounded) */
-            nt[n++] = st->note[i];
+    for (int i = 0, all = step_notes(st, nt); i < all; i++)
+        if (!skip_has(&s->t[AUX_BRAIN], p, nt[i]))   /* (one just played live has sounded) */
+            nt[n++] = nt[i];
     if (!n)
         return;
     pl = s_player(s, t);
@@ -1574,14 +1582,7 @@ static void chord_plays(seq_t *s, const step_t *st, int p, uint32_t len_q8, cons
         step_strum(s, t, nt, n, vel, len_q8, tag, o);
         return;
     }
-    if ((s->harm_step = (uint8_t)harmonized(s, t))) {
-        s->harm_seen[0] = s->harm_seen[1] = s->harm_seen[2] = s->harm_seen[3] = 0;
-        for (int i = 0; i < n; i++)
-            s->harm_seen[nt[i] >> 5 & 3] |= 1u << (nt[i] & 31);
-    }
-    for (int i = 0; i < n; i++)
-        emit_note(s, t, nt[i], vel, 0, tag + (uint32_t)i, len_q8, o);
-    s->harm_step = 0;
+    notes_out(s, t, nt, n, vel, 0, tag, len_q8, o);
 }
 
 /* the aux tracks' steps: brain chords, punch-in bits */
@@ -1589,18 +1590,17 @@ static void fire_aux(seq_t *s, int t, const step_t *st, int p, uint32_t L, const
 {
     const tpat_t *tp = tpat(s, t);
     uint32_t len_q8 = st->len ? len_of(L, st->len) : L / 100u * (tp->nlen > 100 ? 100u : tp->nlen);
-    int i;
+    uint8_t nt[SNOTES];
+    const int n = step_notes(st, nt);
     if (t == AUX_BRAIN) {             /* the step's notes are the chord; the lowest is its root */
         if (brain_src(s) < 0) {
-            brain_set_root_notes(s, st->note, SN);
+            brain_set_root_notes(s, nt, n);
             chord_plays(s, st, p, len_q8, o);
         }
         return;
     }
-    for (i = 0; i < SN; i++) {
-        int v = (int)st->note[i] - 1;
-        if (v < 0)
-            continue;
+    for (int i = 0; i < n; i++) {
+        int v = (int)nt[i] - 1;
         if (t == AUX_PUNCH && PX_VALID(v)) {
             s->punch_seq |= 1u << v;
             add_off(s, t, (uint32_t)v, OFF_PUNCH, 0, len_q8, o);
@@ -2902,7 +2902,6 @@ static void kit_emit(seq_t *s, int t, const step_t *st, int p, uint32_t L, uint3
         own = tl[i] >= 0 ? s->P->lane[tl[i]].val[LV(p)] : LOCK_NONE;   /* its own pitch, else the step's */
         emit_drum(s, t, i, v, own != LOCK_NONE ? own - TUNE_0 : semi, TAG_STEP | (uint32_t)(r->i * 1024), len_q8, o);
     }
-    tr->last_vel = (uint8_t)g;
 }
 static void kit_sub_next(seq_t *s, int t)   /* the track's next ratchet: the soonest of its sounds' */
 {
@@ -3151,10 +3150,8 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
     }
     if (s->rec && s->playing && !s->count_in && s->rec_replace && t == s->rec_target &&
         !(s->rec_written[t][p >> 5 & 1] >> (p & 31) & 1u) && pat_has(&s->P->pat[t][s->ppat[t] % NPATT], p)) {
-        step_t *cl = pat_stw(s->P, &s->P->pat[t][s->ppat[t] % NPATT], p);   /* replace: what the playhead passes goes, but
-                                                      * not what was just played (no page: nothing there to clear) */
-        for (int j = 0; j < SN; j++)
-            cl->note[j] = 0;
+        pat_stw(s->P, &s->P->pat[t][s->ppat[t] % NPATT], p)->notes = 0;   /* replace: what the playhead passes goes, but not
+                                                      * what was just played (no page: nothing there to clear) */
     }
     s->rec_written[t][p >> 5 & 1] &= ~(1u << (p & 31));
     if (cover && !drum) {             /* the step's own notes give way: a pulse plays the trick's step again, a hold
@@ -3208,8 +3205,10 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
         happens = cond_plays(s, t, st->cond);
     plays = happens && !trk_quiet(s, t) && !tr->fill_on &&
             (rnd ? step_slot_on(s->P, tp, cover ? lp : p) : !step_empty(st));
-    if (happens && !plays && !drum && t == brain_src(s))
-        brain_set_near_notes(s, st->note, SN);   /* (a FOLLOW track muted still sets the chords) */
+    if (happens && !plays && !drum && t == brain_src(s)) {   /* (a FOLLOW track muted still sets the chords) */
+        uint8_t nt[SNOTES];
+        brain_set_near_notes(s, nt, step_notes(st, nt));
+    }
     if (happens && !rep && tr->act[SC_JUMP])
         jump_set(s, t, tr->act[SC_JUMP] - 1, p);
     kind = tr->act[SC_PULSE] ? SC_PULSE : tr->act[SC_HOLD] ? SC_HOLD : 0;
@@ -3332,13 +3331,13 @@ static void fill_collect(seq_t *s, int t)
 {
     seq_trk_t *tr = &s->t[t];
     const tpat_t *tp = tpat(s, t);
+    uint8_t nt[SNOTES];
     int len = pat_len(tp), p, i, j, k;
     tr->nfill = 0;
-    for (p = 0; p < len; p++)
-        for (i = 0; i < SN; i++) {
-            int n = pat_st(s->P, tp, p)->note[i];
-            if (!n)
-                continue;
+    for (p = 0; p < len; p++) {
+        const int all = step_notes(pat_st(s->P, tp, p), nt);
+        for (i = 0; i < all; i++) {
+            const int n = nt[i];
             for (j = 0; j < tr->nfill && tr->fill_notes[j] < n; j++)
                 ;
             if (j < tr->nfill && tr->fill_notes[j] == n)
@@ -3350,6 +3349,7 @@ static void fill_collect(seq_t *s, int t)
             tr->fill_notes[j] = (uint8_t)n;
             tr->nfill++;
         }
+    }
 }
 
 /* a slice track's fill sounds: its pattern's own slices in the kit's places, fill_notes[0] the kick (the note on
@@ -3360,22 +3360,19 @@ static void fill_slices(seq_t *s, int t)
 {
     seq_trk_t *tr = &s->t[t];
     const tpat_t *tp = tpat(s, t);
-    uint8_t got[3] = {0, 0, 0};
-    int len = pat_len(tp), p, i, n;
+    uint8_t got[3] = {0, 0, 0}, nt[SNOTES];
+    int len = pat_len(tp), p, n;
     fill_collect(s, t);
     if (!tr->nfill)
         return;
     for (p = 0; p < len; p++) {
-        int six = step_six(tp, p), k, lo = 0;
+        int six = step_six(tp, p), k;
         if (six < 0 || (six & 1))
             continue;
         k = (six & 7) == 0 ? 0 : (six & 7) == 4 ? 1 : 2;
         if (got[k])
             continue;
-        for (i = 0; i < SN; i++)
-            if ((n = pat_st(s->P, tp, p)->note[i]) && (!lo || n < lo))
-                lo = n;
-        got[k] = (uint8_t)lo;
+        got[k] = (uint8_t)low_note(nt, step_notes(pat_st(s->P, tp, p), nt));
     }
     n = tr->nfill;
     tr->fill_notes[0] = got[0] ? got[0] : tr->fill_notes[0];
@@ -3963,7 +3960,7 @@ static void step_arp(seq_t *s, int t, const uint8_t *nt, int n, int vel, uint32_
 {
     player_t *pl = &s->player[t];
     int i;
-    for (i = 0; i < n && i < SN; i++)
+    for (i = 0; i < n && i < SNOTES; i++)
         pl->sq[i] = nt[i];
     pl->nsq = (uint8_t)i;
     pl->sq_to_off = len_q8 < SEQ_DUE ? SEQ_DUE : len_q8;
@@ -4157,6 +4154,23 @@ static void rec_hold(seq_t *s, int t, int note, int step)
         }
 }
 
+/* a note (a kit's sound) onto step p of track t's pattern, an empty one's velocity and timing with it: 1; 0: it was there,
+ * or the step has no room for it and keeps what it has */
+static int rec_put(seq_t *s, int t, int p, int note, int vel, int nudge)
+{
+    step_t *st = pat_stw(s->P, tpat(s, t), p);
+    if (step_empty(st)) {
+        st->vel = (uint8_t)vel;
+        st->len = 0;
+        st->nudge = (int8_t)nudge;
+    }
+    if (!is_drum(s, t))
+        return step_add_note(st, note, step_most(t)) > 0;
+    if (!kit_add(st, note))
+        return 0;
+    kit_rec_fresh(s, t, p, note);
+    return 1;
+}
 static void rec_step1(seq_t *s, int t, int note, int vel, int nudge);
 /* live recording: the key into the track's pattern at the quantised step */
 static void rec_key_on(seq_t *s, int t, int note, int vel)
@@ -4169,10 +4183,9 @@ static void rec_key_on(seq_t *s, int t, int note, int vel)
         s->ext_noted = 1;              /* (the take has a note: from here a pattern may grow, extend and auto) */
     seq_trk_t *tr = &s->t[t];
     uint32_t L = tr->step_q8 ? tr->step_q8 : seq_step_q8(s, t);
-    int p = tr->pos, i, q = tp->quant > 100 ? 100 : tp->quant;
+    int p = tr->pos, q = tp->quant > 100 ? 100 : tp->quant;
     int32_t age = (int32_t)(tr->age > L ? L : tr->age) - (int32_t)s->ahead, ticks;
     int early = 0, own = 0, own_p = -1, chord;
-    step_t *st;
     if (!tr->started) {               /* (a take just begun: the rest of the chord that began it, on step 1 too) */
         if (!tr->to_next)
             rec_step1(s, t, note, vel, 0);
@@ -4208,41 +4221,16 @@ static void rec_key_on(seq_t *s, int t, int note, int vel)
         skip_add(tr, p, note, is_drum(s, t));
     if (own_p >= 0)
         p = own_p;
-    st = pat_stw(s->P, tp, p);
-    if (own_p < 0 && !chord && !(s->rec_written[t][p >> 5 & 1] >> (p & 31) & 1u) && (t == AUX_BRAIN || (s->rec_replace && t == s->rec_target))) {
-        for (i = 0; i < SN; i++)      /* a new chord on the conductor (or replace): the step's old notes go */
-            st->note[i] = 0;
-    }
+    if (own_p < 0 && !chord && !(s->rec_written[t][p >> 5 & 1] >> (p & 31) & 1u) && (t == AUX_BRAIN || (s->rec_replace && t == s->rec_target)))
+        pat_stw(s->P, tp, p)->notes = 0;   /* a new chord on the conductor (or replace): the step's old notes go */
     s->rec_written[t][p >> 5 & 1] |= 1u << (p & 31);
-    if (is_drum(s, t)) {
-        if (step_empty(st)) {
-            st->vel = (uint8_t)vel;
-            st->len = 0;
-            st->nudge = (int8_t)ticks;
-        }
-        if (kit_add(st, note))
-            kit_rec_fresh(s, t, p, note);
-    } else if (step_empty(st)) {
-        st->note[0] = (uint8_t)note;
-        st->vel = (uint8_t)vel;
-        st->len = 0;
-        st->nudge = (int8_t)ticks;
-    } else {
-        for (i = 0; i < SN; i++)
-            if (st->note[i] == note)
-                break;
-        if (i == SN)
-            for (i = 0; i < SN; i++)
-                if (!st->note[i]) {
-                    st->note[i] = (uint8_t)note;
-                    break;
-                }
-    }
+    rec_put(s, t, p, note, vel, ticks);
     rec_hold(s, t, note, p);
 }
 
 static void rec_key_off(seq_t *s, int t, int note)
 {
+    uint8_t nt[SNOTES];
     int i, j;
     for (i = 0; i < 8; i++) {
         if (s->rec_note[i] != note || s->rec_dest[i] / NPATT != t)
@@ -4261,8 +4249,8 @@ static void rec_key_off(seq_t *s, int t, int note)
                 if (kit_has(st, note))
                     st->len = (uint8_t)len;
             } else
-                for (j = 0; j < SN; j++)
-                    if (st->note[j] == note)
+                for (j = step_notes(st, nt); j-- > 0; )
+                    if (nt[j] == note)
                         st->len = (uint8_t)len;
         }
         return;
@@ -4284,35 +4272,9 @@ static void tracks_go(seq_t *s)
  * fires right after and skips this note: the key itself is its sound) */
 static void rec_step1(seq_t *s, int t, int note, int vel, int nudge)   /* the note onto step 1, sounding once */
 {
-    tpat_t *tp = tpat(s, t);
     if (t == s->rec_target)
         s->ext_noted = 1;              /* (the take has a note: rec_key_on) */
-    step_t *st = pat_stw(s->P, tp, 0);
-    int i;
-    if (is_drum(s, t)) {
-        if (step_empty(st)) {
-            st->vel = (uint8_t)vel;
-            st->len = 0;
-            st->nudge = (int8_t)nudge;
-        }
-        if (kit_add(st, note))
-            kit_rec_fresh(s, t, 0, note);
-    } else if (step_empty(st)) {
-        st->note[0] = (uint8_t)note;
-        st->vel = (uint8_t)vel;
-        st->len = 0;
-        st->nudge = (int8_t)nudge;
-    } else {
-        for (i = 0; i < SN; i++)
-            if (st->note[i] == note)
-                break;
-        if (i == SN)
-            for (i = 0; i < SN; i++)
-                if (!st->note[i]) {
-                    st->note[i] = (uint8_t)note;
-                    break;
-                }
-    }
+    rec_put(s, t, 0, note, vel, nudge);
     rec_hold(s, t, note, 0);
     skip_add(&s->t[t], 0, note, is_drum(s, t));
 }
@@ -4322,8 +4284,7 @@ static void rec_fresh1(seq_t *s, int t)
 {
     step_t *st = pat_stw(s->P, tpat(s, t), 0);
     if (!(s->rec_written[t][0] & 1u) && (t == AUX_BRAIN || (s->rec_replace && t == s->rec_target)))
-        for (int i = 0; i < SN; i++)
-            st->note[i] = 0;
+        st->notes = 0;
     s->rec_written[t][0] |= 1u;
 }
 static void rec_go(seq_t *s, int t, int note, int vel, const seq_sink_t *o)
@@ -5775,42 +5736,16 @@ void seq_rec_knob(seq_t *s, int trk, int param, int val)
 
 int seq_step_rec(seq_t *s, int trk, int step, int note, int vel)
 {
-    step_t *st;
-    int i;
     if (trk < 0 || trk >= NSEQT || step < 0 || step >= NSTEP || note < 1 || note > 127)
         return 0;
-    st = pat_stw(s->P, tpat(s, trk), step);
-    if (is_drum(s, trk)) {
-        if (step_empty(st)) {
-            st->vel = (uint8_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel);
-            st->len = 0;
-        }
-        if (!kit_add(st, note))
-            return 0;
-        kit_rec_fresh(s, trk, step, note);
-        return 1;
-    }
-    if (step_empty(st)) {
-        st->note[0] = (uint8_t)note;
-        st->vel = (uint8_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel);
-        st->len = 0;
-        return 1;
-    }
-    for (i = 0; i < SN; i++)
-        if (st->note[i] == note)
-            return 0;
-    for (i = 0; i < SN; i++)
-        if (!st->note[i]) {
-            st->note[i] = (uint8_t)note;
-            return 1;
-        }
-    return 0;
+    return rec_put(s, trk, step, note, vel < 1 ? 1 : vel > 127 ? 127 : vel, pat_st(s->P, tpat(s, trk), step)->nudge);
 }
 
 int seq_step_add_notes(seq_t *s, int trk, int step, const uint8_t *notes, int n, int vel)
 {
     step_t *st;
-    int i, k = 0;
+    uint8_t nt[SNOTES];
+    int i;
     if (trk < 0 || trk >= NSEQT || step < 0 || step >= NSTEP)
         return 0;
     st = pat_stw(s->P, tpat(s, trk), step);
@@ -5823,9 +5758,7 @@ int seq_step_add_notes(seq_t *s, int trk, int step, const uint8_t *notes, int n,
         st->vel = (uint8_t)(vel > 127 ? 127 : vel);
     if (is_drum(s, trk))
         return __builtin_popcount(kit_mask(st));
-    for (i = 0; i < SN; i++)
-        k += st->note[i] != 0;
-    return k;
+    return step_notes(st, nt);
 }
 
 void seq_bar_go(seq_t *s, int trk, int go, int from, int to)
