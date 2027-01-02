@@ -8,7 +8,7 @@
 // The samples stay out of it: the page says which ones the project needs, and which of them the FM-1 has.
 // tools/make_pages.py inlines it into both builds' EXTRAS; tests/host/backup_parts.mjs tests it on the simulator's files.
 const PJ = { n: 3, first: 1, per: 7,                     // (app.h APP_BACKUP_OBJS: the presets, then 7 parts a slot)
-  magicAt: 0, fmtAt: 4, tempo: 20, scenes: 40,           // (app.h settings_t; PROJ_FORMAT: the packed tracks below)
+  magicAt: 0, fmtAt: 4, tempo: 20, tag: 32, scenes: 40,  // (app.h settings_t; PROJ_FORMAT: the packed tracks below)
   fmt: 40, hdr: 67, trk: 396, ntrk: 8, raw: 5172, engine: 0, e1: 1, drum0: 52, dpn: 20, keys: 11,
   dmSample: 10, ndm: 30, sample: 6, slice: 7, tulle: 11, drum: 8, nfact: 17 };
 const pjU32 = (b, o) => (b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24) >>> 0;
@@ -69,6 +69,9 @@ const pjRead = (secs) => {
 
 const PARTS = {
   one: "project", tag: "LPRJ", n: PJ.n, first: PJ.first, per: PJ.per, ids: Array.from({ length: 24 }, (_, i) => i + 1), rest: "Your other projects, presets, kits and samples stay as they are.",
+  // object i of a project's as it goes to another slot: its settings hold the slot it was in (app.h PROJ_TAG, LOOM-8 SD:
+  // whose the first place in the flash is), which slot 1 took for another project's
+  moved: (d, i) => i || d.length <= PJ.tag ? d : d.map((v, j) => j === PJ.tag ? v & 15 : v),
   // what project k's parts are, for the page's lists: "112 BPM, 4 scenes"; null: nothing saved there
   describe(objs) {
     const h = pjHead(objs[0].data);

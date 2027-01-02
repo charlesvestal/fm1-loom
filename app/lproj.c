@@ -223,6 +223,8 @@ static int lp_in(int slot)
         int n = lp_file_load(slot, sk, io_buf, PLAT_STORE_MAX, 0);
         if (n < 0)
             n = 0;
+        if (!sk && n > (int)TAG_AT)                   /* (the slot it is in now: a restore may have moved it here) */
+            io_buf[TAG_AT] = (uint8_t)((io_buf[TAG_AT] & 15u) | (uint32_t)slot << 4);
         if (loom_store_save(OBJ_SLOT(slot, sk), io_buf, (uint32_t)n))
             return -1;
     }

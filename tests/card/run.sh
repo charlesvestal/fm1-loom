@@ -47,6 +47,10 @@ mcopy -n -i build/gen/card.img '::/FM1/FM-1_16/PROJ/S16K*' build/card/openslot/
 app/build/host/loom-card_host tests/card/openslot.xy build/card >> build/card/openslot.txt 2>&1 || { cat build/card/openslot.txt; exit 1; }
 if grep -q FAIL build/card/openslot.txt; then grep FAIL build/card/openslot.txt; exit 1; fi
 grep -c "  ok" build/card/openslot.txt | sed "s/^/openslot.xy: /; s/$/ checks ok/"
+# one project of a backup restored to another slot (tests/card/moved_test.mjs)
+"$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
+node tests/card/moved_test.mjs app/build/host/loom-card_host build/gen/card.img "$PY" > build/card/moved.txt || { cat build/card/moved.txt; exit 1; }
+grep -c "  ok" build/card/moved.txt | sed "s/^/moved_test: /; s/$/ checks ok/"
 # the sends' memory on a project opened after another (tests/card/sendmem.xy)
 "$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
 app/build/host/loom-card_host tests/card/sendmem.xy build/card > build/card/sendmem.txt 2>&1 || { cat build/card/sendmem.txt; exit 1; }
