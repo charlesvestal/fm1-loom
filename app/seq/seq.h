@@ -158,7 +158,7 @@ typedef struct {                      /* one track's runtime (interrupt only; sc
     uint8_t fill_on, fill_i, fill_kind, nfill;
     uint8_t wv_on;
     /* arrays and nested structs last */
-    uint8_t skip_note[SN];
+    uint8_t skip_note[SNOTES];
     uint8_t act[NSC];
     uint8_t fill_notes[16];
     step_t wv_st;
@@ -201,7 +201,7 @@ typedef struct {                      /* a player (per track; scalars first for 
     /* arrays last */
     uint8_t held[16];
     uint8_t sounding[16];
-    uint8_t chord[SN * 2], roll[SN * 2], sroll[SN * 2], sq[SN];
+    uint8_t chord[SN * 2], roll[SN * 2], sroll[SN * 2], sq[SNOTES];
     uint32_t phys[4], sent[4];
 } player_t;
 

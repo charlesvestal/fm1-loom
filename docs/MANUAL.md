@@ -187,7 +187,7 @@ Press **SEQ** to write a track's patterns. The 16 cells are one bar, and the whi
 
 ### Write notes
 
-Hold **SEQ** and play the note or chord you want. Let go, and press white keys to write it on those steps. Press a step again to clear it. The line above the cells shows what a press will write. If you write past the end of the pattern, the pattern grows to fit.
+Hold **SEQ** and play the note or chord you want. Let go, and press white keys to write it on those steps. Press a step again to clear it. The line above the cells shows what a press will write. A step holds four notes, or up to eight that lie within two octaves. If you write past the end of the pattern, the pattern grows to fit.
 
 On a drum track, press a black key to choose the sound, then press white keys.
 
@@ -1016,7 +1016,7 @@ Turn **ALGORITHM** past T8 to COND and press **EDIT**. Set the key with **KNOB 1
 
 ### Write a progression
 
-Press **SEQ**. Write chords here as you would on any track: hold **SEQ**, play the chord, let go, and press a step. Each step lasts a beat, so a chord on steps 1, 5, 9 and 13 gives you a chord a bar.
+Press **SEQ**. Write chords here as you would on any track: hold **SEQ**, play the chord, let go, and press a step. Each step lasts a beat, so a chord on steps 1, 5, 9 and 13 gives you a chord a bar. Of a chord of more than four notes, the other tracks follow the lowest four.
 
 ```steps
 #     1 . . . 5 . . . 9 . . . 13 . . .

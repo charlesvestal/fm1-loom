@@ -9,7 +9,7 @@
  *   meter MS                     run MS ms; print the modelled load's mean and peak (the model: load_model below)
  *   steps T PAT                  print track T's pattern PAT: each step's notes, component, condition
  *   step T PAT S NOTE VEL        write one note on step S (NOTE 0 clears the step)
- *   chord T PAT S LEN N1 N2 [N3 [N4]]  notes together on step S, LEN quarter steps long
+ *   chord T PAT S LEN N1 N2 [N3 .. N8]  notes together on step S, LEN quarter steps long
  *   scene N                      switch to scene N now
  *   punch KEY on|off             a punch-in key (0..26 = F3..G5, or w0../b0..) held or released, on the group
  *   brainkey N on|off            a key on the BRAIN track (MIDI note N)
@@ -480,6 +480,11 @@ static tpat_t *pat_of(int t, int p)             /* track T, pattern P (1-based; 
     return &pats.pat[t - 1][p - 1];
 }
 
+static int host_note(const step_t *st, int k)     /* a step's note k (0..7), 0 none */
+{
+    uint8_t nt[SNOTES];
+    return k < step_notes(st, nt) ? nt[k] : 0;
+}
 static void steps_print(int t, int p)
 {
     tpat_t *tp = pat_of(t, p);
@@ -494,9 +499,8 @@ static void steps_print(int t, int p)
         if (step_empty(st) && !st->comp && !st->comp2 && !st->cond)
             continue;
         printf("    %2d:", s + 1);
-        for (k = 0; k < SN && !host_kit(t - 1); k++)
-            if (st->note[k])
-                printf(" %d", st->note[k]);
+        for (k = 0; !host_kit(t - 1) && host_note(st, k); k++)
+            printf(" %d", host_note(st, k));
         for (k = 1; k <= NDRUM && host_kit(t - 1); k++)   /* a kit's step: its sounds */
             if (kit_has(st, k))
                 printf(" %d", k);
@@ -1370,14 +1374,14 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         }
         tp = pat_of(atoi(t), atoi(pt));
         s = atoi(st) - 1;
-        got = !tp || s < 0 || s >= NSTEP ? -1 : host_kit(atoi(t) - 1) ? kit_first(pat_st(&pats, tp, s)) : pat_st(&pats, tp, s)->note[0];
+        got = !tp || s < 0 || s >= NSTEP ? -1 : host_kit(atoi(t) - 1) ? kit_first(pat_st(&pats, tp, s)) : host_note(pat_st(&pats, tp, s), 0);
         if (got != atoi(v)) {
             printf("FAIL expect note %s %s %s == %s, got %d\n", t, pt, st, v, got);
             host_fails++;
         } else
             printf("  ok note %s %s %s == %d\n", t, pt, st, got);
     } else if (!strcmp(what, "noteat") || !strcmp(what, "stepvel")) {   /* expect noteat T PAT S I VALUE: the step's
-                                                     * I-th note (1-4); expect stepvel T PAT S VALUE: its velocity */
+                                                     * I-th note (1-8); expect stepvel T PAT S VALUE: its velocity */
         char t[16], pt[16], st[16], i[16], v[16];
         tpat_t *tp;
         int s, k, got, at = !strcmp(what, "noteat");
@@ -1390,7 +1394,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         tp = pat_of(atoi(t), atoi(pt));
         s = atoi(st) - 1;
         k = at ? atoi(i) - 1 : 0;
-        got = !tp || s < 0 || s >= NSTEP || k < 0 || k >= SN ? -1 : at ? pat_st(&pats, tp, s)->note[k] : pat_st(&pats, tp, s)->vel;
+        got = !tp || s < 0 || s >= NSTEP || k < 0 || k >= SNOTES ? -1 : at ? host_note(pat_st(&pats, tp, s), k) : pat_st(&pats, tp, s)->vel;
         if (got != atoi(v)) {
             printf("FAIL expect %s %s %s %s%s%s == %s, got %d\n", what, t, pt, st, at ? " " : "", at ? i : "", v, got);
             host_fails++;
@@ -1668,7 +1672,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *   hits T PAT SOUND STRING      a drum sound on the steps: one character a step from step 1 (| and spaces skip):
  *                                . or - none, x 100, X 127, o 80, g 45, 1..9 = 14..126; a step's other sounds stay
  *                                (a drum step has one velocity: the loudest written)
- *   notes T PAT S LEN VEL N1 [N2 [N3 [N4]]]   notes on step S, LEN steps long (decimals: 0.25 steps; 0 = the
+ *   notes T PAT S LEN VEL N1 [N2 .. N8]   notes on step S, LEN steps long (decimals: 0.25 steps; 0 = the
  *                                pattern's note length); N a number or a name (C4 = 60, F#3, Bb2)
  *   trick T PAT S NAME VAL[:MODE] [SOUND]  a trick (pulse hold multiply velocity rampup rampdown random porta bend
  *                                tonality jump skiplock skiptrick skip flam) at its value 1..9 (10 random), the black
@@ -2419,14 +2423,14 @@ static int song_cmd(const char *cmd)
             step_val_put(t, pt, LANE_EUC, EU_AT(e) + k, atoi(w[4 + k]) ? atoi(w[4 + k]) : LOCK_NONE);
         if (n > 8)
             step_val_put(t, pt, LANE_EUC, EU_NOTE, atoi(w[8]));
-    } else if (!strcmp(cmd, "notes")) {             /* notes T PAT S LEN VEL N1 [N2 [N3 [N4]]] */
+    } else if (!strcmp(cmd, "notes")) {             /* notes T PAT S LEN VEL N1 [N2 .. N8] */
         tpat_t *tp = pat_or_die(w[1], w[2]);
         step_t *st = step_or_die(tp, w[3]);
-        uint8_t nn[SN];
+        uint8_t nn[SNOTES];
         int m = 0;
         if (n < 7)
             host_die("notes T PAT S LEN VEL N1 ..", "");
-        for (int i = 6; i < n && m < SN; i++)
+        for (int i = 6; i < n && m < SNOTES; i++)
             nn[m++] = (uint8_t)note_of(w[i]);
         step_set_notes(st, nn, m, atoi(w[5]));
         k = (int)(atof(w[4]) * 4.0 + 0.5);
@@ -3126,13 +3130,14 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             } else
                 step_set_notes(pat_stw(&pats, tp, s), &n1, 1, vel);
         }
-    } else if (!strcmp(cmd, "chord")) {             /* chord T PAT S LEN N1 N2 [N3 [N4]]: notes on one step */
-        char w[4][16] = {{0}};
+    } else if (!strcmp(cmd, "chord")) {             /* chord T PAT S LEN N1 N2 [N3 .. N8]: notes on one step */
+        char w[SNOTES][16] = {{0}};
         tpat_t *tp = pat_of(atoi(a), atoi(b));
         int s = atoi(c) - 1, n = 0;
-        uint8_t notes[SN];
-        sscanf(plat_host_line, "%*s %*s %*s %*s %*s %15s %15s %15s %15s", w[0], w[1], w[2], w[3]);
-        for (int i = 0; i < SN; i++)
+        uint8_t notes[SNOTES];
+        sscanf(plat_host_line, "%*s %*s %*s %*s %*s %15s %15s %15s %15s %15s %15s %15s %15s", w[0], w[1], w[2], w[3],
+               w[4], w[5], w[6], w[7]);
+        for (int i = 0; i < SNOTES; i++)
             if (w[i][0] && atoi(w[i]) > 0)
                 notes[n++] = (uint8_t)atoi(w[i]);
         if (!tp || s < 0 || s >= NSTEP || !n) {

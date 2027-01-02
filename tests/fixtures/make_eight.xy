@@ -1,0 +1,19 @@
+# steps of four to eight notes as SPOOL-8 (a fork of LOOM-8) saves them: packed in the step's four bytes the same way
+# (pattern.h NOTES_WIDE), project format 40 (tests/scenarios/eightnotes_file.xy). Run by its loom_host, at 46d2534:
+# loom_host tests/fixtures/make_eight.xy OUT
+wait 350
+projnew
+wait 100
+master 0
+bpm 101
+pat 1 1 16
+notes 1 1 1 2 100 67 60 71 64
+notes 1 1 3 2 100 60 64 67 71 74
+notes 1 1 5 2 100 60 64 67 71 74 77
+notes 1 1 7 2 100 60 64 67 71 74 77 81
+notes 1 1 9 2 100 60 64 67 71 74 77 81 84
+param 1 engine 0
+notes 9 1 1 4 100 57 60 64 67 71
+tap SAVE
+wait 300
+storesave tests/fixtures/store_eight.bin

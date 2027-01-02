@@ -1,0 +1,40 @@
+# a project with steps of four to eight notes saved by SPOOL-8, which packs them the same way (tests/fixtures/make_eight.xy),
+# opens here with every note and plays them; changed and saved here, and read back. Older projects: migrate*.xy
+storeload tests/fixtures/store_eight.bin
+reboot
+wait 400
+master 0
+expect tempo 101
+expect noteat 1 1 1 1 67
+expect noteat 1 1 1 4 64
+expect noteat 1 1 1 5 0
+expect noteat 1 1 3 1 60
+expect noteat 1 1 3 5 74
+expect noteat 1 1 3 6 0
+expect noteat 1 1 5 6 77
+expect noteat 1 1 7 7 81
+expect noteat 1 1 9 1 60
+expect noteat 1 1 9 2 64
+expect noteat 1 1 9 3 67
+expect noteat 1 1 9 4 71
+expect noteat 1 1 9 5 74
+expect noteat 1 1 9 6 77
+expect noteat 1 1 9 7 81
+expect noteat 1 1 9 8 84
+expect noteat 9 1 1 1 57
+expect noteat 9 1 1 5 71
+tap PLAY
+wait 30
+expect chordon 60 64 67 71
+wait 300
+expect chordon 60 64 67 71 74
+tap PLAY
+wait 300
+notes 1 1 11 2 100 60 62 64 65 67
+tap SAVE
+wait 60
+reboot
+wait 400
+expect noteat 1 1 9 8 84
+expect noteat 1 1 11 5 67
+expect noteat 9 1 1 5 71

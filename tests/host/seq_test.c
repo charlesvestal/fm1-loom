@@ -4339,6 +4339,191 @@ static void t_pattern_helpers(void)
     printf("ok %s\n", cur);
 }
 
+/* five to eight notes on a step, packed in its four bytes (pattern.h NOTES_WIDE) */
+static const uint8_t C9[5] = {60, 64, 67, 71, 74}, E8[8] = {48, 52, 55, 59, 62, 65, 69, 72};
+static int same_notes(const step_t *a, const uint8_t *nt, int n)
+{
+    uint8_t got[SNOTES];
+    return step_notes(a, got) == n && !memcmp(got, nt, (size_t)n);
+}
+static void t_eight_notes(void)
+{
+    static const uint8_t MIX[5] = {74, 60, 71, 64, 67}, FOUR[4] = {67, 60, 71, 64}, WIDE[6] = {36, 60, 64, 67, 71, 48};
+    uint8_t nt[SNOTES];
+    step_t a, b;
+    uint32_t rnd = 1;
+    cur = "eight-notes";
+    CHECK(sizeof(step_t) == 12);
+    memset(&a, 0, sizeof a);
+    /* up to four: the bytes are the notes in the order given, as they always were */
+    step_set_notes(&a, FOUR, 4, 100);
+    CHECK(!memcmp(a.note, FOUR, 4) && same_notes(&a, FOUR, 4));
+    /* five: the bytes pattern.h names, read from the lowest up whatever the order given */
+    step_set_notes(&a, C9, 5, 100);
+    CHECK(a.note[0] == 0x48 && a.note[1] == 0x24 && a.note[2] == 0 && a.note[3] == 0xBC && !step_empty(&a));
+    step_set_notes(&b, MIX, 5, 100);
+    CHECK(a.notes == b.notes && same_notes(&b, C9, 5));
+    /* a fifth note onto four packs them, one off five unpacks them; eight is the most, and two octaves */
+    step_set_notes(&a, FOUR, 4, 100);
+    CHECK(step_add_note(&a, 64, SNOTES) == 0 && step_add_note(&a, 74, SN) == -1 && same_notes(&a, FOUR, 4));
+    CHECK(step_add_note(&a, 74, SNOTES) == 1 && same_notes(&a, C9, 5));
+    CHECK(step_add_note(&a, 85, SNOTES) == -1 && step_add_note(&a, 49, SNOTES) == -1 && same_notes(&a, C9, 5));
+    CHECK(step_add_note(&a, 84, SNOTES) == 1 && step_add_note(&a, 61, SNOTES) == 1 && step_add_note(&a, 62, SNOTES) == 1);
+    CHECK(step_add_note(&a, 63, SNOTES) == -1 && step_notes(&a, nt) == 8 && nt[0] == 60 && nt[7] == 84);
+    step_toggle_note(&a, 84);
+    step_toggle_note(&a, 61);
+    step_toggle_note(&a, 62);
+    CHECK(same_notes(&a, C9, 5));
+    step_toggle_note(&a, 60);
+    CHECK(same_notes(&a, C9 + 1, 4) && a.note[0] == 64 && a.note[3] == 74);
+    /* notes that can't all be held: the ones that can, in the order given (71 and 48 are past two octaves with 36) */
+    step_set_notes(&a, WIDE, 6, 100);
+    CHECK(same_notes(&a, WIDE, 4));
+    /* any one to eight different notes that fit come back */
+    for (int k = 0; k < 20000; k++) {
+        uint32_t set = 0;
+        int i, r, lo, n;
+        n = 1 + (int)((rnd = rnd * 1103515245u + 12345u) >> 16) % 8;
+        lo = 1 + (int)((rnd = rnd * 1103515245u + 12345u) >> 16) % 103;
+        for (i = 0; i < n; ) {
+            r = (int)((rnd = rnd * 1103515245u + 12345u) >> 16) % (NOTES_SPAN + 1);
+            if (!(set >> r & 1u))
+                set |= 1u << r, i++;
+        }
+        for (r = i = 0; r <= NOTES_SPAN; r++)
+            if (set >> r & 1u)
+                nt[i++] = (uint8_t)(lo + r);
+        CHECK(step_put(&a, nt, n) && same_notes(&a, nt, n) && !!(a.notes & NOTES_WIDE) == (n > SN));
+    }
+    /* any four bytes are safe to read: eight notes at most, none past 127 */
+    for (int k = 0; k < 200000; k++) {
+        rnd = rnd * 1664525u + 1013904223u;
+        a.notes = rnd | NOTES_WIDE;
+        const int n = step_notes(&a, nt);
+        CHECK(n >= 1 && n <= SNOTES);
+        for (int i = 0; i < n; i++)
+            CHECK(nt[i] <= 127 && (!i || nt[i] > nt[i - 1]));
+    }
+    printf("ok %s\n", cur);
+}
+static void t_eight_play(void)
+{
+    cur = "eight-play";
+    /* the step sounds every note, each let go; past a track's voices the lowest last, so that it isn't the one to go */
+    reset();
+    step_set_notes(st(0, 0), C9, 5, 100);
+    step_set_notes(st(0, 4), E8, 8, 90);
+    start();
+    run(4 * L16 - 100);
+    CHECK(count(E_ON, 0) == 5 && count(E_OFF, 0) == 5);
+    for (int i = 0; i < 5; i++)
+        CHECK(on_n(i)->a == C9[i] && on_n(i)->t == 0 && on_n(i)->b == 100 && off_of(on_n(i)));
+    nev = 0;
+    run(4 * L16);
+    CHECK(count(E_ON, 0) == 8 && count(E_OFF, 0) == 8);
+    for (int i = 0; i < 8; i++)
+        CHECK(on_n(i)->a == E8[(i + 1) % 8] && off_of(on_n(i)));
+    /* multiply plays them all again */
+    reset();
+    step_set_notes(st(0, 0), C9, 5, 100);
+    st(0, 0)->comp = SC_MULTIPLY;
+    st(0, 0)->cval = 1;
+    start();
+    run(2 * L16);
+    CHECK(count(E_ON, 0) == 10 && count(E_OFF, 0) == 10);
+    /* the arp runs through the eight, the strum rolls the five */
+    reset();
+    par[0][TP_PLAYER] = PL_ARP;
+    par[0][TP_P1] = 7;
+    par[0][TP_P3] = 1;
+    step_set_notes(st(0, 0), E8, 8, 100);
+    st(0, 0)->len = 36;               /* nine steps */
+    start();
+    run(9 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == 9);
+    for (int i = 0; i < 9; i++)
+        CHECK(on_n(i)->a == E8[i % 8]);
+    reset();
+    par[0][TP_PLAYER] = PL_STRUM;
+    par[0][TP_P1] = 10;
+    step_set_notes(st(0, 0), C9, 5, 100);
+    st(0, 0)->len = 16;
+    start();
+    run(6 * L16);
+    CHECK(count(E_ON, 0) == 5 && count(E_OFF, 0) == 5);
+    for (int i = 0; i < 5; i++)
+        CHECK(on_n(i)->a == C9[i] && (!i || on_n(i)->t > on_n(i - 1)->t));
+    /* the random player: the lowest note sets the register */
+    reset();
+    par[0][TP_PLAYER] = PL_RAND;
+    par[0][TP_P1] = 127;
+    par[0][TP_AP2] = 8;
+    lane_pool_set(P.lane, 0, 0, 1u << 0);
+    step_set_notes(st(0, 0), C9, 5, 100);
+    start();
+    run(L16);
+    CHECK(count(E_ON, 0) == 1 && on_n(0)->a == 60);
+    printf("ok %s\n", cur);
+}
+static void t_eight_record(void)
+{
+    cur = "eight-record";
+    reset();
+    S.rec = 1;
+    start();
+    run(L16 * 6 / 10);
+    for (int i = 4; i >= 0; i--)      /* a chord played from the top down, just ahead of step 2 */
+        seq_key(&S, 0, C9[i], 1, 99);
+    run(L16 / 2);
+    for (int i = 0; i < 5; i++)
+        seq_key(&S, 0, C9[i], 0, 0);
+    run(10);
+    CHECK(same_notes(st(0, 1), C9, 5) && st(0, 1)->vel == 99 && st(0, 1)->len == 2);
+    CHECK(count(E_ON, 0) == 5);       /* (the step, just ahead, left them out) */
+    /* the next pass plays them; one more key over two octaves from them is heard and not written */
+    nev = 0;
+    run_to(17 * L16 + 200);
+    CHECK(count(E_ON, 0) == 5);
+    run_to(32 * L16 + L16 * 6 / 10);
+    seq_key(&S, 0, 90, 1, 99);
+    run(10);
+    seq_key(&S, 0, 90, 0, 0);
+    run(10);
+    CHECK(same_notes(st(0, 1), C9, 5));
+    stop();
+    /* step record, and a step held + keys */
+    for (int i = 0; i < 5; i++)
+        CHECK(seq_step_rec(&S, 0, 5, C9[i], 100) == 1);
+    CHECK(same_notes(st(0, 5), C9, 5) && !seq_step_rec(&S, 0, 5, 64, 100) && !seq_step_rec(&S, 0, 5, 100, 100));
+    CHECK(seq_step_add_notes(&S, 0, 6, E8, 8, 90) == 8 && same_notes(st(0, 6), E8, 8) && st(0, 6)->vel == 90);
+    /* a throw's step keeps four */
+    for (int i = 0; i < 5; i++)
+        CHECK(seq_step_rec(&S, AUX_PUNCH, 3, 1 + i, 100) == (i < 4));
+    printf("ok %s\n", cur);
+}
+static void t_eight_cond(void)
+{
+    cur = "eight-cond";
+    /* a conductor's step keeps and plays (HEAR) all five; what follows it takes the lowest four, as of five keys held */
+    reset();
+    step_set_notes(pat_stw(&P, &P.pat[AUX_BRAIN][0], 0), C9, 5, 100);
+    par[AUX_BRAIN][TP_E4] = 2;        /* HEAR: T2 */
+    note(0, 0, 62, 100);
+    par[0][TP_BRAIN] = BM_HARMONY;
+    start();
+    run(L16);
+    const uint32_t step_chord = S.brain_chord;
+    CHECK(step_chord == (60u | 64u << 8 | 67u << 16 | 71u << 24));
+    CHECK(count(E_ON, 0) == 1 && count(E_ON, 1) == 5);
+    stop();
+    reset();
+    for (int i = 0; i < 5; i++)
+        seq_brain_key(&S, C9[i], 1);
+    run(10);
+    CHECK(S.brain_chord == step_chord);
+    printf("ok %s\n", cur);
+}
+
 static void t_weave(void)
 {
     tpat_t *a = &P.pat[0][4], *b = &P.pat[0][5], *o = &P.pat[0][6];   /* (in the store: their steps on its pages) */
@@ -5929,6 +6114,10 @@ int main(void)
     t_mod_leave();
     t_mod_master();
     t_pattern_helpers();
+    t_eight_notes();
+    t_eight_play();
+    t_eight_record();
+    t_eight_cond();
     t_phase();
     t_cue_bar();
     t_flam();

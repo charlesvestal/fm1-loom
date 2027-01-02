@@ -509,7 +509,7 @@ STRS_CORE = [
     ('S_N_4_BARS', '4 bars'),
     ('S_N_4_IN_1_OCT', '4 in 1 oct'),
     ('S_N_4_IN_3_OCT', '4 in 3 oct'),
-    ('S_N_4_NOTES_AT_MOST', '4 notes at most'),
+    ('S_SOME_NOTES_LEFT_OUT', 'some notes left out'),
     ('S_N_5TH_UP', '5th up'),
     ('S_N_5_IN_1_OCT', '5 in 1 oct'),
     ('S_N_5_IN_3_OCT', '5 in 3 oct'),
