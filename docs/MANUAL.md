@@ -1469,7 +1469,7 @@ LOOM-8 SD is a second version that plays samples from a memory card, so they can
 
 ### Install it
 
-Installing LOOM-8 SD over the standard version erases your projects and presets, so [back up](#back-up-to-a-computer) first. You can restore the backup afterwards on LOOM-8 SD's own backup page.
+Installing LOOM-8 SD over the standard version erases your projects and presets, so [back up](#back-up-to-a-computer) first. You can restore the backup afterwards with the same page.
 
 1. Use a card or drive formatted as FAT32. Those of 64 GB and more usually come as exFAT, which LOOM-8 SD can't read.
 2. Put the card in the m-card. If you're using a USB drive, plug it into your computer.
