@@ -1,0 +1,60 @@
+# the power lost while another project opens (app/lproj.c): the one that was open is whole on the card before its copy in
+# the flash goes, so wherever that is cut off both are as last saved
+sd build/gen/card.img
+cardin
+projnew
+bpm 102
+patnoise 42
+wait 20
+projsave 2
+projnew
+bpm 101
+patnoise 41
+wait 20
+projsave 1
+wait 300
+expect projat 1 3
+# project 2 half way in: its patterns there, its settings not. They don't stay (run.sh looks: half, after)
+storecut 12
+projload 2
+storecut -1
+storesave build/card/cut_half.bin
+reboot
+wait 1500
+expect tempo 101
+expect note 4 1 1 41
+storesave build/card/cut_after.bin
+projload 2
+expect tempo 102
+expect note 4 1 1 42
+projload 1
+expect tempo 101
+expect note 4 1 1 41
+# project 1 half way out: its first copy gone
+storecut 1
+projload 2
+storecut -1
+reboot
+wait 1500
+expect tempo 101
+expect note 4 1 1 41
+projload 2
+expect tempo 102
+expect note 4 1 1 42
+projload 1
+expect tempo 101
+expect note 4 1 1 41
+# all gone but the last (its settings, before: opened without its patterns, and its files too at the next move)
+storecut 6
+projload 2
+storecut -1
+reboot
+wait 1500
+expect tempo 101
+expect note 4 1 1 41
+projload 2
+expect tempo 102
+expect note 4 1 1 42
+projload 1
+expect tempo 101
+expect note 4 1 1 41
