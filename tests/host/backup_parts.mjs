@@ -87,6 +87,8 @@ check("   from a whole backup, its bank's names used", (await P.restored(new Fak
   check(`   ... ${said}`, /off and on/.test(said) && /gone\.wav/.test(said) && !/a\.wav/.test(said));
   const at = P.moved(Uint8Array.from(k0[0].data, (v, i) => i === 32 ? 0x23 : v), 0);
   check("   ... moved to another slot: not its old slot's any more, the count-in kept", at[32] === 3 && at.every((v, i) => i === 32 || v === k0[0].data[i]));
+  const std = await P.restored(dev, 2, k0, sv.sections);
+  check(`   ... its file on the standard build: ${std}`, /comes from LOOM-8 SD/.test(std) && !/same place/.test(std));
   check("   the page gives LOOM-8 SD its own", SD !== P && SD.save !== P.save && SD.n === 3);
 }
 console.log(bad ? `backup parts test FAILED (${bad})` : "backup parts test passed");

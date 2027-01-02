@@ -2,7 +2,7 @@
 // One project of a backup (fm1-base's web/backup page, EXTRAS.parts): what each project in a file is, and what goes with
 // one saved by itself. Its file is a .loom8 like any other, the other projects, the presets and the kits marked as left
 // out (PB.only), with two sections of its own:
-//   LPRJ  JSON: { from: the project it was (from 1), samples: [names] } - standard: samples: [[user slot, name]]
+//   LPRJ  JSON: { from: the project it was (from 1), samples: [paths] } - standard: samples: [[user slot, name]]
 //   LTAB  LOOM-8 SD: which of the card's files its samples and instruments are (the card's TAB/PROJn and INST/PROJn: u32
 //         the first's length, the first, the second), as the firmware keeps them for each slot
 // The samples stay out of it: the page says which ones the project needs, and which of them the FM-1 has.
@@ -87,6 +87,8 @@ const PARTS = {
   // after one was restored into slot k: its samples against the FM-1's
   async restored(link, k, objs, secs) {
     const used = pjSamples(objs[0].data) || [], own = pjRead(secs), bank = secs.find((s) => s.tag === "LSMP");
+    if (secs.some((s) => s.tag === "LSD1"))             // (its samples by their paths: card_parts.js)
+      return (own ? own.samples : used).length ? "It comes from LOOM-8 SD, whose samples are files on its card. Choose samples for its tracks again." : "";
     const names = bank ? bankNames(bank.data.subarray(0, BANK_HDR)) : [];
     const want = own ? own.samples : used.filter((j) => names[j]).map((j) => [j, names[j]]);
     if (!want.length) return "";
