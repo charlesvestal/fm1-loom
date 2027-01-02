@@ -800,6 +800,8 @@ STRS_CORE = [
     ('S_WHITE_STEPS_BLACK_SOUND_SEQ_HOLD_TO_CHOO', 'WHITE steps|BLACK sound|SEQ hold to choose sound'),
     ('S_WHITE_STEPS_OCT_BARS_SEQ_HOLD_TO_CHOOSE', 'WHITE steps|OCT bars|SEQ hold to choose notes'),
     ('S_WHITE_STEPS_PLAY_PLAY_HOLD_A_BUTTON_FOR', 'WHITE steps|PLAY play|hold a button for help'),
+    ('S_GRID_SEQ_BARS_NOTES', 'WHITE steps|OCT bars|SEQ hold for notes'),
+    ('S_GRID_SEQ_NOTES', 'WHITE steps|SEQ hold for notes'),
     ('S_WHITE_STEPS_SEQ_HOLD_TO_CHOOSE_NOTES', 'WHITE steps|SEQ hold to choose notes'),
     ('S_WHITE_TAP_TO_ADD_AGAIN_TO_CLEAR', 'WHITE tap to add, again to clear'),
     ('S_TURN_FM_DECAY_UP_TO_MAKE_IT_FALL', 'turn FM DECAY up to make it fall'),

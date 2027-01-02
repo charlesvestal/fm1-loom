@@ -1,0 +1,327 @@
+# Grid is SEQ's fourth page. Drum keys and held-step controls edit the same pattern.
+wait 300
+hits 1 1 1 x...x...x...x...
+hits 1 1 2 ....x.......x...
+hits 1 1 3 x.x.x.x.x.x.x.x.
+hits 1 1 4 ......x.......x.
+hits 1 1 5 ..x.............
+hits 1 1 6 ...x............
+hits 1 1 7 ........x.......
+hits 1 1 8 .........x......
+hits 1 1 9 ..........x.....
+hits 1 1 10 ...........x....
+hits 1 1 11 .............x..
+expect page Steps
+expect pages 4
+turn SELECT 1
+expect page Feel
+turn SELECT 1
+expect page Euclid
+turn SELECT 1
+expect page Grid
+shot drum_grid_kick.png
+chance 1 1 5 75 2
+trick 1 1 7 flam 3 4
+trick 1 1 8 jump 2
+lock 1 1 5 d2.cut 60
+lock 1 1 9 d7.cut 65
+trick 1 1 9 multiply 3 7
+chance 1 1 13 50 2
+chance 1 1 15 75 4
+trick 1 1 15 multiply 3 4
+lock 1 1 8 volume 60
+lock 1 1 10 d2.cut 62
+expect kcond1.1.5.2 75
+expect ktrick1.1.7.4 15
+wait 80
+shot drum_grid_modifiers.png
+tapkey b10
+tapkey w1
+expect note 1 1 2 11
+shot drum_grid_fm.png
+tapkey b0
+tapkey w2
+expect note 1 1 3 1
+tapkey b10
+tap PLAY
+wait 180
+shot drum_grid.png
+tap PLAY
+
+# Pitch browsing leaves the notes intact. Step 5 has a lock and pitches outside the view.
+turn ALGO 1
+expect trk 2
+expect page Grid
+# Playing high C on an empty bar leaves the pitch window in place.
+expect knobnum4 53
+tap SEQ
+key w11 down
+wait 80
+expect knobnum4 53
+shot note_grid_freeplay_high_c.png
+key w11 up
+expect knobnum4 53
+tap SEQ
+tapkey w0
+expect note 2 1 1 72
+tapkey w0
+expect note 2 1 1 0
+pat 2 1 32
+expect knobnum2 32
+turn K2 1
+expect knobnum2 33
+wait 100
+turn K2 -1
+expect knobnum2 32
+expect knobnum3 1
+turn K3 1
+expect knobnum3 2
+wait 100
+turn K3 -1
+expect knobnum3 1
+notes 2 1 1 3.5 100 C4 E4 G4 C5
+notes 2 1 5 2 100 Bb4 F5 A5 E3
+lock 2 1 5 e1 30
+lock 2 1 8 e1 50
+notes 2 1 16 4 100 C4
+wait 350
+shot note_grid.png
+turn K4 1
+shot note_grid_shifted.png
+expect note 2 1 1 60
+expect lock 2 1 5 e1 30
+expect lock 2 1 8 e1 50
+turn K4 -1
+tap OCT+
+shot note_grid_sustain.png
+tap OCT-
+key w0 down
+wait 60
+shot note_grid_held.png
+spin K4 1
+key w0 up
+expect note 2 1 1 61
+large 1
+wait 350
+shot note_grid_large.png
+large 0
+# Free Play highlights the notes and leaves the chord ready to write.
+tap SEQ
+key w4 down
+key w6 down
+key w8 down
+wait 90
+shot note_grid_live.png
+key w8 up
+key w6 up
+key w4 up
+expect note 2 1 1 61
+tap SEQ
+expect page Grid
+wait 90
+shot note_grid_next.png
+spin K4 12
+shot note_grid_queued_below.png
+spin K4 -12
+tapkey w3
+expect note 2 1 4 60
+expect noteat 2 1 4 2 64
+expect noteat 2 1 4 3 67
+turn SELECT 1
+expect page Steps
+
+# Pattern Length and Scale are still the same when returning from Steps.
+turn SELECT -1
+expect page Grid
+expect knobnum2 32
+expect knobnum3 1
+
+# Reload the pattern before testing View Pitch acceleration.
+tap SAVE
+wait 500
+reboot
+wait 350
+tap SEQ
+turn SELECT 3
+expect page Grid
+
+# Knob 4 uses the normal encoder acceleration tiers (1, 2, 4, and 6 semitones).
+expect knobnum4 53
+turn K4 1 100
+expect knobnum4 54
+wait 100
+turn K4 2 40
+expect knobnum4 57
+wait 100
+turn K4 2 20
+expect knobnum4 62
+wait 100
+turn K4 2 10
+expect knobnum4 69
+wait 100
+turn K4 -2 10
+expect knobnum4 62
+
+# The lowest visible pitch has a step row. Note 0 is the sequencer's empty slot.
+spin K4 -120
+expect knobnum4 1
+
+# Opening or creating a project resets View Pitch.
+projsave 3 Grid_Instrument
+projload 3
+expect page Grid
+expect knobnum4 53
+spin K4 -120
+expect knobnum4 1
+projnew
+track 2
+expect page Grid
+expect knobnum4 53
+
+# Loading a project with an auxiliary track selected leaves Grid.
+track 9
+projsave 1 Grid_Conductor
+track 2
+turn SELECT 3
+expect page Grid
+projload 1
+expect trk 9
+expect page Steps
+track 14
+projsave 2 Grid_Mod
+track 2
+turn SELECT 3
+expect page Grid
+projload 2
+expect trk 14
+expect page Lanes
+track 2
+expect page Grid
+
+# Step record advances its cursor even when no note has been written yet.
+projnew
+track 2
+tap REC
+wait 80
+shot grid_record_step1.png
+tap OCT+
+wait 80
+shot grid_record_step2.png
+midi 91 40 50
+midi 81 40 00
+wait 80
+expect note 2 1 1 0
+expect note 2 1 2 64
+tap REC
+
+# Euclid's pulses are visible on each sound's row without writing any hits.
+track 1
+shot grid_before_euclid.png
+turn SELECT -1
+expect page Euclid
+turn K1 4
+tapkey b1
+wait 100
+turn K1 2
+expect euc 1 1 1 0 4
+expect euc 1 1 2 0 2
+turn SELECT 1
+expect page Grid
+shot grid_euclid.png
+expect smask 1 1 0
+tap PLAY
+wait 400
+expect drumhits >0
+tap PLAY
+
+# Each held column has its own outline, leaving the gap visibly unselected.
+key w0 down
+wait 180
+key w2 down
+wait 180
+shot grid_nonadjacent_selection.png
+key w2 up
+key w0 up
+
+# The melodic playhead outlines its column and tints the chord's sustain there.
+projnew
+track 2
+knob 2 vmode 0
+expect page Grid
+notes 2 1 1 3.5 100 C4 E4 G4
+wait 250
+tap PLAY
+wait 270
+expect heldnotes 2 60 64 67
+shot grid_playhead_sustain.png
+tap PLAY
+
+# The playhead takes priority over a held step's outline.
+projnew
+track 2
+key w0 down
+wait 180
+press PLAY
+wait 45
+shot grid_held_playhead.png
+release PLAY
+wait 100
+shot grid_held_selection.png
+key w0 up
+tap PLAY
+
+# Player locks govern chord entry and the chord or pool editor on Grid.
+projnew
+track 2
+expect page Grid
+press SEQ
+key 9 down
+key 11 down
+key 9 up
+key 11 up
+release SEQ
+shot grid_chord_entry.png
+lock 2 1 1 player 4
+wait 80
+shot grid_mixed_player_entry.png
+tapkey w0
+expect noteat 2 1 1 1 62
+expect noteat 2 1 1 2 0
+key w0 down
+tap SEQ
+key w0 up
+tapkey w6
+expect pool 2 1 0x10
+expect note 2 1 1 62
+tap SEQ
+
+knob 2 player random
+lock 2 1 2 player 0
+tapkey w1
+expect noteat 2 1 2 1 62
+expect noteat 2 1 2 2 64
+key w1 down
+tap SEQ
+key w1 up
+tapkey w6
+expect noteat 2 1 2 1 64
+expect noteat 2 1 2 2 0
+expect pool 2 1 0x10
+tap SEQ
+knob 2 player off
+expect pool 2 1 0x10
+
+# MIDI pads edit steps while the panel keys play notes in Free Play.
+projnew
+track 2
+tap SEQ
+tapkey w8
+expect note 2 1 9 0
+midi 9A 63 64
+midi 8A 63 00
+wait 100
+expect note 2 1 4 67
+midi 9A 63 64
+midi 8A 63 00
+wait 100
+expect note 2 1 4 0

@@ -21,6 +21,7 @@ REVIEWED = {
                    "expect_more": 1},                             # (expect euc: lane_val of LANE_EUC on a track 1..10's
                                                                   # pattern, never a cut's; euclid.xy)
     "app/pages.c": {"mv_take": 1, "hits_gc": 1,
+                    "grid_drum_locks": 1,                        # (the displayed drum track's lanes only; trackcuts.xy)
                     "eu_get": 1},                                 # (Euclid's lane by trk and LANE_EUC: never a cut's; euclid.xy)
     "app/project.c": {"patterns_clamp": 1, "project_load": 4},
     "app/render.c": {"render_midi": 1, "rm_eu": 4},               # (Euclid's lane by trk and LANE_EUC: never a cut's;
@@ -39,6 +40,7 @@ REVIEWED = {
     "app/seq/seq.h": {"": 2},                                     # (the lanes' runtime; lanes_live, a bit a runtime: set only
                                                                   # with a value or a ramp, which cuts never get; seq_same)
     "app/ui.c": {
+        "set_tp": 1,                                               # (Player locks on an instrument track; trackcuts.xy)
         "lanes_get": 1, "lanes_set": 1, "act_clear_notes": 1, "pat_copy_lanes": 2, "paste_steps": 2, "mv_put": 1, "step_add": 1, "step_locks_add": 1, "step_vals_off": 1,
         "step_player_off": 1,                                     # (a track 1..8's, TP_PLAYER and its settings: never a cut's)
         "act_clear_bar": 1, "act_double": 1,
