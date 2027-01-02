@@ -1,0 +1,44 @@
+# an LFO's shape stays the same shape when its type changes (#201): wave and wobble list theirs in different orders
+wait 300
+turn ALGO 1
+tap LFO
+turn K1 1
+expect par2.ltype 1
+expect par2.lx2 1
+turn K1 1
+expect par2.ltype 2
+expect par2.lx2 0
+turn K1 -1
+expect par2.lx2 1
+# square: the first of wave's, the fourth of wobble's
+turn SELECT 1
+expect page LFO_(More)
+turn K2 -1
+expect par2.lx2 0
+turn SELECT -1
+turn K1 1
+expect par2.lx2 3
+turn K1 -1
+expect par2.lx2 0
+# the engine's place in the picker (#204)
+tap EDIT
+press EDIT
+turn ALGO 1
+release EDIT
+wait 100
+shot engine_n.png
+# a kit's black key on Arrange, let go after white key 16: the kit not muted (#202)
+tap HOME
+expect page Arrange
+key b0 down
+wait 200
+shot mute_hint.png
+key w15 down
+key w15 up
+key b0 up
+wait 100
+expect mute 0
+key b0 down
+key b0 up
+wait 100
+expect mute 1

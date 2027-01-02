@@ -19,7 +19,7 @@ expect par2.lx 11
 wait 40
 shot lfo_target_cross.png
 turn SELECT 1
-expect page LFO_2
+expect page LFO_(More)
 turn K1 1
 wait 100
 said start free

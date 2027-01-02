@@ -10,10 +10,10 @@ turn SELECT 1
 expect page Weave
 shot random_players.png
 turn SELECT 1
-expect page Players_2
+expect page Players_(More)
 shot random_players2.png
 turn SELECT 1
-expect page Players_3
+expect page Octaves
 # the octave knobs at 0 down, 2 up: the step's own octave and up to two above
 knob 2 rup 2
 expect par2.rup 2

@@ -14,7 +14,7 @@ param 9 lspeed 8
 tap GLO
 turn SELECT 7
 wait 100
-expect page LFO
+expect page Shared_LFO
 tap HOME
 press SAVE
 tapkey w3

@@ -47,7 +47,7 @@ expect page Throws
 tap EDIT
 expect page Engine
 turn SELECT 1
-expect page Engine_2
+expect page Engine_(More)
 # turning knob 1 by hand on Engine sends on CC 10
 tap EDIT
 out

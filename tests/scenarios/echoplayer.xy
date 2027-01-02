@@ -16,7 +16,7 @@ expect par2.ap3 127
 wait 40
 shot echo_players.png
 turn SELECT 2
-expect page Players_2
+expect page Players_(More)
 wait 40
 shot echo_players2.png
 # a C on step 1, 1/8 apart, three repeats up a third each: C, E, G#
@@ -60,7 +60,7 @@ expect chordon 62 65 69
 tap PLAY
 wait 300
 turn SELECT 2
-expect page Players_2
+expect page Players_(More)
 wait 40
 shot harmony_players2.png
 # a step's own: the track's player off, step 9 with its own harmony, step 1 plain

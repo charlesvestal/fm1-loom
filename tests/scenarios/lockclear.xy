@@ -49,7 +49,7 @@ lock 2 1 1 ap1 255
 key w0 down
 tap ARP
 turn SELECT 3
-expect lockpage Players_2
+expect lockpage Players_(More)
 turn K1 1
 expect lock 2 1 1 ap1 65
 lock 2 1 1 ap1 0

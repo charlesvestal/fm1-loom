@@ -4107,7 +4107,7 @@ int main(void)
         par[0][TP_LAMT] = 64;
         par[0][TP_LDEST] = 96;
         par[0][TP_LX] = 64;
-        par[0][TP_LX2] = 0;
+        par[0][TP_LX2] = 0;                      /* (sine) */
         synth_prepare(S, N);
         synth_midi_lfo(S, 0, &factory);
 
@@ -4115,7 +4115,7 @@ int main(void)
         par[0][TP_LTYPE] = LT_WAVE;
         par[0][TP_LSPEED] = 3;
         par[0][TP_LDEST] = LD_FILTER | LD_FREE;
-        par[0][TP_LX2] = 0;
+        par[0][TP_LX2] = 1;                      /* (sine, Wave's: the shape goes by name, #201) */
         synth_lock(S, 0, TP_LTYPE, LT_WOBBLE);
         synth_prepare(S, N);
         synth_midi_lfo(S, 0, &locked);

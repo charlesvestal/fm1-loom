@@ -273,7 +273,10 @@ static void set_tp(int trk, int p, int v)
     was_rand = !is_aux(trk) && !is_drum(trk) && par[TP_PLAYER] % NPL == PL_RAND;
     if (p == TP_LTYPE && !is_aux(trk)) {         /* another LFO type: keep knobs with the same name, default the rest */
         static const uint8_t LQ[5] = {TP_LSPEED, TP_LAMT, TP_LDEST, TP_LX, TP_LX2};
+        const int sh = tp_lfo_base(par, TP_LX2, v);   /* (a shape stays the same shape) */
         tp_keep_names(trk, LQ, 5, p, v, 1);
+        par[TP_LX2] = (uint8_t)sh;
+        engine_set(trk, TP_LX2, sh);
         mark_dirty();
         return;
     }
@@ -5129,6 +5132,7 @@ static void list_back(void)
 static const uint8_t EG_ORDER[NENGINE] = {EG_KNIT, EG_RAYON, EG_JACQUARD, EG_BELLOWS, EG_TARTAN, EG_CANE,
                                           EG_LACE, EG_VOILE, EG_SAMPLE, EG_SLICE, EG_TULLE, EG_MULTI, EG_DRUMLINE,
                                           EG_ACID, EG_MIDI};
+#define EG_MULTI_AT 11                           /* multi's place in it */
 static int eg_step(int e, int d)
 {
     int i = 0;
@@ -5140,6 +5144,21 @@ static int eg_step(int e, int d)
         i = clampi(i + (d < 0 ? -1 : 1), 0, NENGINE - 1);
 #endif
     return EG_ORDER[i];
+}
+static void say_engine(int eg)                   /* "ENGINE 3/14 jacquard": where it is in the picker (#204), as an effect's */
+{
+    char t[24];
+    int i = 0;
+    while (i < NENGINE - 1 && EG_ORDER[i] != eg)
+        i++;
+#if LOOM_CARD
+    i++;
+#else
+    i += i < EG_MULTI_AT;                        /* (multi, the card build's, is not counted) */
+#endif
+    s_num_s(s_cat(num_s((uint32_t)i, t), "/"), NENGINE - !LOOM_CARD, " ");
+    s_cat(t + s_len(t), nm_at(EG_NAME, eg));
+    say_bs(S_ENGINE, t);
 }
 static void list_open(void)
 {
@@ -7103,7 +7122,7 @@ static void action_run(int a)
                 set_tp(trk, q, tp_info(q, ui.pick_engine)->def);
         if (ui.pick_engine == EG_SLICE)          /* its notes pick slices: the conductor's chords would move them */
             set_tp(trk, TP_BRAIN, 0);
-        say_bs(S_ENGINE, nm_at(EG_NAME, ui.pick_engine % NENGINE));
+        say_engine(ui.pick_engine % NENGINE);
         break;
     }
     case A_EFFECT: {                             /* a slot list's effect: its row's (no memory there: refused) */

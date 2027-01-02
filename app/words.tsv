@@ -47,7 +47,10 @@ HP	high pass
 LP	low pass
 BP	band pass
 LFO	L F O
-LFO 2	L F O page 2
+LFO (More)	L F O, more
+Shared LFO	shared L F O
+Send FX 1	send effects 1
+Send FX 2	send effects 2
 AMT	amount
 ARP	arpeggio
 PW	pulse width

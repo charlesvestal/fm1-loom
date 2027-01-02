@@ -8,7 +8,7 @@ expect epar11.s1x2 127
 tap GLO
 turn SELECT 1
 wait 40
-expect page FX_1
+expect page Send_FX_1
 tap SEL
 row WIDTH
 turn ALGO -20
@@ -21,7 +21,7 @@ expect epar11.s1x2 107
 # FX 2 is the reverb: no WIDTH there (its second extra its damp)
 turn SELECT 1
 wait 40
-expect page FX_2
+expect page Send_FX_2
 tap SEL
 row HIGH CUT
 wait 40

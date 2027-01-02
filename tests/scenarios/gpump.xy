@@ -8,7 +8,7 @@ tapkey w8
 tapkey w12
 tap GLO
 turn SELECT 7
-expect page LFO
+expect page Shared_LFO
 turn K1 7
 wait 40
 expect par9.ltype 7

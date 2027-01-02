@@ -142,7 +142,7 @@ track 4
 tap ARP
 knob 4 player 4
 turn SELECT 3
-expect page Players_3
+expect page Octaves
 wait 3500
 tap SEL
 turn ALGO -3 200

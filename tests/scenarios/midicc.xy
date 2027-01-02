@@ -382,7 +382,7 @@ projnew
 tap GLO
 tap GLO
 turn SELECT 1
-expect page FX_1
+expect page Send_FX_1
 ccreset
 turn K1 1
 wait 20
@@ -390,7 +390,7 @@ expect ccouts 1
 expect ccst 184
 expect ccd1 16
 turn SELECT 1
-expect page FX_2
+expect page Send_FX_2
 ccreset
 turn K1 1
 wait 20

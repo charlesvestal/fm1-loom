@@ -177,7 +177,7 @@ expect page Engine
 # MIDI: as it was
 knob 3 engine midi
 turn SELECT 1
-expect page Engine_2
+expect page Engine_(More)
 turn SELECT 1
 expect page Notes
 expect knobs vmode porta bend volume

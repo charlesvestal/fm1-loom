@@ -60,13 +60,13 @@ for f in range(NFT):
     visit(["ENV"], 3)
 L += ["tap GLO", "tap GLO", "turn SELECT 1"]        # every effect on FX 1, FX 2 and Master FX (PRESET: the next)
 L += ["turn PRESET 1", "wait 60"] * NEF
-L += ["expect page FX_1", "turn SELECT 1", "expect page FX_2"]
+L += ["expect page Send_FX_1", "turn SELECT 1", "expect page Send_FX_2"]
 L += ["turn PRESET 1", "wait 60"] * NEF
 L += ["tap SEL", "wait 60", "tap SEL", "wait 60"]   # (its list: the catalog, the extras, the send's)
 L += ["tap GLO", "expect page Mix", "turn SELECT 4", "expect page Master_FX"]
 L += ["turn PRESET 1", "wait 60"] * NEF
 L += ["tap SEL", "wait 60", "tap SEL", "wait 60"]
-L += ["tap GLO", "tap GLO", "turn SELECT 7", "expect page LFO"]   # the shared LFO on, its first shape and a later one
+L += ["tap GLO", "tap GLO", "turn SELECT 7", "expect page Shared_LFO"]   # the shared LFO on, its first shape and a later one
 L += ["turn K1 1", "wait 60", "turn K1 4", "wait 60"]
 L += ["spin ALGO -1", "expect trk 1"]                # every track and aux track, every button's pages
 for _ in range(14):

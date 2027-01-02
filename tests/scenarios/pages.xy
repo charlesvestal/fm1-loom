@@ -100,11 +100,11 @@ tap SEL
 expect listopen 1
 row FX 1
 tap SEL
-expect page FX_1
+expect page Send_FX_1
 wait 40
 shot fx_page1.png
 turn SELECT 1
-expect page FX_2
+expect page Send_FX_2
 wait 40
 shot fx_page2.png
 tap SEL
@@ -134,7 +134,7 @@ shot players3.png
 spin K1 -1
 # GLO opens the page last visited (FX 2, by Sends' list); on a GLO page, Mix
 tap GLO
-expect page FX_2
+expect page Send_FX_2
 tap GLO
 expect page Mix
 wait 40
@@ -164,7 +164,7 @@ expect page Master_Out
 wait 40
 shot master3.png
 turn SELECT 1
-expect page LFO
+expect page Shared_LFO
 wait 40
 shot glfo.png
 # SETTINGS (every GLO page's SEL list) > MIDI > CLOCK: internal, receive (a new project's), send; it stops at either end
@@ -242,7 +242,7 @@ tap GLO
 tap GLO
 expect page Mix
 turn SELECT 1
-expect page FX_1
+expect page Send_FX_1
 wait 40
 shot fx1.png
 turn SELECT 1

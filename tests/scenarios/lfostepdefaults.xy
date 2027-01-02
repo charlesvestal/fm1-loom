@@ -15,7 +15,7 @@ turn K4 1
 expect lock 2 1 1 ldest 97
 key w1 down
 turn SELECT 1
-expect lockpage LFO_2
+expect lockpage LFO_(More)
 turn K1 1
 expect lock 2 1 1 lx 65
 key w0 up

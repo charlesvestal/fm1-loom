@@ -339,9 +339,9 @@ enum { P_ARRANGE, P_SONG, P_STEPS, P_BAR, P_EUC, P_ENGINE, P_PLAY, P_PLAY2, P_SU
                                                  * COND and WEAVE, which take no effects) */
 NAMES(PAGE_NAME, NPAGES, "Arrange", "Song", "Steps", "Feel", "Euclid", "Engine", "Notes", "Output", "Sub", "Osc 2", "Mod",
                          "Amp Env",
-                         "Filter", "Filter Env", "Kit Filter", "Mod Env 1", "Mod Env 2", "Insert 1", "Insert 2", "Sends", "FX 1",
-                         "FX 2", "Throws", "LFO", "LFO 2", "Players", "Players 2", "Hold", "Weave", "Mix",
-                         "Master EQ", "Master FX", "Master Filter", "Master Out", "LFO", "Setup",
+                         "Filter", "Filter Env", "Kit Filter", "Mod Env 1", "Mod Env 2", "Insert 1", "Insert 2", "Sends", "Send FX 1",
+                         "Send FX 2", "Throws", "LFO", "LFO (More)", "Players", "Players (More)", "Hold", "Weave", "Mix",
+                         "Master EQ", "Master FX", "Master Filter", "Master Out", "Shared LFO", "Setup",
                          "Voices", "Debug", "Lanes", "Effects");
 static char *s_cat(char *b, const char *s);
 static char *num_s(uint32_t v, char *b);
@@ -1093,7 +1093,7 @@ static const char *page_name_of(int p, int trk)
 {
     static const struct { uint8_t eg, pg; name_t name; } OV[] = {
         {EG_DRUMLINE, P_PLAY, NM(Sound)}, {EG_ACID, P_ENV, NM(Envelope)}, {EG_DRUMLINE, P_PLAY2, NM(Sends)},
-        {EG_DRUMLINE, P_SUB, NM(Engine_2)}, {EG_MIDI, P_SUB, NM(Engine_2)}, {EG_SAMPLE, P_SUB, NM(Loop)},
+        {EG_DRUMLINE, P_SUB, NM(Engine_More)}, {EG_MIDI, P_SUB, NM(Engine_More)}, {EG_SAMPLE, P_SUB, NM(Loop)},
         {EG_KNIT, P_SUB, NM(Levels)}, {EG_RAYON, P_KMOD, NM(Ops)}, {EG_TULLE, P_KMOD, NM(Grain)},
         {EG_LACE, P_SUB, NM(Exciter)}, {EG_TARTAN, P_SUB, NM(Voices)}, {EG_TARTAN, P_KMOD, NM(Morph)},
     };
@@ -1106,7 +1106,7 @@ static const char *page_name_of(int p, int trk)
     if (trk < NTRK) {
         const uint8_t eg = proj.trk[trk].par[TP_ENGINE];
         if (p == P_PLAYERS3 && eg != EG_DRUMLINE && proj.trk[trk].par[TP_PLAYER] % NPL == PL_RAND)
-            return T(Players_3);                      /* (the arp's page 3 is Hold) */
+            return T(Octaves);                        /* (the arp's page 3 is Hold) */
         if (p == P_SUB && slices_on(trk))
             return T(Slices);
         for (uint32_t i = 0; i < sizeof OV / sizeof OV[0]; i++)
@@ -3718,7 +3718,12 @@ static __attribute__((noinline)) void draw_tag(void)
             v[s_len(v) - 1] = 0;
     }
     x = r - w;
-    segs(x, big ? 1 : -2, &FONT_XS, v, K_TEXT);
+    {
+        const char *c = v;                           /* ("LFO (More)": a bracket stands a row above the letters) */
+        while (*c && *c != '(')
+            c++;
+        segs(x, big ? 1 : *c ? -1 : -2, &FONT_XS, v, K_TEXT);
+    }
     if (x >= 32)
         ui_hline(0, big ? 12 : 6, x - 8);
     cv_blit(0, TAG_Y);
@@ -3967,7 +3972,7 @@ static void enc_line(char *t)
     if (p == P_THROWS && !rec_settings())
         e = s_cat(e, *t ? "|TOP KEY both" : T(TOP_KEY_both));
     if (p == P_MOD)
-        e = bpe_cat(e, *t ? S_ALGO_LANE_TRACK : S_ALGO_NEXT_LANE_OR_TRACK);
+        e = bpe_cat(e, S_ALGO_LANE_OR_TRACK);        /* (short: it shares two lines with the lane's own hints, #208) */
     {
         const char *a = p == P_ARRANGE ? T(scene) : p == P_SONG ? T(slot)
                         : steps_page(p) && is_drum(trk) ? T(sound)
@@ -4738,7 +4743,7 @@ static void list_mod_target(int tg, int p, int ida)   /* TRACK, PAGE, KNOB of ta
                 const tp_info_t *in = tp_info_par(TP_FTYPE, par);
                 if (in->kind == PK_NAMES && in->names)
                     w = nm_at(in->names, par[TP_FTYPE] % (in->hi + 1));
-            } else if (pg >= P_PLAYERS && pg <= P_PLAYERS3)
+            } else if (pg == P_PLAYERS || pg == P_PLAYERS3)   /* ("Players (More)" has its brackets) */
                 w = nm_at(tp_info_par(TP_PLAYER, par)->names, par[TP_PLAYER] % NPL);
         }
         if (w)

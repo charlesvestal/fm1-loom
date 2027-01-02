@@ -8007,6 +8007,11 @@ int tp_lfo_base(const uint8_t *par, int p, int type)
     const int old = par[TP_LTYPE], v = par[p], engine = par[TP_ENGINE];
     if (old == type || (p == TP_LX && tp_lfo_aims(old) && tp_lfo_aims(type)))
         return v;
+    if (p == TP_LX2 && ((old == LT_WAVE && type == LT_WOBBLE) || (old == LT_WOBBLE && type == LT_WAVE))) {
+        /* the shape of the same name (VSHAPE_N, TSHAPE_N list them in different orders); none: sine (#201) */
+        static const uint8_t TO_WOBBLE[5] = {3, 0, 0, 1, 0}, TO_WAVE[5] = {1, 3, 1, 0, 1};
+        return (old == LT_WAVE ? TO_WOBBLE : TO_WAVE)[v < 5 ? v : 4];   /* (4: sine) */
+    }
     const tp_info_t *from = lfo_info(p, engine, old), *to = lfo_info(p, engine, type);
 #if __has_include("names_at.h")
     const int same = from->name == to->name;

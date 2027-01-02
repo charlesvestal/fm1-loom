@@ -187,8 +187,7 @@ STRS_CORE = [
     ('S_ALGO_CHANGE_HOME_BACK', 'ALGORITHM change|HOME back'),
     ('S_ALGO_CHANGE_SEL_TARGETS', 'ALGORITHM change|SEL targets'),
     ('S_ALGO_CHOOSE_ANOTHER_TRACK', 'ALGORITHM choose another track'),
-    ('S_ALGO_LANE_TRACK', '|ALGORITHM lane, track'),
-    ('S_ALGO_NEXT_LANE_OR_TRACK', 'ALGORITHM next lane or track'),
+    ('S_ALGO_LANE_OR_TRACK', 'ALGORITHM lane or track'),
     ('S_ALGO_SET_SEL_CONFIRM_HOME_BACK', 'ALGORITHM set|SEL confirm|HOME back'),
     ('S_ALGO_TRACK', '|ALGORITHM track'),
     ('S_ALGO_TRACK_2', 'ALGORITHM track'),
@@ -794,7 +793,7 @@ STRS_CORE = [
     ('S_WHITE_ADD_STEPS_ARP_TRICKS_EDIT_ENV_FX_L', 'WHITE add steps|ARP tricks|EDIT ENV FX LFO lock|SEQ notes'),
     ('S_WHITE_CUE_SCENE_AT_T1_END_BLACK_MUTE_ALG', 'WHITE cue scene at T1 end|BLACK mute|ALGORITHM track|OCT '),
     ('S_WHITE_CUE_SCENE_TAP_TWICE_TO_JUMP_BLACK', 'WHITE cue scene, tap twice to jump|BLACK mute|ALGORITHM track|OCT '),
-    ('S_WHITE_MUTE_A_SOUND_LET_GO_TO_MUTE_THE_KI', 'WHITE mute a sound|let go to mute the kit'),
+    ('S_WHITE_MUTE_A_SOUND_LET_GO_TO_MUTE_THE_KI', 'WHITE mute a sound|WHITE 16 cancel|let go to mute the kit'),
     ('S_WHITE_MUTE_A_SOUND_LET_GO_WHEN_DONE', 'WHITE mute a sound|let go when done'),
     ('S_WHITE_STEPS_BLACK_SOUND_OCT_BARS_SEQ_HOL', 'WHITE steps|BLACK sound|OCT bars|SEQ hold to choose sound'),
     ('S_WHITE_STEPS_BLACK_SOUND_SEQ_HOLD_TO_CHOO', 'WHITE steps|BLACK sound|SEQ hold to choose sound'),
@@ -1017,7 +1016,7 @@ def names_tables(gen):
             assert texts and not any("\\" in x for x in texts), f"{p.name}: {m[1]}'s texts"
             assert m[1] not in tables, f"{p.name}: two tables named {m[1]}"
             tables[m[1]] = texts
-        names.update((x, re.sub("_pc$", " %", x).replace("_", " ")) for x in re.findall(r"\b(?:NM|T)\((\w+)\)", src))
+        names.update((x, re.sub("_More$", " (More)", re.sub("_pc$", " %", x)).replace("_", " ")) for x in re.findall(r"\b(?:NM|T)\((\w+)\)", src))
         if p.name != "host.c":
             uses.update(names[x] for x in re.findall(r"\bT\((\w+)\)", src))
             uses.update(STR.get(x) for x in re.findall(r"\bS_\w+", src))

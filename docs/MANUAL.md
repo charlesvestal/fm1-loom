@@ -483,7 +483,7 @@ To use a mod envelope, press **SEL**, choose MOD ENV 1 under "knobs", and set TA
 
 ### The LFO
 
-Press **LFO** and turn **KNOB 1** to choose a type. Its last knobs are on the second page.
+Press **LFO** and turn **KNOB 1** to choose a type. Its last knobs are on the second page, LFO (More).
 
 | Type | What it's for |
 | --- | --- |
@@ -816,7 +816,7 @@ The mix     Master EQ > Master FX > compressor > pump > Master Filter > limiter
 | --- | --- | --- |
 | Insert 1 and Insert 2 | Press **FX**, then turn **SELECT** once for the second | One track's own effects |
 | Sends | Press **FX** and turn **SELECT** twice | How much of the track goes to FX 1 and FX 2 |
-| FX 1 and FX 2 | Press **GLO** until you see Mix, then turn **SELECT** once or twice | Two effects that all the tracks share |
+| Send FX 1 and Send FX 2 | Press **GLO** until you see Mix, then turn **SELECT** once or twice | Two effects that all the tracks share |
 | Master FX | Press **GLO** until you see Mix, then turn **SELECT** four times | One effect on everything |
 
 Turn **PRESETS** to choose an effect. **KNOB 1** to **KNOB 3** shape it, and **KNOB 4** sets how much you hear. On a track, the mix starts at 100 %, so turn it down on a delay or a reverb, or use the sends. A new project has a delay on FX 1 and a reverb on FX 2.
@@ -1166,7 +1166,7 @@ Press **HOME** for Arrange. Each row is a track with its pattern, and the white 
 - Hold a key for a second to clear its scene.
 - Press **OCT+** for scenes 17 to 32.
 
-Press black keys 1 to 8 to mute tracks in this scene. Keys 9, 10 and 11 mute the conductor, the throws and the MOD track. To mute one sound of a kit, hold the kit's black key and press white keys 1 to 11. While you hold it, each white key blinks off as its sound plays. Mutes here belong to the scene and stop the notes. The mixer has [mutes of its own](#mutes-and-solo), which stay put when the scene changes.
+Press black keys 1 to 8 to mute tracks in this scene. Keys 9, 10 and 11 mute the conductor, the throws and the MOD track. To mute one sound of a kit, hold the kit's black key and press white keys 1 to 11. While you hold it, each white key blinks off as its sound plays. If you let go without pressing one, the whole kit mutes. To leave it as it was, press white key 16 first. Mutes here belong to the scene and stop the notes. The mixer has [mutes of its own](#mutes-and-solo), which stay put when the scene changes.
 
 **KNOB 4** sets the pattern of the track you've chosen. Below 1 it shows "-", and the track doesn't play in this scene.
 
@@ -1284,12 +1284,12 @@ Turn **SELECT** past Mix for these pages:
 
 | Page | Knobs |
 | --- | --- |
-| FX 1, FX 2 | [The two shared effects](#effects) |
+| Send FX 1, Send FX 2 | [The two shared effects](#effects) |
 | Master EQ | Low, mid, high and drive. Drive makes the mix louder and denser |
 | Master FX | One effect on the whole mix |
 | Master Filter | A DJ filter for the drums, one for the other tracks, one for the mix, and their resonance |
 | Master Out | The level of the drums, the level of the other tracks, the compressor and the pump |
-| LFO | [An LFO shared by several tracks](#the-shared-lfo) |
+| Shared LFO | [An LFO shared by several tracks](#the-shared-lfo) |
 
 Turn a master filter to the left to take away the highs, or to the right to take away the lows. In the middle it's off.
 
@@ -1611,20 +1611,20 @@ Turn **SELECT** to go from one page to the next, in this order.
 | | Filter | cutoff, resonance, envelope, drive |
 | | Filter Env | attack, decay, envelope |
 | | Kit Filter | low cut, compression, drive, high cut |
-| **LFO** | LFO, LFO 2 | type, then the type's own |
+| **LFO** | LFO, LFO (More) | type, then the type's own |
 | **FX** | Insert 1, Insert 2 | the effect's three, mix |
 | | Sends | to FX 1, to FX 2, pan, level |
 | | Throws | latch, drum filter, melodic filter, mix filter |
 | **ARP** | Players | player, then its own |
 | | Weave | from, pattern, keep, plays |
-| | Players 2 and up | the rest of the player's knobs |
+| | Players (More), Hold, Octaves | the rest of the player's knobs |
 | **GLO** | Mix | to FX 1, to FX 2, pan, level |
-| | FX 1, FX 2 | the effect's three, return |
+| | Send FX 1, Send FX 2 | the effect's three, return |
 | | Master EQ | low, mid, high, drive |
 | | Master FX | the effect's three, mix |
 | | Master Filter | drums, melodic, mix, resonance |
 | | Master Out | drums, melodic, compressor, pump |
-| | LFO | shape, rate, amount, target |
+| | Shared LFO | shape, rate, amount, target |
 | | Voices (LOOM-8 SD) | none |
 
 "Hear", on the conductor, chooses a track to play the conductor's chords, both the ones you play on its keys and the ones on its steps. They play as you wrote them, through the track's player. The track's own steps still follow the chords. Chords you record go on the conductor's steps only, and a muted track stays silent.
