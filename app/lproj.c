@@ -5,7 +5,7 @@
  * object k: the payload's CRC-32 (zlib's), then the payload; an object the project does not have has no file.
  *
  * Opening another project moves the one in the flash out (its files written and read back, then its copies erased,
- * the settings last) and the new one in (its stream objects first, the settings last: a slot is in the flash when its
+ * the settings first) and the new one in (its stream objects first, the settings last: a slot is in the flash when its
  * settings are). Saving into another slot moves the open one out first. With the card out, a project only on the card
  * is out of reach (project_away): not opened, not saved over; one saved meanwhile stays in the flash until the card is
  * back (lproj_mount). A restore stages the projects as SnKk.NEW (app_backup_put) and makes them current in
@@ -142,11 +142,12 @@ static int lp_whole(int slot)                         /* its files a project thi
     }
     return 1;
 }
-/* the slot's flash copies erased, the settings last: till then the slot is the flash's */
+/* the slot's flash copies erased, the settings first: its files are whole, so one cut off by the power is the card's (the
+ * settings last left a project without its patterns in the flash, and its next move put that over the files) */
 static int lp_drop(int slot)
 {
     lp_forget(slot);
-    for (int k = PROJ_NOBJ - 1; k >= 0; k--)
+    for (int k = 0; k < PROJ_NOBJ; k++)
         if (loom_store_save(OBJ_SLOT(slot, k), io_buf, 0))
             return -1;
     return 0;
@@ -223,11 +224,22 @@ static int lp_in(int slot)
         int n = lp_file_load(slot, sk, io_buf, PLAT_STORE_MAX, 0);
         if (n < 0)
             n = 0;
+        if (!sk && n > (int)TAG_AT)                   /* (the slot it is in now: a restore may have moved it here) */
+            io_buf[TAG_AT] = (uint8_t)((io_buf[TAG_AT] & 15u) | (uint32_t)slot << 4);
         if (loom_store_save(OBJ_SLOT(slot, sk), io_buf, (uint32_t)n))
             return -1;
     }
     lp_note(slot);
     return 0;
+}
+/* what a move cut off by the power left in the flash, patterns whose place has no settings: erased (they are on the card;
+ * they took the pool's room, and after two big projects none could come in) */
+static void lp_clear(void)
+{
+    for (int p = 0; p < NPLACE; p++)
+        for (int k = 1; k < PROJ_NOBJ && plat_store_size(OBJ_PROJ(p, 0)) <= 0; k++)
+            if (plat_store_size(OBJ_PROJ(p, k)) > 0)
+                loom_store_save(OBJ_PROJ(p, k), io_buf, 0);
 }
 /* every slot in the flash but keep to the card (the card in); 0: keep alone is there */
 static int lp_settle(int keep)
@@ -235,6 +247,7 @@ static int lp_settle(int keep)
     int rc = 0;
     if (!lp_card)
         return -1;
+    lp_clear();
     for (int r = 0; r < NPROJ; r++)
         if (r != keep && lp_in_flash(r) && lp_out(r))
             rc = -1;

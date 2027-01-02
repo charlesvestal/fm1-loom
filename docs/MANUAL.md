@@ -1339,6 +1339,8 @@ Save first, then connect the FM-1 by USB and open [the backup page](https://char
 
 Restoring replaces all of them. LOOM-8 asks on its screen before it starts. Press **SEL** for yes or **HOME** for no.
 
+A backup isn't a copy of the whole FM-1, and the backup page can't save what M-VAVE's own firmware keeps. To keep that before you install LOOM-8, save the FM-1's whole memory with [M-Flasher for the web](https://jvitkauskas.github.io/m-apps/flasher/web/) (beta) or the better tested [M-Flasher for computers](https://github.com/tidelands/m-flasher).
+
 You can also save one project by itself: choose it next to Save. To restore only one, open its file or a whole backup, then pick the project and the slot it goes to. Everything else on the FM-1 stays as it is. A project's file doesn't hold its samples, but the page names the ones it plays. On LOOM-8 SD, this works for projects 1 to 3.
 
 From a terminal, use `python3 base/tools/fm1_backup.py backup FILE --magic LM8B` for projects and presets, and `python3 tools/loom_samples.py backup FILE` for samples. Put `restore` in place of `backup` to send them back.
@@ -1467,7 +1469,7 @@ LOOM-8 SD is a second version that plays samples from a memory card, so they can
 
 ### Install it
 
-Installing LOOM-8 SD over the standard version erases your projects and presets, so [back up](#back-up-to-a-computer) first. You can restore the backup afterwards on LOOM-8 SD's own backup page.
+Installing LOOM-8 SD over the standard version erases your projects and presets, so [back up](#back-up-to-a-computer) first. You can restore the backup afterwards with the same page.
 
 1. Use a card or drive formatted as FAT32. Those of 64 GB and more usually come as exFAT, which LOOM-8 SD can't read.
 2. Put the card in the m-card. If you're using a USB drive, plug it into your computer.

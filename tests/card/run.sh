@@ -37,6 +37,21 @@ grep -c "  ok" build/card/projback.txt | sed "s/^/projback.xy: /; s/$/ checks ok
 app/build/host/loom-card_host tests/card/proj16.xy build/card > build/card/proj16.txt 2>&1 || { cat build/card/proj16.txt; exit 1; }
 if grep -q FAIL build/card/proj16.txt; then grep FAIL build/card/proj16.txt; exit 1; fi
 grep -c "  ok" build/card/proj16.txt | sed "s/^/proj16.xy: /; s/$/ checks ok/"
+# the power lost while another project opens (tests/card/projcut.xy)
+"$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
+app/build/host/loom-card_host tests/card/projcut.xy build/card > build/card/projcut.txt 2>&1 || { cat build/card/projcut.txt; exit 1; }
+if grep -q FAIL build/card/projcut.txt; then grep FAIL build/card/projcut.txt; exit 1; fi
+"$PY" -c "import struct, sys
+def left(name):                     # patterns in the flash without their settings (storesave's file)
+    b, n = open(name, 'rb').read(), []
+    while b:
+        n.append(max(struct.unpack_from('<i', b)[0], 0))
+        b = b[4 + n[-1]:]
+    return any(not n[p] and any(n[p + 1:p + 7]) for p in (2, 9, 16))
+half, after = map(left, sys.argv[1:])
+sys.exit(0 if half and not after else 'projcut.xy: patterns left in the flash' if after else 'projcut.xy: not cut half way')" \
+    build/card/cut_half.bin build/card/cut_after.bin
+grep -c "  ok" build/card/projcut.txt | sed "s/^/projcut.xy: /; s/$/ checks ok/"
 # the open project replaced from outside, as the iOS app does (tests/card/openslot.xy)
 "$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
 rm -rf build/card/openslot && mkdir -p build/card/openslot
@@ -47,6 +62,10 @@ mcopy -n -i build/gen/card.img '::/FM1/FM-1_16/PROJ/S16K*' build/card/openslot/
 app/build/host/loom-card_host tests/card/openslot.xy build/card >> build/card/openslot.txt 2>&1 || { cat build/card/openslot.txt; exit 1; }
 if grep -q FAIL build/card/openslot.txt; then grep FAIL build/card/openslot.txt; exit 1; fi
 grep -c "  ok" build/card/openslot.txt | sed "s/^/openslot.xy: /; s/$/ checks ok/"
+# one project of a backup restored to another slot (tests/card/moved_test.mjs)
+"$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
+node tests/card/moved_test.mjs app/build/host/loom-card_host build/gen/card.img "$PY" > build/card/moved.txt || { cat build/card/moved.txt; exit 1; }
+grep -c "  ok" build/card/moved.txt | sed "s/^/moved_test: /; s/$/ checks ok/"
 # the sends' memory on a project opened after another (tests/card/sendmem.xy)
 "$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
 app/build/host/loom-card_host tests/card/sendmem.xy build/card > build/card/sendmem.txt 2>&1 || { cat build/card/sendmem.txt; exit 1; }
