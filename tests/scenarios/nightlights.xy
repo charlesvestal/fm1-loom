@@ -1,0 +1,72 @@
+# LIGHTS night: the keys that play glow, and light when played, to find them in the dark; on Steps the pattern's steps
+# (a black key does nothing there: dark); Arrange keeps its own
+wait 300
+projnew
+wait 100
+turn ALGO 1
+wait 100
+tap EDIT
+wait 200
+expect ledkey 7 0
+tap GLO
+wait 80
+tap SEL
+wait 80
+listgo SETTINGS
+wait 40
+listgo SCREEN
+wait 40
+listgo LIGHTS
+wait 40
+turn ALGO 2
+wait 40
+expect rowval LIGHTS night
+expect dim_ns 1000
+tap SEL
+wait 80
+tap EDIT
+wait 200
+expect ledkey 7 1
+key w4 down
+wait 100
+expect ledkey 7 2
+key w4 up
+wait 100
+expect ledkey 7 1
+tap ARP
+wait 200
+expect ledkey 7 1
+tap SEQ
+wait 200
+expect ledkey 7 1
+expect ledkey 1 0
+tapkey w4
+wait 200
+leds
+press SEQ
+wait 100
+expect ledkey 1 1
+release SEQ
+wait 100
+tap HOME
+wait 200
+expect ledkey 7 0
+tap GLO
+wait 80
+tap SEL
+wait 80
+listgo SETTINGS
+wait 40
+listgo SCREEN
+wait 40
+listgo LIGHTS
+wait 40
+turn ALGO -2
+wait 40
+expect rowval LIGHTS on
+expect dim_ns 3200
+tap SEL
+wait 80
+tap EDIT
+wait 200
+expect ledkey 7 0

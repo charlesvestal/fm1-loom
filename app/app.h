@@ -19,6 +19,7 @@ extern const int16_t SYNC_MS[16];
 #include "dsp/fx.h"
 
 #define APP_NAME "LOOM-8"
+#define APP_DIM_LEVELS                   /* plat_dim_ns: LIGHTS night's fainter glow (ui.c leds) */
 #define APP_BLOCK 256u                  /* frames a render (5.8 ms): fm1-base's USB audio input takes 256-frame halves
                                          * at most (felucca-bsp usb.c); LOOM-8's own platform had 512-frame halves,
                                          * each rendered as two 256-frame calls, which is what the simulator always did */
@@ -359,7 +360,7 @@ typedef struct {
     uint8_t swing;                      /* unused since the grooves (a reserved byte; the UI may still write it) */
     uint8_t groove;                     /* the project's groove type (pattern.h GR_*); each track has its amount */
     uint8_t metronome;                  /* SEQ_METRO_*: 0 off, 1 while recording, 2 on, 3 count-in only */
-    uint8_t lights;                     /* 0 off, 1 keys and glow, 2 keys only */
+    uint8_t lights;                     /* 0 off, 1 keys and glow, 2 keys only, 3 night: 1, and the playing keys glow */
     uint8_t clock, send_notes, one_core, usb_full;
     uint8_t scene;                      /* the scene to start on */
     uint8_t trk_sel;                    /* the track selected */

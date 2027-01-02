@@ -1668,7 +1668,7 @@ Press **GLO**, press **SEL** and choose SETTINGS. These belong to the FM-1, so t
 | PROGRAM OUT | on, **off** | Sends a program change with each scene |
 | CC IN | **absolute**, relative | What your controller's knobs send |
 | OTHER CHANS | **play selected**, ignore | What channels without a track do |
-| LIGHTS | off, **on**, keys | Which keys and buttons glow |
+| LIGHTS | off, **on**, keys, night | Which keys and buttons glow. Night is for a dark room: the keys you can play and the empty steps glow too, and the glow is fainter |
 | THEME | tape deck, blueprint, **b/w** | The screen's colors |
 | LARGE TYPE | on, **off** | Bigger text |
 | SHOW MODULATION | **on**, off | Shows what LFOs and envelopes do to the knobs |
